@@ -19,14 +19,14 @@ The theme controls appearance, layout and accessible names. Base retains the act
 
 ## Invariants
 
-- I1. A retry cannot change an unrelated draft.
+- I1. Direction changes keep each action with its message.
 
 ## Scenarios
 
 ```gherkin
 Feature: Message — Styled component
-  Rule: A retry cannot change an unrelated draft
-    Scenario: Retry a file on the intended message
+  Rule: Direction changes keep each action with its message
+    Scenario: Mirror the outgoing row
       Given the second message is aligned at End
       When I reverse the reading direction
       Then its avatar and actions move with its text to the left

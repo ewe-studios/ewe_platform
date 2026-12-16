@@ -12,16 +12,19 @@ Feature: InputGroup Base behavior
   Rule: The user can select the address
 
     Scenario: Select the address
-      Given the address field contains example.test
+      Given the address field contains https://gpui-kit.com
       When I invoke Select all
-      Then the selection covers example.test
+      Then the selection covers https://gpui-kit.com
+      And the documentation field has focus
+      When I type x
+      Then the read-only field still contains https://gpui-kit.com
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Select the address | The selection covers example.test. |
+| Select the address | The selection covers https://gpui-kit.com. |
 
 ## Scope
 

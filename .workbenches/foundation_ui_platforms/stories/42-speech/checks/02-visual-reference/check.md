@@ -18,11 +18,13 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 ## Gallery
 
+Use the [section measurements](../04-acceptance/visuals.md) for both recognizers.
+
 Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Cancel the custom recognizer | the custom recognizer has started and shown partial text | I cancel the session | the microphone activity stops and no final text enters the field |
+| Stop the custom recognizer | the custom recognizer has started and shown partial text | I stop the session | the microphone stops and the field receives the partial phrase once |
 
 ## Record the result
 

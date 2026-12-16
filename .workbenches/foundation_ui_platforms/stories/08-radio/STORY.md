@@ -2,7 +2,7 @@
 
 ## Context
 
-I use Radio in an application to identify and select a radio option.
+I choose how to receive my order and how often to pay.
 
 ## Product goals
 
@@ -11,11 +11,11 @@ I use Radio in an application to identify and select a radio option.
 
 ## Owner's outcome
 
-I can identify and select a radio option on each supported device.
+I can change either choice without losing the other. I can see why pickup is unavailable.
 
 ## Start
 
-I open the application and find the Radio control.
+I open Radio. The Medium example selects Standard delivery and Yearly.
 
 ## Behaviours
 
@@ -29,7 +29,7 @@ I open the application and find the Radio control.
 
 #### Narratives
 
-1. Standard is clear and enabled.
+1. I choose Express delivery. Standard delivery becomes clear and remains enabled.
 2. I select Standard through its label.
 3. I observe that Standard becomes checked once.
 
@@ -42,7 +42,7 @@ I open the application and find the Radio control.
 
 #### Narratives
 
-1. The delivery sample is open.
+1. I select Express delivery and Monthly.
 2. I activate Store pickup.
 3. I observe that the current delivery selection stays selected.
 
@@ -51,6 +51,19 @@ I open the application and find the Radio control.
 - I activate Store pickup.
 - I confirm that the current delivery selection stays selected.
 
+### Example 3
+
+#### Narratives
+
+1. The size menu marks Small. Express delivery and Monthly are checked.
+2. I choose Medium.
+3. The menu closes. All six circles measure 16 pixels across. Express delivery and Monthly stay checked.
+
+#### Activities
+
+- I compare the two groups with the [Kit image and measurements](checks/04-acceptance/visuals.md).
+- I repeat the [nine cases](checks/04-acceptance/gallery.feature) locally and through the signed server.
+
 ## Entities and aggregates
 
 - Radio holds the control contract.
@@ -58,7 +71,7 @@ I open the application and find the Radio control.
 
 ## End
 
-I see that the current delivery selection stays selected.
+I see Express delivery and Monthly after I try Store pickup. Both choices stay selected when I change size.
 
 ## Checks
 
@@ -75,3 +88,5 @@ I own my input choices. The control reports the result.
 The host owns device input. The gallery owns its route and fixture.
 See the [source evidence](research/01-source.md).
 - [RadioGroup](../09-radio-group/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

@@ -15,7 +15,8 @@ As an application user, I want to arrange workspace panels and restore a known l
 
 ## Start
 
-The saved dock layout has Preview beside Editor and Preview has moved.
+I open Dock. Explorer and Search share the left side. Outline occupies the right side.
+Editor and Preview sit above Terminal and Problems. Restore layout starts disabled.
 
 ## Behaviours
 
@@ -26,18 +27,20 @@ The saved dock layout has Preview beside Editor and Preview has moved.
 
 ### Narratives
 
-1. The saved dock layout has Preview beside Editor and Preview has moved.
-2. Choose Restore layout.
-3. Preview returns to its saved position.
+1. Resize the split. Select Search and Problems. Save the layout.
+2. Select Explorer and Terminal. Drag Preview into Editor.
+3. Choose Restore layout.
+4. Preview returns to its saved position. Search and Problems become active again.
 
 ### Activities
 
-- Check the main interaction from the explorer.
+- Move Explorer into Editor. Drop Explorer at its right edge to split the group.
+- Collapse Outline and reopen it. Compare the five independent Options marks.
 - Lock the layout before attempting to move a pane.
 
 ## Entities and aggregates
 
-- The example owns its inputs and reports the visible result.
+- Seven panels share five groups. Each group shows one active body when expanded.
 - Dock groups the state used in the example. The saved layout has Preview beside Editor and the current layout has Preview elsewhere.
 
 ## End
@@ -55,10 +58,12 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The [workbench goal](../../GOAL.md) defines the user outcome.
-The linked source defines the reference behavior. The plans remain proposed.
+The linked source defines the reference behavior. The revised checks do not authorize product changes.
 
 | Feature | Proposed plan |
 | --- | --- |
 | [Base](features/01-base.md) | [Plan](plans/01-base.md) |
 | [Styled component](features/02-styled-component.md) | [Plan](plans/02-styled-component.md) |
 | [Story](features/03-story.md) | [Plan](plans/03-story.md) |
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

@@ -23,7 +23,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| B4 — I open Welcome | the gallery lists Welcome | I open Welcome | the panel title reads Introduction |
+| B4 — I open Introduction | the gallery lists Introduction | I open Introduction | the panel title reads Introduction |
 | B5 — I scroll down the introduction | the introduction extends beyond the visible area | I scroll down the introduction | I can select a new passage without opening another panel |
 
 ## Record the result

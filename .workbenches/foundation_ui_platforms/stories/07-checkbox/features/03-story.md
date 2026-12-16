@@ -37,6 +37,26 @@ When I focus Product updates and press Space, Product updates becomes checked wi
 
 Product updates and Remember this device retain separate values.
 
+## Kit sections and images
+
+[Section measurements and image comparisons](../checks/04-acceptance/visuals.md)
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Checkbox square | Center Check in a selected box and Minus for a partial All files selection. Leave unchecked boxes empty. Disabled boxes retain their mark with reduced contrast. |
+
+### Light · Default, Without label, Indeterminate, Disabled, Labels
+
+[![Light · Default, Without label, Indeterminate, Disabled, Labels](../../../design/explorer-review/reference/light/14-checkbox.jpg)](../../../design/explorer-review/reference/light/14-checkbox.jpg)
+
+### Dark · Default, Without label, Indeterminate, Disabled, Labels
+
+[![Dark · Default, Without label, Indeterminate, Disabled, Labels](../../../design/explorer-review/reference/dark/14-checkbox.jpg)](../../../design/explorer-review/reference/dark/14-checkbox.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Exercise the example in Local and signed Server modes where supported.
@@ -50,6 +70,4 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 - **Indeterminate.** One selected file gives All files a mixed state. All files selects every file. [checkbox_story.rs:114](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L114-L148)
 - **Disabled.** Attempt activation and confirm the disabled checkbox keeps its original value. [checkbox_story.rs:151](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L151-L172)
 - **Labels.** Activate the labeled examples and confirm only the corresponding checkbox changes. [checkbox_story.rs:175](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L175-L227)
-- **Size controls.** Measure XSmall, Small, Medium and Large on the checkbox without text. Keep selection and count unchanged. [Explorer coverage](../../../checks/explorer-coverage/02-settings.md#checkbox)
-- **Reset.** Restore Medium, the initial file selections and zero accepted changes. [Explorer coverage](../../../checks/explorer-coverage/02-settings.md#checkbox)
-- **Preview.** Select Notes in the preview and verify mixed selection in the detail. Back restores the card focus and search. [Explorer coverage](../../../checks/explorer-coverage/02-settings.md#checkbox)
+- **Size controls.** Measure every square at XSmall, Small, Medium and Large. Use one Size menu. Keep every selection unchanged. [Explorer coverage](../../../checks/explorer-coverage/02-settings.md#checkbox)

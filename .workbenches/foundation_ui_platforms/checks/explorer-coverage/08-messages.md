@@ -58,7 +58,10 @@ Catalog outcome. Retry once, remove the file and deliver the late result. The fi
 
 [Kit registration](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L75) · [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L63) · [Explorer key](../../../../backends/foundation_ui/examples/component_explorer/src/panels/reference.rs#L82).
 
-Catalog outcome. Tab to a reaction and activate it. Compare one action with the visible selected state.
+Compare the [ten Kit sections](../../stories/78-bubble/checks/04-acceptance/visuals.md) and the [interaction cases](../../stories/78-bubble/checks/04-acceptance/gallery.feature).
+The thumbs-up stays at two after activation. The sparkle stays at one. Reject a selected state and a Reset command.
+Show more reveals two additional sentences. Show less restores the opening line.
+Check the read tooltip and the failure details separately.
 
 **Needs audit.** Match current Explorer behavior to each matching reference case below.
 

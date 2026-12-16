@@ -30,3 +30,10 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Compare light and dark themes with the same content.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+[Section measurements and limits](../checks/04-acceptance/visuals.md) · [Light Kit image](../../../design/explorer-review/reference/light/44-marker.jpg)
+
+Product work remains paused. The earlier approval does not cover these corrections.
+
+Check the two equal lines beside Earlier messages. Reject a box around Unread messages.
+Compare trailing Today with the centered Today in Separator. Only the trailing example omits the second line.

@@ -4,32 +4,30 @@
 
 The owner approves this plan on 15 December 2026. Verification remains separate.
 
-## Acceptance tests first
+## Test plan
 
-Use an independent fixture for each scenario in `tests/acceptance/`.
-The scenario calls named steps. A driver supplies the input and returns the observation.
+Check each example separately. Use the [complete gallery cases](../checks/04-acceptance/gallery.feature) for all remaining observations.
 
-- B4. Start with this condition. The second image is unavailable. I choose Next after image two fails. Confirm that image three and its description appear.
-- B5. Start with this condition. Image three is current. I return to image one. Confirm that the first image and its own description return.
+- B4. The remote illustration has loaded. I inspect the artwork. A blue Python square appears left of a gold Rust circle with construction lines.
+- B5. The 480 by 180 pixel frame is visible. I inspect the frame. The centered illustration measures 96 pixels high and retains its proportions.
 
-## Implementation
+Use [the measured reference](../checks/04-acceptance/visuals.md) and [the Kit image](../../../design/explorer-review/reference/light/35-image.jpg).
+Run each case in Local and signed Server modes from a fresh filtered gallery.
 
-1. Write the acceptance cases and confirm that each detects an incorrect result.
-2. Use the component in the Explorer example. Give each action a named target. Keep demonstration data outside production state.
-3. Enforce this rule. An unavailable image does not prevent navigation.
-4. Run the acceptance cases again. Cover the underlying decisions in `tests/units/`.
-5. Check interactions across module boundaries in `tests/integration/` where applicable.
+1. Click Image. Compare the exact source and file fingerprint. Reject the search icon, missing image and chart controls.
+2. Start at 1141 × 1399. Resize to 640 × 760. Record proportions, center and containment.
+3. Start with the verified 640 × 760 view. Resize to 1320 × 1000. Record proportions, center and containment.
+4. Open with Enter. Compare both headings and descriptions in order and check their left alignment.
+5. Check frame edges, corners and centers. Compare the symbols and guides with the capture.
 
-The gallery owns the example data and navigation. The component supplies the visible result.
-Use `backends/foundation_ui/examples/component_explorer/src/` for these changes.
-Keep fixtures in `tests/infra/fixtures/` under the corresponding package.
+Product implementation remains on hold.
 
-## Verification and evidence
+## Implementation plan
 
-Run each [named check](../features/03-story.md#named-acceptance-checks). Keep a separate observation and capture for every row.
+The gallery shows one image. Image navigation belongs to the separate application example.
+Compare the [Kit images](../features/03-story.md#kit-sections-and-images) with the corresponding sections in both delivery modes.
+Record each input, visible result and difference. Repeat with one incorrect observation and verify that the check fails.
 
-Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
-Record input, observed result and comparison for each case. Report any mismatch with the case number.
-Kit registers `ImageStory` for this panel. Kit shows a remote illustration. Explorer adds image navigation and failure recovery. Load the remote vector illustration inside its 180-pixel frame.
+## Evidence
 
-[Kit visual references](../research/01-source.md#reference-images)
+[Source record](../research/01-source.md) · [Visual check](../checks/02-visual-reference/check.md)

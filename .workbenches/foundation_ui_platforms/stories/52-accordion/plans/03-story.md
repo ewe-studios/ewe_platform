@@ -1,16 +1,13 @@
 # Accordion — Story plan
 
-The owner approves this plan on 15 December 2026.
+The original record lists approval on 15 December 2026. These revisions await review. Product work stays paused.
 
 ## Test plan
 
-1. Set up this case. The Default section is in single mode with “Is it accessible?” open with “Is it accessible?” open.
-2. Open “Is it animated?”.
-3. Verify the result. Only the animation answer remains visible.
-4. Set up the second case. The Disabled item header is visible and closed.
-5. Activate Disabled item.
-6. Verify the result. Its panel stays hidden and the expanded items stay open.
-7. Keep the disabled section closed when I activate it.
+1. Open Accordion from Components in each delivery mode.
+2. Run the [27 scenarios and four size examples](../checks/04-acceptance/gallery.feature) with fresh fixtures.
+3. Compare every visible answer and expansion state. Check the unavailable actions and independent settings.
+4. Compare the [light Kit image](../../../design/explorer-review/reference/light/02-accordion.jpg) with the [visual checklist](../checks/04-acceptance/visuals.md).
 
 ## Implementation plan
 

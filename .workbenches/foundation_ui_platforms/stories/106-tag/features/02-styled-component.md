@@ -3,6 +3,10 @@
 ## Context
 
 This example tracks the status meaning and label. Compare light and dark themes with the same content.
+Both Danger tags have a one pixel danger border. The outline uses transparent fill and danger text.
+The filled tag uses danger fill and the theme foreground for Danger.
+
+[Tag measurements and visual checks](../checks/04-acceptance/visuals.md)
 
 ## Scenarios
 

@@ -19,6 +19,6 @@ The gallery registers [ScrollbarStory](https://github.com/longbridge/gpui-kit/bl
 
 ## Reference images
 
-These Kit captures show the panel layout and visible states.
+The light capture shows the initial list. See [measurements and missing states](../checks/04-acceptance/visuals.md).
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/59-scrollbar.jpg)

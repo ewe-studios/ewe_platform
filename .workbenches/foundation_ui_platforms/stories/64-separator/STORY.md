@@ -15,34 +15,32 @@ As an application user, I want to see the boundary between adjacent regions.
 
 ## Start
 
-The Horizontal and Vertical examples are visible.
+The Components search field contains “separator”. I see the Separator result before its detail opens.
+I open this result in each delivery mode.
 
 ## Behaviours
 
-- Focus moves from Before to After without a stop at the separator.
-- The labels remain readable and the line patterns differ.
+I read the boundaries without activating a control. Each label hides the line behind it.
+The separate base fixture checks focus between Before and After.
 
 ## Examples
 
 ### Narratives
 
-1. The Horizontal and Vertical examples are visible.
-2. Inspect the solid and dashed examples.
-3. Horizontal lines span across content and vertical lines divide adjacent items.
+I compare four horizontal rules, then four vertical rules. I read the same patterns in compact content.
 
 ### Activities
 
-- Check the main interaction from the explorer.
-- The label remains between the two horizontal line segments.
+I compare solid and dashed lines with and without labels.
+I read Hello GPUI Component above the rule and Docs, GitHub and Source below it.
 
 ## Entities and aggregates
 
-- The example owns its inputs and reports the visible result.
-- Separator groups the state used in the example. A region contains Before, a separator, and After.
+Each rule has a direction, pattern and optional label. The page has no selection or reset state.
 
 ## End
 
-Horizontal lines span across content and vertical lines divide adjacent items.
+I can distinguish all three groups without a line covering text.
 
 ## Checks
 
@@ -62,3 +60,5 @@ The linked source defines the reference behavior. The plans remain proposed.
 | [Base](features/01-base.md) | [Plan](plans/01-base.md) |
 | [Styled component](features/02-styled-component.md) | [Plan](plans/02-styled-component.md) |
 | [Story](features/03-story.md) | [Plan](plans/03-story.md) |
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

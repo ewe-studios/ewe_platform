@@ -1,16 +1,17 @@
 # Collapsible — Styled component plan
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. These corrections remain proposed. Product work stays paused.
 
 ## Test plan
 
-1. Set up this case. A row trigger is closed.
-2. Expand the row.
-3. Verify the result. The detail appears under its trigger and the indicator changes direction.
+1. Check the closed password question and trailing ChevronRight.
+2. Click the text away from the arrow. Compare the complete answer below the row.
+3. Click ChevronDown. Verify the answer disappears and ChevronRight returns.
+4. Repeat in the other theme. Check each placement against the visual record.
 
 ## Implementation plan
 
-Render the configured variant. Compare the visible result in light and dark themes.
-Record the scenario evidence against [the feature](../features/02-styled-component.md).
+Keep the summary separate from the detail. Place the disclosure indicator according to its section.
+Use the whole question row for activation. Keep Billing, Add key and More separate from disclosure actions.
 
-- [Kit visual references](../research/01-source.md#reference-images)
+Use the [feature](../features/02-styled-component.md), [light image](../../../design/explorer-review/reference/light/16-collapsible.jpg) and [visual checks](../checks/04-acceptance/visuals.md).

@@ -33,7 +33,9 @@ When I select its fourth star, the rating changes to four.
 
 ## Invariants
 
-A star rating stays within its configured star count.
+A star rating stays between zero and its configured star count.
+Selecting an empty position sets its value. Selecting a filled position sets one less than its position.
+Disabled input leaves the value unchanged and sends no change.
 
 ## Verification
 

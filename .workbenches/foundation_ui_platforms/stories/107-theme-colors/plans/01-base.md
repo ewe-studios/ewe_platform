@@ -2,7 +2,7 @@
 
 [Story](../STORY.md) · [Feature](../features/01-base.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The previous plan records approval on 15 December 2026. These revisions await review. Product work stays paused.
 
 ## Acceptance tests first
 
@@ -11,6 +11,15 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 
 - B1. Start with this condition. The window uses a light theme. I select a different dark theme for preview. Confirm that the preview names the dark theme.
 - B2. Start with this condition. A dark preview is open in a light window. I leave the preview unapplied. Confirm that the active theme remains light.
+
+## Kit comparison
+
+Keep the active theme independent of the preview. Confirming another preview clears the value filter and keeps Search.
+Filter by rounded eight-bit red, green, blue and alpha channels before text search.
+This comparison includes inherited matches even when Inherited Colors is clear.
+Otherwise hide inherited entries unless requested. Drop empty categories.
+Trim Search and ignore case. Match category or entry substrings, or a hexadecimal prefix with one optional leading hash.
+Display lowercase channel bytes by truncation. Include alpha only below full opacity.
 
 ## Implementation
 

@@ -11,12 +11,12 @@ The base control specifies the Settings result for a consumer that has no render
 ```gherkin
 Feature: Settings behavior
 
-  Rule: Updates becomes current and the Auto Update row receives focus
+  Rule: Software Update opens Updates and highlights Auto Update without moving keyboard focus
 
     Scenario: Request Reveal Auto Update
       Given the settings fixture exposes Auto Update in Updates
       When I request Reveal Auto Update
-      Then Updates becomes current and the Auto Update row receives focus
+      Then Software Update opens Updates and highlights Auto Update without moving keyboard focus
 ```
 
 ## Verbs (actions)
@@ -29,7 +29,7 @@ Use values and input events. Theme, layout and gallery navigation belong to late
 
 ## Laws
 
-When I request Reveal Auto Update, Updates becomes current and the Auto Update row receives focus.
+When I request Reveal Auto Update, Software Update opens Updates and highlights Auto Update without moving keyboard focus.
 
 ## Invariants
 

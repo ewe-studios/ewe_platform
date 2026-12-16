@@ -1,6 +1,6 @@
 # Plan for Styled Dropdown Button
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. Product work remains paused during this review.
 
 ## Implementation
 
@@ -20,3 +20,9 @@ The owner approves this plan on 15 December 2026.
 Use the [source evidence](../research/01-source.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Acceptance review
+
+Measure the joined halves, frame padding, caret sizes and centers. Compare primary, outline and ghost surfaces.
+Check the shared ghost hover, selection, focus and disabled states. Compare Large and Compact with Medium.
+Use the [gallery cases](../checks/04-acceptance/gallery.feature) and [Kit comparison](../checks/04-acceptance/visuals.md).

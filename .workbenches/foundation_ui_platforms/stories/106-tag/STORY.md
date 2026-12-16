@@ -16,7 +16,9 @@ I can recognize a status across tag styles. A style change preserves the status 
 
 ## Start
 
-A Danger tag identifies an alert.
+A Danger tag identifies an alert. The gallery starts at Medium.
+Compare fixed styles side by side. The size menu is the only Tag action.
+The caller selects shape and fill in the base examples.
 
 ## Behaviours
 
@@ -79,3 +81,5 @@ The application owns the data. The gallery owns its examples. The theme controls
 - [Base](features/01-base.md) · [Proposed plan](plans/01-base.md)
 - [Styled component](features/02-styled-component.md) · [Proposed plan](plans/02-styled-component.md)
 - [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

@@ -6,7 +6,7 @@ This index links reference material for review. It records no owner approval or 
 
 **Where does the example run?** Kit registers `ChartStory` for this panel.
 
-**What needs comparison?** Compare the eight groups in source order. Check that a changed score updates the matching summary without pointer input.
+**What needs comparison?** Compare the eight groups in source order. Read 38 cards. Replay repeats the animation with the same data. The gallery has no score editor.
 
 ## Evidence
 

@@ -36,3 +36,15 @@ Rule: Each thumb appears on its own track and represents its own offset
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+Use the [frame and track measurements](../checks/04-acceptance/visuals.md#list-and-tracks).
+
+```gherkin
+Rule: Placement changes the edges without moving the content
+
+  Scenario: Change only the vertical edge
+    Given I scroll Wide with TopLeft selected
+    When I select TopRight
+    Then the vertical track moves right and the horizontal track stays at the top
+    And the same row stays at the same position
+```

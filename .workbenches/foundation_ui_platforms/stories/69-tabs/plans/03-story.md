@@ -1,6 +1,6 @@
 # Tabs — Story plan
 
-The owner approves this plan on 15 December 2026.
+The prior plan records approval on 15 December 2026. This revision awaits approval.
 
 ## Test plan
 
@@ -11,6 +11,10 @@ The owner approves this plan on 15 December 2026.
 5. Choose Add Tab.
 6. Verify the result. One tab appears after the existing tabs.
 7. Add a tab in Dynamic Tabs and confirm existing tabs keep their order.
+
+Run the [24 cases](../checks/04-acceptance/gallery.feature) locally and through the in-process server.
+Check [layout and interaction evidence](../checks/04-acceptance/visuals.md) for both modes.
+Record missing observations separately. Keep product work paused.
 
 ## Implementation plan
 

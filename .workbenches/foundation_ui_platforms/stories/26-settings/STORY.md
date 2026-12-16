@@ -31,25 +31,25 @@ I open the application and find the Settings control.
 
 1. The settings fixture exposes Auto Update in Updates.
 2. I request Reveal Auto Update.
-3. I observe that Updates becomes current and the Auto Update row receives focus.
+3. I observe that Software Update opens Updates and highlights Auto Update without moving keyboard focus.
 
 #### Activities
 
 - I request Reveal Auto Update.
-- I confirm that Updates becomes current and the Auto Update row receives focus.
+- I confirm that Software Update opens Updates and highlights Auto Update without moving keyboard focus.
 
 ### Example 2
 
 #### Narratives
 
-1. The Settings panel offers Search update.
-2. I activate Search update.
-3. I observe that the search field shows update and the visible matches include the Auto Update row.
+1. The Settings panel offers Search "update".
+2. I activate Search "update".
+3. I observe that the search field shows update and Updates shows only Enable Notifications and Auto Update.
 
 #### Activities
 
-- I activate Search update.
-- I confirm that the search field shows update and the visible matches include the Auto Update row.
+- I activate Search "update".
+- I confirm that the search field shows update and Updates shows only Enable Notifications and Auto Update.
 
 ## Entities and aggregates
 
@@ -58,7 +58,7 @@ I open the application and find the Settings control.
 
 ## End
 
-I see that the search field shows update and the visible matches include the Auto Update row.
+I see that the search field shows update and Updates shows only Enable Notifications and Auto Update.
 
 ## Checks
 
@@ -74,3 +74,18 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 I own my input choices. The control reports the result.
 The host owns device input. The gallery owns its route and fixture.
 See the [source evidence](research/01-source.md).
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Change a setting
+
+### Narratives
+
+1. I open Software Update. Both switches start on.
+2. I turn off Auto Update. Enable Notifications stays on.
+3. I use Reset All. Both switches return to on.
+
+### Activities
+
+- Compare both switch values after each action.
+- Check [the full page](checks/04-acceptance/visuals.md) and [all cases](checks/04-acceptance/gallery.feature).

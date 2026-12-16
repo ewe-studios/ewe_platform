@@ -1,26 +1,22 @@
 # Diff — styled component plan
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This correction awaits review. Product work remains paused.
 
 [Feature](../features/02-styled-component.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
 ## test plan
 
-1. Write all acceptance scenarios first. Give each case separate data.
-2. Prepare the first case. The second change is current in Unified.
-3. I switch from Unified to Split. Verify that the marked lines still identify the second change in the same file.
-4. Prepare the second case. The file contains no changes.
-5. I switch from Split to Unified. Verify that no change marker appears in the gutter.
-
-Compare the rendered parts and accessible names in light and dark themes at narrow and wide widths.
-Use a fixture to own the host driver and reset each case. Keep host operations outside the scenario.
+1. Start each [gallery case](../checks/04-acceptance/gallery.feature) with fresh data.
+2. I choose Split. Check that the two delay expressions align and the review stays below the modified line.
+3. I choose Unified. Check that no change marks appear beside the source.
+4. Compare the [Kit opening view](../../../design/explorer-review/reference/light/24-diff.jpg) separately from interactive results.
 
 ## implementation plan
 
-1. Bind the themed parts to the file and its current changed range. Keep the action rules in Base.
-2. Preserve this rule. The current range belongs to the displayed file.
-3. Run the acceptance cases again. Add unit tests for every covered branch.
-4. Test the boundaries between layers where applicable.
+Use one scroll view with pinned headings. Reset horizontal scrolling on mode changes. Compare the light reference at 1141 by 1399 pixels.
+
+Align the search field and Options on the right. Stack removals above additions in Unified. Pair both sides in Split.
+Place TriangleAlert beside modified line 21. Put the review before line 22. Check the arrows, disclosures and fold controls.
 
 ## Evidence
 

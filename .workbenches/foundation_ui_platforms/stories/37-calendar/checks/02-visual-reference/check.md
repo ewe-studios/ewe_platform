@@ -15,7 +15,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Show the accepted date in its month | a two-month calendar shows February and March | I select 4 March | only 4 March uses the selected style |
+| Show the accepted date in its month | Single month shows December 2026 and today is 16 December | I select 15 December | only 15 December uses the selected style and 16 December keeps the today marker |
 
 ## Gallery
 
@@ -23,7 +23,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Navigate the three-month calendar | the Multiple months example has scrolled from February to April | I select the first available day in April | the selected day is shown in April and other examples keep their own selections |
+| Navigate the three-month calendar | the Multiple months example starts at December 2026 and clips February 2027 | I scroll horizontally to February 2027 | February 2027 fits inside the viewport and the other examples keep their positions |
 
 ## Record the result
 
@@ -41,3 +41,5 @@ python3 -B checks/visual-reference/check.py --story 37-calendar
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [section measurements](../04-acceptance/visuals.md) for both images.

@@ -1,6 +1,10 @@
 # RevealTabFocus — Styled component plan
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. The revision awaits review. Product work remains paused.
+
+Compare the [initial geometry](../checks/04-acceptance/visuals.md). Check the fixed inner height and the narrower inner inputs.
+Scroll Field 8 above the inner clip while Field 9 keeps focus. Check the entire row after Shift+Tab.
+Record the missing dark reference separately.
 
 ## Test plan
 

@@ -1,17 +1,14 @@
 # Plan for NumberInput · Base behavior
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
+Product work remains paused. This revision awaits review. See the [feature](../features/01-base.md) and [Kit image](../../../design/explorer-review/reference/light/49-numberinput.jpg).
 
 ## Test plan
 
-1. Set up the example so that a unit step field has value 9 and maximum 10.
-2. I request one increment.
-3. Verify that the value is 10 and exactly one change is recorded.
-
-Drive the component through a headless test. Use an injected effect recorder for actions that leave the component.
+1. Count one change from 9 to 10 and none on another increase.
+2. Count one change from 1 to 0 and none on another decrease.
+3. From 11 reject Plus and accept Minus to 10.
+4. Verify both decimal step sizes and the formatted step of 100.
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the base behavior to the outcome in the feature.
-3. Run the case and record the observed result.
+Apply the directional bound before stepping. Preserve decimal precision and route Default steps to the application.

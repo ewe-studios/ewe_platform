@@ -22,3 +22,6 @@ The gallery registers [CollapsibleStory](https://github.com/longbridge/gpui-kit/
 These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/16-collapsible.jpg)
+
+The light image ends after Row actions. [Visual evidence](../checks/04-acceptance/visuals.md) separates image measurements from source rules.
+The [avatar initials test](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/avatar/avatar.rs#L301) maps Jason Lee to JL.

@@ -591,3 +591,154 @@ The fixtures now share the gallery opening steps. Only cases that require a spec
 A frame check reads the file size and verifies that Cancel removes the Share dialog body.
 The simulated keyboard check observes focus after Cancel, Close and Escape.
 The Explorer plan owns the gallery navigation workflow. Story 108 describes market prices.
+
+## Inspect browser frame application after a successful response
+
+The browser removes the old story before it applies the new catalog.
+An unsupported property can stop the replacement after the network request succeeds.
+Check expanded and collapsed state separately. Keep the slider available on web clients that support its properties.
+
+## Compare card labels and story headings separately
+
+The card uses a short title. Opening the card displays a longer heading.
+The translation loop checks each string in its own location.
+
+## Preserve the browser session where state matters
+
+Each single action has its own setup. The translation traversal needs one session to verify state across all four languages.
+The isolation test needs two documents in the same service. A successful retry cannot prove reliable browser shutdown.
+
+## Count registrations by the test target
+
+An integration helper can run from the browser acceptance target. Its directory alone cannot establish which command runs it.
+The review separates the 142 frame registrations from simulated input. It checks the actual feature gates.
+
+## Choose search inputs that still match the intended rows
+
+The component catalog now matches several descriptions for `z`. The term `check` matches Checkbox and Spinner.
+The empty query example uses `~` so one Backspace clears it. The single result example uses `checkbox`.
+
+## Measure the native search field before returning its size
+
+The native search bar stops the application when it receives infinite width.
+The compressed fit gives 393 by 56 points. The expanded fit gives 10,000 by 56 points.
+An explicit width of 320 points stays at 320 points.
+
+## Preserve observations in one Explorer session
+
+A replay that checks input success alone can miss changed results after a related route.
+The Sample route integration tests use the shared steps to read observations after each input in the same session.
+The scoped executor keeps a native desktop session on its owning thread.
+The scroll tests read the restored query, focus and measured position.
+The mixed checkbox replay reads the accepted count, selected files, accessible state and returned focus.
+
+The original and replacement test names identify separate sets. Compare both sets to detect accidental removal of unrelated tests.
+
+## Match the simulator app to the source revision
+
+The installed Local app predates the Japanese label change. A test runner rebuild alone cannot update the app.
+The signed Server route verifies the focused command separately from the catalog return.
+
+## Keep the opening section with the document
+
+A direct language link starts in Stories. A normal catalog link starts in Components.
+The return action preserves the section and language of that document.
+
+## Separate discovery totals from execution totals
+
+Discovery checks the names that the test runner can execute. The last route run executes 624 of the 3,480 registered tests.
+The remaining tests need a full run to establish the total time for the desktop job.
+
+## Use the physical cache path for the fixture generator
+
+The fixture resolves the same cached generator source through its physical path.
+This avoids the relative template error without changing the shared registry link. The general build issue remains open.
+
+## Gallery assignment format
+
+The old table reader returns zero keys after the move to numbered stories.
+The Gallery table gives membership. The earlier Explorer table gives display order.
+Seven controlled changes fail the relevant checks. See [issue 2564](https://github.com/ewe-studios/ewe_platform/issues/2564).
+
+## Apple catalog layout
+
+The initial stack measures every interactive preview before it shows the catalog.
+The native Apple list places each of the 84 cards in its own row.
+One viewport handles scrolling. Search replaces the named list and keeps the field active.
+
+## Editor reference sources
+
+Kit uses a pull request patch for Diff. The two editor stories share a Rust project overview.
+A short project brief cannot verify syntax, line alignment or the navigation between changes.
+The Apple check also records rapid search text loss and the signed Checkbox limit.
+
+## Specify List, Editor, Editor Diff and Diff against Kit
+
+Editor Diff compares two read-only documents with changes on lines 10, 38, 44 and 51. Diff folds context independently of file disclosure. List hides three section indices.
+
+## Explorer design history
+
+Commit 780e694a2 adds the approved prototype. Commit f4220cd22 removes its navigation plan during story reorganization. The prototype survives under design/gallery.
+
+## Follow the rendered example
+
+Kit supplies six avatars to the first group. The default limit shows three.
+The second group shows five and an ellipsis. The Explorer repeats a single portrait and adds an unrelated third row.
+The visible result depends on both the example and the component defaults.
+A successful document check cannot verify the application. Test the running controls and compare each visible result separately.
+
+## Separate gallery controls from application examples
+
+Kit shows one illustration in Image. The application example supplies image navigation.
+Message places Retry under the failed response and Open beside the file.
+Speech keeps the temporary transcript separate until the user stops capture. Cancellation discards the pending words.
+A direct choice in Color changes that rating alone. A later change in Default updates both ratings.
+Check the motion setting before comparing a moving highlight. Check the stationary text separately with reduced motion.
+The List example starts with 100 companies. The last full batch brings the total to 6,100.
+
+## Desktop image and layout checks on 16 December 2026
+
+The Avatar checks can read the correct image files before the window draws the portraits.
+Check the first frame after loading and check again after a theme change.
+A correct dot count does not show where the dots appear. Check each dot against the preview bounds.
+A long source line can extend past the next column. Check both column widths and copy the last character after scrolling.
+
+## Gallery and application workflows
+
+The Breadcrumb workflow requires a Home selection before input. The Kit example starts without a selection.
+The Bubble workflow accepts a visible reaction after input. That observation cannot detect a wrong action or count.
+Read both the gallery specification and the executable workflow before accepting a component.
+
+### Check proportions separately from content
+
+Both Breadcrumb frames measure 854 by 57 image pixels. The two paths share a center but occupy different widths.
+Bubble uses 680 of the 854 image pixels for messages. Consecutive messages use smaller gaps than different groups.
+A check that counts messages alone misses both spacing errors.
+Measure image coordinates from the stated origin. Use the source for states outside the captured area.
+
+### Native observation and gallery scope
+
+The Dock driver can find the panel by its description and Back button.
+Collect the panel controls before checking each group. A missing group then has a specific failure message.
+Check the children of All files. A matching label can control a different group in the application preview.
+
+### Separate navigation, captions and layout
+
+Confirm the open panel with its description and Back button before checking the title.
+The Form and GroupBox recheck confirms navigation. The combined request alone cannot identify which selector fails.
+Record the window, action, expected roles and observed values. See [issue 2596](https://github.com/ewe-studios/ewe_platform/issues/2596).
+
+The earlier snapshot in `.artefacts/kit-spec-review/caption-audit.md` shows independent interaction cases in both modes.
+A failed caption can still stop later measurements in the same case.
+At that point, Badge and Collapsible lacked independent full layout checks. Badge now has separate checks.
+The snapshot also shows gaps in frame measurements for Calendar and ColorPicker.
+Check captions separately so each layout and action can report its own result.
+Registration alone cannot confirm a pass. See [issue 2597](https://github.com/ewe-studios/ewe_platform/issues/2597).
+
+### Isolate each gallery action
+
+Use one action in each `When` step. A single line can hide several actions.
+Put the starting state in `Given`. Use a separate example for each size change.
+
+Check that the Size menu opens before comparing colors at a different size.
+If the menu is absent, report the missing menu and leave the color comparison untested.

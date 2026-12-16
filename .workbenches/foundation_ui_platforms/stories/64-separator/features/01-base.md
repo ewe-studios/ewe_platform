@@ -38,3 +38,5 @@ Rule: Focus moves from Before to After without a stop at the separator
 ## Verification
 
 Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
+
+Before and After belong only to this fixture. The gallery values have no actions.

@@ -51,3 +51,8 @@ See the [proposed plan](../plans/02-styled-component.md) for the test and produc
 Implementation requires owner approval. [Return to the story](../STORY.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+[Section measurements and limits](../checks/04-acceptance/visuals.md) · [Light Kit image](../../../design/explorer-review/reference/light/44-marker.jpg)
+
+Check the two equal lines beside Earlier messages. Reject a box around Unread messages.
+Compare trailing Today with the centered Today in Separator. Only the trailing example omits the second line.

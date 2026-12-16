@@ -1,6 +1,6 @@
 # Popover — styled component plan
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
 
 [Feature](../features/02-styled-component.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -28,3 +28,8 @@ Record the host, inputs, observed results and action counts. Attach captures for
 Run the [writing check](../checks/01-coverage/check.md) separately.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Review scope
+
+Use the [Kit measurements and source limits](../checks/04-acceptance/visuals.md).
+Compare the eight sections at the reference width. Check both pane limits and all eight pointer positions with Arrow off and on.

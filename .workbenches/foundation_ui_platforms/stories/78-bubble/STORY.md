@@ -1,27 +1,27 @@
-# Bubble — React to a single reply
+# Bubble — Read chat examples and inspect a reply
 
 ## Context
 
-A reply has an unselected reaction at its end. I want to react to a single reply.
+I compare seven message treatments. I inspect grouped replies, reactions, links, expandable content, read status and failure details.
 
 ## Product goals
 
-- React to a single reply.
+- Read chat examples and inspect a reply.
 - Keep the same outcome in Local and signed Server modes.
 
 ## Owner's outcome
 
-I reached the thumbs-up reaction with Tab. I press Space. The reaction shows its selected state after one action.
+I move focus to the thumbs-up button with Tab. I press Space. The counts stay at 👍 2 and ✨ 1 without a selection change.
 
 ## Start
 
-A reply has an unselected reaction at its end. For the gallery example, I reached the thumbs-up reaction with Tab.
+Back to components has focus when I open Bubble. Like this message shows 👍 2 without selection. The second reply shows ✨ 1.
 
 ## Behaviours
 
-- B1. When I activate the reaction, one reaction action occurs and the reply stays unselected.
+- B1. The base passes an activation to a configured action. The gallery shows static counts.
 - B2. I switch to right-to-left text. The reaction moves to the left edge of the same reply.
-- B3. I press Space. The reaction shows its selected state after one action.
+- B3. I press Space. The counts stay at 👍 2 and ✨ 1 without a selection change.
 - B4. When I move focus to the reaction without activating it, the selection and count stay unchanged.
 
 ## Examples
@@ -30,12 +30,12 @@ A reply has an unselected reaction at its end. For the gallery example, I reache
 
 #### Narratives
 
-I reached the thumbs-up reaction with Tab. I press Space. The reaction shows its selected state after one action.
+I move focus to the thumbs-up button with Tab. I press Space. The counts stay at 👍 2 and ✨ 1 without a selection change.
 
 #### Activities
 
 1. I press Space.
-2. Check that the reaction shows its selected state after one action.
+2. Check that the counts stay at 👍 2 and ✨ 1 without a selection change.
 
 ### Negative example
 
@@ -45,9 +45,9 @@ The reaction starts unselected. When I move focus to the reaction without activa
 
 #### Activities
 
-1. Start with this condition. The reaction starts unselected.
-2. I move focus to the reaction without activating it.
-3. Check that the selection and count stay unchanged.
+1. Start with Back to components focused and Like this message unselected.
+2. I press Tab once.
+3. Like this message has focus. Both counts and the selection stay unchanged.
 
 ## Entities and aggregates
 
@@ -55,7 +55,7 @@ The Bubble example keeps the reply and its reaction count together. The applicat
 
 ## End
 
-The reaction shows its selected state after one action. For the negative example, the selection and count stay unchanged.
+The counts stay at 👍 2 and ✨ 1 without a selection change. For the negative example, the selection and count stay unchanged.
 
 ## Features and plans
 
@@ -74,8 +74,10 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 
 [Goal](../../GOAL.md) · [Reference examples](../../checks/explorer-coverage/08-messages.md#bubble)
 
-Kit registers `BubbleStory` for this component. The proposed plans need owner approval before implementation.
+Kit registers `BubbleStory` for this component. The current owner hold covers all product work.
 
 ### Related children and dependencies
 
 [02-button](../02-button/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

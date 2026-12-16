@@ -2,7 +2,7 @@
 
 [Story](../STORY.md) · [Feature](../features/03-story.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The previous plan records approval on 15 December 2026. These revisions await review. Product work stays paused.
 
 ## Acceptance tests first
 
@@ -11,6 +11,14 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 
 - B4. Start with this condition. I preview a theme different from the active one. I choose Set Theme for the preview. Confirm that the surrounding window adopts the selected colors.
 - B5. Start with this condition. I have applied the preview. I reopen the theme list. Confirm that the selected theme carries the active mark.
+
+## Kit comparison
+
+Use the [visual comparison](../checks/04-acceptance/visuals.md) and [gallery scenarios](../checks/04-acceptance/gallery.feature).
+Check the exact `Search...` prompt and [adjacent checker squares](../checks/04-acceptance/visuals.md#search-prompt-and-checkerboard-evidence).
+Compare all 20 groups and 81 explicit samples in reading order. Keep the two panes independent during scrolling.
+Use the category context menu for Expand All and Collapse All. Use the leaf menu for value filters.
+Check the selector before and after Set Theme. Reject a reset button or Paper and Ink substitutes.
 
 ## Implementation
 
@@ -28,8 +36,8 @@ Keep fixtures in `tests/infra/fixtures/` under the corresponding package.
 
 Run each [named check](../features/03-story.md#named-acceptance-checks). Keep a separate observation and capture for every row.
 
-Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
+Run desktop cases in Local and in-process Server modes. Verify signed Server separately. Compare preview and detail where available.
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
-Kit registers `ThemeColorsStory` for this panel. Compare the preview with the active theme before and after Set Theme. Inspect the current selection in Options.
+Kit registers `ThemeColorsStory` for this panel. Compare the preview with the active theme before and after Set Theme. Inspect the active Check in the theme selector. Options controls inheritance and expansion.
 
 [Kit visual references](../research/01-source.md#reference-images)

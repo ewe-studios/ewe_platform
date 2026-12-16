@@ -5,12 +5,16 @@ The [coverage finish rule](../../../checks/explorer-coverage/README.md#finish-ru
 
 - [Explorer coverage](../../../checks/explorer-coverage/02-settings.md#combobox)
 - [Kit component](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/combobox.rs)
-- [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/combobox_story.rs#L83)
+- [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/combobox_story.rs#L329-L990)
 - [Kit Base module](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/combobox.rs)
 
 ## Behavior evidence
 
-The Kit framework picker includes React. The maximum-two delegate limits selections.
+Default, Multiple, Check icon, Custom trigger, Pinned items and Rich items use Next.js, SvelteKit, Nuxt.js, Remix and Astro.
+Badges, Maximum selections, Overflow and Count use React, Nextjs, Angular, VueJS, Django, Astro, Remix, Svelte, SolidJS and Qwik.
+The first two pinned rows always show checks. They do not set the initial trigger value.
+The university action rebuilds the four original choices with the current query as the fifth choice.
+The custom trigger receives Select framework. Select... is the fallback for a missing placeholder.
 
 ## Registration
 

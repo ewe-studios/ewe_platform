@@ -26,7 +26,7 @@ The theme controls appearance, layout and accessible names. Base retains the act
 ```gherkin
 Feature: Skeleton — Styled component
   Rule: A loading shape never receives focus
-    Scenario: Read a loaded profile
+    Scenario: Inspect the loading profile
       Given the profile is still loading
       When I inspect the loading profile in the text example
       Then a round shape precedes a full line and a shorter line
@@ -38,6 +38,8 @@ Feature: Skeleton — Styled component
 ```
 
 ## Verification
+
+Use the [Text image](../../../design/explorer-review/reference/light/67-skeleton.jpg) for loading only. The loaded profile belongs to the separate Foundation fixture.
 
 Compare the rendered parts and accessible names in light and dark themes at narrow and wide widths.
 Check all scenarios against their stated results. Record any difference before visual review.

@@ -36,3 +36,9 @@ Rule: The underline moves to Documents
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+## Layout checks
+
+Compare the [eight measured sections](../checks/04-acceptance/visuals.md).
+Check active and disabled styles separately. Check long captions at 60px and Unlimited.
+Only the light theme has a matching reference.

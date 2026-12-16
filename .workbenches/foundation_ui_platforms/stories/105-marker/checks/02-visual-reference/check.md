@@ -41,3 +41,10 @@ python3 -B checks/visual-reference/check.py --story 105-marker
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+[Section measurements and limits](../../checks/04-acceptance/visuals.md)
+
+Run all 13 [gallery cases](../../checks/04-acceptance/gallery.feature) in both modes.
+Compare ten sections and 34 rows. Keep Retry with the failed send only.
+The Status failure has no action. Neither button has a Kit callback.
+The loading examples appear together. Exclude Project files, Start loading and reset controls from detail.

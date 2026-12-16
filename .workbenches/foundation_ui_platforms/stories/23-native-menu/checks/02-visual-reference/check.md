@@ -22,9 +22,9 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Choose an enabled item from Open Menu | the Native Menu panel is open on a supported host | I choose an enabled item from Open Menu | the story reports the matching menu click |
+| Clear Word Wrap in Open Menu | the Native Menu panel is open on a supported host | I clear Word Wrap in Open Menu | the next builder menu shows Word Wrap clear |
 
-Use the gallery acceptance checks for these examples.
+Use the [measured visual checks](../04-acceptance/visuals.md) for these examples.
 
 - Builder API
 - Menu Items

@@ -1,6 +1,6 @@
 # Plan for Slider behavior
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
 
 ## Implementation
 
@@ -18,3 +18,9 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Boundary checks
+
+Use the independent 90 to 100 fixture above. The gallery uses different limits.
+Inspect the change list after each request. Expect [100] both times.
+Check a decrease at zero separately. Expect no change.

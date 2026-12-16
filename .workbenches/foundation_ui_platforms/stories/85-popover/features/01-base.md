@@ -48,3 +48,5 @@ Read the public state and action count after each step. Use no theme.
 Check all scenarios against their stated results. Record any difference before visual review.
 
 [Story](../STORY.md) · [Proposed plan](../plans/01-base.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
+
+Workspace access, Done and Open Popover belong only to the Base showcase. The gallery form uses Submit.

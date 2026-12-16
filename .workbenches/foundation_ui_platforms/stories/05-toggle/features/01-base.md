@@ -40,3 +40,7 @@ Each standalone toggle owns one pressed value.
 Observe the control through its public behavior contract without a renderer.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/01-base.md).
+
+A second activation clears Favorite. Neither activation changes Preview.
+The gallery composes independent values and two separate optional single selections.
+See [the selection examples](../checks/04-acceptance/gallery.feature).

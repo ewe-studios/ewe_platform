@@ -2,39 +2,39 @@
 
 ## Context
 
-The themed view presents the file and its current changed range. These scenarios describe proposed Foundation outcomes.
+Use one scroll view with pinned headings. Reset horizontal scrolling on mode changes. Compare the light reference at 1141 by 1399 pixels.
 
 ## Actions
 
-The second change is current in Unified. I switch from Unified to Split. Check that the marked lines still identify the second change in the same file.
+I choose Split. I choose Unified.
 
 ## Scope
 
-The theme controls appearance, layout and accessible names. Base retains the action rules.
+[Story and examples](../STORY.md) · [Kit opening view](../../../design/explorer-review/reference/light/24-diff.jpg) · [Detailed cases](../checks/04-acceptance/gallery.feature)
 
 ## Laws
 
-- L1. I switch from Unified to Split. The marked lines still identify the second change in the same file.
-- L2. When I switch from Split to Unified, no change marker appears in the gutter.
+- L1. The display preserves the selected source and its side.
+- L2. No change marks appear beside the source when I choose Source file.
 
 ## Invariants
 
-- I1. The current range belongs to the displayed file.
+- I1. Display options never edit the supplied text.
 
 ## Scenarios
 
 ```gherkin
 Feature: Diff — Styled component
-  Rule: The current range belongs to the displayed file
-    Scenario: Find the next change
-      Given the second change is current in Unified
-      When I switch from Unified to Split
-      Then the marked lines still identify the second change in the same file
+  Rule: The display preserves the selected source and its side.
+    Scenario: Compare the delay
+      Given I select modified line 21 in Unified
+      When I choose Split
+      Then the two delay expressions align and the review stays below the modified line
 
-    Scenario: The file contains no changes
-      Given the file contains no changes
-      When I switch from Split to Unified
-      Then no change marker appears in the gutter
+    Scenario: Read unchanged code
+      Given I read Source file in Split
+      When I choose Unified
+      Then no change marks appear beside the source
 ```
 
 ## Verification

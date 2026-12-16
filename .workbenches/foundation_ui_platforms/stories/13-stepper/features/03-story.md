@@ -37,6 +37,22 @@ When I select Step 3, the active marker moves to step three and prior steps show
 
 Selecting a step preserves the sequence of step labels.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Horizontal Stepper and Text Center | Numbered circles mark the steps. Horizontal Stepper starts at Step 2. Text Center starts at Step 1. |
+| Icon Stepper | Calendar marks Order Details, Inbox marks Shipping, Frame marks Preview and Info marks Finish. Order Details starts on a dark circle. |
+| Vertical Stepper | Building2, Asterisk, Folder and CircleCheck precede Steps 1 through 4. The first three circles start dark. The last starts pale. Options marks Disabled with Check when active. |
+
+### Light · Horizontal Stepper, Icon Stepper, Vertical Stepper, Text Center
+
+[![Light · Horizontal Stepper, Icon Stepper, Vertical Stepper, Text Center](../../../design/explorer-review/reference/light/72-stepper.jpg)](../../../design/explorer-review/reference/light/72-stepper.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Exercise the example in Local and signed Server modes where supported.
@@ -46,7 +62,13 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 ## Gallery acceptance checks
 
 - **Horizontal Stepper.** Start on Step 2. Select Step 3 and check the current marker. [stepper_story.rs:89](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L89-L104)
-- **Icon Stepper.** Select Preview and check that its icon identifies the active step. [stepper_story.rs:107](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L107-L125)
+- **Icon Stepper.** Select Shipping and check the Inbox marker. Select Preview and check Frame. [stepper_story.rs:107](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L107-L125)
 - **Vertical Stepper.** Confirm the step order runs vertically and the active marker follows a choice. [stepper_story.rs:128](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L128-L156)
 - **Text Center.** Confirm each label aligns to the center of its marker when the sample has wide spacing. [stepper_story.rs:159](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/stepper_story.rs#L159-L189)
 - **Panel settings.** The toolbar sets four sizes and one shared disabled state. [Explorer coverage](../../../checks/explorer-coverage/03-forms.md#stepper)
+
+## Visual acceptance
+
+Use the [measured Kit frames and source dimensions](../checks/04-acceptance/visuals.md).
+Run all ten gallery cases in Local and signed in-process Server modes.
+Start each case with fresh choices 2, 1, 3 and 1. Keep the other groups unchanged after each selection.

@@ -2,11 +2,11 @@
 
 ## Context
 
-Kit registers `BubbleStory` for this component. Use Reactions as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `BubbleStory` for this component. Compare all ten examples with the two Kit captures below.
 
 ## Actions
 
-I reached the thumbs-up reaction with Tab. I press Space. Check that the reaction shows its selected state after one action.
+I move focus to the thumbs-up button with Tab. I press Space. Check that the counts stay at 👍 2 and ✨ 1 without a selection change.
 
 ## Scope
 
@@ -14,28 +14,70 @@ The gallery connects the example to user input. It leaves the application data u
 
 ## Laws
 
-- L1. I press Space. The reaction shows its selected state after one action.
+- L1. I press Space. The counts stay at 👍 2 and ✨ 1 without a selection change.
 - L2. When I move focus to the reaction without activating it, the selection and count stay unchanged.
 
 ## Invariants
 
-- I1. Only activation changes the reaction count.
+- I1. The counts stay at two and one without a selection change.
 
 ## Scenarios
 
 ```gherkin
 Feature: Bubble — Gallery acceptance
-  Rule: Only activation changes the reaction count
+  Rule: The counts stay at two and one without a selection change
     Scenario: React to a single reply
-      Given I reached the thumbs-up reaction with Tab
+      Given Like this message has focus after one Tab from Back to components
+      And the unselected button shows 👍 2 and the other reply shows ✨ 1
       When I press Space
-      Then the reaction shows its selected state after one action
+      Then the counts stay at 👍 2 and ✨ 1 without a selection change
 
     Scenario: The reaction starts unselected
-      Given the reaction starts unselected
-      When I move focus to the reaction without activating it
-      Then the selection and count stay unchanged
+      Given Back to components has focus when Bubble opens
+      And the unselected button shows 👍 2 and the other reply shows ✨ 1
+      When I press Tab once
+      Then Like this message has visible keyboard focus
+      And the counts stay at 👍 2 and ✨ 1 without a selection change
 ```
+
+## Kit sections and images
+
+[Measured section bounds, proportions and rejection checks](../checks/04-acceptance/visuals.md)
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Reactions and Collapsible content | Keep emoji and counts as content. ChevronsUpDown precedes Show more and Show less as the text expands and collapses. |
+| Tooltip and Popover | CircleCheck identifies the feedback control with a tooltip. Info opens failure details. |
+
+### First capture
+
+- Variants shows seven left-aligned rows. Primary uses white text on black. Secondary and Muted use light gray.
+- Tinted uses a darker gray. Outline has a thin border. Destructive uses red text on pale red.
+- Ghost has no frame or inset. The Alignment example puts incoming text above outgoing text.
+- The thumbs-up overlaps the lower right of the outlined message. The sparkle overlaps the upper left of the dark reply.
+- Group shows the first three messages in this capture. The source supplies the fourth message.
+
+### Light · Variants, Alignment, Reactions, Group
+
+[![Light · Variants, Alignment, Reactions, Group](../../../design/explorer-review/reference/light/09-bubble.jpg)](../../../design/explorer-review/reference/light/09-bubble.jpg)
+
+### Second capture
+
+- Links and buttons starts above the visible area. The underlined guide link sits below the first sentence.
+- The report button shares a row with its sentence. Neither the report button nor the thumbs-up changes content.
+- Show more has paired vertical chevrons. Show less restores the single review sentence.
+- A circled check sits below the outgoing message. A circled information icon sits below the red failure.
+- The attachment has a square preview beside two lines of text. The gray paragraph below wraps at the leading edge.
+- The last example has green text, a green border and a pale green background.
+- Check expanded details, hover text and the failure popup separately. Both captures show the resting state.
+
+### Light · Links and buttons examples, Collapsible content, Tooltip, Popover, Rich content, Custom style
+
+[![Light · Links and buttons examples, Collapsible content, Tooltip, Popover, Rich content, Custom style](../../../design/explorer-review/reference/light/09-bubble-page2.jpg)](../../../design/explorer-review/reference/light/09-bubble-page2.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -53,14 +95,13 @@ Keep a capture for each layout. The source links identify examples only.
 
 | Section | Expected observation | Source |
 | --- | --- | --- |
-| Variants | The surfaces differ without changing the message. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L68-L103) |
-| Alignment | The reply moves to its chosen side. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L106-L120) |
-| Reactions | Activation changes the reaction without selecting the reply. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L123-L153) |
-| Group | Grouped replies retain their original order. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L156-L188) |
-| Links and buttons | Open report targets the linked report. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L191-L224) |
+| Variants | Seven distinct messages appear in order from Primary to Ghost. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L68-L103) |
+| Alignment | Incoming appears on the left above Outgoing on the right. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L106-L120) |
+| Reactions | The thumbs-up stays at two and the sparkle stays at one. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L123-L153) |
+| Group | Two left replies precede two right replies. The gap between pairs exceeds either internal gap. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L156-L188) |
+| Links and buttons | The documentation link opens https://gpui-kit.com/. Open report leaves the content unchanged. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L191-L224) |
 | Collapsible content | Expanding reveals the hidden details. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L227-L259) |
 | Tooltip | The hint closes when the pointer leaves. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L262-L280) |
 | Popover | The popup opens beside its reply. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L283-L309) |
 | Rich content | Formatted content remains in reading order. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L312-L340) |
-| Custom style | The custom surface keeps its content readable. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L343-L356) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs) |
+| Custom style | Green text and a green outline appear on pale green. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L343-L356) |

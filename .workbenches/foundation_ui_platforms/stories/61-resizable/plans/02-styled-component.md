@@ -1,12 +1,13 @@
 # Resizable — Styled component plan
 
-The owner approves this plan on 15 December 2026.
+The prior plan records approval on 15 December 2026. This revision remains proposed. Product work stays paused.
 
 ## Test plan
 
-1. Set up this case. Two horizontal panes share a divider.
-2. Drag the divider to the right.
-3. Verify the result. The left pane grows and the right pane shrinks.
+1. Open Growing Panel. Check Left 2 at 200 pixels beside Right (Grow).
+2. Drag the divider 70 pixels right.
+3. Check 270 pixels on the left and a loss of 70 on the right.
+4. Check both limits and [divider states](../checks/04-acceptance/visuals.md).
 
 ## Implementation plan
 

@@ -6,7 +6,7 @@
 
 - [light/81-toolbar.jpg](../../../../design/explorer-review/reference/light/81-toolbar.jpg)
 
-Compare the same example and theme. Record which visible details agree and which differ.
+Use [the section measurements](../04-acceptance/visuals.md). Compare the same example and theme. Record which visible details agree and which differ.
 
 ## Styled component
 
@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Inspect the row | the toolbar shows Document, History and Formatting groups | I inspect the row | spacing separates groups while labels remain visible |
+| Inspect the row | the toolbar shows Document, History and Formatting groups | I inspect the row | three vertical lines separate the groups and font picker without visible group names |
 
 ## Gallery
 
@@ -22,7 +22,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Choose a market with Bold pressed | Bold is pressed and the Market list is open | I choose a market | Bold stays pressed and the Market trigger shows the chosen value |
+| Choose a market with Bold pressed | Bold is pressed and the Market list is open | I choose Hong Kong | Bold stays pressed and the Market trigger shows Hong Kong |
 
 Use the gallery acceptance checks for these examples.
 

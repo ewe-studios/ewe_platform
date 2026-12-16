@@ -45,3 +45,5 @@ Check all scenarios against their stated results. Record any difference before v
 [Story](../STORY.md) · [Proposed plan](../plans/02-styled-component.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+Compare the [section layouts and popup styles](../checks/04-acceptance/visuals.md) in both modes. Only the initial light view has a Kit capture.

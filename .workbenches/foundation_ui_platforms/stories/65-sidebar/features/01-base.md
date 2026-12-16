@@ -35,6 +35,10 @@ Rule: The same route is selected
 
 
 
+Keep Documentation and Tutorial across placement, mode and disclosure changes. Reject Travel and Quantum.
+
 ## Verification
+
+[Visual criteria](../checks/04-acceptance/visuals.md)
 
 Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).

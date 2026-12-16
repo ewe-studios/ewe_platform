@@ -22,7 +22,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Only the animation answer remains visible | The Default section is in single mode with “Is it accessible?” open with “Is it accessible?” open | I open “Is it animated?” | Only the animation answer remains visible |
+| Only the animation answer remains visible in Default. Account Settings stays open | The Default section is in single mode with “Is it accessible?” open | I open “Is it animated?” | Only the animation answer remains visible in Default. Account Settings stays open |
 | Its panel stays hidden and the expanded items stay open | The Disabled item header is visible and closed | I activate Disabled item | Its panel stays hidden and the expanded items stay open |
 
 Use the gallery acceptance checks for these examples.
@@ -46,3 +46,6 @@ python3 -B checks/visual-reference/check.py --story 52-accordion
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [section measurements and negative checks](../04-acceptance/visuals.md) for the light comparison.
+No dark Accordion capture is available.

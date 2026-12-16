@@ -14,7 +14,7 @@ Feature: Move through a collection
     Scenario: B4 — I press Right on the first item
       Given the Basic example starts on the first item
       When I press Right on the first item
-      Then the second item and its caption appear together
+      Then the centered numeral 2 appears with the second indicator selected
 
     Scenario: B5 — I choose Previous on the second item
       Given the second item is current
@@ -26,7 +26,7 @@ Feature: Move through a collection
 
 | Behaviour | Trigger | Effect |
 | --- | --- | --- |
-| B4 | I press Right on the first item | the second item and its caption appear together |
+| B4 | I press Right on the first item | the centered numeral 2 appears with the second indicator selected |
 | B5 | I choose Previous on the second item | the first item returns |
 
 ## Scope
@@ -39,8 +39,27 @@ L1. Opposite moves restore the original item away from the bounds.
 
 ## Invariants
 
-I1. One bounded move changes the position by at most one.
+I1. A bounded Previous or Next action moves at most one position.
 I2. Repeating an observation leaves the ordered items and current position unchanged.
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Basic, Multiple items, Looping and Controlled | ChevronLeft and ChevronRight flank the slides. Dim unavailable directions at the ends. Looping keeps both directions available. |
+| Custom controls and Vertical | Back and Forward replace the arrows. Vertical uses ChevronUp and ChevronDown above and below the slides. |
+
+### Light · Basic, Custom controls, Multiple items heading and description
+
+[![Light · Basic, Custom controls, Multiple items heading and description](../../../design/explorer-review/reference/light/12-carousel.jpg)](../../../design/explorer-review/reference/light/12-carousel.jpg)
+
+### Light · Vertical navigation description, Looping, Controlled
+
+[![Light · Vertical navigation description, Looping, Controlled](../../../design/explorer-review/reference/light/12-carousel-page2.jpg)](../../../design/explorer-review/reference/light/12-carousel-page2.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -72,3 +91,16 @@ See the [proposed plan](../plans/03-story.md) for the test and production bounda
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+## Gallery comparison
+
+Exercise all six groups independently. Check exact copy, geometry and selection before and after each action.
+Keep the Controlled report synchronized with both arrow and command input.
+
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+
+### Keep positions when the size changes
+
+I move each group away from its starting position. I choose XSmall, Small, Large and Medium.
+Each arrow and page button follows the [size table](../checks/04-acceptance/visuals.md#button-sizes-from-source).
+The current pages, disabled directions and Controlled report stay unchanged.

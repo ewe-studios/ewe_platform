@@ -2,7 +2,10 @@
 
 [Story](../STORY.md) · [Feature](../features/03-story.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The earlier plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
+
+Run all 15 cases in each delivery mode. Verify both reload actions, counter intervals and all three boundary rows.
+[Gallery cases](../checks/04-acceptance/gallery.feature) · [Kit images and measurements](../checks/04-acceptance/visuals.md)
 
 ## Acceptance tests first
 
@@ -28,7 +31,7 @@ Keep fixtures in `tests/infra/fixtures/` under the corresponding package.
 
 Run each [named check](../features/03-story.md#named-acceptance-checks). Keep a separate observation and capture for every row.
 
-Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
+Repeat in Local and in-process Server modes on supported hosts. Compare preview and detail where available.
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
 Kit registers `ShellStory` for this panel. Use the desktop gallery only. Compare Off, both quote rates and repaint alone. Repainting alone must not change prices. Compare the Rust and JavaScript boards.
 

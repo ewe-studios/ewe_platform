@@ -19,13 +19,13 @@ The theme controls appearance, layout and accessible names. Base retains the act
 
 ## Invariants
 
-- I1. Only activation changes the reaction count.
+- I1. The application supplies the reaction count.
 
 ## Scenarios
 
 ```gherkin
 Feature: Bubble — Styled component
-  Rule: Only activation changes the reaction count
+  Rule: The application supplies the reaction count
     Scenario: React to a single reply
       Given the reaction sits at the logical end
       When I switch to right-to-left text
@@ -45,3 +45,9 @@ Check all scenarios against their stated results. Record any difference before v
 [Story](../STORY.md) · [Proposed plan](../plans/02-styled-component.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Direction evidence
+
+Keep this manual check open. The two Kit images show left-to-right text only.
+Record the reply and its end reaction before the change, after switching direction and after restoration.
+Compare both edges and the count each time. A different reply on the opposite edge cannot prove this change.

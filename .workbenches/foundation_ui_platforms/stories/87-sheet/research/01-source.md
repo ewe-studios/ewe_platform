@@ -1,7 +1,8 @@
 # Sheet source evidence
 
-Kit registers `SheetStory` for this component. Inspect Placement and Focus back test in the reference example.
-The Foundation outcome concerns the open panel and its logical edge. The example provides context for the proposed checks.
+Kit registers `SheetStory` for this component. Inspect Options, Placement, Scrollable Sheet and Focus back test in the reference example.
+The Foundation logical end example differs from the physical Kit placements.
+See the [measurements](../checks/04-acceptance/visuals.md). The source supplies the open states.
 
 ## Kit revision
 
@@ -28,7 +29,7 @@ This source index makes no claim of owner approval or test success.
 
 ## Reference images
 
-These Kit captures show the panel layout and visible states.
+The single Kit image shows the closed light gallery.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/64-sheet.jpg)
 

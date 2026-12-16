@@ -23,3 +23,9 @@ These Kit captures show the panel layout and visible states.
 - [Light Kit capture](../../../design/explorer-review/reference/light/62-settings.jpg)
 - [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/62-settings-page2.jpg)
 - [Dark Kit capture](../../../design/explorer-review/reference/dark/62-settings.jpg)
+
+The [reveal contract](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/setting/settings.rs#L625-L639) keeps focus in place.
+It clears a filter that hides the row. Assistive technology announces the item.
+The first input inside Settings or ten active seconds starts the fade.
+The [filter](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/setting/item.rs#L232-L250) includes descriptions.
+Thus update matches Enable Notifications too. The custom repository row has no matching keyword.

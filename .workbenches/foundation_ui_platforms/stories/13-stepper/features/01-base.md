@@ -11,12 +11,19 @@ The base control specifies the Stepper result for a consumer that has no rendere
 ```gherkin
 Feature: Stepper behavior
 
-  Rule: Step three becomes active and emits its step index
+  Rule: Step three becomes active and reports zero-based index 2
 
     Scenario: Activate step three
       Given step two is active and step three permits selection
       When I activate step three
-      Then step three becomes active and emits its step index
+      Then step three becomes active and reports zero-based index 2
+
+  Rule: Disabled input leaves the selection unchanged
+
+    Scenario: Reject disabled input
+      Given Step 2 is current and the group is disabled
+      When I activate Step 3
+      Then Step 2 remains current and the control reports no index
 ```
 
 ## Verbs (actions)
@@ -29,7 +36,7 @@ Use values and input events. Theme, layout and gallery navigation belong to late
 
 ## Laws
 
-When I activate step three, step three becomes active and emits its step index.
+When I activate step three, step three becomes active and reports zero-based index 2.
 
 ## Invariants
 

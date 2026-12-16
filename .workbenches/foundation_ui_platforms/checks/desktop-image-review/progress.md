@@ -16,7 +16,7 @@ The [historical host fixture](https://github.com/ewe-studios/ewe_platform/blob/b
 | `components_back_restores_the_scrolled_image_arrow_and_filter` | Separate regression | Pass |
 | `image_detail_browses_past_an_unavailable_second_image` | Separate regression | Pass |
 
-The [visual sample test](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L59) also passes.
+The [visual sample test](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L59) also passes.
 The [workflow integration test](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/experience.rs#L36) passes for the three visual routes.
 These checks cover different paths. The workflow uses its own description and navigation state.
 

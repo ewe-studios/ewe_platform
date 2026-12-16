@@ -1,6 +1,6 @@
 # Plan for Pagination behavior
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. These corrections await review. Product work stays paused.
 
 ## Implementation
 
@@ -18,3 +18,6 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+Check both endpoints and repeated selection. Reject disabled and invalid requests without a change.
+Compare the exact ranges in the [gallery cases](../checks/04-acceptance/gallery.feature). Count accepted changes separately from input attempts.

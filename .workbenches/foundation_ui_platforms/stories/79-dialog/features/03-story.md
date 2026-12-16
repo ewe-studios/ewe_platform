@@ -2,7 +2,7 @@
 
 ## Context
 
-Kit registers `DialogStory` for this component. Use Default and Scrollable as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `DialogStory` for this component. Use the four Kit captures for the nine sections and desktop focus check. These scenarios describe proposed Foundation outcomes.
 
 ## Actions
 
@@ -37,6 +37,33 @@ Feature: Dialog — Gallery acceptance
       Then the form stays open and Cancel remains available
 ```
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Default | The open Basic Dialog has a trailing Close control when enabled. Verify the dark open capture separately. |
+| Custom actions | Custom Buttons opens a dialog with warning-colored TriangleAlert above the Later and Restart Now actions. |
+
+### Light · Default, Custom actions, Scrollable, Data table, Without title, Padding, Custom style, Custom content heading
+
+[![Light · Default, Custom actions, Scrollable, Data table, Without title, Padding, Custom style, Custom content heading](../../../design/explorer-review/reference/light/23-dialog.jpg)](../../../design/explorer-review/reference/light/23-dialog.jpg)
+
+### Light · Scrollable trigger, Data table, Without title, Padding, Custom style, Custom content, Selectable text, Focus return check
+
+[![Light · Scrollable trigger, Data table, Without title, Padding, Custom style, Custom content, Selectable text, Focus return check](../../../design/explorer-review/reference/light/23-dialog-page2.jpg)](../../../design/explorer-review/reference/light/23-dialog-page2.jpg)
+
+### Dark · Basic Dialog open above Default through Custom content. The dialog obscures the middle rows.
+
+[![Dark · Basic Dialog open above Default through Custom content. The dialog obscures the middle rows.](../../../design/explorer-review/reference/dark/23-dialog-open.jpg)](../../../design/explorer-review/reference/dark/23-dialog-open.jpg)
+
+### Dark · Default, Custom actions, Scrollable, Data table, Without title, Padding, Custom style, Custom content heading
+
+[![Dark · Default, Custom actions, Scrollable, Data table, Without title, Padding, Custom style, Custom content heading](../../../design/explorer-review/reference/dark/23-dialog.jpg)](../../../design/explorer-review/reference/dark/23-dialog.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
@@ -62,4 +89,10 @@ Keep a capture for each layout. The source links identify examples only.
 | Custom style | The custom foreground stays legible against the surface. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L488-L504) |
 | Custom content | The narrow form keeps Cancel and Done visible. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L508-L556) |
 | Selectable text | A selected passage copies without the footer text. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L562-L610) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs) |
+
+## Section measurements
+
+[Compare each section with the original Kit images](../checks/04-acceptance/visuals.md).
+Apply all 30 [gallery examples](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Keep the greeting in story state. Confirm shows only “You have pressed confirm.”
+Run Action shows “You have clicked the TestAction.” after dismissal.

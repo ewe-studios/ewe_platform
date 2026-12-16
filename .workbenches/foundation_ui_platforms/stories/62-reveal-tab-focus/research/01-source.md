@@ -19,6 +19,6 @@ The gallery registers [RevealTabFocusStory](https://github.com/longbridge/gpui-k
 
 ## Reference images
 
-These Kit captures show the panel layout and visible states.
+The light capture shows the initial position only. See the [measured layout](../checks/04-acceptance/visuals.md).
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)

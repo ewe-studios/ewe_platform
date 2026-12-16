@@ -46,3 +46,7 @@ python3 -B checks/visual-reference/check.py --story 19-menu
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+The light image shows the closed state only. Compare the two outlined buttons in each pair.
+Check the three centered dashed regions and their spacing against the [gallery check](../04-acceptance/check.md).
+Open states and the dark theme need separate evidence.

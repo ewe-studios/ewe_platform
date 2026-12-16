@@ -51,3 +51,8 @@ See the [proposed plan](../plans/02-styled-component.md) for the test and produc
 Implementation requires owner approval. [Return to the story](../STORY.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Board comparison
+
+Use [Kit measurements](../checks/04-acceptance/visuals.md) for both boards. Change shows only a signed percentage.
+Compare the color against the unrounded difference from opening price. At tick one Meta shows +0.00% in green.

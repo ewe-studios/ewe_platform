@@ -19,6 +19,13 @@ Feature: Styled Checkbox
       Given only one file is selected
       When I inspect the All files indicator
       Then it shows a mixed mark distinct from the check mark
+      And All files shows Minus and README.md shows Check
+      And Cargo.toml and main.rs have empty squares
+
+    Scenario: Keep disabled values visible
+      Given Checked and Unchecked share a row
+      When I try each disabled option
+      Then Checked keeps its muted Check and Unchecked keeps its empty square
 ```
 
 ## Verbs (actions)
@@ -42,3 +49,5 @@ The mixed mark differs from the checked mark.
 Inspect the themed view in light and dark themes at wide and narrow widths.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/02-styled-component.md).
+
+[Section measurements and image comparisons](../checks/04-acceptance/visuals.md)

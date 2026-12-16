@@ -54,6 +54,20 @@ A dark preview is open in a light window.
 - I leave the preview unapplied.
 - Check that the active theme remains light.
 
+### Example 3 — Find and copy a color
+
+#### Narratives
+
+1. I search for Primary. I see all four Primary colors and both matching Sidebar names.
+2. I clear Search and compare Global Overlay with transparent Tab Background.
+
+#### Activities
+
+- I filter Global Overlay by value. Only Overlay remains.
+- I copy `#0000000d`. The clipboard and notification include the alpha digits.
+
+[Gallery actions](checks/04-acceptance/gallery.feature) · [Measured Kit views](checks/04-acceptance/visuals.md)
+
 ## Entities and aggregates
 
 The ThemeColors example groups the preview and active theme. The application supplies the content.
@@ -79,3 +93,5 @@ The application owns the data. The gallery owns its examples. The theme controls
 - [Base](features/01-base.md) · [Proposed plan](plans/01-base.md)
 - [Styled component](features/02-styled-component.md) · [Proposed plan](plans/02-styled-component.md)
 - [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

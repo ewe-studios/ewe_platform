@@ -2,7 +2,7 @@
 
 ## Context
 
-The headless contract lets a caller choose and confirm a date range. The base reference defines behavior before the themed component presents it.
+The headless contract lets a caller choose a date range. The base reference defines behavior before the themed component presents it.
 
 ## Scenarios
 
@@ -14,14 +14,14 @@ Feature: DatePicker Base behavior
     Scenario: Complete an initially empty range
       Given the draft has the start date 29 February 2028
       When I choose 3 March as the end date
-      Then the draft contains both endpoints in date order
+      Then the picker accepts both endpoints in date order
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Complete an initially empty range | The draft contains both endpoints in date order. |
+| Complete an initially empty range | The picker accepts both endpoints in date order. |
 
 ## Scope
 
@@ -29,7 +29,7 @@ Own the state and emitted effects needed to complete an initially empty range. T
 
 ## Laws
 
-L1. A range can be confirmed only when both valid endpoints exist.
+L1. The second valid date emits one complete range. The first date emits no change.
 
 ## Invariants
 

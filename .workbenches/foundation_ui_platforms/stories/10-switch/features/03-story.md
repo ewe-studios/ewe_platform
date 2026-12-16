@@ -13,12 +13,12 @@ The Kit gallery registers [SwitchStory](https://github.com/longbridge/gpui-kit/b
 ```gherkin
 Feature: Switch gallery example
 
-  Rule: The switch stays off and emits no change
+  Rule: Airplane mode stays on
 
     Scenario: Try the disabled switch label
-      Given a switch is disabled and off
+      Given Airplane mode is disabled and on
       When I click its label
-      Then the switch stays off and emits no change
+      Then Airplane mode stays on
 ```
 
 ## Verbs (actions)
@@ -31,15 +31,34 @@ Use a gallery fixture with the reference example. The gallery owns its route and
 
 ## Laws
 
-When I click its label, the switch stays off and emits no change.
+When I click its label, Airplane mode stays on.
 
 ## Invariants
 
 A disabled switch emits no change.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Default and Long labels | The contrasting circular thumb sits at the right for Product updates and left for Security alerts. Long labels place the switch before wrapping text. |
+| Disabled and Color | The two disabled switches keep their thumbs at the right. Success uses a green track. Destructive starts off. The disabled green switch stays faint. |
+
+### Light · Default, Long labels, Disabled, Color
+
+[![Light · Default, Long labels, Disabled, Color](../../../design/explorer-review/reference/light/73-switch.jpg)](../../../design/explorer-review/reference/light/73-switch.jpg)
+
+### Dark · Default, Long labels, Disabled, Color
+
+[![Dark · Default, Long labels, Disabled, Color](../../../design/explorer-review/reference/dark/73-switch.jpg)](../../../design/explorer-review/reference/dark/73-switch.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
-Exercise the example in Local and signed Server modes where supported.
+Exercise the example in local and in-process server modes.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/03-story.md).
 
@@ -49,4 +68,12 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 - **Long labels.** Confirm long text remains readable and the label activates the corresponding switch. [switch_story.rs:146](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L146-L174)
 - **Disabled.** Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [switch_story.rs:177](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L177-L193)
 - **Color.** Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [switch_story.rs:196](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L196-L227)
-- **Panel options.** The  supplies the initial values. The track dimensions come from the public reference control. [reference state](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L43-L54)
+- **Panel options.** The Kit story sets the initial values. The track dimensions come from the public reference control. [reference state](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L43-L54)
+
+## Visual acceptance
+
+Use the [section measurements and source dimensions](../checks/04-acceptance/visuals.md).
+Run all [sixteen gallery cases](../checks/04-acceptance/gallery.feature) on local and in-process server desktops.
+The four sections contain exactly two, two, two and three switches in that order.
+Only Product updates, Security alerts, transcription, Success and Destructive accept changes.
+Changing the size preserves all nine values and their availability.

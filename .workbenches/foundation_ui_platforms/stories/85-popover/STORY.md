@@ -79,3 +79,13 @@ Kit registers `PopoverStory` for this component. The proposed plans need owner a
 ### Related children and dependencies
 
 [93-popup](../93-popup/STORY.md) · [28-input](../28-input/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery examples
+
+I open Popover. Default Open shows its message before I choose a trigger.
+I compare Default, Form, List, Right click, Custom style, Async submenu, Boundary and Anchor in order.
+I can close a form, choose a row, dismiss a secondary panel and read a menu result.
+I compare the same wide popup in two panes. I switch Arrow on and off for eight positions.
+Use the [19 cases](checks/04-acceptance/gallery.feature) and [visual checks](checks/04-acceptance/visuals.md) in both modes.

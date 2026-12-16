@@ -6,7 +6,7 @@ The themed view presents the trigger and its delayed preview. These scenarios de
 
 ## Actions
 
-The long documentation card is open. I scroll the long card to its final line. Check that the last line is visible and the page keeps its position.
+The long documentation card is open. I scroll the long card to its final line. Check that I see “See API reference” and the page keeps its position.
 
 ## Scope
 
@@ -16,6 +16,9 @@ The theme controls appearance, layout and accessible names. Base retains the act
 
 - L1. I scroll the long card to its final line. The last line is visible and the page keeps its position.
 - L2. When I dismiss the card, the parent page retains its original scroll position.
+
+- L3. The documentation body spans 440 pixels. Its height stops at 180 pixels. Only the body scrolls.
+- L4. Top anchors put the card below its trigger. Bottom anchors put it above. The styled gap is four pixels.
 
 ## Invariants
 
@@ -29,7 +32,7 @@ Feature: HoverCard — Styled component
     Scenario: Read a long preview
       Given the long documentation card is open
       When I scroll the long card to its final line
-      Then the last line is visible and the page keeps its position
+      Then I see “See API reference” and the page keeps its position
 
     Scenario: The card is scrolled to its last line
       Given the card is scrolled to its last line

@@ -1,19 +1,19 @@
 # Plan for Rating gallery example
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. Product work stays paused pending review of these revisions.
 
 ## Implementation
 
-- Set up the fixture so the read-only example displays two stars.
-- Use the public control interface to perform the action in the [scenario](../features/03-story.md).
-- Expose the result for inspection so the check can confirm that the example still displays two stars.
+- Use the [Kit layout](../checks/04-acceptance/visuals.md) and [light capture](../../../design/explorer-review/reference/light/56-rating.jpg).
+- Start with Medium and three groups of five. Keep Disabled at two.
+- Share the Default value with Color. Keep changes in Color local until Default changes.
+- Keep hover separate from selection. Apply size changes to all three groups.
 
 ## Test
 
-- Start with a fresh fixture and confirm the starting state.
-- Exercise the example in Local and signed Server modes where supported.
-- Verify that the example still displays two stars.
-- Record the input path and observed result. Keep the result pending until the check runs.
+Run the [gallery feature](../features/03-story.md) and [all eleven cases](../checks/04-acceptance/gallery.feature) in both modes.
+Compare text, frames, icon positions, colors and focus. Reject extra stars, sections or dispatches.
+Record [visual and interaction results](../checks/04-acceptance/check.md) separately.
 
 ## Reference
 

@@ -2,47 +2,50 @@
 
 ## Context
 
-I use the component explorer to learn how Breadcrumb works.
+I want to compare a plain path with one that reports the link I choose.
 
 ## Product goals
 
-- Read the current location and return to a parent.
-- Make this result observable. The example displays “Selected: Documents”.
+- Read each path from Home to its current location.
+- Choose a link without changing the location or leaving the page.
 
 ## Owner's outcome
 
-As an application user, I want to read the current location and return to a parent.
+I can tell which levels accept an action and which level marks my location.
 
 ## Start
 
-The Interactive example shows Home, Documents, Projects and Current.
+Default shows Home, Documents and Projects. Interactive adds Current after Projects.
+Neither path shows a selection report. Neither path has a Reset button.
 
 ## Behaviours
 
-- The callback receives Documents once.
-- Separators appear between segments and Projects appears last.
+- Default has three plain labels. Interactive has plain Home and three links.
+- Each trail emphasizes its last label. A selection never moves this emphasis.
+- A chevron separates each pair. It points toward the next label in the reading direction.
+- Only Documents, Projects and Current in Interactive replace the selection report.
 
 ## Examples
 
 ### Narratives
 
-1. The Interactive example shows Home, Documents, Projects and Current.
-2. Activate Documents.
-3. The example displays “Selected: Documents”.
+I choose Documents in Interactive. The report reads “Selected: Documents”.
+I choose Projects in Default. The report still reads “Selected: Documents”.
+I choose Current in Interactive. The report now reads “Selected: Current”.
 
 ### Activities
 
-- Check the main interaction from the explorer.
-- Activating a segment without a callback leaves the selection unchanged.
+1. Compare both paths with the [Kit image](../../design/explorer-review/reference/light/08-breadcrumb.jpg).
+2. Check each link and each plain label against the [examples](checks/04-acceptance/gallery.feature).
+3. Change the reading direction. Check the label order and the chevrons.
 
 ## Entities and aggregates
 
-- The example owns its inputs and reports the visible result.
-- Breadcrumb groups the state used in the example. The path has Home, Documents and Projects.
+Each path has ordered labels and a current location. Interactive also has one optional selection report.
 
 ## End
 
-The example displays “Selected: Documents”.
+Both paths retain their order. The last link I choose determines the single report below Interactive.
 
 ## Checks
 
@@ -62,3 +65,5 @@ The linked source defines the reference behavior. The plans remain proposed.
 | [Base](features/01-base.md) | [Plan](plans/01-base.md) |
 | [Styled component](features/02-styled-component.md) | [Plan](plans/02-styled-component.md) |
 | [Story](features/03-story.md) | [Plan](plans/03-story.md) |
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

@@ -12,9 +12,9 @@ Feature: OtpInput Themed component
   Rule: The user can track the active cell
 
     Scenario: Track the active cell
-      Given the first three cells of a grouped code are full
-      When I enter one more digit
-      Then the first cell after the gap fills and focus advances to the next cell
+      Given Default has focus and contains 123 in the first triple
+      When I type 4
+      Then cell four shows an Asterisk and cell five shows the focus ring
 ```
 
 ## Verbs (actions)
@@ -39,4 +39,4 @@ I1. Group gaps never enter the code buffer.
 
 Render the case with the configured theme. Compare the output and inspect the accessibility tree where the case specifies it. See the [proposed plan](../plans/02-styled-component.md).
 
-[Kit visual references](../research/01-source.md#reference-images)
+[Section dimensions and focus states](../checks/04-acceptance/visuals.md) · [Kit visual references](../research/01-source.md#reference-images)

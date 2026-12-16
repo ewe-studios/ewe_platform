@@ -3,7 +3,7 @@
 ## Context
 
 Kit registers `WelcomeStory` for this panel.
-The example tracks the introduction and selection.
+The Welcome route opens Introduction directly. Kit renders its project README as selectable Markdown.
 
 ## Product goals
 
@@ -20,10 +20,10 @@ The introduction is open.
 
 ## Behaviours
 
-- B1. I open Welcome again. One introduction stays open.
+- B1. I open Introduction again. One introduction stays open.
 - B2. I return to the same panel. No duplicate page appears.
 - B3. I select a paragraph and scroll. The text remains selectable in the formatted document.
-- B4. I open Welcome. The panel title reads Introduction.
+- B4. I open Introduction. The panel title reads Introduction.
 - B5. I scroll down the introduction. I can select a new passage without opening another panel.
 
 ## Examples
@@ -32,12 +32,12 @@ The introduction is open.
 
 #### Narratives
 
-1. I open Welcome again.
+1. I open Introduction again.
 2. I check that one introduction stays open.
 
 #### Activities
 
-- I open Welcome.
+- I open Introduction.
 - I confirm that the panel title reads Introduction.
 
 ### Example 2 — I return to the same panel
@@ -53,6 +53,19 @@ One Introduction panel is already open.
 
 - I return to the same panel.
 - Check that no duplicate page appears.
+
+### Example 3 — Replace a selection after scrolling
+
+#### Narratives
+
+1. I select part of the opening paragraph.
+2. I scroll to Development and select Desktop Gallery (Story).
+3. I move that heading to the middle and copy it.
+
+#### Activities
+
+- Check that the clipboard contains only Desktop Gallery (Story).
+- Check that the header stays fixed and the document stays open.
 
 ## Entities and aggregates
 
@@ -79,3 +92,5 @@ The application owns the data. The gallery owns its examples. The theme controls
 - [Base](features/01-base.md) · [Proposed plan](plans/01-base.md)
 - [Styled component](features/02-styled-component.md) · [Proposed plan](plans/02-styled-component.md)
 - [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

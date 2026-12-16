@@ -26,7 +26,7 @@ The theme controls appearance, layout and accessible names. Base retains the act
 ```gherkin
 Feature: Tooltip — Styled component
   Rule: A hint requires a live trigger
-    Scenario: Remove a hint with its control
+    Scenario: Keep the Info name separate from the hint
       Given the Info control has a shortcut
       When I focus Info
       Then the hint stays separate from the Info control name
@@ -36,6 +36,13 @@ Feature: Tooltip — Styled component
       When I show its hint
       Then the hint contains no shortcut from Info
 ```
+
+## Appearance
+
+[Light layout and popup styles](../checks/04-acceptance/visuals.md)
+
+Search prefers left, Info prefers below and the button Hover me prefers right.
+Info and the plain Hover me share Control+Shift+Delete. Keep that shortcut out of all other hints.
 
 ## Verification
 

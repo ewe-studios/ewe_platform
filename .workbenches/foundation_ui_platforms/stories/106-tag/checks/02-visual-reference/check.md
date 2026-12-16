@@ -41,3 +41,5 @@ python3 -B checks/visual-reference/check.py --story 106-tag
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [section measurements](../04-acceptance/visuals.md) for each comparison.

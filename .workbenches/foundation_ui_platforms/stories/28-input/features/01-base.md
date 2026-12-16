@@ -13,19 +13,25 @@ Feature: Input Base behavior
 
     Scenario: Normalize phone entry
       Given the phone field is empty
-      When I enter 4155550123
-      Then the raw value is 4155550123
+      When I enter 4155550198
+      Then the raw value is 4155550198
+
+    Scenario: Reject punctuation
+      Given the suffix field contains A9
+      When I paste !
+      Then the field still contains A9
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Normalize phone entry | The raw value is 4155550123. |
+| Normalize phone entry | The raw value is 4155550198. |
+| Reject punctuation | Typing or pasting ! leaves A9 unchanged. |
 
 ## Scope
 
-Own the state and emitted effects needed to normalize phone entry. The themed component owns drawing and focus appearance.
+Own the state and emitted effects for phone masks, suffix validation, selection and suggestion matching. The themed component owns drawing and focus appearance.
 
 ## Laws
 

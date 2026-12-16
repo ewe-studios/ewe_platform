@@ -1,6 +1,6 @@
 # Plan for Clipboard · Themed component
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
+The original plan records approval on 15 December 2026. The revised plan awaits review. Product work stays paused. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -17,3 +17,10 @@ Inspect the themed rendering against the source record. Repeat at both review wi
 3. Run the case and record the observed result.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Feedback checks
+
+Compare the [light image](../../../design/explorer-review/reference/light/15-clipboard.jpg) with the [section measurements](../checks/04-acceptance/visuals.md).
+Measure the leading Copy icon and the trailing Copy suffix. Check the accessible name of the suffix.
+Activate each by pointer and keyboard. Verify that Check replaces only the active icon for two seconds.
+Record dark comparison as open until a matching Kit image exists.

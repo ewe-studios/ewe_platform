@@ -14,14 +14,14 @@ Feature: Editor Base behavior
     Scenario: Undo a text edit
       Given the latest edit changed print() to print(x)
       When I undo the edit
-      Then the latest edit changed print() to print(x)
+      Then the document contains print() again
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Undo a text edit | The latest edit changed print() to print(x). |
+| Undo a text edit | The editor restores print(). |
 
 ## Scope
 

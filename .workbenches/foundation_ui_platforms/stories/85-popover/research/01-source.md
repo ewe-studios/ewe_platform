@@ -1,6 +1,6 @@
 # Popover source evidence
 
-Kit registers `PopoverStory` for this component. Inspect Form and Boundary in the reference example.
+Kit registers `PopoverStory` for this component. Inspect all eight sections in the reference example.
 The Foundation outcome concerns the trigger and its temporary form. The example provides context for the proposed checks.
 
 ## Kit revision

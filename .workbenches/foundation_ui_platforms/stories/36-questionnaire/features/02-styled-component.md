@@ -12,16 +12,16 @@ Feature: Questionnaire Themed component
   Rule: The user can attach an error to its question
 
     Scenario: Attach an error to its question
-      Given a server error targets Runtime
+      Given a server error targets the workspace question
       When I view that question
-      Then its error appears next to its answer
+      Then both workspace choices have red borders and the error appears below Team
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Attach an error to its question | Its error appears next to its answer. |
+| Attach an error to its question | Both workspace choices have red borders and the error appears below Team. |
 
 ## Scope
 

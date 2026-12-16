@@ -21,3 +21,7 @@ The Kit gallery registers [RadioStory](https://github.com/longbridge/gpui-kit/bl
 These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/55-radio.jpg)
+
+The [component](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/radio.rs#L244-L264) draws a Check for a selected option.
+The [size menu](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L580-L612) changes both groups.
+See the [measured anchors](../checks/04-acceptance/visuals.md).

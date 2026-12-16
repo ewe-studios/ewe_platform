@@ -1,6 +1,6 @@
 # Message — styled component plan
 
-The owner approves this plan on 15 December 2026.
+Product implementation remains on hold. These corrections do not grant approval.
 
 [Feature](../features/02-styled-component.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -18,7 +18,7 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 ## implementation plan
 
 1. Bind the themed parts to the message and its attached file. Keep the action rules in Base.
-2. Preserve this rule. A retry cannot change an unrelated draft.
+2. Preserve this rule. Direction changes keep each action with its message.
 3. Run the acceptance cases again. Add unit tests for every covered branch.
 4. Test the boundaries between layers where applicable.
 
@@ -28,3 +28,7 @@ Record the host, inputs, observed results and action counts. Attach captures for
 Run the [writing check](../checks/01-coverage/check.md) separately.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+[Kit layout and comparison limits](../checks/04-acceptance/visuals.md)
+
+Use separate Foundation data for this feature. The gallery has no failed file or draft.

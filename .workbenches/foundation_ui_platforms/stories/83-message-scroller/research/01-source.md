@@ -32,3 +32,5 @@ These Kit captures show the panel layout and visible states.
 - [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/46-messagescroller-page2.jpg)
 
 [Story](../STORY.md)
+
+[Seven sections, measured positions and comparison gaps](../checks/04-acceptance/visuals.md)

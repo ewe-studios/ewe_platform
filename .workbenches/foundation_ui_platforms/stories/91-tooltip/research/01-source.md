@@ -1,6 +1,6 @@
 # Tooltip source evidence
 
-Kit registers `TooltipStory` for this component. Inspect Button and Removed trigger in the reference example.
+Kit registers `TooltipStory` for this component. Inspect all nine groups in the [visual review](../checks/04-acceptance/visuals.md).
 The Foundation outcome concerns the trigger and its pending hint. The example provides context for the proposed checks.
 
 ## Kit revision
@@ -28,7 +28,7 @@ This source index makes no claim of owner approval or test success.
 
 ## Reference images
 
-These Kit captures show the panel layout and visible states.
+The light capture ends at the top of the Removed trigger frame. It shows no open hint.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/82-tooltip.jpg)
 

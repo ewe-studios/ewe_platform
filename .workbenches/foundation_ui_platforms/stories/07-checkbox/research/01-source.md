@@ -22,3 +22,8 @@ These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/14-checkbox.jpg)
 - [Dark Kit capture](../../../design/explorer-review/reference/dark/14-checkbox.jpg)
+
+The [story body](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L65-L227) binds All files to README.md, Cargo.toml and main.rs.
+The first file starts checked. Each independent option has its own value.
+The [section layout](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L392-L443) centers the examples.
+See the [measured reference guide](../checks/04-acceptance/visuals.md).

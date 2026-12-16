@@ -2,7 +2,7 @@
 
 ## Context
 
-Kit registers `AlertDialogStory` for this component. Use Default and Prevent close as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `AlertDialogStory` for this component. Compare all ten sections in order. These scenarios describe proposed Foundation outcomes.
 
 ## Actions
 
@@ -37,6 +37,23 @@ Feature: AlertDialog — Gallery acceptance
       Then Sync in progress stays open without closing the dialog
 ```
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Imperative API | Delete File opens a dialog with danger-colored Info. |
+| Icon | A warning triangle appears above Network Permission Required. Allow sits above Deny. |
+
+The image stops at the Keyboard description. Use the Kit source for the dialogs and lower controls.
+
+### Light · Default, Imperative API, Icon, Destructive, Without title, Custom footer, Custom content, Keyboard heading and description
+
+[![Light · Default, Imperative API, Icon, Destructive, Without title, Custom footer, Custom content, Keyboard heading and description](../../../design/explorer-review/reference/light/04-alertdialog.jpg)](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
@@ -63,4 +80,13 @@ Keep a capture for each layout. The source links identify examples only.
 | Keyboard | Escape leaves Review Notice open. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L272-L287) |
 | Confirm mode | Open Confirmation offers acceptance and cancellation. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L288-L299) |
 | Prevent close | Close and Wait both leave Sync in progress open. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs#L300-L325) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs) |
+
+## Reference comparison
+
+[Section measurements and open states](../checks/04-acceptance/visuals.md) · [Local Kit image](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 40 tests.
+The light image shows seven full groups and part of Keyboard. Use source evidence for the remaining states.
+
+The [case mapping](../checks/04-acceptance/check.md#case-mapping) separates the page description from the ten section descriptions.
+Run all 40 tests per mode, even when the page description differs.

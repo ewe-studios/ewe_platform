@@ -10,21 +10,16 @@ Compare the same example and theme. Record which visible details agree and which
 
 ## Styled component
 
-Open the [styled component feature](../../features/02-styled-component.md).
-
-| Example | Set up | Do | Check |
-| --- | --- | --- | --- |
-| Recover from an empty search | the search returns no projects | I inspect the empty search in a narrow view | No projects found and Clear search remain readable together |
-| The empty view contains a long message | the empty view contains a long message | I narrow the layout | the message does not cover Clear search |
+Compare the [styled component](../../features/02-styled-component.md) with the light capture at 1141 by 1399 pixels.
+Default centers a 32-pixel Folder tile above the title. Its two actions have an eight-pixel gap. Learn more sits below.
+Outline has an inset dashed border and HardDrive. Background uses a muted fill at 30 percent opacity.
+Bell sits above No notifications. RotateCw precedes Refresh. Only the Avatar heading and description follow in this image.
 
 ## Gallery
 
-Open the [gallery feature](../../features/03-story.md).
-
-| Example | Set up | Do | Check |
-| --- | --- | --- | --- |
-| Recover from an empty search | No projects found appears for my query | I choose Clear search after a search with no matches | the query clears and the example returns to its reset state |
-| The search has no results | the search has no results | I try Next with no matching rows | no previous project opens |
+Check the [gallery feature](../../features/03-story.md). Use the [19 cases](../04-acceptance/gallery.feature) in both modes. Scroll through Minimal.
+Compare avatar order, Plus, both Search prefixes, Folder on result rows and Inbox above the Chinese text.
+Check the [source](../../research/01-source.md) for content below the capture. No dark or lower capture exists.
 
 ## Record the result
 

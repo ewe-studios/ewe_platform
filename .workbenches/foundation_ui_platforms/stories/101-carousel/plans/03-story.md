@@ -9,7 +9,7 @@ The owner approves this plan on 15 December 2026. Verification remains separate.
 Use an independent fixture for each scenario in `tests/acceptance/`.
 The scenario calls named steps. A driver supplies the input and returns the observation.
 
-- B4. Start with this condition. The Basic example starts on the first item. I press Right on the first item. Confirm that the second item and its caption appear together.
+- B4. Start with this condition. The Basic example starts on the first item. I press Right on the first item. Confirm that the centered numeral 2 appears with the second indicator selected.
 - B5. Start with this condition. The second item is current. I choose Previous on the second item. Confirm that the first item returns.
 
 ## Implementation
@@ -33,3 +33,18 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Kit registers `CarouselStory` for this panel. Compare basic, custom, multiple-item and vertical controls. Test wrapping separately. Use Go to first and Go to last in Controlled.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Gallery comparison
+
+Exercise all six groups independently. Check exact copy, geometry and selection before and after each action.
+Keep the Controlled report synchronized with both arrow and command input.
+
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+
+Product work remains paused. The previous approval record does not cover these revisions.
+
+### Keep positions when the size changes
+
+I move each group away from its starting position. I choose XSmall, Small, Large and Medium.
+Each arrow and page button follows the [size table](../checks/04-acceptance/visuals.md#button-sizes-from-source).
+The current pages, disabled directions and Controlled report stay unchanged.

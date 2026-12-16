@@ -744,3 +744,204 @@ The [Gallery](checks/explorer-test-migration/gallery-detail.md), [Message](check
 All 211 checks pass together on Mac. The replacements detect 352 incorrect observations.
 After retirement, 142 frame checks, 48 simulated desktop outcomes and ten integration checks pass.
 The desktop runner lists 2,904 tests. The inventory has 48 originals left, including 17 mixed cases.
+
+## Browser catalog return
+
+[Issue 2536](https://github.com/ewe-studios/ewe_platform/issues/2536) records the blank catalog after a language change.
+The browser now handles expanded state, range limits, step and slider scale.
+The Explorer shows its compatibility notice when the web host lacks drawing or viewport support.
+The [remaining browser work](https://github.com/ewe-studios/ewe_platform/issues/2537) affects Tabs, Tree, Chart and Icon.
+All 35 focused frame tests pass on Mac. Two controlled omissions fail at the expected assertions.
+The catalog availability check passes for web and desktop clients with vocabulary versions 16 and 18.
+The generated runtime check passes. Signed Chromium restores the catalog and keeps two documents independent.
+[Issue 2431](https://github.com/ewe-studios/ewe_platform/issues/2431) tracks a separate manifest failure in the broader JavaScript suite.
+
+## Translated language cards
+
+[Issue 2538](https://github.com/ewe-studios/ewe_platform/issues/2538) records seven short card titles without translations.
+The catalog now supplies French, Japanese and Arabic titles. The detail headings keep their existing wording.
+Chromium passes the four-language traversal in Local and signed Server modes.
+The translated text still needs review by fluent readers.
+
+## Chromium language checks
+
+The [browser evidence](checks/explorer-test-migration/browser-language.md) covers 14 shared actions per delivery mode.
+The runner also lists four host checks and one registration check. All 32 live cases detect the intended wrong observation.
+All 17 signed Server checks pass. Each Local run passes 14 of 15 cases.
+The three different cases that time out during shutdown pass on retry. [Issue 2550](https://github.com/ewe-studios/ewe_platform/issues/2550) remains open.
+
+## Independent registration review
+
+The [review](checks/explorer-test-migration/review.md) accounts for all 217 original desktop cases.
+It links 164 individually and maps 53 through migration records. The published desktop runner lists 2,904 tests.
+The default browser target lists 50 live Chromium checks and one registration check.
+The integration target lists 47 default cases. The desktop feature adds two more.
+
+## Browser catalog filters
+
+The [catalog checks](checks/explorer-test-migration/browser-catalog.md) pass together and separately in Local and signed Server Chromium.
+Both checks reject an incorrect empty message. Stories retains its original search and return checks.
+
+## Apple search field measurement
+
+[Issue 2340](https://github.com/ewe-studios/ewe_platform/issues/2340) reproduces twice on the dedicated simulator before the change.
+The renderer now uses native fitting sizes for missing and infinite width requests.
+All three SearchFieldTests pass on the Apple mobile simulator version 27.0.
+The test run uses a temporary package manifest that excludes the desktop observer. The repository manifest stays unchanged.
+The [catalog layout stall](https://github.com/ewe-studios/ewe_platform/issues/2551) still prevents verification of the full navigation path.
+
+## Sample route and Settings and Forms test migration
+
+The Mac verifies 48 original tests and 624 replacements in one build.
+All 664 probes fail at the assertion for the changed result.
+The final build discovers 3,480 tests. All 624 replacements pass after the original tests retire.
+See the [Sample route](checks/explorer-test-migration/sample-routes.md) and [Settings and Forms](checks/explorer-test-migration/settings-forms.md) records.
+
+The [independent inventory](checks/explorer-test-migration/review.md) distinguishes 142 frame checks from 3,214 simulated input cases and 124 integration checks.
+
+## Apple language verification
+
+The [Apple report](checks/explorer-test-migration/apple-language.md) records one passing signed Server command example and three passing search field tests.
+The 14 proposed Apple cases remain in the assigned worktree. Both original batches stay registered.
+The catalog layout stall and the Local fixture build prevent full verification.
+
+## Direct story return
+
+The [direct route test](checks/explorer-test-migration/direct-story-return.md) fails before the correction. Five integration checks pass after it.
+The Apple simulator still needs a fresh run.
+
+## Final desktop route verification
+
+All 600 shared route cases and 24 integration checks pass on Mac after retirement.
+The final executable lists 3,480 tests. The focused run takes 1,061.41 seconds.
+The signed Apple simulator now opens Missing Command after the return to Stories. The remaining Apple checks continue.
+
+## Current Local simulator application
+
+The [Local fixture build](checks/explorer-test-migration/apple-local-build.md) uses the source that includes the direct story correction.
+The device and simulator libraries compile. The executable, signature and packaged resources pass inspection.
+The simulator run checks application behavior separately.
+
+## Gallery registration
+
+Both [Gallery checks](checks/explorer-test-migration/gallery-registration.md) pass on the Mac.
+The source map and the active frame contain the same 84 distinct keys.
+The separate order check uses the approved Explorer order from `9ecf7dddb`.
+The complete integration run continues.
+
+## Apple catalog startup
+
+The [simulator check](checks/explorer-test-migration/apple-return.md) verifies Local startup, paced search, clear, Checkbox, return and story selection.
+The rebuilt signed Server passes all seven language examples. All 49 Mac integration checks pass.
+Rapid typing and the Local language cases require separate checks.
+
+## Editor reference corrections
+
+The owner requests corrections for the code examples. The three gallery plans link to the Kit images.
+The [Diff plan](stories/80-diff/plans/03-story.md) identifies both changes in the retry example.
+[Editor](stories/33-editor/plans/03-story.md) and [Editor Diff](stories/34-editor-diff/plans/03-story.md) use the same Rust source.
+The tests must expose the current sample mismatch before the product changes.
+
+## Specify List, Editor, Editor Diff and Diff against Kit
+
+I checked the original examples and corrected the first independent review findings. The four scenario files parse as Gherkin. Product verification remains open.
+
+## Explorer design recovery
+
+The workbench now links the approved 15 December layout and the interactive prototype. Desktop implementation remains deferred until component acceptance.
+
+## Gallery specification revision
+
+The owner requests detailed examples, matching icons and images inside the feature documents.
+The 84 dedicated gallery features now link their 138 Kit images. The scenario check compiles 1519 examples.
+The image checker rejects six deliberately incorrect documents. The story coverage check passes for 118 stories.
+Independent reviewers compare the text with the Kit stories and images. The review finds and corrects conflicts in the expected results.
+The approval check still reports the previous Calendar change and the requested revisions to 84 gallery files.
+The original approval record stays unchanged. These revisions await review. The checks do not establish product acceptance.
+See [Icon](https://github.com/ewe-studios/ewe_platform/issues/2576) and [Avatar](https://github.com/ewe-studios/ewe_platform/issues/2579) for confirmed Explorer gaps.
+
+## Independent gallery review on 16 December 2026
+
+Three reviewers compare 84 tabs with the Kit source and 138 reference images.
+A second review checks the changes across all three groups.
+The corrections affect 71 stories and 64 gallery scenario files.
+The Mac checks cover 118 stories, 138 linked images and 1,631 compiled scenarios. All three document checks pass.
+The [review steps](checks/gallery-scenarios/check.md) explain how to compare each observation with Kit.
+
+The specification lock still reports differences in 84 feature records. The original approval record stays unchanged.
+A separate simulated desktop run for Avatar passes 27 checks and fails 10.
+Both delivery modes fail the same five checks for portrait identity, grouping, overlap and overflow.
+[Issue 2579](https://github.com/ewe-studios/ewe_platform/issues/2579) remains open. Product changes and desktop migration remain separate.
+
+## Desktop review on 16 December 2026
+
+The document checks cover 118 stories, 84 gallery pages, 1,631 scenarios and 138 reference images.
+The Mac runs the new gallery with grouped navigation, search and a theme control.
+Ten focused desktop checks pass in Local and in-process Server modes.
+These checks cover Avatar groups, Diff navigation and text, List companies and Button navigation.
+Six integration checks pass for Diff, Editor, EditorDiff and message actions.
+Six more checks pass for preview layout and return navigation.
+
+The live Avatar page shows three portraits above five after a theme change.
+The initial view shows empty circles. The light theme gives the fallback icons low contrast.
+EditorDiff fails the column check at both widths. [Issue 2446](https://github.com/ewe-studios/ewe_platform/issues/2446) tracks the correction.
+The full component runs and the live visual review remain open.
+
+## Acceptance review only
+
+The owner pauses product implementation. The first 48 reviewers each own one gallery component.
+The [review instructions](tasks/01-component-stories/task.md#acceptance-review-on-16-december-2026) define the visual evidence and executable checks.
+The current Breadcrumb page shows one path and Reset. Kit shows Default and Interactive.
+The Bubble workflow expects a reaction change. The Kit gallery keeps the two counts unchanged.
+The previous document checks do not prove live behavior.
+
+### Visual evidence for all gallery components
+
+The first group covers 48 components. The second group covers the remaining 36 components.
+Each of the 84 gallery features links to its own visual guide. The guides reference all 138 assigned Kit images.
+The source mapping check covers 118 stories. The gallery check accepts 1,655 examples at this stage.
+The visual guides state relative positions, measurements and visible states. Some cases need a manual comparison.
+The executable checks remain under review. Keep the application changes on hold.
+
+### Desktop acceptance evidence on 16 December 2026
+
+The native control suite lists 434 tests. The simulated suite lists 5,086 tests before the latest shared workflow changes.
+These counts describe registrations. They do not describe passes.
+The following checks fail in both Local and in-process Server modes on the Mac.
+
+| Example | Observed result | Required Kit result |
+| --- | --- | --- |
+| [Breadcrumb](stories/53-breadcrumb/checks/04-acceptance/visuals.md) | Selected: Home appears on entry. | No selection appears before input. |
+| [Bubble](stories/78-bubble/checks/04-acceptance/visuals.md) | The first grouped reply and the disclosure action are absent. | Show the four replies in two pairs. Show more expands the review. |
+| [Badge](stories/100-badge/checks/04-acceptance/visuals.md) | The description refers to the Inbox command. | Explain the red dot and unread count. |
+
+The first native Dock check times out in Local and signed Server modes.
+The revised driver reaches the panel in both modes. Both runs report the missing Editor group before the style action.
+The combined build lists 5,099 simulated tests, 434 native control tests and 57 integration tests.
+Seven of nine focused integration checks pass. Bubble lacks the disclosure action.
+The Checkbox detail connects All files to Notes and Photos. Kit connects it to README.md, Cargo.toml and main.rs.
+[Issue 2595](https://github.com/ewe-studios/ewe_platform/issues/2595) tracks the Checkbox mismatch.
+The visual checker accepts the three controls and rejects all 15 altered records.
+The document checks do not establish a live visual match.
+See [Breadcrumb](https://github.com/ewe-studios/ewe_platform/issues/2588), [Bubble](https://github.com/ewe-studios/ewe_platform/issues/2592) and [Dock](https://github.com/ewe-studios/ewe_platform/issues/2593).
+
+### Native desktop sample on 16 December 2026
+
+The Mac run in `.artefacts/kit-spec-review/native-sample.log` reports 24 failures.
+The observer finds no matching window in six cases. Sixteen requests fail their observation conditions.
+These 22 failures do not establish product regressions.
+Both Dock runs open the panel and report the missing Search control.
+
+All four Form and GroupBox checks fail in `.artefacts/kit-spec-review/heading-recheck.log`.
+Both Local and signed Server modes request `panel-title` and `panel-description` as text with bounds.
+A separate check finds the description and Back button in all four windows.
+[Issue 2596](https://github.com/ewe-studios/ewe_platform/issues/2596) tracks native observation.
+[Issue 2597](https://github.com/ewe-studios/ewe_platform/issues/2597) tracks stale page descriptions.
+
+### Gallery review on 16 December 2026
+
+Structural checks pass for 1,862 Gherkin examples across 84 gallery pages, 118 component stories and 138 Kit captures.
+The revised Rust test mappings remain local and pending. The structural checks do not establish visual agreement.
+
+- Badge lacks the Size menu. The color comparison after a size change remains untested. See [issue 2600](https://github.com/ewe-studios/ewe_platform/issues/2600).
+- DescriptionList starts at horizontal position 281 pixels. The Kit frame starts at 338 pixels. See [issue 2598](https://github.com/ewe-studios/ewe_platform/issues/2598).

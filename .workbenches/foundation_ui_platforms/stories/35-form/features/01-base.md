@@ -15,6 +15,15 @@ Feature: Form Base behavior
       Given Email, Bio and birthday have drafts
       When I replace Email with pat@example.test
       Then Email changes and Bio and birthday retain their drafts
+
+  Rule: Both choices share one value
+
+    Scenario: Clear the future events choice
+      Given I select a birthday and choose #EF4444
+      When I enable Subscribe our newsletter
+      Then both choices turn on
+      When I clear Use this color for future events
+      Then both choices turn off and the date and color stay unchanged
 ```
 
 ## Verbs (actions)
@@ -22,14 +31,17 @@ Feature: Form Base behavior
 | Action | Effect |
 | --- | --- |
 | Change only email | Email changes and Bio and birthday retain their drafts. |
+| Toggle either choice | Both controls change together. |
 
 ## Scope
 
-Own the state and emitted effects needed to change only email. The themed component owns drawing and focus appearance.
+Keep field drafts independent and share one value between the two choices. The themed component owns drawing and focus appearance.
 
 ## Laws
 
-L1. Changing one field changes only its own draft.
+L1. Each text, date, title and color edit changes only that value.
+
+L2. Both choice controls read and write one Boolean value.
 
 ## Invariants
 

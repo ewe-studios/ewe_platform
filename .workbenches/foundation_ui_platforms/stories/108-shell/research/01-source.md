@@ -24,3 +24,7 @@ These Kit captures show the panel layout and visible states.
 - [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/63-shell-visual-only-page2.jpg)
 
 [Story](../STORY.md)
+
+## Script sources
+
+[quotes/main.js](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/js/quotes/main.js) · [quotes/ui.js](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/js/quotes/ui.js) · [motion/main.js](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/js/motion/main.js)

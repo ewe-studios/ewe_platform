@@ -15,3 +15,7 @@ The links use Kit revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`. Coverage 
 These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/42-liveregion.jpg)
+
+The [light image measurements](../checks/04-acceptance/visuals.md) cover the initial state.
+The story owns the count and failure flag. The Kit component receives text and priority.
+The platform announces changed nonempty text on a stable node. Empty text and unchanged text produce no speech.

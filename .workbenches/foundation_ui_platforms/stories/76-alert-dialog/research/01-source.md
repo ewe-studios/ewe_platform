@@ -1,6 +1,6 @@
 # AlertDialog source evidence
 
-Kit registers `AlertDialogStory` for this component. Inspect Default and Prevent close in the reference example.
+Kit registers `AlertDialogStory` for this component. Inspect all ten sections in the reference example.
 The Foundation outcome concerns the pending decision and its allowed actions. The example provides context for the proposed checks.
 
 ## Kit revision
@@ -33,3 +33,10 @@ These Kit captures show the panel layout and visible states.
 - [Light Kit capture](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
 
 [Story](../STORY.md)
+
+## Reference comparison
+
+[Section measurements and open states](../checks/04-acceptance/visuals.md) · [Local Kit image](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 39 scenarios.
+The light image shows seven full groups and part of Keyboard. Use source evidence for the remaining states.

@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Field 8 appears with focus inside both scroll areas | Field 9 has focus inside the inner scroll area | I press Shift+Tab to reach a clipped Field 8 | Field 8 appears with focus inside both scroll areas |
+| Field 8 appears with focus inside both scroll areas | Field 9 has focus and the inner viewport clips Field 8 above it | I press Shift+Tab | Field 8 appears with focus inside both scroll areas |
 
 ## Gallery
 
@@ -27,7 +27,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 Use the gallery acceptance checks for these examples.
 
-- Nested scroll areas
+- [Nested scroll areas](../04-acceptance/visuals.md#nested-scroll-areas)
 
 ## Record the result
 

@@ -46,6 +46,22 @@ Rule: Focus reaches Field 11 and the outer viewport exposes it
 
 - **Nested scroll areas**. Traverse Fields 1 through 14 forward and backward. Each field is visible when focused, including Fields 5 through 10 inside the nested form. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/reveal_tab_focus_story.rs#L67-L101)
 
+[Section measurements and negative checks](../checks/04-acceptance/visuals.md)
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Nested scroll areas | Numbered labels and inputs identify the focus targets. No dedicated focus icon appears. |
+
+### Light · Nested scroll areas
+
+[![Light · Nested scroll areas](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).

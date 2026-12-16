@@ -3,6 +3,8 @@
 This inventory records assertions visible in the source.
 It gives migration locations and preserves coverage for each host and delivery mode.
 Run evidence belongs to the case record.
+The [registration review](review.md) gives the counts and their source revisions.
+The [headless inventory](headless.md#mac-discovery-and-job-budget) gives the Mac discovery totals.
 
 [Package targets]: ../../../../backends/foundation_ui/examples/component_explorer/Cargo.toml
 [Acceptance module]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/mod.rs
@@ -12,8 +14,12 @@ Run evidence belongs to the case record.
 
 The [package targets] register the [acceptance module], the dedicated desktop runner, and the [shared control target].
 The [CI registration] enables the dedicated and shared desktop targets with the desktop acceptance feature.
-The acceptance module gates Android and overlap cases separately.
-The [Apple mobile target] registers the Swift cases.
+The `android-acceptance` and `overlap-acceptance` features add separate cases.
+Android adds 14 device entries and one registration-table check. The device entries use the ignore attribute by default.
+Overlap adds three Chromium tests and three native service fixture entries.
+The Chromium entries and the fixture server use the ignore attribute by default.
+The [Apple mobile target] registers ten XCTest methods, including two batches of seven language cases.
+The dedicated desktop runner is a custom executable. It runs the Local and Server sequences.
 
 ## Language and native desktop
 
@@ -37,13 +43,18 @@ Keep the held reply cases for explicit concurrent delivery. The sequential concu
 
 ## Browser workflow cases
 
-All cases use Chromium. Shared workflow registrations use Local and Server unless the table says Server only.
+The default acceptance target at `022780686` registers 50 Chromium tests and one registration-table check.
+The 50 live tests use the ignore attribute by default.
+The [language module][browser.rs] registers 15 Local and 17 signed Server browser cases. The [catalog module][catalog.rs] registers four.
+The [language migration](browser-language.md) records the original batches, replacements and results.
+Collection, Task, Message, Order, Settings, Image and Workspace each register a Local and a Server entry.
+Each entry can include several outcomes. The table includes the separate Server-only catalog checks.
 Page identity, request counts and rendering measurements are separate from the user outcome.
 
 | Source | User outcomes and story | Separate evidence or mapping gap |
 | --- | --- | --- |
-| [catalog.rs], catalog and checkbox workflow | 07 Checkbox and 26 Settings. Change selection, visit settings, return to Checkbox, and use the restored example. | Catalog search, empty results, locale and focus persist. Catalog navigation spans 73 Navigation Stack. |
-| [catalog.rs], footer hit target, Server only | 49 Link and 73 Navigation Stack. Open Gallery detail from the footer at wide and phone widths. | One pointer target and footer hit testing are browser integration assertions. |
+| [catalog.rs], catalog and checkbox workflow | 07 Checkbox and 26 Settings. Change selection, visit settings, return to Checkbox, and use the restored example. | Catalog search, empty results, locale and focus persist. Catalog navigation belongs to the [Explorer plan](../../plans/component-explorer.md#structure). |
+| [catalog.rs], footer hit target, Server only | 49 Link and the [Explorer plan](../../plans/component-explorer.md#structure). Open Gallery detail from the footer at wide and phone widths. | One pointer target and footer hit testing are browser integration assertions. |
 | [collection.rs], long, empty and insert | 60 Virtual List, 92 Empty. Keep Row 50 selected after scrolling and after insertion. Select Row 51. Explain an empty list. | Rendered row count and selected-row attributes complement the visible selection. |
 | [interrupt.rs], interrupted task cases | 79 Dialog, 51 Live Region and 86 Progress. Stop or finish the task once and return to the draft. | Focus return, draft identity and status reporting have separate assertions. No numbered record names the complete task workflow. |
 | [message.rs], retry, remove and held retry | 77 Attachment, 82 Message and 83 Message Scroller. Retry succeeds once. Removal clears the attachment. A pending retry cannot restore a removed attachment. | Draft value remains editable across view replacement. Draft identity checks distinguish replacement from a local patch. Held reply gating belongs to integration. |
@@ -158,24 +169,52 @@ The [DataTable migration record](datatable.md#assertion-map) maps them to the or
 
 [DataTable scenarios]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/datatable/desktop.rs
 
+## Additional simulated desktop control cases
+
+The [headless suite root](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/mod.rs) registers these cases in both delivery modes.
+
+| Source | Numbered story | Cases per mode | Observations and migration |
+| --- | --- | ---: | --- |
+| [Avatar registration] | 99 Avatar and 119 Avatar Group | 13 | Check portrait removal and recovery, initials, group overflow, sizes and Back. [Avatar](avatar.md) |
+| [Badge registration] | 100 Badge | 18 | Check count changes, status styles, Pinned text and the accessible label. [Badge](badge.md) |
+| [Checkbox registration] | 07 Checkbox | 47 | Check individual and group selection, disabled input, linked text, resizing and reset. [Checkbox](checkbox.md) |
+| [GridLayout] | 56 Grid Layout | 3 | Reject an occupied drop, move Activity to an available cell and stack the cards with Enter. [Grid Layout](grid-layout.md) |
+| [Progress registration] | 86 Progress | 20 | Read line and circle values. Check independent examples, size choices and reset. [Progress](progress-control.md) |
+| [Radio registration] | 08 Radio and 09 Radio Group | 30 | Check single selection, disabled choices, sizes, and independent examples. [Radio](radio.md) |
+| [Slider registration] | 11 Slider | 53 | Check pointer and key changes, locked controls, ranges, colors, and reset. [Slider](slider.md) |
+| [Stepper registration] | 13 Stepper | 29 | Check step changes, limits, axes, sizes and reset. [Stepper](stepper.md) |
+| [Switch registration] | 10 Switch | 31 | Check pointer and keyboard changes, locked controls, sizes, and reset. [Switch](switch.md) |
+| [Tabs registration] | 69 Tabs | 121 | Check activation, disabled states, navigation, overflow, sizing, reorder and reset. [Tabs](tabs.md) |
+| [Toggle registration] | 05 Toggle and 06 Toggle Group | 39 | Check single and multiple choices, pressed states, keyboard input, size and reset. [Toggle](toggle.md) |
+
+[Avatar registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/avatar/desktop.rs
+[Badge registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/badge/desktop.rs
+[Checkbox registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/checkbox/desktop.rs
+[Progress registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/progress/desktop.rs
+[Radio registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/radio/desktop.rs
+[Slider registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/slider/desktop.rs
+[Stepper registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/stepper/desktop.rs
+[Switch registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/switch/desktop.rs
+[Tabs registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/tabs/desktop.rs
+[Toggle registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/toggle/desktop.rs
+
 ## Shared desktop control cases
 
 The [shared control target] uses one specification per row.
-Each specification has Local and signed Server desktop registrations.
+Seven specifications register 57 Local cases and 57 signed Server desktop cases.
 The linked source lists the complete case names. Keep the registered outcomes while migrating overlapping desktop checks.
 
-| Source | Numbered story | Observations and related evidence |
-| --- | --- | --- |
-| [Alert] | 75 Alert | Dismiss once, reject a repeated dismissal, preserve other banners, restore a banner, keep notice text, read severities and compare sizes. Readable labels and native size checks are distinct. |
-| [Keyboard Hint] | 18 Kbd | Preserve punctuation, Escape, modifier names, literal labels and outline hints. The preview shows three distinct shortcuts. Hint text does not establish that a shortcut executes. |
-| [Pagination] | 14 Pagination | Update the large result set once, keep disabled Page Four, return to the preceding page, and advance the compact example. |
-| [Rating] | 12 Rating | Reflect the new rating in green, reject changing the locked rating, lower a rating, change green independently, and keep values when stars resize. |
-| [Select] | 15 Select | Search, confirm, reopen to read selection, reject locked activation, clear, preserve groups, compare width, keep title and summary, read empty state, select region, resize and reset. See the [Select review](../desktop-select-review/check.md) for individual cases and open product gaps. |
-| [GridLayout] | 56 Grid Layout | Reject a drop onto an occupied cell, move Activity into an available cell, then use Enter to stack both cards in one column. Local and in-process Server cases run separately. |
-| [Tag] | 106 Tag | Read the same labels across variants, preserve the custom label, check shape and color examples, and keep Danger across sizes. Text and appearance are separate observations. |
-| [Tooltip] | 91 Tooltip | Removing the button offers Restore. Restoring the button brings back Remove Me. Hover delay, placement and spoken description need separate evidence. |
+| Source | Numbered story | Cases per mode | Observations and related evidence |
+| --- | --- | ---: | --- |
+| [Alert] | 75 Alert | 14 | Dismiss once, reject a repeated dismissal, preserve other banners, restore a banner, keep notice text, read severities and compare sizes. Readable labels and native size checks are distinct. |
+| [Keyboard Hint] | 18 Kbd | 9 | Preserve punctuation, Escape, modifier names, literal labels and outline hints. The preview shows three distinct shortcuts. Hint text does not establish that a shortcut executes. |
+| [Pagination] | 14 Pagination | 4 | Update the large result set once, keep disabled Page Four, return to the preceding page, and advance the compact example. |
+| [Rating] | 12 Rating | 5 | Reflect the new rating in green, reject changing the locked rating, lower a rating, change green independently, and keep values when stars resize. |
+| [Select] | 15 Select | 15 | Search, confirm, reopen to read selection, reject locked activation, clear, preserve groups, compare width, keep title and summary, read empty state, select region, resize and reset. See the [Select review](../desktop-select-review/check.md) for individual cases and open product gaps. |
+| [Tag] | 106 Tag | 8 | Read the same labels across variants, preserve the custom label, check shape and color examples, and keep Danger across sizes. Text and appearance are separate observations. |
+| [Tooltip] | 91 Tooltip | 2 | Removing the button offers Restore. Restoring the button brings back Remove Me. Hover delay, placement and spoken description need separate evidence. |
 
-[browser.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/browser.rs
+[browser.rs]: https://github.com/ewe-studios/ewe_platform/blob/022780686b241153899a5f71a363d1979d9065d8/backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/language/mod.rs
 [android.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/android.rs
 [LanguageUITests.swift]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/ios/LanguageUITests.swift
 [desktop.rs]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/desktop.rs
@@ -223,7 +262,25 @@ Each shared case opens a fresh fixture. Each case runs in Local and in-process S
 
 | Source | Cases per mode | Fixture and observations |
 | --- | --- | --- |
-| [Clipboard and Message samples](message-samples.md) | 8 | Simulated desktop. Clipboard copy and confirmation, the edited reply draft, and the sample response chunks. |
-| [Gallery detail](gallery-detail.md) | 12 | Simulated desktop. Catalog and detail queries, visible entries, selection, focus and return after resize. |
-| [Owned frame outcomes](owned-outcomes.md) | 71 | Action frames. Named nodes, text, labels and enabled state across 28 panels, nine Stories, categories and Share. |
-| [Detail Share](owned-outcomes.md#action-and-renderer-evidence) | 4 | Simulated desktop. Keyboard dismissal and opener focus after Cancel, Close and Escape. Check the access value after reopening. |
+| [Clipboard and Message samples](message-samples.md) | 8 | Simulated desktop. Clipboard copy and confirmation, the edited reply draft, and the sample response chunks. [Clipboard registration], [Message registration] and [Message Scroller registration]. |
+| [Gallery detail](gallery-detail.md) | 12 | Simulated desktop. Catalog and detail queries, visible entries, selection, focus and return after resize. [Gallery detail registration]. |
+| [Owned frame outcomes](owned-outcomes.md) | 71 | Action frames. Named nodes, text, labels and enabled state across 28 panels, nine Stories, categories and Share. [Owned outcome registration]. |
+| [Detail Share](owned-outcomes.md#action-and-renderer-evidence) | 4 | Simulated desktop. Keyboard dismissal and opener focus after Cancel, Close and Escape. Check the access value after reopening. [Owned outcome registration]. |
+
+[Clipboard registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/clipboard/desktop.rs
+[Message registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/message/desktop.rs
+[Message Scroller registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/message_scroller/desktop.rs
+[Gallery detail registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/gallery_detail/desktop.rs
+[Owned outcome registration]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/owned_outcomes/desktop.rs
+
+## Simulated desktop sample routes and Settings and Forms
+
+| Source | Cases per mode | Observations |
+| --- | --- | --- |
+| [Sample route registrations] | 230 | Check control and Story outcomes, focus, language, selection, assets and return. [Migration record](sample-routes.md) |
+| [Settings and Forms registrations] | 70 | Check drafts, search, pressed keys, setting changes, validation, receipts and categories. [Migration record](settings-forms.md) |
+
+Each case starts a fresh Local or in-process Server fixture.
+
+[Sample route registrations]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/sample_routes/desktop.rs
+[Settings and Forms registrations]: ../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/workflows/settings_forms/desktop.rs

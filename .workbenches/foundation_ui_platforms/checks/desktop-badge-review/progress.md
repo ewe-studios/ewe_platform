@@ -33,7 +33,7 @@ Each test runs in both modes.
 | 6 | [Size and Color](https://github.com/ewe-studios/ewe_platform/blob/8f8ea964d91e3e3d8826f1717e125a86fdec236b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L128) | Four sizes change the geometry. The painted colors match. Nested indicators stay apart. |
 | 7 | [Badge icon and Nested](https://github.com/ewe-studios/ewe_platform/blob/8f8ea964d91e3e3d8826f1717e125a86fdec236b/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/badge_review.rs#L86) | The status labels remain distinct. The count 212 shows 99+. |
 | 8 | [Document pin geometry](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/badge_simulated_desktop.rs#L186) | The historical geometry check moved to the renderer test. It passes in Local and Server modes, at both widths and in both reading directions. |
-| 9 | [Gallery](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L59) | Reset restores 3. Back returns focus to Badge. |
+| 9 | [Gallery](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs#L59) | Reset restores 3. Back returns focus to Badge. |
 
 The [Badge assertion map](../explorer-test-migration/badge.md) links each current test observation to its assertion.
 The separate `document_keeps_its_text_and_pin_status` case reads Document and Pinned. It remains separate from story outcomes B1–B5.

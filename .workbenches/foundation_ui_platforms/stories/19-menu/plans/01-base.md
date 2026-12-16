@@ -1,6 +1,6 @@
 # Plan for Menu behavior
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. These corrections await review.
 
 ## Implementation
 
@@ -18,3 +18,6 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+Compare one Search activation with one shortcut on separate fixtures.
+Count SearchAll events. Display text alone cannot prove the event count.

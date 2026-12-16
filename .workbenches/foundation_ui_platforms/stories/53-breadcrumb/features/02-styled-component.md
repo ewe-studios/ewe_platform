@@ -36,3 +36,5 @@ Rule: Separators appear between segments and Projects appears last
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+[Measured Kit layout and rejection checks](../checks/04-acceptance/visuals.md)

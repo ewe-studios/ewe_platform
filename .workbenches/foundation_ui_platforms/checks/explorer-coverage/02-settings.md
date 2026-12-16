@@ -6,7 +6,8 @@
 
 [Feature 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/features/01-outcome.md) · [Plan 01-outcome](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/02-choose/plans/01-outcome.md)
 
-Existing evidence is available in the [family headless checks](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L114). Match each assertion to a row before closing it.
+The [Settings and Forms migration](../explorer-test-migration/settings-forms.md) maps current evidence.
+The original evidence is in the [family headless checks](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L114). Match each assertion to a row before closing it.
 
 ## Panels
 
@@ -18,7 +19,7 @@ Existing evidence is available in the [family headless checks](../../../../backe
 
 Catalog outcome. Switch to loading and activate the sample. Check the loading indicator and zero activation while busy.
 
-**Verified local evidence.** Save accepts one activation, blocks another while busy, and finishes in both delivery modes. See the [existing save outcome test](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L114).
+**Verified local evidence.** Save accepts one activation, blocks another while busy, and finishes in both delivery modes. See the [existing save outcome test](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L114).
 **Baseline gap.** Revision `be398a401` shows the save sample alone. It fails four checks for the reference examples.
 
 **Current evidence.** The [Button acceptance record](../explorer-button/progress.md) links four passing desktop checks.

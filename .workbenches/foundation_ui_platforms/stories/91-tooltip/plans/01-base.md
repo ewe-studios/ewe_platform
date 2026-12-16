@@ -1,6 +1,6 @@
 # Tooltip — base behavior plan
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. Implementation remains paused for these revisions.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -21,6 +21,12 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 2. Preserve this rule. A hint requires a live trigger.
 3. Run the acceptance cases again. Add unit tests for every covered branch.
 4. Test the boundaries between layers where applicable.
+
+## Boundary checks
+
+Use a controlled clock. Check Default at 499 and 500 milliseconds. Check Slow at 999 and 1000 milliseconds.
+Move directly from Immediate to Slow. Check that only the Slow text appears without advancing time.
+Remove the trigger at 499 milliseconds. Advance past its deadline. Reject any delayed hint.
 
 ## Evidence
 

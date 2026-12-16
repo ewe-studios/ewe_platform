@@ -92,3 +92,17 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery examples
+
+I open [six examples](checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+I read the [section descriptions and controls](checks/04-acceptance/visuals.md) in order.
+
+1. I type 8 in Default. I can step to 9 or 7.
+2. I try to replace Disabled with 42. It keeps 100.
+3. I enter digits in Suffix. Info leaves them unchanged and opens no help. Minus stops at zero.
+4. I lower Range from 10 to 9 and from 1 to 0. Each limit blocks only the outward step.
+5. I increase Number format by 100. I read 1,334.56.
+6. I step through 0.9, 1.0 and 1.5 in both directions. The step changes at one.

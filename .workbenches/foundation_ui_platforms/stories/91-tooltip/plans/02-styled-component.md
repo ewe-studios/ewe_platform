@@ -1,6 +1,6 @@
 # Tooltip — styled component plan
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. Implementation remains paused for these revisions.
 
 [Feature](../features/02-styled-component.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -21,6 +21,13 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 2. Preserve this rule. A hint requires a live trigger.
 3. Run the acceptance cases again. Add unit tests for every covered branch.
 4. Test the boundaries between layers where applicable.
+
+## Appearance checks
+
+Use the [Kit measurements](../checks/04-acceptance/visuals.md) for the light theme.
+Compare Check in the square and circle, the right thumb, outline Heart and Copy.
+Check the preferred sides with space available. Compare the action shortcut on both Info and plain Hover me.
+Treat keyboard focus and dark appearance as separate live checks.
 
 ## Evidence
 

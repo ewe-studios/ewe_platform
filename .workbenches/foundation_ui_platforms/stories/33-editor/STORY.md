@@ -22,18 +22,20 @@ I open the Editor example or its shared host in the gallery.
 - Undo a text edit.
 - Show resized editor text.
 - Undo after a font change.
+- Compare Code, Decorations and Completions with the [Kit Code view](../../design/explorer-review/reference/light/28-editor.jpg) and [story source](research/01-source.md).
+- Keep each draft and selection separate. Apply Options across tabs.
 
 ## Examples
 
 ### Example Undo a text edit
 
-I undo the edit. The latest edit changed print() to print(x).
+I undo the insertion of x. The editor restores print().
 
 #### Narratives
 
 1. The latest edit changed print() to print(x).
 2. I undo the edit.
-3. The latest edit changed print() to print(x).
+3. The editor restores print().
 
 #### Activities
 
@@ -67,6 +69,15 @@ I undo the text edit. The original source returns and the editor can continue ac
 
 - Undo after a font change.
 
+### Example Switch documents without losing work
+
+1. I change 72 to 84 in Code.
+2. I open Decorations and insert a blank line before Added.
+3. The plus, minus and star move down one row.
+4. I select Characters in Options and type fl in Completions.
+5. I see flag, profile, file_loader and fallback in order.
+6. I return to Code. Only 72 changed to 84.
+
 ## Entities and aggregates
 
 Document, selection, and undo history. The gallery connects these entities in the example.
@@ -92,3 +103,5 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

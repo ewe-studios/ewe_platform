@@ -19,8 +19,6 @@ use foundation_ui_runtime::{
 use foundation_ui_wire::ErrorCode;
 use foundation_ui_wire::{MountSurface, PlacementKind};
 
-#[cfg(all(feature = "server", not(target_family = "wasm")))]
-use crate::document::initial_view;
 use crate::{
     catalog::Catalog,
     document::{
@@ -28,6 +26,8 @@ use crate::{
         CaseState, Document, Locale,
     },
 };
+#[cfg(all(feature = "server", not(target_family = "wasm")))]
+use crate::{catalog::Section, document::initial_view};
 
 /// An independently launchable language example.
 #[derive(Clone, Copy, Debug)]
@@ -321,7 +321,9 @@ pub(super) fn initial_case(
     ctx: &Context,
     case: LanguageCase,
 ) -> Result<Html, ErrorTrace<ActionError>> {
-    initial_view(ctx, case, |state| screen::<true>(state, ctx))
+    initial_view(ctx, case, Section::Stories, |state| {
+        screen::<true>(state, ctx)
+    })
 }
 
 fn update(ctx: &Context, render: &Context, name: &str, view: Html) -> ActionResult {

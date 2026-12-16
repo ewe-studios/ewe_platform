@@ -21,3 +21,10 @@ The Kit gallery registers [DropdownButtonStory](https://github.com/longbridge/gp
 These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg)
+
+## Evidence for the comparison
+
+The [story actions](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dropdown_button_story.rs#L77-L136) update the last result separately from the five options.
+The [trigger](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/button/dropdown_button.rs#L165-L240) inherits size and variant.
+The [caret](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/select.rs#L61-L71) uses ChevronDown.
+See the [image measurements and source dimensions](../checks/04-acceptance/visuals.md).

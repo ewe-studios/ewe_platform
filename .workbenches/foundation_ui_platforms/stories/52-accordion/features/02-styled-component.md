@@ -6,7 +6,7 @@ Check the rendered layout and state.
 
 ## Verbs (actions)
 
-- Render its closed neighbor.
+- Toggle Icons and Bordered. Change Size. Compare both groups.
 
 ## Scope
 
@@ -18,7 +18,7 @@ Render the stated variant and compare the named visual result in both themes.
 
 ## Invariants
 
-- Opening an item in single mode leaves at most one item open.
+- Both groups stay centered at 480 pixels. Custom style keeps its frame, tiles and tag.
 
 ## Scenarios
 
@@ -30,6 +30,19 @@ Rule: The border and icons distinguish the header from its answer
     When I render its closed neighbor
     Then The border and icons distinguish the header from its answer
 ```
+
+```gherkin
+Rule: Default and Custom style keep separate presentation settings
+
+  Scenario: Turn on the Default icons
+    Given both groups have their first answer open
+    When I enable Icons
+    Then Info, Inbox and Moon precede the first three Default titles
+    And Settings, Eye and Info remain in their 32 pixel tiles
+    And Disabled item has no leading icon or chevron
+```
+
+[Exact geometry and appearance](../checks/04-acceptance/visuals.md)
 
 ## Verification
 

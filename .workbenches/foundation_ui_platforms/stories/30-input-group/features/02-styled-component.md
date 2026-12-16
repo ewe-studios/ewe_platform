@@ -12,7 +12,7 @@ Feature: InputGroup Themed component
   Rule: The user can keep actions distinct
 
     Scenario: Keep actions distinct
-      Given the address and Select all button share one frame
+      Given the read-only address, Copy URL and Select all button share one frame
       When I move focus from the field to the button
       Then only the button shows action focus
 ```
@@ -34,6 +34,10 @@ L1. A focused child retains its own accessible name.
 ## Invariants
 
 I1. Selecting the address preserves its characters.
+
+I2. The field and both actions share one border. Copy precedes Select all.
+
+I3. Disabled fields keep their error border. Focus cannot enable a disabled action.
 
 ## Verification
 

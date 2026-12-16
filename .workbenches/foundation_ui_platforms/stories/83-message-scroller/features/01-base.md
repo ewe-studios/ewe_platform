@@ -6,7 +6,7 @@ The headless example tracks the conversation and its visible row without a visua
 
 ## Actions
 
-I am reading message nine above the latest response. Another part of the latest response arrives. Check that message nine keeps its position and only one response grows.
+I am reading the first message above the latest response. Another part of the latest response arrives. Check that the first message keeps its position and only one response grows.
 
 ## Scope
 
@@ -14,8 +14,8 @@ The base defines state and action results without drawing the control.
 
 ## Laws
 
-- L1. Another part of the latest response arrives. Message nine keeps its position and only one response grows.
-- L2. When another part arrives before I choose Latest, the view stays on message nine.
+- L1. Another part of the latest response arrives. The first message keeps its position and only one response grows.
+- L2. When another part arrives before I choose Jump to latest, the view stays on the first message.
 
 ## Invariants
 
@@ -27,14 +27,14 @@ The base defines state and action results without drawing the control.
 Feature: MessageScroller — Base behavior
   Rule: Only a request to follow can move a reader away from an earlier row
     Scenario: Read earlier replies during a stream
-      Given I am reading message nine above the latest response
+      Given I am reading the first message above the latest response
       When another part of the latest response arrives
-      Then message nine keeps its position and only one response grows
+      Then the first message keeps its position and only one response grows
 
-    Scenario: I am reading message nine during a stream
-      Given I am reading message nine during a stream
-      When another part arrives before I choose Latest
-      Then the view stays on message nine
+    Scenario: I am reading the first message during a stream
+      Given I am reading the first message during a stream
+      When another part arrives before I choose Jump to latest
+      Then the view stays on the first message
 ```
 
 ## Verification

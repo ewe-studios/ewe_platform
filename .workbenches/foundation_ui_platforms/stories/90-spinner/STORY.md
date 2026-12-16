@@ -2,27 +2,26 @@
 
 ## Context
 
-A named task is idle. I want to recognize an ongoing task.
+I need to recognize ongoing work when the application cannot give a completion percentage.
 
 ## Product goals
 
-- Recognize an ongoing task.
-- Keep the same outcome in Local and signed Server modes.
+Keep the loading state readable in Local and signed Server modes.
 
 ## Owner's outcome
 
-Both icon examples represent the same task. I compare both icon examples during loading. The symbols differ and both expose the same loading status.
+I compare sizes, colors, shapes and motion without changing the task.
 
 ## Start
 
-A named task is idle. For the gallery example, both icon examples represent the same task.
+The application owns the task. The gallery opens with ongoing motion and Medium size.
 
 ## Behaviours
 
-- B1. When the task starts loading, one announcement identifies the busy task.
-- B2. I replace the default spinning icon with LoaderCircle. The circular icon rotates and the same task name remains.
-- B3. I compare both icon examples during loading. The symbols differ and both expose the same loading status.
-- B4. When the animation repeats without a task change, no additional start announcement occurs.
+- B1. The application announces a named task once when loading starts.
+- B2. A new symbol or animation cycle keeps the same task and status.
+- B3. Default uses Loader. Both Icon examples use LoaderCircle in different colors.
+- B4. I change eight sizes together. Custom size stays at 64 pixels.
 
 ## Examples
 
@@ -30,32 +29,31 @@ A named task is idle. For the gallery example, both icon examples represent the 
 
 #### Narratives
 
-Both icon examples represent the same task. I compare both icon examples during loading. The symbols differ and both expose the same loading status.
+I compare Default with Icon to distinguish radial strokes from an open ring.
 
 #### Activities
 
-1. I compare both icon examples during loading.
-2. Check that the symbols differ and both expose the same loading status.
+1. Open Spinner and compare all five sections.
+2. Select Large and compare the eight adjustable symbols with the fixed Loader.
 
 ### Negative example
 
 #### Narratives
 
-The task has already announced its start. When the animation repeats without a task change, no additional start announcement occurs.
+Repeated motion must not announce another task or imply a completion value.
 
 #### Activities
 
-1. Start with this condition. The task has already announced its start.
-2. The animation repeats without a task change.
-3. Check that no additional start announcement occurs.
+1. Observe a second cycle.
+2. Check that the task name stays unchanged and no percentage appears.
 
 ## Entities and aggregates
 
-The Spinner example keeps the active task and its loading status together. The application supplies the initial data.
+The application owns the loading status. The gallery owns one size choice for eight examples.
 
 ## End
 
-The symbols differ and both expose the same loading status. For the negative example, no additional start announcement occurs.
+All nine symbols keep their shapes and colors after a size change.
 
 ## Features and plans
 
@@ -79,3 +77,5 @@ Kit registers `SpinnerStory` for this component. The proposed plans need owner a
 ### Related children and dependencies
 
 [103-icon](../103-icon/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

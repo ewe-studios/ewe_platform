@@ -55,3 +55,9 @@ See the [proposed plan](../plans/01-base.md) for the test and production boundar
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+## Feed observations
+
+A tick updates all ten quotes. Off and repaint alone preserve tick, price and volume.
+Selecting Quotes · 16 ms twice leaves one timer. At 15 milliseconds the tick remains zero. At 16 it becomes one.
+[Watch and feed cases](../checks/04-acceptance/gallery.feature)

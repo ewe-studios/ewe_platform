@@ -2,7 +2,8 @@
 
 ## Context
 
-Check the state or output without rendering a window.
+Test the identifier (ID) sort in the delegate without a window.
+Keep this test separate from the gallery. The gallery exposes sorting on Symbol, Chg, Chg% and Price.
 
 
 
@@ -20,7 +21,7 @@ Exercise the stated operation and compare state or geometry in a headless fixtur
 
 ## Invariants
 
-- Scrolling leaves the column order unchanged.
+- Each record keeps its symbol and price. Sorting twice in the same direction preserves the order.
 
 ## Scenarios
 

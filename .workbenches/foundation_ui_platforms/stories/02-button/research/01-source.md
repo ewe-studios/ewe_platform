@@ -11,6 +11,10 @@ The [coverage finish rule](../../../checks/explorer-coverage/README.md#finish-ru
 ## Behavior evidence
 
 Explorer coverage records one accepted Save and rejects another while Save is busy.
+The Kit example uses Press me. Its click handler prints an event. It adds no visible receipt.
+The size helper applies to Small Button and both primary Search examples. Only Heart sets a fixed size.
+Info takes the final Loading value. The two joined groups omit Loading.
+The six icon buttons, Heart and four progress samples have no click handler.
 
 ## Registration
 

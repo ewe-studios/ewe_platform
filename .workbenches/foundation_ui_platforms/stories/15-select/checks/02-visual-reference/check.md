@@ -15,7 +15,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Move focus to English without confirming | Language is open with French selected | I move focus to English without confirming | the focused row and selected row have distinct indicators |
+| Move focus to Go without confirming | Language is open with Rust selected | I move focus to Go without confirming | the focused row and selected row have distinct indicators |
 
 ## Gallery
 
@@ -23,7 +23,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Confirm a different language | the Language example is open with a current choice | I confirm a different language | the popup closes and the trigger shows the confirmed choice |
+| Confirm Rust | the Language example is open with Go selected | I confirm Rust | the popup closes and the trigger shows Language: Rust |
 
 Use the gallery acceptance checks for these examples.
 

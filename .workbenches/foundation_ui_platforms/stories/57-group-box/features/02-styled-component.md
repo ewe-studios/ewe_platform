@@ -2,33 +2,37 @@
 
 ## Context
 
-Check the rendered layout and state.
+Use the [five Kit sections](../checks/04-acceptance/check.md) in their source order.
 
 ## Verbs (actions)
 
-- Render both groups.
+Compare titles, surfaces, controls and footer positions.
 
 ## Scope
 
-Render the stated variant and compare the named visual result in both themes.
+Each surface fits its content.
 
 ## Laws
 
-- Only the outlined fixture has a visible outline and both keep their headings.
+Each surface fits its content.
 
 ## Invariants
 
-- Changing an option leaves neighboring option values intact.
+The two profile switches have the same label and independent values.
 
 ## Scenarios
 
 ```gherkin
-Rule: Only the outlined fixture has a visible outline and both keep their headings
+Rule: Each surface fits its content
 
-  Scenario: Only the outlined fixture has a visible outline and both keep their headings
-    Given Default and Outlined groups contain the same controls
-    When I render both groups
-    Then Only the outlined fixture has a visible outline and both keep their headings
+  Scenario: Each surface fits its content
+    Given the five groups use a 512 pixel column
+    When I compare their surfaces
+    Then Default has no inner fill or outline
+    And Filled has a background and its footer starts eight pixels below the surface
+    And Outlined and Without Title have one-pixel borders
+    And Without Title reserves no title space
+    And Custom Style has a filled outer group and a two-pixel inner border
 ```
 
 ## Verification

@@ -15,7 +15,7 @@ The theme controls appearance, layout and accessible names. Base retains the act
 ## Laws
 
 - L1. I replace the default spinning icon with LoaderCircle. The circular icon rotates and the same task name remains.
-- L2. When I change the rotation speed, the status name stays unchanged.
+- L2. When I change the easing curve, the status name stays unchanged.
 
 ## Invariants
 
@@ -33,7 +33,7 @@ Feature: Spinner — Styled component
 
     Scenario: A task is already busy
       Given a task is already busy
-      When I change the rotation speed
+      When I change the easing curve
       Then the status name stays unchanged
 ```
 

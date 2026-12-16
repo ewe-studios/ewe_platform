@@ -12,6 +12,6 @@ Drive the component through a headless test. Use an injected effect recorder for
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the base behavior to the outcome in the feature.
-3. Run the case and record the observed result.
+1. Keep the same region identity while the text changes.
+2. Check empty, first, repeated and changed messages with the public update operation.
+3. Check speech separately with the [reader procedure](../checks/04-acceptance/check.md).

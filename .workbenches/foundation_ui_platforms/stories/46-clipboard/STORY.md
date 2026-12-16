@@ -92,3 +92,14 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery contract
+
+I open [Clipboard](../../design/explorer-review/reference/light/15-clipboard.jpg) in Local and signed Server modes.
+Default copies `masked :false`. With Input starts at `https://github.com`.
+I replace the address with `Résumé 42`. Copy sends that exact text and shows `Copied value: Résumé 42`.
+Each action ignores repeat activation during its own two-second check. The other action stays available.
+I can also copy empty text and preserve spaces at both ends.
+See the [eleven examples](checks/04-acceptance/gallery.feature) and [measured layout](checks/04-acceptance/visuals.md).

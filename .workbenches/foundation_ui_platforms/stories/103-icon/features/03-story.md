@@ -6,6 +6,9 @@ This example tracks the action name and glyph. Kit registers `IconStory` for thi
 
 ## Scenarios
 
+Run the [complete gallery scenarios](../checks/04-acceptance/gallery.feature) with the [measured Kit layout](../checks/04-acceptance/visuals.md).
+The two examples below introduce the gallery. The linked scenarios also govern the result, menu and other four sections.
+
 ```gherkin
 Feature: Identify a command by its symbol
 
@@ -14,20 +17,23 @@ Feature: Identify a command by its symbol
     Scenario: B4 — I inspect Search and Searching
       Given the gallery shows the inline search example
       When I inspect Search and Searching
-      Then I can distinguish the action from its busy state
+      Then Search shows a magnifying glass and Searching shows a rotating open circle
 
-    Scenario: B5 — I open Custom Size
+    Scenario: B5 — I inspect Custom Size
       Given the Icon panel is open
-      When I open Custom Size
-      Then I can read the size label 10
+      When I inspect Custom Size
+      Then I see 10 centered inside a small outlined square
 ```
 
 ## Verbs (actions)
 
 | Behaviour | Trigger | Effect |
 | --- | --- | --- |
-| B4 | I inspect Search and Searching | I can distinguish the action from its busy state |
-| B5 | I open Custom Size | I can read the size label 10 |
+| B4 | I inspect Search and Searching | Search shows a magnifying glass and Searching shows a rotating open circle |
+| B5 | I inspect Custom Size | I see 10 centered inside a small outlined square |
+| Menu | Choose Search by pointer or Enter | The menu closes and reports the menu selection. |
+| Dismiss | Press Escape | The menu closes and retains the button report. |
+| Samples | Press a heart or 10 | The previous report and the sample stay unchanged. |
 
 ## Scope
 
@@ -37,10 +43,32 @@ The gallery owns the example data and navigation. The component supplies the vis
 
 L1. The busy example remains distinct from the available command.
 
+L2. Only Search changes the report. The button and menu identify their own selections.
+L3. Each section keeps its heading, description, frame and ordered samples.
+
 ## Invariants
 
 I1. A symbol change preserves the command name.
 I2. Repeating an observation leaves the action name and glyph unchanged.
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| SVG bytes | Two magnifying glasses precede Search with a magnifier, Searching with a rotating broken circle and Actions. |
+| Cloning and views | Clone and Entity each have the same right arrow. |
+| Icons | Info, Map, Bot, GitHub, Calendar, Globe and Heart appear in order. |
+| Color | Green Maximize comes before red Minimize. |
+| Icon Buttons | Gray Heart, red HeartOff and green Heart appear in order. |
+| Custom Size | The compact outlined button shows 10 without a symbol. |
+
+### Light · SVG bytes, Cloning and views, Icons, Color, Icon Buttons and Custom Size
+
+[![Light · SVG bytes, Cloning and views, Icons, Color, Icon Buttons and Custom Size](../../../design/explorer-review/reference/light/34-icon.jpg)](../../../design/explorer-review/reference/light/34-icon.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 

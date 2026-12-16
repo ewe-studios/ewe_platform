@@ -48,3 +48,8 @@ Read the public state and action count after each step. Use no theme.
 Check all scenarios against their stated results. Record any difference before visual review.
 
 [Story](../STORY.md) · [Proposed plan](../plans/01-base.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
+
+## Dialog details
+
+Track the opener for each layer. Other Dialog returns focus to Open Other Dialog.
+Keep the outer draft separate from the form. Only Confirm changes the greeting.

@@ -1,10 +1,12 @@
 # Skeleton — base behavior plan
 
-The owner approves this plan on 15 December 2026.
+Product implementation remains paused. This revision awaits review.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
 ## test plan
+
+Keep profile arrival in this fixture separate from the passive gallery.
 
 1. Write all acceptance scenarios first. Give each case separate data.
 2. Prepare the first case. A profile card waits for content.

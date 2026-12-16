@@ -2,7 +2,7 @@
 
 ## Context
 
-The headless example tracks banner visibility and dismissal count without a visual theme. These scenarios describe proposed Foundation outcomes.
+The headless example tracks banner visibility and dismissal count without a visual theme. The input and count belong to this fixture. Neither appears in the Kit gallery.
 
 ## Actions
 

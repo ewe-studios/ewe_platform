@@ -34,6 +34,7 @@ When I activate Bold, Bold becomes pressed and the font stays selected.
 ## Invariants
 
 The formatting state and picker value are independent.
+The gallery starts with Bold pressed. Clear it before this example.
 
 ## Verification
 

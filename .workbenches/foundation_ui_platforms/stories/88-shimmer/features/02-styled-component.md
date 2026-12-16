@@ -26,7 +26,7 @@ The theme controls appearance, layout and accessible names. Base retains the act
 ```gherkin
 Feature: Shimmer — Styled component
   Rule: Animation never replaces the label text
-    Scenario: Replay a single sweep
+    Scenario: Keep line breaks when motion stops
       Given the animated label wraps across two lines
       When I enable reduced motion on a wrapping label
       Then the highlight stops and the text keeps its line breaks
@@ -38,6 +38,9 @@ Feature: Shimmer — Styled component
 ```
 
 ## Verification
+
+Check each [section layout](../checks/04-acceptance/visuals.md). Measure the 24 rem wrapping region at wide and narrow widths.
+Compare the line breaks before and after reduced motion. Check that only the processing title moves in Attachment.
 
 Compare the rendered parts and accessible names in light and dark themes at narrow and wide widths.
 Check all scenarios against their stated results. Record any difference before visual review.

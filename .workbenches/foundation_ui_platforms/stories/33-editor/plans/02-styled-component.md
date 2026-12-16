@@ -1,6 +1,6 @@
 # Plan for Editor · Themed component
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
+The previous plan records approval on 15 December 2026. This revision awaits review. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -17,3 +17,7 @@ Inspect the themed rendering against the source record. Repeat at both review wi
 3. Run the case and record the observed result.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+Compare size 11 with size 20. Keep all three lines and the selection.
+Use the [light Code view](../../../design/explorer-review/reference/light/28-editor.jpg) for alignment and syntax colors.
+Use the [visual check](../checks/02-visual-reference/check.md) for gutter marks and range styles.

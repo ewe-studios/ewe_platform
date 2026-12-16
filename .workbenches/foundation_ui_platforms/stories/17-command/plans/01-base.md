@@ -1,6 +1,6 @@
 # Plan for Command behavior
 
-The owner approves this plan on 15 December 2026.
+The owner approved the earlier plan on 15 December 2026. The revised plan awaits review.
 
 ## Implementation
 
@@ -18,3 +18,6 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+Filter by label and both alternate names, smile and icon. Keep source indices when rows disappear.
+Verify that Enter on calc sends no event. Confirm smile and expect section 0, row 1.

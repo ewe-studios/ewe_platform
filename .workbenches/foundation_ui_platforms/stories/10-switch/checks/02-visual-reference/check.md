@@ -23,9 +23,9 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Try the disabled switch label | a switch is disabled and off | I click its label | the switch stays off and emits no change |
+| Try the disabled switch label | Airplane mode is disabled and on | I click its label | Airplane mode stays on and emits no change |
 
-Use the gallery acceptance checks for these examples.
+Use the [visual measurements](../04-acceptance/visuals.md) for these examples.
 
 - Default
 - Long labels

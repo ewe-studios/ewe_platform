@@ -24,8 +24,8 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Read earlier replies during a stream | Stream response is running while I read Message 9 | I choose Latest | the view follows the growing response at the end |
-| I am reading message nine during a stream | I am reading message nine during a stream | another part arrives before I choose Latest | the view stays on message nine |
+| B3 — I choose the down arrow in Streaming responses | I read earlier text while the response grows | I choose the down arrow in Streaming responses | The newest text comes into view and the view follows the growing reply |
+| B4 — I choose Message 9 | Jumping to messages shows the first entry | I choose Message 9 | The ninth entry appears without moving the view in Streaming responses |
 
 ## Record the result
 
@@ -43,3 +43,5 @@ python3 -B checks/visual-reference/check.py --story 83-message-scroller
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+[Measured positions and missing views](../04-acceptance/visuals.md) distinguish visible evidence from source dimensions.

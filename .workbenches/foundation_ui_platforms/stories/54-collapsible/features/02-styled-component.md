@@ -14,21 +14,21 @@ Render the stated variant and compare the named visual result in both themes.
 
 ## Laws
 
-- The detail appears under its trigger and the indicator changes direction.
+- The answer appears below the question and ChevronRight changes to ChevronDown.
 
 ## Invariants
 
-- A child group keeps its own expanded state.
+- The question stays visible when the answer closes.
 
 ## Scenarios
 
 ```gherkin
-Rule: The detail appears under its trigger and the indicator changes direction
+Rule: The answer appears below the question and ChevronRight changes to ChevronDown
 
-  Scenario: The detail appears under its trigger and the indicator changes direction
-    Given A row trigger is closed
-    When I expand the row
-    Then The detail appears under its trigger and the indicator changes direction
+  Scenario: The answer appears below the question and ChevronRight changes to ChevronDown
+    Given The password question is closed
+    When I click the question text away from the arrow
+    Then The answer appears below the question and ChevronRight changes to ChevronDown
 ```
 
 ## Verification

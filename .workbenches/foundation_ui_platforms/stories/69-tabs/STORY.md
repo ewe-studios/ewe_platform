@@ -19,7 +19,10 @@ Account is selected in the Tabs example.
 
 ## Behaviours
 
-- Account stays selected.
+- Account stays selected when I try disabled Profile.
+- Seven rows share a position. Dynamic Tabs keeps its own order and selection.
+- I can change size, cap widths and enable More on the first six rows.
+- I can add, remove, reorder and close dynamic tabs without removing the final tab.
 - The underline moves to Documents.
 
 ## Examples
@@ -38,7 +41,8 @@ Account is selected in the Tabs example.
 ## Entities and aggregates
 
 - The example owns its inputs and reports the visible result.
-- Tabs groups the state used in the example. Account is selected and Profile is disabled.
+- Tabs, Pill and Outline disable Profile. Underline, Folder and Filling Space allow Profile.
+- Segmented starts on Bot. Filling Space starts on About. Dynamic starts on Tab 0.
 
 ## End
 
@@ -55,10 +59,12 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The [workbench goal](../../GOAL.md) defines the user outcome.
-The linked source defines the reference behavior. The plans remain proposed.
+The linked source defines the reference behavior. The revised plans await review. Product work stays paused.
 
 | Feature | Proposed plan |
 | --- | --- |
 | [Base](features/01-base.md) | [Plan](plans/01-base.md) |
 | [Styled component](features/02-styled-component.md) | [Plan](plans/02-styled-component.md) |
 | [Story](features/03-story.md) | [Plan](plans/03-story.md) |
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

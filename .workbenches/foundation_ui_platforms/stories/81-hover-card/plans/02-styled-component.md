@@ -1,10 +1,15 @@
 # HoverCard — styled component plan
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. These corrections await review. Product work stays paused.
 
 [Feature](../features/02-styled-component.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
 ## test plan
+
+Measure the 450 pixel default content and 320 pixel profile row. Check the portrait and three profile lines.
+Check the documentation viewport at 440 by 180 pixels. Check each anchor with room on both sides.
+[Kit light capture](../../../design/explorer-review/reference/light/33-hovercard.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../checks/04-acceptance/gallery.feature)
+
 
 1. Write all acceptance scenarios first. Give each case separate data.
 2. Prepare the first case. The long documentation card is open.

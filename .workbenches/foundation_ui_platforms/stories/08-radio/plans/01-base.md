@@ -1,6 +1,6 @@
 # Plan for Radio behavior
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
 
 ## Implementation
 
@@ -18,3 +18,7 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+Count selection requests from label clicks and keyboard activation in separate fixtures.
+Expect one request for a clear enabled choice. Expect zero for checked or disabled choices.
+Read the [base scenarios](../features/01-base.md). Gallery state alone cannot prove action counts.

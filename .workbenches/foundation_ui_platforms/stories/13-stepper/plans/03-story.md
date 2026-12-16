@@ -1,6 +1,6 @@
 # Plan for Stepper gallery example
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
 
 ## Implementation
 
@@ -18,3 +18,10 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Revised scope
+
+Run the [ten independent cases](../checks/04-acceptance/gallery.feature) in both delivery modes.
+Compare the [four Kit sections](../checks/04-acceptance/visuals.md) before input.
+Verify each changed selection and every untouched choice. Check Disabled through Options and test Finish with pointer and keyboard.
+Keep all four selections through size changes. Reject extra controls and substitute icons.

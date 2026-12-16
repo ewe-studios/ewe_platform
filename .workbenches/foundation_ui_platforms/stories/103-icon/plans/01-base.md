@@ -2,7 +2,7 @@
 
 [Story](../STORY.md) · [Feature](../features/01-base.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The previous plan records approval on 15 December 2026. This comparison update leaves product implementation on hold.
 
 ## Acceptance tests first
 
@@ -31,3 +31,5 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Observe the result without a window or theme.
 
 [Source index](../research/01-source.md)
+
+Keep symbol replacement and removal in the base fixture. Neither operation adds a gallery command.

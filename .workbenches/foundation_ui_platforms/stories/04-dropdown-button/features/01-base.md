@@ -40,3 +40,10 @@ Opening alternatives emits no primary action.
 Observe the control through its public behavior contract without a renderer.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/01-base.md).
+
+## Command boundaries
+
+Each split has one primary action and one menu trigger.
+Only a command changes the reported result. Escape closes the menu without an action.
+Disabled blocks both halves. Loading blocks only the busy primary action.
+Use the [command examples](../checks/04-acceptance/gallery.feature) to distinguish these states.

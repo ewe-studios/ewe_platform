@@ -31,12 +31,12 @@ I open the application and find the Stepper control.
 
 1. Step two is active and step three permits selection.
 2. I activate step three.
-3. I observe that step three becomes active and emits its step index.
+3. I observe that step three becomes active and reports zero-based index 2.
 
 #### Activities
 
 - I activate step three.
-- I confirm that step three becomes active and emits its step index.
+- I confirm that step three becomes active and reports zero-based index 2.
 
 ### Example 2
 
@@ -74,3 +74,14 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 I own my input choices. The control reports the result.
 The host owns device input. The gallery owns its route and fixture.
 See the [source evidence](research/01-source.md).
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery outcomes
+
+I start with Step 2, Order Details, Step 3 and Step 1 in four independent groups.
+I choose Shipping, vertical Step 4 or centered Step 3. Only that group changes.
+I change size and keep all choices. I use Options to disable all groups.
+I cannot select Finish until I enable them again.
+
+[Ten examples](checks/04-acceptance/gallery.feature) · [Visual checks](checks/04-acceptance/visuals.md)

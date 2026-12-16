@@ -16,7 +16,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 
 1. Write the acceptance cases and confirm that each detects an incorrect result.
 2. Use the component in the Explorer example. Give each action a named target. Keep demonstration data outside production state.
-3. Enforce this rule. The delivery state determines the adjacent action.
+3. Enforce this rule. The caller supplies the adjacent action.
 4. Run the acceptance cases again. Cover the underlying decisions in `tests/units/`.
 5. Check interactions across module boundaries in `tests/integration/` where applicable.
 
@@ -33,3 +33,12 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Kit registers `MarkerStory` for this panel. Compare the spinner with the moving text highlight. Check the information symbol, centered notice, Retry and Open draft.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+[Section measurements and limits](../checks/04-acceptance/visuals.md) · [Light Kit image](../../../design/explorer-review/reference/light/44-marker.jpg)
+
+Product work remains paused. The earlier approval does not cover these corrections.
+
+Run all 13 [gallery cases](../checks/04-acceptance/gallery.feature) in both modes.
+Compare ten sections and 34 rows. Keep Retry with the failed send only.
+The Status failure has no action. Neither button has a Kit callback.
+The loading examples appear together. Exclude Project files, Start loading and reset controls from detail.

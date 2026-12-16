@@ -17,6 +17,9 @@ This index links reference material for review. It records no owner approval or 
 - [crates/base/src/avatar.rs](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/avatar.rs)
 - [crates/component/src/avatar/avatar.rs](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/avatar/avatar.rs)
 
+- [Group limits and paint order](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/avatar/avatar_group.rs)
+- [Portrait diameters](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/avatar/mod.rs)
+
 ## Reference images
 
 These Kit captures show the panel layout and visible states.

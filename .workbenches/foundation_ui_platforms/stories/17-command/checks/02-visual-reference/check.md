@@ -23,7 +23,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Confirm Calendar | the inline command example shows Calendar as a result | I confirm Calendar | the gallery reports Calendar as the action |
+| Confirm Calendar | the inline command example shows Calendar as a result | I confirm Calendar | the gallery shows section 0, row 0 under Last confirmed |
 
 Use the gallery acceptance checks for these examples.
 

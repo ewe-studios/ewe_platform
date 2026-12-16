@@ -24,3 +24,6 @@ These Kit captures show the panel layout and visible states.
 - [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/01-introduction-page2.jpg)
 
 [Story](../STORY.md)
+
+[Article text and images](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/README.md) supply the Markdown content.
+[Capture measurements](../checks/04-acceptance/visuals.md) cover the first two scroll positions only.

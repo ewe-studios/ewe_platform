@@ -12,16 +12,16 @@ Feature: Calendar Base behavior
   Rule: The user can reject disabled weekdays
 
     Scenario: Reject disabled weekdays
-      Given Friday is selected and Saturday and Sunday are disabled
-      When I try to select Saturday
-      Then Friday stays selected and no change is emitted
+      Given Tuesday 15 December 2026 is selected and Sundays, Wednesdays and Saturdays are disabled
+      When I try to select Saturday 19 December
+      Then Tuesday stays selected and no change is emitted
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Reject disabled weekdays | Friday stays selected and no change is emitted. |
+| Reject disabled weekdays | Tuesday stays selected and no change is emitted. |
 
 ## Scope
 

@@ -42,3 +42,10 @@ The trigger remains distinct from the primary surface even when both share a bor
 Inspect the themed view in light and dark themes at wide and narrow widths.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/02-styled-component.md).
+
+## Split appearance
+
+Use the [Kit dimensions and image anchors](../checks/04-acceptance/visuals.md).
+Keep the trigger square and aligned with the primary action.
+The Small ghost pair shares hover paint. The outline pair shares a single seam.
+Selected applies to both halves. Loading adds one indicator to the primary action only.

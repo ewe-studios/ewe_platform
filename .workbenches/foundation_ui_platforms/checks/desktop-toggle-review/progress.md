@@ -11,7 +11,7 @@ Local mode runs actions on the device. Signed Server mode sends signed view stat
 
 The runner stores logs under `/Volumes/MacSSD/worktrees/ui-component-coverage/artefacts/review/detail-shell/`.
 See `reference-followup-toggle-stepper-avatar-progress-baseline.log`.
-The [existing check](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L210) passes in both modes at lines 52–55.
+The [existing check](https://github.com/ewe-studios/ewe_platform/blob/12d238200323b7b569bfe385b9c09db2506a372f/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L210) passes in both modes at lines 52–55.
 It selects Day, then Week, then Bold and Italic.
 All three [new checks](https://github.com/ewe-studios/ewe_platform/blob/13833d4926e44b2948a0958cd9967370d9debf47/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/toggle_review.rs) fail before the change.
 Lines 74–91 show missing Code, missing Preview and an unselected Week.

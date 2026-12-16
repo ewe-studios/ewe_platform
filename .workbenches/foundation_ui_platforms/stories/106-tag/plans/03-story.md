@@ -2,7 +2,12 @@
 
 [Story](../STORY.md) · [Feature](../features/03-story.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product implementation remains paused.
+
+Run all seven [gallery cases](../checks/04-acceptance/gallery.feature) in both modes. Measure all 44 tags at each size.
+Check the equal Small and XSmall dimensions and the restored Medium layout.
+
+[Tag measurements and visual checks](../checks/04-acceptance/visuals.md)
 
 ## Acceptance tests first
 

@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| The cards appear in one column within the available width | The dashboard has two columns and separate cards | I switch One column on | The cards appear in one column within the available width |
+| All seven tiles fill one column in reading order without resize grips | Dashboard shows seven tiles across twelve columns | I switch One column on | All seven tiles fill one column in reading order without resize grips |
 
 ## Gallery
 
@@ -46,3 +46,6 @@ python3 -B checks/visual-reference/check.py --story 56-grid-layout
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [measured section comparison](../04-acceptance/visuals.md) for the default light state.
+Check all seven Dashboard cards and four Drag Handle cards. Record missing states separately.

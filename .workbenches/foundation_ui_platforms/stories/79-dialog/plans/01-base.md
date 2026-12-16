@@ -1,6 +1,6 @@
 # Dialog — base behavior plan
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision awaits owner approval. Product work remains paused.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -26,3 +26,8 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 
 Record the host, inputs, observed results and action counts. Attach captures for visible changes.
 Run the [writing check](../checks/01-coverage/check.md) separately.
+
+## Dialog evidence
+
+Keep separate opening controls for Basic Dialog and Other Dialog. Test both Escape settings and outside clicks independently.
+Check the saved name and formatted date on confirmation. Cancel leaves the greeting unchanged.

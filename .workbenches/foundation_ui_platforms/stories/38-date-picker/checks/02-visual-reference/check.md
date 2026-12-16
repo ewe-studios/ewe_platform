@@ -15,7 +15,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Show incomplete selection | the range draft contains only 29 February 2028 | I inspect the calendar footer | the first date is marked and Confirm is unavailable |
+| Show incomplete selection | the range draft contains only 29 February 2028 | I inspect the open calendar | the calendar marks the first date and the field keeps its prompt |
 
 ## Gallery
 
@@ -23,7 +23,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Confirm a corrected range | the Empty range draft runs from 29 February to 3 March 2028 | I activate Confirm | the picker closes and the field displays both dates |
+| Accept the second endpoint | the Empty range draft starts on 29 February 2028 | I choose 3 March 2028 | the picker closes and the field displays both dates |
 
 ## Record the result
 

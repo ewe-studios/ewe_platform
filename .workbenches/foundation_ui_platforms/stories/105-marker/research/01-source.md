@@ -23,3 +23,5 @@ These Kit captures show the panel layout and visible states.
 - [Light Kit capture](../../../design/explorer-review/reference/light/44-marker.jpg)
 
 [Story](../STORY.md)
+
+[Section measurements and limits](../checks/04-acceptance/visuals.md) · [Light Kit image](../../../design/explorer-review/reference/light/44-marker.jpg)

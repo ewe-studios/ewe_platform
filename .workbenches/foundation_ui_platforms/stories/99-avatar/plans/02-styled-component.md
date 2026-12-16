@@ -30,3 +30,8 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Compare light and dark themes with the same content.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Compare each size
+
+Measure both axes, all four corners and all four border widths at each toolbar size.
+Compare the image crop and shadow with the [light reference](../checks/04-acceptance/visuals.md#custom-style).

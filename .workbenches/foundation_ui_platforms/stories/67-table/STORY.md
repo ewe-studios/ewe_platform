@@ -7,7 +7,7 @@ I use the component explorer to learn how Table works.
 ## Product goals
 
 - Read invoice amounts beneath the correct headings.
-- Make this result observable. Both show Credit Card and $250.00 in their Method and Amount columns.
+- Make this result observable. Both show Credit Card and $250.00. Only Bordered labels the Method column.
 
 ## Owner's outcome
 
@@ -15,7 +15,7 @@ As an application user, I want to read invoice amounts beneath the correct headi
 
 ## Start
 
-The Default and Bordered sections show the same invoices.
+Default shows seven invoices and Bordered repeats the first six.
 
 ## Behaviours
 
@@ -26,9 +26,9 @@ The Default and Bordered sections show the same invoices.
 
 ### Narratives
 
-1. The Default and Bordered sections show the same invoices.
+1. Default shows seven invoices and Bordered repeats the first six.
 2. Compare INV001 in both sections.
-3. Both show Credit Card and $250.00 in their Method and Amount columns.
+3. Both show Credit Card and $250.00. Only Bordered labels the Method column.
 
 ### Activities
 
@@ -38,11 +38,11 @@ The Default and Bordered sections show the same invoices.
 ## Entities and aggregates
 
 - The example owns its inputs and reports the visible result.
-- Table groups the state used in the example. The Status header spans status and payment method.
+- Table groups the state used in the example. In Default, the Status header spans status and payment method.
 
 ## End
 
-Both show Credit Card and $250.00 in their Method and Amount columns.
+Both show Credit Card and $250.00. Only Bordered labels the Method column.
 
 ## Checks
 
@@ -62,3 +62,12 @@ The linked source defines the reference behavior. The plans remain proposed.
 | [Base](features/01-base.md) | [Plan](plans/01-base.md) |
 | [Styled component](features/02-styled-component.md) | [Plan](plans/02-styled-component.md) |
 | [Story](features/03-story.md) | [Plan](plans/03-story.md) |
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Compare the sections
+
+Default groups status and method under Status. Only Default includes the total and caption.
+Bordered replaces the status tags with a separate Method heading and shades every second row.
+Move between rows and leave the tables. Each row recovers its previous fill.
+Use [the section measurements](checks/04-acceptance/visuals.md) and [all fifteen cases](checks/04-acceptance/gallery.feature).

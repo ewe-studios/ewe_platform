@@ -2,20 +2,20 @@
 
 ## Context
 
-An end sheet opens from a settings button. I want to close a side panel.
+I open a panel from a chosen edge. I want to close it and continue where I worked.
 
 ## Product goals
 
 - Close a side panel.
-- Keep the same outcome in Local and signed Server modes.
+- Keep the same outcome in Local and in-process Server modes.
 
 ## Owner's outcome
 
-The end sheet is open in the current reading direction. I choose Cancel. The opener regains focus after each close.
+I open Right Sheet... from Placement. I choose Cancel. The opener regains focus after each close.
 
 ## Start
 
-An end sheet opens from a settings button. For the gallery example, the end sheet is open in the current reading direction.
+Base uses Open settings. The gallery starts closed with Options, Placement, Scrollable Sheet and Focus back test.
 
 ## Behaviours
 
@@ -30,7 +30,7 @@ An end sheet opens from a settings button. For the gallery example, the end shee
 
 #### Narratives
 
-The end sheet is open in the current reading direction. I choose Cancel. The opener regains focus after each close.
+I open Right Sheet... from Placement. I choose Cancel. The opener regains focus after each close.
 
 #### Activities
 
@@ -51,7 +51,8 @@ A sheet blocks backdrop dismissal. When I press the backdrop with overlay dismis
 
 ## Entities and aggregates
 
-The Sheet example keeps the open panel and its logical edge together. The application supplies the initial data.
+Foundation supports a logical end edge. The four Kit triggers use physical edges.
+The story keeps two drafts, a date, search results, a confirmed food and two overlay settings.
 
 ## End
 
@@ -74,8 +75,12 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 
 [Goal](../../GOAL.md) · [Reference examples](../../checks/explorer-coverage/07-dialogs.md#sheet)
 
-Kit registers `SheetStory` for this component. The proposed plans need owner approval before implementation.
+Kit registers `SheetStory` for this component. Product work stays paused. The revised plans need review.
 
 ### Related children and dependencies
 
-[02-button](../02-button/STORY.md)
+[02-button](../02-button/STORY.md) · [28-input](../28-input/STORY.md) · [38-date-picker](../38-date-picker/STORY.md) · [59-list](../59-list/STORY.md) · [76-alert-dialog](../76-alert-dialog/STORY.md) · [84-notification](../84-notification/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+Verify signed Server delivery separately. The simulated desktop does not verify signatures.

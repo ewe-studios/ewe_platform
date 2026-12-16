@@ -24,7 +24,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Try a second activation while Save loads | the save sample shows a loading indicator after the first activation | I attempt a second activation while Save loads | the gallery records one accepted Save action and shows its completion |
+| Reject repeated input | I enable Loading in Options | I try Press me twice | Both attempts fail. The indicator stays visible. |
 
 Use the gallery acceptance checks for these examples.
 

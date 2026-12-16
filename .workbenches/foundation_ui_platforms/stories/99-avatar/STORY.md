@@ -24,7 +24,8 @@ Jason Lee has a portrait and initials.
 - B2. I remove his portrait. The initials JL replace the missing portrait.
 - B3. I compare the custom shape and custom style. Both portraits measure 100 pixels and only the custom style has a three-pixel border.
 - B4. I compare the three fallback examples. I see JL, a user symbol and a building symbol.
-- B5. I restore the named portrait. Jason Lee has his portrait again.
+- B5. I compare Image with Fallback. Jason Lee has a portrait in Image and JL in Fallback.
+- B6. I compare the two centered groups. The first shows three portraits. The second shows five and a separate ellipsis.
 
 ## Examples
 
@@ -42,7 +43,7 @@ Jason Lee has a portrait and initials.
 
 ### Example 2 — I remove his portrait
 
-Jason Lee has a named portrait.
+The base example supplies a named portrait. The Kit gallery shows both states together.
 
 #### Narratives
 
@@ -81,3 +82,12 @@ The application owns the data. The gallery owns its examples. The theme controls
 - [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)
 
 [AvatarGroup](../119-avatar-group/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Compare the gallery
+
+I open Avatar at Medium. I compare Image, Fallback, Group, Custom shape and Custom style in order.
+I change Size. The first three sections change together. Both custom portraits stay 100 pixels across.
+I use the [nine cases](checks/04-acceptance/gallery.feature) and [light reference measurements](checks/04-acceptance/visuals.md).
+Only the separate Explorer preview offers image removal, failure and reset.

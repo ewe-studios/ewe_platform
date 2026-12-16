@@ -1,6 +1,6 @@
 # Plan for Textarea · Gallery story
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
+This revision awaits owner approval. Product work stays on hold. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -8,10 +8,10 @@ The owner approves this plan on 15 December 2026. See the [feature](../features/
 2. I press Enter in each example.
 3. Verify that ordinary editing inserts a newline and the chat emits one submission.
 
-Open the matching example in the gallery. Run the case in Local and signed Server modes where supported.
+Open the matching example in the gallery. Run the case in Local and in-process Server modes on the desktop.
 
-## Implementation plan
+## Proposed work
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the gallery story to the outcome in the feature.
-3. Run the case and record the observed result.
+1. Open all eight [Kit sections](../checks/04-acceptance/visuals.md) at Medium.
+2. Run the [twenty scenarios](../checks/04-acceptance/gallery.feature) in Local and in-process Server modes.
+3. Complete the [manual observations](../checks/04-acceptance/check.md) for each mode. Record failures separately.

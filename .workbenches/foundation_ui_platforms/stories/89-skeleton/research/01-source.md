@@ -17,7 +17,7 @@ The Foundation outcome concerns the loading state and its replacement content. T
 
 ## Questions and answers (Q&A)
 
-What should the reviewer observe? The loaded content appears once without any placeholder names.
+What should the reviewer observe? Both examples keep their three loading shapes. Only separate Foundation fixtures receive profile content.
 What does the image establish? It shows the Skeleton layout. It cannot establish the action result.
 
 ## Approval

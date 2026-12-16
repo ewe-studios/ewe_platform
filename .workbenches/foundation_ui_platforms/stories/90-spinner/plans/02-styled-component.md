@@ -10,7 +10,7 @@ The owner approves this plan on 15 December 2026.
 2. Prepare the first case. The task is already busy.
 3. I replace the default spinning icon with LoaderCircle. Verify that the circular icon rotates and the same task name remains.
 4. Prepare the second case. A task is already busy.
-5. I change the rotation speed. Verify that the status name stays unchanged.
+5. I change the easing curve. Verify that the status name stays unchanged.
 
 Compare the rendered parts and accessible names in light and dark themes at narrow and wide widths.
 Use a fixture to own the host driver and reset each case. Keep host operations outside the scenario.

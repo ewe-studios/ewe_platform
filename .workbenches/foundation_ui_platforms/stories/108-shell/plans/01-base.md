@@ -2,7 +2,10 @@
 
 [Story](../STORY.md) · [Feature](../features/01-base.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The earlier plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
+
+Check tick zero and the first update for all ten symbols. Test feed replacement, shared watches and independent pauses.
+[Gallery cases](../checks/04-acceptance/gallery.feature) · [Kit images and measurements](../checks/04-acceptance/visuals.md)
 
 ## Acceptance tests first
 

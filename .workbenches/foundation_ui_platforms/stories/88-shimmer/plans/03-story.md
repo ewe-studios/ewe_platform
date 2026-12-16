@@ -1,10 +1,13 @@
 # Shimmer — gallery acceptance plan
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. These revisions await review. Product implementation stays paused.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
 ## test plan
+
+Run all [twelve scenarios](../checks/04-acceptance/gallery.feature) in both modes. Follow the [visual comparison](../checks/04-acceptance/visuals.md).
+Compare all ten sections in order. Reject extra controls. Replay sits below the single label.
 
 1. Write all acceptance scenarios first. Give each case separate data.
 2. Prepare the first case. The first sweep has stopped.

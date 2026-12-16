@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| The amount remains aligned with other amounts and the border encloses the cells | An invoice has a right-aligned amount and a wrapped payment method | I display INV004 in the bordered table | The amount remains aligned with other amounts and the border encloses the cells |
+| The amount remains aligned with other amounts and the border encloses the cells | An invoice has a right-aligned amount and a payment method with an explicit line break | I display INV004 in the bordered table | The amount remains aligned with other amounts and the border encloses the cells |
 
 ## Gallery
 
@@ -22,7 +22,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Both show Credit Card and $250.00 in their Method and Amount columns | The Default and Bordered sections show the same invoices | I compare INV001 in both sections | Both show Credit Card and $250.00 in their Method and Amount columns |
+| Both show Credit Card and $250.00. Only Bordered labels the Method column | Default shows seven invoices and Bordered repeats the first six | I compare INV001 in both sections | Both show Credit Card and $250.00. Only Bordered labels the Method column |
 | The footer displays $2,250.00 at the right edge | The Default section lists seven invoices | I inspect the footer | The footer displays $2,250.00 at the right edge |
 
 Use the gallery acceptance checks for these examples.
@@ -46,3 +46,5 @@ python3 -B checks/visual-reference/check.py --story 67-table
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use [the measured section anchors](../04-acceptance/visuals.md). Record the Default width discrepancy separately.

@@ -2,7 +2,8 @@
 
 ## Context
 
-This example tracks the status meaning and label. Observe the result without a window or theme.
+This example tracks the status meaning and label. Observe the result without a window or theme. The caller sets the shape and fill.
+Compare the same Danger value with full and zero corner radii. Keep the input label unchanged.
 
 ## Scenarios
 

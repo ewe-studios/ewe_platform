@@ -1,6 +1,6 @@
 # Plan for Native Menu behavior
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
 
 ## Implementation
 
@@ -10,6 +10,8 @@ The owner approves this plan on 15 December 2026.
 
 ## Test
 
+- Check the disabled command and Escape with an empty action log.
+- Select Search (SVG bytes) and verify one Search action. Keep the label separate from its value.
 - Start with a fresh fixture and confirm the starting state.
 - Observe the control through its public behavior contract without a renderer.
 - Verify that the application receives the matching item action once.

@@ -1,17 +1,18 @@
 # Plan for ColorPicker · Base behavior
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
+The previous plan records approval on 15 December 2026. This revision keeps product work on hold. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
-1. Set up the example so that blue is committed and red is the hover preview.
-2. I move away from red.
-3. Verify that the committed color remains blue.
-
-Drive the component through a headless test. Use an injected effect recorder for actions that leave the component.
+1. Start two independent pickers at #6366F1 and one without a value.
+2. Preview red-500 in the accent. Check the draft and confirm zero changes after pointer exit and Escape.
+3. Select red-500. Count one accent change to #EF4444 and check both neighbors.
+4. Commit #FF0000 to the blank picker. Reject #GG0000 without replacing red.
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the base behavior to the outcome in the feature.
-3. Run the case and record the observed result.
+1. Keep the committed value separate from the preview, active tab and open state.
+2. Parse hexadecimal edits before updating the preview. Commit valid submissions on Enter.
+3. Record change events at the public boundary. Check counts separately from visible results.
+
+[Kit image](../../../design/explorer-review/reference/light/17-colorpicker.jpg) · [Section measurements](../checks/04-acceptance/visuals.md)

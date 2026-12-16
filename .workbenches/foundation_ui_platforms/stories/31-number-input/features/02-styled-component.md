@@ -15,6 +15,13 @@ Feature: NumberInput Themed component
       Given the quantity is at its maximum
       When I look at the step buttons
       Then the increment button appears disabled and decrement stays available
+
+    Scenario: Compare the six fields
+      Given I open NumberInput in the light theme
+      When I compare each row with the Kit capture
+      Then Suffix alone uses the small height and shows Info before Plus
+      And Disabled fades both steps and Range fades only Plus at 10
+      And Custom style omits the standard field outline
 ```
 
 ## Verbs (actions)
@@ -40,3 +47,5 @@ I1. A rejected step emits no value change.
 Render the case with the configured theme. Compare the output and inspect the accessibility tree where the case specifies it. See the [proposed plan](../plans/02-styled-component.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+[Detailed gallery checks](../checks/04-acceptance/visuals.md)

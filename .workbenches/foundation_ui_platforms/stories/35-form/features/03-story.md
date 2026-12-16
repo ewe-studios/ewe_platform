@@ -35,9 +35,34 @@ L1. Each field retains its draft when the column count changes.
 
 I1. Field identity stays stable across layout changes.
 
+## Kit sections and images
+
+[Measured Kit layout and manual checks](../checks/04-acceptance/visuals.md)
+
+Use the same thirteen [gallery examples](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Start with Medium controls. Size changes retain drafts. Options changes layout independently of size.
+The two choices share state. Color and birthday remain independent.
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Fields | Use a trailing down caret for the title and color fields. Calendar ends the birthday field. The selected color swatch precedes the hexadecimal value. |
+| Validation | Only Email has a red asterisk. The initial page has no error message or error icon. |
+
+### Light · Name, Email, Bio, full width field, birthday, newsletter, Theme color and future events
+
+[![Light · Name, Email, Bio, full width field, birthday, newsletter, Theme color and future events](../../../design/explorer-review/reference/light/30-form.jpg)](../../../design/explorer-review/reference/light/30-form.jpg)
+
+### Dark · Name, Email, Bio, full width field, birthday, newsletter, Theme color and future events
+
+[![Dark · Name, Email, Bio, full width field, birthday, newsletter, Theme color and future events](../../../design/explorer-review/reference/dark/30-form.jpg)](../../../design/explorer-review/reference/dark/30-form.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
-Run the case in the preview and detail where available. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).
+Open the Form detail from the component catalog. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).
 
 ## Named acceptance checks
 
@@ -46,11 +71,11 @@ Run the case in the preview and detail where available. Record each result for L
 - **Horizontal layout.** Open. Change this option and retain the field drafts. [form_story.rs:147](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L147)
 - **Multiple columns.** Open. Change this option and retain the field drafts. [form_story.rs:147](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L147)
 - **Size.** Open. Change this option and retain the field drafts. [form_story.rs:147](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L147)
-- **Name prefix.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
-- **Email.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
-- **Bio.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
-- **Birthday.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
-- **Newsletter.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
-- **Theme color.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
-- **Future event checkbox.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L176)
-- **Panel controls.** Open. Resolve render helpers, toolbar options, generated rows, conditions, and data outside section bodies. Record each distinct behavior and its source. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L116)
+- **Name prefix.** Open. Choose Dr. and keep Jason Lee. Verify its accessible name, value, and next focus target. [form_story.rs:173](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L173-L185)
+- **Email.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:188](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L188-L192)
+- **Bio.** Open. Edit the field. Verify its accessible name, value, and next focus target. [form_story.rs:194](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L194-L201)
+- **Birthday.** Open. Select a birthday. Verify its accessible name, value, and next focus target. [form_story.rs:209](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L209-L212)
+- **Newsletter.** Open. Toggle the newsletter switch and check the future event box. Verify its accessible name, value, and next focus target. [form_story.rs:215](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L215-L230)
+- **Theme color.** Open. Choose a new swatch. Verify its accessible name, value, and next focus target. [form_story.rs:232](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L232-L234)
+- **Future event checkbox.** Open. Toggle the box and check the newsletter switch. Verify its accessible name, value, and next focus target. [form_story.rs:237](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L237-L251)
+- **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/form_story.rs#L116)

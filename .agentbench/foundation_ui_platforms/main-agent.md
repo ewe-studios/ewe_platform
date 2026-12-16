@@ -388,3 +388,47 @@ Independent findings reviewed. Correct indexes after routes. Preserve frame scop
 ## 85 · active
 
 Reviewed frame classification and preserved Share focus. Verify final route modules with parity corrections.
+
+## 86 · active
+
+Reviewed 14 shared actions, same-session evidence, and retries. Continue route and Apple checks.
+
+## 87 · active
+
+Verified search fixture correction, preserved Backspace, navigation and focus. Continue desktop and Apple checks.
+
+## 88 · active
+
+Reviewed Apple simulator results. Keep the draft and both original batches until Local and Server verification pass.
+
+## 89 · active
+
+Check the direct route with a focused regression. Keep the Apple layout issue separate.
+
+## 90 · active
+
+Verified direct route and current defaults. Continue clean desktop rerun.
+
+## 91 · active
+
+Confirmed 600 shared cases and 24 integration checks after retirement. Continue Apple host verification.
+
+## 92 · active
+
+Verified current simulator bundle and isolated cache path. Continue runtime checks and full desktop execution.
+
+## 93 · active
+
+Android Local remains open. Rework List after independent Kit comparison. Review Diff and Editor against Kit before acceptance.
+
+## 94 · active
+
+All workers stopped. I review each Kit page and its acceptance requirements before independent verification.
+
+## 95 · active
+
+I checked the image assignments and applied the reported changes to the gallery examples. Runtime parity and remaining source checks stay open.
+
+## 96 · active
+
+Reviewed all 84 gallery entries. Corrected differing examples. Product verification stays open.

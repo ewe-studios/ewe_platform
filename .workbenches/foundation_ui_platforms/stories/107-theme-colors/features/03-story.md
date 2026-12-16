@@ -2,7 +2,7 @@
 
 ## Context
 
-This example tracks the preview and active theme. Kit registers `ThemeColorsStory` for this panel. Compare the preview with the active theme before and after Set Theme. Inspect the current selection in Options.
+This example tracks the preview and active theme. Kit registers `ThemeColorsStory` for this panel. Compare the preview with the active theme before and after Set Theme. Inspect the active Check in the theme selector. Options controls inheritance and expansion.
 
 ## Scenarios
 
@@ -42,9 +42,36 @@ L1. The active mark follows the applied theme.
 I1. Only an explicit application changes the active theme.
 I2. Repeating an observation leaves the preview and active theme unchanged.
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Theme selector | ChevronDown follows the theme name. In the menu a primary-colored Check precedes the active theme. Preview another theme and reopen the list before and after Set Theme. |
+| Category sidebar and Options | Search precedes the filter text. Category chevrons indicate expansion. Small trailing squares show color samples. Check marks enabled Inherited Colors and Expand All. |
+
+### Light · Theme selector, Set Theme, Options, category search, Global, Primary, Secondary, Accent, Base (partial)
+
+[![Light · Theme selector, Set Theme, Options, category search, Global, Primary, Secondary, Accent, Base (partial)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)
+
+### Light · Base (continued), Chart, Danger, Info, Input
+
+[![Light · Base (continued), Chart, Danger, Info, Input](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page2.jpg)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page2.jpg)
+
+### Light · List, Muted, Sidebar, Skeleton, Slider
+
+[![Light · List, Muted, Sidebar, Skeleton, Slider](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page3.jpg)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page3.jpg)
+
+### Light · Success, Switch, Tab, Tab Bar, Table, Warning
+
+[![Light · Success, Switch, Tab, Tab Bar, Table, Warning](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page4.jpg)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page4.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
-Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
+Run each scenario with independent data. Run desktop cases in Local and in-process Server modes. Verify signed Server separately. Compare preview and detail where available.
 Check every stated result. A reviewer compares the observations with the [source index](../research/01-source.md).
 The [coverage check](../checks/01-coverage/check.md) verifies the records only.
 
@@ -52,23 +79,31 @@ The [coverage check](../checks/01-coverage/check.md) verifies the records only.
 
 [Explorer sections](../../../checks/explorer-coverage/01-language.md#themecolors) · [Reference images](../research/01-source.md#reference-images)
 
-Record the actual observation and capture for each row in Local and signed Server modes.
+Record the actual observation and capture for each row in Local and in-process Server modes.
 Compare preview and detail. Report any missing example separately.
 The observations below define expectations. They do not report product results.
 
 | Named check | Expected observation | Source |
 | --- | --- | --- |
-| 01 Reference behavior | Select a different theme. Its named color groups replace the previous preview. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/theme_story/color_theme_story.rs#L572) |
-| 02 Reference behavior | Inspect Options. Inherited Colors and Expand All are separate choices. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/theme_story/color_theme_story.rs#L736) |
-| 03 Theme color families | Open a color family. Each swatch has a name and readable value. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/theme_story/color_theme_story.rs#L572) |
-| 04 Palette groups | Open a palette group. Each shade stays beside its value. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/theme_story/color_theme_story.rs#L572) |
+| 01 Reference behavior | Select a different theme. Its named color groups replace the previous preview. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/theme_story/color_theme_story.rs#L155) |
+| 02 Reference behavior | Inspect Options. Inherited Colors and Expand All are separate choices. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/theme_story/color_theme_story.rs#L783) |
+| 03 Theme color families | Open a color family. Each swatch has a name and readable value. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/theme_story/color_theme_story.rs#L294) |
+| 04 Palette groups | Open a palette group. Each shade stays beside its value. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/theme_story/color_theme_story.rs#L294) |
 | 05 Set Theme | Apply the preview. The surrounding window takes the selected colors. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/theme_story/color_theme_story.rs#L736) |
 | 06 Inherited Colors | Toggle inherited colors. Inherited entries appear and disappear while the theme stays selected. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/theme_story/color_theme_story.rs#L788) |
-| 07 Expand All | Enable Expand All. Every group opens without another selection. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/theme_story/color_theme_story.rs#L788) |
+| 07 Expand All | Enable Expand All. Every group opens without another selection. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/theme_story/color_theme_story.rs#L793) |
 
 ## Code layout
 
 See the [proposed plan](../plans/03-story.md) for the test and production boundaries.
+
+## Kit comparison
+
+Use the [visual comparison](../checks/04-acceptance/visuals.md) and [gallery scenarios](../checks/04-acceptance/gallery.feature).
+Check the exact `Search...` prompt and [adjacent checker squares](../checks/04-acceptance/visuals.md#search-prompt-and-checkerboard-evidence).
+Compare all 20 groups and 81 explicit samples in reading order. Keep the two panes independent during scrolling.
+Use the category context menu for Expand All and Collapse All. Use the leaf menu for value filters.
+Check the selector before and after Set Theme. Reject a reset button or Paper and Ink substitutes.
 
 ## Implementation
 

@@ -2,14 +2,14 @@
 
 [Story](../STORY.md) · [Feature](../features/01-base.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
 
 ## Acceptance tests first
 
 Use an independent fixture for each scenario in `tests/acceptance/`.
 The scenario calls named steps. A driver supplies the input and returns the observation.
 
-- B1. Start with this condition. A report contains cash flow and product scores. I change one product score. Confirm that the summary reports the new score.
+- B1. Start with this condition. A report contains cash flow and product scores. The application changes one product score. Confirm that the summary reports the new score.
 - B2. Start with this condition. A report contains signed cash flows. I read the report without a pointer. Confirm that the signed cash flow remains available in the summary.
 
 ## Implementation
@@ -31,3 +31,9 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Observe the result without a window or theme.
 
 [Source index](../research/01-source.md)
+
+## Independent input examples
+
+Change only Alpha Performance from 88 to 94. Expect Beta Performance to remain 72.
+Subtract expenses from revenue. Expect January 9,000, June −900 and August −600.
+Keep these signs in the accessible summary. The gallery has no edit action.

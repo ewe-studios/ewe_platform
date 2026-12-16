@@ -32,3 +32,11 @@ These Kit captures show the panel layout and visible states.
 - [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/48-notification-page2.jpg)
 
 [Story](../STORY.md)
+
+## Source checks for the gallery
+
+[StorySection and toolbar](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L392-L578) define centered wrapping groups and joined toolbar buttons.
+[Toast ordering](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/toast.rs#L146-L199) keeps the newest active entries and replaces a repeated key.
+[Card rendering](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/notification.rs#L405-L509) dismisses on a body action. Close stops propagation.
+The story removes only ManualOpenNotification. System only bypasses the application stack.
+See the [measured sections](../checks/04-acceptance/visuals.md).

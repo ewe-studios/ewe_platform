@@ -20,7 +20,7 @@ The logs are in `/Volumes/MacSSD/worktrees/ui-component-coverage/artefacts/revie
 - `reference-followup-managed-final.log` records 73 passing desktop checks. The filter excludes 46 checks.
 - The same log records six passing integration checks. The filter excludes 40 checks, including the separate Tabs integration test.
 
-The [gallery preview](../../../../backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs) keeps Overview and Details on one line.
+The [gallery preview](https://github.com/ewe-studios/ewe_platform/blob/e96eed71df896502fa94e3883aae6c65c0e8c6ee/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/sample_routes.rs) keeps Overview and Details on one line.
 The preview selection and assigned navigation checks pass.
 The Tree file and folder checks also pass with the shared secondary pointer action.
 

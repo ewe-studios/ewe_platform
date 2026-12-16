@@ -43,3 +43,38 @@ Read the public state and action count after each step. Use no theme.
 Check all scenarios against their stated results. Record any difference before visual review.
 
 [Story](../STORY.md) · [Proposed plan](../plans/01-base.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
+
+## Visibility and delivery
+
+The newest active entries fill the limit across placements. An entry can remain visible during its exit.
+Replacing a key moves it to the newest position. A hidden entry can return when the limit increases.
+Cancellation and dialog focus are separate Foundation checks. The Kit gallery does not supply these inputs.
+
+```gherkin
+Feature: Visible notification order
+  Rule: Only the newest active entries fill the limit
+    Scenario: Replace the older key
+      Given B is newer than A with a limit of two
+      When I repeat A
+      Then A becomes newest and B stays visible
+
+    Scenario: Reduce the visible limit
+      Given A is newer than B with a limit of two
+      When I lower the limit to one
+      Then I see only A
+
+    Scenario: Restore the hidden notice
+      Given A is visible and B is hidden by the limit of one
+      When I restore the limit to two
+      Then I see A and B once each
+
+    Scenario: Preserve a different persistent entry
+      Given a Lifecycle notice and a manual notice are visible
+      When I dismiss the manual type
+      Then only the Lifecycle notice remains
+
+    Scenario: Repeat manual dismissal
+      Given only the Lifecycle notice remains after manual dismissal
+      When I dismiss the manual type again
+      Then only the Lifecycle notice remains
+  ```

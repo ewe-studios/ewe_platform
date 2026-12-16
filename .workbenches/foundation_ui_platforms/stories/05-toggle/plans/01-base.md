@@ -1,6 +1,6 @@
 # Plan for Toggle behavior
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. These revisions await review. Product work remains paused.
 
 ## Implementation
 
@@ -18,3 +18,6 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+Activate Favorite twice. Verify pressed and then clear. Check Preview after each action.
+Use [the selection cases](../checks/04-acceptance/gallery.feature) to distinguish independent and single choices.

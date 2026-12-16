@@ -1,6 +1,6 @@
 # Plan for Toolbar behavior
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. These revisions await review. Product work remains paused.
 
 ## Implementation
 
@@ -9,6 +9,10 @@ The owner approves this plan on 15 December 2026.
 - Expose the result for inspection so the check can confirm that Bold becomes pressed and the font stays selected.
 
 ## Test
+
+Start with Inter and only B pressed. Clear B before the scenario.
+Check that I and U stay clear. Test independent changes to each format.
+Move focus in both directions across the row. Check wrapping without activation.
 
 - Start with a fresh fixture and confirm the starting state.
 - Observe the control through its public behavior contract without a renderer.

@@ -102,9 +102,14 @@ mod radio_integration;
 mod rating_integration;
 #[path = "../acceptance/controls/rating/navigation/mod.rs"]
 mod rating_navigation;
-mod sample_outcomes;
-mod sample_routes;
-mod settings_forms;
+#[path = "../integration/panels/sample_routes_simulated_desktop.rs"]
+mod sample_routes_integration;
+#[path = "../acceptance/workflows/sample_routes/mod.rs"]
+mod sample_workflows;
+#[path = "../integration/panels/settings_forms_simulated_desktop.rs"]
+mod settings_forms_integration;
+#[path = "../acceptance/workflows/settings_forms/mod.rs"]
+mod settings_workflows;
 #[path = "../acceptance/controls/sidebar/mod.rs"]
 mod sidebar;
 #[path = "../integration/panels/sidebar_simulated_desktop.rs"]
@@ -157,6 +162,10 @@ mod simulated_progress;
 mod simulated_radio;
 #[path = "../infra/simulated_rating.rs"]
 mod simulated_rating;
+#[path = "../infra/simulated_sample_routes.rs"]
+mod simulated_sample_routes;
+#[path = "../infra/simulated_settings_forms.rs"]
+mod simulated_settings_forms;
 #[path = "../infra/simulated_sidebar.rs"]
 mod simulated_sidebar;
 #[path = "../infra/simulated_slider.rs"]

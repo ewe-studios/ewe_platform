@@ -2,15 +2,15 @@
 
 The owner approves this plan on 15 December 2026.
 
+These changes remain proposed. Product work stays on hold.
+
 ## Test plan
 
-1. Set up this case. The Arabic Form example is visible below Direction.
-2. Switch the Direction example to right-to-left.
-3. Verify the result. The example places the Arabic form controls in right-to-left order.
-4. Set up the second case. The Arabic Form Remember option is checked.
-5. Switch direction.
-6. Verify the result. The option stays checked after the change.
-7. A direction change preserves a checked option.
+1. Open Layout Direction in both delivery modes.
+2. Run the [eight examples](../checks/04-acceptance/gallery.feature) with a fresh application per case.
+3. Verify the direction status, opposite action, mirrored header and both section descriptions where present.
+4. Change each field and reverse direction twice. Verify positions, values and focus.
+5. Activate each bottom button. Reject navigation, result messages and state changes.
 
 ## Implementation plan
 
@@ -18,3 +18,5 @@ Open the example by its name. Use its visible controls and record each result.
 Record the scenario evidence against [the feature](../features/03-story.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+[Kit light image](../../../design/explorer-review/reference/light/40-layout-direction.jpg) · [Section measurements](../checks/04-acceptance/visuals.md)

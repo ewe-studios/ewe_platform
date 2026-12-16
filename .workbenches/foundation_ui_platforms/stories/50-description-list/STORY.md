@@ -27,12 +27,12 @@ I open the DescriptionList example or its shared host in the gallery.
 
 ### Example Keep label and value paired
 
-I reorder the view from columns to stacked rows. Each term keeps its original value.
+I enable Vertical. Each term keeps its original value.
 
 #### Narratives
 
-1. Owner maps to Pat and Status maps to Active.
-2. I reorder the view from columns to stacked rows.
+1. Version maps to 0.1.0 and Author maps to Longbridge.
+2. I enable Vertical.
 3. Each term keeps its original value.
 
 #### Activities
@@ -41,12 +41,12 @@ I reorder the view from columns to stacked rows. Each term keeps its original va
 
 ### Example Show a wide value in stacked layout
 
-I select stacked layout. The wide description spans its available row and its label stays visible.
+I enable Vertical. The wide description spans its available row and its label stays visible.
 
 #### Narratives
 
 1. The list has three columns and one wide description.
-2. I select stacked layout.
+2. I enable Vertical.
 3. The wide description spans its available row and its label stays visible.
 
 #### Activities
@@ -55,13 +55,13 @@ I select stacked layout. The wide description spans its available row and its la
 
 ### Example Compare layout options
 
-I change the column layout. The value remains beside its label in reading order and the separator starts a new row.
+I enable Vertical and clear Bordered. Each label sits above its value and the blank separator follows Author.
 
 #### Narratives
 
 1. The description list shows a Markdown value and a separator.
-2. I change the column layout.
-3. The value remains beside its label in reading order and the separator starts a new row.
+2. I enable Vertical and clear Bordered.
+3. Each label sits above its value and the blank separator follows Author.
 
 #### Activities
 
@@ -73,7 +73,7 @@ Term, value, span, and separator. The gallery connects these entities in the exa
 
 ## End
 
-I can check that the value remains beside its label in reading order and the separator starts a new row.
+I can check that each label sits above its value and the blank separator follows Author.
 
 ## Checks
 
@@ -92,3 +92,7 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+[Measured Kit sections](checks/04-acceptance/visuals.md) show all eight pairs and the blank separator.

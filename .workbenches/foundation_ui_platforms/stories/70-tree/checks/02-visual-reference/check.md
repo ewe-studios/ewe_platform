@@ -6,7 +6,7 @@
 
 - [light/83-tree.jpg](../../../../design/explorer-review/reference/light/83-tree.jpg)
 
-Compare the same example and theme. Record which visible details agree and which differ.
+Use the [measured layout](../04-acceptance/visuals.md). Compare the same example and theme. Record which visible details agree and which differ.
 
 ## Styled component
 
@@ -23,7 +23,7 @@ Open the [gallery feature](../../features/03-story.md).
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
 | Selection details show the same item as the selected tree row | The File tree example has a Select Item control | I select an item with that control | Selection details show the same item as the selected tree row |
-| Its descendant rows disappear from the visible list | A folder in File tree is expanded | I activate its disclosure control | Its descendant rows disappear from the visible list |
+| Its descendant rows disappear from the visible list | A folder in File tree is expanded | I click the expanded folder row | Its descendant rows disappear from the visible list |
 
 Use the gallery acceptance checks for these examples.
 

@@ -2,7 +2,7 @@
 
 [Story](../STORY.md) · [Feature](../features/02-styled-component.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The previous plan records approval on 15 December 2026. This comparison update leaves product implementation on hold.
 
 ## Acceptance tests first
 
@@ -30,3 +30,9 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Compare light and dark themes with the same content.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+Use the [light Kit image](../../../design/explorer-review/reference/light/34-icon.jpg) and [measurements](../checks/04-acceptance/visuals.md).
+Compare the 14 and 24 pixel lenses at the default size. Keep the same lens and handle proportions.
+Check the primary color role separately. Use distinct foreground and primary values for the styled fixture.
+The light gallery resolves both group foreground and primary to #171717. It cannot prove the contrasting color case.
+The dark theme has no matching capture.

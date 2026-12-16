@@ -55,3 +55,8 @@ See the [proposed plan](../plans/01-base.md) for the test and production boundar
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+[Section measurements and limits](../checks/04-acceptance/visuals.md) · [Light Kit image](../../../design/explorer-review/reference/light/44-marker.jpg)
+
+Use the same busy message for both styles. A supplied Info icon suppresses the automatic spinner.
+Keep the icon during shimmer. Disable loading and check that the message remains without motion.

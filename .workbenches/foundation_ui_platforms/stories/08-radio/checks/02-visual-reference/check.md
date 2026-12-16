@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Inspect it beside an unchecked option | the Standard radio has focus and is checked | I inspect it beside an unchecked option | Standard shows both a selection dot and a visible focus indicator |
+| Inspect it beside an unchecked option | the Standard radio has focus and is checked | I inspect it beside an unchecked option | Standard shows both a contrasting Check inside a filled circle and a visible focus indicator |
 
 ## Gallery
 
@@ -45,3 +45,6 @@ python3 -B checks/visual-reference/check.py --story 08-radio
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [section anchors and rejection criteria](../04-acceptance/visuals.md).
+The light image shows the initial selection. Verify focus separately with keyboard input.

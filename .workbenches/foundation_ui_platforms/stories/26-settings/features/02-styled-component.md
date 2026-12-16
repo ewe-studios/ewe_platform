@@ -13,12 +13,12 @@ The themed control shows the Settings state with the active theme.
 ```gherkin
 Feature: Styled Settings
 
-  Rule: The row label and value control remain visible inside the focus treatment
+  Rule: The row label and value control remain visible inside the tinted row
 
     Scenario: Inspect its setting page
-      Given the Auto Update row receives focus
+      Given the reveal command highlights Auto Update and keeps keyboard focus
       When I inspect its setting page
-      Then the row label and value control remain visible inside the focus treatment
+      Then the row label and value control remain visible inside the tinted row
 ```
 
 ## Verbs (actions)
@@ -31,11 +31,11 @@ Use the base behavior to show selected, focused or disabled states where applica
 
 ## Laws
 
-When I inspect its setting page, the row label and value control remain visible inside the focus treatment.
+When I inspect its setting page, the row label and value control remain visible inside the tinted row.
 
 ## Invariants
 
-The focused row exposes its label and current value.
+The highlighted row exposes its label and current value.
 
 ## Verification
 

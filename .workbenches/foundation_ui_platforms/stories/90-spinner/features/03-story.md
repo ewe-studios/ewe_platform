@@ -2,40 +2,109 @@
 
 ## Context
 
-Kit registers `SpinnerStory` for this component. Use Icon and Easing as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `SpinnerStory`. Open [the measured reference](../checks/04-acceptance/visuals.md) for placement and source dimensions.
 
 ## Actions
 
-Both icon examples represent the same task. I compare both icon examples during loading. Check that the symbols differ and both expose the same loading status.
+Open Spinner, compare motion, select each size and read each description in English.
 
 ## Scope
 
-The gallery connects the example to user input. It leaves the application data under application control.
+Run all ten examples in Local and signed Server modes. The gallery displays ongoing work without task controls.
 
 ## Laws
 
-- L1. I compare both icon examples during loading. The symbols differ and both expose the same loading status.
-- L2. When the animation repeats without a task change, no additional start announcement occurs.
+- L1. A size change affects all eight adjustable symbols and preserves the fixed Loader.
+- L2. Motion preserves each center, shape and color.
 
 ## Invariants
 
-- I1. A change of icon cannot start another task.
+- I1. Five sections contain nine symbols. Both Icon examples use the same broken ring.
 
 ## Scenarios
 
 ```gherkin
-Feature: Spinner — Gallery acceptance
-  Rule: A change of icon cannot start another task
-    Scenario: Recognize an ongoing task
-      Given both icon examples represent the same task
-      When I compare both icon examples during loading
-      Then the symbols differ and both expose the same loading status
+Feature: Spinner in the component gallery
 
-    Scenario: The task has already announced its start
-      Given the task has already announced its start
-      When the animation repeats without a task change
-      Then no additional start announcement occurs
+  Rule: Each mode shows the same nine indeterminate symbols
+
+  Scenario: Open Spinner
+    Given I have the component gallery open
+    When I open Spinner
+    Then Default, Color, Custom size, Icon and Easing appear in order
+    And the rows contain exactly 1, 2, 1, 2 and 3 symbols respectively
+    And Size: Medium is selected without Start, Finish or Reset controls
+    And the default indicator rotates without displaying a completion percentage
+
+  Scenario: Compare one rotation
+    Given all spinner examples are visible
+    When I observe one 800 millisecond cycle
+    Then Color shows a blue Loader followed by a green Loader
+    And the 64 pixel Loader in Custom size rotates around its center
+    And Easing shows three Loaders with linear, bouncing ease-in-out and quintic ease-out motion in order
+
+  Scenario: Observe the next cycle
+    Given the nine symbols have completed one 800 millisecond cycle
+    When I observe the next 100 milliseconds
+    Then each symbol repeats its position from 100 milliseconds into the first cycle
+    And all nine centers and colors stay unchanged
+
+  Scenario Outline: Change the page size from <start> to <choice>
+    Given the open size menu shows only <start> checked
+    And the fixed Loader measures 64 pixels across
+    When I select <choice>
+    Then the menu closes
+    And the toolbar reads "Size: <choice>"
+    And each of the eight adjustable symbols measures <side> pixels across
+    And Custom size remains 64 pixels across
+    And all nine symbols retain their shapes and colors
+
+    Examples:
+      | start  | choice | side |
+      | Medium | XSmall | 12   |
+      | XSmall | Small  | 14   |
+      | Small  | Large  | 24   |
+      | Large  | Medium | 16   |
+
+  Scenario: Compare the visible headings and descriptions
+    Given the gallery example is open in English
+    When I read the descriptions below their headings
+    Then each heading has this text
+      | Heading | Description |
+      | Page | Displays an spinner showing the completion progress of a task. |
+      | Default | An indeterminate loading indicator. |
+      | Color | Use a color that suits the surrounding status. |
+      | Custom size | A fixed pixel size is also supported. |
+      | Icon | Replace the default spinner glyph. |
+      | Easing | Customize the rotation timing curve. |
+
+  Scenario: Compare both rotating shapes
+    Given the Icon row is visible
+    When I compare both rotating shapes
+    Then both show LoaderCircle, first in the foreground color and then in cyan
+    And the Default Loader has eight spokes instead of a ring
+
+  Scenario: Compare shapes with reduced motion
+    Given Spinner is open with reduced motion enabled
+    When I observe the symbols for 900 milliseconds
+    Then all nine symbols retain their shapes and colors without rotation
+
 ```
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Default, Color and Custom size | Loader rotates as radial strokes. Color shows blue then green. Custom size uses a fixed 64-pixel Loader. |
+| Icon and Easing | LoaderCircle forms a broken ring in foreground then cyan. Easing shows three Loader symbols with linear, bouncing ease-in-out and quintic ease-out motion. |
+
+### Light · Default, Color, Custom size, Icon, Easing
+
+[![Light · Default, Color, Custom size, Icon, Easing](../../../design/explorer-review/reference/light/70-spinner.jpg)](../../../design/explorer-review/reference/light/70-spinner.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -54,8 +123,7 @@ Keep a capture for each layout. The source links identify examples only.
 | Section | Expected observation | Source |
 | --- | --- | --- |
 | Default | Loading starts with one rotating symbol. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/spinner_story.rs#L64-L67) |
-| Color | Color changes without changing the status. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/spinner_story.rs#L70-L74) |
+| Color | Blue precedes green. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/spinner_story.rs#L70-L74) |
 | Custom size | The custom symbol uses its requested size. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/spinner_story.rs#L77-L80) |
 | Icon | LoaderCircle replaces the default symbol. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/spinner_story.rs#L83-L96) |
-| Easing | Changing easing preserves continuous rotation. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/spinner_story.rs#L99-L119) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/spinner_story.rs) |
+| Easing | The three curves repeat every 800 milliseconds. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/spinner_story.rs#L99-L119) |

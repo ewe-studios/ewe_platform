@@ -2,40 +2,56 @@
 
 ## Context
 
-Kit registers `EmptyStory` for this component. Use Search as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers EmptyStory. Compare all nine sections in Local and signed Server modes.
 
 ## Actions
 
-No projects found appears for my query. I choose Clear search after a search with no matches. Check that the query clears and the example returns to its reset state.
+Choose Clear search. Choose Import sample.
 
 ## Scope
 
-The gallery connects the example to user input. It leaves the application data under application control.
+Use the [19 gallery cases](../checks/04-acceptance/gallery.feature) for exact text and actions.
 
 ## Laws
 
-- L1. I choose Clear search after a search with no matches. The query clears and the example returns to its reset state.
-- L2. When I try Next with no matching rows, no previous project opens.
+- L1. Default, Search and Custom content keep separate values.
 
 ## Invariants
 
-- I1. An empty result cannot retain a selected project.
+- I1. A search never changes the project in Default.
 
 ## Scenarios
 
 ```gherkin
 Feature: Empty — Gallery acceptance
-  Rule: An empty result cannot retain a selected project
-    Scenario: Recover from an empty search
-      Given No projects found appears for my query
-      When I choose Clear search after a search with no matches
-      Then the query clears and the example returns to its reset state
+  Rule: Each example keeps its own state
+    Scenario: Restore results
+      Given I open Empty with Archive in Search
+      When I choose Clear search
+      Then Design system, Website and Mobile app return in order with focus in Search projects…
 
-    Scenario: The search has no results
-      Given the search has no results
-      When I try Next with no matching rows
-      Then no previous project opens
+    Scenario: Keep the query
+      Given I open Empty with Archive in Search
+      When I choose Import sample
+      Then Default says Starter project and Search still contains Archive
 ```
+
+## Kit sections and images
+
+[Section measurements and visual checks](../checks/04-acceptance/visuals.md)
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Default, Outline and Background | Folder marks the project state. HardDrive marks cloud storage. Bell marks notifications. RotateCw precedes Refresh. |
+| Additional examples after scrolling | Plus belongs on the avatar group action. Search leads the search fields. Show Folder on matching rows only and Inbox in Constrained layout. |
+
+### Light · Default, Outline, Background, Avatar heading and description
+
+[![Light · Default, Outline, Background, Avatar heading and description](../../../design/explorer-review/reference/light/29-empty.jpg)](../../../design/explorer-review/reference/light/29-empty.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -62,4 +78,3 @@ Keep a capture for each layout. The source links identify examples only.
 | Custom content | The embedded input accepts text. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/empty_story.rs#L380-L415) |
 | Constrained layout | Long text wraps without covering the action. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/empty_story.rs#L418-L457) |
 | Minimal | Missing media leaves no empty icon. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/empty_story.rs#L460-L471) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/empty_story.rs) |

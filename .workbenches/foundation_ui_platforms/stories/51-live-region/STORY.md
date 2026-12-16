@@ -92,3 +92,12 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery examples in both modes
+
+I start with “Not saved” and an empty error. Save changes the text to “Saved 1 time”, then “Saved 2 times”.
+Fail Save keeps my count. I hear “Could not save: disk full” once.
+I can recover with Save before or after my first success. Each success clears the error and increments my count.
+I use the [nine examples](checks/04-acceptance/gallery.feature) and [light layout](checks/04-acceptance/visuals.md) in Local and signed Server modes.

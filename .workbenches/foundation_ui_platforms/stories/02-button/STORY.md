@@ -2,7 +2,7 @@
 
 ## Context
 
-I use Button in an application to save a change once.
+I use Button to start an action once. I compare its states in the Kit gallery.
 
 ## Product goals
 
@@ -12,6 +12,7 @@ I use Button in an application to save a change once.
 ## Owner's outcome
 
 I can save a change once on each supported device.
+In the gallery, I can compare the same Button examples in both delivery modes.
 
 ## Start
 
@@ -42,14 +43,27 @@ I open the application and find the Button control.
 
 #### Narratives
 
-1. The save sample shows a loading indicator after the first activation.
-2. I attempt a second activation while Save loads.
-3. I observe that the gallery records one accepted Save action and shows its completion.
+1. I open Button at Size: Medium. I enable Loading in Options.
+2. I try to activate Press me twice.
+3. I observe that Press me keeps its loading indicator and rejects both attempts.
 
 #### Activities
 
-- I attempt a second activation while Save loads.
-- I confirm that the gallery records one accepted Save action and shows its completion.
+- I try to activate Press me twice.
+- I confirm that Press me keeps its loading indicator and rejects both attempts.
+
+### Example 3
+
+#### Narratives
+
+1. I choose Compact in Selection group.
+2. I choose Selected. Only Selected remains active.
+3. I enable Multiple selection and choose Compact again. Both settings stay active.
+
+#### Activities
+
+- I compare each choice with its check in Options.
+- I compare the [42 examples](checks/04-acceptance/gallery.feature) with the [Kit captures](research/01-source.md#reference-images).
 
 ## Entities and aggregates
 
@@ -58,7 +72,7 @@ I open the application and find the Button control.
 
 ## End
 
-I see that the gallery records one accepted Save action and shows its completion.
+I can distinguish active, disabled, loading and selected buttons. I can change one setting or combine several settings.
 
 ## Checks
 
@@ -75,3 +89,11 @@ I own my input choices. The control reports the result.
 The host owns device input. The gallery owns its route and fixture.
 See the [source evidence](research/01-source.md).
 - [ButtonGroup](../03-button-group/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Kit captures
+
+- [Light top](../../design/explorer-review/reference/light/10-button.jpg)
+- [Light continuation](../../design/explorer-review/reference/light/10-button-page2.jpg)
+- [Dark top](../../design/explorer-review/reference/dark/10-button.jpg)

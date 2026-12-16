@@ -23,8 +23,10 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Close a side panel | the end sheet is open in the current reading direction | I choose Cancel | the opener regains focus after each close |
+| Close a side panel | Right Sheet... has opened the form | I choose Cancel | the opener regains focus after each close |
 | A sheet blocks backdrop dismissal | a sheet blocks backdrop dismissal | I press the backdrop with overlay dismissal disabled | the sheet remains open |
+
+Compare [all three sections and Options](../04-acceptance/visuals.md). Only the closed gallery has an image.
 
 ## Record the result
 

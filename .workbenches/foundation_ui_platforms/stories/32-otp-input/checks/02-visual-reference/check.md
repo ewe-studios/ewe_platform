@@ -22,7 +22,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Compare editable and disabled codes | the cursor is at the first group boundary and the disabled code holds a value | I type one digit into the grouped code | the next group gains the digit and the disabled value stays fixed |
+| Compare editable and disabled codes | Masked is off and only 01 remains in the three-pair example | I type 2 in the grouped code | the second pair starts with 2 and the disabled code stays 123456 |
 
 ## Record the result
 

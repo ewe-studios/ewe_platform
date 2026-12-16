@@ -7,7 +7,7 @@ I use InputGroup to edit a field and use its adjacent actions. The [workbench go
 ## Product goals
 
 - Let me edit a field and use its adjacent actions.
-- Keep the same outcome in Local and signed Server modes where the gallery supports them.
+- Keep the same outcome in Local and signed Server modes for all gallery cases.
 
 ## Owner's outcome
 
@@ -15,7 +15,7 @@ I can edit a field and use its adjacent actions and verify the result in the com
 
 ## Start
 
-I open the InputGroup example or its shared host in the gallery.
+I open the InputGroup example under Components in the gallery.
 
 ## Behaviours
 
@@ -23,17 +23,20 @@ I open the InputGroup example or its shared host in the gallery.
 - Keep actions distinct.
 - Compare enabled and disabled actions.
 
+- Compare all 20 sections in [Kit order](checks/04-acceptance/visuals.md).
+- Use menus, edit drafts, submit the form and check validation in [both modes](checks/04-acceptance/gallery.feature).
+
 ## Examples
 
 ### Example Select the address
 
-I invoke Select all. The selection covers example.test.
+I invoke Select all. The selection covers https://gpui-kit.com.
 
 #### Narratives
 
-1. The address field contains example.test.
+1. The address field contains https://gpui-kit.com.
 2. I invoke Select all.
-3. The selection covers example.test.
+3. The selection covers https://gpui-kit.com.
 
 #### Activities
 
@@ -45,7 +48,7 @@ I move focus from the field to the button. Only the button shows action focus.
 
 #### Narratives
 
-1. The address and Select all button share one frame.
+1. The read-only address, Copy URL and Select all button share one frame.
 2. I move focus from the field to the button.
 3. Only the button shows action focus.
 
@@ -92,3 +95,5 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

@@ -52,3 +52,5 @@ python3 -B checks/visual-reference/check.py --story 11-slider
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Follow the [eight section measurements](../04-acceptance/visuals.md). Compare both scroll positions. Only light captures are available.

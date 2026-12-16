@@ -1,6 +1,6 @@
 # Message source evidence
 
-Kit registers `MessageStory` for this component. Inspect Actions and Attachment in the reference example.
+Kit registers `MessageStory` for this component. Inspect all nine sections in the reference example.
 The Foundation outcome concerns the message and its attached file. The example provides context for the proposed checks.
 
 ## Kit revision
@@ -17,7 +17,7 @@ The Foundation outcome concerns the message and its attached file. The example p
 
 ## Questions and answers (Q&A)
 
-What should the reviewer observe? One retry starts and the unsent draft stays unchanged.
+What should the reviewer observe? Gallery Retry leaves the failed response unchanged. Only the separate base fixture requests a file retry.
 What does the image establish? It shows the Message layout. It cannot establish the action result.
 
 ## Approval

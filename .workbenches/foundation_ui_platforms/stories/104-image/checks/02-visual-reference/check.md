@@ -1,4 +1,4 @@
-# Image — Recover from a missing image visual reference check
+# Image — Remote illustration visual reference check
 
 **Capture coverage** dedicated
 
@@ -22,8 +22,10 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| B4 — I choose Next after image two fails | the second image is unavailable | I choose Next after image two fails | image three and its description appear |
-| B5 — I return to image one | image three is current | I return to image one | the first image and its own description return |
+| B4 — I inspect the artwork | The remote illustration has loaded | I inspect the artwork | A blue Python square appears left of a gold Rust circle with construction lines |
+| B5 — I inspect the frame | The 480 by 180 pixel frame is visible | I inspect the frame | The centered illustration measures 96 pixels high and retains its proportions |
+
+Use the [measured comparison](../04-acceptance/visuals.md) for both modes and all five gallery cases.
 
 ## Record the result
 

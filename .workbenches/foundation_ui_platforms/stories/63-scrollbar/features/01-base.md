@@ -38,3 +38,13 @@ Rule: The last row appears and the horizontal offset stays fixed
 ## Verification
 
 Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
+
+```gherkin
+Rule: Each offset stops at its own limit
+
+  Scenario: A fitting axis has no travel
+    Given five rows measure 10000 by 50 pixels each in an 854 by 1162 pixel frame
+    When I scroll down and then right
+    Then the first row stays at the same height and moves left
+    And no sixth row appears
+```

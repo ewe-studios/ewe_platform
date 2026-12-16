@@ -41,3 +41,5 @@ python3 -B checks/visual-reference/check.py --story 29-textarea
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Compare all [section anchors and states](../04-acceptance/visuals.md) in both delivery modes.

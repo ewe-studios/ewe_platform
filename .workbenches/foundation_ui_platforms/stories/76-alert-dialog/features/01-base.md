@@ -48,3 +48,10 @@ Read the public state and action count after each step. Use no theme.
 Check all scenarios against their stated results. Record any difference before visual review.
 
 [Story](../STORY.md) · [Proposed plan](../plans/01-base.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
+
+## Reference comparison
+
+[Section measurements and open states](../checks/04-acceptance/visuals.md) · [Local Kit image](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+Keep the Base project example separate from the gallery. Check both veto paths.
+Close rejects completion. Wait, Escape and the close cross reject cancellation. No path commits a change.

@@ -1,19 +1,23 @@
 # Plan for Calendar · Themed component
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
+Proposed revision. Product implementation remains paused. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
-1. Set up the example so that a two-month calendar shows February and March.
-2. I select 4 March.
-3. Verify that only 4 March uses the selected style.
+1. Set up the example so that Single month shows December 2026 and today is 16 December.
+2. I select 15 December.
+3. Verify that only 15 December uses the selected style and 16 December keeps the today marker.
 
 Inspect the themed rendering against the source record. Repeat at both review widths in light and dark themes.
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the themed component to the outcome in the feature.
-3. Run the case and record the observed result.
+1. Lay out seven Sunday-first columns. Include muted dates from both adjacent months.
+2. Draw the accent behind today. Draw the primary color behind the selected date.
+3. Center the icon pair and date cells at the positions in the section measurements.
+4. Check both five-row and six-row months. Compare both themes at the capture size.
 
-[Kit visual references](../research/01-source.md#reference-images)
+## Acceptance evidence
+
+Use the [gallery cases](../checks/04-acceptance/gallery.feature) and [section measurements](../checks/04-acceptance/visuals.md).
+Compare [light](../../../design/explorer-review/reference/light/11-calendar.jpg) and [dark](../../../design/explorer-review/reference/dark/11-calendar.jpg).

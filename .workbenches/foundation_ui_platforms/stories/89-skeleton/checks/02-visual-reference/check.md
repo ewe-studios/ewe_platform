@@ -1,4 +1,4 @@
-# Skeleton — Read a loaded profile visual reference check
+# Skeleton — Inspect the loading profile visual reference check
 
 **Capture coverage** dedicated
 
@@ -6,7 +6,7 @@
 
 - [light/67-skeleton.jpg](../../../../design/explorer-review/reference/light/67-skeleton.jpg)
 
-Compare the same example and theme. Record which visible details agree and which differ.
+Use the [measured gallery layout](../04-acceptance/visuals.md). Only the light loading state has image evidence. Record which visible details agree and which differ.
 
 ## Styled component
 
@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Read a loaded profile | the profile is still loading | I inspect the loading profile in the text example | a round shape precedes a full line and a shorter line |
+| Inspect the loading profile | the profile is still loading | I inspect the loading profile in the text example | a round shape precedes a full line and a shorter line |
 | The profile has loaded | the profile has loaded | I inspect the final card | no loading shape remains beside the profile |
 
 ## Gallery
@@ -23,8 +23,8 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Read a loaded profile | the Card example has loaded its profile | I inspect its reading order | the loaded content appears once without any placeholder names |
-| Profile data has yet to arrive | profile data has yet to arrive | I press Tab while only loading shapes exist | focus skips every loading shape |
+| B3 — I compare the two stacked Text bars | Text shows a round placeholder | I compare the two stacked Text bars | The first bar fills its column and the second spans two thirds |
+| B4 — I inspect the loading shapes | Card is visible | I inspect the loading shapes | A 200-by-180-pixel media block sits above two 200-pixel bars |
 
 ## Record the result
 

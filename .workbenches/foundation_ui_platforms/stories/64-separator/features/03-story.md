@@ -8,45 +8,91 @@ The gallery registers [SeparatorStory](https://github.com/longbridge/gpui-kit/bl
 
 ## Verbs (actions)
 
-- Inspect the solid and dashed examples.
+Open Separator and compare the three examples in reading order.
 
 ## Scope
 
-Use the controls and examples named below in the component explorer or the linked shared example.
+Use both local and in-process server delivery.
 
 ## Laws
 
-- Horizontal lines span across content and vertical lines divide adjacent items.
+Only labeled rules interrupt their strokes. The values in the compact row are plain text.
 
 ## Invariants
 
-- The separator preserves the order of the adjacent items.
+Keep the section order, labels and patterns in both modes.
 
 ## Scenarios
 
 ```gherkin
-Rule: Horizontal lines span across content and vertical lines divide adjacent items
+  Rule: Each delivery mode shows the same static examples in English
+    Scenario: Open Separator
+      Given Components is open locally or through the in-process server
+      And the search field contains "separator"
+      And the filtered list shows Separator with its detail closed
+      When I open the Separator result
+      Then the detail title reads Separator
+      And I see exactly Horizontal, Vertical and In Context in that order
+      And the examples have no icons, buttons or result messages
 
-  Scenario: Horizontal lines span across content and vertical lines divide adjacent items
-    Given The Horizontal and Vertical examples are visible
-    When I inspect the solid and dashed examples
-    Then Horizontal lines span across content and vertical lines divide adjacent items
-```
+    Scenario: Read the vertical row
+      Given the Separator detail is open
+      When I inspect Vertical from left to right
+      Then four rules share a height of 100 logical pixels
+      And Solid and Dashed read horizontally at the centers of the second and fourth rules
 
-```gherkin
-Rule: The solid line is continuous and the dashed line has repeated gaps
+    Scenario: Read the compact example
+      Given the Separator detail is open
+      When I read In Context
+      Then Hello GPUI Component and its sentence precede a solid horizontal rule
+      And two dashed vertical rules divide Docs, GitHub and Source in that order
+      And none of these values takes focus or opens a link
+      And the compact rules use the same pale border color in the light theme
 
-  Scenario: The solid line is continuous and the dashed line has repeated gaps
-    Given The Vertical example has Solid and Dashed styles
-    When I inspect each line between the adjacent items
-    Then The solid line is continuous and the dashed line has repeated gaps
+    Scenario: Compare the visible headings and descriptions
+      Given the Separator detail is open
+      When I read each heading and the line below it
+      Then I see these pairs in order
+        | Heading | Description |
+        | Separator | A separator that can be either vertical or horizontal. |
+        | Horizontal | Separates stacked content, with optional labels and dashed rules. |
+        | Vertical | Separates actions or values arranged in a row. |
+        | In Context | Horizontal and vertical rules can structure compact content. |
+
+    Scenario: Read the four rules in each example
+      Given the Separator detail is open
+      When I compare Horizontal from top to bottom and Vertical from left to right
+      Then each group shows a plain solid, labeled solid, plain dashed and labeled dashed rule
+      And the horizontal rules span 520 logical pixels
+      And With Label and Dashed With Label interrupt only the second and fourth horizontal rules
+      And each dash spans four logical pixels before a gap of two
+      And solid lines and dashes appear pale gray against the white surface in the light theme
+
+    Scenario: Read the supporting sentence
+      Given the Separator detail is open
+      When I read the smaller muted line under Hello GPUI Component
+      Then I see this complete sentence
+        | Description |
+        | GPUI Component is a Rust GUI components for building fantastic cross-platform desktop application by using GPUI. |
 ```
 
 ## Gallery acceptance checks
 
-- **Horizontal**. Compare solid and dashed horizontal lines with and without labels. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/separator_story.rs#L47-L61)
-- **Vertical**. Compare the line direction and dash pattern between adjacent contents. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/separator_story.rs#L64-L75)
-- **In Context**. Check the boundary between the surrounding content regions. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/separator_story.rs#L78-L101)
+[Six cases](../checks/04-acceptance/gallery.feature) · [Visual measurements](../checks/04-acceptance/visuals.md)
+
+## Kit sections and images
+
+| Section | Compare |
+| --- | --- |
+| [Horizontal](../checks/04-acceptance/visuals.md#horizontal) | Four stacked lines and two centered labels |
+| [Vertical](../checks/04-acceptance/visuals.md#vertical) | Four upright lines and two horizontal labels |
+| [In Context](../checks/04-acceptance/visuals.md#in-context) | One sentence, one horizontal line and three values with two dashed dividers |
+
+### Light · Horizontal, Vertical, In Context
+
+[![Light · Horizontal, Vertical, In Context](../../../design/explorer-review/reference/light/61-separator.jpg)](../../../design/explorer-review/reference/light/61-separator.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 

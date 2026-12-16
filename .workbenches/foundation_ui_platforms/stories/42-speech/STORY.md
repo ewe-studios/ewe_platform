@@ -15,13 +15,13 @@ I can dictate into an editable draft and verify the result in the component gall
 
 ## Start
 
-I open the Speech example or its shared host in the gallery.
+I open Speech. I see With a custom recognizer above System recognizer. Each has its own editable draft.
 
 ## Behaviours
 
 - Cancel partial dictation.
 - Show a partial transcript while listening.
-- Cancel the custom recognizer.
+- Stop the custom recognizer.
 
 ## Examples
 
@@ -53,19 +53,26 @@ I inspect the active dictation field. Add notes appears as a transcript and the 
 
 - Show a partial transcript while listening.
 
-### Example Cancel the custom recognizer
+### Example Stop the custom recognizer
 
-I cancel the session. The microphone activity stops and no final text enters the field.
+I stop the session. The microphone stops and the field receives the partial phrase once.
 
 #### Narratives
 
 1. The custom recognizer has started and shown partial text.
-2. I cancel the session.
-3. The microphone activity stops and no final text enters the field.
+2. I stop the session.
+3. The microphone stops and the field receives the partial phrase once.
 
 #### Activities
 
-- Cancel the custom recognizer.
+- Stop the custom recognizer.
+
+## Gallery examples
+
+Run [all eleven scenarios](checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Compare the [two sections](checks/04-acceptance/visuals.md). Watch the temporary transcript grow through both scripted sentences.
+Stop before the first word, midway through a phrase and between sentences. Keep the other field unchanged.
+Check failure, system permission and the unavailable microphone separately. Cancel belongs to the base contract.
 
 ## Entities and aggregates
 
@@ -73,7 +80,7 @@ Draft, partial transcript, final transcript, and session. The gallery connects t
 
 ## End
 
-I can check that the microphone activity stops and no final text enters the field.
+I can check that the microphone stops and the field receives the partial phrase once.
 
 ## Checks
 
@@ -92,3 +99,5 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

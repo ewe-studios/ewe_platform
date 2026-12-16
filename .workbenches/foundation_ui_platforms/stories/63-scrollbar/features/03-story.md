@@ -55,8 +55,37 @@ Rule: The vertical movement leaves the horizontal offset at its new position
 - **Stress**. Stress keeps the final rows reachable and renders the visible range. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L127)
 - **Short**. Short has no draggable thumb on an axis where the content fits. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/scrollbar_story.rs#L127)
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Options | Dataset and Placement have submenu chevrons. Check marks the active choice in each. The list itself uses numbered text rows. |
+
+### Light · Options and the scrollable Item list
+
+[![Light · Options and the scrollable Item list](../../../design/explorer-review/reference/light/59-scrollbar.jpg)](../../../design/explorer-review/reference/light/59-scrollbar.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+## Measured gallery layout
+
+Follow the [visual checks](../checks/04-acceptance/visuals.md) and all [twelve examples](../checks/04-acceptance/gallery.feature).
+Run each example locally and through the in-process server.
+
+```gherkin
+Rule: Changing the dataset changes the available travel independently of placement
+
+  Scenario: Short fits vertically
+    Given I use TopLeft with a viewport taller than five rows and its padding
+    When I choose Short from Options then Dataset
+    Then Item 0 through Item 4 fit without a vertical thumb
+    And I can still scroll horizontally at the top
+```

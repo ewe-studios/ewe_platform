@@ -23,7 +23,8 @@ Open the [gallery feature](../../features/03-story.md).
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
 | B4 — I compare the three fallback examples | the Avatar panel has a Fallback section | I compare the three fallback examples | I see JL, a user symbol and a building symbol |
-| B5 — I restore the named portrait | Jason Lee has no portrait | I restore the named portrait | Jason Lee has his portrait again |
+| B5 — I compare Image with Fallback | Both sections are visible | I compare Jason Lee in both sections | Image shows his portrait. Fallback shows JL. |
+| B6 — I compare both groups | Medium is active | I read each row from its start | Three portraits appear above five. Only the lower row ends with a separate ellipsis. |
 
 ## Record the result
 

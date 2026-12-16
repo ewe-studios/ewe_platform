@@ -1,6 +1,6 @@
 # Plan for Styled Checkbox
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. The revised checks await review. Product work remains on hold.
 
 ## Implementation
 
@@ -20,3 +20,6 @@ The owner approves this plan on 15 December 2026.
 Use the [source evidence](../research/01-source.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+Compare [light](../../../design/explorer-review/reference/light/14-checkbox.jpg) and [dark](../../../design/explorer-review/reference/dark/14-checkbox.jpg) against the [visual checks](../checks/04-acceptance/visuals.md).
+Measure every square at all four sizes. Check the two icon shapes, empty states, contrast and first-line alignment.

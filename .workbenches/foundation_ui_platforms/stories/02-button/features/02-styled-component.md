@@ -35,10 +35,17 @@ When I hold the pointer down on Press me, the shadow disappears until I release 
 
 ## Invariants
 
-Pressing the example cannot remove its accessible name.
+Pressing the example cannot remove its accessible name. Release restores its small shadow.
+At Medium, Compact reduces horizontal padding on Default. Press me keeps its width.
 
 ## Verification
 
 Inspect the themed view in light and dark themes at wide and narrow widths.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/02-styled-component.md).
+
+## Kit captures
+
+- [Light top](../../../design/explorer-review/reference/light/10-button.jpg)
+- [Light continuation](../../../design/explorer-review/reference/light/10-button-page2.jpg)
+- [Dark top](../../../design/explorer-review/reference/dark/10-button.jpg)

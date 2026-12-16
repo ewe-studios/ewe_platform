@@ -21,3 +21,8 @@ The Kit gallery registers [KbdStory](https://github.com/longbridge/gpui-kit/blob
 These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/38-kbd.jpg)
+
+
+[Measured layout and source dimensions](../checks/04-acceptance/visuals.md) distinguish the inner row from its outer frame.
+The formatter uses Command symbols on Mac and Win with plus separators on other desktop hosts.
+The story supplies literal labels separately. Escape and the literal Esc differ on Mac.

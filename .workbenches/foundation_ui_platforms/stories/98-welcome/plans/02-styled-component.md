@@ -30,3 +30,10 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Compare light and dark themes with the same content.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Revision for review
+
+The earlier approval applies to the previous plan. Product changes remain paused.
+Measure the centered logo, article margins, badge row and both table grids. Compare the selected substring before and after scrolling.
+Use the [original Kit captures and section measurements](../checks/04-acceptance/visuals.md).
+Follow the [gallery cases](../checks/04-acceptance/gallery.feature) and record failures separately for each delivery mode.

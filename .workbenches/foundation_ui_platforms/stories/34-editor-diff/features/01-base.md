@@ -15,6 +15,23 @@ Feature: EditorDiff Base behavior
       Given the original and modified editors have vertical offset zero
       When I set Original to a vertical offset of 200 pixels
       Then Modified also has a vertical offset of 200 pixels
+
+  Rule: Source text stays read-only
+
+    Scenario Outline: Protect the progress number
+      Given Original shows 72 and Modified shows 84 on line 10
+      When I replace the number in <pane> with x
+      Then both complete documents retain all 64 lines and the same four differences
+
+      Examples:
+        | pane |
+        | Original |
+        | Modified |
+
+    Scenario: Return from Modified
+      Given both panes have moved down 200 pixels and Modified has a horizontal offset
+      When I scroll Modified up 200 pixels
+      Then both panes return to line 1 with their own horizontal positions
 ```
 
 ## Verbs (actions)

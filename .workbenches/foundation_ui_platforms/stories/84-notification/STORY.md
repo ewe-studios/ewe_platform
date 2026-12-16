@@ -11,18 +11,18 @@ My dialog has focus and tasks A and B each have a notice. I want to distinguish 
 
 ## Owner's outcome
 
-A Notification and B Notification each appear once in Keyed. I choose A Notification again. Two notices appear with separate task labels.
+I choose A Notification and B Notification in Keyed. I choose A Notification again. I see one notice for A and one for B. A becomes the newest notice.
 
 ## Start
 
-My dialog has focus and tasks A and B each have a notice. For the gallery example, A Notification and B Notification each appear once in Keyed.
+My dialog has focus and tasks A and B each have a notice. For the gallery example, I choose A Notification and B Notification in Keyed.
 
 ## Behaviours
 
 - B1. When I send another notice for A, one notice remains for each task and the dialog keeps focus.
 - B2. I compare the two titles. The warning and error have distinct icons next to their titles.
-- B3. I choose A Notification again. Two notices appear with separate task labels.
-- B4. When the same cancellation arrives again, the task produces only one cancellation announcement.
+- B3. I choose A Notification again. I see one notice for A and one for B. A becomes the newest notice.
+- B4. In the Foundation base only, when the same cancellation arrives again, the task produces only one cancellation announcement.
 
 ## Examples
 
@@ -30,24 +30,25 @@ My dialog has focus and tasks A and B each have a notice. For the gallery exampl
 
 #### Narratives
 
-A Notification and B Notification each appear once in Keyed. I choose A Notification again. Two notices appear with separate task labels.
+I choose A Notification and B Notification in Keyed. I choose A Notification again. I see one notice for A and one for B. A becomes the newest notice.
 
 #### Activities
 
-1. I choose A Notification again.
-2. Check that two notices appear with separate task labels.
+1. Start with B newer than A and both notices visible.
+2. Choose A Notification once.
+3. Check that A moves to the front and B stays visible.
 
 ### Negative example
 
 #### Narratives
 
-A task has announced cancellation. When the same cancellation arrives again, the task produces only one cancellation announcement.
+I open a persistent Lifecycle notice and a manual notice. Dismiss All removes only the manual notice.
 
 #### Activities
 
-1. Start with this condition. A task has announced cancellation.
-2. The same cancellation arrives again.
-3. Check that the task produces only one cancellation announcement.
+1. Start with the Click vs Close and manual notices visible.
+2. Choose Dismiss All once.
+3. Check that the Lifecycle notice remains alone.
 
 ## Entities and aggregates
 
@@ -55,7 +56,7 @@ The Notification example keeps the task key and its active notice together. The 
 
 ## End
 
-Two notices appear with separate task labels. For the negative example, the task produces only one cancellation announcement.
+I see one notice for A and one for B. A becomes the newest notice. For the negative example, only the Lifecycle notice remains.
 
 ## Features and plans
 
@@ -74,8 +75,18 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 
 [Goal](../../GOAL.md) · [Reference examples](../../checks/explorer-coverage/07-dialogs.md#notification)
 
-Kit registers `NotificationStory` for this component. The proposed plans need owner approval before implementation.
+Kit registers `NotificationStory` for this component. The revised plans await owner approval. Product work remains paused.
 
 ### Related children and dependencies
 
 [94-toast](../94-toast/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery scope
+
+I choose a location and a visible limit. I compare four message types with and without titles.
+I replace one notice, retry a request and close a notice without activating its body.
+I can override one location, send a system notice and read formatted content.
+A manual notice stays until dismissal. The gallery has no cancellation button or task reset.
+See the [measured layouts](checks/04-acceptance/visuals.md) and [all gallery cases](checks/04-acceptance/gallery.feature).

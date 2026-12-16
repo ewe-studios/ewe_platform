@@ -40,3 +40,5 @@ A value stays within its configured bounds.
 Observe the control through its public behavior contract without a renderer.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/01-base.md).
+
+The example uses independent bounds. At 100, another increase emits no change. At zero, a decrease emits no change.

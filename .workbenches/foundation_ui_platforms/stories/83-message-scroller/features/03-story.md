@@ -2,40 +2,54 @@
 
 ## Context
 
-Kit registers `MessageScrollerStory` for this component. Use Streaming responses and Jumping to messages as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `MessageScrollerStory` for this example. See the [source record](../research/01-source.md).
 
-## Actions
-
-Stream response is running while I read Message 9. I choose Latest. Check that the view follows the growing response at the end.
-
-## Scope
-
-The gallery connects the example to user input. It leaves the application data under application control.
-
-## Laws
-
-- L1. I choose Latest. The view follows the growing response at the end.
-- L2. When another part arrives before I choose Latest, the view stays on message nine.
-
-## Invariants
-
-- I1. Only a request to follow can move a reader away from an earlier row.
+Streaming responses and Jumping to messages have separate reading positions.
 
 ## Scenarios
 
 ```gherkin
-Feature: MessageScroller — Gallery acceptance
-  Rule: Only a request to follow can move a reader away from an earlier row
-    Scenario: Read earlier replies during a stream
-      Given Stream response is running while I read Message 9
-      When I choose Latest
-      Then the view follows the growing response at the end
+Feature: Return to the growing reply
 
-    Scenario: I am reading message nine during a stream
-      Given I am reading message nine during a stream
-      When another part arrives before I choose Latest
-      Then the view stays on message nine
+  Rule: Streaming responses and Jumping to messages have separate reading positions
+
+    Scenario: B3 — I choose the down arrow in Streaming responses
+      Given I read earlier text while the response grows
+      When I choose the down arrow in Streaming responses
+      Then The newest text comes into view and the view follows the growing reply
+
+    Scenario: B4 — I choose Message 9
+      Given Jumping to messages shows the first entry
+      When I choose Message 9
+      Then The ninth entry appears without moving the view in Streaming responses
 ```
+
+## Scope
+
+Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the remaining sections, values and interactions.
+
+## Invariants
+
+Streaming responses and Jumping to messages have separate reading positions.
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Conversation | RotateCw sits at the right of New Chat with Reset conversation. The composer has a light ArrowUp on a dark round Send button at bottom right. |
+| Scrolled up and Custom jump button | A foreground ArrowDown appears at bottom center when the jump control shows. Activate it to return to the end. The custom control retains ArrowDown and adds Latest and the tooltip Return to the latest message. |
+
+### Light · Conversation, Streaming responses
+
+[![Light · Conversation, Streaming responses](../../../design/explorer-review/reference/light/46-messagescroller.jpg)](../../../design/explorer-review/reference/light/46-messagescroller.jpg)
+
+### Light · Loading earlier messages (continued), Jumping to messages, Empty conversation, Custom jump button (heading only)
+
+[![Light · Loading earlier messages (continued), Jumping to messages, Empty conversation, Custom jump button (heading only)](../../../design/explorer-review/reference/light/46-messagescroller-page2.jpg)](../../../design/explorer-review/reference/light/46-messagescroller-page2.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -60,4 +74,5 @@ Keep a capture for each layout. The source links identify examples only.
 | Empty conversation | No previous conversation remains visible. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/message_scroller_story.rs#L735-L795) |
 | Custom jump button | Latest returns to the newest reply. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/message_scroller_story.rs#L798-L848) |
 | Application-owned controls | Scroll to first and Jump to latest reach opposite ends. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/message_scroller_story.rs#L851-L897) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/message_scroller_story.rs) |
+
+[Seven sections, measured positions and comparison gaps](../checks/04-acceptance/visuals.md)

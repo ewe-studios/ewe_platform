@@ -19,7 +19,9 @@ Editor displays Ln 12, Col 34 and Rust.
 
 ## Behaviours
 
-- Its handler receives one invocation.
+- Each of four Editor commands and the notification button sends one matching notice.
+- Connected, Syncing… at 45 percent and All changes saved remain visible together.
+- The middle follows its neighbors. It starts alone or with Right, ends with Left and centers between both.
 - The main branch and UTF-8 appear in their assigned regions.
 
 ## Examples
@@ -27,7 +29,7 @@ Editor displays Ln 12, Col 34 and Rust.
 ### Narratives
 
 1. Editor displays Ln 12, Col 34 and Rust.
-2. Inspect the Editor and Alignment examples.
+2. Inspect Editor, Application and five Alignment rows.
 3. The editor values remain readable and the alignment example keeps distinct regions.
 
 ### Activities
@@ -38,7 +40,7 @@ Editor displays Ln 12, Col 34 and Rust.
 ## Entities and aggregates
 
 - The example owns its inputs and reports the visible result.
-- StatusBar groups the state used in the example. The line and column action has one handler.
+- StatusBar groups the state used in the example. The five commands leave all status values unchanged.
 
 ## End
 
@@ -62,3 +64,5 @@ The linked source defines the reference behavior. The plans remain proposed.
 | [Base](features/01-base.md) | [Plan](plans/01-base.md) |
 | [Styled component](features/02-styled-component.md) | [Plan](plans/02-styled-component.md) |
 | [Story](features/03-story.md) | [Plan](plans/03-story.md) |
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

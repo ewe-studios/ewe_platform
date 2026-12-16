@@ -1,6 +1,6 @@
 # Plan for Styled Slider
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
 
 ## Implementation
 
@@ -20,3 +20,10 @@ The owner approves this plan on 15 December 2026.
 Use the [source evidence](../research/01-source.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Appearance checks
+
+Use the 25–75 example for the isolated control. The gallery starts at 12–45.
+Compare the rail, fill and thumb positions with [Section measurements and visual checks](../checks/04-acceptance/visuals.md).
+Check both fill directions and vertical orientation. Check disabled input without moving the thumbs.
+Only the light theme has reference images.

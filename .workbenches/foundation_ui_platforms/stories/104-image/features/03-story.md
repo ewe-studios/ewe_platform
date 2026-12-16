@@ -1,46 +1,82 @@
-# Feature: Image — Story
+# Image — Gallery acceptance
 
 ## Context
 
-This example tracks the image position and description. Kit registers `ImageStory` for this panel. Kit shows a remote illustration. Explorer adds image navigation and failure recovery. Load the remote vector illustration inside its 180-pixel frame.
+Kit registers `ImageStory` for this example. See the [source record](../research/01-source.md).
+
+The gallery shows one image. Image navigation belongs to the separate application example.
 
 ## Scenarios
 
 ```gherkin
-Feature: Recover from a missing image
+Feature: Inspect the remote illustration
 
-  Rule: An unavailable image does not prevent navigation
+  Rule: The gallery shows one image. Image navigation belongs to the separate application example
 
-    Scenario: B4 — I choose Next after image two fails
-      Given the second image is unavailable
-      When I choose Next after image two fails
-      Then image three and its description appear
+    Scenario: Open Image
+      Given I filter the English component gallery for image
+      When I click Image
+      Then I read "Image" and "Image and SVG image supported."
+      And the only image uses "https://pub.lbkrs.com/files/202503/vEnnmgUM6bo362ya/sdk.svg"
+      And no search icon, fallback, chart or chart controls appear
+      And the image label names Python and Rust once each in visual order
 
-    Scenario: B5 — I return to image one
-      Given image three is current
-      When I return to image one
-      Then the first image and its own description return
+    Scenario: Narrow the Image window
+      Given the Image window measures 1141 by 1399
+      And the complete Python and Rust artwork sits centered in a 480 by 180 frame
+      When I resize the window to 640 by 760
+      Then the same artwork stays centered in the 480 by 180 frame without a fallback
+      And all four edges stay inside the frame and the frame stays inside the viewport
+      And the picture keeps its 397 to 242 proportions at 96 pixels high
+
+    Scenario: Widen the narrow Image window
+      Given the Image window measures 640 by 760
+      And the complete Python and Rust artwork sits centered in a 480 by 180 frame
+      When I resize the window to 1320 by 1000
+      Then the same artwork stays centered in the 480 by 180 frame without a fallback
+      And all four edges stay inside the frame and the frame stays inside the viewport
+      And the picture keeps its 397 to 242 proportions at 96 pixels high
+
+    Scenario: Compare the visible headings and descriptions
+      Given I open Image with Enter
+      When I read the page and its only section from top to bottom
+      Then each heading precedes its description in the same left column
+        | Heading    | Description                                |
+        | Image      | Image and SVG image supported.             |
+        | Remote SVG | Loads and renders an SVG from a remote URL. |
+      And the example follows the section description without overlap
+
+    Scenario: Compare the complete artwork
+      Given I open Image with Enter
+      When I inspect the Remote SVG example
+      Then a blue Python square sits left of a gold Rust circle with construction lines visible
+      And the centered picture measures 96 pixels high inside a 480 by 180 frame
+      And all four corners are rounded and all four borders measure one pixel
 ```
-
-## Verbs (actions)
-
-| Behaviour | Trigger | Effect |
-| --- | --- | --- |
-| B4 | I choose Next after image two fails | image three and its description appear |
-| B5 | I return to image one | the first image and its own description return |
 
 ## Scope
 
-The gallery owns the example data and navigation. The component supplies the visible result.
-
-## Laws
-
-L1. An unavailable image does not prevent navigation.
+Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the shared setup and five cases.
 
 ## Invariants
 
-I1. Each position has its own description even on failure.
-I2. Repeating an observation leaves the image position and description unchanged.
+The gallery shows one image. Image navigation belongs to the separate application example.
+
+## Kit sections and images
+
+[Measured page and section comparison](../checks/04-acceptance/visuals.md)
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Remote SVG | The image loads sdk.svg as remote content. Keep this distinct from a bundled interface icon. |
+
+### Light · Remote SVG
+
+[![Light · Remote SVG](../../../design/explorer-review/reference/light/35-image.jpg)](../../../design/explorer-review/reference/light/35-image.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -61,9 +97,6 @@ Scalable Vector Graphics (SVG) is the image format in these examples.
 | Named check | Expected observation | Source |
 | --- | --- | --- |
 | 01 Remote SVG | Load the remote vector file. The image sits in the center of a bordered frame 180 pixels high. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/image_story.rs#L51-L68) |
-| 02 visual-next-image | Press Right or Next. The second image, caption and position agree. | [Explorer](../../../../../backends/foundation_ui/examples/component_explorer/src/visuals.rs#L69) |
-| 03 visual-description | Select the missing image. Its description remains readable. | [Explorer](../../../../../backends/foundation_ui/examples/component_explorer/src/visuals.rs#L74) |
-| 04 visual-recovery | Choose Next after failure. Image three replaces the fallback. | [Explorer](../../../../../backends/foundation_ui/examples/component_explorer/src/visuals.rs#L79) |
 
 ## Code layout
 

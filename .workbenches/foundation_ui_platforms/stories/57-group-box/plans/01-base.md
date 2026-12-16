@@ -1,15 +1,14 @@
 # GroupBox — Base plan
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. These corrections await review.
 
 ## Test plan
 
-1. Set up this case. A group contains three notification choices.
-2. Change Product updates within the group.
-3. Verify the result. The other two choices keep their values.
-
+1. Start with three clear choices, switches on, off and on, and System selected.
+2. Change each checkbox and switch separately. Compare all six values after each change.
+3. Change Appearance from System to Dark and back. Check every radio value.
 
 ## Implementation plan
 
-Use a headless fixture. Exercise the supported operation and read the resulting state.
-Record the scenario evidence against [the feature](../features/01-base.md).
+Keep the checkbox values, switch values and radio selection separate in the example state.
+Record results against [the feature](../features/01-base.md).

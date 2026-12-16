@@ -2,16 +2,16 @@
 
 ## Context
 
-I use Input to enter a phone number and check its underlying digits. The [workbench goal](../../GOAL.md) covers the same workflow across platforms.
+I compare editable, protected and formatted fields. I can choose a suggestion or keep my own text. The [workbench goal](../../GOAL.md) covers the same workflow across platforms.
 
 ## Product goals
 
 - Let me enter a phone number and check its underlying digits.
-- Keep the same outcome in Local and signed Server modes where the gallery supports them.
+- Keep the same outcome in Local and signed Server modes.
 
 ## Owner's outcome
 
-I can enter a phone number and check its underlying digits and verify the result in the component gallery.
+I can verify what each field accepts, displays and preserves when I change focus or use a keyboard command.
 
 ## Start
 
@@ -27,13 +27,13 @@ I open the Input example or its shared host in the gallery.
 
 ### Example Normalize phone entry
 
-I enter 4155550123. The raw value is 4155550123.
+I enter 4155550198. The raw value is 4155550198.
 
 #### Narratives
 
 1. The phone field is empty.
-2. I enter 4155550123.
-3. The raw value is 4155550123.
+2. I enter 4155550198.
+3. The raw value is 4155550198.
 
 #### Activities
 
@@ -41,13 +41,13 @@ I enter 4155550123. The raw value is 4155550123.
 
 ### Example Show a formatted phone value
 
-I view the field. The displayed value is (415)-555-0123.
+I view the field. The displayed value is (415)-555-0198.
 
 #### Narratives
 
-1. The phone mask is active and the raw value is 4155550123.
+1. The phone mask is active and the raw value is 4155550198.
 2. I view the field.
-3. The displayed value is (415)-555-0123.
+3. The displayed value is (415)-555-0198.
 
 #### Activities
 
@@ -55,25 +55,38 @@ I view the field. The displayed value is (415)-555-0123.
 
 ### Example Compare raw and formatted text
 
-I type 4155550123. The two readouts distinguish the digits from the formatted value.
+I type 4155550198. The readouts show (415)-555-0198 and 4155550198.
 
 #### Narratives
 
 1. The Phone mask example is open.
-2. I type 4155550123.
-3. The two readouts distinguish the digits from the formatted value.
+2. I type 4155550198.
+3. The readouts show (415)-555-0198 and 4155550198.
 
 #### Activities
 
 - Compare raw and formatted text.
 
+### Example Choose a metric without losing the query
+
+#### Narratives
+
+1. I type `cpu` in List. I see `cpu.load`, `cpu.temperature` and `disk.cpu_wait`.
+2. I press Down twice. The highlight moves to `cpu.temperature`. The query stays `cpu`.
+3. I press Up and Enter. List shows `cpu.load` and closes the menu.
+
+#### Activities
+
+- Compare all [18 sections](checks/04-acceptance/visuals.md) and their labels.
+- Check protected fields, masks, selection, token deletion and independent suggestions in [both modes](checks/04-acceptance/gallery.feature).
+
 ## Entities and aggregates
 
-Phone value, raw digits, and mask. The gallery connects these entities in the example.
+A mask adds separators to raw digits. A suggestion has a label and a selection state. A token keeps its identity during edits.
 
 ## End
 
-I can check that the two readouts distinguish the digits from the formatted value.
+I can compare both phone values, accept a metric and verify that unrelated fields retain their text.
 
 ## Checks
 
@@ -92,3 +105,5 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

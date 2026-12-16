@@ -64,8 +64,31 @@ Rule: Restore layout is disabled
 - **Divider lines**. Toggle Split divider lines and compare the pane boundaries. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L256)
 - **Dock visibility**. Toggle Dock toggle buttons and compare which visibility buttons appear. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L256)
 
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Dock edges | PanelLeft, PanelRight and PanelBottom represent open docks. PanelLeftOpen, PanelRightOpen and PanelBottomOpen restore the corresponding closed dock. |
+| Tab bar controls | Ellipsis identifies the tab menu. Maximize and Minimize switch zoom. Close belongs only on closable tabs. |
+
+### Light · Save layout and Options, Explorer and Search, Editor, Preview, Outline, Terminal and Problems
+
+[![Light · Save layout and Options, Explorer and Search, Editor, Preview, Outline, Terminal and Problems](../../../design/explorer-review/reference/light/25-dock.jpg)](../../../design/explorer-review/reference/light/25-dock.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+[Section measurements and visual checks](../checks/04-acceptance/visuals.md) distinguish the captured split from the requested width.
+
+## Gallery contract
+
+Run all 19 [gallery scenarios](../checks/04-acceptance/gallery.feature) in local and signed server modes.
+Each run starts with a fresh Dock. The five visible bodies belong to Explorer, Editor, Preview, Outline and Terminal.
+Save the current groups, sizes and active tabs. Change them before restoring. Reject a reset to startup defaults.

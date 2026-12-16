@@ -42,3 +42,18 @@ A selected chip stays distinct from a focused result.
 Inspect the themed view in light and dark themes at wide and narrow widths.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/02-styled-component.md).
+
+## Gallery verification
+
+
+```gherkin
+Feature: Selection marks
+  Rule: Only the selected framework has the custom mark
+
+    Scenario: Distinguish the custom mark
+      Given I select Remix in Check icon
+      When I reopen the list
+      Then only Remix shows CircleCheck
+```
+
+[Cases](../checks/04-acceptance/gallery.feature) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)

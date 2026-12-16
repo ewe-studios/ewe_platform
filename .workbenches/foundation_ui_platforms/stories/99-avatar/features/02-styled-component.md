@@ -51,3 +51,8 @@ See the [proposed plan](../plans/02-styled-component.md) for the test and produc
 Implementation requires owner approval. [Return to the story](../STORY.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Fixed examples
+
+[Custom shape](../checks/04-acceptance/visuals.md#custom-shape) keeps portrait 5518 and four 20-pixel corners.
+[Custom style](../checks/04-acceptance/visuals.md#custom-style) keeps circular portrait 20092316, a foreground border and a small shadow.

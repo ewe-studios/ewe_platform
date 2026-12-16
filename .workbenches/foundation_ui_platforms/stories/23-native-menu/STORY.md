@@ -2,12 +2,12 @@
 
 ## Context
 
-I use Native Menu in an application to use a menu supplied by the host.
+I use a host menu from a context area or an outlined button.
 
 ## Product goals
 
 - [Use the same application on each platform](../../GOAL.md).
-- I get a visible result when I use Native Menu to use a menu supplied by the host.
+- I can change Word Wrap from either example and see the same check mark.
 
 ## Owner's outcome
 
@@ -43,22 +43,26 @@ I open the application and find the Native Menu control.
 #### Narratives
 
 1. The Native Menu panel is open on a supported host.
-2. I choose an enabled item from Open Menu.
-3. I observe that the story reports the matching menu click.
+2. I clear Word Wrap in Open Menu.
+3. I observe that the next builder menu shows Word Wrap clear.
 
 #### Activities
 
-- I choose an enabled item from Open Menu.
-- I confirm that the story reports the matching menu click.
+- I clear Word Wrap in Open Menu.
+- I confirm that the next builder menu shows Word Wrap clear.
 
 ## Entities and aggregates
 
-- NativeMenu holds the control contract.
+- NativeMenu sends enabled commands to the focused story. The story owns one Word Wrap setting.
 - The gallery fixture combines the control, example data and route.
+
+## Menu Items
+
+I right-click the second area. I choose Share and then Email. The menu closes without a report.
 
 ## End
 
-I see that the story reports the matching menu click.
+I see that the next builder menu shows Word Wrap clear.
 
 ## Checks
 
@@ -74,3 +78,5 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 I own my input choices. The control reports the result.
 The host owns device input. The gallery owns its route and fixture.
 See the [source evidence](research/01-source.md).
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

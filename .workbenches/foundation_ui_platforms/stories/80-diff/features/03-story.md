@@ -2,40 +2,55 @@
 
 ## Context
 
-Kit registers `DiffStory` for this component. Use Unified and Split as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers DiffStory. Run all 84 gallery scenarios in Local and signed Server modes. Reset the example before each scenario.
 
 ## Actions
 
-I selected lines after jumping to the second change. I copy the selection. Check that the copied text matches those source lines without gutter numbers.
+I copy the selection. I choose Source file.
 
 ## Scope
 
-The gallery connects the example to user input. It leaves the application data under application control.
+[Story and examples](../STORY.md) · [Kit opening view](../../../design/explorer-review/reference/light/24-diff.jpg) · [Detailed cases](../checks/04-acceptance/gallery.feature)
 
 ## Laws
 
-- L1. I copy the selection. The copied text matches those source lines without gutter numbers.
-- L2. When I load an unchanged file, Previous change and Next change are both disabled.
+- L1. Only source enters the clipboard.
+- L2. The review disappears and both arrows are disabled when I choose Source file.
 
 ## Invariants
 
-- I1. The current range belongs to the displayed file.
+- I1. Display options never edit the supplied text.
 
 ## Scenarios
 
 ```gherkin
 Feature: Diff — Gallery acceptance
-  Rule: The current range belongs to the displayed file
-    Scenario: Find the next change
-      Given I selected lines after jumping to the second change
+  Rule: Only source enters the clipboard.
+    Scenario: Copy the delay
+      Given I select modified lines 21 and 22 in the first retry file
       When I copy the selection
-      Then the copied text matches those source lines without gutter numbers
+      Then the two lines match the story exactly without the gutter or review
 
-    Scenario: The first file has changes
-      Given the first file has changes
-      When I load an unchanged file
-      Then Previous change and Next change are both disabled
+    Scenario: Remove stale review state
+      Given I can see Alex’s review
+      When I choose Source file
+      Then the review disappears and both arrows are disabled
 ```
+
+## Kit sections and images
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Toolbar and markers | ArrowUp and ArrowDown lead to the previous and next change. TriangleAlert shows a marker label on hover. |
+| Patch controls | ChevronDown and ChevronRight distinguish open and closed file headers. ArrowUp and ArrowDown expand context above and below. ChevronsUpDown expands all for partial folds, otherwise ChevronDown does. Plus adds an annotation. |
+
+### Light · Unified and Split toolbar, Find in the diff, Pull request, src/retry.rs patch and Alex review comment
+
+[![Light · Unified and Split toolbar, Find in the diff, Pull request, src/retry.rs patch and Alex review comment](../../../design/explorer-review/reference/light/24-diff.jpg)](../../../design/explorer-review/reference/light/24-diff.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 
@@ -54,7 +69,7 @@ Keep a capture for each layout. The source links identify examples only.
 | Section | Expected observation | Source |
 | --- | --- | --- |
 | Reference behavior. Samples | The sample list exposes eleven file cases. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L35) |
-| Reference behavior. Controls | Navigation and search retain the active file. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L216) |
+| Reference behavior. Controls | Navigation crosses file boundaries. Search marks all matching source spans. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L216) |
 | Reference behavior. Options | Display options leave source text intact. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
 | Pull request. | Changed ranges follow the pull request order. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L35) |
 | Added file. | Added lines appear on the new side. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L35) |
@@ -64,22 +79,23 @@ Keep a capture for each layout. The source links identify examples only.
 | Large file. | Jumping reaches a late change without losing alignment. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L35) |
 | Renamed file. | Old and new file names remain distinct. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L35) |
 | Missing final newline. | The missing newline marker stays separate from the source. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L35) |
-| File mode. | The changed mode appears in the header. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L35) |
+| File mode. | The notice lists old mode 100644 and new mode 100755. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L35) |
 | Merge conflict. | Conflicting alternatives remain distinct. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L35) |
 | Source file. | An unchanged source disables both change commands. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L35) |
 | Unified. | Both sides share a single ordered view. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L216) |
 | Split. | Corresponding lines align across columns. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L216) |
 | Previous change. | The earlier change becomes current. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L216) |
 | Next change. | The following change becomes current. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L216) |
-| Search. | The matching text becomes visible. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L216) |
+| Search. | MAX_ATTEMPTS marks max_attempts four times. Clearing the query removes all marks. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L216) |
 | Context. | The selected number of surrounding lines appears. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
 | Expand or collapse. | Hidden context expands and collapses without changing edits. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
 | Word highlight. | Only edited words carry emphasis. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
 | Character highlight. | The edited characters carry emphasis. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
-| Whole-line highlight. | The whole changed line carries emphasis. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
+| Whole-line highlight. | Whole lines removes the stronger inline highlight. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
 | Hunk separator. | A separator distinguishes adjacent change groups. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
 | Change indicator. | The indicator identifies additions and deletions. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
 | Tint. | The background changes without changing source text. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
-| Emphasis. | The selected intensity changes only the visual contrast. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
+| Emphasis. | Highlight hovered line follows the pointer only when enabled. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
 | Wrap. | Long text wraps without inserting source line breaks. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs#L261) |
-| Panel-level audit | Check the initial state after resetting the panel. I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs) |
+
+[Visual measurements and rejection checks](../checks/04-acceptance/visuals.md)

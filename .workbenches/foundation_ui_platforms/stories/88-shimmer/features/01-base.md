@@ -39,6 +39,9 @@ Feature: Shimmer — Base behavior
 
 ## Verification
 
+Keep the initial single sweep separate from the repeating labels. Each Replay changes only the single sweep identity.
+Check the four-second cycle counts and both directions. Suppress motion when the reader requests it.
+
 Read the public state and action count after each step. Use no theme.
 Check all scenarios against their stated results. Record any difference before visual review.
 

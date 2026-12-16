@@ -1,6 +1,6 @@
 # AlertDialog — styled component plan
 
-The owner approves this plan on 15 December 2026.
+The prior plan records approval on 15 December 2026. The revised checks await review. Product work remains paused.
 
 [Feature](../features/02-styled-component.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -28,3 +28,10 @@ Record the host, inputs, observed results and action counts. Attach captures for
 Run the [writing check](../checks/01-coverage/check.md) separately.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Reference comparison
+
+[Section measurements and open states](../checks/04-acceptance/visuals.md) · [Local Kit image](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+Check the red information symbol beside Delete File and the centered warning triangle above the permission title.
+Compare the equal account and update columns, stacked permission actions and single full-width Sign in.

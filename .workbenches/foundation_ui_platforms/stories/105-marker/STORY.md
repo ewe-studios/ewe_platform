@@ -61,7 +61,7 @@ The base behavior determines the result. The themed view presents it.
 
 ## End
 
-Loading decoration never replaces the message. The delivery state determines the adjacent action.
+Loading decoration never replaces the message. The caller supplies the adjacent action.
 
 ## Checks
 
@@ -81,3 +81,12 @@ The application owns the data. The gallery owns its examples. The theme controls
 - [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)
 
 [Icon](../103-icon/STORY.md) · [Spinner](../90-spinner/STORY.md) · [Shimmer](../88-shimmer/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+[Section measurements and limits](checks/04-acceptance/visuals.md) · [Light Kit image](../../design/explorer-review/reference/light/44-marker.jpg)
+
+Run all 13 [gallery cases](checks/04-acceptance/gallery.feature) in both modes.
+Compare ten sections and 34 rows. Keep Retry with the failed send only.
+The Status failure has no action. Neither button has a Kit callback.
+The loading examples appear together. Exclude Project files, Start loading and reset controls from detail.

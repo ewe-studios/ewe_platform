@@ -2,40 +2,55 @@
 
 ## Context
 
-Kit registers `ProgressStory` for this component. Use Upload and Circular as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `ProgressStory` for this example. See the [source record](../research/01-source.md).
 
-## Actions
-
-The design-assets.zip upload is running. I cancel the upload. Check that the named status reports cancellation and the value stops advancing.
-
-## Scope
-
-The gallery connects the example to user input. It leaves the application data under application control.
-
-## Laws
-
-- L1. I cancel the upload. The named status reports cancellation and the value stops advancing.
-- L2. When the upload switches to an unknown duration, neither shape reports a numeric value.
-
-## Invariants
-
-- I1. A task without a known value exposes no percentage.
+The bar and circle share the value and loading state. The gallery offers no cancellation action.
 
 ## Scenarios
 
 ```gherkin
-Feature: Progress — Gallery acceptance
-  Rule: A task without a known value exposes no percentage
-    Scenario: Read upload progress
-      Given the design-assets.zip upload is running
-      When I cancel the upload
-      Then the named status reports cancellation and the value stops advancing
+Feature: Compare upload and analysis progress
 
-    Scenario: The upload previously reported 60 percent
-      Given the upload previously reported 60 percent
-      When the upload switches to an unknown duration
-      Then neither shape reports a numeric value
+  Rule: The bar and circle share the value and loading state. The gallery offers no cancellation action
+
+    Scenario: B3 — I press Play
+      Given Loading is off and Value shows 75%
+      When I press Play
+      Then Both indicators restart at zero and advance in two percentage point steps to 100%
+
+    Scenario: B4 — I enable Loading
+      Given The two indicators show 25%
+      When I enable Loading
+      Then Both indicators animate and the status labels read “Calculating…” and “Preparing analysis…”
 ```
+
+## Scope
+
+Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the remaining sections, values and interactions.
+
+## Invariants
+
+The bar and circle share the value and loading state. The gallery offers no cancellation action.
+
+## Kit sections and images
+
+[Page and toolbar](../checks/04-acceptance/visuals.md#page-and-toolbar) · [Upload](../checks/04-acceptance/visuals.md#upload) · [Circular](../checks/04-acceptance/visuals.md#circular)
+
+Open at Medium and 25% with Loading off. Use all fourteen gallery cases in both modes.
+The two scenarios above summarize Play and Loading.
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Header | Play appears after Options as an outlined triangle. Activate it to reset progress to zero and advance to 100 percent. Check marks the matching Value preset and the enabled Loading option. |
+| Upload and Circular | The bar and ring display the same percentage. Loading hides the center number. Upload keeps the percentage and transfer amount. |
+
+### Light · Upload, Circular
+
+[![Light · Upload, Circular](../../../design/explorer-review/reference/light/53-progress.jpg)](../../../design/explorer-review/reference/light/53-progress.jpg)
+
+<!-- end Kit sections -->
 
 ## Verification
 

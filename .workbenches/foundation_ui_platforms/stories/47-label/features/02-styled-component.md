@@ -40,3 +40,9 @@ I1. Highlighting leaves the source characters intact.
 Render the case with the configured theme. Compare the output and inspect the accessibility tree where the case specifies it. See the [proposed plan](../plans/02-styled-component.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Presentation
+
+Follow the [section measurements](../checks/04-acceptance/visuals.md).
+Use blue only for matches. Omit masked values from accessible names.
+Replace each character with one bullet. Use Eye for visible values and EyeOff for hidden values.

@@ -10,7 +10,7 @@ Photo.png has a network error in my draft. I retry the file. Check that one atte
 
 ## Scope
 
-The base defines state and action results without drawing the control.
+The base defines state and action results without drawing the control. The gallery uses fixed examples instead of this draft.
 
 ## Laws
 
@@ -30,6 +30,11 @@ Feature: Attachment — Base behavior
       Given photo.png has a network error in my draft
       When I retry the file
       Then one attempt starts for the existing file
+
+    Scenario: Remove the retrying photo from the draft
+      Given photo.png is retrying in my draft
+      When I remove it before completion
+      Then the file leaves the draft and the text stays editable
 
     Scenario: I remove the file during retry
       Given I remove the file during retry

@@ -2,27 +2,26 @@
 
 ## Context
 
-A list has a selected project. I want to recover from an empty search.
+I open Empty to see why a panel has no data and what I can do next.
 
 ## Product goals
 
-- Recover from an empty search.
-- Keep the same outcome in Local and signed Server modes.
+I can create a project, find existing projects or open a prompt in Local and signed Server modes.
 
 ## Owner's outcome
 
-No projects found appears for my query. I choose Clear search after a search with no matches. The query clears and the example returns to its reset state.
+Clear search restores Design system, Website and Mobile app in order. It returns focus to Search projects….
 
 ## Start
 
-A list has a selected project. For the gallery example, No projects found appears for my query.
+Default says No projects yet. Search contains Archive and says No projects found. Search pages… starts empty.
 
 ## Behaviours
 
-- B1. When I enter a query with no matches, selection clears and Next has no target.
-- B2. I inspect the empty search in a narrow view. No projects found and Clear search remain readable together.
-- B3. I choose Clear search after a search with no matches. The query clears and the example returns to its reset state.
-- B4. When I try Next with no matching rows, no previous project opens.
+- B1. Create project and Import sample change Default alone. Reset example restores both actions and Learn more.
+- B2. Upload, message, invitation and shared file actions open separate dialogs. Refresh posts No new notifications.
+- B3. Search matches any part of a name without regard to case. Each field clears independently.
+- B4. The Chinese message wraps above its action. Minimal has only a title and description.
 
 ## Examples
 
@@ -30,32 +29,34 @@ A list has a selected project. For the gallery example, No projects found appear
 
 #### Narratives
 
-No projects found appears for my query. I choose Clear search after a search with no matches. The query clears and the example returns to its reset state.
+I create a project and clear Archive. I see Untitled project above the independent search results.
 
 #### Activities
 
-1. I choose Clear search after a search with no matches.
-2. Check that the query clears and the example returns to its reset state.
+1. Choose Create project.
+2. Choose Clear search.
+3. Read all three original results. Check that Default still says Untitled project.
 
 ### Negative example
 
 #### Narratives
 
-The search has no results. When I try Next with no matching rows, no previous project opens.
+I find Website with wEb. I replace the query with Archive. No old result remains.
 
 #### Activities
 
-1. Start with this condition. The search has no results.
-2. I try Next with no matching rows.
-3. Check that no previous project opens.
+1. Clear the project field and type wEb.
+2. Check that only Website appears.
+3. Clear the field and type Archive. Check that Clear search replaces all rows. There is no Next action.
 
 ## Entities and aggregates
 
-The Empty example keeps the query and the matching projects together. The application supplies the initial data.
+The page owns one optional project and two separate input values. Search filters three fixed names.
+An Empty panel displays the supplied media, title, description and actions.
 
 ## End
 
-The query clears and the example returns to its reset state. For the negative example, no previous project opens.
+I can dismiss a prompt without creating data. I can clear Search without resetting Default.
 
 ## Features and plans
 
@@ -74,8 +75,10 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 
 [Goal](../../GOAL.md) · [Reference examples](../../checks/explorer-coverage/05-collections.md#empty)
 
-Kit registers `EmptyStory` for this component. The proposed plans need owner approval before implementation.
+Kit registers `EmptyStory` for this component. Implementation remains paused.
 
 ### Related children and dependencies
 
 [02-button](../02-button/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

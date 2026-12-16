@@ -44,12 +44,33 @@ I open the application and find the Menu control.
 
 1. The menu sample has an enabled Rename row.
 2. I choose Rename.
-3. I observe that the action display identifies Rename and the menu closes.
+3. I observe that the report reads “You have clicked Rename” and the menu closes.
 
 #### Activities
 
 - I choose Rename.
-- I confirm that the action display identifies Rename and the menu closes.
+- I confirm that the report reads “You have clicked Rename” and the menu closes.
+
+### Example 3
+
+#### Narratives
+
+1. I open Destructive Actions after I choose Rename.
+2. I try Delete Permanently.
+3. The disabled row leaves “You have clicked Rename” intact.
+
+#### Activities
+
+- I compare the disabled row with Delete and try to activate it.
+- I check the previous report.
+
+### Gallery examples
+
+I open Edit for commands, links and checks. I right-click each of three regions for its own choices.
+I scroll through 100 choices and compare the five-row menu.
+Both show “Total 100 items”. The [29 examples](checks/04-acceptance/gallery.feature) specify each result.
+
+[Closed Menu in the light theme](../../design/explorer-review/reference/light/43-menu.jpg)
 
 ## Entities and aggregates
 
@@ -58,7 +79,7 @@ I open the application and find the Menu control.
 
 ## End
 
-I see that the action display identifies Rename and the menu closes.
+I see that the report reads “You have clicked Rename” and the menu closes.
 
 ## Checks
 
@@ -77,3 +98,5 @@ See the [source evidence](research/01-source.md).
 - [AppMenuBar](../20-app-menu-bar/STORY.md)
 - [ContextMenu](../21-context-menu/STORY.md)
 - [PopupMenu](../22-popup-menu/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

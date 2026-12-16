@@ -12,6 +12,15 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 - B4. Start with this condition. The Badge panel shows unread messages. I open the Dot example. Confirm that the dot contains no number.
 - B5. Start with this condition. The Badge panel is open. I compare the Color examples. Confirm that I see a blue count of 3 and a green dot.
 
+## Gallery comparison
+
+1. Compare all six groups against the [measured reference](../checks/04-acceptance/visuals.md).
+2. Open Size and check the four choices and selection.
+3. Check the fixed and adjustable portraits at every size.
+4. Reject missing groups, shifted markers, substitute pictures and extra controls.
+5. Run the Inbox and Document pin cases separately in the application preview.
+6. Inspect each real window before recording visual acceptance.
+
 ## Implementation
 
 1. Write the acceptance cases and confirm that each detects an incorrect result.

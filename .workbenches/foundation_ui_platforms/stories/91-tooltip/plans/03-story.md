@@ -1,6 +1,6 @@
 # Tooltip — gallery acceptance plan
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. Implementation remains paused for these revisions.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -12,7 +12,7 @@ The owner approves this plan on 15 December 2026.
 4. Prepare the second case. I remove the trigger before its delay expires.
 5. The removed trigger reaches its delayed opening time. Verify that no orphan hint appears.
 
-Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
+Run the same example in Local and in-process Server modes. Verify signed Server delivery and action counts separately.
 Use a fixture to own the host driver and reset each case. Keep host operations outside the scenario.
 
 ## implementation plan
@@ -21,6 +21,14 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 2. Preserve this rule. A hint requires a live trigger.
 3. Run the acceptance cases again. Add unit tests for every covered branch.
 4. Test the boundaries between layers where applicable.
+
+## Gallery checks
+
+Run the [21 cases](../checks/04-acceptance/gallery.feature) in order with fresh Local and in-process Server fixtures.
+Compare the [nine groups](../checks/04-acceptance/visuals.md) before scrolling.
+Reject a stale popup, a second active hint, or a clipboard write on hover.
+Click Copy. Check the exact greeting and the two second icon change.
+Scroll to Remove me. Test removal before and after opening. Restore the trigger and open a fresh warning.
 
 ## Evidence
 

@@ -2,9 +2,7 @@
 
 ## Context
 
-Check the state or output without rendering a window.
-
-
+Check independent folder states.
 
 ## Verbs (actions)
 
@@ -16,7 +14,7 @@ Exercise the stated operation and compare state or geometry in a headless fixtur
 
 ## Laws
 
-- The inner group remains closed.
+- ui stays closed above login_form.rs and main.rs.
 
 ## Invariants
 
@@ -25,15 +23,20 @@ Exercise the stated operation and compare state or geometry in a headless fixtur
 ## Scenarios
 
 ```gherkin
-Rule: The inner group remains closed
+Rule: ui stays closed above login_form.rs and main.rs
 
-  Scenario: The inner group remains closed
-    Given An outer group contains a closed inner group
-    When I open only the outer group
-    Then The inner group remains closed
+  Scenario: ui stays closed above login_form.rs and main.rs
+    Given I closed components with ui closed
+    When I reopen components
+    Then ui stays closed above login_form.rs and main.rs
+
+  Scenario: Preserve an open child
+    Given I open ui under components
+    When I close components
+    Then only main.rs remains and ui rejects activation
+    When I reopen components
+    Then ui still shows button.rs, card.rs and dialog.rs
 ```
-
-
 
 ## Verification
 

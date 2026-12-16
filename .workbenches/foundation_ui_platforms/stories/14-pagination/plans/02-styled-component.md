@@ -1,6 +1,6 @@
 # Plan for Styled Pagination
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. These corrections await review. Product work stays paused.
 
 ## Implementation
 
@@ -20,3 +20,6 @@ The owner approves this plan on 15 December 2026.
 Use the [source evidence](../research/01-source.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+Compare [button bounds, icon placement and selection](../checks/04-acceptance/visuals.md).
+Test Small and Large for growth. Verify the disabled treatment on every button and both gaps.

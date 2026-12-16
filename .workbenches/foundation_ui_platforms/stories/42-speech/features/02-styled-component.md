@@ -40,3 +40,5 @@ I1. Cancel preserves the draft.
 Render the case with the configured theme. Compare the output and inspect the accessibility tree where the case specifies it. See the [proposed plan](../plans/02-styled-component.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+Check [both waveforms and the microphone states](../checks/04-acceptance/visuals.md). Keep the disabled system microphone visible and the field editable.

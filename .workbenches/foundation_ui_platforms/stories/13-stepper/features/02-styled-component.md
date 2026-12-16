@@ -13,12 +13,12 @@ The themed control shows the Stepper state with the active theme.
 ```gherkin
 Feature: Styled Stepper
 
-  Rule: The completed marker differs from the current marker
+  Rule: The first two circles share the primary fill and keep numbers 1 and 2
 
     Scenario: Examine their markers
       Given the first step is complete and the second is active
       When I examine their markers
-      Then the completed marker differs from the current marker
+      Then the first two circles share the primary fill and keep numbers 1 and 2
 ```
 
 ## Verbs (actions)
@@ -31,11 +31,11 @@ Use the base behavior to show selected, focused or disabled states where applica
 
 ## Laws
 
-When I examine their markers, the completed marker differs from the current marker.
+When I examine their markers, the first two circles share the primary fill and keep numbers 1 and 2.
 
 ## Invariants
 
-Completed and current markers stay distinguishable.
+At Medium, dark circles keep their own numbers or icons. Only one step is current.
 
 ## Verification
 

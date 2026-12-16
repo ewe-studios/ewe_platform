@@ -10,7 +10,7 @@ An end sheet opens from a settings button. I press Escape inside the sheet. Chec
 
 ## Scope
 
-The base defines state and action results without drawing the control.
+The base requests closure before it sends the close notification. The host supplies the content and placement.
 
 ## Laws
 
@@ -36,8 +36,15 @@ Feature: Sheet — Base behavior
       When I press the backdrop with overlay dismissal disabled
       Then the sheet remains open
 
+    Scenario: Ignore a press in the title bar
+      Given the overlay permits dismissal below the title bar
+      When I press inside the title bar
+      Then the host receives no close request or notification
+
     Scenario: Use the Base showcase for Sheet
       Given I open Settings from Open settings
+      And I see Workspace name, Acme Studio and Notifications  ·  Enabled
+      And I read “Update the workspace preferences for your team.”
       When I choose Done
       Then the panel closes once and focus returns to Open settings
 ```

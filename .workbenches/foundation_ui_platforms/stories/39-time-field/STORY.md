@@ -15,7 +15,7 @@ I can edit a time segment without replacing the whole time and verify the result
 
 ## Start
 
-I open the TimeField example or its shared host in the gallery.
+I open TimeField in Components. I see Default, With seconds, 12-hour clock, Disabled and Invalid in this order.
 
 ## Behaviours
 
@@ -27,13 +27,13 @@ I open the TimeField example or its shared host in the gallery.
 
 ### Example Step the seconds segment
 
-I step up once. The time becomes 09:00:01.
+I step up once. The time becomes 09:30:01.
 
 #### Narratives
 
-1. The time is 09:00:00 and seconds has focus.
+1. The time is 09:30:00 and seconds has focus.
 2. I step up once.
-3. The time becomes 09:00:01.
+3. The time becomes 09:30:01.
 
 #### Activities
 
@@ -55,17 +55,24 @@ I move focus to minutes. The focus highlight moves to minutes and the time stays
 
 ### Example Compare seconds and disabled input
 
-I increment the seconds segment. With seconds shows 09:00:01 and Disabled retains its value.
+I increment the seconds segment. With seconds shows 09:30:01 and Disabled stays at 09:30.
 
 #### Narratives
 
-1. With seconds shows 09:00:00 and Disabled is visible.
+1. With seconds shows 09:30:00 and Disabled is visible.
 2. I increment the seconds segment.
-3. With seconds shows 09:00:01 and Disabled retains its value.
+3. With seconds shows 09:30:01 and Disabled stays at 09:30.
 
 #### Activities
 
 - Compare seconds and disabled input.
+
+## Gallery outcomes
+
+I can change Default from 09:30 to 09:31. The report reads `Value: 09:31:00`.
+I can type 45 in With seconds without changing that report.
+I can switch the period, resize all five fields and edit Invalid while its red border stays visible.
+Disabled refuses edits. The [examples](checks/04-acceptance/gallery.feature) describe each action in Local and signed Server modes.
 
 ## Entities and aggregates
 
@@ -73,7 +80,7 @@ Time value, precision, and active segment. The gallery connects these entities i
 
 ## End
 
-I can check that With seconds shows 09:00:01 and Disabled retains its value.
+I can check that With seconds shows 09:30:01 and Disabled stays at 09:30.
 
 ## Checks
 
@@ -92,3 +99,5 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

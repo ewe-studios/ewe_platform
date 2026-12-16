@@ -1,12 +1,12 @@
 # Resizable — Base plan
 
-The owner approves this plan on 15 December 2026.
+The prior plan records approval on 15 December 2026. This revision remains proposed. Product work stays paused.
 
 ## Test plan
 
 1. Set up this case. Two panes start at 200 pixels and the first has a 100 pixel minimum.
 2. Drag the divider until the first pane would be smaller than its minimum.
-3. Verify the result. The first pane stops at 100 pixels.
+3. Check widths of 100 and 300 pixels. Reject a change in their total.
 
 
 ## Implementation plan

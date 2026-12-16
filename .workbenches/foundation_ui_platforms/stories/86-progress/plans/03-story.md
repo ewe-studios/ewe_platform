@@ -1,30 +1,29 @@
 # Progress — gallery acceptance plan
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. Product implementation remains on hold for this revision.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
-## test plan
+## Test plan
 
-1. Write all acceptance scenarios first. Give each case separate data.
-2. Prepare the first case. The design-assets.zip upload is running.
-3. I cancel the upload. Verify that the named status reports cancellation and the value stops advancing.
-4. Prepare the second case. The upload previously reported 60 percent.
-5. The upload switches to an unknown duration. Verify that neither shape reports a numeric value.
+Check each example separately. Use the [complete gallery cases](../checks/04-acceptance/gallery.feature) for all remaining observations.
 
-Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
-Use a fixture to own the host driver and reset each case. Keep host operations outside the scenario.
+- B3. Loading is off and Value shows 75%. I press Play. Both indicators restart at zero and advance in two percentage point steps to 100%.
+- B4. The two indicators show 25%. I enable Loading. Both indicators animate and the status labels read “Calculating…” and “Preparing analysis…”.
 
-## implementation plan
+1. Open a fresh panel in each mode. Verify Medium, 25%, both cards and the four joined controls.
+2. Compare the three headings and descriptions in order. Reject missing, extra or misplaced items.
+3. Check the four presets in order. Choose each separately. Return to 25% from 75%.
+4. Verify both status changes and the hidden center number. Clear Loading and verify restoration.
+5. Press Play at 75%. Read zero, all 50 steps and the stable final value.
+6. Compare [Kit measurements](../checks/04-acceptance/visuals.md) and record each manual result separately.
 
-1. Compose the Progress example with named targets. Use the same actions on each supported host.
-2. Preserve this rule. A task without a known value exposes no percentage.
-3. Run the acceptance cases again. Add unit tests for every covered branch.
-4. Test the boundaries between layers where applicable.
+## Implementation plan
+
+The bar and circle share the value and loading state. The gallery offers no cancellation action.
+Compare the [Kit images](../features/03-story.md#kit-sections-and-images) with the corresponding sections in both delivery modes.
+Record each input, visible result and difference. Repeat with one incorrect observation and verify that the check fails.
 
 ## Evidence
 
-Record the host, inputs, observed results and action counts. Attach captures for visible changes.
-Run the [writing check](../checks/01-coverage/check.md) separately.
-
-[Kit visual references](../research/01-source.md#reference-images)
+[Source record](../research/01-source.md) · [Visual check](../checks/02-visual-reference/check.md)

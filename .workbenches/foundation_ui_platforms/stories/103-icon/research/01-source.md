@@ -23,3 +23,5 @@ These Kit captures show the panel layout and visible states.
 - [Light Kit capture](../../../design/explorer-review/reference/light/34-icon.jpg)
 
 [Story](../STORY.md)
+
+[Frame measurements and source dimensions](../checks/04-acceptance/visuals.md) separate the initial image from interaction checks.

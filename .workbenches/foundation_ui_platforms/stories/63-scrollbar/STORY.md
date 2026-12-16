@@ -15,7 +15,7 @@ As an application user, I want to reach all corners of content and see where I a
 
 ## Start
 
-The Wide data set overflows horizontally and vertically.
+I start with Standard and BottomRight. I open Options and choose Wide from Dataset.
 
 ## Behaviours
 
@@ -32,7 +32,9 @@ The Wide data set overflows horizontally and vertically.
 
 ### Activities
 
-- Check the main interaction from the explorer.
+- Open Options. Compare Dataset and Placement with the [twelve examples](checks/04-acceptance/gallery.feature).
+- Drag to Item 99 on Wide, Item 4999 on Standard and Item 499999 on Stress.
+- Compare all four corners. Keep both offsets and the dataset when the tracks move.
 - Switch to Short and check that any fitting axis has no draggable thumb.
 
 ## Entities and aggregates
@@ -62,3 +64,7 @@ The linked source defines the reference behavior. The plans remain proposed.
 | [Base](features/01-base.md) | [Plan](plans/01-base.md) |
 | [Styled component](features/02-styled-component.md) | [Plan](plans/02-styled-component.md) |
 | [Story](features/03-story.md) | [Plan](plans/03-story.md) |
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+[Measured sections and visual gaps](checks/04-acceptance/visuals.md) cover the Kit page.

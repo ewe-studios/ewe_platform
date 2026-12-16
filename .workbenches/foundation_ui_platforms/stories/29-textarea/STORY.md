@@ -7,7 +7,7 @@ I use Textarea to write multiple lines or send a chat draft. The [workbench goal
 ## Product goals
 
 - Let me write multiple lines or send a chat draft.
-- Keep the same outcome in Local and signed Server modes where the gallery supports them.
+- Keep the same outcome in Local and in-process Server modes where the gallery supports them.
 
 ## Owner's outcome
 
@@ -15,7 +15,7 @@ I can write multiple lines or send a chat draft and verify the result in the com
 
 ## Start
 
-I open the Textarea example or its shared host in the gallery.
+I open the Textarea example in the gallery.
 
 ## Behaviours
 
@@ -31,7 +31,7 @@ I press Enter. First and Second appear on separate lines.
 
 #### Narratives
 
-1. The draft contains First Second and the caret replaces the space.
+1. The draft contains First Second and I select the space.
 2. I press Enter.
 3. First and Second appear on separate lines.
 
@@ -41,12 +41,12 @@ I press Enter. First and Second appear on separate lines.
 
 ### Example Keep wrapped text readable
 
-I turn wrapping on. The sentence continues on the next display line and its value stays intact.
+I open the field with wrapping enabled. The sentence continues on the next display line and its value stays intact.
 
 #### Narratives
 
 1. A narrow textarea holds a long sentence.
-2. I turn wrapping on.
+2. I open the field with wrapping enabled.
 3. The sentence continues on the next display line and its value stays intact.
 
 #### Activities
@@ -66,6 +66,13 @@ I press Enter in each example. Ordinary editing inserts a newline and the chat e
 #### Activities
 
 - Compare editing and submission.
+
+## Gallery activities
+
+I compare the eight [Kit sections](checks/04-acceptance/visuals.md) in order.
+I insert text at the caret or replace a selection. I compare horizontal scrolling, growth and spelling suggestions.
+I use Shift+Enter for another chat line. Enter sends one trimmed message and leaves the ordinary draft intact.
+I paste images above a draft and remove one attachment. I save, edit, restore and send references with their identities intact.
 
 ## Entities and aggregates
 
@@ -92,3 +99,5 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

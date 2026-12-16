@@ -1,6 +1,6 @@
 # GridLayout — Story plan
 
-The owner approves this plan on 15 December 2026.
+This revision is proposed. Product implementation remains paused.
 
 ## Test plan
 
@@ -14,7 +14,10 @@ The owner approves this plan on 15 December 2026.
 
 ## Implementation plan
 
-Open the example by its name. Use its visible controls and record each result.
+Run all 19 examples in both delivery modes. Compare full report strings after each committed change.
+Check the two grids independently. Compare lower header and body drags over the same distance.
 Record the scenario evidence against [the feature](../features/03-story.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+[Light reference](../../../design/explorer-review/reference/light/31-gridlayout.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../checks/04-acceptance/gallery.feature)

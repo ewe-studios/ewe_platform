@@ -22,6 +22,22 @@ Feature: Read the unread count
       Then I see a blue count of 3 and a green dot
 ```
 
+```gherkin
+Rule: Each marker stays attached to the correct picture
+
+  Scenario: Compare the six groups
+    Given the Badge example opens at Medium
+    When I inspect the gallery
+    Then I see Icon, Count, Badge icon, Dot, Color and Nested in order
+    And each example uses the portraits and corner markers in the visual comparison
+
+  Scenario: Change to Large
+    Given the Size menu shows Medium
+    When I choose Large
+    Then the adjustable portraits measure 80 logical pixels
+    And the second and fourth Nested portraits remain at 80 and 24 logical pixels
+```
+
 ## Verbs (actions)
 
 | Behaviour | Trigger | Effect |
@@ -42,6 +58,23 @@ L1. A dot carries no numeric label.
 I1. The display limit never changes the unread count.
 I2. Repeating an observation leaves the unread count and display limit unchanged.
 
+## Kit sections and images
+
+[Measured visual checks for all six groups](../checks/04-acceptance/visuals.md)
+
+[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+
+| Section or state | Expected appearance |
+| --- | --- |
+| Icon and Badge icon | Bell and Inbox scale with the size choice. The small overlay uses Check on cyan or Star on yellow. |
+| Nested | Keep cyan Check, yellow Star, green Asterisk and red Sun in their assigned corner overlays. Count and dot badges stay separate. |
+
+### Light · Icon, Count, Badge icon, Dot, Color, Nested
+
+[![Light · Icon, Count, Badge icon, Dot, Color, Nested](../../../design/explorer-review/reference/light/07-badge.jpg)](../../../design/explorer-review/reference/light/07-badge.jpg)
+
+<!-- end Kit sections -->
+
 ## Verification
 
 Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
@@ -61,11 +94,11 @@ The observations below define expectations. They do not report product results.
 | 01 Icon | Compare the bell and inbox. Counts of 3 and 103 display as 3 and 99+. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L64-L77) |
 | 02 Count | Read the two portrait badges. Their displays also show 3 and 99+. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L80-L95) |
 | 03 Badge icon | Compare the portraits. One carries a cyan check and the other a yellow star. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L98-L121) |
-| 04 Dot | Clear the unread messages. The dot remains visible without a number. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L124-L130) |
+| 04 Dot | The dot appears without a number. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L124-L130) |
 | 05 Color | Compare the colored badges. The blue count reads 3 and the green dot has no number. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L133-L157) |
 | 06 Nested | Read the check, star, asterisk and sun in order. Their source values are 212, 2, 3 and a dot. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L160-L218) |
 
-Start at Medium. Check all four sizes. Clear and reset the count with Enter and the pointer. Check focus after Back.
+Start at Medium. Check all four sizes. The gallery excludes application controls. Check the Inbox workflow in the application preview separately.
 
 ## Code layout
 

@@ -1,5 +1,9 @@
 # Feature: Image — Base
 
+## Application data
+
+The application exercises selection and failure with three images. The Kit gallery shows only one remote illustration.
+
 ## Context
 
 This example tracks the image position and description. Observe the result without a window or theme.

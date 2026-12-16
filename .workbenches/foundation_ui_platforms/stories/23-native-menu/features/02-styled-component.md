@@ -19,6 +19,16 @@ Feature: Styled Native Menu
       Given a supported host shows a native menu with checked and disabled items
       When I inspect both states
       Then the host marks the checked item and dims the disabled one
+
+    Scenario: Compare the command symbols
+      Given the host shows the demo menu
+      When I inspect the second group
+      Then Github and Inbox show their own symbols and Search uses search.svg
+
+    Scenario: Inspect the Edit definition
+      Given I open Menu Items
+      When I expand Share
+      Then Email and Message appear without explicit icons
 ```
 
 ## Verbs (actions)

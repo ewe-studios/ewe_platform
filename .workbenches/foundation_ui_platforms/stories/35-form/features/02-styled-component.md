@@ -15,6 +15,11 @@ Feature: Form Themed component
       Given the form shows Email above its control
       When I enable horizontal labels
       Then Email moves beside the control and still names it
+    Scenario: Use two columns with horizontal labels
+      Given Horizontal is on and labels reserve 140 logical pixels
+      When I enable Multiple columns
+      Then labels reserve 100 logical pixels and Name shares a row with Email
+      And the plain line below Bio spans both columns without an indent
 ```
 
 ## Verbs (actions)
@@ -40,3 +45,5 @@ I1. Field identity stays stable across layout changes.
 Render the case with the configured theme. Compare the output and inspect the accessibility tree where the case specifies it. See the [proposed plan](../plans/02-styled-component.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+Compare the [measured positions and source rules](../checks/04-acceptance/visuals.md) in both modes.

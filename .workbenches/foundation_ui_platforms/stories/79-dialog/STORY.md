@@ -79,3 +79,13 @@ Kit registers `DialogStory` for this component. The proposed plans need owner ap
 ### Related children and dependencies
 
 [28-input](../28-input/STORY.md) · [02-button](../02-button/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Dialog details
+
+I open Basic Dialog, enter my name and date, then choose Open Other Dialog.
+Escape returns me to my entries. Cancel returns me to Open Dialog. My separate draft still reads “keep me”.
+I choose Run Action and see “You have clicked the TestAction.”
+
+[Compare all nine sections and the desktop focus check](checks/04-acceptance/visuals.md).

@@ -23,6 +23,41 @@ fr = "Scénarios"
 ja = "シナリオ"
 ar = "القصص"
 
+["Use a focused command"]
+fr = "Utiliser la commande qui a le focus"
+ja = "フォーカスのあるコマンドを使う"
+ar = "استخدام الأمر ذي التركيز"
+
+["Use a fallback command"]
+fr = "Utiliser une commande de secours"
+ja = "代替コマンドを使う"
+ar = "استخدام أمر بديل"
+
+["Updated list"]
+fr = "Liste mise à jour"
+ja = "更新されたリスト"
+ar = "القائمة المحدّثة"
+
+["Concurrent edits"]
+fr = "Modifications simultanées"
+ja = "同時編集"
+ar = "تعديلات متزامنة"
+
+["Photo order"]
+fr = "Ordre des photos"
+ja = "写真の順序"
+ar = "ترتيب الصور"
+
+["Private name"]
+fr = "Nom personnel"
+ja = "自分で付けた名前"
+ar = "اسم شخصي"
+
+["Missing counter"]
+fr = "Compteur indisponible"
+ja = "利用できないカウンター"
+ar = "العدّاد غير متاح"
+
 ["Back to stories"]
 fr = "Retour aux scénarios"
 ja = "シナリオに戻る"

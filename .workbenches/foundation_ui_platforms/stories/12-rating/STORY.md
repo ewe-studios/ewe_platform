@@ -51,6 +51,21 @@ I open the application and find the Rating control.
 - I click its fourth star.
 - I confirm that the example still displays two stars.
 
+### Example 3
+
+#### Narratives
+
+1. I open Rating at Medium. Default, Disabled and Color show three, two and three stars.
+2. I select five in Color. Default keeps three.
+3. I select four in Default. Both editable rows show four.
+4. I choose Large. All stars grow and Disabled keeps two.
+
+#### Activities
+
+- I preview a fourth star and leave without changing my rating.
+- I select a filled star to clear it and all later stars.
+- I compare the [eleven examples](checks/04-acceptance/gallery.feature) against the [Kit layout](checks/04-acceptance/visuals.md).
+
 ## Entities and aggregates
 
 - Rating holds the control contract.
@@ -58,7 +73,7 @@ I open the application and find the Rating control.
 
 ## End
 
-I see that the example still displays two stars.
+I see my choices in both editable rows. Disabled keeps two green stars.
 
 ## Checks
 
@@ -74,3 +89,5 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 I own my input choices. The control reports the result.
 The host owns device input. The gallery owns its route and fixture.
 See the [source evidence](research/01-source.md).
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

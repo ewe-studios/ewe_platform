@@ -23,7 +23,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| B4 — I press Right on the first item | the Basic example starts on the first item | I press Right on the first item | the second item and its caption appear together |
+| B4 — I press Right on the first item | the Basic example starts on the first item | I press Right on the first item | the centered numeral 2 appears with the second indicator selected |
 | B5 — I choose Previous on the second item | the second item is current | I choose Previous on the second item | the first item returns |
 
 ## Record the result
@@ -42,3 +42,5 @@ python3 -B checks/visual-reference/check.py --story 101-carousel
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Compare [all six groups](../04-acceptance/visuals.md). Record missing capture areas separately from measured pixels.

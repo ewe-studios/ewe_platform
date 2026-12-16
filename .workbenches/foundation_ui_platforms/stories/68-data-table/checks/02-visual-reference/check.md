@@ -7,7 +7,7 @@
 - [dark/20-datatable.jpg](../../../../design/explorer-review/reference/dark/20-datatable.jpg)
 - [light/20-datatable.jpg](../../../../design/explorer-review/reference/light/20-datatable.jpg)
 
-Compare the same example and theme. Record which visible details agree and which differ.
+Use the [section bounds](../04-acceptance/visuals.md). Match each theme and scroll position. Record which visible details agree and which differ.
 
 ## Styled component
 

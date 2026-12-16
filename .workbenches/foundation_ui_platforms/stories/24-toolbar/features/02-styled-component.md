@@ -13,12 +13,12 @@ The themed control shows the Toolbar state with the active theme.
 ```gherkin
 Feature: Styled Toolbar
 
-  Rule: Spacing separates groups while labels remain visible
+  Rule: Three dividers separate four blocks
 
     Scenario: Inspect the row
       Given the toolbar shows Document, History and Formatting groups
       When I inspect the row
-      Then spacing separates groups while labels remain visible
+      Then three vertical lines separate the groups and font picker without visible group names
 ```
 
 ## Verbs (actions)
@@ -31,11 +31,12 @@ Use the base behavior to show selected, focused or disabled states where applica
 
 ## Laws
 
-When I inspect the row, spacing separates groups while labels remain visible.
+When I inspect the row, three vertical lines separate the groups and font picker without visible group names.
 
 ## Invariants
 
-Each visible group has a readable label.
+Document, History and Formatting are accessible names. The visible formatting labels are B, I and U.
+Both rows inherit one size and disabled state. See [the measurements](../checks/04-acceptance/visuals.md).
 
 ## Verification
 

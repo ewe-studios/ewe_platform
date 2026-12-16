@@ -1,6 +1,6 @@
 # DataTable — Story plan
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. This revision awaits review. Product implementation stays paused.
 
 ## Test plan
 
@@ -11,6 +11,13 @@ The owner approves this plan on 15 December 2026.
 5. Choose Clear Selection.
 6. Verify the result. The cell selection mark disappears.
 7. Export the current data and compare the header and row values in the comma-separated values file.
+
+Use the [27 examples](../checks/04-acceptance/gallery.feature) and [section measurements](../checks/04-acceptance/visuals.md).
+Run each example locally and through the in-process server with a fresh desktop.
+Check the initial menu marks, scroll ranges, pinned edges, sort icons and export precision.
+Compare the light top and dark scrolled states separately. Keep unsupported observations open.
+
+[Light Kit image](../../../design/explorer-review/reference/light/20-datatable.jpg) · [Dark Kit image](../../../design/explorer-review/reference/dark/20-datatable.jpg)
 
 ## Implementation plan
 

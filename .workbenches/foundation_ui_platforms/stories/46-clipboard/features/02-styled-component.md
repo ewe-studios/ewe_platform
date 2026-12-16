@@ -15,6 +15,13 @@ Feature: Clipboard Themed component
       Given the field contains second
       When I activate its copy action
       Then the feedback confirms second and the input still displays second
+
+    Scenario: Show feedback on the keyboard target
+      Given both actions show Copy
+      When I press Enter on Copy value
+      Then only its leading icon changes to Check
+      And the input suffix stays available as Copy
+      And the leading icon returns to Copy after two seconds
 ```
 
 ## Verbs (actions)
@@ -40,3 +47,7 @@ I1. Copy leaves the source text intact.
 Render the case with the configured theme. Compare the output and inspect the accessibility tree where the case specifies it. See the [proposed plan](../plans/02-styled-component.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Independent feedback
+
+Use the [light reference](../../../design/explorer-review/reference/light/15-clipboard.jpg) and [placement checks](../checks/04-acceptance/visuals.md).

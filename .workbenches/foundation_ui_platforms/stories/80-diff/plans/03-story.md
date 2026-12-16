@@ -1,26 +1,22 @@
 # Diff — gallery acceptance plan
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This correction awaits review. Product work remains paused.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
 ## test plan
 
-1. Write all acceptance scenarios first. Give each case separate data.
-2. Prepare the first case. I selected lines after jumping to the second change.
-3. I copy the selection. Verify that the copied text matches those source lines without gutter numbers.
-4. Prepare the second case. The first file has changes.
-5. I load an unchanged file. Verify that Previous change and Next change are both disabled.
-
-Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
-Use a fixture to own the host driver and reset each case. Keep host operations outside the scenario.
+1. Start each [gallery case](../checks/04-acceptance/gallery.feature) with fresh data.
+2. I copy the selection. Check that the two lines match the story exactly without the gutter or review.
+3. I choose Source file. Check that the review disappears and both arrows are disabled.
+4. Compare the [Kit opening view](../../../design/explorer-review/reference/light/24-diff.jpg) separately from interactive results.
 
 ## implementation plan
 
-1. Compose the Diff example with named targets. Use the same actions on each supported host.
-2. Preserve this rule. The current range belongs to the displayed file.
-3. Run the acceptance cases again. Add unit tests for every covered branch.
-4. Test the boundaries between layers where applicable.
+Kit registers DiffStory. Run all 84 gallery scenarios in Local and signed Server modes. Reset the example before each scenario.
+
+Connect the example menu, context, inline changes, separators, indicators and three switches.
+Compare all eleven fixtures with the Kit story. Verify the warning, review, selection, copy, search and conflict actions.
 
 ## Evidence
 
@@ -28,3 +24,15 @@ Record the host, inputs, observed results and action counts. Attach captures for
 Run the [writing check](../checks/01-coverage/check.md) separately.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Restore the Kit example
+
+Use the [Kit Diff image](../../../design/explorer-review/reference/light/24-diff.jpg) and the linked Kit story.
+Start with the pull request example in `src/retry.rs`.
+Show the change from three attempts to five and the separate delay calculation change.
+Show each source line with its old and new line numbers.
+Use the Kit colors for added, removed and changed text.
+Keep the review comment below modified line 21.
+Check both directions of navigation, Unified, Split, search, options and the unchanged file.
+Keep the selected change when the mode changes. Copy source text without the gutter.
+Check the desktop detail against the image. Keep the compact preview separate.

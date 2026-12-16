@@ -31,7 +31,11 @@ Rule: The collapsed icon rail appears on the right
     Then The collapsed icon rail appears on the right
 ```
 
+Measure 220 pixels expanded and 48 collapsed in Icon mode. Offcanvas releases all width. Fixed hides the toggle.
+
 ## Verification
+
+[Visual criteria](../checks/04-acceptance/visuals.md)
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 

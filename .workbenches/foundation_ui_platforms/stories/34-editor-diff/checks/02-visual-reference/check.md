@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Preserve source when changing gutters | the original and modified panes display a change | I change the gutter layout | the number columns move and the same source lines stay aligned |
+| Preserve source when changing gutters | the original and modified panes display a change | I change the gutter layout | only the Original number column moves and the source lines stay aligned |
 
 ## Gallery
 
@@ -40,3 +40,6 @@ python3 -B checks/visual-reference/check.py --story 34-editor-diff
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [measured sections](../04-acceptance/visuals.md) for the opening state.
+Compare the four gutter arrangements and each changed row. Record missing dark or interactive references separately.

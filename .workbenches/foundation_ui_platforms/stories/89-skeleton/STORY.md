@@ -1,61 +1,70 @@
-# Skeleton — Read a loaded profile
+# Skeleton — Compare the loading shapes
 
 ## Context
 
-A profile card waits for content. I want to read a loaded profile.
+Both examples stay in the loading state. Separate base and styled fixtures can receive profile data.
 
 ## Product goals
 
-- Read a loaded profile.
-- Keep the same outcome in Local and signed Server modes.
+- Compare the loading shapes.
+- Compare the same examples in local and server views.
 
 ## Owner's outcome
 
-The Card example has loaded its profile. I inspect its reading order. The loaded content appears once without any placeholder names.
+The first bar fills its column and the second spans two thirds.
 
 ## Start
 
-A profile card waits for content. For the gallery example, the Card example has loaded its profile.
+Text shows a round placeholder.
 
 ## Behaviours
 
+The base and styled examples supply their own data.
+
 - B1. When the profile arrives, the profile replaces all loading shapes in reading order.
 - B2. I inspect the loading profile in the text example. A round shape precedes a full line and a shorter line.
-- B3. I inspect its reading order. The loaded content appears once without any placeholder names.
-- B4. When I press Tab while only loading shapes exist, focus skips every loading shape.
+
+The gallery shows these independent examples.
+
+- B3. I compare the two stacked Text bars. The first bar fills its column and the second spans two thirds.
+- B4. I inspect the loading shapes. A 200-by-180-pixel media block sits above two 200-pixel bars.
 
 ## Examples
 
-### Positive example
+### Example 1 — I compare the two stacked Text bars
 
 #### Narratives
 
-The Card example has loaded its profile. I inspect its reading order. The loaded content appears once without any placeholder names.
+Text shows a round placeholder.
 
 #### Activities
 
-1. I inspect its reading order.
-2. Check that the loaded content appears once without any placeholder names.
+1. I compare the two stacked Text bars.
+2. The first bar fills its column and the second spans two thirds.
 
-### Negative example
+### Example 2 — I inspect the loading shapes
 
 #### Narratives
 
-Profile data has yet to arrive. When I press Tab while only loading shapes exist, focus skips every loading shape.
+Card is visible.
 
 #### Activities
 
-1. Start with this condition. Profile data has yet to arrive.
-2. I press Tab while only loading shapes exist.
-3. Check that focus skips every loading shape.
+1. I inspect the loading shapes.
+2. A 200-by-180-pixel media block sits above two 200-pixel bars.
 
 ## Entities and aggregates
 
-The Skeleton example keeps the loading state and its replacement content together. The application supplies the initial data.
+Both examples stay in the loading state. Separate base and styled fixtures can receive profile data.
+
+## Gallery checks
+
+[Compare five cases](checks/04-acceptance/gallery.feature) in both modes. Use the [measured layout](checks/04-acceptance/visuals.md).
+Check each description, the two-second pulse and narrow containment. Clicking a shape leaves the example loading.
 
 ## End
 
-The loaded content appears once without any placeholder names. For the negative example, focus skips every loading shape.
+A 200-by-180-pixel media block sits above two 200-pixel bars.
 
 ## Features and plans
 
@@ -74,8 +83,10 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 
 [Goal](../../GOAL.md) · [Reference examples](../../checks/explorer-coverage/07-dialogs.md#skeleton)
 
-Kit registers `SkeletonStory` for this component. The proposed plans need owner approval before implementation.
+Kit registers `SkeletonStory` for this component. Product implementation remains paused.
 
 ### Related children and dependencies
 
 [99-avatar](../99-avatar/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

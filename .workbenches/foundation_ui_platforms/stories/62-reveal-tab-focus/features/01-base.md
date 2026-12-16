@@ -12,7 +12,7 @@ Check the state or output without rendering a window.
 
 ## Scope
 
-Exercise the stated operation and compare state or geometry in a headless fixture.
+Click Field 1 and press Tab three times. Check focus and the complete label and input against both viewports.
 
 ## Laws
 

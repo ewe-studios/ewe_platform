@@ -7,7 +7,7 @@ I use Form to edit one form field while retaining neighboring drafts. The [workb
 ## Product goals
 
 - Let me edit one form field while retaining neighboring drafts.
-- Keep the same outcome in Local and signed Server modes where the gallery supports them.
+- Keep the same outcome in Local and signed Server modes for all Form examples.
 
 ## Owner's outcome
 
@@ -15,7 +15,7 @@ I can edit one form field while retaining neighboring drafts and verify the resu
 
 ## Start
 
-I open the Form example or its shared host in the gallery.
+I open Form in the gallery. I see one column with labels above the fields and Medium controls.
 
 ## Behaviours
 
@@ -67,6 +67,19 @@ I change the column count. The drafts remain and the Email label still names the
 
 - Reflow without discarding drafts.
 
+### Example Keep the two choices together
+
+I choose a birthday and a red theme color. I turn on “Subscribe our newsletter”.
+“Use this color for future events” becomes checked. I clear that box and both choices turn off.
+The birthday and color remain unchanged.
+
+### Example Change the title and size
+
+I choose Dr. from Mr., Mrs., Ms. and Dr. Jason Lee stays in Name.
+I try XSmall, Small, Medium and Large. The fields resize and keep my edits.
+
+See [all thirteen examples](checks/04-acceptance/gallery.feature) and [the measured layout](checks/04-acceptance/visuals.md).
+
 ## Entities and aggregates
 
 Field draft, label association, and column layout. The gallery connects these entities in the example.
@@ -92,3 +105,5 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 ## Authority and boundaries
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

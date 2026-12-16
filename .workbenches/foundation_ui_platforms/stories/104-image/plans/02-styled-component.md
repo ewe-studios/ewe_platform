@@ -11,6 +11,9 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 
 - B3. Start with this condition. The remote illustration loads. I inspect the loaded remote illustration. Confirm that the illustration sits centered inside a rounded frame with a border.
 
+Compare the centered 480 × 180 frame with the [measured Kit reference](../checks/04-acceptance/visuals.md).
+Check the 96 pixel height, original proportions, four rounded corners and one-pixel border.
+
 ## Implementation
 
 1. Write the acceptance cases and confirm that each detects an incorrect result.

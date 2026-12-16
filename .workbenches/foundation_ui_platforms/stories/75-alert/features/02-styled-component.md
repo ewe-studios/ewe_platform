@@ -2,7 +2,8 @@
 
 ## Context
 
-The themed view presents banner visibility and dismissal count. These scenarios describe proposed Foundation outcomes.
+The themed view shows visible notices. Keep the dismissal count outside the page.
+Use the [Kit size and visual checks](../checks/04-acceptance/visuals.md).
 
 ## Actions
 
@@ -15,7 +16,7 @@ The theme controls appearance, layout and accessible names. Base retains the act
 ## Laws
 
 - L1. I compare a calendar alert with the payment error. The calendar icon accompanies the overlap title and the error keeps its own message.
-- L2. When I inspect its controls, no close button appears for that notice.
+- L2. Only Scheduled maintenance and reporting have a trailing Close button.
 
 ## Invariants
 
@@ -26,7 +27,7 @@ The theme controls appearance, layout and accessible names. Base retains the act
 ```gherkin
 Feature: Alert — Styled component
   Rule: Each close action affects only its own banner
-    Scenario: Dismiss a banner
+    Scenario: Compare the calendar and payment icons
       Given the overlap and payment notices are visible
       When I compare a calendar alert with the payment error
       Then the calendar icon accompanies the overlap title and the error keeps its own message

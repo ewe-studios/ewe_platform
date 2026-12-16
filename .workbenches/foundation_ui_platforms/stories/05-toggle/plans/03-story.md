@@ -1,6 +1,6 @@
 # Plan for Toggle gallery example
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. These revisions await review. Product work remains paused.
 
 ## Implementation
 
@@ -18,3 +18,7 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+Run [all 18 cases](../checks/04-acceptance/check.md) in both modes.
+Verify [the image and section measurements](../checks/04-acceptance/visuals.md).
+Check every value after each size change. Reject extra summaries, visible icon captions and separate size buttons.

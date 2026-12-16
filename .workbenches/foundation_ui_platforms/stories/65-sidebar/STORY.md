@@ -15,7 +15,7 @@ As an application user, I want to reach the same destination when space or place
 
 ## Start
 
-The Offcanvas sidebar is open and a nested item is visible.
+The left sidebar starts expanded in Icon mode. Playground is open and selected.
 
 ## Behaviours
 
@@ -26,8 +26,8 @@ The Offcanvas sidebar is open and a nested item is visible.
 
 ### Narratives
 
-1. The Offcanvas sidebar is open and a nested item is visible.
-2. Choose a nested item.
+1. The left sidebar starts expanded in Icon mode. Playground is open and selected.
+2. Open Documentation and choose Tutorial. Move the sidebar right, collapse it and reopen it.
 3. The breadcrumb shows the chosen parent and child.
 
 ### Activities
@@ -38,13 +38,17 @@ The Offcanvas sidebar is open and a nested item is visible.
 ## Entities and aggregates
 
 - The example owns its inputs and reports the visible result.
-- Sidebar groups the state used in the example. A nested route is selected while the sidebar is closed.
+- Sidebar groups the state used in the example. The parent and optional child identify the route. Disclosure and switch values are separate.
 
 ## End
 
 The breadcrumb shows the chosen parent and child.
 
+The dashboard keeps Documentation as its heading and Tutorial as the final breadcrumb.
+
 ## Checks
+
+[Section measurements and manual checks](checks/04-acceptance/visuals.md)
 
 - [Coverage check](checks/01-coverage/check.md)
 - [Source evidence](research/01-source.md)
@@ -62,3 +66,5 @@ The linked source defines the reference behavior. The plans remain proposed.
 | [Base](features/01-base.md) | [Plan](plans/01-base.md) |
 | [Styled component](features/02-styled-component.md) | [Plan](plans/02-styled-component.md) |
 | [Story](features/03-story.md) | [Plan](plans/03-story.md) |
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

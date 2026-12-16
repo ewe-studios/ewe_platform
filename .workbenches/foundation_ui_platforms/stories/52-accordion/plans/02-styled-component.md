@@ -1,12 +1,13 @@
 # Accordion — Styled component plan
 
-The owner approves this plan on 15 December 2026.
+The original record lists approval on 15 December 2026. These revisions await review. Product work stays paused.
 
 ## Test plan
 
-1. Set up this case. Bordered mode shows one open item with an icon.
-2. Render its closed neighbor.
-3. Verify the result. The border and icons distinguish the header from its answer.
+1. Compare both centered 480 pixel groups with the [light Kit image](../../../design/explorer-review/reference/light/02-accordion.jpg).
+2. Check the four Default insets and the three 32 pixel settings tiles.
+3. Toggle Icons and Bordered separately. Compare the icon order, chevrons, outlines and answer positions.
+4. Use the [visual checklist](../checks/04-acceptance/visuals.md) for paint and motion. Record missing dark evidence separately.
 
 ## Implementation plan
 

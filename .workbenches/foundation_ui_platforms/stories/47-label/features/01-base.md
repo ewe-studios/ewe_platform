@@ -38,3 +38,17 @@ I1. Highlighting leaves the source characters intact.
 ## Verification
 
 Drive the state through its public contract. Read the result and count emitted effects where the case specifies a count. See the [proposed plan](../plans/01-base.md).
+
+## Search boundaries
+
+```gherkin
+Rule: The user can match a character range
+
+Scenario: Restrict a substring search
+  Given system matches bytes 7 through 12 in Design system documentation
+  When I enable Prefix Match
+  Then system stays in the field without a match
+  And Design matches bytes 0 through 5 in a new prefix search
+```
+
+中文 occupies bytes 3 through 8 in AAA中文BB. Count bytes from zero.
