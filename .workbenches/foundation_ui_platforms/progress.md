@@ -1,5 +1,9 @@
 # Progress
 
+## Open country list and lower gallery examples
+
+Nine local Kit frames cover Select, Input Group, Marker and Shimmer. The Mac preview disables debug assertions for issue #2441. Each point spans two image pixels.
+
 ## Select size and keyboard observations
 
 Measured all four sizes. Recorded separate framework choices, short-menu wrapping, two empty results and the active phone selector under Disabled.

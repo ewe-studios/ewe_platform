@@ -1,5 +1,9 @@
 # Findings
 
+## Open country list and lower gallery examples
+
+The Select menu omits country codes. The field retains the code. Scrolling reveals four Shimmer examples below Play once. Still images cannot establish timing.
+
 ## Select size and keyboard observations
 
 The first framework supplies the reported value. The phone prefix can change independently while the regular fields stay disabled.

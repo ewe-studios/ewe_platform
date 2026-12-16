@@ -138,6 +138,19 @@ The two named actions are Retry and Open draft, in that order.
 The muted line “Reusable shimmer without a Marker” follows “Custom color, width, and direction”.
 Keep this independent animated line before Shimmer settings. It has no marker symbol.
 
+
+### Follow the lower Marker examples
+
+Read six separate settings from “Faster highlight sweep” through “Loading is disabled”.
+Today divides two rules. The next divider adds a star before Pinned messages.
+The unread count and reply line have separate bottom edges.
+Underline the documentation link. Keep Open draft beside the saved draft message.
+The last star and Pinned messages sit together on a filled strip without divider lines.
+
+![Six settings precede the two dividers.](../../../design/explorer-review/reference/states/44-marker-settings.jpg)
+
+![Border, Links and buttons, and Custom style follow the dividers.](../../../design/explorer-review/reference/states/44-marker-end.jpg)
+
 <!-- kit-reference-end -->
 
 ## Context

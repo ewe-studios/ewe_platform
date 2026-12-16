@@ -224,6 +224,24 @@ At 280 nonblank characters Send remains available. At 281 the frame shows an err
 The Uniform Resource Locator (URL) identifies the documentation address.
 The copy controls use different values. Copy script uses the editor contents. Copying the documentation address includes the scheme.
 
+
+### Read the lower examples at 728 points
+
+Keep the red summary border and its guidance above the muted disabled example.
+In the script editor, place the copy icon opposite script.js. Place Run opposite Run count at the bottom.
+The comment footer places the character count on the left and Cancel before Post on the right.
+The growing field pairs Plain text with Submit. The contact form pairs Ada Lovelace with ada@example.com.
+Align Save contact to the right. The empty chat shows 0/280 opposite the plus and Send.
+Keep the four search fields equally wide. Increase their heights from xs through lg.
+
+![Invalid and disabled examples have separate messages.](../../../design/explorer-review/reference/states/37-input-group-buttons.jpg)
+
+![The script editor and empty comment composer have different footers.](../../../design/explorer-review/reference/states/37-input-group-toolbars.jpg)
+
+![The growing field precedes the contact form.](../../../design/explorer-review/reference/states/37-input-group-validation.jpg)
+
+![Chat and four sizes end the page.](../../../design/explorer-review/reference/states/37-input-group-end.jpg)
+
 <!-- kit-reference-end -->
 
 ## Context

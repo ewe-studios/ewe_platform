@@ -583,6 +583,17 @@ Scenario: Read all reported choices in order
 The Values panel spans y 757–968. Center the five lines as one left-aligned block with 38 pixels between lines.
 The first line moves from x 515 to x 493 when JavaScript becomes the longest entry.
 
+
+### Read the open country list
+
+Open Search and clear with Argentina selected. The field retains “Argentina (AR)” and the clear cross.
+The menu aligns with both field edges. A magnifier precedes “Search…”.
+The muted A heading precedes Albania. The last fully visible row reads “Argentina” with a check at the right.
+Only the field includes the country code. The open menu overlaps the following examples.
+This frame shows an earlier choice of Iced in Title prefix.
+
+![Argentina has the only visible check. The field includes the code.](../../../design/explorer-review/reference/states/60-select-country.jpg)
+
 <!-- kit-reference-end -->
 
 ## Context

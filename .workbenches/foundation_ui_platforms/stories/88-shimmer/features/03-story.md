@@ -133,6 +133,20 @@ Scenario: Restart the stopped example
 
 The two Reusable style lines share a three-second duration, primary highlight and spread of 0.42.
 
+
+### Compare the last four examples
+
+At 728 points wide, hide the sidebar. Read the two shared status lines in order.
+Center “Analyzing source files...” above “Preparing a response...”.
+The long message wraps after “the”. Its second line reads “surrounding region becomes narrower.”
+Keep “Generating an answer...” at the left. Center the attachment beneath its own heading.
+Place “Extracting key discussion points” below “meeting-transcript.pdf” inside the same tile.
+A still frame records placement only. Use Replay to observe movement.
+
+![Replay sits below the single sweep and above the two shared labels.](../../../design/explorer-review/reference/states/65-shimmer-replay.jpg)
+
+![Typography, left aligned Marker and centered Attachment follow the shared labels.](../../../design/explorer-review/reference/states/65-shimmer-detail.jpg)
+
 <!-- kit-reference-end -->
 
 ## Context
@@ -179,7 +193,7 @@ Feature: Shimmer — Gallery acceptance
 | Section or state | Expected appearance |
 | --- | --- |
 | Default through Play once | The light image shows six frames. Replay sits below the label. |
-| Reusable style through Attachment | Use the source for these four sections. No image shows them. |
+| Reusable style through Attachment | Use the two local frames under Compare the last four examples. |
 
 ### Light · Default, Color, Duration, Spread, Direction, Play once
 
