@@ -48,3 +48,13 @@ The sample command test uses a simulated operator. It checks the build, run and 
 [Issue 1840](https://github.com/ewe-studios/ewe_platform/issues/1840) stays open.
 After publication, compare the public files with the candidate.
 Run the hosted Firecracker workflow and verify the guest response `Hello from the sandbox.`
+
+## Public site on 16 December 2026
+
+[Deployment 49701536924](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49701536924) publishes revision `a0a5ef036`.
+The site root and 17 public files match the merged source.
+The live check resolves 43 local links and anchors, 16 external destinations and five external headings.
+A clean Apple silicon installation verifies the operator signature, version, catalog and libkrun readiness.
+The [Linux check](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49702399560/job/153102675164) verifies the user installation and Docker reply.
+The privileged installer rejects the private home as a package directory.
+[Website change 2](https://github.com/ewe-studios/ewe-sandbox/pull/2) separates the package directories from that home.

@@ -3012,3 +3012,31 @@ The [operator guide](../../docs/sandbox.md) specifies the release tag and separa
 Both command names report `agent_sandbox 0.0.10` after a clean download on macOS with OpenSSL 3.5.9.
 All six replacement links resolve on the public site and the candidate. The four section targets exist.
 The [website candidate](features/17-release-and-pages/feature.md#version-0010-candidate-on-16-december-2026) still needs publication and a hosted guest check.
+
+## Registry package verification on 16 December 2026
+
+The workspace, linked operator and Worker release locks use Serde 1.0.230 on master, the release tag and `c0d9b7abc`.
+On macOS, Cargo 1.98.1 verifies the registry package without a withdrawn Serde warning.
+
+```sh
+cargo +stable publish --dry-run --locked -p foundation_deployment_aws
+```
+
+The dry run stops before upload. The published `foundation_db` 0.0.15 package contains `store_typed_if_absent`.
+All 12 key management tests pass, including reservation and rollback.
+Issues #2292 and #2293 close. [Issue 2581](https://github.com/ewe-studios/ewe_platform/issues/2581) tracks 28 separate nested lockfiles.
+
+## Public website on 16 December 2026
+
+The [published site](features/17-release-and-pages/feature.md#public-site-on-16-december-2026) passes the live installation on macOS.
+The first Linux check stops before Firecracker startup. The [second run](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862) checks the corrected paths for #2583.
+
+## Registry consumers on 16 December 2026
+
+The [package records](../../.workbenches/sandbox-agent-closure/workers/agent_specs/progress.md) and registry archive checks confirm the Context, Tasks and filesystem releases.
+Issues #2296, #2297 and #2299 close. The discovery check keeps both dependency roles.
+The generator and client use Prost 0.14. Issue #2300 closes.
+Stable Cargo verifies the authentication adapter 0.0.3 against registry dependencies on macOS.
+The build uses `foundation_connectrpc` 0.0.20, `foundation_http` 0.0.20, `foundation_auth` 0.0.20 and `foundation_db` 0.0.15.
+Issues #2302, #2303, #2306 and #2308 close.
+The earlier release test records cover readiness, authentication and storage. This check builds the archive without uploading it.

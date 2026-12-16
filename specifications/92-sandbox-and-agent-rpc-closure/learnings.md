@@ -2027,3 +2027,15 @@ The installer needs a file path, a trusted public key and an explicit tag.
 Sending its contents directly to Bash loses the path to the public key.
 The former site path returns status 404. The current site still serves an earlier installer.
 A successful installation from a release archive alone does not verify the website.
+
+## Registry package verification on 16 December 2026
+
+The package dry run builds the archive against registry dependencies. Workspace tests alone can use a local method before its release.
+The nested example and test locks do not select packages for the signed Sandbox release.
+
+## Public website on 16 December 2026
+
+The privileged installer checks each parent of its package directory. The runtime home uses mode 0700.
+Use separate package and binary directories under the root-owned prefix. Keep the runtime home and jail private.
+
+The registry build verifies the published dependency versions together. The earlier grouped test results do not provide a separate count for each adapter version.

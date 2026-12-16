@@ -211,7 +211,7 @@ The last list omits `imported-root`.
 
 Use the operator on the execution host. The host needs Docker Engine for the import
 and a configured guest driver for the run. Make sure the image tag names an image
-for the host architecture. Use a preview operator with support for stored image commands.
+for the host architecture. Version 0.0.10 supports stored image commands.
 In this example, the image includes `/bin/sh` and its stored command prints `ready`.
 
 ```sh
@@ -237,6 +237,8 @@ It uses a fake Docker Engine and a simulated guest.
 The test checks the selected disk, the explicit command, and its exit status.
 The stored command test checks the imported arguments and the guest exit status.
 The tar test checks local import without Docker and verifies cleanup after a missing command.
+Dark Tower Linux passes all three checks at `c0d9b7abc` with a simulated guest.
+The release tag and master contain the same test file.
 
 [Operator image flow test](../../tests/images/import/cli_flow.rs)
 

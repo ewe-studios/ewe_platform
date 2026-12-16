@@ -2832,3 +2832,21 @@ The [public installation check](../../backends/foundation_sandbox/docs/guides/ho
 The Firecracker retry exits successfully in six seconds. The full default installation completes in 434 seconds.
 Both commands print the final installation message once. The catalog, checksum, Firecracker kernel and agent disk match the verified inputs.
 The local guest needs the jail root. The [hosted guest](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) returns the expected model.
+
+## Master verification on 16 December 2026
+
+Master `8c1d9cbe6` includes the image fixes from [change 2268](https://github.com/ewe-studios/ewe_platform/pull/2268).
+Both focused checks pass on macOS. Issue #2168 closes for relative and absolute image contexts.
+Issue #2198 closes for the configured receipt limit and disk verification above that limit.
+[Local command routing](https://github.com/ewe-studios/ewe_platform/actions/runs/49656475150/job/152943134870) passes on master.
+The [release job](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) runs the guest without a remote address. Issue #1572 closes.
+
+The [image command checks](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#import-and-run-a-local-docker-image) pass three cases on Dark Tower Linux.
+The tests at `c0d9b7abc` use a simulated guest. Master and version 0.0.10 contain the same test file.
+The stored command runs when the caller omits the program. An explicit program takes priority.
+The missing command case verifies cleanup. Issue #2287 closes.
+
+## Explicit recovery socket on 16 December 2026
+
+The [linked Firecracker guide](../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md) selects the same socket for nine control calls in #2582.
+Dark Tower Linux verifies the address before and after listener restart. The private socket test starts no guest.

@@ -949,3 +949,14 @@ The [native process restart checks](../../specifications/100-sandbox-hosts-and-d
 [Website pull request 1](https://github.com/ewe-studios/ewe-sandbox/pull/1) updates the signed installer and sample for #1840.
 The [operator instructions](../../docs/sandbox.md) correct the release tag and guest name for #2580.
 The macOS installation and link checks pass. Publication and the hosted Linux guest check remain open.
+
+[Master verification](../../specifications/77-foundation-platform-sandbox/progress.md#master-verification-on-16-december-2026) closes #1572, #2168 and #2198. GitHub confirms 180 closed and 58 open entries.
+
+Issue #2287 closes after all three image command tests pass on Dark Tower.
+
+The [registry check](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#registry-package-verification-on-16-december-2026) closes #2292 and #2293. The register has 183 closed and 55 open entries.
+
+The [live website](https://ewe-studios.github.io/ewe-sandbox/) passes installation on macOS. The Linux check needs #2583.
+The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md) uses the verified private socket for #2582.
+
+The [registry consumer review](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#registry-consumers-on-16-december-2026) closes eight issues. GitHub confirms 191 closed and 47 open register entries.

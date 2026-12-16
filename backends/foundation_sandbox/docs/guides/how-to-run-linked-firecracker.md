@@ -102,21 +102,23 @@ The guest image must contain `/opt/firecracker-demo/server.py` and Python 3.
 Run the operator and all commands on the same Linux host.
 Reserve loopback ports 18081 and 18082 for this check.
 
-Set a private state directory and connect address in the Linux host terminal.
-The same state directory must remain available after the operator restarts.
+Set a private state directory and socket in the Linux host terminal.
+Use the same socket and state directory after the operator restarts.
+Pass the socket address with `--connect` on each control command.
 
 ```sh
 export EWE_SANDBOX_STATE_DIR="$PWD/recovery-state"
 export EWE_SANDBOX_CACHE_DIR="$PWD/recovery-cache"
 mkdir -p "$EWE_SANDBOX_STATE_DIR" "$EWE_SANDBOX_CACHE_DIR"
-export EWE_SANDBOX_CONNECT="unix:$EWE_SANDBOX_STATE_DIR/operator.sock"
+operator_socket="$EWE_SANDBOX_STATE_DIR/operator.sock"
+operator_endpoint="unix:$operator_socket"
 export EWE_SANDBOX_ALLOW_UNJAILED=1
 ewe_sandbox install --driver firecracker
-ewe_sandbox serve --socket "$EWE_SANDBOX_STATE_DIR/operator.sock" --driver firecracker > operator.log 2>&1 &
+ewe_sandbox serve --socket "$operator_socket" --driver firecracker > operator.log 2>&1 &
 operator_pid=$!
 ready=0
 for attempt in $(seq 1 30); do
-  if ewe_sandbox list >/dev/null 2>&1; then
+  if ewe_sandbox list --connect "$operator_endpoint" >/dev/null 2>&1; then
     ready=1
     break
   fi
@@ -129,13 +131,13 @@ Create two direct guests with separate host ports.
 Start the Python service inside each guest.
 
 ```sh
-first=$(ewe_sandbox create --driver firecracker --unjailed --image firecracker-python \
+first=$(ewe_sandbox create --connect "$operator_endpoint" --driver firecracker --unjailed --image firecracker-python \
   --kernel-name firecracker-kernel-x86_64 --network host --publish 127.0.0.1:18081:8080)
-second=$(ewe_sandbox create --driver firecracker --unjailed --image firecracker-python \
+second=$(ewe_sandbox create --connect "$operator_endpoint" --driver firecracker --unjailed --image firecracker-python \
   --kernel-name firecracker-kernel-x86_64 --network host --publish 127.0.0.1:18082:8080)
-ewe_sandbox exec "$first" -- /bin/sh -ec \
+ewe_sandbox exec --connect "$operator_endpoint" "$first" -- /bin/sh -ec \
   'nohup /usr/bin/python3 /opt/firecracker-demo/server.py first 8080 >/tmp/service.log 2>&1 </dev/null &'
-ewe_sandbox exec "$second" -- /bin/sh -ec \
+ewe_sandbox exec --connect "$operator_endpoint" "$second" -- /bin/sh -ec \
   'nohup /usr/bin/python3 /opt/firecracker-demo/server.py second 8080 >/tmp/service.log 2>&1 </dev/null &'
 ready=0
 for attempt in $(seq 1 30); do
@@ -160,18 +162,18 @@ Stop the operator with a hard kill, then start it again with the same address an
 ```sh
 kill -KILL "$operator_pid"
 wait "$operator_pid" || true
-ewe_sandbox serve --socket "$EWE_SANDBOX_STATE_DIR/operator.sock" --driver firecracker >> operator.log 2>&1 &
+ewe_sandbox serve --socket "$operator_socket" --driver firecracker >> operator.log 2>&1 &
 operator_pid=$!
 ready=0
 for attempt in $(seq 1 30); do
-  if ewe_sandbox list >/dev/null 2>&1; then
+  if ewe_sandbox list --connect "$operator_endpoint" >/dev/null 2>&1; then
     ready=1
     break
   fi
   sleep 1
 done
 test "$ready" -eq 1
-ewe_sandbox list
+ewe_sandbox list --connect "$operator_endpoint"
 recovered=0
 for attempt in $(seq 1 30); do
   first_reply=$(curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18081/identity 2>/dev/null || true)
@@ -191,7 +193,7 @@ The service replies must remain `first` and `second`.
 Stop the first guest and check that the second service still responds.
 
 ```sh
-ewe_sandbox stop "$first"
+ewe_sandbox stop --connect "$operator_endpoint" "$first"
 for attempt in $(seq 1 30); do
   if ! curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18081/identity; then
     break
@@ -201,7 +203,7 @@ done
 ! curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18081/identity
 curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:18082/identity
 python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 18081)); s.close()'
-ewe_sandbox stop "$second"
+ewe_sandbox stop --connect "$operator_endpoint" "$second"
 kill -TERM "$operator_pid"
 wait "$operator_pid" || true
 ```
@@ -217,7 +219,10 @@ The named recovery test passes in [run 49425286217](https://github.com/ewe-studi
 The log shows the operator exit, reattachment to both guest identifiers, and the first guest stop.
 The full sandbox test step reports 469 passed and 0 failed.
 This automated test passed on GitHub-hosted Linux AMD64 with required end-to-end tests enabled.
-The manual commands in this guide were not run as a separate manual check.
+On Dark Tower Linux AMD64, `list` reaches the same private socket before and after operator restart.
+The socket fixture checks `create` address selection and receives missing-sandbox replies for `exec` and `stop`.
+The fixture uses source revision `c0d9b7abc` and starts no guests.
+The full manual two-service sequence remains unverified.
 
 ## Verify the full linked package
 

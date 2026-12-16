@@ -3550,3 +3550,15 @@ The hosted runner can open the virtualization device after the image build. This
 
 The 150-second limit interrupts active disk preparation. The full run exits within two seconds of the final message.
 The next process can lock the existing guard file. This run does not exclude the intermittent shutdown problem in #2139.
+
+## Master verification on 16 December 2026
+
+The context export test checks both output files and excludes an extra directory at the provider root.
+The size test uses a valid receipt one byte above the configured limit.
+The store must read the disk again before it can replace that receipt.
+
+The hosted release command supplies an explicit program. The simulated guest tests also check command selection when the caller omits it.
+
+## Explicit recovery socket on 16 December 2026
+
+The named operator can ignore the legacy address variable. Use `--connect` to select a custom socket for each control call.
