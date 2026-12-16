@@ -135,6 +135,15 @@ Scenario: Leave before the initial delay
 ```
 
 Kit sources under `crates` — `base/src/tooltip.rs`, `component/src/tooltip.rs`.
+
+### Live Kit observation on Mac
+
+Search gives “This is a search Button.” Info gives “This is a tooltip with Action for display keybinding.”
+Hover me gives “This tooltip prefers the right side.”
+Immediate gives “Shows as soon as the pointer enters.” Default gives “Shows after the application default delay.”
+Slow gives “Shows after 1 second.” Remember me, Radio with tooltip and the switch start on.
+Bold and Toggle favorite start off. Copy gives “Copy to clipboard”.
+
 <!-- kit-reference-end -->
 
 ## Context

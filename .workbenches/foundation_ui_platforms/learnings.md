@@ -1,5 +1,11 @@
 # Findings
 
+## Gallery controls and drawn examples
+
+Radio exposes six controls. The earlier reading lost the controls after a secondary action.
+A click on Express delivery preserves Yearly. The keyboard labels have no separate actions.
+The calendar centers five-week months vertically beside a six-week month.
+
 ## Live gallery review
 
 The named Menu preview restores access to the gallery. A Menu search can select NativeMenu. Read the selected row before recording results.

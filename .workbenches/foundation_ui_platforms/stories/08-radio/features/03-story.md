@@ -94,9 +94,23 @@ Wrap at both ends. Skip Store pickup. From Express delivery, Down therefore retu
 The desktop sidebar places **Radio** at position 55, counting Introduction as the first page.
 Searching for `radio` leaves only **Radio**. Keep the heading and status name equal to the selected row.
 
-### Mac observation limits
 
-The gallery selects Radio. The Mac reports no separate controls in the example area. Use the image for the visible content.
+### Live Kit observation on Mac
+
+At Medium, each delivery circle measures 16 pixels. Centers sit at x=546 and y=265, 313 and 361.
+The labels and descriptions start at x=562. Each description sits 20 pixels below its label.
+Standard delivery shows a light check inside a dark circle. Express delivery shows an empty ring.
+Store pickup uses muted text and a faint ring. Its description reads “Unavailable for this order.”
+The billing circles align at y=518 with centers at x=546, 674 and 790.
+
+```gherkin
+Scenario: Change delivery without changing billing
+  Given Standard delivery and Yearly show checks
+  When I click the Express delivery label
+  Then Express delivery shows the only delivery check
+  And Store pickup remains disabled
+  And Yearly still shows the only billing check
+```
 
 <!-- kit-reference-end -->
 

@@ -93,6 +93,12 @@ Kit sources under `crates` — `component/src/speech/level.rs`, `component/src/s
 The idle microphone uses [Mic](../../../design/kit-icons/mic.svg). Capture offers a square stop mark [Square](../../../design/kit-icons/square.svg). The stopping state uses loading feedback.
 
 Kit source under `crates/component/src` — `speech/button.rs`, `speech/indicator.rs`.
+
+### Live Kit observation on Mac
+
+Both fields show “Type or dictate”. The first offers Dictate. The second shows a disabled “Dictation unavailable” action.
+This observation covers the idle state. It does not establish audio capture.
+
 <!-- kit-reference-end -->
 
 ## Context

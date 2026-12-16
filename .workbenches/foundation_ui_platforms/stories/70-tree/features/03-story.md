@@ -95,6 +95,13 @@ Scenario: Select an existing tree item
 
 The desktop sidebar places **Tree** at position 83, counting Introduction as the first page.
 Searching for `tree` leaves only **Tree**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Select Item precedes the file tree. The Mac shows folders from the launch directory.
+Kit sorts folders before files and labels within each group. It excludes ignored paths and the .git directory.
+Use the image as one directory example. Preserve the actual file names when the launch directory changes.
+
 <!-- kit-reference-end -->
 
 ## Context

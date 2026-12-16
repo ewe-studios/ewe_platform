@@ -106,6 +106,13 @@ Scenario: Choose Toolbar among matching titles
   And the sidebar search still contains "bar"
   And the body shows the Toolbar example
 ```
+
+### Live Kit observation on Mac
+
+At Medium, Document groups New and Save. History groups Undo and Redo.
+Formatting shows B on, I off and U off. Inter follows the three choices.
+The second toolbar starts with Search and All markets. An unnamed menu precedes Refresh and Configure columns.
+
 <!-- kit-reference-end -->
 
 ## Context

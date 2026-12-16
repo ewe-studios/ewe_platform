@@ -172,6 +172,13 @@ The indicator settles under the newly selected label. The enabled foreground col
 The default spring response is 280 milliseconds. The final fraction of the movement can continue past that time.
 
 Kit sources under `crates` — `component/src/tab/tab_bar.rs`, `component/src/tab/tab.rs`, `component/src/theme/motion.rs`, `base/src/motion.rs`.
+
+### Live Kit observation on Mac
+
+The controls read Size: Medium, Max width: Unlimited and Options.
+The first two strips show Account, Profile, Documents, Mail, Appearance, Settings, About and License.
+Account starts selected in both. Profile is disabled in the first strip and available in the second.
+
 <!-- kit-reference-end -->
 
 ## Context

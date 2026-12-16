@@ -119,6 +119,13 @@ Scenario: Choose Table among matching titles
   And the sidebar search still contains "table"
   And the body shows the Table example
 ```
+
+### Live Kit observation on Mac
+
+Searching Table first selects DataTable. Choose the second result, Table. Size: Medium precedes the tables.
+The first table exposes seven data rows with five cells each. A two-cell summary follows.
+The next table starts with four cells per data row. Keep the tables separate.
+
 <!-- kit-reference-end -->
 
 ## Context

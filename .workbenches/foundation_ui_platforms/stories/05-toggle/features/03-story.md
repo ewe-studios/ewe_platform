@@ -96,6 +96,13 @@ Scenario: Move the single period selection
 
 The desktop sidebar places **Toggle** at position 80, counting Introduction as the first page.
 Searching for `toggle` leaves only **Toggle**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+At Medium, Preview starts on. Its adjacent symbol and both three-symbol groups start off.
+Bold, Italic and Code start off. Week alone starts on between Day and Month.
+Compact, Comfortable and Spacious all start off.
+
 <!-- kit-reference-end -->
 
 ## Context

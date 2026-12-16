@@ -66,6 +66,11 @@ Scenario: Choose VirtualList among matching titles
   And the sidebar search still contains "list"
   And the body shows the VirtualList example
 ```
+
+### Live Kit observation on Mac
+
+The controls read Dataset: Standard and Axis: Both. The four actions read Top, Row 50, Center 25 and Bottom in order.
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -234,6 +234,13 @@ With the default blink setting, the focused insertion point is one pixel wide. I
 The default setting has no idle cutoff. With steady display, the focused insertion point stays visible.
 
 Kit sources under `crates` — `base/src/input/base/blink_cursor.rs`.
+
+### Live Kit observation on Mac
+
+The first field starts at Medium. Its empty hint reads “Enter text here...”.
+The initial value starts with “Hello 世界，this is GPUI component.” Keep the full-width comma and the blank line after this sentence.
+The field shows the original Markdown text, including the quote marker, two image addresses and the Demo heading.
+
 <!-- kit-reference-end -->
 
 ## Context

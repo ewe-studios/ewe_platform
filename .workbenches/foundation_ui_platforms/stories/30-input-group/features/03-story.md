@@ -113,6 +113,18 @@ Scenario: Choose Input Group among matching titles
   And the sidebar search still contains "input"
   And the body shows the Input Group example
 ```
+
+### Live Kit observation on Mac
+
+The first three hints read “Search components…”, “Search…” and “Enter password”. The third field conceals its contents.
+Full name, Amount with footer and Email with icon show “Enter your full name”, “0.00” and “Enter your email”.
+Verified username starts at “ada”. Both website examples show “gpui-kit.com”. Favorite website follows the second example.
+Amount, Domain and Work username show “0.00”, “example” and “Enter your username”.
+The documentation field reads `https://gpui-kit.com`. Copy URL and Select all follow it.
+The next password controls provide Toggle password visibility and Password help.
+Password help reads “Use at least 8 characters.” Email help reads “Used for notifications about this workspace.”
+File name starts at “notes.txt” with More. Scoped search shows “Enter search query” with Documentation.
+
 <!-- kit-reference-end -->
 
 ## Context

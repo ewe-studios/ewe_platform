@@ -111,6 +111,21 @@ The calendar uses [ChevronLeft](../../../design/kit-icons/chevron-left.svg) and 
 The date picker trigger uses [Calendar](../../../design/kit-icons/calendar.svg).
 
 Kit source under `crates/component/src` — `time/calendar.rs`, `time/date_picker.rs`.
+
+### Live Kit observation on Mac
+
+The Mac shows December 2026 on 16 December. The example uses the current date.
+The first frame spans x=574–821 and y=220–471. Arrows sit near x=603 and 793 at y=249.
+Sunday starts each week. Day centers start at (603,315). Both axes advance by 32 pixels.
+November 29 and 30 precede December 1. January 1 and 2 follow December 31. Adjacent months use muted text.
+December 16 has a pale square at (699,379).
+
+The wider frame spans x=326–1069 and y=593–890. December, January and February share one pair of arrows.
+Each month shows its year on the next line. The years read 2026, 2027 and 2027.
+January has six rows. Its first row sits at y=702. The two five-row neighbors start at y=718.
+Center the shorter months vertically. Keep the weekday columns 32 pixels apart.
+The disabled example dims Sunday, Wednesday and Saturday. The current Wednesday keeps its pale background.
+
 <!-- kit-reference-end -->
 
 ## Context

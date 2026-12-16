@@ -111,6 +111,11 @@ Scenario: Keep the order icons paired with their steps
 
 The desktop sidebar places **Stepper** at position 72, counting Introduction as the first page.
 Searching for `stepper` leaves only **Stepper**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Size: Medium and Options precede four separate lists. Their step counts are 3, 4, 4 and 3 in order.
+
 <!-- kit-reference-end -->
 
 ## Context
