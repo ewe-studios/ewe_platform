@@ -374,9 +374,20 @@ impl DockerApi for FakeDockerApi {
             }
             let id = {
                 let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+                let image = config.config.image.clone().unwrap_or_default();
+                if state.image_configs.get(&image).is_some_and(|source| {
+                    source.cmd.as_ref().is_none_or(Vec::is_empty)
+                        && source.entrypoint.as_ref().is_none_or(Vec::is_empty)
+                        && config.config.cmd.as_ref().is_none_or(Vec::is_empty)
+                        && config.config.entrypoint.as_ref().is_none_or(Vec::is_empty)
+                }) {
+                    return Err(DockerError::Api {
+                        status: 400,
+                        message: "no command specified".to_string(),
+                    });
+                }
                 state.next_id += 1;
                 let id = format!("{:064x}", state.next_id);
-                let image = config.config.image.clone().unwrap_or_default();
                 let labels = config
                     .config
                     .labels

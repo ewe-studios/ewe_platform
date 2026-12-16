@@ -230,6 +230,35 @@ If the image has no stored command, supply one after `--`.
 The operator reports usage status 64 and releases the sandbox if that command is missing.
 Runs through a control-plane endpoint also require an explicit command.
 
+## Import a Docker image without a default command
+
+On Linux, use a preview operator that includes [issue 2599](https://github.com/ewe-studios/ewe_platform/issues/2599).
+Version 0.0.10 lacks this fix.
+Use a local Docker image with no entry point and no command.
+Set `SOURCE` to its Docker name and tag. Choose an unused sandbox tag.
+Choose one of the following commands for a first import.
+
+To keep the image without a default command, run this command.
+
+```sh
+ewe_sandbox image import "docker:$SOURCE" --no-pull --tag without-command
+```
+
+To set a default command, use a program that exists in the image.
+
+```sh
+ewe_sandbox image import "docker:$SOURCE" --no-pull --tag with-override --cmd '["/usr/bin/service","--foreground"]'
+```
+
+The operator prints the selected tag. Docker exports the files from a stopped container.
+The operator removes that container and keeps the source image.
+Use `ewe_sandbox image list` to check the tag.
+Remove the imported tag with `ewe_sandbox image rm without-command` or `ewe_sandbox image rm with-override`.
+
+On 16 December 2026, Dark Tower Linux verifies both first imports with separate source tags and 64 MiB disks.
+The first manifest has no command. The second contains the exact command from the example.
+Neither import starts the temporary container.
+
 ## Run Python on Linux
 
 Use the signed 0.0.10 operator on a Linux host with Docker and the [linked Firecracker setup](how-to-run-linked-firecracker.md).

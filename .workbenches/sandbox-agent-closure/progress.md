@@ -1076,3 +1076,9 @@ The [dependency check](tasks/06-release-and-safety/dependency-audit.md#clean-ope
 
 The [required Linux operator check](../../specifications/77-foundation-platform-sandbox/progress.md#required-linux-operator-check-on-16-december-2026) passes for #2594.
 The test rejects missing prerequisites and verifies guest output byte for byte.
+
+## Docker import on 16 December 2026
+
+The [Linux and macOS checks](../../specifications/77-foundation-platform-sandbox/progress.md#docker-imports-without-a-default-command-on-16-december-2026) pass for #2599.
+The Linux size check rejects the oversized Docker image and leaves no temporary resources.
+Issue #2602 tracks the separate cache behavior.

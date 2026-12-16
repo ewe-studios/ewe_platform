@@ -464,6 +464,56 @@ fn import_sim_ok() {
     assert_eq!(harness.driver.launch_calls(), 0, "the host builds the disk");
 }
 
+/// See the [commandless Docker import guide](../../docs/guides/how-to-import-a-sandbox-image.md#import-a-docker-image-without-a-default-command).
+#[test]
+fn docker_export_of_an_image_without_a_command_preserves_the_manifest() {
+    let _serial = crate::control::support::serial();
+    let pairs = [
+        (ImageConfig::default(), None),
+        (
+            ImageConfig {
+                entrypoint: Some(Vec::new()),
+                cmd: Some(Vec::new()),
+                ..ImageConfig::default()
+            },
+            Some(vec![
+                "/usr/bin/service".to_string(),
+                "--foreground".to_string(),
+            ]),
+        ),
+    ];
+    for (offset, (config, command)) in pairs.into_iter().enumerate() {
+        let harness = Harness::new(343 + offset as u64);
+        harness.docker.add_image(IMAGE);
+        harness.docker.set_image_config(IMAGE, config);
+        harness
+            .docker
+            .set_export(ExportBody::Bytes(archive_bytes()));
+        let report = crate::pool::block_on(harness.importer.import(
+            ImageSource::Docker(IMAGE.to_string()),
+            ImportOptions {
+                cmd: command.clone(),
+                ..Harness::options()
+            },
+        ))
+        .expect("a stopped export container can be made without an image command");
+        assert_eq!(report.manifest.cmd, command);
+        let calls = harness.docker.calls();
+        let [
+            Call::ImageInspect(_),
+            Call::Create { body, .. },
+            Call::Export(exported),
+            Call::Remove(removed, true),
+        ] = calls.as_slice()
+        else {
+            panic!("expected inspect, create, export and removal without starting: {calls:?}");
+        };
+        assert_eq!(body["Cmd"], json!(["/bin/false"]));
+        assert_eq!(exported, removed);
+        assert_eq!(harness.driver.launch_calls(), 0);
+    }
+}
+
 #[test]
 fn cancelled_import_never_publishes_the_work_image() {
     let _serial = crate::control::support::serial();
