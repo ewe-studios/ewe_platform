@@ -50,6 +50,14 @@ Scenario: Choose Scrollbar among matching titles
   And the sidebar search still contains "bar"
   And the body shows the Scrollbar example
 ```
+
+### Track the scrollbar after release
+
+For a scrollbar that hides when idle, allow 300 milliseconds for appearance. Hover changes the thumb width over 300 milliseconds.
+After the last scroll, drag or hover, the thumb stays visible for two seconds. It then fades for 500 milliseconds.
+Returning the pointer during the idle period keeps the thumb visible.
+
+Kit sources under `crates` — `component/src/theme/mod.rs`, `base/src/scrollbar.rs`.
 <!-- kit-reference-end -->
 
 ## Context

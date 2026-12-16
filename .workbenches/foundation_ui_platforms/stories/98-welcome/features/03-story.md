@@ -136,6 +136,10 @@ The restored frame shows the expected appearance after returning to Default Ligh
 All three images come from the original Mac Kit review on 15 December 2026.
 The confirmation and cancellation rules come from `crates/story/src/lib.rs` lines 998–1119.
 The grouping and check marks come from `crates/story/src/themes.rs` lines 184–227.
+
+### Live Kit observation on Mac
+
+The selectable article starts with GPUI Kit. English and 简体中文 precede the first sentence about desktop applications.
 <!-- kit-reference-end -->
 
 ## Context

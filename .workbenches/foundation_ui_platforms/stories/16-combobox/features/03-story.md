@@ -80,6 +80,18 @@ Scenario: Choose from grouped food results
 
 The desktop sidebar places **Combobox** at position 18, counting Introduction as the first page.
 Searching for `combobox` leaves only **Combobox**. Keep the heading and status name equal to the selected row.
+
+### Position the open dropdown
+
+The default popup leaves six pixels between the trigger and the surface. It starts eight pixels above its final position.
+It moves down and fades in over 150 milliseconds. Motion slows near the end. The shadow becomes visible after the surface starts to appear.
+Closing removes the surface immediately. Reduced motion shows the final position on the first frame.
+
+Kit sources under `crates` — `component/src/searchable_list/state.rs`, `component/src/popover.rs`.
+
+### Live Kit observation on Mac
+
+The closed page exposes fourteen popup controls and one additional button. Use their section labels to distinguish the controls.
 <!-- kit-reference-end -->
 
 ## Context

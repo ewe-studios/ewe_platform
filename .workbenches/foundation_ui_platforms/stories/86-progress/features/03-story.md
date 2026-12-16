@@ -55,6 +55,14 @@ Scenario: Replay a determinate upload
 
 The desktop sidebar places **Progress** at position 53, counting Introduction as the first page.
 Searching for `progress` leaves only **Progress**. Keep the heading and status name equal to the selected row.
+
+### Follow the loading sweep
+
+Loading repeats a one-second sweep. The leading edge advances first. The trailing edge starts to catch up halfway through the cycle.
+The linear sweep follows the reading direction. The circular sweep grows and then contracts around the same center.
+Keep the loading sweep distinct from Play, which changes the actual percentage.
+
+Kit sources under `crates` — `component/src/progress/progress.rs`, `component/src/progress/progress_circle.rs`.
 <!-- kit-reference-end -->
 
 ## Context

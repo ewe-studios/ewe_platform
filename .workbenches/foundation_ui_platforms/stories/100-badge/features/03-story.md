@@ -57,6 +57,10 @@ Scenario: Cap counts without changing dot markers
 
 The desktop sidebar places **Badge** at position 7, counting Introduction as the first page.
 Searching for `badge` leaves only **Badge**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The size control starts at Medium. The displayed counts and dots expose no separate actions.
 <!-- kit-reference-end -->
 
 ## Context

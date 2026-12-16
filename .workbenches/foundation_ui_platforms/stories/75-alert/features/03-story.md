@@ -67,6 +67,10 @@ Scenario: Choose Alert among matching titles
   And the sidebar search still contains "alert"
   And the body shows the Alert example
 ```
+
+### Live Kit observation on Mac
+
+The first title reads “Workspace settings saved”. The next alert reports “Maintenance starts Friday at 22:00 UTC.” and exposes Close.
 <!-- kit-reference-end -->
 
 ## Context

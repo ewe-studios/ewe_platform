@@ -119,6 +119,11 @@ Scenario: Choose Button among matching titles
   And the sidebar search still contains "button"
   And the body shows the Button example
 ```
+
+### Live Kit observation on Mac
+
+At Medium, Disabled, Loading, Selected and Compact all report off. Six unnamed buttons follow this group. A seventh belongs to Custom size.
+The next three buttons read Custom Button, Outline Button and Icon Button. Use the image to identify the unnamed symbols.
 <!-- kit-reference-end -->
 
 ## Context

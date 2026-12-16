@@ -82,6 +82,11 @@ Row 226 is partly visible below the headers. The first complete row is 227. Row 
 In this capture, row 230 shows US, NetEase Inc. ADR, NTES.US, +9.17, +0.02%, 3.40M and 401.10.
 Use the values present before preview in a new session. The generated companies and prices can differ.
 The price column stays at the right edge. Keep positive changes green and negative changes red in both themes.
+
+### Live Kit observation on Mac
+
+The toolbar starts at Medium, Default header height, 5000 rows and zero extra columns. Options, Go To and Export CSV follow.
+The table exposes sort actions for Symbol, Chg and Chg%.
 <!-- kit-reference-end -->
 
 ## Context

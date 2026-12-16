@@ -1,5 +1,12 @@
 # Progress
 
+## Direct observations and timing
+
+The Mac gallery supplies live observations for 34 pages. Each record identifies the controls or values that the window exposes.
+The motion review adds timing or interaction rules to 31 features. The rules come from Kit source.
+The running gallery stops during keyboard input. Its replacement does not return a usable window.
+The live review remains incomplete. The existing image set remains available.
+
 ## Gallery routes and theme preview
 
 Each desktop gallery page now identifies its position and search results.

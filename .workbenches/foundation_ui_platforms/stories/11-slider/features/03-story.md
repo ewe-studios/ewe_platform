@@ -59,6 +59,14 @@ Page Up and Page Down move ten steps. Home and End reach the limits. Drag with t
 
 The desktop sidebar places **Slider** at position 68, counting Introduction as the first page.
 Searching for `slider` leaves only **Slider**. Keep the heading and status name equal to the selected row.
+
+### Follow the active thumb
+
+Press the thumb or focus it with the keyboard. Its ring grows to three pixels and reaches half opacity.
+The ring contracts when the thumb loses focus and the press ends. Its growth leaves the track and value labels in place.
+The default spring response is 180 milliseconds. The final fraction of the movement can continue past that time.
+
+Kit sources under `crates` — `component/src/slider.rs`, `component/src/theme/motion.rs`, `base/src/motion.rs`.
 <!-- kit-reference-end -->
 
 ## Units

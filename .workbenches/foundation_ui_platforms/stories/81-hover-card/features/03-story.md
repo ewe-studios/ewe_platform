@@ -50,6 +50,10 @@ Scenario: Cancel an early pointer visit
 
 The desktop sidebar places **HoverCard** at position 33, counting Introduction as the first page.
 Searching for `hovercard` leaves only **HoverCard**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The first timed buttons say Fast Open (200ms) and Slow Open (1000ms). The placement buttons use Top then Bottom, each with Left, Center and Right.
 <!-- kit-reference-end -->
 
 ## Context

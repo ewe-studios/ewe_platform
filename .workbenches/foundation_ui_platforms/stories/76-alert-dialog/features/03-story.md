@@ -82,6 +82,30 @@ Scenario: Choose AlertDialog among matching titles
   And the sidebar search still contains "dialog"
   And the body shows the AlertDialog example
 ```
+
+### Open and dismiss the dialog
+
+The default dialog slides down as the surface becomes opaque. Allow 250 milliseconds in either direction.
+The default top offset is one tenth of the viewport height unless the example supplies another position.
+Reversing the transition keeps the same movement curve. Reduced motion removes the transition.
+An explicit entrance of None has no movement. Other animated entrances use the normal 180-millisecond theme duration.
+
+Kit sources under `crates` — `component/src/dialog/dialog.rs`, `component/src/root.rs`.
+
+### Live Kit observation on Mac
+
+Ten launch actions appear in this order.
+
+1. Discard Draft
+2. Delete File
+3. Request Permission
+4. Delete Account
+5. Continue without Title
+6. Show Session Expiry
+7. Install Update
+8. Review Notice
+9. Open Confirmation
+10. Close During Sync
 <!-- kit-reference-end -->
 
 ## Context

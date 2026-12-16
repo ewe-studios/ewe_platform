@@ -57,6 +57,11 @@ Scenario: Choose Diff among matching titles
   And the sidebar search still contains "diff"
   And the body shows the Diff example
 ```
+
+### Live Kit observation on Mac
+
+The toolbar order is Unified, Split, Previous change, Next change, Find in the diff and Options.
+The default view identifies four files. The first file exposes Collapse src/retry.rs and separate line selection controls for each side.
 <!-- kit-reference-end -->
 
 ## Context

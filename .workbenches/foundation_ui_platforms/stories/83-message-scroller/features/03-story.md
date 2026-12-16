@@ -69,6 +69,13 @@ Scenario: Choose MessageScroller among matching titles
   And the sidebar search still contains "message"
   And the body shows the MessageScroller example
 ```
+
+### Time the jump control and edge fade
+
+The standard jump button and bottom fade each use 200 milliseconds. The custom jump button uses 350 milliseconds.
+Keep the timing of the button independent from the 110-millisecond word interval in the streaming example.
+
+Kit sources under `crates` — `component/src/message_scroller.rs`, `story/src/stories/message_scroller_story.rs`.
 <!-- kit-reference-end -->
 
 ## Context

@@ -59,6 +59,17 @@ Scenario: Retry only the failed composer image
 
 The desktop sidebar places **Attachment** at position 5, counting Introduction as the first page.
 Searching for `attachment` leaves only **Attachment**. Keep the heading and status name equal to the selected row.
+
+### Reveal hidden attachments at either edge
+
+The composer fades an edge only when that side hides more attachments. Each fade takes 200 milliseconds to appear or disappear.
+At the start of an overflowing row, only the far edge fades. When all attachments fit, neither edge fades.
+
+Kit sources under `crates` — `story/src/stories/attachment_story.rs`, `component/src/attachment.rs`.
+
+### Live Kit observation on Mac
+
+The two transferring examples each report 62 percent. The failed document exposes a Retry link as well as a Retry button.
 <!-- kit-reference-end -->
 
 ## Context

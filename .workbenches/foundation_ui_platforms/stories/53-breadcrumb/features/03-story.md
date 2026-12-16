@@ -66,6 +66,10 @@ Use the right chevron between items in a left-to-right window. Use the left chev
 
 The desktop sidebar places **Breadcrumb** at position 8, counting Introduction as the first page.
 Searching for `breadcrumb` leaves only **Breadcrumb**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The upper trail exposes three text containers. The lower Home is also text. Only Documents, Projects and Current in the lower trail expose links.
 <!-- kit-reference-end -->
 
 ## Context

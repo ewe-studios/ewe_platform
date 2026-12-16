@@ -75,6 +75,10 @@ Scenario: Clear a pending stock lookup
 
 The desktop sidebar places **Command** at position 19, counting Introduction as the first page.
 Searching for `command` leaves only **Command**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The first field says “Type a command or search...”. Calendar starts selected. Search Emoji follows it. Calculator has no selection action. Profile and Billing follow.
 <!-- kit-reference-end -->
 
 ## Context

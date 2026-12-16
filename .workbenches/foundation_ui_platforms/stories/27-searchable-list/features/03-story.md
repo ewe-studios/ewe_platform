@@ -10,6 +10,14 @@ Use the search field inside the open Combobox. The gallery sidebar filters pages
 [Kit source and scope](../research/01-source.md)
 
 ![searchable list in the Kit gallery, 18-combobox with light theme](../../../design/explorer-review/reference/light/18-combobox.jpg)
+
+### Position the open dropdown
+
+The default popup leaves six pixels between the trigger and the surface. It starts eight pixels above its final position.
+It moves down and fades in over 150 milliseconds. Motion slows near the end. The shadow becomes visible after the surface starts to appear.
+Closing removes the surface immediately. Reduced motion shows the final position on the first frame.
+
+Kit sources under `crates` — `component/src/searchable_list/state.rs`, `component/src/popover.rs`.
 <!-- shared-kit-end -->
 
 ## Context

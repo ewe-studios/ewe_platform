@@ -60,6 +60,10 @@ Scenario: Create a project from the empty state
 
 The desktop sidebar places **Empty** at position 29, counting Introduction as the first page.
 Searching for `empty` leaves only **Empty**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The search field for projects initially contains Archive. It exposes Clear and Clear search. The separate page search starts empty. The last button reads 添加文件….
 <!-- kit-reference-end -->
 
 ## Context

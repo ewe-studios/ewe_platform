@@ -80,6 +80,18 @@ Scenario: Choose DatePicker among matching titles
   And the sidebar search still contains "picker"
   And the body shows the DatePicker example
 ```
+
+### Position the open dropdown
+
+The default popup leaves six pixels between the trigger and the surface. It starts eight pixels above its final position.
+It moves down and fades in over 150 milliseconds. Motion slows near the end. The shadow becomes visible after the surface starts to appear.
+Closing removes the surface immediately. Reduced motion shows the final position on the first frame.
+
+Kit sources under `crates` — `component/src/time/date_picker.rs`, `component/src/popover.rs`.
+
+### Live Kit observation on Mac
+
+The single date has a Clear action. The range ends four days after its start in this capture. Use the session date for relative examples.
 <!-- kit-reference-end -->
 
 ## Context

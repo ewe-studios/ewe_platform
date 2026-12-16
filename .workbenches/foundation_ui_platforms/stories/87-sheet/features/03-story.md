@@ -64,6 +64,13 @@ Scenario: Search inside the open sheet
 
 The desktop sidebar places **Sheet** at position 64, counting Introduction as the first page.
 Searching for `sheet` leaves only **Sheet**. Keep the heading and status name equal to the selected row.
+
+### Enter from the selected edge
+
+The opening surface starts 100 pixels beyond its final position on the chosen edge. It moves inward over 150 milliseconds.
+Top travels down, Bottom travels up, Left travels right and Right travels left. Keep the opposite side of the window visible for partial sheets.
+
+Kit sources under `crates` — `component/src/sheet.rs`.
 <!-- kit-reference-end -->
 
 ## Context

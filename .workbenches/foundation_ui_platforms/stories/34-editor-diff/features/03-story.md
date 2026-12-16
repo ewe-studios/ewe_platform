@@ -162,6 +162,18 @@ Scenario: Choose Editor Diff among matching titles
   And the sidebar search still contains "editor"
   And the body shows the Editor Diff example
 ```
+
+### Follow the insertion point
+
+With the default blink setting, the focused insertion point is one pixel wide. It alternates visible and hidden phases every 500 milliseconds.
+The default setting has no idle cutoff. With steady display, the focused insertion point stays visible.
+
+Kit sources under `crates` — `base/src/input/base/blink_cursor.rs`.
+
+### Live Kit observation on Mac
+
+The Mac exposes two editable text areas. The original has 72, the schedule sentence and two gap_3 calls.
+The modified text has 84, the milestone sentence and two gap_4 calls. Each pane contains the complete document.
 <!-- kit-reference-end -->
 
 ## Context

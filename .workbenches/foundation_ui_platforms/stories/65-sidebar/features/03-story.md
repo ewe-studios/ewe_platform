@@ -59,6 +59,14 @@ Scenario: Choose Sidebar among matching titles
   And the sidebar search still contains "bar"
   And the body shows the Sidebar example
 ```
+
+### Follow the sidebar edge
+
+The default transition takes 200 milliseconds. It starts and ends slowly.
+In Icon mode the compact rail remains visible. In Offcanvas mode the whole sidebar leaves the content area.
+Right Side moves the transition to the opposite edge. Fixed mode retains the full sidebar.
+
+Kit sources under `crates` — `component/src/sidebar/mod.rs`.
 <!-- kit-reference-end -->
 
 ## Context

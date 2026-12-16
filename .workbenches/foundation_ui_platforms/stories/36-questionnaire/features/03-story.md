@@ -58,6 +58,14 @@ Left and Right change a focused radio choice. Outside that group, Left goes back
 
 The desktop sidebar places **Questionnaire** at position 54, counting Introduction as the first page.
 Searching for `questionnaire` leaves only **Questionnaire**. Keep the heading and status name equal to the selected row.
+
+### Show the choice before advancing
+
+A changed single choice remains visible for 150 milliseconds before confirmation. Choosing the same answer again confirms it immediately.
+Multiple choice stays on the current question. Reduced motion removes the timed hold.
+If the user changes questions during the hold, the earlier choice cannot advance the new question.
+
+Kit sources under `crates` — `base/src/questionnaire/state.rs`.
 <!-- kit-reference-end -->
 
 ## Context

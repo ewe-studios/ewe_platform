@@ -72,6 +72,10 @@ Scenario: Preserve both portrait groups at every size
 
 The desktop sidebar places **Avatar** at position 6, counting Introduction as the first page.
 Searching for `avatar` leaves only **Avatar**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Size: Medium is the only button inside the page. Portraits and the overflow circle do not add extra buttons.
 <!-- kit-reference-end -->
 
 ## Context

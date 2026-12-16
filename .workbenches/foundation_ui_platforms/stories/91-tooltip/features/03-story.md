@@ -71,6 +71,21 @@ Scenario: Move between active hints
 
 The desktop sidebar places **Tooltip** at position 82, counting Introduction as the first page.
 Searching for `tooltip` leaves only **Tooltip**. Keep the heading and status name equal to the selected row.
+
+### Time the first and subsequent hints
+
+Default waits 500 milliseconds. The application allows a 300-millisecond interval for switching to another trigger without a fresh wait.
+A fresh hint starts four pixels low. It moves up and fades in over 150 milliseconds.
+A direct switch slides horizontally over 200 milliseconds. The box adjusts its width and height to the new message when necessary.
+
+```gherkin
+Scenario: Leave before the initial delay
+  Given no hint is open and the switching interval has ended
+  When I pass over Default for 200 milliseconds and leave
+  Then the hint stays hidden after the original half-second delay
+```
+
+Kit sources under `crates` — `base/src/tooltip.rs`, `component/src/tooltip.rs`.
 <!-- kit-reference-end -->
 
 ## Context

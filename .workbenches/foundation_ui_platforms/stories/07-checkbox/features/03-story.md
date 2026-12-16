@@ -58,6 +58,19 @@ Scenario: Show a partial file selection
 
 The desktop sidebar places **Checkbox** at position 14, counting Introduction as the first page.
 Searching for `checkbox` leaves only **Checkbox**. Keep the heading and status name equal to the selected row.
+
+### Follow the mark during selection
+
+The check and the partial selection dash change opacity inside the fixed box. Keep the label still as the mark fades.
+Clearing the last selected file removes the dash. Selecting every file replaces the partial mark with a check.
+The default spring response is 180 milliseconds. The final fraction of the movement can continue past that time.
+
+Kit sources under `crates` — `component/src/checkbox.rs`, `component/src/theme/motion.rs`, `base/src/motion.rs`.
+
+### Live Kit observation on Mac
+
+Product updates starts off. Remember this device and README.md start on. The Mac reports a boolean value for All files.
+Use the visible dash to distinguish a partial selection from a complete selection.
 <!-- kit-reference-end -->
 
 ## Context

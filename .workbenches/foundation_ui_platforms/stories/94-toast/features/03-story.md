@@ -12,6 +12,22 @@ The Notification images show the triggers. Read their labels separately from the
 ![toast in the Kit gallery, 48-notification with light theme](../../../design/explorer-review/reference/light/48-notification.jpg)
 
 ![toast in the Kit gallery, 48-notification-page2 with light theme](../../../design/explorer-review/reference/light/48-notification-page2.jpg)
+
+### Pause automatic dismissal
+
+Use 400 milliseconds for entry and 200 milliseconds for exit. An automatic notice has five seconds of visible time.
+Hover or focus expands the stack and pauses the countdown. Resume the remaining time after both leave.
+Manual notices remain until dismissal.
+
+```gherkin
+Scenario: Keep an automatic notice while reading it
+  Given the automatic notice has entered and remains visible
+  When I hover over its stack for six seconds
+  Then the notice stays visible throughout the hover
+  And the stack stays expanded
+```
+
+Kit sources under `crates` — `component/src/notification.rs`, `base/src/toast.rs`.
 <!-- shared-kit-end -->
 
 ## Context

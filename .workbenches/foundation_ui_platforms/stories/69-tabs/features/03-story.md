@@ -74,6 +74,14 @@ Scenario: Choose Tabs among matching titles
   And the sidebar search still contains "tab"
   And the body shows the Tabs example
 ```
+
+### Track the selected tab
+
+For an animated indicator, follow both its leading edge and width when selecting a wider label.
+The indicator settles under the newly selected label. The enabled foreground color transition takes 200 milliseconds and eases at both ends.
+The default spring response is 280 milliseconds. The final fraction of the movement can continue past that time.
+
+Kit sources under `crates` — `component/src/tab/tab_bar.rs`, `component/src/tab/tab.rs`, `component/src/theme/motion.rs`, `base/src/motion.rs`.
 <!-- kit-reference-end -->
 
 ## Context

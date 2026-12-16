@@ -47,6 +47,10 @@ Scenario: Center the remote artwork
 
 The desktop sidebar places **Image** at position 35, counting Introduction as the first page.
 Searching for `image` leaves only **Image**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The sidebar filter Image selects this page alone. The image has no separate activation control.
 <!-- kit-reference-end -->
 
 ## Context

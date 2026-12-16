@@ -51,6 +51,10 @@ Scenario: Choose DescriptionList among matching titles
   And the sidebar search still contains "list"
   And the body shows the DescriptionList example
 ```
+
+### Live Kit observation on Mac
+
+The first controls read Size: Medium and Options. The summary starts with GPUI Component and a multiline description.
 <!-- kit-reference-end -->
 
 ## Context
