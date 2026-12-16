@@ -35,6 +35,26 @@ Each preview uses 24 pixels. Use the section measurements for the final size and
 
 </details>
 
+
+### Four bars inside the button
+
+The Kit source defines these dimensions. The gallery uses a 20-pixel square.
+The centered group spans 11.3 pixels. Each capsule measures 1.7 pixels across. Each gap measures 1.5 pixels.
+Each bar grows equally above and below the middle. Its height ranges from 1.7 to 9.2 pixels.
+Before the first sound arrives, four dots appear. The foreground color follows the button.
+
+| Bar from left | Share of voice level | Delay behind the current level | Height with reduced motion |
+| --- | ---: | ---: | ---: |
+| First | 65% | 80 milliseconds | 4.7 pixels |
+| Second | 100% | None | 6.95 pixels |
+| Third | 85% | 40 milliseconds | 5.825 pixels |
+| Fourth | 55% | 120 milliseconds | 4.325 pixels |
+
+Between readings, each bar moves smoothly. Quiet audio adds a small staggered pulse.
+The pulse fades to zero at one quarter of the maximum input level.
+Reduced motion fixes the four heights. Pointer hover replaces all bars with a centered stop square.
+Keyboard focus also reveals the stop square. Neither action changes the transcript.
+
 <!-- shared-kit-end -->
 
 ## Context

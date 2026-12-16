@@ -16,11 +16,11 @@ Page description — “Composable file and media attachments with lifecycle sta
 
 | Heading | Description |
 | --- | --- |
-| Composer | Image tiles and file chips in a scrolling row, with the built-in remove,                          retry, progress and tooltip controls. Hover a card for its remove control. |
-| Lifecycle | The states the composer row does not show: pending, an upload without a                          known percentage, processing with a custom shimmer, and a completed file. |
-| Preview card | A vertical card puts the preview above the metadata; actions sit over its                          upper trailing corner and stay clickable above the whole-card click. |
+| Composer | Image tiles and file chips in a scrolling row, with the built-in remove, retry, progress and tooltip controls. Hover a card for its remove control. |
+| Lifecycle | The states the composer row does not show: pending, an upload without a known percentage, processing with a custom shimmer, and a completed file. |
+| Preview card | A vertical card puts the preview above the metadata; actions sit over its upper trailing corner and stay clickable above the whole-card click. |
 | Sizes | One geometry scale per named size: card, media box and type move together. |
-| Custom style | Every public part takes style refinements, and an overlay is painted above                          the preview and any status scrim. |
+| Custom style | Every public part takes style refinements, and an overlay is painted above the preview and any status scrim. |
 
 ### Local Kit artwork
 

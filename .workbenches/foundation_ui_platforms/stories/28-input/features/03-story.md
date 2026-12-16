@@ -32,7 +32,7 @@ Page description — “Capture and validate short-form text, credentials, ident
 | Context menu | Add actions to the editing menu. |
 | Text color | Apply a semantic text color. |
 | Atomic inline tokens | References keep their identity through selection, deletion and undo. Copy returns the underlying text. |
-| List | A list under the field helps type a value without limiting it: any                          text is accepted. The list searches as you type, here with a simulated                          remote search. Down and Up highlight a row, Enter accepts it, and                          Enter with none highlighted submits the text. |
+| List | A list under the field helps type a value without limiting it: any text is accepted. The list searches as you type, here with a simulated remote search. Down and Up highlight a row, Enter accepts it, and Enter with none highlighted submits the text. |
 | Completion | The application owns the candidates, the menu and the keys it captures; type $ to complete a variable. |
 
 ### Local Kit artwork

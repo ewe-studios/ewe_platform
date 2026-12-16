@@ -21,7 +21,7 @@ Page description — “A searchable list of commands and quick actions.”
 | Quick actions | A no-search palette focused on arrow-key navigation. |
 | Scrollable | More commands than fit, capped at 220px. |
 | Variable-height rows | Each custom row keeps its own intrinsic height while the list remains virtualized. |
-| Search panel | A palette used as a search panel whose custom filter checks symbols                          before company names — try \ |
+| Search panel | A palette used as a search panel whose custom filter checks symbols before company names — try "a", "hk" or "tesla". |
 | Last confirmed | The value reported by the last on_confirm callback. |
 
 ### Local Kit artwork
@@ -210,6 +210,41 @@ Kit source under `crates/component/src` — `command/state.rs`.
 
 The taller custom row adds “Its extra detail gives this row a different height.” below its heading.
 Use smaller muted text for that line. The short row has no second line.
+
+
+### Search panel examples in the Mac gallery
+
+In the 953 × 1038 window the dialog spans approximately x 253–700 and y 105–425.
+The gallery dims behind it. The search row has a magnifying glass and no close button.
+The dialog keeps its 320-pixel height while results change.
+The following queries use the stock field inside Search Stocks. They do not change the sidebar.
+
+| Query | Results in order |
+| --- | --- |
+| Empty | Popular contains AAPL.US, NVDA.US, TSLA.US, MSFT.US and AMZN.US. |
+| a | AAPL.US, NVDA.US, TSLA.US, MSFT.US, AMZN.US, 9988.HK, 3690.HK, 600519.SH and 000858.SZ |
+| hk | 700.HK, 9988.HK and 3690.HK |
+| tesla | TSLA.US |
+
+For “a”, scroll down to see Kweichow Moutai and Wuliangye Yibin.
+The result order follows the original list even when a company name supplies the match.
+For “tesla”, the selected row spans x 258–695 and y 142–197.
+The symbol and price occupy the first line. The muted company name and green change occupy the second.
+The rest of the panel stays empty.
+
+```gherkin
+Scenario: Find a stock by company name
+  Given I open Search Stocks with the Popular group
+  When I enter "tesla"
+  Then one selected row shows TSLA.US on the left and 251.44 on the right
+  And the second line shows Tesla, Inc. on the left and +3.18% on the right
+
+Scenario: Confirm the sole result
+  Given the selected result is Tesla, Inc.
+  When I press Enter
+  Then the panel closes
+  And the last command identifies TSLA.US
+```
 
 <!-- kit-reference-end -->
 

@@ -16,8 +16,8 @@ Page description — “A grid whose items can be dragged and resized into place
 
 | Heading | Description |
 | --- | --- |
-| Dashboard | Drag a tile to move it and drag its corner to resize it. Click a tile,                          then use the arrow keys to move it and Shift with the arrow keys to                          resize it. |
-| Drag Handle | Tiles move only by their header, leaving the body free for its own                          pointer interaction. |
+| Dashboard | Drag a tile to move it and drag its corner to resize it. Click a tile, then use the arrow keys to move it and Shift with the arrow keys to resize it. |
+| Drag Handle | Tiles move only by their header, leaving the body free for its own pointer interaction. |
 
 ### Original Kit image measurements
 

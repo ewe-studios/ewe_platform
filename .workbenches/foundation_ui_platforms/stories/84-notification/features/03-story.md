@@ -24,7 +24,7 @@ Page description — “Show transient feedback without interrupting the current
 | Action | Add an inline action to the notification. |
 | Lifecycle | Handle body clicks and close events independently. |
 | Placement per notification | Override the global placement for a single notification. |
-| System notification | Deliver to the OS notification center; click the system                         notification to refocus the app. macOS shows them only when                         running from a bundled .app; Windows requires                         cx.set_app_identity(). |
+| System notification | Deliver to the OS notification center; click the system notification to refocus the app. macOS shows them only when running from a bundled .app; Windows requires cx.set_app_identity(). |
 | Custom content | Render application-owned notification content. |
 | Manual close | Keep a notification visible until it is dismissed. |
 

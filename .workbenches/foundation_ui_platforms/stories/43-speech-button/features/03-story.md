@@ -29,6 +29,24 @@ Each preview uses 24 pixels. Use the section measurements for the final size and
 
 </details>
 
+
+### Button during a dictation session
+
+The Kit source supplies the following states. Each hint also names the action for assistive tools.
+
+| State | Appearance and action |
+| --- | --- |
+| Available and idle | The microphone offers Dictate. |
+| Unavailable system recognizer | The disabled microphone shows Dictation unavailable. |
+| Connecting or recording | The selected 20-pixel square shows four bars. Its hint reads Stop dictation. |
+| Pointer over the capturing button | A centered stop square replaces the bars. |
+| Keyboard focus during capture | The same square stays visible without a pointer over the button. |
+| Waiting for final text | Loading feedback prevents another activation. Both waveform displays disappear. |
+| Complete | The microphone returns. The transcript preview disappears. |
+
+If the recognizer becomes unavailable during capture, the current session still permits Stop.
+Use the [four-bar geometry](../../44-speech-indicator/features/03-story.md#four-bars-inside-the-button) for the active button.
+
 <!-- shared-kit-end -->
 
 ## Context
