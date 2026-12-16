@@ -44,6 +44,89 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/45-message-page2.jpg](../../../design/explorer-review/reference/light/45-message-page2.jpg) | 1141 × 1399 | 368, 460, 664, 756, 904, 996, 1129, 1221, 1329 |
 | [dark/45-message.jpg](../../../design/explorer-review/reference/dark/45-message.jpg) | 1141 × 1399 | 203, 438, 530, 776, 868, 1103, 1195 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 45-message](../../../design/explorer-review/reference/light/45-message.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Message | 272 | 62 | 97 | 21 |
+| Compose sender identity, metadata, rich content, and message actions. | 272 | 100 | 518 | 15 |
+| Alignment | 272 | 156 | 72 | 15 |
+| Can you review this? | 412 | 260 | 131 | 14 |
+| Read | 411 | 299 | 27 | 9 |
+| Delivered | 933 | 410 | 51 | 9 |
+| Avatar | 272 | 483 | 45 | 12 |
+| Use sender avatars, initials, or an empty slot to preserve alignment. | 272 | 506 | 375 | 11 |
+| Alice Chen | 411 | 550 | 59 | 9 |
+| The sender image falls back to initials when unavailable. | 411 | 587 | 360 | 14 |
+| Jordan Park | 411 | 636 | 66 | 9 |
+| Initials remain available without an image. | 412 | 673 | 265 | 14 |
+| An empty avatar slot keeps grouped responses aligned. | 411 | 734 | 357 | 14 |
+| Header and footer | 272 | 821 | 131 | 12 |
+| Compose sender metadata, timestamps, and delivery status explicitly. | 272 | 844 | 391 | 11 |
+| Your issue has been assigned to the team. | 411 | 925 | 271 | 14 |
+| Read by 3 people | 411 | 964 | 97 | 11 |
+| Delivered | 985 | 1075 | 51 | 9 |
+| Actions | 272 | 1148 | 53 | 12 |
+| The install failure is coming from the workspace package. | 371 | 1227 | 365 | 14 |
+
+[Light · 45-message-page2](../../../design/explorer-review/reference/light/45-message-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Message | 272 | 62 | 97 | 21 |
+| Compose sender identity, metadata, rich content, and message actions. | 272 | 100 | 518 | 15 |
+| Done. Here is the updated report. | 412 | 260 | 215 | 14 |
+| Multiple bubbles | 272 | 413 | 119 | 15 |
+| I reviewed the upload and message rendering paths. | 412 | 517 | 335 | 14 |
+| Keep lifecycle state on the attachment, preserve the sender's alignment, | 412 | 574 | 465 | 14 |
+| and expose every action as an existing semantic Button. | 411 | 597 | 361 | 14 |
+| Response complete | 411 | 636 | 110 | 11 |
+| Group | 272 | 709 | 43 | 15 |
+| Group consecutive messages while keeping each row composable. | 272 | 732 | 372 | 11 |
+| Alice | 410 | 776 | 27 | 9 |
+| The second page needs attention. | 411 | 862 | 219 | 14 |
+| Custom style | 272 | 949 | 93 | 15 |
+| Every structural part accepts GPUI style refinements. | 272 | 972 | 295 | 11 |
+| System | 371 | 1028 | 40 | 11 |
+| The conversation has been archived. | 370 | 1056 | 264 | 13 |
+| Just now | 371 | 1089 | 49 | 9 |
+| Ghost surface | 272 | 1174 | 101 | 12 |
+| No further action required | 359 | 1301 | 145 | 11 |
+
+[Dark · 45-message](../../../design/explorer-review/reference/dark/45-message.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Message | 272 | 61 | 97 | 22 |
+| Compose sender identity, metadata, rich content, and message actions. | 272 | 100 | 514 | 15 |
+| Alignment | 272 | 156 | 72 | 15 |
+| The message owns alignment for all of its named slots. | 272 | 179 | 304 | 11 |
+| Can you review this? | 412 | 260 | 131 | 14 |
+| Read | 411 | 299 | 27 | 9 |
+| Delivered | 933 | 410 | 51 | 9 |
+| Avatar | 272 | 483 | 45 | 12 |
+| Use sender avatars, initials, or an empty slot to preserve alignment. | 272 | 497 | 375 | 28 |
+| Alice Chen | 411 | 550 | 59 | 9 |
+| Initials remain available without an image. | 412 | 673 | 265 | 14 |
+| Header and footer | 272 | 821 | 131 | 12 |
+| Compose sender metadata, timestamps, and delivery status explicitly. | 272 | 835 | 391 | 28 |
+| Your issue has been assigned to the team. | 411 | 925 | 271 | 14 |
+| Read by 3 people | 411 | 964 | 97 | 11 |
+| Delivered | 985 | 1075 | 51 | 9 |
+| Actions | 272 | 1148 | 52 | 12 |
+| The install failure is coming from the workspace package. | 371 | 1227 | 369 | 14 |
+| The response could not be sent. | 816 | 1318 | 204 | 13 |
+
+</details>
+
 ### Keep sender metadata on the correct side
 
 The first message pairs Alice and 10:24 AM with “Can you review this?” and Read. The reply pairs You and 10:25 AM with Delivered.

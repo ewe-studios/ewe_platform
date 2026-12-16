@@ -28,6 +28,12 @@ Scenario: Keep an automatic notice while reading it
 ```
 
 Kit sources under `crates` — `component/src/notification.rs`, `base/src/toast.rs`.
+
+### Symbols by state
+
+Information uses [Info](../../../design/kit-icons/info.svg). Success uses [CircleCheck](../../../design/kit-icons/circle-check.svg). Warning uses [TriangleAlert](../../../design/kit-icons/triangle-alert.svg). Error uses [CircleX](../../../design/kit-icons/circle-x.svg). The close action uses [Close](../../../design/kit-icons/close.svg).
+
+Kit source under `crates/component/src` — `notification.rs`.
 <!-- shared-kit-end -->
 
 ## Context

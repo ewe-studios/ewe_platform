@@ -18,6 +18,37 @@ It moves down and fades in over 150 milliseconds. Motion slows near the end. The
 Closing removes the surface immediately. Reduced motion shows the final position on the first frame.
 
 Kit sources under `crates` — `component/src/searchable_list/state.rs`, `component/src/popover.rs`.
+
+### Filter groups and preserve disabled rows
+
+Match a substring without regard to case. A group name alone reveals the complete group when no child name matches.
+If children match, retain only those matching children. Keep the original row order.
+The grouped example starts with Apples. The separate Disabled items example also disables Bananas.
+
+| Query | Heading | Results in order | Unavailable choices |
+| --- | --- | --- | --- |
+| Fruits | Fruits | Apples, Bananas, Cherries | None |
+| Vegetables | Vegetables | Carrots, Broccoli, Spinach | Broccoli |
+| BEVERAGES | Beverages | Tea, Coffee, Juice | Coffee |
+| RoC | Vegetables | Broccoli | Broccoli |
+| offee | Beverages | Coffee | Coffee |
+
+```gherkin
+Scenario: Add the current search as a university
+  Given the university list contains Harvard University, MIT, Stanford and Cambridge
+  And I search for "North Campus"
+  When I press New university
+  Then North Campus appears in the filtered list
+  And the field retains the search text
+```
+
+Kit sources — `crates/story/src/stories/combobox_story.rs` and `crates/component/src/searchable_list/vec.rs`.
+
+### Symbols by state
+
+Show [Check](../../../design/kit-icons/check.svg) for a selected option. The default empty list uses [Inbox](../../../design/kit-icons/inbox.svg). Preserve custom empty content where the example supplies it.
+
+Kit source under `crates/component/src` — `searchable_list/item.rs`, `select.rs`, `combobox.rs`.
 <!-- shared-kit-end -->
 
 ## Context

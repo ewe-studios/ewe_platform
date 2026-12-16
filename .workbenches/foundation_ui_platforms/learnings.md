@@ -1,5 +1,12 @@
 # Findings
 
+## Text boundaries and grouped data
+
+The visible letters occupy less space than the control. Use the image measurements for label placement and the control dimensions for activation.
+A partial text reading can lose the first letter of List. Direct image review preserves the correct title.
+Veum Group occurs twice in the same List image. The industry, price and percentage distinguish the rows.
+The country choices use consecutive letter groups. Åland Islands separates two groups with the heading A.
+
 ## Check the visible state and the control value independently
 
 The Mac accessibility tree reports a boolean value for All files when the image shows a dash.

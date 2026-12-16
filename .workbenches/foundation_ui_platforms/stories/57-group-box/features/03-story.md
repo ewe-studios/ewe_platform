@@ -32,6 +32,37 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/32-groupbox.jpg](../../../design/explorer-review/reference/light/32-groupbox.jpg) | 1141 × 1399 | 184, 384, 465, 709, 790, 964, 1045, 1138, 1219 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 32-groupbox](../../../design/explorer-review/reference/light/32-groupbox.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| GroupBox | 272 | 61 | 107 | 22 |
+| A styled container element that with an optional title to groups related content together. | 272 | 100 | 629 | 15 |
+| Default | 272 | 156 | 51 | 12 |
+| Email notifications | 443 | 205 | 130 | 12 |
+| Filled | 272 | 437 | 36 | 12 |
+| Contributions &amp; activity | 443 | 486 | 168 | 15 |
+| Make profile private and hide activity | 459 | 536 | 265 | 16 |
+| Include private contributions on my profile | 459 | 578 | 303 | 16 |
+| Private contributions never reveal repository names. | 443 | 677 | 330 | 12 |
+| Outlined | 272 | 762 | 59 | 12 |
+| Appearance | 443 | 811 | 86 | 15 |
+| Without Title | 272 | 1017 | 91 | 12 |
+| Make profile private and hide activity | 460 | 1085 | 265 | 16 |
+| Custom Style | 272 | 1191 | 95 | 15 |
+| This is a custom style | 475 | 1258 | 161 | 15 |
+| container. | 481 | 1356 | 69 | 13 |
+
+</details>
+
 ### Change only the appearance choice
 
 Keep All activity, Product updates and Account activity inside Email notifications. Place Save preferences below those options.

@@ -72,6 +72,63 @@ Scenario: Choose List among matching titles
   And the sidebar search still contains "list"
   And the body shows the List example
 ```
+
+### Read the visible companies by section
+
+The [original List image](../../../design/explorer-review/reference/light/41-list.jpg) uses generated companies. Compare these rows within that image.
+The panel spans x=271–1124 and y=192–1353. The search row ends at y=225.
+The folder starts near x=289. The heading starts near x=310. Company names start near x=289.
+The price starts near x=969. The percentage ends near x=1102. Align all three values on the same row.
+Negative percentages use red. Positive percentages use green. Both show two decimal places.
+The top coordinates below describe visible text in pixels. Keep 36 pixels between consecutive company rows.
+
+| Section | Industry | Company | Price | Change | Top |
+| --- | --- | --- | ---: | ---: | ---: |
+| 1 | Staffing and Recruiting | Feeney and Hartmann Group | 951.77 | -11.12% | 273 |
+| 1 | Staffing and Recruiting | Veum Group | 66.80 | 31.78% | 309 |
+| 4 | Commercial Real Estate | Brekke and Witting Group | 743.29 | -16.81% | 415 |
+| 5 | Program Development | Rippin and Yost and Sons | 240.26 | 30.28% | 521 |
+| 6 | Fine Art | Littel and Harris Group | 451.83 | -49.87% | 627 |
+| 7 | Printing | Ortiz Inc | 325.11 | -66.98% | 733 |
+| 7 | Printing | Hand and Rippin LLC | 724.78 | -94.14% | 769 |
+| 7 | Printing | Stiedemann LLC | 548.54 | -71.94% | 805 |
+| 8 | Education Management | Marks and Morar Inc | 696.07 | 11.70% | 911 |
+| 8 | Education Management | Considine and Gleason and Sons | 361.33 | -13.51% | 947 |
+| 9 | Higher Education | Ryan and Mante and Sons | 309.06 | -20.46% | 1053 |
+| 10 | Writing and Editing | McDermott and Hessel Inc | 452.60 | 15.42% | 1159 |
+| 10 | Writing and Editing | Veum Group | 40.19 | 29.78% | 1195 |
+| 10 | Writing and Editing | D'Amore and Gerlach and Sons | 855.77 | 17.33% | 1231 |
+| 11 | Chemicals | Lockman LLC | 799.58 | 20.85% | 1337 |
+
+Keep the section numbers even when they skip values. Each complete section ends with “Total N items in section.”
+The eight visible totals are 2, 1, 1, 1, 3, 2, 1 and 3. The image cuts off the Chemicals footer.
+
+```gherkin
+Scenario: Keep two identically named companies in their own groups
+  Given the list contains the two Veum Group rows in the original image
+  When I search for "vEuM"
+  Then Staffing and Recruiting retains Veum Group at 66.80 with 31.78%
+  And Writing and Editing retains Veum Group at 40.19 with 29.78%
+  And each footer counts only matching rows in its own industry
+
+Scenario: Move a row down within Printing
+  Given Draggable is on and Printing contains the three rows in the image
+  When I drop Ortiz Inc on the lower half of Stiedemann LLC
+  Then the order is Hand and Rippin LLC, Stiedemann LLC, Ortiz Inc
+  And Ortiz Inc is selected with 325.11 and -66.98%
+  And the footer still counts three companies
+```
+
+Options lists Selectable, Searchable, Loading, Lazy Load and Draggable in order. The last three start off.
+An upper-half drop inserts before the target. A lower-half drop inserts after it.
+Show no insertion mark for either gap immediately beside the dragged row. Releasing outside clears the mark.
+Kit source — `crates/story/src/stories/list_story.rs` lines 247–278, 310–339, 391–519 and 596–613.
+
+### Symbols by state
+
+Place [Search](../../../design/kit-icons/search.svg) at the start of the query field. The default empty view uses [Inbox](../../../design/kit-icons/inbox.svg). Keep the [Folder](../../../design/kit-icons/folder.svg) outline for industry headings.
+
+Kit source under `crates/component/src` — `list/list.rs`.
 <!-- kit-reference-end -->
 
 ## Context

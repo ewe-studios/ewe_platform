@@ -1,5 +1,13 @@
 # Progress
 
+## Text positions and state symbols
+
+The 84 gallery records now include text positions.
+Two text readers agree with the Kit source on 2,180 positions in 137 images.
+The List record uses direct readings of the remaining image. It separates repeated company names by industry.
+The Select feature includes 242 country entries. The Command feature includes the ten stock quotes.
+The local artwork contains 84 Kit drawings. The features identify symbols for their specific states.
+
 ## Direct observations and timing
 
 The Mac gallery supplies live observations for 34 pages. Each record identifies the controls or values that the window exposes.

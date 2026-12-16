@@ -28,6 +28,44 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/66-sidebar.jpg](../../../design/explorer-review/reference/light/66-sidebar.jpg) | 1141 × 1399 | 152, 1353 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 66-sidebar](../../../design/explorer-review/reference/light/66-sidebar.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Sidebar | 272 | 61 | 83 | 18 |
+| A composable, themeable and customizable sidebar component. | 272 | 100 | 467 | 15 |
+| Enterprise | 333 | 193 | 56 | 11 |
+| Options | 1049 | 215 | 49 | 14 |
+| Playground | 509 | 220 | 121 | 23 |
+| Platform | 293 | 236 | 46 | 9 |
+| A quick view of your workspace activity. | 509 | 258 | 255 | 13 |
+| History | 318 | 296 | 45 | 13 |
+| Active projects | 526 | 315 | 95 | 12 |
+| Team members | 730 | 315 | 97 | 10 |
+| Tasks completed | 934 | 315 | 107 | 12 |
+| Starred | 318 | 327 | 46 | 11 |
+| Settings | 318 | 359 | 52 | 14 |
+| +2 this week | 526 | 391 | 70 | 9 |
+| 4 online | 730 | 391 | 43 | 9 |
+| +6% this month | 934 | 391 | 88 | 9 |
+| Recent activity | 526 | 461 | 106 | 16 |
+| Today | 1058 | 463 | 32 | 11 |
+| Projects | 293 | 500 | 45 | 11 |
+| Design review completed | 570 | 507 | 161 | 14 |
+| 12 minutes ago | 570 | 531 | 84 | 11 |
+| Project brief updated | 570 | 575 | 135 | 14 |
+| 3 hours ago | 570 | 667 | 65 | 11 |
+
+</details>
+
 ### Move navigation without changing the dashboard
 
 Options offers Icon mode, Offcanvas mode, Fixed mode and Right Side. The summary shows 12 active projects, 28 team members and 84% completion.
@@ -67,6 +105,13 @@ In Icon mode the compact rail remains visible. In Offcanvas mode the whole sideb
 Right Side moves the transition to the opposite edge. Fixed mode retains the full sidebar.
 
 Kit sources under `crates` — `component/src/sidebar/mod.rs`.
+
+### Symbols by state
+
+The left toggle uses [PanelLeftOpen](../../../design/kit-icons/panel-left-open.svg) or [PanelLeftClose](../../../design/kit-icons/panel-left-close.svg). The right toggle uses [PanelRightOpen](../../../design/kit-icons/panel-right-open.svg) or [PanelRightClose](../../../design/kit-icons/panel-right-close.svg).
+Menu branches use [ChevronRight](../../../design/kit-icons/chevron-right.svg) or [ChevronLeft](../../../design/kit-icons/chevron-left.svg) according to the reading direction.
+
+Kit source under `crates/component/src` — `sidebar/mod.rs`, `sidebar/menu.rs`.
 <!-- kit-reference-end -->
 
 ## Context

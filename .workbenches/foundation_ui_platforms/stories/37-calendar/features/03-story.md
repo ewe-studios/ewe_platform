@@ -31,6 +31,42 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/11-calendar.jpg](../../../design/explorer-review/reference/light/11-calendar.jpg) | 1141 × 1399 | 203, 488, 576, 907, 995, 1280 |
 | [dark/11-calendar.jpg](../../../design/explorer-review/reference/dark/11-calendar.jpg) | 1141 × 1399 | 203, 488, 576, 907, 995, 1280 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 11-calendar](../../../design/explorer-review/reference/light/11-calendar.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Calendar | 272 | 61 | 98 | 18 |
+| A calendar to select a date or date range. | 272 | 100 | 297 | 15 |
+| Single month | 272 | 156 | 93 | 15 |
+| Single-date selection. | 272 | 179 | 118 | 11 |
+| Multiple months | 272 | 529 | 115 | 15 |
+| Three months shown together. | 272 | 552 | 169 | 11 |
+| Disabled dates | 272 | 948 | 106 | 12 |
+| Recurring unavailable weekdays. | 272 | 971 | 178 | 11 |
+
+[Dark · 11-calendar](../../../design/explorer-review/reference/dark/11-calendar.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Calendar | 272 | 61 | 98 | 18 |
+| A calendar to select a date or date range. | 272 | 100 | 293 | 15 |
+| Single month | 272 | 156 | 93 | 15 |
+| Single-date selection. | 272 | 179 | 118 | 11 |
+| Multiple months | 272 | 529 | 115 | 15 |
+| Three months shown together. | 272 | 552 | 169 | 11 |
+| Disabled dates | 272 | 948 | 106 | 12 |
+| Recurring unavailable weekdays. | 272 | 971 | 178 | 11 |
+
+</details>
+
 ### Keep month selections independent
 
 The wide calendar shows three consecutive months in one horizontal strip. Allow horizontal scrolling when space runs out.
@@ -55,6 +91,13 @@ Page Up and Page Down move one month. Hold Shift with either key to move a year.
 
 The desktop sidebar places **Calendar** at position 11, counting Introduction as the first page.
 Searching for `calendar` leaves only **Calendar**. Keep the heading and status name equal to the selected row.
+
+### Symbols by state
+
+The calendar uses [ChevronLeft](../../../design/kit-icons/chevron-left.svg) and [ChevronRight](../../../design/kit-icons/chevron-right.svg) for month navigation. Reverse the directions in right-to-left layouts.
+The date picker trigger uses [Calendar](../../../design/kit-icons/calendar.svg).
+
+Kit source under `crates/component/src` — `time/calendar.rs`, `time/date_picker.rs`.
 <!-- kit-reference-end -->
 
 ## Context

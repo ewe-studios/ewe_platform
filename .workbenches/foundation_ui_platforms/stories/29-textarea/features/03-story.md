@@ -42,6 +42,63 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/77-textarea.jpg](../../../design/explorer-review/reference/light/77-textarea.jpg) | 1141 × 1399 | 220, 607, 676, 909, 978, 1129, 1198, 1289, 1358 |
 | [light/77-textarea-page2.jpg](../../../design/explorer-review/reference/light/77-textarea-page2.jpg) | 1141 × 1399 | 190, 341, 410, 501, 570, 641, 710, 789, 877, 948, 1036, 1053, 1156, 1329 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 77-textarea](../../../design/explorer-review/reference/light/77-textarea.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Textarea | 271 | 62 | 92 | 17 |
+| Input with multi-line mode. | 272 | 100 | 191 | 15 |
+| Textarea | 272 | 192 | 60 | 12 |
+| including. | 430 | 310 | 61 | 14 |
+| Here is an application that is built by using GPUI Component. | 430 | 390 | 391 | 14 |
+| &gt; This application is still under development, not published yet. | 430 | 430 | 405 | 14 |
+| b563-b78cc79c8894) | 430 | 490 | 143 | 13 |
+| No Wrap | 272 | 648 | 62 | 15 |
+| This is a very long line of text to test if the horizontal scrolling function is working pro | 429 | 706 | 546 | 14 |
+| The second line is also very long text, used to test the horizontal scrolling effect unde | 429 | 726 | 548 | 14 |
+| Auto Grow | 272 | 950 | 74 | 12 |
+| is working properly, and it should not wrap automatically but display a horizontal | 430 | 1028 | 514 | 14 |
+| scrollbar. | 430 | 1048 | 57 | 11 |
+| The second line is also very long text, used to test the horizontal scrolling effect | 429 | 1068 | 515 | 14 |
+| Spell Check | 272 | 1170 | 85 | 15 |
+| Teh words this spell checker does not know are underlined; right-click one for | 429 | 1228 | 500 | 14 |
+| what it guesses. | 429 | 1248 | 104 | 14 |
+| Auto Grow with No Wrap | 272 | 1330 | 176 | 15 |
+
+[Light · 77-textarea-page2](../../../design/explorer-review/reference/light/77-textarea-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Textarea | 271 | 62 | 92 | 17 |
+| Input with multi-line mode. | 272 | 100 | 191 | 15 |
+| Auto Grow | 272 | 162 | 75 | 12 |
+| is working properly, and it should not wrap automatically but display a horizontal | 430 | 240 | 514 | 14 |
+| scrollbar. | 430 | 260 | 57 | 11 |
+| The second line is also very long text, used to test the horizontal scrolling effect | 429 | 280 | 515 | 14 |
+| under multiple lines, and you can input more content to test. | 430 | 300 | 386 | 14 |
+| Spell Check | 272 | 382 | 85 | 15 |
+| what it guesses. | 429 | 460 | 104 | 14 |
+| Auto Grow with No Wrap | 272 | 542 | 176 | 15 |
+| Submit on Enter (Chat) | 272 | 682 | 164 | 15 |
+| Type a message, Enter to send, Shift+Enter for newline | 430 | 748 | 352 | 14 |
+| Paste Images (Composer) | 272 | 830 | 185 | 15 |
+| Paste a screenshot, it lands as an attachment pill above. | 272 | 853 | 312 | 11 |
+| Paste a screenshot here, it becomes an attachment above | 430 | 907 | 372 | 13 |
+| Atomic inline tokens | 272 | 989 | 144 | 12 |
+| References keep their identity through selection, deletion and undo. Copy returns the underlying text. | 272 | 1012 | 568 | 11 |
+| Text | 289 | 1220 | 26 | 10 |
+| References | 289 | 1269 | 71 | 11 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.

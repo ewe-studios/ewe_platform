@@ -43,6 +43,39 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/44-marker.jpg](../../../design/explorer-review/reference/light/44-marker.jpg) | 1141 × 1399 | 203, 340, 432, 672, 764, 917, 1009, 1129, 1221 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 44-marker](../../../design/explorer-review/reference/light/44-marker.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Marker | 272 | 61 | 75 | 18 |
+| Variants | 271 | 156 | 58 | 12 |
+| Choose a plain row, a centered separator, or a bordered boundary. | 272 | 179 | 372 | 11 |
+| Plain status update | 359 | 225 | 122 | 13 |
+| Earlier messages | 644 | 262 | 108 | 14 |
+| Unread messages | 359 | 299 | 114 | 14 |
+| Alignment | 271 | 384 | 73 | 16 |
+| Leading by default | 359 | 454 | 118 | 14 |
+| The answer was stopped before it finished. Edit the question or ask again, and a long notice wraps | 380 | 520 | 632 | 14 |
+| around its center. | 642 | 541 | 111 | 11 |
+| Delivered | 978 | 607 | 59 | 11 |
+| Status | 272 | 717 | 45 | 12 |
+| Compose icons, spinners, and labels without a fixed status model. | 272 | 740 | 368 | 11 |
+| With icon | 272 | 961 | 66 | 13 |
+| No icon is required | 359 | 1097 | 119 | 13 |
+| Loading styles | 272 | 1173 | 103 | 16 |
+| Choose a spinner or a sweeping, ChatGPT-style text shimmer. | 272 | 1197 | 348 | 11 |
+| Custom color, width, and direction | 359 | 1354 | 219 | 14 |
+
+</details>
+
 ### Distinguish sweep speed from width
 
 The custom highlight uses a three-second sweep and a relative half-width of 0.45. Faster highlight sweep takes 900 milliseconds. Wider highlight band uses 0.55.

@@ -32,6 +32,29 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/76-tag.jpg](../../../design/explorer-review/reference/light/76-tag.jpg) | 1141 × 1399 | 220, 278, 347, 405, 474, 532, 601, 659, 728, 819 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 76-tag](../../../design/explorer-review/reference/light/76-tag.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Tag | 271 | 62 | 38 | 22 |
+| A short item that can be used to categorize or label content. | 272 | 99 | 432 | 16 |
+| Default | 272 | 191 | 51 | 13 |
+| Outline | 272 | 319 | 50 | 12 |
+| Secondary | 517 | 372 | 59 | 11 |
+| Rounded | 272 | 446 | 63 | 12 |
+| Square | 272 | 573 | 50 | 15 |
+| Colors | 272 | 700 | 45 | 12 |
+
+</details>
+
 ### Keep shape separate from meaning
 
 Each of the first four rows starts with Tag, Secondary, Danger, Success, Warning and Info. Default and Outline add Custom at the end.

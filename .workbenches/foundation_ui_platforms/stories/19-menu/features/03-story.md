@@ -36,6 +36,37 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/43-menu.jpg](../../../design/explorer-review/reference/light/43-menu.jpg) | 1141 × 1399 | 203, 268, 368, 678, 778, 843 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 43-menu](../../../design/explorer-review/reference/light/43-menu.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Menu | 272 | 62 | 59 | 17 |
+| Popup menu and context menu | 272 | 100 | 224 | 15 |
+| Popup Menu | 272 | 156 | 90 | 15 |
+| Supports actions, links, checks, icons, destructive items, custom rows, and nested menus. | 272 | 179 | 505 | 11 |
+| Edit | 596 | 230 | 24 | 11 |
+| Destructive Actions | 659 | 230 | 125 | 11 |
+| Context Menu | 272 | 321 | 100 | 12 |
+| Different regions can provide their own right-click actions. | 272 | 344 | 324 | 11 |
+| Right click to open ContextMenu | 581 | 409 | 234 | 16 |
+| You can right click anywhere in this area to open the context menu. | 483 | 435 | 426 | 14 |
+| Here is another area with context menu. | 554 | 519 | 286 | 13 |
+| ContextMenu area 1 | 626 | 616 | 142 | 12 |
+| Scrollable | 272 | 731 | 70 | 12 |
+| Long menus constrain their height while short menus stay compact. | 272 | 754 | 378 | 11 |
+| Scrollable Menu (100 items) | 506 | 805 | 178 | 14 |
+| Scrollable Menu (5 items) | 725 | 805 | 163 | 14 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.
@@ -91,6 +122,13 @@ Scenario: Choose Menu among matching titles
   And the sidebar search still contains "menu"
   And the body shows the Menu example
 ```
+
+### Symbols by state
+
+Checked rows use [Check](../../../design/kit-icons/check.svg). External destinations can show [ExternalLink](../../../design/kit-icons/external-link.svg).
+Use [ChevronRight](../../../design/kit-icons/chevron-right.svg) for submenus in left-to-right layouts and [ChevronLeft](../../../design/kit-icons/chevron-left.svg) in right-to-left layouts.
+
+Kit source under `crates/component/src` — `menu/popup_menu.rs`.
 <!-- kit-reference-end -->
 
 ## Context

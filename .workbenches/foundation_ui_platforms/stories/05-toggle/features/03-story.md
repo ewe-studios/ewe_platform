@@ -37,6 +37,33 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/80-toggle.jpg](../../../design/explorer-review/reference/light/80-toggle.jpg) | 1141 × 1399 | 239, 304, 392, 567, 655, 720, 808, 917 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 80-toggle](../../../design/explorer-review/reference/light/80-toggle.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Toggle | 271 | 61 | 72 | 23 |
+| Turn an option on or off, alone or in a group. | 272 | 100 | 315 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| Variants | 272 | 345 | 57 | 12 |
+| Ghost and outline treatments for different surfaces. | 272 | 368 | 286 | 9 |
+| Ghost | 679 | 416 | 37 | 10 |
+| Outline | 675 | 494 | 45 | 11 |
+| Group | 272 | 608 | 43 | 15 |
+| Connected toggles keep related choices together. | 272 | 631 | 278 | 11 |
+| Single selection | 272 | 760 | 113 | 16 |
+| One item at a time. Selecting the chosen item again clears it. | 272 | 784 | 338 | 11 |
+| Compact | 575 | 880 | 57 | 13 |
+
+</details>
+
 ### Move the single period selection
 
 Preview starts on and the star starts off. Bell, Inbox and Check repeat in Ghost and Outline. Bold, Italic and Code start clear.

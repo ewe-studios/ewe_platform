@@ -37,6 +37,37 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/65-shimmer.jpg](../../../design/explorer-review/reference/light/65-shimmer.jpg) | 1141 × 1399 | 203, 296, 388, 515, 607, 734, 826, 987, 1079, 1172, 1264, 1367 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 65-shimmer](../../../design/explorer-review/reference/light/65-shimmer.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Shimmer | 272 | 61 | 97 | 18 |
+| Default | 272 | 156 | 51 | 12 |
+| Thinking... | 660 | 226 | 74 | 16 |
+| Color | 272 | 341 | 38 | 12 |
+| Highlight colors come from semantic theme roles. | 272 | 364 | 276 | 11 |
+| Primary highlight | 637 | 445 | 121 | 16 |
+| Success highlight | 635 | 479 | 127 | 16 |
+| Duration | 272 | 560 | 60 | 12 |
+| Each duration controls one complete sweep. | 272 | 583 | 249 | 11 |
+| Spread | 272 | 779 | 50 | 15 |
+| Direction | 272 | 1031 | 64 | 13 |
+| Reverse changes movement without replacing text or layout. | 272 | 1055 | 336 | 11 |
+| Play once | 272 | 1217 | 69 | 15 |
+| A stable explicit identity controls one-shot playback and replay. | 271 | 1240 | 355 | 11 |
+| A single sweep completes and then stops | 547 | 1287 | 300 | 16 |
+| Replay | 677 | 1329 | 42 | 14 |
+
+</details>
+
 ### Keep text fixed while highlights move
 
 Relative half-widths are 0.12, 0.30 and 0.60. The fixed band uses 48 pixels. The custom style combines a three-second sweep with 0.42.

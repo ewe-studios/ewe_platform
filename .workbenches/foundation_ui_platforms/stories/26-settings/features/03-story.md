@@ -30,6 +30,148 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/62-settings-page2.jpg](../../../design/explorer-review/reference/light/62-settings-page2.jpg) | 1141 × 1399 | 176 |
 | [dark/62-settings.jpg](../../../design/explorer-review/reference/dark/62-settings.jpg) | 1141 × 1399 | 176, 288 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 62-settings](../../../design/explorer-review/reference/light/62-settings.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Settings | 272 | 61 | 89 | 23 |
+| Reveal Line Height | 431 | 150 | 119 | 14 |
+| Preferences | 276 | 244 | 66 | 9 |
+| Appearance | 522 | 256 | 86 | 15 |
+| Appearance | 300 | 304 | 77 | 13 |
+| Dark Mode | 539 | 309 | 69 | 11 |
+| Switch between light and dark themes. | 539 | 331 | 245 | 13 |
+| Font | 301 | 336 | 28 | 10 |
+| Other | 301 | 367 | 36 | 11 |
+| Auto Switch Theme | 538 | 368 | 125 | 11 |
+| Automatically switch theme based on system | 539 | 390 | 288 | 13 |
+| Application | 275 | 400 | 63 | 11 |
+| settings. | 539 | 413 | 54 | 14 |
+| resettable | 539 | 450 | 64 | 11 |
+| Enable/Disable reset button for settings. | 539 | 472 | 254 | 13 |
+| Group Variant | 539 | 509 | 87 | 14 |
+| Select the variant for setting groups. | 539 | 531 | 234 | 14 |
+| Group Size | 539 | 568 | 69 | 14 |
+| Select the size for the setting group. | 539 | 590 | 233 | 14 |
+| Font | 522 | 660 | 31 | 12 |
+| Font Family | 539 | 713 | 73 | 14 |
+| Select the font family for the story. | 539 | 735 | 221 | 13 |
+| Font Size | 539 | 772 | 58 | 11 |
+| Adjust the font size for better readability between 8 | 539 | 794 | 330 | 13 |
+| and 72. | 539 | 817 | 46 | 11 |
+| Line Height | 539 | 854 | 72 | 14 |
+| Adjust the line height for better readability between | 539 | 876 | 329 | 13 |
+| 8 and 32. | 539 | 900 | 56 | 10 |
+| Font preferences apply to this story only. | 522 | 947 | 259 | 14 |
+| Other | 522 | 1000 | 40 | 12 |
+| Disable Settings | 539 | 1053 | 104 | 14 |
+| Lock the other settings. | 539 | 1075 | 151 | 14 |
+| Find me by searching for my sibling | 539 | 1134 | 226 | 14 |
+| View source, report issues, and follow project updates. | 538 | 1176 | 395 | 16 |
+| Density | 539 | 1219 | 48 | 14 |
+| A custom element field with reset support via | 539 | 1241 | 290 | 13 |
+| CLI Path | 539 | 1301 | 52 | 11 |
+| Path to the CLI executable. | 539 | 1323 | 168 | 11 |
+
+[Light · 62-settings-page2](../../../design/explorer-review/reference/light/62-settings-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Settings | 272 | 61 | 89 | 23 |
+| A collection of settings groups and items for the application. | 272 | 100 | 433 | 15 |
+| Reveal Line Height | 431 | 150 | 119 | 14 |
+| Reveal Auto Update | 577 | 150 | 126 | 14 |
+| Switch between light and dark themes. | 539 | 238 | 245 | 14 |
+| Preferences | 276 | 244 | 66 | 9 |
+| Auto Switch Theme | 538 | 275 | 125 | 11 |
+| Automatically switch theme based on system | 538 | 297 | 290 | 14 |
+| settings. | 539 | 320 | 54 | 14 |
+| Font | 301 | 336 | 28 | 10 |
+| resettable | 539 | 357 | 64 | 11 |
+| Other | 301 | 367 | 36 | 11 |
+| Enable/Disable reset button for settings. | 539 | 379 | 257 | 14 |
+| Application | 275 | 400 | 63 | 11 |
+| Group Variant | 539 | 416 | 87 | 14 |
+| Select the variant for setting groups. | 539 | 438 | 234 | 14 |
+| Group Size | 539 | 475 | 69 | 14 |
+| Select the size for the setting group. | 539 | 497 | 233 | 14 |
+| Font | 522 | 567 | 31 | 12 |
+| Font Family | 539 | 620 | 73 | 14 |
+| Select the font family for the story. | 539 | 642 | 221 | 14 |
+| Font Size | 539 | 679 | 58 | 11 |
+| Adjust the font size for better readability between 8 | 538 | 701 | 331 | 14 |
+| and 72. | 539 | 724 | 46 | 11 |
+| Line Height | 539 | 761 | 72 | 14 |
+| Adjust the line height for better readability between | 538 | 783 | 330 | 14 |
+| 8 and 32. | 539 | 807 | 59 | 10 |
+| Font preferences apply to this story only. | 522 | 854 | 261 | 14 |
+| Other | 522 | 907 | 40 | 12 |
+| Disable Settings | 539 | 960 | 104 | 14 |
+| Lock the other settings. | 539 | 982 | 151 | 14 |
+| Foo | 539 | 1020 | 23 | 10 |
+| Find me by searching for my sibling | 539 | 1041 | 226 | 14 |
+| View source, report issues, and follow project updates. | 538 | 1083 | 395 | 16 |
+| Density | 539 | 1126 | 48 | 14 |
+| CLI Path | 539 | 1208 | 52 | 11 |
+| Path to the CLI executable. | 539 | 1230 | 168 | 11 |
+| with width 100%. | 538 | 1276 | 106 | 11 |
+
+[Dark · 62-settings](../../../design/explorer-review/reference/dark/62-settings.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Settings | 272 | 61 | 89 | 22 |
+| A collection of settings groups and items for the application. | 272 | 100 | 433 | 15 |
+| Reveal Line Height | 431 | 150 | 119 | 14 |
+| Reveal Auto Update | 577 | 150 | 126 | 13 |
+| Preferences | 276 | 244 | 66 | 9 |
+| Appearance | 522 | 256 | 86 | 15 |
+| Dark Mode | 539 | 309 | 69 | 11 |
+| Switch between light and dark themes. | 539 | 332 | 245 | 12 |
+| Font | 301 | 336 | 28 | 10 |
+| Other | 301 | 367 | 36 | 11 |
+| Auto Switch Theme | 538 | 368 | 125 | 11 |
+| Automatically switch theme based on system | 539 | 391 | 288 | 12 |
+| Application | 275 | 400 | 63 | 11 |
+| settings. | 539 | 415 | 54 | 11 |
+| resettable | 539 | 450 | 64 | 11 |
+| Enable/Disable reset button for settings. | 539 | 472 | 254 | 13 |
+| Group Variant | 539 | 509 | 87 | 14 |
+| Outline | 1027 | 521 | 45 | 11 |
+| Select the variant for setting groups. | 539 | 531 | 234 | 13 |
+| Group Size | 539 | 568 | 69 | 14 |
+| Select the size for the setting group. | 539 | 591 | 233 | 12 |
+| Font | 522 | 660 | 31 | 12 |
+| Font Family | 539 | 713 | 73 | 14 |
+| Select the font family for the story. | 539 | 735 | 221 | 13 |
+| Font Size | 539 | 772 | 59 | 11 |
+| Adjust the font size for better readability between 8 | 539 | 794 | 330 | 13 |
+| and 72. | 539 | 818 | 46 | 10 |
+| Line Height | 539 | 854 | 72 | 14 |
+| Adjust the line height for better readability between | 539 | 869 | 329 | 28 |
+| 8 and 32. | 539 | 900 | 55 | 10 |
+| Font preferences apply to this story only. | 522 | 947 | 259 | 13 |
+| Other | 522 | 1000 | 40 | 12 |
+| Disable Settings | 539 | 1053 | 104 | 14 |
+| Lock the other settings. | 539 | 1076 | 151 | 12 |
+| Foo | 539 | 1113 | 23 | 10 |
+| Find me by searching for my sibling | 539 | 1135 | 226 | 12 |
+| View source, report issues, and follow project updates. | 538 | 1177 | 395 | 15 |
+| Density | 539 | 1219 | 48 | 14 |
+| A custom element field with reset support via | 539 | 1242 | 290 | 12 |
+| CLI Path | 539 | 1301 | 53 | 11 |
+| Path to the CLI executable. | 539 | 1324 | 168 | 10 |
+
+</details>
+
 ### Keep appearance settings distinct
 
 In General, group Dark Mode and Auto Switch Theme under Appearance. The help action opens https://gpui-kit.com/.
@@ -48,6 +190,12 @@ Scenario: Keep appearance settings distinct
 
 The desktop sidebar places **Settings** at position 62, counting Introduction as the first page.
 Searching for `settings` leaves only **Settings**. Keep the heading and status name equal to the selected row.
+
+### Symbols by state
+
+The search field uses [Search](../../../design/kit-icons/search.svg). A reset action uses [Undo2](../../../design/kit-icons/undo-2.svg).
+
+Kit source under `crates/component/src` — `setting/page.rs`, `setting/settings.rs`.
 <!-- kit-reference-end -->
 
 ## Context

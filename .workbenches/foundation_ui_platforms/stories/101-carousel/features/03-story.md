@@ -34,6 +34,38 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/12-carousel.jpg](../../../design/explorer-review/reference/light/12-carousel.jpg) | 1141 × 1399 | 243, 708, 800, 1217, 1309 |
 | [light/12-carousel-page2.jpg](../../../design/explorer-review/reference/light/12-carousel-page2.jpg) | 1141 × 1399 | 160, 385, 477, 894, 986 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 12-carousel](../../../design/explorer-review/reference/light/12-carousel.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Carousel | 272 | 61 | 95 | 18 |
+| A carousel for browsing a set of related items with keyboard and pointer navigation. | 272 | 100 | 600 | 15 |
+| Basic | 272 | 196 | 38 | 12 |
+| Browse one full-width item at a time with Left and Right. | 272 | 219 | 312 | 11 |
+| Custom controls | 272 | 753 | 118 | 12 |
+| Replace control content and accessibility labels while retaining navigation behavior. | 272 | 776 | 467 | 11 |
+| Forward | 918 | 1003 | 51 | 11 |
+| Multiple items | 272 | 1262 | 100 | 15 |
+
+[Light · 12-carousel-page2](../../../design/explorer-review/reference/light/12-carousel-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Carousel | 272 | 61 | 95 | 18 |
+| Looping | 272 | 430 | 56 | 15 |
+| Looping navigation wraps from the last slide to the first. | 272 | 453 | 310 | 11 |
+| Controlled | 272 | 939 | 73 | 12 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.
@@ -83,6 +115,12 @@ Kit sources under `crates` — `component/src/carousel/carousel.rs`, `component/
 
 The first carousel exposes three slides. Previous slide starts disabled and Next slide starts enabled.
 Its pagination controls read Go to slide 1, Go to slide 2 and Go to slide 3.
+
+### Symbols by state
+
+The default horizontal controls use [ChevronLeft](../../../design/kit-icons/chevron-left.svg) for previous and [ChevronRight](../../../design/kit-icons/chevron-right.svg) for next. Vertical controls use [ChevronUp](../../../design/kit-icons/chevron-up.svg) and [ChevronDown](../../../design/kit-icons/chevron-down.svg) respectively.
+
+Kit source under `crates/component/src` — `carousel/carousel.rs`.
 <!-- kit-reference-end -->
 
 ## Context

@@ -37,6 +37,41 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/39-label.jpg](../../../design/explorer-review/reference/light/39-label.jpg) | 1141 × 1399 | 251, 376, 476, 643, 743, 948, 1048, 1158 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 39-label](../../../design/explorer-review/reference/light/39-label.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Label | 272 | 61 | 57 | 18 |
+| Display concise text with hierarchy, highlighting, and masking. | 272 | 100 | 446 | 15 |
+| Options | 1066 | 158 | 49 | 14 |
+| Default | 272 | 204 | 51 | 12 |
+| Present primary text with optional supporting context. | 272 | 227 | 300 | 11 |
+| Account details | 538 | 271 | 112 | 13 |
+| Highlighting | 272 | 429 | 85 | 15 |
+| Find matching text across Latin and CJK content. | 272 | 452 | 273 | 11 |
+| Mask | 816 | 503 | 33 | 11 |
+| Search labels | 550 | 504 | 85 | 10 |
+| Design system documentation | 556 | 561 | 218 | 16 |
+| Layout | 272 | 696 | 47 | 15 |
+| Start aligned | 555 | 779 | 91 | 16 |
+| Center aligned | 646 | 807 | 104 | 16 |
+| End aligned | 758 | 835 | 83 | 16 |
+| Long labels wrap cleanly | 539 | 889 | 177 | 16 |
+| inside constrained layouts. | 539 | 913 | 191 | 16 |
+| Masked | 272 | 1001 | 55 | 12 |
+| Reveal or conceal sensitive values in place. | 272 | 1024 | 238 | 11 |
+| Available balance | 555 | 1087 | 97 | 9 |
+
+</details>
+
 ### Distinguish prefix and substring highlights
 
 The Mask control changes the display of the sample text. The Prefix Match option changes which characters qualify for highlighting.

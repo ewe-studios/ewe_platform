@@ -35,6 +35,37 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/02-accordion.jpg](../../../design/explorer-review/reference/light/02-accordion.jpg) | 1141 × 1399 | 251, 520, 601, 873 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 02-accordion](../../../design/explorer-review/reference/light/02-accordion.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Accordion | 271 | 62 | 110 | 17 |
+| The accordion uses collapse internally to make it collapsible. | 272 | 100 | 435 | 15 |
+| Default | 272 | 204 | 51 | 12 |
+| Expand one item at a time by default. | 272 | 227 | 205 | 11 |
+| Is it accessible? | 471 | 282 | 100 | 11 |
+| Yes. Each item is a button with an aria-expanded state, so screen | 470 | 313 | 419 | 14 |
+| readers announce whether the section is open, and the whole group | 471 | 336 | 437 | 14 |
+| can be reached with the keyboard. | 471 | 359 | 221 | 14 |
+| Is it animated? | 471 | 439 | 92 | 11 |
+| Disabled item | 471 | 479 | 86 | 11 |
+| Custom style | 272 | 573 | 93 | 15 |
+| Manage your account preferences, security settings, and | 517 | 670 | 366 | 29 |
+| personal information. You can also configure two-factor | 517 | 701 | 357 | 14 |
+| authentication here. | 517 | 724 | 127 | 11 |
+| Privacy &amp; Security | 517 | 772 | 122 | 14 |
+| Help &amp; Support | 517 | 813 | 102 | 29 |
+
+</details>
+
 ### Independent expansion and motion
 
 ![Default and Custom style in Kit](../../../design/explorer-review/reference/light/02-accordion.jpg)

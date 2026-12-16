@@ -28,6 +28,34 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/28-editor.jpg](../../../design/explorer-review/reference/light/28-editor.jpg) | 1141 × 1399 | 200, 1353 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 28-editor](../../../design/explorer-review/reference/light/28-editor.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Editor | 272 | 61 | 63 | 18 |
+| Code editor with theme-aware syntax highlighting and folding. | 272 | 99 | 448 | 16 |
+| Code | 272 | 163 | 33 | 11 |
+| Options | 1066 | 164 | 49 | 14 |
+| v_flex}; | 326 | 253 | 59 | 13 |
+| Self { progress: 72. } | 389 | 413 | 171 | 14 |
+| v_flex() | 389 | 494 | 59 | 12 |
+| v_flex() | 389 | 734 | 59 | 12 |
+| h_flex() | 452 | 834 | 59 | 12 |
+| v_flex() | 514 | 914 | 59 | 12 |
+| h_flex() | 452 | 1074 | 59 | 12 |
+| v_flex() | 451 | 1214 | 60 | 12 |
+| h_flex() | 514 | 1334 | 59 | 12 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.
@@ -165,6 +193,13 @@ Kit sources under `crates` — `base/src/input/base/blink_cursor.rs`.
 ### Live Kit observation on Mac
 
 The first tab group reads Code, Decorations and Completions. Code alone starts selected. Options precedes a single editor containing ProjectOverview.
+
+### Symbols by state
+
+The search controls use [CaseSensitive](../../../design/kit-icons/case-sensitive.svg) and [WholeWord](../../../design/kit-icons/whole-word.svg) for match options, [Replace](../../../design/kit-icons/replace.svg) for replacement and [Close](../../../design/kit-icons/close.svg) for dismissal.
+Use [ChevronLeft](../../../design/kit-icons/chevron-left.svg) and [ChevronRight](../../../design/kit-icons/chevron-right.svg) for match navigation.
+
+Kit source under `crates/component/src` — `input/search.rs`.
 <!-- kit-reference-end -->
 
 ## Context

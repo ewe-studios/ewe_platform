@@ -43,6 +43,44 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/04-alertdialog.jpg](../../../design/explorer-review/reference/light/04-alertdialog.jpg) | 1141 × 1399 | 203, 268, 368, 433, 533, 598, 698, 763, 863, 928, 1028, 1093, 1193, 1258, 1358 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 04-alertdialog](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| AlertDialog | 271 | 61 | 121 | 23 |
+| Require a response before the user can continue. | 272 | 99 | 353 | 16 |
+| Default | 272 | 156 | 51 | 12 |
+| Compose the header, message, and footer actions. | 272 | 179 | 283 | 11 |
+| Discard Draft | 656 | 230 | 84 | 11 |
+| Imperative API | 272 | 321 | 103 | 15 |
+| Open an alert directly from the window. | 272 | 344 | 218 | 11 |
+| Delete File | 665 | 395 | 67 | 11 |
+| Icon | 272 | 486 | 29 | 12 |
+| Request Permission | 635 | 560 | 126 | 14 |
+| Destructive | 272 | 650 | 82 | 13 |
+| Use a destructive action for irreversible choices. | 272 | 674 | 268 | 9 |
+| Without title | 272 | 816 | 87 | 12 |
+| Render content without a heading. | 272 | 839 | 189 | 11 |
+| Continue without Title | 628 | 890 | 140 | 11 |
+| Custom footer | 272 | 981 | 103 | 12 |
+| Replace the default action row. | 272 | 1004 | 170 | 11 |
+| Show Session Expiry | 632 | 1055 | 132 | 14 |
+| Custom content | 272 | 1146 | 115 | 12 |
+| Style header and footer regions independently. | 272 | 1169 | 261 | 11 |
+| Install Update | 654 | 1220 | 88 | 14 |
+| Keyboard | 272 | 1311 | 67 | 15 |
+| Disable keyboard dismissal when required. | 272 | 1334 | 235 | 11 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.
@@ -106,6 +144,12 @@ Ten launch actions appear in this order.
 8. Review Notice
 9. Open Confirmation
 10. Close During Sync
+
+### Symbols by state
+
+Use [Close](../../../design/kit-icons/close.svg) where the example includes a close button. Omit the icon and its target when the example hides that button.
+
+Kit source under `crates/component/src` — `dialog/dialog.rs`.
 <!-- kit-reference-end -->
 
 ## Context

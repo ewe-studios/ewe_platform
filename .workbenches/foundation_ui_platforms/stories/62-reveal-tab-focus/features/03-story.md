@@ -28,6 +28,25 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/58-reveal-tab-focus.jpg](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg) | 1141 × 1399 | 203, 460 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 58-reveal-tab-focus](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Reveal Tab Focus | 272 | 61 | 185 | 18 |
+| Scroll areas keep the focused control in view during keyboard navigation. | 272 | 100 | 526 | 15 |
+| Nested scroll areas | 272 | 156 | 137 | 12 |
+| Field 1 | 519 | 243 | 39 | 10 |
+
+</details>
+
 ### Keep focus visible across nested scrolling
 
 Use Field 1 as the starting point. Fields 5 through 10 use the inner 112-pixel scrolling area. Tab moves forward. Shift+Tab moves backward.

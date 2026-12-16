@@ -39,6 +39,51 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/14-checkbox.jpg](../../../design/explorer-review/reference/light/14-checkbox.jpg) | 1141 × 1399 | 239, 289, 377, 426, 514, 639, 727, 777, 865, 1044 |
 | [dark/14-checkbox.jpg](../../../design/explorer-review/reference/dark/14-checkbox.jpg) | 1141 × 1399 | 239, 289, 377, 426, 514, 639, 727, 777, 865, 1044 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 14-checkbox](../../../design/explorer-review/reference/light/14-checkbox.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Checkbox | 272 | 61 | 108 | 18 |
+| Select one or more independent options. | 272 | 100 | 293 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| Checked and unchecked options can be mixed freely. | 272 | 215 | 297 | 11 |
+| Without label | 272 | 330 | 94 | 12 |
+| The label can be supplied by surrounding content. | 272 | 353 | 278 | 11 |
+| Indeterminate | 272 | 467 | 99 | 12 |
+| Disabled | 272 | 680 | 61 | 12 |
+| Labels | 272 | 818 | 46 | 12 |
+| Download updates when the application is idle. | 563 | 906 | 260 | 11 |
+| account | 562 | 959 | 52 | 10 |
+
+[Dark · 14-checkbox](../../../design/explorer-review/reference/dark/14-checkbox.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Checkbox | 272 | 61 | 108 | 18 |
+| Select one or more independent options. | 272 | 100 | 293 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| Checked and unchecked options can be mixed freely. | 272 | 215 | 297 | 11 |
+| Without label | 272 | 330 | 94 | 12 |
+| The label can be supplied by surrounding content. | 272 | 353 | 278 | 11 |
+| Indeterminate | 272 | 467 | 99 | 12 |
+| A group checkbox shows a dash while only some items are checked. | 272 | 490 | 380 | 11 |
+| Disabled | 272 | 680 | 61 | 12 |
+| Both checked and unchecked values remain visible. | 272 | 703 | 286 | 9 |
+| Labels | 272 | 818 | 46 | 12 |
+| Labels can wrap and include supporting content. | 272 | 841 | 270 | 11 |
+| Download updates when the application is idle. | 563 | 906 | 260 | 11 |
+| account | 562 | 959 | 52 | 10 |
+
+</details>
+
 ### Show a partial file selection
 
 Product updates starts clear. Remember this device starts checked. README.md starts checked above Cargo.toml and main.rs, which start clear.

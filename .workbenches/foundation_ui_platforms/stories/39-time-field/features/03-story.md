@@ -32,6 +32,31 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/79-timefield.jpg](../../../design/explorer-review/reference/light/79-timefield.jpg) | 1141 × 1399 | 239, 339, 427, 492, 580, 645, 714, 779, 867, 932 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 79-timefield](../../../design/explorer-review/reference/light/79-timefield.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| TimeField | 271 | 61 | 105 | 18 |
+| Edit a time of day segment by segment, on a 24-hour or 12-hour clock. | 272 | 100 | 507 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| Up/Down change the selected segment; digits type it and move to the next. | 272 | 215 | 420 | 11 |
+| With seconds | 272 | 380 | 97 | 12 |
+| Set the precision to edit seconds as well. | 272 | 403 | 226 | 11 |
+| 12-hour clock | 272 | 533 | 98 | 12 |
+| Disabled | 272 | 686 | 61 | 12 |
+| Invalid | 272 | 820 | 44 | 12 |
+| Show a validation result from the owner. | 272 | 843 | 222 | 9 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.

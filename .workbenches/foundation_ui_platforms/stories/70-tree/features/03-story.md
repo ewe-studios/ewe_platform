@@ -32,6 +32,24 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/83-tree.jpg](../../../design/explorer-review/reference/light/83-tree.jpg) | 1141 × 1399 | 228, 817 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 83-tree](../../../design/explorer-review/reference/light/83-tree.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Tree | 271 | 62 | 47 | 17 |
+| Select Item | 283 | 162 | 71 | 11 |
+| File tree | 272 | 200 | 56 | 12 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.

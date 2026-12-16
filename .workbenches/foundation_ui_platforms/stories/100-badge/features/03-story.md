@@ -39,6 +39,28 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/07-badge.jpg](../../../design/explorer-review/reference/light/07-badge.jpg) | 1141 × 1399 | 220, 269, 338, 419, 488, 569, 638, 719, 788, 869, 938, 1051 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 07-badge](../../../design/explorer-review/reference/light/07-badge.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Badge | 272 | 61 | 68 | 22 |
+| Icon | 272 | 192 | 29 | 12 |
+| Count | 272 | 310 | 42 | 12 |
+| Badge icon | 272 | 450 | 79 | 32 |
+| Dot | 272 | 610 | 25 | 12 |
+| Color | 272 | 760 | 38 | 12 |
+| Nested | 272 | 910 | 50 | 12 |
+
+</details>
+
 ### Cap counts without changing dot markers
 
 Use 99 as the numeric limit. Quantities above that limit show 99+. Keep the marker attached to its host when the size changes.

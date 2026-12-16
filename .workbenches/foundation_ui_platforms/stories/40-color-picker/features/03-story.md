@@ -29,6 +29,28 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/17-colorpicker.jpg](../../../design/explorer-review/reference/light/17-colorpicker.jpg) | 1141 × 1399 | 251, 527, 627, 736 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 17-colorpicker](../../../design/explorer-review/reference/light/17-colorpicker.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| ColorPicker | 272 | 61 | 125 | 18 |
+| Choose and preview a color value. | 272 | 100 | 245 | 15 |
+| Theme Color | 272 | 204 | 92 | 12 |
+| Select a color and preview the resulting value. | 272 | 227 | 255 | 11 |
+| Accent color | 495 | 291 | 91 | 13 |
+| Used for primary actions and highlights. | 496 | 321 | 252 | 14 |
+| Color Select | 272 | 580 | 87 | 12 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.

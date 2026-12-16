@@ -40,6 +40,37 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/16-collapsible.jpg](../../../design/explorer-review/reference/light/16-collapsible.jpg) | 1141 × 1399 | 203, 308, 408, 498, 598, 754, 854, 1030, 1130, 1317 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 16-collapsible](../../../design/explorer-review/reference/light/16-collapsible.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Collapsible | 272 | 61 | 119 | 22 |
+| An interactive element that expands/collapses. | 272 | 100 | 335 | 15 |
+| Basic | 272 | 156 | 38 | 12 |
+| Order #4189 | 523 | 226 | 84 | 11 |
+| Status | 532 | 267 | 40 | 10 |
+| The whole row is the trigger, as used by FAQ entries. | 272 | 384 | 292 | 11 |
+| How do I reset my password? | 536 | 448 | 187 | 14 |
+| Bottom trigger | 272 | 551 | 104 | 15 |
+| The trigger sits on the bottom edge of the card it opens. | 272 | 574 | 313 | 11 |
+| 3 days remaining in cycle | 519 | 620 | 161 | 13 |
+| Billing | 839 | 620 | 33 | 11 |
+| Settings | 272 | 807 | 58 | 15 |
+| Holds optional controls, keeping the default view short. | 272 | 830 | 307 | 11 |
+| Row actions | 272 | 1083 | 86 | 12 |
+| PRDK230454*242SDIFPPL | 660 | 1206 | 152 | 9 |
+| DUILO30454*242SDIFUIP | 660 | 1237 | 147 | 9 |
+
+</details>
+
 ### Preserve the order summary during disclosure
 
 Keep the shipping address and item count in the order example. Keep the notification toggles in Settings.

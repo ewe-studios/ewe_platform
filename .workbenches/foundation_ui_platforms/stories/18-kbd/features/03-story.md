@@ -30,6 +30,26 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/38-kbd.jpg](../../../design/explorer-review/reference/light/38-kbd.jpg) | 1141 × 1399 | 203, 252, 352, 403, 503, 554 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 38-kbd](../../../design/explorer-review/reference/light/38-kbd.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Kbd | 272 | 61 | 42 | 18 |
+| Default | 272 | 156 | 51 | 12 |
+| Outlined | 272 | 305 | 59 | 12 |
+| Label | 272 | 456 | 38 | 12 |
+| Shows text that is not a single keystroke, such as a range or a choice of keys. | 272 | 479 | 431 | 11 |
+
+</details>
+
 ### Keep literal key labels intact
 
 The default row includes the minus and plus shortcuts, Escape, Backspace, slash and Enter. Preserve the outlined treatment in the second section.

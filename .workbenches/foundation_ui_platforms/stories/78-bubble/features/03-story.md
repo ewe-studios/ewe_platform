@@ -44,6 +44,58 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/09-bubble.jpg](../../../design/explorer-review/reference/light/09-bubble.jpg) | 1141 × 1399 | 203, 601, 693, 820, 912, 1107, 1199 |
 | [light/09-bubble-page2.jpg](../../../design/explorer-review/reference/light/09-bubble-page2.jpg) | 1141 × 1399 | 285, 377, 483, 575, 681, 773, 879, 971, 1163, 1255, 1329 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 09-bubble](../../../design/explorer-review/reference/light/09-bubble.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Bubble | 272 | 62 | 75 | 17 |
+| Variants | 272 | 156 | 57 | 12 |
+| The neutral secondary bubble. | 371 | 292 | 196 | 14 |
+| A lower-emphasis muted bubble. | 371 | 349 | 212 | 14 |
+| A softly tinted primary bubble. | 371 | 406 | 195 | 14 |
+| Ghost content is unframed and can use the full row width. | 359 | 568 | 370 | 11 |
+| Alignment | 272 | 646 | 72 | 15 |
+| Reactions | 272 | 865 | 70 | 12 |
+| This bubble has reaction feedback. | 371 | 968 | 222 | 11 |
+| Group | 272 | 1152 | 43 | 15 |
+| Group consecutive bubbles using the shared spacing scale. | 272 | 1175 | 331 | 11 |
+| Can you tell me what changed? | 372 | 1231 | 200 | 14 |
+| The registry route was stale. | 371 | 1280 | 182 | 14 |
+
+[Light · 09-bubble-page2](../../../design/explorer-review/reference/light/09-bubble-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Bubble | 272 | 62 | 75 | 17 |
+| The implementation guide is available online. | 371 | 158 | 288 | 14 |
+| Open the component documentation | 372 | 189 | 236 | 14 |
+| Collapsible content | 272 | 330 | 138 | 15 |
+| The accessibility review found two focus states that need more contrast. | 371 | 409 | 467 | 14 |
+| Tooltip | 272 | 528 | 47 | 15 |
+| Label icon-only reaction controls with their concrete meaning. | 272 | 551 | 345 | 11 |
+| Popover | 272 | 726 | 59 | 15 |
+| Use a semantic popover for contextual failure details. | 272 | 749 | 295 | 11 |
+| The build command could not finish. | 372 | 821 | 229 | 11 |
+| Rich content | 272 | 924 | 90 | 12 |
+| Any GPUI element can be placed directly in the surface. | 272 | 947 | 310 | 11 |
+| design-notes.pdf | 424 | 1003 | 110 | 13 |
+| A longer message wraps naturally within the bubble's available width, | 371 | 1075 | 446 | 14 |
+| preserving the shared text scale, comfortable reading rhythm, and leading | 372 | 1098 | 475 | 14 |
+| alignment. | 371 | 1121 | 67 | 14 |
+| Custom style | 272 | 1208 | 93 | 15 |
+| Caller refinements override the surface defaults. | 272 | 1231 | 268 | 9 |
+| Custom semantic color | 372 | 1287 | 148 | 11 |
+
+</details>
+
 ### Expand the review without changing its neighbors
 
 The paired vertical chevrons belong beside the disclosure label. Keep both detail sentences between the opener and that control.

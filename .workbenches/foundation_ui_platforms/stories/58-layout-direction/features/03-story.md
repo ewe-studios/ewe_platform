@@ -35,6 +35,28 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/40-layout-direction.jpg](../../../design/explorer-review/reference/light/40-layout-direction.jpg) | 1141 × 1399 | 203, 268, 349, 768 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 40-layout-direction](../../../design/explorer-review/reference/light/40-layout-direction.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Layout Direction | 272 | 61 | 176 | 22 |
+| Right-to-left layout follows one global direction for the whole app. | 272 | 100 | 472 | 15 |
+| Direction | 272 | 156 | 64 | 12 |
+| One global setting; components never take a per-instance direction. | 272 | 179 | 379 | 11 |
+| Left to right | 567 | 230 | 83 | 15 |
+| Switch to Right to Left | 675 | 230 | 142 | 14 |
+| Arabic Form | 272 | 321 | 87 | 12 |
+
+</details>
+
 ### Reverse the application direction
 
 Keep the Arabic tabs الحساب, الملف الشخصي and الإعدادات in reading order. The direction applies across the entire application.

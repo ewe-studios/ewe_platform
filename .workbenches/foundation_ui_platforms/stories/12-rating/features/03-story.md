@@ -30,6 +30,27 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/56-rating.jpg](../../../design/explorer-review/reference/light/56-rating.jpg) | 1141 × 1399 | 239, 292, 361, 414, 483, 536 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 56-rating](../../../design/explorer-review/reference/light/56-rating.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Rating | 272 | 61 | 68 | 23 |
+| A simple interactive star rating component. | 272 | 100 | 309 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| Select a value directly from the rating. | 272 | 215 | 210 | 11 |
+| Disabled | 272 | 333 | 61 | 12 |
+| Color | 272 | 455 | 38 | 12 |
+
+</details>
+
 ### Reflect a choice in the color example
 
 Show five stars in each row. Default and Color start at three. Disabled stays at two.
@@ -48,6 +69,12 @@ Scenario: Reflect a choice in the color example
 
 The desktop sidebar places **Rating** at position 56, counting Introduction as the first page.
 Searching for `rating` leaves only **Rating**. Keep the heading and status name equal to the selected row.
+
+### Symbols by state
+
+Use [StarFill](../../../design/kit-icons/star-fill.svg) for a filled star and [Star](../../../design/kit-icons/star.svg) for an empty star. Keep the five centers in place as the value changes.
+
+Kit source under `crates/component/src` — `rating.rs`.
 <!-- kit-reference-end -->
 
 ## Context

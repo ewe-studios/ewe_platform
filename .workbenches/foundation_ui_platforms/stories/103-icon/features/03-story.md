@@ -39,6 +39,37 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/34-icon.jpg](../../../design/explorer-review/reference/light/34-icon.jpg) | 1141 × 1399 | 203, 303, 403, 462, 562, 613, 713, 770, 870, 935, 1035, 1088 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 34-icon](../../../design/explorer-review/reference/light/34-icon.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Icon | 272 | 62 | 45 | 17 |
+| SVG Icons based on Lucide.dev | 272 | 100 | 227 | 12 |
+| SVG bytes | 272 | 156 | 74 | 15 |
+| Embedded icons share the same sizing, colors, and loading behavior. | 272 | 179 | 386 | 11 |
+| Actions | 825 | 230 | 48 | 11 |
+| Choose a button or menu item to try the icon slots. | 511 | 270 | 322 | 13 |
+| Cloning and views | 272 | 356 | 130 | 15 |
+| Both arrows retain their SVG bytes and 90° rotation. | 272 | 379 | 288 | 11 |
+| Icons | 272 | 515 | 37 | 12 |
+| Common interface symbols from the bundled icon set. | 272 | 538 | 302 | 11 |
+| Color | 272 | 666 | 38 | 12 |
+| Icons inherit semantic foreground colors. | 272 | 689 | 230 | 11 |
+| Icon Buttons | 272 | 823 | 90 | 12 |
+| Icons can be used as compact button content. | 272 | 846 | 257 | 11 |
+| Custom Size | 272 | 988 | 89 | 12 |
+| Explicit dimensions support dense controls and counters. | 272 | 1011 | 319 | 11 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.

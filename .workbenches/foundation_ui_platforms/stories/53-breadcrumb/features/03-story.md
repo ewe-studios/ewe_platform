@@ -35,6 +35,26 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/08-breadcrumb.jpg](../../../design/explorer-review/reference/light/08-breadcrumb.jpg) | 1141 × 1399 | 203, 259, 359, 415 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 08-breadcrumb](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Breadcrumb | 272 | 61 | 132 | 18 |
+| A breadcrumb navigation element that shows the current location in a hierarchy. | 272 | 100 | 575 | 15 |
+| Shows the current location in a hierarchy. | 272 | 179 | 229 | 11 |
+| Interactive | 272 | 312 | 75 | 12 |
+| Earlier levels can respond to navigation clicks. | 272 | 335 | 255 | 11 |
+
+</details>
+
 ### Two independent trails
 
 ![Default and Interactive in Kit](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)

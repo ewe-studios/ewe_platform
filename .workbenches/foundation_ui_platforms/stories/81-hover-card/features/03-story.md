@@ -32,6 +32,42 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/33-hovercard.jpg](../../../design/explorer-review/reference/light/33-hovercard.jpg) | 1141 × 1399 | 203, 259, 359, 418, 518, 604, 704, 769, 869, 982 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 33-hovercard](../../../design/explorer-review/reference/light/33-hovercard.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| HoverCard | 272 | 61 | 115 | 18 |
+| Default | 272 | 156 | 51 | 12 |
+| Hover over me | 652 | 227 | 92 | 10 |
+| Rich Content | 272 | 312 | 92 | 12 |
+| Cards can contain avatars, typography, and structured details. | 272 | 335 | 346 | 11 |
+| Long Content | 272 | 471 | 97 | 15 |
+| Bound the body and give the overflow one scroll owner, so a long card keeps its footprint. | 272 | 494 | 501 | 11 |
+| Hover for documentation | 608 | 541 | 179 | 13 |
+| Scroll inside the card for the rest | 606 | 574 | 183 | 9 |
+| Timing | 272 | 657 | 47 | 15 |
+| Open and close delays can match the interaction context. | 272 | 680 | 320 | 11 |
+| Fast Open (200ms) | 549 | 731 | 122 | 14 |
+| Slow Open (1000ms) | 712 | 731 | 133 | 14 |
+| Position | 272 | 822 | 56 | 12 |
+| Content can anchor to each side of its trigger. | 272 | 845 | 255 | 11 |
+| Top Left | 566 | 896 | 53 | 14 |
+| Top Right | 767 | 896 | 61 | 14 |
+| Top Center | 657 | 897 | 71 | 13 |
+| Bottom Left | 532 | 944 | 75 | 11 |
+| Bottom Right | 780 | 944 | 83 | 14 |
+| Bottom Center | 647 | 945 | 93 | 10 |
+
+</details>
+
 ### Cancel an early pointer visit
 
 The default opening and closing delays are 600 and 300 milliseconds. Fast Open uses 200 and 100 milliseconds.

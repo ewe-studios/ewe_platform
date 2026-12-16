@@ -23,6 +23,50 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/20-datatable.jpg](../../../design/explorer-review/reference/light/20-datatable.jpg) | 1141 × 1399 | 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512, 544, 576, 608, 640, 672, 704, 736, 768, 800, 832, 864, 896, 928, 960, 992, 1024, 1056, 1088, 1120, 1152, 1184, 1216, 1248, 1280, 1312, 1317 |
 | [dark/20-datatable.jpg](../../../design/explorer-review/reference/dark/20-datatable.jpg) | 1141 × 1399 | 224, 256, 288, 305, 337, 369, 401, 433, 465, 497, 529, 561, 593, 625, 657, 689, 721, 753, 785, 817, 849, 881, 913, 945, 977, 1009, 1041, 1073, 1105, 1137, 1169, 1201, 1233, 1265, 1297 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 20-datatable](../../../design/explorer-review/reference/light/20-datatable.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| DataTable | 272 | 61 | 105 | 18 |
+| A complex data table with selection, sorting, column moving, and loading more. | 272 | 100 | 571 | 15 |
+| Export CSV | 1043 | 159 | 73 | 13 |
+| Stock | 454 | 204 | 36 | 10 |
+| Quote | 1054 | 204 | 38 | 11 |
+| Identity | 448 | 236 | 47 | 12 |
+| Change | 747 | 236 | 48 | 13 |
+| Last | 1060 | 236 | 26 | 10 |
+| Market | 341 | 268 | 43 | 10 |
+| Name | 401 | 268 | 36 | 10 |
+| Symbol | 581 | 268 | 46 | 12 |
+| Volume | 909 | 268 | 46 | 10 |
+| HK | 341 | 620 | 18 | 10 |
+| HK | 341 | 652 | 18 | 10 |
+| HK | 341 | 908 | 18 | 10 |
+| 0700.HK | 581 | 1036 | 55 | 10 |
+| HK | 341 | 1260 | 18 | 10 |
+| HK | 341 | 1292 | 18 | 10 |
+
+[Dark · 20-datatable](../../../design/explorer-review/reference/dark/20-datatable.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| DataTable | 272 | 61 | 105 | 18 |
+| A complex data table with selection, sorting, column moving, and loading more. | 272 | 100 | 571 | 15 |
+| Export CSV | 1043 | 158 | 73 | 14 |
+| HK | 341 | 349 | 18 | 10 |
+| HK | 341 | 797 | 18 | 10 |
+| HK | 341 | 1053 | 18 | 10 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.
@@ -87,6 +131,13 @@ The price column stays at the right edge. Keep positive changes green and negati
 
 The toolbar starts at Medium, Default header height, 5000 rows and zero extra columns. Options, Go To and Export CSV follow.
 The table exposes sort actions for Symbol, Chg and Chg%.
+
+### Symbols by state
+
+Unsorted columns use [ChevronsUpDown](../../../design/kit-icons/chevrons-up-down.svg). Ascending and descending columns use [SortAscending](../../../design/kit-icons/sort-ascending.svg) and [SortDescending](../../../design/kit-icons/sort-descending.svg).
+The standard empty table uses [Inbox](../../../design/kit-icons/inbox.svg).
+
+Kit source under `crates/component/src` — `table/state.rs`, `table/delegate.rs`.
 <!-- kit-reference-end -->
 
 ## Context

@@ -38,6 +38,33 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/70-spinner.jpg](../../../design/explorer-review/reference/light/70-spinner.jpg) | 1141 × 1399 | 239, 288, 376, 425, 513, 610, 698, 747, 835, 884 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 70-spinner](../../../design/explorer-review/reference/light/70-spinner.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Spinner | 272 | 61 | 83 | 22 |
+| Displays an spinner showing the completion progress of a task. | 272 | 100 | 454 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| An indeterminate loading indicator. | 271 | 215 | 194 | 11 |
+| Color | 272 | 329 | 38 | 12 |
+| Use a color that suits the surrounding status. | 272 | 352 | 249 | 11 |
+| Custom size | 272 | 466 | 88 | 12 |
+| A fixed pixel size is also supported. | 271 | 489 | 194 | 11 |
+| Icon | 272 | 651 | 29 | 12 |
+| Replace the default spinner glyph. | 272 | 674 | 188 | 11 |
+| Easing | 272 | 788 | 46 | 15 |
+| Customize the rotation timing curve. | 272 | 811 | 200 | 11 |
+
+</details>
+
 ### Preserve the center during rotation
 
 The default spinner turns once in 800 milliseconds with smooth acceleration and deceleration. The custom size is 64 pixels.

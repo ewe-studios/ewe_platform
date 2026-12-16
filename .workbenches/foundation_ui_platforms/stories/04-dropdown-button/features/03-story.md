@@ -30,6 +30,26 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/26-dropdownbutton.jpg](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg) | 1141 × 1399 | 279, 344, 425, 490, 571, 628 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 26-dropdownbutton](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| DropdownButton | 272 | 61 | 184 | 22 |
+| A button with an attached dropdown menu for additional options. | 272 | 100 | 468 | 15 |
+| Basic split | 272 | 251 | 72 | 15 |
+| Inner button options | 272 | 397 | 145 | 15 |
+| Inherited styling | 272 | 543 | 114 | 15 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.

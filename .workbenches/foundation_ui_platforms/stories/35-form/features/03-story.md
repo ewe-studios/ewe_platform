@@ -23,6 +23,50 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/30-form.jpg](../../../design/explorer-review/reference/light/30-form.jpg) | 1141 × 1399 | 203, 241, 272, 308, 339, 375, 492, 583, 614, 701, 732 |
 | [dark/30-form.jpg](../../../design/explorer-review/reference/dark/30-form.jpg) | 1141 × 1399 | 203 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 30-form](../../../design/explorer-review/reference/light/30-form.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Form | 272 | 62 | 54 | 17 |
+| Form to collect multiple inputs. | 272 | 100 | 222 | 15 |
+| Name | 288 | 223 | 36 | 10 |
+| Mr. | 300 | 252 | 19 | 10 |
+| Enter text here... | 299 | 310 | 105 | 28 |
+| Bio | 288 | 356 | 19 | 11 |
+| Use at most 100 words to describe yourself. | 288 | 500 | 244 | 11 |
+| This is a full width form field. | 287 | 528 | 206 | 13 |
+| Please select your birthday | 288 | 564 | 173 | 14 |
+| Select your birthday, we will send you a gift. | 288 | 622 | 243 | 11 |
+| Subscribe our newsletter | 332 | 650 | 160 | 11 |
+| Theme color | 287 | 682 | 81 | 11 |
+
+[Dark · 30-form](../../../design/explorer-review/reference/dark/30-form.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Form | 272 | 61 | 54 | 18 |
+| Form to collect multiple inputs. | 272 | 100 | 222 | 15 |
+| Name | 288 | 223 | 36 | 10 |
+| Mr. | 300 | 252 | 19 | 10 |
+| Enter text here... | 299 | 310 | 105 | 28 |
+| Bio | 288 | 356 | 19 | 11 |
+| Use at most 100 words to describe yourself. | 288 | 500 | 244 | 11 |
+| This is a full width form field. | 287 | 529 | 206 | 12 |
+| Please select your birthday | 288 | 564 | 174 | 14 |
+| Select your birthday, we will send you a gift. | 288 | 622 | 243 | 11 |
+| Subscribe our newsletter | 332 | 650 | 160 | 11 |
+| Theme color | 287 | 682 | 81 | 11 |
+
+</details>
+
 ### Reflow the form without losing input
 
 Name offers Mr., Mrs., Ms. and Dr. The Bio instruction reads “Use at most 100 words to describe yourself.”
@@ -46,6 +90,12 @@ Searching for `form` leaves only **Form**. Keep the heading and status name equa
 
 The title starts at Mr. and the name reads Jason Lee. The multiline field contains “Hello 世界，this is GPUI component.”
 Subscribe our newsletter starts off.
+
+### Symbols by state
+
+Use [CircleX](../../../design/kit-icons/circle-x.svg) beside the field error. Keep the circle around the cross.
+
+Kit source under `crates/component/src` — `form/field.rs`.
 <!-- kit-reference-end -->
 
 ## Context

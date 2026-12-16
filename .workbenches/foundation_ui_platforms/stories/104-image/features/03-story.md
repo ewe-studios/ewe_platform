@@ -28,6 +28,25 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/35-image.jpg](../../../design/explorer-review/reference/light/35-image.jpg) | 1141 × 1399 | 203, 416 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 35-image](../../../design/explorer-review/reference/light/35-image.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Image | 272 | 62 | 66 | 22 |
+| Image and SVG image supported. | 272 | 100 | 241 | 15 |
+| Remote SVG | 272 | 156 | 90 | 12 |
+| Loads and renders an SVG from a remote URL. | 272 | 179 | 258 | 9 |
+
+</details>
+
 ### Center the remote artwork
 
 Use the Kit asset `https://pub.lbkrs.com/files/202503/vEnnmgUM6bo362ya/sdk.svg`. The reference section is 480 pixels wide.

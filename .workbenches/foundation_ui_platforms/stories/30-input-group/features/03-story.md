@@ -41,6 +41,30 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/37-input-group.jpg](../../../design/explorer-review/reference/light/37-input-group.jpg) | 1141 × 1399 | 184, 249, 341, 812, 904, 1065, 1157, 1366 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 37-input-group](../../../design/explorer-review/reference/light/37-input-group.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Input Group | 272 | 61 | 127 | 22 |
+| Compose inputs and textareas with icons, text, actions, and toolbars in one frame. | 272 | 99 | 591 | 16 |
+| Default | 272 | 156 | 51 | 12 |
+| Alignment | 272 | 293 | 72 | 16 |
+| Enter password | 518 | 488 | 98 | 12 |
+| Text | 272 | 1110 | 29 | 12 |
+| Leading and trailing text share the input frame. | 272 | 1133 | 259 | 11 |
+| .com | 852 | 1283 | 30 | 8 |
+| @company.com | 781 | 1329 | 101 | 13 |
+
+</details>
+
 ### Select the complete read-only address
 
 At the end of the documentation field, Copy URL uses the Copy symbol and changes to Check after copying.

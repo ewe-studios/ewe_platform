@@ -31,6 +31,107 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/78-theme-colors-visual-only-page3.jpg](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page3.jpg) | 1141 × 1399 | No continuous line in the measured area |
 | [light/78-theme-colors-visual-only-page4.jpg](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page4.jpg) | 1141 × 1399 | No continuous line in the measured area |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 78-theme-colors-visual-only](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Theme Colors | 271 | 61 | 151 | 18 |
+| A color theme viewer to explore colors organized by categories. | 272 | 100 | 458 | 15 |
+| Options | 1066 | 202 | 49 | 14 |
+| Global | 605 | 260 | 47 | 12 |
+| Global | 292 | 300 | 39 | 11 |
+| Background | 681 | 313 | 76 | 14 |
+| Background | 317 | 330 | 76 | 14 |
+| Foreground | 681 | 393 | 73 | 14 |
+| Foreground | 317 | 395 | 73 | 13 |
+| Primary | 605 | 546 | 58 | 16 |
+| Background | 917 | 600 | 76 | 14 |
+| Base | 292 | 637 | 30 | 10 |
+| Foreground | 681 | 680 | 73 | 14 |
+| Secondary | 605 | 754 | 80 | 15 |
+| Input | 292 | 781 | 32 | 13 |
+| Background | 917 | 807 | 76 | 14 |
+| List | 292 | 817 | 22 | 10 |
+| Foreground | 681 | 888 | 73 | 13 |
+| Accent | 604 | 961 | 53 | 12 |
+| Background | 681 | 1014 | 76 | 14 |
+| Foreground | 917 | 1015 | 73 | 13 |
+| Base | 605 | 1088 | 36 | 12 |
+
+[Light · 78-theme-colors-visual-only-page2](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Theme Colors | 271 | 61 | 151 | 18 |
+| A color theme viewer to explore colors organized by categories. | 272 | 100 | 458 | 15 |
+| Options | 1066 | 202 | 49 | 14 |
+| Global | 292 | 300 | 39 | 11 |
+| Background | 317 | 330 | 76 | 14 |
+| Foreground | 317 | 394 | 73 | 14 |
+| Base | 292 | 637 | 30 | 10 |
+| Input | 292 | 781 | 32 | 13 |
+| List | 292 | 817 | 22 | 10 |
+| Background | 681 | 968 | 76 | 14 |
+| Foreground | 917 | 968 | 73 | 14 |
+| Background | 681 | 1095 | 76 | 14 |
+| Foreground | 917 | 1095 | 73 | 14 |
+| Input | 605 | 1169 | 38 | 15 |
+
+[Light · 78-theme-colors-visual-only-page3](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page3.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Theme Colors | 271 | 61 | 151 | 18 |
+| A color theme viewer to explore colors organized by categories. | 272 | 100 | 458 | 15 |
+| Options | 1066 | 202 | 49 | 14 |
+| List | 605 | 261 | 26 | 12 |
+| Global | 292 | 300 | 39 | 11 |
+| Background | 317 | 330 | 76 | 14 |
+| Background | 681 | 394 | 76 | 14 |
+| Foreground | 317 | 395 | 73 | 13 |
+| Base | 292 | 637 | 30 | 10 |
+| Background | 681 | 681 | 76 | 14 |
+| Foreground | 917 | 681 | 73 | 14 |
+| Sidebar | 605 | 754 | 57 | 13 |
+| Input | 292 | 781 | 32 | 13 |
+| List | 292 | 817 | 22 | 10 |
+| Background | 681 | 888 | 76 | 14 |
+| Foreground | 681 | 969 | 73 | 13 |
+| Background | 681 | 1175 | 76 | 14 |
+
+[Light · 78-theme-colors-visual-only-page4](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page4.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Theme Colors | 271 | 61 | 151 | 18 |
+| A color theme viewer to explore colors organized by categories. | 272 | 100 | 458 | 15 |
+| Options | 1066 | 202 | 49 | 14 |
+| Global | 292 | 300 | 39 | 11 |
+| Background | 317 | 330 | 76 | 14 |
+| Background | 681 | 331 | 76 | 14 |
+| Foreground | 917 | 331 | 73 | 14 |
+| Foreground | 317 | 395 | 73 | 13 |
+| Background | 681 | 458 | 76 | 14 |
+| Base | 292 | 637 | 30 | 10 |
+| Background | 681 | 665 | 76 | 14 |
+| Foreground | 917 | 665 | 73 | 14 |
+| Input | 292 | 781 | 32 | 13 |
+| Background | 681 | 792 | 76 | 14 |
+| List | 292 | 817 | 22 | 10 |
+| Background | 681 | 999 | 76 | 14 |
+| Background | 681 | 1286 | 76 | 14 |
+| Foreground | 917 | 1286 | 73 | 14 |
+
+</details>
+
 ### Search a color by its hexadecimal prefix
 
 Trim the query and ignore case. Match any part of a category or entry name. A category match keeps all entries in that category.
