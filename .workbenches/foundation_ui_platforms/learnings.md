@@ -1,5 +1,10 @@
 # Findings
 
+## Review forty gallery headings and the Editor tabs
+
+The first scan ignores state images and separate example files. Input Group alone has twelve more sections in examples.rs.
+A heading match cannot prove a user action. Reveal jump button exposes Latest. Only Latest returns to message 18.
+
 ## Acceptance scenarios for three gallery pages
 
 A panel can point up while it sits below a button. Record the panel and pointer positions separately.

@@ -23,7 +23,10 @@ Feature: Bubble in the component gallery
     When I inspect the guide link
     Then “The implementation guide is available online.” appears above “Open the component documentation”
     And the link points to https://gpui-kit.com/
-    And the next bubble shows “The generated report is ready.” beside Open report
+    And the outlined guide bubble and muted report bubble share a left edge
+    And the guide sentence and its underlined link have an 8 point vertical gap at the default scale
+    And the report bubble starts 12 points below the guide bubble at the default scale
+    And “The generated report is ready.” and Open report share one row with a 12 point gap
 
   Scenario: Choose Show more
     Given the accessibility review is collapsed

@@ -80,7 +80,9 @@ Feature: AlertDialog in the component gallery
   Scenario: Open Confirmation
     Given the confirmation example is visible
     When I open Confirmation
-    Then the question Are you sure? has OK and Cancel actions
+    Then “Are you sure?” appears above “Continue with this action?”
+    And Cancel precedes OK in the footer
+    And the page behind the dialog cannot receive input
 
   Scenario: Choose Close
     Given Sync in progress is open

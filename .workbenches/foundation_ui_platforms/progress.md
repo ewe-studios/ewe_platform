@@ -1,5 +1,11 @@
 # Progress
 
+## Review forty gallery headings and the Editor tabs
+
+Three reviews cover 15 pages. Existing frames show 16 flagged headings. New frames show the other 24.
+The 22 new images include five Editor states. Issue #2623 tracks the vertical arrows.
+Live checks cover Calendar confirmation, the custom jump action, completion insertion and undo. Other interactions still need review.
+
 ## Acceptance scenarios for three gallery pages
 
 Seven scenarios record the measured layouts and interaction results in the three gallery feature files.

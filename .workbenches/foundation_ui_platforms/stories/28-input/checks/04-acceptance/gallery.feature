@@ -53,9 +53,22 @@ Feature: Input in the component gallery
     Then only the active example clears
 
   Scenario: Enter a different value
-    Given a text field has focus
-    When I enter a different value
-    Then Focused value follows the active field without changing the other inputs
+    Given Clear on Escape has focus and contains no text
+    When I enter A9
+    Then Focused value shows the active value A9
+    And the other fields keep their values
+
+  Scenario: Read the value without a focused input
+    Given no input has focus
+    When I inspect Focused value
+    Then the readout says “Value: None”
+
+  Scenario: Compare the three field decorations
+    Given the three Prefix and suffix fields are empty
+    When I read the fields from top to bottom
+    Then the first has Search on the left only
+    And the second has Search on the left and Info on the right
+    And the third has Info on the right only
 
   Scenario: Open its context menu
     Given the custom field is visible

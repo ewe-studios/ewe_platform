@@ -29,13 +29,13 @@ I open the Editor example or its shared host in the gallery.
 
 ### Example Undo a text edit
 
-I undo the insertion of x. The editor restores print().
+I undo a completion and recover my original query.
 
 #### Narratives
 
-1. The latest edit changed print() to print(x).
+1. In Completions, I type fl and press Return to accept flag.
 2. I undo the edit.
-3. The editor restores print().
+3. The line reads fl again.
 
 #### Activities
 
@@ -43,13 +43,13 @@ I undo the insertion of x. The editor restores print().
 
 ### Example Show resized editor text
 
-I apply a larger font size. The text grows and the three lines retain their characters.
+I select 16px in Options. The text grows and all 64 source lines retain their characters.
 
 #### Narratives
 
-1. A focused editor contains three lines.
-2. I apply a larger font size.
-3. The text grows and the three lines retain their characters.
+1. Code shows the original ProjectOverview source at 13 pixels.
+2. I select 16px in Options.
+3. The text grows and all 64 source lines retain their characters.
 
 #### Activities
 

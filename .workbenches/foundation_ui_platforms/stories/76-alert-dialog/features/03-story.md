@@ -214,6 +214,12 @@ The account warning places Cancel beside Delete. The session footer offers only 
 These are demonstration messages. The gallery does not change a real account or system permission.
 
 
+### Distinguish the two final prompts
+
+Open Confirmation shows “Are you sure?” above “Continue with this action?”.
+Its footer shows Cancel before OK. Either choice closes this prompt.
+Close During Sync opens a separate warning. Its footer shows Wait before Close.
+
 ### Keep the sync warning open
 
 Center Review Notice, Open Confirmation and Close During Sync in separate rows.

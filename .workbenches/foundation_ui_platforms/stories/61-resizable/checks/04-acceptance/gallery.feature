@@ -111,3 +111,9 @@ Feature: Resizable in the component gallery
     When I read the control row
     Then Compact left → 100 and Reset left → 200 precede Compact right → 80 and Reset right → 200
     And Left and Right each occupy 200 pixels beside Center (grow)
+
+  Scenario: Stop shrinking the fixed right pane
+    Given Flex Behavior shows Use flex_none: ON with Left at 200 pixels and Right at 280 pixels
+    When I drag the right divider 120 pixels toward the right edge
+    Then Right stops at 200 pixels and Center gains 80 pixels
+    And Left stays at 200 pixels

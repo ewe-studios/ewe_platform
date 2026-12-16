@@ -167,6 +167,22 @@ Kit `empty_story.rs` uses Alex Morgan from portrait 5518 for Alex is offline.
 The Avatar group repeats Alex Morgan first, then Taylor Lee from 28998859 and Sam Chen from 20092316.
 Keep that order and the three identities when the portraits overlap.
 
+### Compare the lower examples at 1600 × 1200
+
+Center three overlapping circular portraits above No team members. Keep the invitation action below the description.
+The Archive field spans x 288–1566. Put the search symbol on the left and the clear symbol on the right.
+Center No projects found, the explanation and Clear search below that field.
+In Custom content, center the narrower Search pages… field at x 735–1118.
+Place Need help? beside the underlined Read the documentation link below it.
+The constrained card centers on the page. Align its Inbox symbol, Chinese text and button to the left inside the card.
+Minimal centers two lines without any symbol or action.
+
+### Kit window at 1600 × 1200
+
+![Avatar group precedes the Search example with Archive in its field.](../../../design/explorer-review/reference/states/kit-empty-mid.png)
+
+![Custom content, Constrained layout and Minimal end the page.](../../../design/explorer-review/reference/states/kit-empty-end.png)
+
 <!-- kit-reference-end -->
 
 ## Context

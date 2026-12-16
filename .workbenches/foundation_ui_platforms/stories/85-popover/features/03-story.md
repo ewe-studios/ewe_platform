@@ -143,7 +143,8 @@ The text describes the preferred direction. Available space determines the final
 ### Delayed menu and right-click results
 
 Async Menu contains Copy, a separator and Async Submenu. The submenu starts with “Loading...”.
-One second after the menu starts loading, three choices replace that line.
+The one-second delay starts when Async Menu opens. Entering the submenu does not restart it.
+After that delay, three choices replace the loading line. Copy stays above the divider in the parent menu.
 
 | Choice | Message under the example |
 | --- | --- |

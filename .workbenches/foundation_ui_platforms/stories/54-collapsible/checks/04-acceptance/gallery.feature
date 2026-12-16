@@ -166,3 +166,13 @@ Feature: Collapsible in the component gallery
     Given Profile is expanded
     When I collapse Jason Lee’s profile
     Then JL and @huacnlee stay visible while the three detail rows disappear
+
+  Scenario: Restore the profile details in order
+    Given Profile is closed and ui is open
+    When I choose the @huacnlee row
+    Then the avatar and handle stay above these rows with each value after its label
+      | Symbol   | Label         | Value          |
+      | Inbox    | Last activity | 2 hours ago    |
+      | Calendar | Online since  | Today, 9:00 AM |
+      | Globe    | Location      | Hong Kong      |
+    And ui still shows button.rs, card.rs and dialog.rs in order

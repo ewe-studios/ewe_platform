@@ -526,6 +526,12 @@ The example supplies the demonstration text `this-is-password-中文🚀🎉`.
 The field starts masked. Reveal shows the two Chinese characters and both emoji after the final hyphen.
 Masking again keeps that text. Clearing the value reveals the password prompt.
 
+### Kit window at 1600 × 1200
+
+![Prefix and suffix shows three distinct icon arrangements.](../../../design/explorer-review/reference/states/kit-input-mid.png)
+
+![Focused value follows Clear on Escape.](../../../design/explorer-review/reference/states/kit-input-focus.png)
+
 <!-- kit-reference-end -->
 
 ## Context

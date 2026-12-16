@@ -196,6 +196,25 @@ Scenario: Stop a second response partway through
 | Conversation divider | Unread |
 | Conversation prompt | How can I help you today? |
 
+### Distinguish the three message lists at 1600 × 1200
+
+The history, custom and application lists use separate positions. Their centered frames span x 719–1134.
+History starts with 14 messages. The last five visible rows are 10 through 14.
+Row 12 sits on the right. Row 13 wraps on the left.
+Each lower list starts at message 18. Rows 15 and 18 sit on the right. Row 17 wraps on the left.
+In Custom jump button, Hidden follows Reveal jump button. Visible replaces Hidden when the first message appears.
+The small outlined Latest button sits at the bottom center with a downward arrow.
+In Application-owned controls, Scroll to first precedes the outlined Jump to latest above the list.
+At the end, Jump to latest is unavailable. The list has no floating arrow or scrollbar.
+
+### Kit window at 1600 × 1200
+
+![Loading earlier messages starts at the end of the history list.](../../../design/explorer-review/reference/states/kit-scroller-history.png)
+
+![Both lower lists initially end with message 18.](../../../design/explorer-review/reference/states/kit-scroller-end.png)
+
+![Reveal jump button changes only the custom list. Latest appears over that list.](../../../design/explorer-review/reference/states/kit-scroller-reveal.png)
+
 <!-- kit-reference-end -->
 
 ## Context

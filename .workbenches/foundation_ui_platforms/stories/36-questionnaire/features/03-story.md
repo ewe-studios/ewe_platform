@@ -112,6 +112,24 @@ Scenario: Type a custom answer without firing shortcuts
   And the letter shortcuts do not select any of the three preset answers
 ```
 
+### Read the independent questionnaires
+
+Navigation state places Reset complete flow above the current question, status, navigation, answers and event history.
+The initial summary reads “Current: direction · enabled items: 3 · complete: false”.
+
+Card and Dialog composition and Custom choice composition each use at most 600 points of width.
+The outlined Workspace access card asks “Who can use this workspace?” with Team members before Everyone.
+The next question asks “Send setup updates?” with Yes before No.
+Open Questionnaire Dialog sits below the card. It opens Workspace setup with Cancel in the footer.
+The dialog asks “Which workspace should we open?” with Personal before Team.
+The second step asks “How should we verify the setup?” with Targeted checks before Full verification.
+Both steps require an answer.
+
+Choose a presentation lists Compact before Comfortable. Compact has an outlined shortcut and a circular indicator.
+The circle changes from the muted color to the primary color on selection.
+“A custom indicator and composed description.” sits below Compact.
+Comfortable uses 65 percent opacity for its indicator and shortcut.
+
 ### Pointer and keyboard behavior
 
 Up and Down move among answers. In a text field with content, leave editing keys to the field.
@@ -156,6 +174,21 @@ The initial page exposes Submit. The window does not expose the individual quest
 | Validation and external errors, clear | Clear error |
 | Shortcuts and keyboard, navigation | Up/Down: move through choices and the freeform input; text editing keeps native arrow behavior. |
 | Shortcuts and keyboard, activation | A–Z or 1–9: activate enabled choices. While input is focused, typed characters edit the draft and are not intercepted. |
+
+### Kit window at 1600 × 1200
+
+```gherkin
+Scenario: Open the setup dialog without replacing the access card
+  Given the Workspace access card asks who can use this workspace
+  When I choose Open Questionnaire Dialog
+  Then Workspace setup asks “Which workspace should we open?”
+  And Personal precedes Team
+  And Cancel appears in the footer
+```
+
+![Navigation state includes the reset control and the event history.](../../../design/explorer-review/reference/states/kit-questionnaire-nav.png)
+
+![Card and Dialog composition precedes Custom choice composition.](../../../design/explorer-review/reference/states/kit-questionnaire-end.png)
 
 <!-- kit-reference-end -->
 

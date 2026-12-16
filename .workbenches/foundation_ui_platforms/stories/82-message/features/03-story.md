@@ -185,16 +185,30 @@ The separate reaction reads “👍 2”. Its help text reads “Like this respo
 | Header and footer, reply header | You · Just now |
 | Header and footer, reply | Thank you for the quick update. |
 | Attachment, request | Can you use this image on the cover? |
+| Attachment, reply | Done. Here is the updated report. |
+| Attachment, file | sales-dashboard.pdf |
+| Attachment, details | PDF · 2.4 MB |
 | Multiple bubbles, sender | Assistant |
 | Multiple bubbles, response | Keep lifecycle state on the attachment, preserve the sender's alignment, and expose every action as an existing semantic Button. |
 | Group, draft | I attached the draft. |
 
+
+### Separate the preview from the document
+
+The image sits above the right aligned cover question.
+Alice’s reply starts on the left. Her initials appear beside the file row.
+The narrow title ends in an ellipsis in the second light image. The full file name remains sales-dashboard.pdf.
+The document icon, two lines of file details and Open form one row.
 
 ### Read the Support message as one group
 
 Kit `message_story.rs` uses a 32-pixel avatar named Support team.
 The heading reads “Support · 10:42 AM”. The secondary bubble reads “Your issue has been assigned to the team.”
 The footer “Read by 3 people” belongs to that bubble. Keep the avatar name separate from the visible sender.
+
+### Kit window at 1600 × 1200
+
+![Attachment places the cover question and file reply on opposite sides.](../../../design/explorer-review/reference/states/kit-message.png)
 
 <!-- kit-reference-end -->
 

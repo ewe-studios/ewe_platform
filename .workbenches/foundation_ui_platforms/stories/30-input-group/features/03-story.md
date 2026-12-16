@@ -17,11 +17,23 @@ Page description — “Compose inputs and textareas with icons, text, actions, 
 | Heading | Description |
 | --- | --- |
 | Default | — |
+| Alignment | Place addons before, after, above, or below the control. |
+| Icons | Leading, paired, and multiple trailing icons. |
 | Text | Leading and trailing text share the input frame. |
 | Buttons | Multiple native actions retain their own behavior and focus. |
+| Tooltips | Compact help triggers keep the explanation beside its field. |
+| Dropdown menus | Menus act on the filename or choose the search scope and country code. |
+| Popover | A native popover keeps contextual details attached to its trigger. |
+| Labels and descriptions | — |
+| Text and icon actions | Use larger buttons for a clear text action; keep secondary actions compact. |
 | Keyboard shortcut and loading | — |
+| Spinner placement | Progress can lead, trail, or sit next to status text. |
 | Validation and disabled | — |
+| Textarea variants | — |
 | Textarea toolbars | — |
+| Comment composer | Cancel clears the draft; Post keeps the submitted text below the composer. |
+| Auto-growing textarea | The textarea keeps its own typography; the footer holds a primary submit action. |
+| Form composition | Use Field and GroupBox to keep labels, descriptions, and the save action together. |
 | Chat textarea | The retained textarea grows with the message; its actions remain below it. |
 | Sizes | — |
 
@@ -133,7 +145,7 @@ The drawings below use a common preview size. The Kit image gives the final prop
 | Symbol | Placement and state |
 | --- | --- |
 | <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="search"> | Place the magnifier before the leading search field. |
-| <img src="../../../design/kit-icons/eye-off.svg" width="24" height="24" alt="eye-off"> | Place the crossed eye after the concealed password. |
+| <img src="../../../design/kit-icons/eye-off.svg" width="24" height="24" alt="eye-off"> | Place the crossed eye after the concealed password in Alignment. In Buttons, EyeOff appears when the user reveals the password. |
 | <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="inbox"> | Use the tray before the email address and profile email. |
 | <img src="../../../design/kit-icons/user.svg" width="24" height="24" alt="user"> | Place the person before the verified username. |
 | <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="check"> | Put the check after the verified username. |
@@ -148,7 +160,8 @@ The drawings below use a common preview size. The Kit image gives the final prop
 | Example or state | Exact Kit text |
 | --- | --- |
 | Validation and disabled, empty email | you@example.com |
-| Keyboard shortcut and loading, empty search | Searching… |
+| Keyboard shortcut and loading, editable search | Search… |
+| Keyboard shortcut and loading, read-only search | Searching… |
 | Chat textarea, empty message | Write a message… |
 | Text, currency suffix | USD |
 | Loading, status | Please wait… |
@@ -236,11 +249,17 @@ Keep the four search fields equally wide. Increase their heights from xs through
 
 ![Invalid and disabled examples have separate messages.](../../../design/explorer-review/reference/states/37-input-group-buttons.jpg)
 
-![The script editor and empty comment composer have different footers.](../../../design/explorer-review/reference/states/37-input-group-toolbars.jpg)
+![The script editor and empty comment composer have different footers.](../../../design/explorer-review/reference/states/37-input-group-validation.jpg)
 
-![The growing field precedes the contact form.](../../../design/explorer-review/reference/states/37-input-group-validation.jpg)
+![The growing field precedes the contact form.](../../../design/explorer-review/reference/states/37-input-group-toolbars.jpg)
 
 ![Chat and four sizes end the page.](../../../design/explorer-review/reference/states/37-input-group-end.jpg)
+
+### Kit window at 1600 × 1200
+
+![Buttons precedes Tooltips and Dropdown menus.](../../../design/explorer-review/reference/states/kit-group-mid.png)
+
+![Keyboard shortcut and loading precedes Spinner placement and Validation and disabled.](../../../design/explorer-review/reference/states/kit-group-validation.png)
 
 <!-- kit-reference-end -->
 

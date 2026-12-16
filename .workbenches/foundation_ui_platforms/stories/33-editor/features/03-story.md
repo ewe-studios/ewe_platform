@@ -373,6 +373,25 @@ Scenario: Reject replacement in Readonly
   And the rest of the document stays unchanged
 ```
 
+### Kit window at 1600 × 1200
+
+The tab labels start at the left. Align Options with the right edge of the document.
+The button spans x 1515–1583 and y 158–181. The menu spans x 1409–1584 and y 185–627.
+Keep the menu above the document without moving the tabs or text.
+Code and Decorations start at y 200. The instruction moves the Completions frame down to y 228.
+With Prefix active, type fl. Return inserts flag. Command+Z restores fl.
+The open Options image shows the restored text.
+
+![Code opens with a numbered ProjectOverview document.](../../../design/explorer-review/reference/states/kit-editor-code.png)
+
+![Decorations adds gutter icons, range marks and two tinted rows.](../../../design/explorer-review/reference/states/kit-editor-decorations.png)
+
+![Completions begins with an instruction above line 1.](../../../design/explorer-review/reference/states/kit-editor-completions.png)
+
+![Prefix offers flag for fl below the caret.](../../../design/explorer-review/reference/states/kit-editor-fl.png)
+
+![Options opens below the right edge of the toolbar.](../../../design/explorer-review/reference/states/kit-editor-options.png)
+
 <!-- kit-reference-end -->
 
 ## Context
