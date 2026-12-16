@@ -1,5 +1,11 @@
 # Progress
 
+## Original icon previews
+
+66 features now show the 84 original Kit drawings beside their references.
+Button and Icon specify the drawing geometry and the shapes that change during loading.
+The Mac gallery still reports an accessibility error when it opens. Live evidence remains incomplete.
+
 ## Menu choices and state
 
 Five menu features now describe open menu contents, disabled commands, shared checks and keyboard movement.

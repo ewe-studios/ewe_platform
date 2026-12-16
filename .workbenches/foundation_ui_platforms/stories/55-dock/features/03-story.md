@@ -12,6 +12,26 @@ Page title — **Dock**
 
 Page description — “Drag tabs between groups or towards an edge to split the workspace.”
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/panel-left.svg" width="24" height="24" alt="PanelLeft"> | PanelLeft | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-left-open.svg" width="24" height="24" alt="PanelLeftOpen"> | PanelLeftOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-right.svg" width="24" height="24" alt="PanelRight"> | PanelRight | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-right-open.svg" width="24" height="24" alt="PanelRightOpen"> | PanelRightOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-bottom.svg" width="24" height="24" alt="PanelBottom"> | PanelBottom | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-bottom-open.svg" width="24" height="24" alt="PanelBottomOpen"> | PanelBottomOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/maximize.svg" width="24" height="24" alt="Maximize"> | Maximize | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/minimize.svg" width="24" height="24" alt="Minimize"> | Minimize | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/ellipsis.svg" width="24" height="24" alt="Ellipsis"> | Ellipsis | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/close.svg" width="24" height="24" alt="Close"> | Close | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.

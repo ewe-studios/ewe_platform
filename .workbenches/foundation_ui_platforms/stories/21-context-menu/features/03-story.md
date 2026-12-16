@@ -32,6 +32,20 @@ Scenario: Use the deepest numbered command
   And neither lower region offers Settings
 ```
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="Check"> | Check | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/external-link.svg" width="24" height="24" alt="ExternalLink"> | ExternalLink | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-right.svg" width="24" height="24" alt="ChevronRight"> | ChevronRight | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-left.svg" width="24" height="24" alt="ChevronLeft"> | ChevronLeft | 24 × 24 | 2 |
+
+</details>
+
 <!-- shared-kit-end -->
 
 ## Context

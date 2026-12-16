@@ -32,6 +32,23 @@ Open the original vector files to inspect each outline. The control sets the fin
 
 [Folder](../../../design/kit-icons/folder.svg) · [HardDrive](../../../design/kit-icons/hard-drive.svg) · [Bell](../../../design/kit-icons/bell.svg) · [RotateCw](../../../design/kit-icons/rotate-cw.svg) · [Plus](../../../design/kit-icons/plus.svg) · [Search](../../../design/kit-icons/search.svg) · [Inbox](../../../design/kit-icons/inbox.svg)
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/folder.svg" width="24" height="24" alt="Folder"> | Folder | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/hard-drive.svg" width="24" height="24" alt="HardDrive"> | HardDrive | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bell.svg" width="24" height="24" alt="Bell"> | Bell | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/rotate-cw.svg" width="24" height="24" alt="RotateCw"> | RotateCw | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/plus.svg" width="24" height="24" alt="Plus"> | Plus | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="Search"> | Search | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.

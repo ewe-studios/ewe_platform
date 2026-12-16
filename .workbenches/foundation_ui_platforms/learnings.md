@@ -1,5 +1,10 @@
 # Findings
 
+## Original icon previews
+
+A drawing can occupy less space than its control. Measure the control, drawing box and visible strokes separately.
+The Button example uses two different moving shapes in the same row.
+
 ## Menu choices and state
 
 The short scrollable menu shows the same total as the long one. Count its five choices independently.

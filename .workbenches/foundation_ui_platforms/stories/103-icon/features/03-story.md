@@ -29,6 +29,29 @@ Open the original vector files to inspect each outline. The control sets the fin
 
 [Info](../../../design/kit-icons/info.svg) · [Map](../../../design/kit-icons/map.svg) · [Bot](../../../design/kit-icons/bot.svg) · [Github](../../../design/kit-icons/github.svg) · [Calendar](../../../design/kit-icons/calendar.svg) · [Globe](../../../design/kit-icons/globe.svg) · [Heart](../../../design/kit-icons/heart.svg) · [Maximize](../../../design/kit-icons/maximize.svg) · [Minimize](../../../design/kit-icons/minimize.svg) · [HeartOff](../../../design/kit-icons/heart-off.svg) · [Search](../../../design/kit-icons/search.svg) · [ArrowUp](../../../design/kit-icons/arrow-up.svg) · [LoaderCircle](../../../design/kit-icons/loader-circle.svg)
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/info.svg" width="24" height="24" alt="Info"> | Info | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/map.svg" width="24" height="24" alt="Map"> | Map | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bot.svg" width="24" height="24" alt="Bot"> | Bot | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/github.svg" width="24" height="24" alt="Github"> | Github | 24 × 24 | See drawing |
+| <img src="../../../design/kit-icons/calendar.svg" width="24" height="24" alt="Calendar"> | Calendar | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/globe.svg" width="24" height="24" alt="Globe"> | Globe | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/heart.svg" width="24" height="24" alt="Heart"> | Heart | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/maximize.svg" width="24" height="24" alt="Maximize"> | Maximize | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/minimize.svg" width="24" height="24" alt="Minimize"> | Minimize | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/heart-off.svg" width="24" height="24" alt="HeartOff"> | HeartOff | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="Search"> | Search | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/arrow-up.svg" width="24" height="24" alt="ArrowUp"> | ArrowUp | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/loader-circle.svg" width="24" height="24" alt="LoaderCircle"> | LoaderCircle | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.
@@ -145,6 +168,27 @@ Searching for `icon` leaves only **Icon**. Keep the heading and status name equa
 
 The action order is Search, Searching, Actions, three unnamed heart buttons and the counter 10.
 The seven standalone symbols in Icons do not add seven more actions. Use the image to distinguish the three hearts.
+
+### Distinguishing similar outlines
+
+Use the original 24 by 24 grid. The Search lens has radius 8 and center (11,11).
+Its handle reaches (21,21). The Search button and its menu counterpart use the same lens.
+The Searching control shows the broken LoaderCircle ring in place of the lens.
+The two arrow shafts cross the middle from (5,12) to (19,12) after rotation.
+Each arrowhead reaches back to (12,5) and (12,19).
+Maximize and Minimize each use four separate rounded corners. Keep their centers empty.
+Maximize bends at the outer corners. Minimize bends toward the center.
+The Github drawing uses a solid silhouette. Keep the other six drawings in that row as outlines.
+
+```gherkin
+Scenario: Preserve the two rotated copies
+  Given the two right arrows have equal dimensions
+  When I choose Search from Actions
+  Then both arrowheads still point right
+  And the colored corner symbols keep their original directions
+  And only the middle heart has a diagonal slash
+```
+
 <!-- kit-reference-end -->
 
 ## Context

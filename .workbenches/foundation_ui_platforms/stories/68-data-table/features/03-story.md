@@ -12,6 +12,20 @@ Page title — **DataTable**
 
 Page description — “A complex data table with selection, sorting, column moving, and loading more.”
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/chevrons-up-down.svg" width="24" height="24" alt="ChevronsUpDown"> | ChevronsUpDown | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/sort-ascending.svg" width="24" height="24" alt="SortAscending"> | SortAscending | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/sort-descending.svg" width="24" height="24" alt="SortDescending"> | SortDescending | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.

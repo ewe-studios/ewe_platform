@@ -18,6 +18,36 @@ Open the original vector files to inspect each outline. The control sets the fin
 
 [CircleCheck](../../../design/kit-icons/circle-check.svg) · [File](../../../design/kit-icons/file.svg) · [CircleUser](../../../design/kit-icons/circle-user.svg) · [SquareTerminal](../../../design/kit-icons/square-terminal.svg) · [Bot](../../../design/kit-icons/bot.svg) · [BookOpen](../../../design/kit-icons/book-open.svg) · [Settings2](../../../design/kit-icons/settings-2.svg) · [Frame](../../../design/kit-icons/frame.svg) · [ChartPie](../../../design/kit-icons/chart-pie.svg) · [Map](../../../design/kit-icons/map.svg) · [GalleryVerticalEnd](../../../design/kit-icons/gallery-vertical-end.svg) · [ChevronsUpDown](../../../design/kit-icons/chevrons-up-down.svg) · [Plus](../../../design/kit-icons/plus.svg) · [Bell](../../../design/kit-icons/bell.svg)
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/circle-check.svg" width="24" height="24" alt="CircleCheck"> | CircleCheck | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/file.svg" width="24" height="24" alt="File"> | File | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/circle-user.svg" width="24" height="24" alt="CircleUser"> | CircleUser | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/square-terminal.svg" width="24" height="24" alt="SquareTerminal"> | SquareTerminal | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bot.svg" width="24" height="24" alt="Bot"> | Bot | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/book-open.svg" width="24" height="24" alt="BookOpen"> | BookOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/settings-2.svg" width="24" height="24" alt="Settings2"> | Settings2 | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/frame.svg" width="24" height="24" alt="Frame"> | Frame | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chart-pie.svg" width="24" height="24" alt="ChartPie"> | ChartPie | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/map.svg" width="24" height="24" alt="Map"> | Map | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/gallery-vertical-end.svg" width="24" height="24" alt="GalleryVerticalEnd"> | GalleryVerticalEnd | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevrons-up-down.svg" width="24" height="24" alt="ChevronsUpDown"> | ChevronsUpDown | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/plus.svg" width="24" height="24" alt="Plus"> | Plus | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bell.svg" width="24" height="24" alt="Bell"> | Bell | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-left-open.svg" width="24" height="24" alt="PanelLeftOpen"> | PanelLeftOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-left-close.svg" width="24" height="24" alt="PanelLeftClose"> | PanelLeftClose | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-right-open.svg" width="24" height="24" alt="PanelRightOpen"> | PanelRightOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-right-close.svg" width="24" height="24" alt="PanelRightClose"> | PanelRightClose | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-right.svg" width="24" height="24" alt="ChevronRight"> | ChevronRight | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-left.svg" width="24" height="24" alt="ChevronLeft"> | ChevronLeft | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.

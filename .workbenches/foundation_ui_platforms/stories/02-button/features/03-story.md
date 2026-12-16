@@ -35,6 +35,28 @@ Open the original vector files to inspect each outline. The control sets the fin
 
 [Check](../../../design/kit-icons/check.svg) · [Close](../../../design/kit-icons/close.svg) · [Maximize](../../../design/kit-icons/maximize.svg) · [ChevronDown](../../../design/kit-icons/chevron-down.svg) · [Eye](../../../design/kit-icons/eye.svg) · [Search](../../../design/kit-icons/search.svg) · [LoaderCircle](../../../design/kit-icons/loader-circle.svg) · [Info](../../../design/kit-icons/info.svg) · [ArrowLeft](../../../design/kit-icons/arrow-left.svg) · [Heart](../../../design/kit-icons/heart.svg) · [Bell](../../../design/kit-icons/bell.svg) · [Loader](../../../design/kit-icons/loader.svg)
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="Check"> | Check | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/close.svg" width="24" height="24" alt="Close"> | Close | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/maximize.svg" width="24" height="24" alt="Maximize"> | Maximize | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-down.svg" width="24" height="24" alt="ChevronDown"> | ChevronDown | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/eye.svg" width="24" height="24" alt="Eye"> | Eye | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="Search"> | Search | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/loader-circle.svg" width="24" height="24" alt="LoaderCircle"> | LoaderCircle | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/info.svg" width="24" height="24" alt="Info"> | Info | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/arrow-left.svg" width="24" height="24" alt="ArrowLeft"> | ArrowLeft | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/heart.svg" width="24" height="24" alt="Heart"> | Heart | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bell.svg" width="24" height="24" alt="Bell"> | Bell | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/loader.svg" width="24" height="24" alt="Loader"> | Loader | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.
@@ -218,6 +240,33 @@ Scenario: Choose Button among matching titles
 
 At Medium, Disabled, Loading, Selected and Compact all report off. Six unnamed buttons follow this group. A seventh belongs to Custom size.
 The next three buttons read Custom Button, Outline Button and Icon Button. Use the image to identify the unnamed symbols.
+
+### Button symbol geometry
+
+Read each drawing on its original 24 by 24 grid. Scale both axes together.
+The six symbols use round ends, round joins and strokes two grid units wide.
+At Medium, the stroke is 1⅓ pixels wide. Leave eight pixels around each 16-pixel drawing inside its square.
+The drawing margin is four pixels at XSmall, five at Small and four at Large.
+
+| Positions | Shape inside the drawing |
+| --- | --- |
+| 1, 4, 5 | Center the lens at (11,11) with radius 8. Run the handle from (16.66,16.66) to (21,21). |
+| 2 | Center the ring at (12,12) with radius 10. Put the dot at (12,8) and the stem from (12,12) to (12,16). |
+| 3 | Cross two diagonal strokes between opposite corners of the square from (6,6) to (18,18). Leave the background free of a ring. |
+| 6 | Run the shaft from (19,12) to (5,12). Join the tip to (12,5) and (12,19). |
+
+During loading, positions 1 and 6 show one broken circle with radius 9.
+Positions 2 through 5 show eight detached spokes around a clear center.
+
+```gherkin
+Scenario: Distinguish the two moving shapes
+  Given the six Medium buttons show their resting drawings
+  When I turn on Loading
+  Then only the first and last positions show rotating open rings
+  And each intervening position shows eight rotating spokes
+  And all six centers remain fixed
+```
+
 <!-- kit-reference-end -->
 
 ## Context

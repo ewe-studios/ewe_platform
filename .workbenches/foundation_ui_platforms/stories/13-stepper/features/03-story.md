@@ -27,6 +27,24 @@ Open the original vector files to inspect each outline. The control sets the fin
 
 [Calendar](../../../design/kit-icons/calendar.svg) · [Inbox](../../../design/kit-icons/inbox.svg) · [Frame](../../../design/kit-icons/frame.svg) · [Info](../../../design/kit-icons/info.svg) · [Building2](../../../design/kit-icons/building-2.svg) · [Asterisk](../../../design/kit-icons/asterisk.svg) · [Folder](../../../design/kit-icons/folder.svg) · [CircleCheck](../../../design/kit-icons/circle-check.svg)
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/calendar.svg" width="24" height="24" alt="Calendar"> | Calendar | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/frame.svg" width="24" height="24" alt="Frame"> | Frame | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/info.svg" width="24" height="24" alt="Info"> | Info | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/building-2.svg" width="24" height="24" alt="Building2"> | Building2 | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/asterisk.svg" width="24" height="24" alt="Asterisk"> | Asterisk | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/folder.svg" width="24" height="24" alt="Folder"> | Folder | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/circle-check.svg" width="24" height="24" alt="CircleCheck"> | CircleCheck | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.

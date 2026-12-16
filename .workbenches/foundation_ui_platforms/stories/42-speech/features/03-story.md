@@ -19,6 +19,18 @@ Page description — “Dictate text through the system recognizer or your own.�
 | With a custom recognizer | A recognizer defined in this story types a scripted sentence                         while it receives audio. |
 | System recognizer | Recognizes speech on macOS and Windows. Elsewhere, and in an app                         without the required usage descriptions, the button is disabled. |
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/mic.svg" width="24" height="24" alt="Mic"> | Mic | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/square.svg" width="24" height="24" alt="Square"> | Square | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.
