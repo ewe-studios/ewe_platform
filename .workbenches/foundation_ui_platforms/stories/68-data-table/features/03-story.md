@@ -152,6 +152,57 @@ Unsorted columns use [ChevronsUpDown](../../../design/kit-icons/chevrons-up-down
 The standard empty table uses [Inbox](../../../design/kit-icons/inbox.svg).
 
 Kit source under `crates/component/src` — `table/state.rs`, `table/delegate.rs`.
+
+### Read the stock columns across the full width
+
+Kit `data_table_story.rs` gives this initial order. Count from one here. Keep the original header abbreviations.
+
+| Positions | Headers in order |
+| --- | --- |
+| 1–5 | ID, Market, Name, Symbol, Chg |
+| 6–10 | Chg%, Volume, Turnover, Market Cap, TTM |
+| 11–15 | 5m Ranking, 60d Ranking, Year Chg%, Bid, Bid Vol |
+| 16–20 | Ask, Ask Vol, Open, Prev Close, High |
+| 21–25 | Low, Turnover Rate, Rise Rate, Amplitude, P/E |
+| 26–30 | P/B, Volume Ratio, Bid Ask Ratio, Latest Pre Close, Latest Post Close |
+| 31–35 | Pre Mkt Cap, Pre Mkt%, Pre Mkt Chg, Post Mkt Cap, Post Mkt% |
+| 36–40 | Post Mkt Chg, Float Cap, Shares, Float Shares, 5d Ranking |
+| 41–45 | 10d Ranking, 30d Ranking, 120d Ranking, 250d Ranking, Price |
+
+The first four widths are 60, 60, 180 and 100 pixels. Keep Price at the right when fixed columns are active.
+Extra Columns offers None, 4, 8, 16 and 32. Insert these columns before Price.
+Options has three groups, separated by rules.
+
+1. Loop Selection, Column Resize, Column Order, Sortable, Column Selectable, Row Selectable, Cell Selectable, Row Header, Fixed Column.
+2. Striped Rows, Loading, Lazy Load, Refresh Data, Group Headers.
+3. Clear Selection.
+
+Go To puts Top and Bottom above a divider. Cell 5:3 and Cell 10:7 follow it.
+Export CSV opens a path chooser in Downloads with `export.csv` as the suggested file name.
+CSV means comma-separated values.
+
+```gherkin
+Scenario: Go to a cell outside the current view
+  Given the columns retain their initial order and the last row is visible
+  When I choose Cell 5:3
+  Then the sixth row comes into view
+  And the selected cell is in Symbol
+
+Scenario: Keep Price after the extra columns
+  Given the original 45 columns appear with fixed columns active
+  When I choose 4 under Extra Columns
+  Then four additional columns follow 250d Ranking
+  And Price remains the last of 49 columns
+
+Scenario: Read the second cell shortcut
+  Given the columns retain their initial order
+  When I choose Cell 10:7
+  Then row eleven comes into view with Turnover selected
+```
+
+Refresh Data considers only the first 2,000 rows every 33 milliseconds. The affected quotes vary with each update.
+Descending Symbol uses symbol order. Descending Chg and Chg% both use the raw change. Other directions restore identifier order.
+
 <!-- kit-reference-end -->
 
 ## Context

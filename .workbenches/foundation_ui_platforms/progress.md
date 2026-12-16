@@ -1,5 +1,9 @@
 # Progress
 
+## Kit data views and scrolling
+
+List, VirtualList, Table, Tree and DataTable now specify row contents, menu choices and navigation outcomes.
+
 ## Chart rows at four panel widths
 
 Story 102 now maps all 38 cards to rows at two, three and four columns.

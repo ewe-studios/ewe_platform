@@ -71,6 +71,33 @@ Scenario: Choose VirtualList among matching titles
 
 The controls read Dataset: Standard and Axis: Both. The four actions read Top, Row 50, Center 25 and Bottom in order.
 
+
+### Read a partially visible row
+
+These measurements use the live light Kit window at 953 × 1038 pixels. Keep both scrollbars available.
+The toolbar spans x 466–936 and y 152–175. The range starts at x 271 above the grid.
+The one-pixel frame spans x 271–936 and y 226–992. The first cell starts at (288, 243).
+Each gray cell measures 100 × 30 pixels. Leave four pixels between cells in each direction.
+Center the first six labels at x 338, 442, 546, 650, 754 and 858.
+The first column gives the row number. Each row repeats 1, 2, 3, 4 and 5 beside it.
+
+```gherkin
+Scenario Outline: Read the range and the row together
+  Given the original grid is open at 953 by 1038 pixels
+  When I choose <action>
+  Then the range reads <range>
+  And the center of <label> lies near vertical pixel <center>
+
+  Examples:
+    | action    | range               | label     | center |
+    | Top       | Visible: 0..23      | row: 0    | 258    |
+    | Row 50    | Visible: 49..73     | row: 50   | 258    |
+    | Center 25 | Visible: 14..38     | row: 25   | 609    |
+    | Bottom    | Visible: 4977..5000 | row: 4999 | 963    |
+```
+
+Row 50 leaves a strip of row 49 at the top. The range includes rows with clipped labels.
+
 <!-- kit-reference-end -->
 
 ## Context

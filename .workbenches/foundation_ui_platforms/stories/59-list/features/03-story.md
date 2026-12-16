@@ -148,6 +148,45 @@ Kit source under `crates/component/src` — `list/list.rs`.
 Searching List selects DescriptionList first. Select the second matching row to read List. VirtualList follows it.
 One live company reads Osinski Inc. Treat that name as a sample. Keep the current industry and company together when filtering.
 
+
+### Follow the company rows across groups
+
+Kit `list_story.rs` starts with 100 generated companies. Use the pictured names only for that capture.
+Search matches part of a company name without regard to case. Spaces count. Industry text alone does not qualify a company.
+The folder, industry and section number have eight-pixel gaps. Keep the original section number when preceding groups disappear.
+Each footer reads “Total N items in section.” Replace N with the visible group count. Leave four pixels above and 20 below.
+
+Leave eight pixels inside the list. Each row adds eight pixels horizontally and four vertically.
+Keep the name on one line up to 500 pixels wide. Give price and change 65 pixels each, with eight-pixel gaps.
+Align the 12-pixel change at the right. Use green for gains, red for losses and normal text for zero.
+
+Selectable and Searchable start on. Loading, Lazy Load and Draggable start off.
+Go To offers Top, Selected, Section 5, Row 1 and Bottom. “Section 5, Row 1” is one command.
+It centers the second row of the sixth section when present.
+
+```gherkin
+Scenario: Move a company across sections
+  Given Draggable is on and I hold a company over the upper half of a different section's row
+  And a rounded blue line two pixels thick appears five pixels above the target
+  When I release the company
+  Then it precedes the target and becomes selected
+  And both section counts reflect the move
+
+Scenario: Drop after a company
+  Given I hold a nonadjacent company over the lower half of a row
+  When I release at the blue line below the row
+  Then the company follows that row
+
+Scenario: Filter during a pending load
+  Given Lazy Load is on and the list reaches the 150-row loading threshold
+  When I change the query before the one-second delay ends
+  Then the new batch adds 200 companies to the source list
+  And the latest query limits which companies appear
+```
+
+Dropping into the same gap leaves the order unchanged. Rebuilding the search restores the original company grouping.
+Stop requesting batches when the source contains at least 6,000 companies.
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -1,5 +1,10 @@
 # Findings
 
+## Kit data views and scrolling
+
+The visible range can include clipped rows. Record the range and a legible row together.
+The two invoice tables differ in both column count and row count.
+
 ## Chart rows at four panel widths
 
 Each group starts on a new row. Count the six separators separately.
