@@ -107,6 +107,38 @@ The bottom pair uses [PanelBottom](../../../design/kit-icons/panel-bottom.svg) a
 [Ellipsis](../../../design/kit-icons/ellipsis.svg) opens panel options. [Close](../../../design/kit-icons/close.svg) belongs to the tab.
 
 Kit source under `crates/component/src` — `dock/tab_panel.rs`.
+
+### Restore the original dock groups
+
+Kit `dock_story.rs` requests these sizes before the available window space constrains them.
+Read each tab group in order. Panel text starts 16 pixels inside its content area.
+
+| Region | Tabs | Initial size |
+| --- | --- | --- |
+| Left | Explorer, Search | 220 pixels wide |
+| Center left | Editor | Remaining center width |
+| Center right | Preview | 320 pixels wide |
+| Right | Outline | 200 pixels wide |
+| Bottom | Terminal, Problems | 160 pixels tall |
+
+The three outer docks can collapse. Dock toggle buttons start visible and tab close buttons start hidden.
+Options lists Panel style, Lock layout, Tab close buttons, Collapsed bottom tab bar, Split divider lines and Dock toggle buttons.
+Panel style offers Auto and Tab bar. Editor alone cannot close.
+
+```gherkin
+Scenario: Restore a closed tab to its own group
+  Given I save the initial workspace with Save layout
+  And I turn on Tab close buttons and close Preview
+  When I choose Restore layout
+  Then Preview returns to the right of Editor in a separate center group
+  And Preview reads “Drag the divider to resize the two center groups.”
+  And Explorer and Search still share the left group
+  And Terminal and Problems still share the bottom group
+  And Outline occupies the right dock
+```
+
+Restore layout starts disabled. Saving again replaces the layout available to restore.
+
 <!-- kit-reference-end -->
 
 ## Context

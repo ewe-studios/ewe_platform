@@ -1,5 +1,10 @@
 # Progress
 
+## Nested layout and time boundaries
+
+Issue #2611 corrects the Resizable height statement. The Mac divider moves past the printed limit.
+Dock, GridLayout, Reveal Tab Focus and TimeField now give group positions and transition examples.
+
 ## Kit display details and shared settings
 
 Ten features now describe artwork, masks, corner marks, tag sizes, key hints, rules, animations and grouped values.
