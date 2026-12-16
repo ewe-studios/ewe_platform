@@ -1,5 +1,10 @@
 # Findings
 
+## Kit display details and shared settings
+
+The Label mask hides three values together. The search text stays visible.
+Two privacy switches share the same wording but keep separate values.
+
 ## Live Calendar, Pagination, Radio and Rating examples
 
 An unavailable date can hold the keyboard position while a different date stays selected.

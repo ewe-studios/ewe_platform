@@ -78,6 +78,24 @@ Show the key symbols for Escape, Backspace and Return. Outlined repeats ⇧⌘P,
 Label shows “Esc”, “⌘1–9”, “↑↓” and “Enter / Tab”. Only the last label has an outline.
 The Mac exposes no separate action for these labels.
 
+
+### Wrap complete keyboard hints
+
+Kit `kbd.rs` centers muted text inside each key. At the default scale, each key has a minimum width of 20 pixels.
+Allow four pixels of padding on each side and two above and below. Use half the theme corner radius.
+Outlined adds a one-pixel border and uses the page background. Default uses a muted fill.
+Each example centers a wrapping row up to 560 pixels wide with eight-pixel gaps.
+
+```gherkin
+Scenario: Read literal labels alongside key symbols
+  Given Label shows Esc, ⌘1–9, ↑↓ and Enter / Tab
+  When the available width forces a new row
+  Then the hints keep their order and each key keeps its own width
+  And the range retains its en dash
+  And Enter / Tab remains one outlined hint with spaces around the slash
+  And Esc remains three letters even though Default uses the Escape symbol
+```
+
 <!-- kit-reference-end -->
 
 ## Context

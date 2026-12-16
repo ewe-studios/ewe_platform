@@ -76,6 +76,29 @@ The upper bar spans 300 pixels at y=224. The lower bar spans 200 pixels at y=248
 Card contains a 200 by 180 pixel block at (598,401). Two 200 by 16 pixel bars start at y=589 and 613.
 All three share the left edge at x=598. Keep an eight-pixel gap between adjacent blocks.
 
+
+### Follow a complete placeholder pulse
+
+Kit `skeleton.rs` uses the theme skeleton color at its original opacity in both gallery examples.
+The two-second pulse multiplies that opacity by a factor from one to one half and back.
+The change eases in and out. The table describes one uninterrupted cycle before the background blends with the page.
+
+| Elapsed seconds | Pulse factor | Fraction of original theme opacity |
+| ---: | ---: | ---: |
+| 0 | 1 | 1 |
+| 1 | 0.5 | 0.5 |
+| 2 | 1 | 1 |
+
+```gherkin
+Scenario: Compare the faint and strong phases
+  Given Text and Card are visible together
+  When the placeholders reach their faintest phase
+  Then the Text circle keeps its 48-pixel diameter
+  And both pairs of text bars retain eight pixels between lines
+  And the Card media area keeps its height of 180 pixels
+  And the next strong phase restores contrast at the same edges
+```
+
 <!-- kit-reference-end -->
 
 ## Context

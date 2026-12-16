@@ -85,6 +85,23 @@ Keep the visible sentence and punctuation exactly as shown.
 
 > GPUI Component is a Rust GUI components for building fantastic cross-platform desktop application by using GPUI.
 
+
+### Place each rule relative to its neighbors
+
+Kit `separator.rs` centers a one-pixel stroke half a pixel inside the rule.
+The dashed pattern repeats every six pixels. Each cycle paints four pixels and leaves two clear.
+The 520-pixel Horizontal group starts with 16 pixels above the first rule and uses 16-pixel gaps.
+
+```gherkin
+Scenario: Inspect spacing around the compact links
+  Given In Context shows Hello GPUI Component
+  When I read down through the supporting text and links
+  Then eight pixels separate the heading and supporting sentence
+  And one solid horizontal rule has 16 pixels of space above and below it
+  And Docs, GitHub and Source sit on one line
+  And a vertical dashed rule has 16 pixels of space on each side between each pair
+```
+
 <!-- kit-reference-end -->
 
 ## Context

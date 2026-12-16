@@ -88,6 +88,34 @@ Scenario: Choose DescriptionList among matching titles
 ### Live Kit observation on Mac
 
 The first controls read Size: Medium and Options. The summary starts with GPUI Component and a multiline description.
+
+### Keep the summary rows together
+
+Kit `description_list_story.rs` limits the summary to 720 pixels and three columns.
+Options lists Vertical first and Bordered second. Only Bordered starts checked.
+
+| Row | Content from left to right | Requested column spans |
+| ---: | --- | --- |
+| 1 | Name — GPUI Component | 1 |
+| 2 | Description — three paragraphs | 3 |
+| 3 | Version — 0.1.0, License — Apache-2.0, Author — Longbridge | 1, 1, 1 |
+| 4 | Separator without label or value | 3 |
+| 5 | Repository — https://github.com/longbridge/gpui-kit, Category — UI, Desktop, Framework | 2, 1 |
+| 6 | This is a long label for Platform — macOS, Windows, Linux | 1 |
+
+The description emphasizes Button, Input, Table, List, Select and DatePicker in that order.
+The repository address is text in the example.
+
+```gherkin
+Scenario: Stack the labels and remove the borders
+  Given Vertical and Bordered are both checked
+  When I turn Bordered off
+  Then each label remains above its own value
+  And Version, License and Author still share one row
+  And Repository precedes Category below that row
+  And the long Platform label remains paired with macOS, Windows, Linux
+```
+
 <!-- kit-reference-end -->
 
 ## Context
