@@ -89,3 +89,13 @@ Feature: Toggle in the component gallery
     Given Ghost Bell is pressed
     When I press Inbox in Outline
     Then Outline Inbox and Ghost Bell are both pressed
+
+  Scenario: Select the first density
+    Given Week is selected and the density choices read Compact, Comfortable and Spacious with none selected
+    When I choose Compact
+    Then only Compact is selected in the density group and Week stays selected
+
+  Scenario: Clear the first density
+    Given Compact and Week are selected
+    When I choose Compact again
+    Then no density is selected and Week stays selected

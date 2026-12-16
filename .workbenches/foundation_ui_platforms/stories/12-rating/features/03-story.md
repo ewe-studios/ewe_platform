@@ -44,7 +44,7 @@ Read-only input preserves the rating.
 | Section or state | Expected appearance |
 | --- | --- |
 | Default | Three yellow StarFill symbols precede two Star outlines. Hover colors the stars through the pointer. A click changes the filled count. |
-| Disabled and Color | Disabled keeps two green StarFill symbols out of five. Color mirrors the current rating in green. The remaining stars use Star outlines. |
+| Disabled and Color | Disabled keeps two green StarFill symbols out of five. Color follows changes in Default. A choice in Color changes only that row. The remaining stars use Star outlines. |
 
 ### Light · Default, Disabled, Color
 
@@ -62,4 +62,4 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 
 - **Default.** Select the fourth star. Confirm four selected stars and the reported value. [rating_story.rs:64](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/rating_story.rs#L64-L83)
 - **Disabled.** Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [rating_story.rs:86](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/rating_story.rs#L86-L93)
-- **Color.** Compare the color treatment with the default. Confirm the displayed number of selected stars agrees. [rating_story.rs:96](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/rating_story.rs#L96-L102)
+- **Color.** Compare the color treatment with the default. Change Default and check both rows. Then change Color and check that Default keeps its rating. [rating_story.rs:96](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/rating_story.rs#L96-L102)

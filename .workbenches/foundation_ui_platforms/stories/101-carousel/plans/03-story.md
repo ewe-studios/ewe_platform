@@ -9,7 +9,7 @@ The owner approves this plan on 15 December 2026. Verification remains separate.
 Use an independent fixture for each scenario in `tests/acceptance/`.
 The scenario calls named steps. A driver supplies the input and returns the observation.
 
-- B4. Start with this condition. The Basic example starts on the first item. I press Right on the first item. Confirm that the second item and its caption appear together.
+- B4. Start with this condition. The Basic example starts on the first item. I press Right on the first item. Confirm that the centered numeral 2 appears with the second indicator selected.
 - B5. Start with this condition. The second item is current. I choose Previous on the second item. Confirm that the first item returns.
 
 ## Implementation

@@ -43,3 +43,21 @@ Feature: Rating in the component gallery
     Given the fourth star is only hovered
     When I move away from the stars
     Then three stars remain filled
+
+  Scenario: Enlarge the star examples
+    Given Size is Medium and Default and Color each have four filled stars
+    When I select Large
+    Then all three rows show larger stars
+    And Default and Color keep four filled stars while Disabled keeps two
+
+  Scenario: Change Color independently
+    Given Default and Color have three filled stars
+    When I click the fifth star in Color
+    Then Color shows five filled green stars
+    And Default keeps three filled stars and Disabled keeps two
+
+  Scenario: Change Default after choosing a different Color rating
+    Given Default has three filled stars and Color has five
+    When I select the fourth star in Default
+    Then Default and Color each show four filled stars
+    And Disabled keeps two filled green stars

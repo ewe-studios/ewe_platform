@@ -42,7 +42,9 @@ Feature: Attachment in the component gallery
   Scenario: Scroll to Custom style
     Given Sizes is visible
     When I scroll to Custom style
-    Then custom-theme.json shows 16 KB beside the custom file treatment and the media preview retains its image
+    Then the file symbol and custom-theme.json use the primary color
+    And “JSON · 16 KB” appears below the filename
+    And the media preview retains its image
 
   Scenario: Read the complete scrolling row
     Given Composer is visible

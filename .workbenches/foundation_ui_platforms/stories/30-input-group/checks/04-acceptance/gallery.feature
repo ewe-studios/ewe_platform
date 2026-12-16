@@ -106,3 +106,19 @@ Feature: InputGroup in the component gallery
     Given the contact group is visible
     When I read Contact details
     Then Display name and Email precede Save and Email has the description Shown in this example only.
+
+  Scenario: Enter only spaces in Chat textarea
+    Given Chat textarea is empty
+    When I type three spaces
+    Then the counter reads 3/280 and Send stays disabled
+
+  Scenario: Reach the chat limit
+    Given Chat textarea contains 279 letters
+    When I type one more letter
+    Then the counter reads 280/280 and Send remains available
+
+  Scenario: Exceed the chat limit
+    Given Chat textarea contains 280 letters
+    When I type one more letter
+    Then the counter reads 281/280 and Send becomes disabled
+    And the message field shows its invalid state

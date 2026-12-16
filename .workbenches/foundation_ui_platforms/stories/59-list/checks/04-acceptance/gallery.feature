@@ -267,7 +267,7 @@ Feature: List in the component gallery
 
   Scenario: Wait through a second refresh interval
     Given the first refresh is complete and the companies are idle
-    When I wait through a second refresh interval
+    When I leave the list idle for another second
     Then the displayed values stay unchanged
 
   Scenario: Search again for Group after moving a row
@@ -281,7 +281,8 @@ Feature: List in the component gallery
     Then the empty view remains without a loading row
 
   Scenario: Reach the final visible company again
-    Given Lazy Load has supplied all 6000 companies
+    Given Lazy Load starts with 100 companies and adds 30 batches of 200
+    And the final batch brings the total to 6100
     When I reach the final visible company again
     Then the list stays at its current length without another loading row
 
@@ -393,6 +394,7 @@ Feature: List in the component gallery
     Given Draggable is on and the first section has two rows
     When I drop Feeney and Hartmann Group after Veum Group
     Then Veum Group now precedes Feeney and Hartmann Group and the section total stays two
+    And Feeney and Hartmann Group shows the selection highlight in its new position
 
   Scenario: Drop Veum Group immediately after Feeney and Hartmann Group
     Given Draggable is on with both Staffing and Recruiting companies in their original order
@@ -405,12 +407,18 @@ Feature: List in the component gallery
     Then Commercial Real Estate loses its heading and footer
     And Fine Art ends with Littel and Harris Group at 451.83 followed by Brekke and Witting Group at 743.29
     And Fine Art counts two companies and the list still contains five
+    And Brekke and Witting Group shows the selection highlight below Littel and Harris Group
 
   Scenario: Reach the loading threshold
-    Given Lazy Load is on with the next batch ready in one second
-    When I reach the loading threshold
+    Given Lazy Load is on and all 200 new companies match in visible sections
+    When I scroll until 150 entries remain below the visible area
     Then the current companies stay visible while more load
-    And one batch arrives after about one second without a second simultaneous request
+    And 200 additional companies appear after about one second
+
+  Scenario: Stay outside the loading threshold
+    Given Lazy Load is on and the list counts headings, rows and footers as entries
+    When I scroll until 151 entries remain below the visible area
+    Then the section totals stay unchanged after one second
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

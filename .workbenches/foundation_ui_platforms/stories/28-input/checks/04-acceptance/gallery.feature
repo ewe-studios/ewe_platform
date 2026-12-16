@@ -3,7 +3,8 @@ Feature: Input in the component gallery
   Scenario: Open Input
     Given I have the component gallery open
     When I open Input
-    Then the opening fields show the multilingual greeting, editable email and clearable input
+    Then the first field reads “Hello 世界，this is GPUI component, this is a long text.”
+    And its clear control appears before the editable email field with the placeholder “Enter text here...”
     And States separates disabled, read-only and masked fields
     And Alignment shows Centered Text centered and Right Aligned Text at the end
 
@@ -145,3 +146,8 @@ Feature: Input in the component gallery
     Given the custom action menu is open over text
     When I choose Custom Action
     Then the complete text becomes selected
+
+  Scenario: Read the empty Escape field
+    Given Clear on Escape contains no text
+    When I inspect its placeholder
+    Then it reads “Enter text and clear it by pressing ESC”

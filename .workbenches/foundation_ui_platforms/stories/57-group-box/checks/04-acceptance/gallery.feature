@@ -60,3 +60,10 @@ Feature: GroupBox in the component gallery
     Given Product updates is checked
     When I choose Save preferences
     Then the group keeps Product updates checked without opening a dialog or reporting success
+
+  Scenario: Compare privacy labels
+    Given Filled and Without Title are visible
+    When I compare the privacy controls
+    Then both first switches have the label “Make profile private and hide activity”
+    And only Filled includes “Include private contributions on my profile”
+    And the hint below Filled reads “Private contributions never reveal repository names.”

@@ -1,61 +1,65 @@
-# Message — Retry a file on the intended message
+# Message — Distinguish the failed response from the attachment
 
 ## Context
 
-One conversation contains two messages and an unsent draft. I want to retry a file on the intended message.
+Retry belongs to the failed response. Open belongs to the attached document.
 
 ## Product goals
 
-- Retry a file on the intended message.
-- Keep the same outcome in Local and signed Server modes.
+- Distinguish the failed response from the attachment.
+- Compare the same examples in local and server views.
 
 ## Owner's outcome
 
-Retry has keyboard focus on the failed attachment. I press Enter. One retry starts and the unsent draft stays unchanged.
+Failed to send and Retry appear together below that response.
 
 ## Start
 
-One conversation contains two messages and an unsent draft. For the gallery example, Retry has keyboard focus on the failed attachment.
+Actions shows “The response could not be sent.”.
 
 ## Behaviours
 
+The base and styled examples supply their own data.
+
 - B1. When I retry a failed file on the second message, only that file receives one retry request.
 - B2. I reverse the reading direction. Its avatar and actions move with its text to the left.
-- B3. I press Enter. One retry starts and the unsent draft stays unchanged.
-- B4. When I move past Retry without activating it, no retry starts and both messages remain.
+
+The gallery shows these independent examples.
+
+- B3. I inspect its footer. Failed to send and Retry appear together below that response.
+- B4. I inspect the file. The reply shows sales-dashboard.pdf, “PDF · 2.4 MB” and Open.
 
 ## Examples
 
-### Positive example
+### Example 1 — I inspect its footer
 
 #### Narratives
 
-Retry has keyboard focus on the failed attachment. I press Enter. One retry starts and the unsent draft stays unchanged.
+Actions shows “The response could not be sent.”.
 
 #### Activities
 
-1. I press Enter.
-2. Check that one retry starts and the unsent draft stays unchanged.
+1. I inspect its footer.
+2. Failed to send and Retry appear together below that response.
 
-### Negative example
+### Example 2 — I inspect the file
 
 #### Narratives
 
-Focus is on the retry command. When I move past Retry without activating it, no retry starts and both messages remain.
+Attachment shows the sales dashboard reply.
 
 #### Activities
 
-1. Start with this condition. Focus is on the retry command.
-2. I move past Retry without activating it.
-3. Check that no retry starts and both messages remain.
+1. I inspect the file.
+2. The reply shows sales-dashboard.pdf, “PDF · 2.4 MB” and Open.
 
 ## Entities and aggregates
 
-The Message example keeps the message and its attached file together. The application supplies the initial data.
+Retry belongs to the failed response. Open belongs to the attached document.
 
 ## End
 
-One retry starts and the unsent draft stays unchanged. For the negative example, no retry starts and both messages remain.
+The reply shows sales-dashboard.pdf, “PDF · 2.4 MB” and Open.
 
 ## Features and plans
 

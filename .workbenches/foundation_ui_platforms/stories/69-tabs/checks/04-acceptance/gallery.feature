@@ -6,6 +6,7 @@ Feature: Tabs in the component gallery
     Then Account starts active and Profile is unavailable in the examples that mark it disabled
     And Underline Tabs, Pill Tabs, Outline Tabs, Segmented Tabs, Folder Tabs, Dynamic Tabs and Filling Space appear in order
     And the dynamic strip starts with Tab 0, Tab 1 and Tab 2 in order
+    And Filling Space shows About selected before Profile
 
   Scenario: Choose Mail
     Given Account is current in Underline Tabs
@@ -109,3 +110,23 @@ Feature: Tabs in the component gallery
     Given the original eight folders are visible
     When I click the plus next to Folder Tabs
     Then no new folder appears and Dynamic Tabs retains its three tabs
+
+  Scenario: Check the original overflow option
+    Given Tabs has just opened
+    When I open Options
+    Then More menu is unchecked and the first strip still ends with Inbox and Ellipsis
+
+  Scenario: Enable the overflow menu
+    Given Options shows More menu unchecked and the first strip overflows
+    When I choose More menu
+    Then the overflow menu becomes available and the Inbox and Ellipsis suffix remains
+
+  Scenario: Disable the overflow menu
+    Given Options shows More menu checked and the first strip overflows
+    When I choose More menu
+    Then the overflow menu disappears and Inbox and Ellipsis remain
+
+  Scenario: Use the first position in Filling Space
+    Given Filling Space shows About before Profile with Profile selected
+    When I choose About in Filling Space
+    Then About becomes active there and Account becomes active in Tabs

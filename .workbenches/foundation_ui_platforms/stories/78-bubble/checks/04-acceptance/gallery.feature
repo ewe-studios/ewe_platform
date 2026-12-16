@@ -20,7 +20,9 @@ Feature: Bubble in the component gallery
   Scenario: Inspect the guide link
     Given Links and buttons is visible
     When I inspect the guide link
-    Then the component documentation link points to https://gpui-kit.com/ and the next bubble offers Open report
+    Then “The implementation guide is available online.” appears above “Open the component documentation”
+    And the link points to https://gpui-kit.com/
+    And the next bubble shows “The generated report is ready.” beside Open report
 
   Scenario: Choose Show more
     Given the accessibility review is collapsed
@@ -34,8 +36,8 @@ Feature: Bubble in the component gallery
     Then only the opening review sentence remains and Show more returns
 
   Scenario: Hover over the read indicator
-    Given the updated registry message is visible
-    When I hover over the read indicator
+    Given the message reads “The updated registry route is live.”
+    When I hover over its circled check
     Then the tooltip reads Read today at 4:32 PM
 
   Scenario: Choose Show error details
@@ -51,7 +53,7 @@ Feature: Bubble in the component gallery
   Scenario: Scroll to Rich content
     Given the error example is visible
     When I scroll to Rich content
-    Then design-notes.pdf shows 2.4 MB and PDF
+    Then design-notes.pdf shows “2.4 MB · PDF”
     And the long message wraps inside its bubble and the custom semantic color example remains distinct
 
   Scenario: Compare each treatment and sentence

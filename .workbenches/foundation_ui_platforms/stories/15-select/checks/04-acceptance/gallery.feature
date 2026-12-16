@@ -10,7 +10,7 @@ Feature: Select in the component gallery
   Scenario: Search for Japan
     Given the country menu is open
     When I search for Japan
-    Then Japan is available with its country code and unrelated countries disappear
+    Then the only matching row reads Japan and the trigger keeps the previous selection
 
   Scenario: Use Clear
     Given Japan is the selected country
@@ -26,6 +26,7 @@ Feature: Select in the component gallery
     Given the fruit field is narrow
     When I choose the long Watermelon entry
     Then its label stays within the trigger and the fruit report retains the full title
+    And the title reads “Watermelon & This is a long long long long long long long long long title”
 
   Scenario: Choose Slint
     Given the UI choices are visible
@@ -88,3 +89,33 @@ Feature: Select in the component gallery
     Given the phone field contains a number
     When I open the region list
     Then CN, US, HK, JP and KR appear in order without calling codes
+
+  Scenario: Inspect Values before choosing a new option
+    Given Select has just opened
+    When I read Values from top to bottom
+    Then Country: Some("AR") precedes fruit: None
+    And UI: Some("GPUI") precedes Language: None
+    And the final line reads “This is other text.”
+    And the empty phone input uses the prompt “Your phone number” within its available width
+
+  Scenario: Read the Title prefix choices
+    Given Title prefix shows UI: GPUI
+    When I open Title prefix
+    Then GPUI, Iced, egui, Makepad, Slint, QT, ImGui, Cocoa and WinUI appear in order
+
+  Scenario: Read the limited menu
+    Given Menu height shows UI: GPUI
+    When I open Menu height
+    Then the scrollable menu contains GPUI, Iced, egui, Makepad, Slint, QT, ImGui, Cocoa and WinUI in order
+    And the menu height limit is six times the root font size
+
+  Scenario: Change the limited menu independently
+    Given Title prefix and Menu height both show UI: GPUI
+    When I choose Cocoa in Menu height
+    Then Menu height reads UI: Cocoa while Title prefix still reads UI: GPUI
+    And Values still shows UI: Some("GPUI")
+
+  Scenario: Confirm the country search result
+    Given Japan is the only matching row
+    When I choose Japan
+    Then the trigger reads Japan (JP) and Values shows Country: Some("JP")

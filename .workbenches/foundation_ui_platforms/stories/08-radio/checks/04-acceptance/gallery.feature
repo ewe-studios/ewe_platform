@@ -25,7 +25,10 @@ Feature: Radio in the component gallery
   Scenario: Change size
     Given a delivery and billing cycle are selected
     When I change size
-    Then both groups retain their separate choices and supporting descriptions
+    Then both groups retain their separate choices
+    And Standard delivery shows “Arrives in 3–5 business days.”
+    And Express delivery shows “Arrives the next business day.”
+    And Store pickup stays disabled with “Unavailable for this order.”
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

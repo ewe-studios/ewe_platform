@@ -86,9 +86,15 @@ Feature: Combobox in the component gallery
     Then Next.js and SvelteKit remain checked and unavailable
 
   Scenario: Inspect the featured option
-    Given Rich items is open
+    Given Rich items is open without a selection or a search query
     When I inspect the featured option
-    Then its supporting content and Featured badge belong to that row
+    Then Next.js appears first with a Featured badge and no check
+    And the other four options have no Featured badge
+
+  Scenario: Inspect the selected featured option
+    Given I selected Next.js in Rich items
+    When I reopen Rich items
+    Then a muted check appears between Next.js and Featured
 
   Scenario: Read Overflow
     Given the selections exceed the visible badge limit
@@ -106,6 +112,20 @@ Feature: Combobox in the component gallery
     Then each heading has this text
       | Heading | Description |
       | Page | An autocomplete input paired with a searchable dropdown list. |
+      | Default | Search and choose one option. |
+      | Multiple | Select more than one option. |
+      | Groups | Organize results into groups. |
+      | Disabled items | Keep unavailable options visible. |
+      | Icons | Show icons in options and the trigger. |
+      | Check icon | Replace the default selection mark. |
+      | Footer | Add an action below the option list. |
+      | Custom trigger | Render custom trigger content. |
+      | Badges | Show removable selected badges. |
+      | Maximum selections | Limit how many items can be selected. |
+      | Pinned items | Keep required items selected. |
+      | Rich items | Render supporting content in option rows. |
+      | Overflow | Collapse selections after a visible limit. |
+      | Count | Summarize selections as a count. |
       | Values | Read selected values from each delegate. |
 
   Scenario: Read the initial group selection
@@ -139,6 +159,7 @@ Feature: Combobox in the component gallery
     Then Badges shows removable React and a plain +1 while Values lists React and Angular
     And Overflow shows React, Angular and +3 more without a remove control on the count
     And Overflow also contains Astro, SolidJS and Qwik
+    And Values shows basic, grouped, multi_badges and multi_count in that order
     And Count reports six choices for React, Nextjs, Angular, VueJS, Django and Astro
 
   Scenario: Dismiss Default with Escape

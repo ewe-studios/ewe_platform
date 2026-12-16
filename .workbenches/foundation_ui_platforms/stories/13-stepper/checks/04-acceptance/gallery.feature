@@ -44,3 +44,19 @@ Feature: Stepper in the component gallery
     When I compare their initial positions in order
     Then the active steps are 2, 1, 3 and 1
     And completed enabled steps retain their assigned numbers or symbols
+
+  Scenario: Compare the step descriptions
+    Given Vertical Stepper and Text Center are visible
+    When I read the descriptions in step order
+    Then each step shows its own text
+      | Step | Vertical Stepper | Text Center |
+      | 1 | Description for step 1. | Desc for step 1. |
+      | 2 | Description for step 2. | Desc for step 2. |
+      | 3 | Description for step 3. | Desc for step 3. |
+      | 4 | Description for step 4. | |
+    And Text Center places each caption and description below its numbered circle
+
+  Scenario: Advance Text Center independently
+    Given all four steppers have their initial selections
+    When I select Step 3 in Text Center
+    Then Text Center marks Step 3 and the other three selections remain Step 2, Order Details and Step 3

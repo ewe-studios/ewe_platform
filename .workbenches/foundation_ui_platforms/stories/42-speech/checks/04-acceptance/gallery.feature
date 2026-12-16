@@ -12,14 +12,33 @@ Feature: Speech in the component gallery
     Then the interim words grow into “Speech input turns what you say into text.” without repeating the partial phrase
 
   Scenario: Continue listening
-    Given the first phrase is complete
+    Given the first phrase is complete and the field is empty
     When I continue listening
-    Then “Any recognizer plugs in through one trait.” follows once and the first sentence remains
+    Then “Any recognizer plugs in through one trait.” follows the first sentence in the temporary transcript
+    And the editable field stays empty until I stop listening
 
   Scenario: Stop listening
-    Given dictation is active
-    When I stop listening
-    Then new words stop appearing and the text remains editable
+    Given the custom example shows “Speech input” below an empty field
+    When I stop listening before the next word
+    Then the field contains “Speech input” exactly once and stays editable
+    And the partial result and both waveforms disappear
+    And no remaining words enter the field
+
+  Scenario: Stop before any words appear
+    Given the custom recognizer is listening and the field contains “Plan”
+    When I stop listening before any words appear
+    Then the field still contains only “Plan”
+
+  Scenario: Try the unavailable system recognizer
+    Given system recognition is unavailable and both fields contain different drafts
+    When I try the disabled system microphone
+    Then neither field changes and no recording starts
+
+  Scenario: Receive a recognition error
+    Given the custom example is listening and the field contains “Plan”
+    When the recognizer reports “Microphone unavailable”
+    Then an error notification reads “speech recognition failed: Microphone unavailable”
+    And the draft still reads “Plan”
 
   Scenario: Dictate a short phrase
     Given the system recognizer is available and permitted
@@ -42,6 +61,7 @@ Feature: Speech in the component gallery
     And a smaller waveform appears next to the stop button
 
   Scenario: Inspect the final transcript
-    Given the first phrase has finished
-    When I inspect the final transcript
-    Then the complete first sentence appears once in the field without duplicate partial words
+    Given the first sentence appears below an empty field
+    When I stop listening before the second sentence starts
+    Then the field reads “Speech input turns what you say into text.”
+    And the temporary transcript disappears

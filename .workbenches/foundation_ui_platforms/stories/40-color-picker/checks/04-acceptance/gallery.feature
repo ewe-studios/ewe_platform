@@ -3,7 +3,8 @@ Feature: ColorPicker in the component gallery
   Scenario: Open ColorPicker
     Given I have the component gallery open
     When I open ColorPicker
-    Then Theme Color shows Accent color with its primary actions description and a matching Selected color sample
+    Then Theme Color shows Accent color above “Used for primary actions and highlights.”
+    And the Selected color sample matches the accent
     And Color Select shows a separate framed field with the same initial indigo
 
   Scenario: Choose a different swatch

@@ -5,8 +5,8 @@ The owner approves this plan on 15 December 2026. See the [feature](../features/
 ## Test plan
 
 1. Set up the example so that the custom recognizer has started and shown partial text.
-2. I cancel the session.
-3. Verify that the microphone activity stops and no final text enters the field.
+2. I stop the session.
+3. Verify that the microphone stops and the field receives the partial phrase once.
 
 Open the matching example in the gallery. Run the case in Local and signed Server modes where supported.
 

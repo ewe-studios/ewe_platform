@@ -39,7 +39,7 @@ Feature: Toolbar in the component gallery
   Scenario: Confirm Filled
     Given the filtered option is active
     When I confirm Filled
-    Then the popup closes and the market choice remains unchanged
+    Then the popup closes, Order status shows Filled and the market choice remains unchanged
 
   Scenario: Choose XSmall
     Given the toolbar uses Medium
@@ -80,3 +80,13 @@ Feature: Toolbar in the component gallery
     Given Bold and Italic are pressed
     When I toggle Underline
     Then all three controls appear pressed and the font stays unchanged
+
+  Scenario: Read the market choices
+    Given Market reads All markets
+    When I open Market
+    Then All markets, US market, Hong Kong and Singapore appear in order
+
+  Scenario: Keep the toolbar query separate
+    Given Hong Kong and Filled are selected
+    When I type AAPL into the Search field
+    Then Search shows AAPL while Market shows Hong Kong and Order status retains Filled

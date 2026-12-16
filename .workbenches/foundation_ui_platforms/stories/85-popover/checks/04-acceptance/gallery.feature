@@ -95,3 +95,15 @@ Feature: Popover in the component gallery
     Given the async submenu is ready
     When I choose Loaded Item 2
     Then the feedback reads You have clicked info: 2
+
+  Scenario: Read the anchor positions
+    Given Anchor is visible
+    When I inspect the three rows of triggers
+    Then TopLeft, TopCenter and TopRight form the first row
+    And LeftCenter and RightCenter sit at opposite ends of the second row
+    And BottomLeft, BottomCenter and BottomRight form the third row
+
+  Scenario: Open an anchor without an arrow
+    Given Arrow is off
+    When I choose TopCenter
+    Then the panel reads “Popover content” without a pointer

@@ -44,3 +44,15 @@ Feature: RevealTabFocus in the component gallery
     Given Field 10 shows Value 10
     When I type Draft in Field 10
     Then Draft replaces the placeholder without a Value 10 prefix
+
+  Scenario: Inspect the initial scroll position
+    Given the gallery uses the reference window size
+    When I open Reveal Tab Focus at the initial scroll position
+    Then Fields 1 through 4 and the start of the inner form are visible
+    And Field 5 starts the 112 pixel high inner window
+    And the field labels align in one column beside the inputs
+
+  Scenario: Scroll only the inner form
+    Given the whole inner window is visible with Field 5 at its top
+    When I scroll the inner form down to Field 10
+    Then Field 10 is visible and the inner window stays in the same position on the page

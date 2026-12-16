@@ -50,10 +50,10 @@ Feature: Checkbox in the component gallery
   Scenario: Click Automatic updates
     Given the Labels example is visible
     When I click Automatic updates
-    Then the associated box changes and the idle download description remains readable
+    Then the associated box changes and “Download updates when the application is idle.” stays readable
 
   Scenario: Click its last line
-    Given the long notification label wraps
+    Given “Notify me when a new device signs in to my account” wraps across lines
     When I click its last line
     Then the same notification box changes exactly once
 

@@ -686,3 +686,12 @@ Kit supplies six avatars to the first group. The default limit shows three.
 The second group shows five and an ellipsis. The Explorer repeats a single portrait and adds an unrelated third row.
 The visible result depends on both the example and the component defaults.
 A successful document check cannot verify the application. Test the running controls and compare each visible result separately.
+
+## Separate gallery controls from application examples
+
+Kit shows one illustration in Image. The application example supplies image navigation.
+Message places Retry under the failed response and Open beside the file.
+Speech keeps the temporary transcript separate until the user stops capture. Cancellation discards the pending words.
+A direct choice in Color changes that rating alone. A later change in Default updates both ratings.
+Check the motion setting before comparing a moving highlight. Check the stationary text separately with reduced motion.
+The List example starts with 100 companies. The last full batch brings the total to 6,100.

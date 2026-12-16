@@ -23,8 +23,8 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Read a loaded profile | the Card example has loaded its profile | I inspect its reading order | the loaded content appears once without any placeholder names |
-| Profile data has yet to arrive | profile data has yet to arrive | I press Tab while only loading shapes exist | focus skips every loading shape |
+| B3 — I compare the two adjacent bars | Text shows a round placeholder | I compare the two adjacent bars | The first bar fills its column and the second spans two thirds |
+| B4 — I inspect the loading shapes | Card is visible | I inspect the loading shapes | A 180-pixel media block sits above a full-width bar and a 200-pixel bar |
 
 ## Record the result
 

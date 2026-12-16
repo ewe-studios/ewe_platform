@@ -32,14 +32,14 @@ Feature: Resizable in the component gallery
     Then Right absorbs the width change without overlapping the divider
 
   Scenario: Choose Hide Left
-    Given the flexible example shows Left
+    Given Use flex_none: ON is visible and Right starts at 280 pixels
     When I choose Hide Left
-    Then the left pane disappears and the remaining pane fills its space
+    Then Left disappears and Center takes the freed space while Right stays at 280 pixels
 
   Scenario: Choose Show Left
-    Given Left is hidden
+    Given Use flex_none: ON is visible and Left is hidden
     When I choose Show Left
-    Then the pane returns and the adjacent pane gives up the required space
+    Then Left returns at 200 pixels and Center shrinks while Right stays at 280 pixels
 
   Scenario: Choose Compact left
     Given the programmatic controls are visible
@@ -71,3 +71,42 @@ Feature: Resizable in the component gallery
       | Growing Panel | A flexible panel absorbs the space left by a constrained neighbor. |
       | Flex Behavior | Compare fixed and growing panels while toggling visibility. |
       | Programmatic Resize | Panel sizes can be changed by actions as well as dragging. |
+
+  Scenario: Compare the nested rows
+    Given Nested Panels opens at full width
+    When I read its panes from top to bottom
+    Then Left (120px .. 300px), Center and Right share the first row
+    And Left starts at 150 pixels and Right at 300 pixels
+    And a second Center spans the next row above Bottom (80px .. 150px)
+
+  Scenario: Reach the upper limit of Left 2
+    Given Growing Panel has room for a 400 pixel left pane
+    When I drag Left 2 past 400 pixels
+    Then Left 2 stops at 400 pixels and Right (Grow) occupies the remaining space
+
+  Scenario: Reach the lower limit of Left 2
+    Given Left 2 is 400 pixels wide
+    When I drag Left 2 below 200 pixels
+    Then Left 2 stops at 200 pixels and Right (Grow) gains 200 pixels
+
+  Scenario: Switch to growing side panes
+    Given Flex Behavior shows Use flex_none: ON
+    When I press Use flex_none: ON
+    Then the control reads Use flex_none: OFF
+
+  Scenario: Hide the growing left pane
+    Given Use flex_none: OFF is visible and Right has space to grow by 100 pixels
+    When I choose Hide Left with Left at 200 pixels
+    Then Center and Right each gain half the freed space
+    And the control reads Show Left
+
+  Scenario: Restore the growing left pane
+    Given Use flex_none: OFF is visible and Left is hidden
+    When I choose Show Left
+    Then Left reappears before Center and both Center and Right shrink
+
+  Scenario: Read the programmatic controls
+    Given Programmatic Resize is at its initial size
+    When I read the control row
+    Then Compact left → 100 and Reset left → 200 precede Compact right → 80 and Reset right → 200
+    And Left and Right each occupy 200 pixels beside Center (grow)

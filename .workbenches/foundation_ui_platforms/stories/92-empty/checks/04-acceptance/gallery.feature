@@ -4,7 +4,7 @@ Feature: Empty in the component gallery
     Given I have the component gallery open
     When I open Empty
     Then Default shows No projects yet with Create project, Import sample and Learn more
-    And Outline, Background, Avatar, Avatar group, Search, Custom content, Minimal and Constrained layout follow
+    And Outline, Background, Avatar, Avatar group, Search, Custom content, Constrained layout and Minimal follow
 
   Scenario: Choose Create project
     Given no projects exist

@@ -129,9 +129,10 @@ Feature: Menu in the component gallery
   Scenario: Read all five rows
     Given the short menu is open
     When I read all five rows
-    Then Item 0 through Item 4 appear in order without any More row
+    Then the label reads “Total 100 items”
+    And only Item 0 through Item 4 appear in order without any More row
 
   Scenario: Choose Rename
-    Given the Edit menu is open
+    Given Destructive Actions is open
     When I choose Rename
     Then the menu closes and the report reads You have clicked Rename

@@ -6,7 +6,8 @@ Use the [upstream GPUI Kit captures](explorer-review/README.md) as the Explorer 
 
 The owner approves the revised layout on 15 December 2026.
 The [work order](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#desktop-layout-proposal-for-15-december-2026) puts desktop component acceptance first.
-The current desktop application still uses the earlier layout.
+The owner now requests the desktop migration. Apply this layout to the local and server views.
+Check search, navigation, preview actions and state restoration before changing the layout.
 
 [Open the interactive prototype](gallery/desktop-review-proposal.html). It shows nine components and three story examples.
 
@@ -24,7 +25,7 @@ Check both delivery modes at widths of 640 and 1320 pixels. Use both themes and 
 
 ## Test correction references
 
-The [test plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) keeps the existing desktop layout.
+The [test plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) records the earlier order. The owner now requests the layout change with the test corrections.
 Use the [desktop preview](gallery/desktop-review-proposal.png) to locate each example.
 These light images show the upstream visual reference. The test plan defines the behavior checks.
 

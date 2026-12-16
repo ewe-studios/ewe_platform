@@ -2,40 +2,35 @@
 
 ## Context
 
-Kit registers `MessageStory` for this component. Use Actions and Attachment as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `MessageStory` for this example. See the [source record](../research/01-source.md).
 
-## Actions
-
-Retry has keyboard focus on the failed response. I press Enter. Check that Failed to send stays visible and the separate attachments stay unchanged.
-
-## Scope
-
-The gallery connects the example to user input. It leaves the application data under application control.
-
-## Laws
-
-- L1. I press Enter. Failed to send stays visible and the separate attachments stay unchanged.
-- L2. When I move past Retry without activating it, no retry starts and both messages remain.
-
-## Invariants
-
-- I1. The retry sample keeps its failure text.
+Retry belongs to the failed response. Open belongs to the attached document.
 
 ## Scenarios
 
 ```gherkin
-Feature: Message — Gallery acceptance
-  Rule: The retry sample keeps its failure text
-    Scenario: Inspect the failed response
-      Given Retry has keyboard focus on the failed response
-      When I press Enter
-      Then Failed to send stays visible and the separate attachments stay unchanged
+Feature: Distinguish the failed response from the attachment
 
-    Scenario: Focus is on the retry command
-      Given focus is on the retry command
-      When I move past Retry without activating it
-      Then no retry starts and both messages remain
+  Rule: Retry belongs to the failed response. Open belongs to the attached document
+
+    Scenario: B3 — I inspect its footer
+      Given Actions shows “The response could not be sent.”
+      When I inspect its footer
+      Then Failed to send and Retry appear together below that response
+
+    Scenario: B4 — I inspect the file
+      Given Attachment shows the sales dashboard reply
+      When I inspect the file
+      Then The reply shows sales-dashboard.pdf, “PDF · 2.4 MB” and Open
 ```
+
+## Scope
+
+Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the remaining sections, values and interactions.
+
+## Invariants
+
+Retry belongs to the failed response. Open belongs to the attached document.
 
 ## Kit sections and images
 

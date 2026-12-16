@@ -4,7 +4,8 @@ Feature: ThemeColors in the component gallery
     Given I have the component gallery open
     When I open Theme Colors
     Then a category panel with Search sits beside the color samples
-    And Global, Primary, Secondary, Accent, Base, Background and Foreground appear without a Structure heading
+    And the first headings are Global, Primary, Secondary, Accent and Base without a Structure heading
+    And Global includes the Background and Foreground entries
 
   Scenario: Choose Expand All
     Given the categories are collapsed
@@ -88,3 +89,15 @@ Feature: ThemeColors in the component gallery
     Given the color filter is active
     When I choose Show All Values from the context menu
     Then the full-value filter clears and any text search remains active
+
+  Scenario: Compare the category and sample panes
+    Given Default Light is selected at the reference window width
+    When I inspect the two panes
+    Then the 300 pixel category pane begins with Search and the samples sit on a checkerboard
+    And each sample occupies a 220 pixel column with its color name and value
+
+  Scenario: Read the final categories
+    Given Default Light is selected with Inherited Colors off and no filter
+    When I scroll to the bottom of the sample pane
+    Then Tab Bar, Table and Warning appear in that order
+    And Warning contains Background and Foreground

@@ -3,14 +3,15 @@ Feature: TimeField in the component gallery
   Scenario: Open TimeField
     Given I have the component gallery open
     When I open TimeField
-    Then Default starts at 09:30, With seconds shows 09:30:00 and the twelve-hour example shows a morning time
+    Then Default starts at 09:30, With seconds shows 09:30:00 and the twelve-hour example shows 09:30 AM
+    And the report under Default reads “Value: 09:30:00”
     And Disabled and Invalid are separate examples
 
   Scenario: Press Up
-    Given the minute segment reads 30
+    Given the minutes of Default have focus at 09:30
     When I press Up
     Then the minute reads 31 and the hour stays 09
-    And the value report agrees
+    And the report reads “Value: 09:31:00”
 
   Scenario: Press Down
     Given the minute segment reads 30
@@ -23,9 +24,9 @@ Feature: TimeField in the component gallery
     Then the hour reads 14 and focus advances to minutes
 
   Scenario: Enter 45
-    Given the seconds segment is active
+    Given With seconds has its seconds segment active and Default reads 09:30
     When I enter 45
-    Then the time shows 09:30:45 and the default example stays unchanged
+    Then With seconds shows 09:30:45 and the Default report still reads “Value: 09:30:00”
 
   Scenario: Type p in the period segment
     Given the twelve-hour example shows AM

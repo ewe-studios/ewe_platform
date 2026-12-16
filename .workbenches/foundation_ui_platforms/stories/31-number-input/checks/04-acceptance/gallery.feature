@@ -4,6 +4,7 @@ Feature: NumberInput in the component gallery
     Given I have the component gallery open
     When I open NumberInput
     Then Default, Disabled, Suffix, Range, Number format and Custom style are distinct examples
+    And Default starts at 1
     And Range starts at 10 with increment unavailable and the disabled input shows 100
 
   Scenario: Increase it once
@@ -73,3 +74,13 @@ Feature: NumberInput in the component gallery
     Given the suffix field has a value
     When I click the Info symbol
     Then the number stays unchanged and no help popup appears
+
+  Scenario: Increase the custom value from one
+    Given Custom style shows 1
+    When I choose its increment button
+    Then Custom style shows 1.5
+
+  Scenario: Decrease the custom value from one and a half
+    Given Custom style shows 1.5
+    When I choose its decrement button
+    Then Custom style shows 1

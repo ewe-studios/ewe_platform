@@ -1,61 +1,65 @@
-# Progress — Read upload progress
+# Progress — Compare upload and analysis progress
 
 ## Context
 
-An upload reports progress as a percentage. I want to read upload progress.
+The bar and circle share the value and loading state. The gallery offers no cancellation action.
 
 ## Product goals
 
-- Read upload progress.
-- Keep the same outcome in Local and signed Server modes.
+- Compare upload and analysis progress.
+- Compare the same examples in local and server views.
 
 ## Owner's outcome
 
-The design-assets.zip upload is running. I cancel the upload. The named status reports cancellation and the value stops advancing.
+Both indicators restart at zero and advance in two percentage point steps to 100%.
 
 ## Start
 
-An upload reports progress as a percentage. For the gallery example, the design-assets.zip upload is running.
+Loading is off and Value shows 75%.
 
 ## Behaviours
 
+The base and styled examples supply their own data.
+
 - B1. When the upload reports 125 percent, the reported value stops at 100 percent.
 - B2. I inspect both indicators at 60 percent. Both fills and both accessible values indicate 60 percent.
-- B3. I cancel the upload. The named status reports cancellation and the value stops advancing.
-- B4. When the upload switches to an unknown duration, neither shape reports a numeric value.
+
+The gallery shows these independent examples.
+
+- B3. I press Play. Both indicators restart at zero and advance in two percentage point steps to 100%.
+- B4. I enable Loading. Both indicators animate and the status labels read “Calculating…” and “Preparing analysis…”.
 
 ## Examples
 
-### Positive example
+### Example 1 — I press Play
 
 #### Narratives
 
-The design-assets.zip upload is running. I cancel the upload. The named status reports cancellation and the value stops advancing.
+Loading is off and Value shows 75%.
 
 #### Activities
 
-1. I cancel the upload.
-2. Check that the named status reports cancellation and the value stops advancing.
+1. I press Play.
+2. Both indicators restart at zero and advance in two percentage point steps to 100%.
 
-### Negative example
+### Example 2 — I enable Loading
 
 #### Narratives
 
-The upload previously reported 60 percent. When the upload switches to an unknown duration, neither shape reports a numeric value.
+The two indicators show 25%.
 
 #### Activities
 
-1. Start with this condition. The upload previously reported 60 percent.
-2. The upload switches to an unknown duration.
-3. Check that neither shape reports a numeric value.
+1. I enable Loading.
+2. Both indicators animate and the status labels read “Calculating…” and “Preparing analysis…”.
 
 ## Entities and aggregates
 
-The Progress example keeps the upload and its reported value together. The application supplies the initial data.
+The bar and circle share the value and loading state. The gallery offers no cancellation action.
 
 ## End
 
-The named status reports cancellation and the value stops advancing. For the negative example, neither shape reports a numeric value.
+Both indicators animate and the status labels read “Calculating…” and “Preparing analysis…”.
 
 ## Features and plans
 

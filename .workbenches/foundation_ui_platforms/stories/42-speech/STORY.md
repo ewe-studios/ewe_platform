@@ -21,7 +21,7 @@ I open the Speech example or its shared host in the gallery.
 
 - Cancel partial dictation.
 - Show a partial transcript while listening.
-- Cancel the custom recognizer.
+- Stop the custom recognizer.
 
 ## Examples
 
@@ -53,19 +53,19 @@ I inspect the active dictation field. Add notes appears as a transcript and the 
 
 - Show a partial transcript while listening.
 
-### Example Cancel the custom recognizer
+### Example Stop the custom recognizer
 
-I cancel the session. The microphone activity stops and no final text enters the field.
+I stop the session. The microphone stops and the field receives the partial phrase once.
 
 #### Narratives
 
 1. The custom recognizer has started and shown partial text.
-2. I cancel the session.
-3. The microphone activity stops and no final text enters the field.
+2. I stop the session.
+3. The microphone stops and the field receives the partial phrase once.
 
 #### Activities
 
-- Cancel the custom recognizer.
+- Stop the custom recognizer.
 
 ## Entities and aggregates
 
@@ -73,7 +73,7 @@ Draft, partial transcript, final transcript, and session. The gallery connects t
 
 ## End
 
-I can check that the microphone activity stops and no final text enters the field.
+I can check that the microphone stops and the field receives the partial phrase once.
 
 ## Checks
 

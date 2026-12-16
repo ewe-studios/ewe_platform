@@ -52,3 +52,19 @@ Feature: Switch in the component gallery
     Given Airplane mode starts enabled in the unavailable example
     When I try to turn off Airplane mode
     Then its switch remains on and unavailable to the keyboard
+
+  Scenario: Read both long labels
+    Given Long labels has just opened
+    When I compare the two rows
+    Then Automatically transcribe downloaded episodes is off and available
+    And Automatically download new episodes is on and unavailable
+
+  Scenario: Try the second long label
+    Given Automatically download new episodes is checked
+    When I press Automatically download new episodes
+    Then the unavailable switch stays on
+
+  Scenario: Separate the two green switches
+    Given Success and Disabled are both on in Color
+    When I turn off Success
+    Then Success turns off while Disabled stays on with a faded green track

@@ -4,27 +4,19 @@ The owner approves this plan on 15 December 2026.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
-## test plan
+## Test plan
 
-1. Write all acceptance scenarios first. Give each case separate data.
-2. Prepare the first case. Stream response is running while I read Message 9.
-3. I choose Latest. Verify that the view follows the growing response at the end.
-4. Prepare the second case. I am reading message nine during a stream.
-5. Another part arrives before I choose Latest. Verify that the view stays on message nine.
+Check each example separately. Use the [complete gallery cases](../checks/04-acceptance/gallery.feature) for all remaining observations.
 
-Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
-Use a fixture to own the host driver and reset each case. Keep host operations outside the scenario.
+- B3. I read earlier text while the response grows. I choose the down arrow in Streaming responses. The newest text comes into view and the view follows the growing reply.
+- B4. Jumping to messages shows the first entry. I choose Message 9. The ninth entry appears without moving the view in Streaming responses.
 
-## implementation plan
+## Implementation plan
 
-1. Compose the MessageScroller example with named targets. Use the same actions on each supported host.
-2. Preserve this rule. Only a request to follow can move a reader away from an earlier row.
-3. Run the acceptance cases again. Add unit tests for every covered branch.
-4. Test the boundaries between layers where applicable.
+Streaming responses and Jumping to messages have separate reading positions.
+Compare the [Kit images](../features/03-story.md#kit-sections-and-images) with the corresponding sections in both delivery modes.
+Record each input, visible result and difference. Repeat with one incorrect observation and verify that the check fails.
 
 ## Evidence
 
-Record the host, inputs, observed results and action counts. Attach captures for visible changes.
-Run the [writing check](../checks/01-coverage/check.md) separately.
-
-[Kit visual references](../research/01-source.md#reference-images)
+[Source record](../research/01-source.md) · [Visual check](../checks/02-visual-reference/check.md)

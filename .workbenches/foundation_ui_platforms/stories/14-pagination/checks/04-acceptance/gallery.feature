@@ -54,8 +54,12 @@ Feature: Pagination in the component gallery
 
   Scenario: Choose a larger size
     Given Default is on 6 and Visible Pages is on 50
+    And Compact Style is on its first page and Disabled shows 4
     When I choose a larger size
-    Then all four examples grow and keep their own current pages and disabled states
+    Then all four examples grow and Default stays on 6
+    And Visible Pages stays on 50 with Next disabled
+    And Compact Style keeps its left arrow disabled and its right arrow enabled
+    And Disabled stays on 4 with all controls unavailable
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

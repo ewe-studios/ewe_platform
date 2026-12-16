@@ -10,21 +10,25 @@ Feature: Sheet in the component gallery
     Given the window has no sheet
     When I choose Left Sheet
     Then Sheet Title enters from the left and shows Your Name and Date of Birth
+    And the sheet is 400 pixels wide when the window has enough space
 
   Scenario: Choose Top Sheet
     Given the window has no sheet
     When I choose Top Sheet
     Then the sheet attaches to the upper edge
+    And the sheet is 540 pixels high when the window has enough space
 
   Scenario: Choose Right Sheet
     Given the window has no sheet
     When I choose Right Sheet
     Then the sheet attaches to the right edge
+    And the sheet is 400 pixels wide when the window has enough space
 
   Scenario: Choose Bottom Sheet
     Given the window has no sheet
     When I choose Bottom Sheet
     Then the sheet attaches to the bottom edge
+    And the sheet is 540 pixels high when the window has enough space
 
   Scenario: Search for Sushi
     Given a sheet is open
@@ -39,7 +43,7 @@ Feature: Sheet in the component gallery
   Scenario: Choose the food
     Given Sushi (Japan) is visible
     When I choose the food
-    Then the selection report identifies Sushi (Japan)
+    Then the selection report reads “You have selected: Sushi (Japan)”
 
   Scenario: Choose Test Notification
     Given the form is open
@@ -79,7 +83,7 @@ Feature: Sheet in the component gallery
   Scenario: Choose Test Action
     Given the sheet is closed
     When I choose Test Action
-    Then the action feedback appears once
+    Then the notification reads “You have clicked the TestAction.” once
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -109,3 +113,9 @@ Feature: Sheet in the component gallery
     When I choose OK
     Then the alert closes with “You have pressed ok.”
     And the sheet stays open with the same name
+
+  Scenario: Press Heart without choosing a food
+    Given Sushi (Japan) is visible and no food has been confirmed
+    When I press the Heart beside Sushi (Japan)
+    Then the sheet stays open without a confirmation check beside Sushi (Japan)
+    And no “You have selected:” report appears

@@ -9,12 +9,14 @@ Feature: Spinner in the component gallery
   Scenario: Compare one rotation
     Given all spinner examples are visible
     When I compare one rotation
-    Then the colored spinners keep distinct colors, the custom glyph rotates around its center and the easing examples vary their speed
+    Then Color shows a blue Loader followed by a green Loader
+    And the 64 pixel Loader in Custom size rotates around its center
+    And Easing shows three Loaders with linear, bouncing ease-in-out and quintic ease-out motion in order
 
   Scenario: Change the page size
     Given the fixed-size example is visible
     When I change the page size
-    Then the adjustable spinners resize and the fixed example keeps its dimensions
+    Then the adjustable spinners resize and Custom size remains 64 pixels across
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -31,5 +33,5 @@ Feature: Spinner in the component gallery
   Scenario: Compare both rotating shapes
     Given the Icon row is visible
     When I compare both rotating shapes
-    Then both show LoaderCircle with different colors
+    Then both show LoaderCircle, first in the foreground color and then in cyan
     And the Default Loader has a different shape

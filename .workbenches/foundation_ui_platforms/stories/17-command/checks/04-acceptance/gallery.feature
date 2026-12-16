@@ -9,7 +9,7 @@ Feature: Command in the component gallery
     Given Inline is open
     When I read Suggestions
     Then Calendar, Search Emoji and Calculator appear in order with their icons
-    And Settings groups Profile and Billing separately
+    And the Settings group lists Profile, Billing and Settings in order
 
   Scenario: Search for smile
     Given Inline has focus
@@ -105,11 +105,15 @@ Feature: Command in the component gallery
     When I read the four groups
     Then Navigation precedes Actions, Account and Tools
     And Navigation contains Home, Inbox, Documents and Folders
+    And Actions contains New File, Copy and Delete
+    And Account contains Profile, Notifications and Help & Support
+    And Tools contains Palette, Terminal and Globe
 
   Scenario: Read Popular
     Given Search Stocks has no query
     When I read Popular
-    Then AAPL.US, NVDA.US, TSLA.US, MSFT.US and AMZN.US appear in order
+    Then the field reads “Search stocks...”
+    And AAPL.US, NVDA.US, TSLA.US, MSFT.US and AMZN.US appear in order
 
   Scenario: Confirm TSLA.US
     Given the stock search has one Tesla result

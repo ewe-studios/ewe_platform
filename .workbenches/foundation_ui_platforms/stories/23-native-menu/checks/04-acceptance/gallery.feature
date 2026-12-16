@@ -8,7 +8,8 @@ Feature: NativeMenu in the component gallery
   Scenario: Right-click Right-click here
     Given the builder area is visible
     When I right-click Right-click here
-    Then Cut, Copy, Paste, Github, Inbox and the Search icon appear
+    Then Cut, Copy and Paste precede Github, Inbox and Search (SVG bytes)
+    And Github, Inbox and Search have their own symbols
     And Word Wrap reports a checked state, Disabled item is unavailable and Open Recent leads to More
 
   Scenario: Choose Word Wrap
@@ -51,3 +52,9 @@ Feature: NativeMenu in the component gallery
     Given Word Wrap is clear in Dropdown
     When I enable Word Wrap in Dropdown
     Then the next builder menu shows Word Wrap checked
+
+  Scenario: Inspect the first level of Open Recent
+    Given the builder menu is open
+    When I expand Open Recent
+    Then project-a and project-b precede a separator and More
+    And Select All follows the final separator in the parent menu

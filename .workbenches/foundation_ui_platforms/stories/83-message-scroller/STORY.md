@@ -1,61 +1,65 @@
-# MessageScroller — Read earlier replies during a stream
+# MessageScroller — Return to the growing reply
 
 ## Context
 
-I am reading message nine above the latest response. I want to read earlier replies during a stream.
+Streaming responses and Jumping to messages have separate reading positions.
 
 ## Product goals
 
-- Read earlier replies during a stream.
-- Keep the same outcome in Local and signed Server modes.
+- Return to the growing reply.
+- Compare the same examples in local and server views.
 
 ## Owner's outcome
 
-Stream response is running while I read Message 9. I choose Latest. The view follows the growing response at the end.
+The newest text comes into view and the view follows the growing reply.
 
 ## Start
 
-I am reading message nine above the latest response. For the gallery example, Stream response is running while I read Message 9.
+I read earlier text while the response grows.
 
 ## Behaviours
 
+The base and styled examples supply their own data.
+
 - B1. When another part of the latest response arrives, message nine keeps its position and only one response grows.
 - B2. I scroll away from the latest reply during a stream. The jump button appears without covering the current text.
-- B3. I choose Latest. The view follows the growing response at the end.
-- B4. When another part arrives before I choose Latest, the view stays on message nine.
+
+The gallery shows these independent examples.
+
+- B3. I choose the down arrow in Streaming responses. The newest text comes into view and the view follows the growing reply.
+- B4. I choose Message 9. The ninth entry appears without moving the view in Streaming responses.
 
 ## Examples
 
-### Positive example
+### Example 1 — I choose the down arrow in Streaming responses
 
 #### Narratives
 
-Stream response is running while I read Message 9. I choose Latest. The view follows the growing response at the end.
+I read earlier text while the response grows.
 
 #### Activities
 
-1. I choose Latest.
-2. Check that the view follows the growing response at the end.
+1. I choose the down arrow in Streaming responses.
+2. The newest text comes into view and the view follows the growing reply.
 
-### Negative example
+### Example 2 — I choose Message 9
 
 #### Narratives
 
-I am reading message nine during a stream. When another part arrives before I choose Latest, the view stays on message nine.
+Jumping to messages shows the first entry.
 
 #### Activities
 
-1. Start with this condition. I am reading message nine during a stream.
-2. Another part arrives before I choose Latest.
-3. Check that the view stays on message nine.
+1. I choose Message 9.
+2. The ninth entry appears without moving the view in Streaming responses.
 
 ## Entities and aggregates
 
-The MessageScroller example keeps the conversation and its visible row together. The application supplies the initial data.
+Streaming responses and Jumping to messages have separate reading positions.
 
 ## End
 
-The view follows the growing response at the end. For the negative example, the view stays on message nine.
+The ninth entry appears without moving the view in Streaming responses.
 
 ## Features and plans
 

@@ -67,8 +67,10 @@ Feature: Label in the component gallery
     Given the balance and both labels are visible
     When I choose Mask by the search field
     Then the balance and both examples conceal their values together
+    And the eye beside the balance gains a slash
 
   Scenario: Choose the balance eye
     Given both labels and the balance are concealed
     When I choose the balance eye
     Then both labels and $9,182.10 return together
+    And the eye beside the balance loses its slash

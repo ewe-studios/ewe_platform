@@ -12,7 +12,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 - B4. Start with this condition. The Avatar panel has a Fallback section. I compare the three fallback examples. Confirm that I see JL, a user symbol and a building symbol.
 - B5. Start with this condition. Compare Jason Lee in Image and Fallback. Check his portrait and the initials JL.
 
-## Group correction
+## B6 — Compare both groups
 
 Compare the [original Kit image](../features/03-story.md#kit-sections-and-images) with the [group examples](../checks/04-acceptance/gallery.feature).
 Use the first three portraits above the first five. Only the lower row has an ellipsis.
@@ -38,6 +38,6 @@ Run each [named check](../features/03-story.md#named-acceptance-checks). Keep a 
 
 Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
-Kit registers `AvatarStory` for this panel. Compare named and unnamed portraits. Fail the named image separately from removing it. Check the user and building symbols.
+Kit registers `AvatarStory` for this panel. Compare named and unnamed portraits. Test portrait removal in the base example. Compare the simultaneous gallery states separately. Check the user and building symbols.
 
 [Kit visual references](../research/01-source.md#reference-images)

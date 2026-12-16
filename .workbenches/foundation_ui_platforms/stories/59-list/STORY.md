@@ -7,7 +7,7 @@ I use the component explorer to learn how List works.
 ## Product goals
 
 - Find and return to a record in a long list.
-- Make this result observable. Section 5 Row 1 appears within the list viewport.
+- Make this result observable. Harbor Labs appears at the center and Veum Group stays selected.
 
 ## Owner's outcome
 
@@ -15,7 +15,7 @@ As an application user, I want to find and return to a record in a long list.
 
 ## Start
 
-The List example contains five or more sections.
+Program Development has Harbor Labs as its second company in section 5. Veum Group is selected.
 
 ## Behaviours
 
@@ -26,9 +26,9 @@ The List example contains five or more sections.
 
 ### Narratives
 
-1. The List example contains five or more sections.
+1. Program Development has Harbor Labs as its second company in section 5. Veum Group is selected.
 2. Choose “Section 5, Row 1” from Go To.
-3. Section 5 Row 1 appears within the list viewport.
+3. Harbor Labs appears at the center and Veum Group stays selected.
 
 ### Activities
 
@@ -37,12 +37,12 @@ The List example contains five or more sections.
 
 ## Entities and aggregates
 
-- The example owns its inputs and reports the visible result.
-- List groups the state used in the example. The active search shows one matching record and selection is enabled.
+- The [fixed company records](checks/04-acceptance/check.md) define four visible industries. Add Harbor Labs only for the successful jump.
+- Keep the query empty for the jump. Identify Veum Group by its industry and price of 66.80.
 
 ## End
 
-Section 5 Row 1 appears within the list viewport.
+Harbor Labs appears at the center and Veum Group stays selected.
 
 ## Checks
 

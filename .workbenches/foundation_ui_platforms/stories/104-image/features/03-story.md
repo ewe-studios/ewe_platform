@@ -1,46 +1,36 @@
-# Feature: Image — Story
+# Image — Gallery acceptance
 
 ## Context
 
-This example tracks the image position and description. Kit registers `ImageStory` for this panel. Kit shows a remote illustration. Explorer adds image navigation and failure recovery. Load the remote vector illustration inside its 180-pixel frame.
+Kit registers `ImageStory` for this example. See the [source record](../research/01-source.md).
+
+The gallery shows one image. Image navigation belongs to the separate application example.
 
 ## Scenarios
 
 ```gherkin
-Feature: Recover from a missing image
+Feature: Inspect the remote illustration
 
-  Rule: An unavailable image does not prevent navigation
+  Rule: The gallery shows one image. Image navigation belongs to the separate application example
 
-    Scenario: B4 — I choose Next after image two fails
-      Given the second image is unavailable
-      When I choose Next after image two fails
-      Then image three and its description appear
+    Scenario: B4 — I inspect the artwork
+      Given The remote illustration has loaded
+      When I inspect the artwork
+      Then A blue Python square appears left of a gold Rust circle with construction lines
 
-    Scenario: B5 — I return to image one
-      Given image three is current
-      When I return to image one
-      Then the first image and its own description return
+    Scenario: B5 — I inspect the frame
+      Given The 480 by 180 pixel frame is visible
+      When I inspect the frame
+      Then The centered illustration measures 96 pixels high and retains its proportions
 ```
-
-## Verbs (actions)
-
-| Behaviour | Trigger | Effect |
-| --- | --- | --- |
-| B4 | I choose Next after image two fails | image three and its description appear |
-| B5 | I return to image one | the first image and its own description return |
 
 ## Scope
 
-The gallery owns the example data and navigation. The component supplies the visible result.
-
-## Laws
-
-L1. An unavailable image does not prevent navigation.
+Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the remaining sections, values and interactions.
 
 ## Invariants
 
-I1. Each position has its own description even on failure.
-I2. Repeating an observation leaves the image position and description unchanged.
+The gallery shows one image. Image navigation belongs to the separate application example.
 
 ## Kit sections and images
 
@@ -75,9 +65,6 @@ Scalable Vector Graphics (SVG) is the image format in these examples.
 | Named check | Expected observation | Source |
 | --- | --- | --- |
 | 01 Remote SVG | Load the remote vector file. The image sits in the center of a bordered frame 180 pixels high. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/image_story.rs#L51-L68) |
-| 02 visual-next-image | Press Right or Next. The second image, caption and position agree. | [Explorer](../../../../../backends/foundation_ui/examples/component_explorer/src/visuals.rs#L69) |
-| 03 visual-description | Select the missing image. Its description remains readable. | [Explorer](../../../../../backends/foundation_ui/examples/component_explorer/src/visuals.rs#L74) |
-| 04 visual-recovery | Choose Next after failure. Image three replaces the fallback. | [Explorer](../../../../../backends/foundation_ui/examples/component_explorer/src/visuals.rs#L79) |
 
 ## Code layout
 

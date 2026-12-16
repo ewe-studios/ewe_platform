@@ -54,7 +54,10 @@ Feature: Badge in the component gallery
   Scenario Outline: Set Size to <size>
     Given the original example shows Medium
     When I select <size> in Size
-    Then Bell and Inbox use <size> while the first nested outer badge remains Large and the last portrait remains Small
+    Then Bell and Inbox use <size>
+    And the first two outer badges in Nested stay Large
+    And the second nested portrait stays Large and the last stays Small
+    And the first and third nested portraits use <size>
 
     Examples:
       | size |

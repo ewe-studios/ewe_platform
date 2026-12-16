@@ -23,7 +23,7 @@ The first of three items is active.
 - B1. I choose Next. The second item becomes active.
 - B2. I try Next at the last item without looping. The last item stays active.
 - B3. I reach the last item in a bounded row. The Next control looks disabled and cannot advance.
-- B4. I press Right on the first item. The second item and its caption appear together.
+- B4. I press Right on the first item. The centered numeral 2 appears with the second indicator selected.
 - B5. I choose Previous on the second item. The first item returns.
 
 ## Examples
@@ -38,7 +38,7 @@ The first of three items is active.
 #### Activities
 
 - I press Right on the first item.
-- I confirm that the second item and its caption appear together.
+- I confirm that the centered numeral 2 appears with the second indicator selected.
 
 ### Example 2 — I try Next at the last item without looping
 

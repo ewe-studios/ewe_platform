@@ -70,7 +70,7 @@ Feature: HoverCard in the component gallery
   Scenario: Hover over Slow Open for one second
     Given the pointer rests outside Slow Open
     When I hover over Slow Open for one second
-    Then the slow card appears
+    Then the card reads This hover card opens after 1000ms
 
   Scenario: Leave the slow trigger and card for 500 milliseconds
     Given the slow card is open
@@ -111,3 +111,8 @@ Feature: HoverCard in the component gallery
     Given the placement examples have room on every side
     When I hover over Bottom Right
     Then Positioned at Bottom Right appears below the trigger aligned right
+
+  Scenario: Read both delay labels
+    Given Timing is visible
+    When I read its triggers from left to right
+    Then “Fast Open (200ms)” precedes “Slow Open (1000ms)”

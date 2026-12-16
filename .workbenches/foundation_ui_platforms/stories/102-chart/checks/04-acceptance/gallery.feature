@@ -1,5 +1,18 @@
 Feature: Chart in the component gallery
 
+  Scenario Outline: Resize the chart panel to <width> pixels
+    Given the chart gallery has a full row of cards
+    When I resize the panel to <width> pixels
+    Then the row has <columns> columns with 16 pixels between adjacent cards
+    And each card measures 400 pixels high with a 16-pixel outer panel inset
+
+    Examples:
+      | width | columns |
+      | 607 | 1 |
+      | 608 | 2 |
+      | 903 | 2 |
+      | 904 | 3 |
+
   Scenario: Open Chart
     Given I have the component gallery open
     When I open Chart
@@ -17,8 +30,10 @@ Feature: Chart in the component gallery
   Scenario: Read the ring
     Given Browser Share is visible
     When I read the ring
-    Then Chrome shows 63.4, Safari 19.8, Edge 7.6 and Firefox 5.9
-    And Other accounts for 3.3 and the ring leaves its center readable
+    Then the center shows 63% above Chrome
+    And the headline reads “Chrome leads by 44 points”
+    And the legend follows the slice order Chrome, Safari, Edge, Firefox and Other
+    And the slices represent 63.4%, 19.8%, 7.6%, 5.9% and 3.3% respectively
 
   Scenario: Compare Plan Mix and Revenue by Region
     Given the pie cards are visible
@@ -30,9 +45,18 @@ Feature: Chart in the component gallery
   Scenario: Compare Product Score, Alpha vs Beta, Review Grades and Beta Profile
     Given the radar views are visible
     When I compare Product Score, Alpha vs Beta, Review Grades and Beta Profile
-    Then the same six dimensions remain in order
-    And Alpha and Beta match their score rows and retain distinct outlines
-    And the points and lines versions omit only the indicated treatments
+    Then the six dimensions follow this order with these scores and Alpha grade badges
+      | Dimension | Alpha | Beta | Grade |
+      | Performance | 88 | 72 | A |
+      | Reliability | 81 | 90 | B |
+      | Security | 76 | 84 | B |
+      | Usability | 92 | 68 | A |
+      | Docs | 70 | 79 | B |
+      | Support | 64 | 86 | C |
+    And Product Score reports an average of 78 out of 100
+    And Alpha vs Beta shows two distinct filled outlines and reports Beta leads by 8 points overall
+    And Review Grades places a badge below each dimension and a dot at each Alpha score
+    And Beta Profile shows the Beta outline without fill over five grid rings
 
   Scenario: Inspect January
     Given Monthly Revenue shows 2025
@@ -84,7 +108,13 @@ Feature: Chart in the component gallery
     Given the four ACME Daily examples are visible
     When I inspect June 2
     Then the opening value is 181.36, the high is 185.18, the low is 180.87 and the closing value is 184.10
-    And the four presentations vary candle width and tick spacing without changing the values
+    And the four presentations keep the same prices and dates
+    And the widths and label intervals follow this order
+      | Variant | Width as a share of each slot | Sessions between labels |
+      | Daily | 80% | 5 |
+      | Narrow bodies | 50% | 5 |
+      | Wide bodies | 100% | 5 |
+      | Every tenth label | 80% | 10 |
 
   Scenario: Inspect Automotive
     Given the 2025 income statement is visible
@@ -125,13 +155,22 @@ Feature: Chart in the component gallery
     Then the trace starts at 09:30 with 148.39 and ends at 14:41 with 150.00
     And the remaining time range has no price trace
 
+  Scenario: Read two columns of charts
+    Given the panel measures 608 pixels wide
+    When I scroll through the chart groups
+    Then Visitors spans its own row
+    And the final diagonal Orders card fills the unpaired row
+    And separators precede the radar, bar, line, area, candlestick and income groups
+
   Scenario: Hover over Automotive
     Given the 2025 income statement is visible
     When I hover over Automotive
-    Then the tooltip shows Automotive and $82.06B while the node shows a down arrow and −6.33%
+    Then the tooltip shows Automotive and $82.06B without the growth rate
+    And the node shows $82.06B, “▼ -6.33%” and Automotive on three lines in order
     And its connected band stands out and unrelated bands fade
 
   Scenario: Hover over the 2024 Automotive node
     Given the 2024 income statement is visible
     When I hover over the 2024 Automotive node
-    Then the tooltip shows that year’s name and value without a growth figure
+    Then the tooltip shows Automotive and $87.60B without a growth figure
+    And the node shows $87.60B above Automotive without a third line

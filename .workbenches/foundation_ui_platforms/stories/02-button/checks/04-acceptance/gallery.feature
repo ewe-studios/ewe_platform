@@ -50,7 +50,17 @@ Feature: Button in the component gallery
   Scenario: Inspect the outline row
     Given Outline is visible
     When I inspect the outline row
-    Then Primary, Normal, Danger, Warning, Success, Info, Ghost, Link and Text retain distinct treatments
+    Then the outlined buttons retain distinct treatments with these labels in order
+      | Label |
+      | Primary Button |
+      | Normal Button |
+      | Danger Button |
+      | Warning Button |
+      | Success Button |
+      | Info Button |
+      | Ghost Button |
+      | Link Button |
+      | Text Button |
 
   Scenario: Inspect the six dropdown examples
     Given Dropdown is visible

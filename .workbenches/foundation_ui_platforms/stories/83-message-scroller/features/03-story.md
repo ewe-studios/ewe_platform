@@ -2,40 +2,35 @@
 
 ## Context
 
-Kit registers `MessageScrollerStory` for this component. Use Streaming responses and Jumping to messages as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `MessageScrollerStory` for this example. See the [source record](../research/01-source.md).
 
-## Actions
-
-I read earlier text in Streaming responses while the reply grows. I use the down arrow in Streaming responses. Check that the view follows the growing response at the end.
-
-## Scope
-
-The gallery connects the example to user input. It leaves the application data under application control.
-
-## Laws
-
-- L1. I use the down arrow in Streaming responses. The view follows the growing response at the end.
-- L2. When another part arrives before I use the down arrow in Streaming responses, the same line stays in view.
-
-## Invariants
-
-- I1. Only a request to follow can move a reader away from an earlier row.
+Streaming responses and Jumping to messages have separate reading positions.
 
 ## Scenarios
 
 ```gherkin
-Feature: MessageScroller — Gallery acceptance
-  Rule: Only a request to follow can move a reader away from an earlier row
-    Scenario: Read earlier replies during a stream
-      Given I read earlier text in Streaming responses while the reply grows
-      When I use the down arrow in Streaming responses
-      Then the view follows the growing response at the end
+Feature: Return to the growing reply
 
-    Scenario: I am reading an earlier line of the response
-      Given I am reading an earlier line of the response
-      When another part arrives before I use the down arrow in Streaming responses
-      Then the same line stays in view
+  Rule: Streaming responses and Jumping to messages have separate reading positions
+
+    Scenario: B3 — I choose the down arrow in Streaming responses
+      Given I read earlier text while the response grows
+      When I choose the down arrow in Streaming responses
+      Then The newest text comes into view and the view follows the growing reply
+
+    Scenario: B4 — I choose Message 9
+      Given Jumping to messages shows the first entry
+      When I choose Message 9
+      Then The ninth entry appears without moving the view in Streaming responses
 ```
+
+## Scope
+
+Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the remaining sections, values and interactions.
+
+## Invariants
+
+Streaming responses and Jumping to messages have separate reading positions.
 
 ## Kit sections and images
 

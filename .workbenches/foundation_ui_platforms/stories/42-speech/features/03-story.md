@@ -14,14 +14,14 @@ Feature: Speech Gallery story
     Scenario: Stop the custom recognizer
       Given the custom recognizer has started and shown partial text
       When I stop the session before the sentence finishes
-      Then the microphone activity stops and no final text enters the field
+      Then the microphone stops and the field receives the partial phrase once
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Stop the custom recognizer | The microphone activity stops and no final text enters the field. |
+| Stop the custom recognizer | The microphone stops and the field receives the partial phrase once. |
 
 ## Scope
 
@@ -33,7 +33,7 @@ L1. Capture feedback clears when its session ends.
 
 ## Invariants
 
-I1. Stopping before the first final result preserves the draft.
+I1. Stop inserts the words already spoken. Only cancellation discards those words.
 
 ## Kit sections and images
 

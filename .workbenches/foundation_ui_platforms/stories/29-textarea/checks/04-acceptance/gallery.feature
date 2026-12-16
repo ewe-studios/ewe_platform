@@ -72,3 +72,42 @@ Feature: Textarea in the component gallery
     Given the composer has a draft
     When I paste an image into that draft
     Then its filename and byte count appear above the field with the draft intact
+
+  Scenario: Read both empty message fields
+    Given the chat and composer drafts are empty
+    When I read their prompts
+    Then Submit on Enter shows “Type a message, Enter to send, Shift+Enter for newline”
+    And Paste Images shows “Paste a screenshot here, it becomes an attachment above”
+
+  Scenario: Save the initial token draft
+    Given the initial draft contains /commit-pr, @alice, [Image 1] and $gpui-kit
+    When I choose Save draft
+    Then Status reads Draft saved and all four tokens remain
+
+  Scenario: Remove a saved reference
+    Given the original draft is saved and the entire @alice token is selected
+    When I press Delete
+    Then Text loses @alice, References loses person:alice and Tokens loses Alice
+    And the other three tokens remain
+
+  Scenario: Restore the saved token draft
+    Given the saved initial draft has four tokens and the editor no longer contains @alice
+    When I choose Restore draft
+    Then Status reads Draft restored and Text regains @alice between “ask” and “to review”
+    And References lists command:commit-pr, person:alice, image:1 and skill:gpui-kit with their saved ranges
+    And Tokens shows /commit-pr, Alice, Image 1 and gpui-kit in that order
+
+  Scenario: Send the original token draft
+    Given Atomic inline tokens contains the initial draft
+    When I choose Send in Atomic inline tokens
+    Then Status starts with Sent and includes the draft text followed by “with 4 references”
+
+  Scenario: Prevent restoration with Readonly
+    Given the draft is editable and Restore draft is available
+    When I check Readonly
+    Then Restore draft becomes unavailable and the current draft stays unchanged
+
+  Scenario: Prevent restoration with Disabled
+    Given the draft is editable and Restore draft is available
+    When I check Disabled
+    Then Restore draft becomes unavailable and the current draft stays unchanged

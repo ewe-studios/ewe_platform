@@ -7,11 +7,12 @@ Feature: GridLayout in the component gallery
     And Orders shows 1,284 with 312 awaiting shipment and Visitors shows 23,906 with Peak at 14:00
     And Conversion shows 5.4% against 6%, Refunds shows 18 with two needing review and Inventory shows 92% with three products low
     And Notes is pinned
+    And the report reads “Rearrange a tile to see the saved layout.”
 
   Scenario: Drag Orders to an empty position
     Given the dashboard is editable
     When I drag Orders to an empty position
-    Then Orders moves once and the selected tile and saved coordinates reflect its new position
+    Then Orders moves once and its saved coordinates reflect its new position
 
   Scenario: Resize Revenue
     Given Revenue is selected
@@ -87,9 +88,11 @@ Feature: GridLayout in the component gallery
     Then only Horizontal is active and no tile value changes
 
   Scenario: Press Right Arrow on Orders
-    Given Orders has keyboard focus with free space immediately to its right in Free mode
+    Given Orders has keyboard focus at column 6 and row 0 in Free mode
+    And Orders spans three columns and two rows with one empty column to its right
     When I press Right Arrow on Orders
     Then Orders advances one column without a size change
+    And the saved layout includes “orders (7, 0) 3×2”
 
   Scenario: Press Shift and Right Arrow on Orders
     Given Orders is three columns wide with room to grow
@@ -105,3 +108,8 @@ Feature: GridLayout in the component gallery
     Given the separate Drag Handle example has four tiles
     When I drag a header into an empty position
     Then only the lower grid changes and the dashboard keeps all seven positions
+
+  Scenario: Select Orders before moving any tile
+    Given the dashboard has its original layout and no selection
+    When I click Orders
+    Then the report reads “Selected: orders”

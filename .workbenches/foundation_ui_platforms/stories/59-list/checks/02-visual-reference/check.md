@@ -22,7 +22,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Section 5 Row 1 appears within the list viewport | The List example contains five or more sections | I choose “Section 5, Row 1” from Go To | Section 5 Row 1 appears within the list viewport |
+| Harbor Labs appears at the center and Veum Group stays selected | Program Development has Harbor Labs as its second company in section 5. Veum Group is selected | I choose “Section 5, Row 1” from Go To | Harbor Labs appears at the center and Veum Group stays selected |
 | The first row becomes visible again | The List example is at the bottom with the Go To menu open | I choose Top | The first row becomes visible again |
 
 Use the gallery acceptance checks for these examples.

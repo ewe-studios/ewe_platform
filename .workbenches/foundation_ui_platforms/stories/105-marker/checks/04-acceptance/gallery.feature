@@ -18,18 +18,22 @@ Feature: Marker in the component gallery
 
   Scenario: Compare loading indicators
     Given Loading styles is visible
+    And Reduce Motion is off
     When I compare loading indicators
-    Then Loading messages… has a spinner while Thinking has a moving highlight
-    And 正在探索 4 个文件… remains readable during motion
+    Then “shadcn/ui · Loading messages…” has a spinner and “ChatGPT · Thinking” has a moving highlight
+    And an Info symbol precedes 正在探索 4 个文件… during motion
+    And “Custom color, width, and direction” precedes “Reusable shimmer without a Marker”
 
   Scenario: Compare sweeps
     Given Shimmer settings is visible
+    And Reduce Motion is off
     When I compare sweeps
     Then the faster example completes sooner and the wider example has a broader band
     And the reverse example moves right to left and the primary example uses the primary color
 
   Scenario: Continue observing playback
     Given the one-time highlight has completed
+    And Reduce Motion is off
     When I continue observing playback
     Then the one-time and disabled rows stay still while the repeating example moves
 
@@ -71,3 +75,20 @@ Feature: Marker in the component gallery
     Given the loading treatments are visible
     When I inspect the final visible loading example
     Then the label reads Custom color, width, and direction
+
+  Scenario: Read the shimmer examples in order
+    Given Shimmer settings is visible
+    When I read the examples from top to bottom
+    Then the rows appear in this order
+      | Position | Label |
+      | 1 | Faster highlight sweep |
+      | 2 | Wider highlight band |
+      | 3 | Right-to-left sweep |
+      | 4 | Semantic primary highlight |
+      | 5 | Play the highlight once |
+      | 6 | Loading is disabled |
+
+  Scenario: Read the loading text with reduced motion
+    Given Reduce Motion is on
+    When I open Marker
+    Then “ChatGPT · Thinking” stays readable without a moving highlight

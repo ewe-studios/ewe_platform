@@ -117,3 +117,39 @@ Feature: Settings in the component gallery
     Given Fill is selected
     When I choose Normal
     Then the group returns to the plain layout with its values intact
+
+  Scenario: Read Font and Other before editing
+    Given General opens with its original values
+    When I inspect Font and Other
+    Then Font Family shows Arial, Font Size shows 14 and Line Height shows 12
+    And CLI Path appears above its description and the full-width input reads /usr/local/bin/bash
+
+  Scenario: Edit the command path
+    Given Disable Settings is off
+    When I replace the CLI Path value with /bin/sh
+    Then CLI Path reads /bin/sh
+
+  Scenario: Lock the command path
+    Given Disable Settings is on and CLI Path reads /bin/sh
+    When I try to type in CLI Path
+    Then the unavailable field keeps /bin/sh
+
+  Scenario: Reset the command path
+    Given CLI Path is the only changed value on General and resets are enabled
+    When I choose Reset All on General
+    Then CLI Path returns to /usr/local/bin/bash
+
+  Scenario: Open Repository...
+    Given About shows the Links group
+    When I choose Repository...
+    Then the requested destination is https://github.com/longbridge/gpui-kit
+
+  Scenario: Open Rust Docs...
+    Given About shows the Links group
+    When I choose Rust Docs...
+    Then the requested destination is https://docs.rs/gpui-component
+
+  Scenario: Open Website...
+    Given About shows the Links group
+    When I choose Website...
+    Then the requested destination is https://gpui-kit.com/

@@ -46,3 +46,8 @@ Feature: LiveRegion in the component gallery
     Given an error is visible and the save count is one
     When I activate Save with the pointer
     Then Saved 2 times appears and the disk error clears
+
+  Scenario: Recover from a failure before the first save
+    Given the status reads Not saved and the error reads Could not save: disk full
+    When I activate Save
+    Then the status reads Saved 1 time and the error disappears

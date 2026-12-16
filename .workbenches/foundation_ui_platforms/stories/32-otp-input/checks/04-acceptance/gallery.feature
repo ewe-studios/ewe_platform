@@ -77,3 +77,9 @@ Feature: OtpInput in the component gallery
     Given three digits are present
     When I type a letter
     Then no additional cell fills
+
+  Scenario: Enlarge the standard cells
+    Given Size is Medium and Masked is off
+    When I select Large
+    Then the cells in Default, Grouping and Disabled grow
+    And Custom size still shows 6543 in four 55-pixel cells

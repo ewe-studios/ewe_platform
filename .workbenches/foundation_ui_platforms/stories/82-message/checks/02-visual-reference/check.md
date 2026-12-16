@@ -25,8 +25,8 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Retry a file on the intended message | Retry has keyboard focus on the failed attachment | I press Enter | one retry starts and the unsent draft stays unchanged |
-| Focus is on the retry command | focus is on the retry command | I move past Retry without activating it | no retry starts and both messages remain |
+| B3 — I inspect its footer | Actions shows “The response could not be sent.” | I inspect its footer | Failed to send and Retry appear together below that response |
+| B4 — I inspect the file | Attachment shows the sales dashboard reply | I inspect the file | The reply shows sales-dashboard.pdf, “PDF · 2.4 MB” and Open |
 
 ## Record the result
 

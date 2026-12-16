@@ -34,7 +34,8 @@ Feature: LayoutDirection in the component gallery
     Given the Arabic form opens
     When I read its original controls
     Then الاسم shows مرحبا بالعالم and the search placeholder reads بحث…
-    And notifications start on, تذكرني is clear and the volume reads 30
+    And الإشعارات starts on with the hint “تلقي التحديثات حول نشاط حسابك.”
+    And تذكرني is clear and مستوى الصوت shows the slider at 30
     And حفظ, إلغاء and التالي appear as separate actions
 
   Scenario: Inspect التالي

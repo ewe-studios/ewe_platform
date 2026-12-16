@@ -859,3 +859,16 @@ Independent reviewers compare the text with the Kit stories and images. The revi
 The approval check still reports the previous Calendar change and the requested revisions to 84 gallery files.
 The original approval record stays unchanged. These revisions await review. The checks do not establish product acceptance.
 See [Icon](https://github.com/ewe-studios/ewe_platform/issues/2576) and [Avatar](https://github.com/ewe-studios/ewe_platform/issues/2579) for confirmed Explorer gaps.
+
+## Independent gallery review on 16 December 2026
+
+Three reviewers compare 84 tabs with the Kit source and 138 reference images.
+A second review checks the changes across all three groups.
+The corrections affect 71 stories and 64 gallery scenario files.
+The Mac checks cover 118 stories, 138 linked images and 1,631 compiled scenarios. All three document checks pass.
+The [review steps](checks/gallery-scenarios/check.md) explain how to compare each observation with Kit.
+
+The specification lock still reports differences in 84 feature records. The original approval record stays unchanged.
+A separate simulated desktop run for Avatar passes 27 checks and fails 10.
+Both delivery modes fail the same five checks for portrait identity, grouping, overlap and overflow.
+[Issue 2579](https://github.com/ewe-studios/ewe_platform/issues/2579) remains open. Product changes and desktop migration remain separate.

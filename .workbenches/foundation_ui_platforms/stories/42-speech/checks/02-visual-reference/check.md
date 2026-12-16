@@ -22,7 +22,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Cancel the custom recognizer | the custom recognizer has started and shown partial text | I cancel the session | the microphone activity stops and no final text enters the field |
+| Stop the custom recognizer | the custom recognizer has started and shown partial text | I stop the session | the microphone stops and the field receives the partial phrase once |
 
 ## Record the result
 

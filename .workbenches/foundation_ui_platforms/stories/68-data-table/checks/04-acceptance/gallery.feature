@@ -57,9 +57,10 @@ Feature: DataTable in the component gallery
     Then the symbols move with their heading and each stays paired with its company
 
   Scenario: Scroll right
-    Given a fixed column is enabled
+    Given the initial fixed columns are visible
     When I scroll right
-    Then the fixed values stay aligned with their rows as later financial columns appear
+    Then ID, Market, Name and Symbol stay fixed at the left in that order
+    And Price stays fixed at the right while the middle columns move
 
   Scenario: Enable Striped Rows
     Given the regular rows are visible
@@ -72,14 +73,42 @@ Feature: DataTable in the component gallery
     Then the loading treatment replaces the rows and stale values cannot be selected
 
   Scenario: Enable Group Headers
-    Given the table shows separate column headings
+    Given the table shows 45 columns without group headings
     When I enable Group Headers
-    Then related headings appear together above their own columns
+    Then the two rows span these columns in order
+      | Row | Heading | Columns |
+      | Upper | Stock | 4 |
+      | Upper | Market Data | 9 |
+      | Upper | Quotes | 8 |
+      | Upper | Stats | 7 |
+      | Upper | Extended Hours | 8 |
+      | Upper | Shares & Rankings | 8 |
+      | Upper | Quote | 1 |
+      | Lower | Identity | 4 |
+      | Lower | Change | 2 |
+      | Lower | Turnover | 4 |
+      | Lower | Momentum | 3 |
+      | Lower | Order Book | 4 |
+      | Lower | Session | 4 |
+      | Lower | Activity | 3 |
+      | Lower | Valuation | 2 |
+      | Lower | Ratios | 2 |
+      | Lower | Pre & Post Market | 8 |
+      | Lower | Shares | 3 |
+      | Lower | Rankings | 5 |
+      | Lower | Last | 1 |
+
+  Scenario: Extend the final group before Price
+    Given both header rows are visible without extra columns
+    When I choose 8 extra columns
+    Then Shares & Rankings spans 16 columns and Rankings spans 13
+    And Quote and Last each span only Price at the right edge
 
   Scenario: Export CSV to an available destination
-    Given a known table is visible
+    Given a fixed example shows a Price of 20.50
     When I export CSV to an available destination
     Then the saved rows and headers match the chosen table without a success notice on the page
+    And the saved Price reads 20.500 while the table still shows 20.50
 
   Scenario: Export CSV again
     Given the export destination cannot be written

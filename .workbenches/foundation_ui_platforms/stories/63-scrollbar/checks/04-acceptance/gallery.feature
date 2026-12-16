@@ -60,3 +60,9 @@ Feature: Scrollbar in the component gallery
     Then each heading has this text
       | Heading | Description |
       | Page | Add scrollbar to a scrollable element. |
+
+  Scenario: Compare horizontal travel
+    Given the viewport has the same width for each dataset
+    When I compare the scrollable row sizes
+    Then each row occupies 50 pixels vertically
+    And Standard rows are 3000 pixels wide and Wide, Stress and Short rows are each 10000 pixels wide

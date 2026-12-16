@@ -52,3 +52,28 @@ Feature: StatusBar in the component gallery
     Given the application bar is visible
     When I inspect Syncing…
     Then the progress ring stays at 45% while the notification count stays at 3
+
+  Scenario: Activate UTF-8
+    Given the status bars are visible
+    When I press UTF-8
+    Then the notification reads Select encoding
+
+  Scenario: Activate Rust
+    Given the status bars are visible
+    When I press Rust
+    Then the notification reads Select language
+
+  Scenario: Activate the Bell beside 3
+    Given the status bars are visible
+    When I press the Bell beside 3
+    Then the notification reads 3 notifications
+
+  Scenario: Read the alignment captions
+    Given Alignment is visible
+    When I read the first four center labels
+    Then the captions appear in this order
+      | Caption |
+      | Center only → start-aligned |
+      | Center → end (only left) |
+      | Center → start (only right) |
+      | Center → centered (left + right) |

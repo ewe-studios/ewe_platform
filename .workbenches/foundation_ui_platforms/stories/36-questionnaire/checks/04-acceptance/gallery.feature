@@ -133,3 +133,20 @@ Feature: Questionnaire in the component gallery
     Given the controlled example is open
     When I compare the available actions across questions
     Then Back, Not now, Continue and Finish belong to the custom example
+
+  Scenario: Compare letter and number shortcuts
+    Given the first questions in Letters and Numbers are visible
+    When I compare the two sets of shortcuts
+    Then Letters asks “Choose an answer or type your own”
+    And Numbers asks “Choose an answer with a number”
+    And both show these choices in order
+      | Choice | Letters | Numbers |
+      | First choice | A | 1 |
+      | Second choice | B | 2 |
+      | Third choice | C | 3 |
+    And only Letters has the field “Type without triggering A, B, or C…”
+
+  Scenario: Select the third numbered answer
+    Given Second choice is selected in Letters and Numbers has focus
+    When I press 3
+    Then Third choice becomes selected in Numbers and Second choice stays selected in Letters

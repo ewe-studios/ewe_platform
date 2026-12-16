@@ -16,7 +16,7 @@ Use the controls and examples named below in the component explorer or the linke
 
 ## Laws
 
-- Section 5 Row 1 appears within the list viewport.
+- Harbor Labs appears at the center and Veum Group stays selected.
 
 ## Invariants
 
@@ -25,10 +25,11 @@ Use the controls and examples named below in the component explorer or the linke
 ## Scenarios
 
 ```gherkin
-Rule: Section 5 Row 1 appears within the list viewport
+Rule: Harbor Labs appears at the center and Veum Group stays selected
 
-  Scenario: Section 5 Row 1 appears within the list viewport
-    Given Program Development has a second company named Harbor Labs at section index 5
+  Scenario: Harbor Labs appears at the center and Veum Group stays selected
+    Given Harbor Labs follows Rippin and Yost and Sons in section 5
+    And Veum Group is selected and enough rows follow for centering
     When I choose “Section 5, Row 1” from Go To
     Then Harbor Labs appears at the center of the list without changing the selection
 ```

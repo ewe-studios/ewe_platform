@@ -4,27 +4,19 @@ The owner approves this plan on 15 December 2026.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
-## test plan
+## Test plan
 
-1. Write all acceptance scenarios first. Give each case separate data.
-2. Prepare the first case. The Card example has loaded its profile.
-3. I inspect its reading order. Verify that the loaded content appears once without any placeholder names.
-4. Prepare the second case. Profile data has yet to arrive.
-5. I press Tab while only loading shapes exist. Verify that focus skips every loading shape.
+Check each example separately. Use the [complete gallery cases](../checks/04-acceptance/gallery.feature) for all remaining observations.
 
-Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
-Use a fixture to own the host driver and reset each case. Keep host operations outside the scenario.
+- B3. Text shows a round placeholder. I compare the two adjacent bars. The first bar fills its column and the second spans two thirds.
+- B4. Card is visible. I inspect the loading shapes. A 180-pixel media block sits above a full-width bar and a 200-pixel bar.
 
-## implementation plan
+## Implementation plan
 
-1. Compose the Skeleton example with named targets. Use the same actions on each supported host.
-2. Preserve this rule. A loading shape never receives focus.
-3. Run the acceptance cases again. Add unit tests for every covered branch.
-4. Test the boundaries between layers where applicable.
+Both examples stay in the loading state. Only the base example receives profile data.
+Compare the [Kit images](../features/03-story.md#kit-sections-and-images) with the corresponding sections in both delivery modes.
+Record each input, visible result and difference. Repeat with one incorrect observation and verify that the check fails.
 
 ## Evidence
 
-Record the host, inputs, observed results and action counts. Attach captures for visible changes.
-Run the [writing check](../checks/01-coverage/check.md) separately.
-
-[Kit visual references](../research/01-source.md#reference-images)
+[Source record](../research/01-source.md) · [Visual check](../checks/02-visual-reference/check.md)

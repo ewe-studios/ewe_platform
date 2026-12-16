@@ -35,7 +35,7 @@ An uncommitted Android draft adds a height to the card preview list. It is outsi
 | Selectable | Stop pointer and arrow selection when clear. | Row taps always offer selection. |
 | Searchable | Show or hide the search input. | Search always appears. |
 | Loading | Replace rows with the loading skeleton. Keep the search input if enabled. | No loading state. |
-| Lazy Load | Near the end, wait one second and append 200 records. Apply the current query to the new set. Stop while loading or at the 6,000-record limit. | No incremental load. |
+| Lazy Load | Near the end, wait one second and append 200 records. Apply the current query to the new set. Stop during loading. Stop after the first batch that reaches or exceeds 6,000 records. The last batch ends at 6,100. | No incremental load. |
 | Draggable | Show the dragged name and insert at the indicated gap. | No drag mode or drop target. |
 
 Kit tests proximity with the visible end and a threshold of 150 list entries. Entries include headers and footers.

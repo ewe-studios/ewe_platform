@@ -5,6 +5,8 @@ Feature: Skeleton in the component gallery
     When I open Skeleton
     Then Text shows a circular avatar placeholder next to text bars of different widths
     And Card shows a larger media rectangle with text placeholders below
+    And each example measures 360 pixels wide when space permits
+    And the first text bar fills its column and the next spans two thirds
 
   Scenario: Observe one animation cycle
     Given the examples are loading
@@ -28,5 +30,6 @@ Feature: Skeleton in the component gallery
   Scenario: Compare its three shapes
     Given the Card section is visible
     When I compare its three shapes
-    Then a large image block sits above two text bars of different widths
+    Then a full-width image block measures 180 pixels high
+    And a full-width bar appears above a 200-pixel bar below the image
     And the card remains a loading example without changing into a profile

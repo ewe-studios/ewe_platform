@@ -23,8 +23,8 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Read upload progress | the design-assets.zip upload is running | I cancel the upload | the named status reports cancellation and the value stops advancing |
-| The upload previously reported 60 percent | the upload previously reported 60 percent | the upload switches to an unknown duration | neither shape reports a numeric value |
+| B3 — I press Play | Loading is off and Value shows 75% | I press Play | Both indicators restart at zero and advance in two percentage point steps to 100% |
+| B4 — I enable Loading | The two indicators show 25% | I enable Loading | Both indicators animate and the status labels read “Calculating…” and “Preparing analysis…” |
 
 ## Record the result
 

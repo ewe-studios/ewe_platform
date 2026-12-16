@@ -72,3 +72,9 @@ Feature: Shell in the component gallery
     Given the quote feed is active
     When I change the motion mode
     Then a check appears beside the chosen motion mode and the feed choice stays unchanged
+
+  Scenario: Read the settled repaint counters
+    Given Repaint only · 16 ms is selected and no other input changes the view
+    When I observe the next complete reporting interval
+    Then Frames drawn shows a positive rate while Script renders reads 0/s
+    And the feed reads “the view is redrawn every 16 ms”

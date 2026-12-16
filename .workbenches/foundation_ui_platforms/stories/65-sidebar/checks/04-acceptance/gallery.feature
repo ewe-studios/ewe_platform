@@ -81,3 +81,18 @@ Feature: Sidebar in the component gallery
     Given the company control is visible
     When I open the company menu
     Then Twitter Inc., Meta Platforms and Google Inc. appear in order
+
+  Scenario: Expand Documentation
+    Given Documentation is closed
+    When I expand Documentation
+    Then Introduction, Get Started, Tutorial and Changelog appear in order
+
+  Scenario: Clear the selected child
+    Given the breadcrumb reads Breadcrumb, Home, Documentation, Tutorial
+    When I choose Documentation in the breadcrumb
+    Then the breadcrumb reads Breadcrumb, Home, Documentation without Tutorial
+
+  Scenario: Return to Playground
+    Given the breadcrumb ends at Documentation without a child
+    When I choose Home
+    Then the dashboard heading reads Playground and the breadcrumb reads Breadcrumb, Home, Playground

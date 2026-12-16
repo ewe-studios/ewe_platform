@@ -11,20 +11,25 @@ Feature: Notification in the component gallery
     When I choose Show Notification
     Then one notice reads This is a notification. without moving focus
 
+  Scenario: Choose Info in Types
+    Given Types is visible
+    When I choose Info in Types
+    Then the information notice reads “You have been saved file successfully.”
+
   Scenario: Choose Success
     Given the type choices are visible
     When I choose Success
-    Then the notice confirms payment in the success treatment
+    Then the success notice reads “We have received your payment successfully.”
 
   Scenario: Choose Warning
     Given the type choices are visible
     When I choose Warning
-    Then the warning describes the unstable network
+    Then the warning reads “The network is not stable, please check your connection.”
 
   Scenario: Choose Error
     Given the type choices are visible
     When I choose Error
-    Then the error asks me to try again later
+    Then the error reads “There have some error occurred. Please try again later.”
 
   Scenario: Read the four headings
     Given the title examples are visible

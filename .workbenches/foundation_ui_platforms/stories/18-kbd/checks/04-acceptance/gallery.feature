@@ -8,9 +8,9 @@ Feature: Kbd in the component gallery
     And Label shows Esc, ⌘1–9, ↑↓ and Enter / Tab exactly
 
   Scenario: Compare Outlined and Label
-    Given the shortcut examples are visible
+    Given the shortcut examples are visible on a Mac
     When I compare Outlined and Label
-    Then only the first two chords and Enter repeat in Outlined
+    Then Outlined shows only ⇧⌘P, ⌃⌘T and ⏎ in that order
     And only Enter / Tab has an outline in Label and no size selector appears
 
   Scenario: Compare the visible headings and descriptions
@@ -26,5 +26,5 @@ Feature: Kbd in the component gallery
   Scenario: Read the eight key hints in order
     Given Default is visible on a Mac
     When I read the eight key hints in order
-    Then Command Shift P, Command Control T, Command minus and Command plus appear first
-    And Escape, Backspace, slash and Enter follow
+    Then ⇧⌘P, ⌃⌘T, ⌘- and ⌘+ appear first
+    And ⎋, ⌫, / and ⏎ follow

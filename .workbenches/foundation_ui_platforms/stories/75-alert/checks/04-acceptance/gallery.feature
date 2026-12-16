@@ -4,7 +4,8 @@ Feature: Alert in the component gallery
     Given I have the component gallery open
     When I open Alert
     Then the Default message reads Workspace settings saved
-    And its details mention team visibility, 12 members and billing access
+    And its details say the workspace is ready for the team and 12 members have access
+    And billing remains with the workspace owner
     And Variants shows maintenance, a transfer, a recovery code warning and a payment error in that order
 
   Scenario: Read the four alerts

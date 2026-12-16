@@ -4,7 +4,7 @@ Feature: Slider in the component gallery
     Given I have the component gallery open
     When I open Slider
     Then Output volume starts at 75, Price range at $12 to $45 and Storage remaining at 5 GB
-    And Duration starts at 5 months, Color temperature at 3600 K, Speed at 1.00× and Level at 0 dB
+    And Duration starts at 5 months, Color temperature at 3600 K, Speed at 1.00× and Level at 0.0 dB
 
   Scenario: Increase volume one step
     Given volume is 75
@@ -84,3 +84,28 @@ Feature: Slider in the component gallery
     Given the color value is visible
     When I copy the hexadecimal readout
     Then the copy symbol temporarily changes to a check and the clipboard matches the readout
+
+  Scenario: Read the initial color values
+    Given Color Picker has just opened
+    When I compare the vertical controls from left to right
+    Then Hue shows 137, Saturation shows 50, Lightness shows 50 and Alpha shows 50
+
+  Scenario: Read the reverse scale
+    Given Storage remaining starts at 5 GB
+    When I move the reverse slider to its maximum value of 10
+    Then Storage remaining reads 0 GB
+
+  Scenario: Measure the speed minimum
+    Given Playback speed is enabled
+    When I move the speed handle to the minimum
+    Then Speed reads 0.25×
+
+  Scenario: Measure the speed midpoint
+    Given Playback speed is enabled
+    When I move the speed handle to the midpoint
+    Then Speed reads 1.00×
+
+  Scenario: Measure the speed maximum
+    Given Playback speed is enabled
+    When I move the speed handle to the maximum
+    Then Speed reads 4.00×

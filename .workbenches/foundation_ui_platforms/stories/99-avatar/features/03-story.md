@@ -2,7 +2,7 @@
 
 ## Context
 
-This example tracks the portrait and fallback. Kit registers `AvatarStory` for this panel. Compare named and unnamed portraits. Fail the named image separately from removing it. Check the user and building symbols.
+This example tracks the portrait and fallback. Kit registers `AvatarStory` for this panel. Compare named and unnamed portraits. Check removal in the base example. The gallery shows the two states together. Check the user and building symbols.
 
 ## Scenarios
 
@@ -20,6 +20,13 @@ Feature: Recognize a person without a portrait
       Given Image and Fallback are visible together
       When I compare Image with Fallback
       Then Jason Lee has a portrait in Image and JL in Fallback
+
+    Scenario: B6 — I compare both groups
+      Given Medium is active
+      When I compare the two centered rows in Group
+      Then the upper row shows three portraits without an overflow symbol
+      And the lower row repeats those portraits before two more portraits and a separate ellipsis
+      And each earlier portrait covers three tenths of the next portrait
 ```
 
 ## Verbs (actions)
@@ -28,6 +35,7 @@ Feature: Recognize a person without a portrait
 | --- | --- | --- |
 | B4 | I compare the three fallback examples | I see JL, a user symbol and a building symbol |
 | B5 | I compare Image with Fallback | Jason Lee has a portrait in Image and JL in Fallback |
+| B6 | I compare both groups | The upper row shows three portraits. The lower row shows five and a separate ellipsis. |
 
 ## Scope
 

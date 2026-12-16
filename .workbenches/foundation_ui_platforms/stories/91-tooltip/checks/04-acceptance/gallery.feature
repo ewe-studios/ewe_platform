@@ -15,17 +15,18 @@ Feature: Tooltip in the component gallery
   Scenario: Hover over Info
     Given Info is visible
     When I hover over Info
-    Then the hint shows the action shortcut below the button
+    Then the hint below Info reads “This is a tooltip with Action for display keybinding.”
+    And the shortcut reads Control+Shift+Delete
 
   Scenario: Hover over Hover me
     Given the right side has room
     When I hover over Hover me
-    Then the hint opens on the right
+    Then the hint opens on the right with “This tooltip prefers the right side.”
 
   Scenario: Enter Immediate
     Given no other tooltip is open
     When I enter Immediate
-    Then the tooltip appears immediately
+    Then the tooltip immediately reads “Shows as soon as the pointer enters.”
 
   Scenario: Hover over Slow for less than one second
     Given no other tooltip is open
@@ -35,7 +36,7 @@ Feature: Tooltip in the component gallery
   Scenario: Wait one second
     Given the pointer stays on Slow
     When I wait one second
-    Then the slow hint appears
+    Then the hint reads “Shows after 1 second.”
 
   Scenario: Move directly to another tooltip trigger
     Given a hint is already visible
@@ -45,7 +46,7 @@ Feature: Tooltip in the component gallery
   Scenario: Hover over the checkbox
     Given Remember me starts checked
     When I hover over the checkbox
-    Then the tooltip appears and Remember me stays checked
+    Then the tooltip reads “This is a tooltip” and Remember me stays checked
 
   Scenario: Hover over the radio option
     Given the radio option is checked
@@ -102,3 +103,19 @@ Feature: Tooltip in the component gallery
     Given the examples have just opened
     When I read the controls before hovering
     Then Remember me, Radio with tooltip and the switch all start checked
+
+  Scenario: Read the default delay hint
+    Given no hint is active
+    When I hover over Default for the application delay
+    Then the tooltip reads “Shows after the application default delay.”
+
+  Scenario: Read the custom action hint
+    Given Custom content is visible
+    When I hover over Hover me in Custom content
+    Then the hint reads “This is a default tooltip style by GPUI.”
+    And the action shortcut is Control+Shift+Delete
+
+  Scenario: Read the removal warning
+    Given Removed trigger shows Remove me
+    When I hover over Remove me
+    Then the hint reads “Clicking this button removes the trigger.”

@@ -2,40 +2,35 @@
 
 ## Context
 
-Kit registers `ProgressStory` for this component. Use Upload and Circular as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `ProgressStory` for this example. See the [source record](../research/01-source.md).
 
-## Actions
-
-The indicator shows 75% with Loading off. I press Play. Check that both shapes restart at zero and fill to 100%.
-
-## Scope
-
-The gallery connects the example to user input. It leaves the application data under application control.
-
-## Laws
-
-- L1. I press Play. Both shapes restart at zero and fill to 100%.
-- L2. When I enable Loading, Upload keeps its 75% heading and Circular hides its number.
-
-## Invariants
-
-- I1. Loading hides only the circular readout.
+The bar and circle share the value and loading state. The gallery offers no cancellation action.
 
 ## Scenarios
 
 ```gherkin
-Feature: Progress — Gallery acceptance
-  Rule: Loading hides only the circular readout
-    Scenario: Read upload progress
-      Given the indicator shows 75% with Loading off
-      When I press Play
-      Then both shapes restart at zero and fill to 100%
+Feature: Compare upload and analysis progress
 
-    Scenario: The upload shows 75 percent
-      Given the upload shows 75 percent
+  Rule: The bar and circle share the value and loading state. The gallery offers no cancellation action
+
+    Scenario: B3 — I press Play
+      Given Loading is off and Value shows 75%
+      When I press Play
+      Then Both indicators restart at zero and advance in two percentage point steps to 100%
+
+    Scenario: B4 — I enable Loading
+      Given The two indicators show 25%
       When I enable Loading
-      Then Upload keeps its 75% heading and Circular hides its number
+      Then Both indicators animate and the status labels read “Calculating…” and “Preparing analysis…”
 ```
+
+## Scope
+
+Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the remaining sections, values and interactions.
+
+## Invariants
+
+The bar and circle share the value and loading state. The gallery offers no cancellation action.
 
 ## Kit sections and images
 

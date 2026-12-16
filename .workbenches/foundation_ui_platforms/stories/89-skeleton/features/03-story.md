@@ -2,40 +2,35 @@
 
 ## Context
 
-Kit registers `SkeletonStory` for this component. Use Text and Card as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `SkeletonStory` for this example. See the [source record](../research/01-source.md).
 
-## Actions
-
-The Card example is visible. I inspect its reading order. Check that one image block appears above two text bars.
-
-## Scope
-
-The gallery connects the example to user input. It leaves the application data under application control.
-
-## Laws
-
-- L1. I inspect its reading order. One image block appears above two text bars.
-- L2. When I press Tab while only loading shapes exist, focus skips every loading shape.
-
-## Invariants
-
-- I1. A loading shape never receives focus.
+Both examples stay in the loading state. Only the base example receives profile data.
 
 ## Scenarios
 
 ```gherkin
-Feature: Skeleton — Gallery acceptance
-  Rule: A loading shape never receives focus
-    Scenario: Read the Card placeholder
-      Given the Card example is visible
-      When I inspect its reading order
-      Then one image block appears above two text bars
+Feature: Compare the loading shapes
 
-    Scenario: The placeholders are visible
-      Given the placeholders are visible
-      When I press Tab while only loading shapes exist
-      Then focus skips every loading shape
+  Rule: Both examples stay in the loading state. Only the base example receives profile data
+
+    Scenario: B3 — I compare the two adjacent bars
+      Given Text shows a round placeholder
+      When I compare the two adjacent bars
+      Then The first bar fills its column and the second spans two thirds
+
+    Scenario: B4 — I inspect the loading shapes
+      Given Card is visible
+      When I inspect the loading shapes
+      Then A 180-pixel media block sits above a full-width bar and a 200-pixel bar
 ```
+
+## Scope
+
+Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the remaining sections, values and interactions.
+
+## Invariants
+
+Both examples stay in the loading state. Only the base example receives profile data.
 
 ## Kit sections and images
 

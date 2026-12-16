@@ -14,20 +14,20 @@ Feature: Identify a command by its symbol
     Scenario: B4 — I inspect Search and Searching
       Given the gallery shows the inline search example
       When I inspect Search and Searching
-      Then I can distinguish the action from its busy state
+      Then Search shows a magnifying glass and Searching shows a rotating open circle
 
     Scenario: B5 — I inspect Custom Size
       Given the Icon panel is open
       When I inspect Custom Size
-      Then I can read the size label 10
+      Then I see 10 centered inside a small outlined square
 ```
 
 ## Verbs (actions)
 
 | Behaviour | Trigger | Effect |
 | --- | --- | --- |
-| B4 | I inspect Search and Searching | I can distinguish the action from its busy state |
-| B5 | I inspect Custom Size | I can read the size label 10 |
+| B4 | I inspect Search and Searching | Search shows a magnifying glass and Searching shows a rotating open circle |
+| B5 | I inspect Custom Size | I see 10 centered inside a small outlined square |
 
 ## Scope
 

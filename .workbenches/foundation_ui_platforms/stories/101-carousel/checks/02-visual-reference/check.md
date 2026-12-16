@@ -23,7 +23,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| B4 — I press Right on the first item | the Basic example starts on the first item | I press Right on the first item | the second item and its caption appear together |
+| B4 — I press Right on the first item | the Basic example starts on the first item | I press Right on the first item | the centered numeral 2 appears with the second indicator selected |
 | B5 — I choose Previous on the second item | the second item is current | I choose Previous on the second item | the first item returns |
 
 ## Record the result

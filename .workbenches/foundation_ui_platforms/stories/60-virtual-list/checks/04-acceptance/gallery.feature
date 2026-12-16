@@ -80,3 +80,14 @@ Feature: VirtualList in the component gallery
     Given Stress is selected
     When I scroll across the last row
     Then row: 499999 precedes columns 1 through 99
+
+  Scenario: Measure the data cells
+    Given the initial Standard grid is visible
+    When I compare the first row label with its adjacent numbered cells
+    Then each cell is 100 pixels wide and 30 pixels high
+
+  Scenario: Read the range after scrolling
+    Given the visible range has updated after a scroll
+    When I compare Visible with the reported row interval
+    Then Visible uses two periods between the first included index and the first excluded index
+    And a reported range of 50..60 includes row 50 through row 59 and excludes row 60

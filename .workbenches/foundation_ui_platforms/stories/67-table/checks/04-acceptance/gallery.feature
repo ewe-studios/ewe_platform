@@ -60,3 +60,15 @@ Feature: Table in the component gallery
     Given INV004 is highlighted in Default
     When I move the pointer to INV002 in Bordered
     Then Default loses the highlight and only INV002 in Bordered gains it
+
+  Scenario: Compare the column geometry
+    Given both tables have room for all columns
+    When I compare the table headers and total
+    Then Invoice spans 150 pixels in Default and 100 pixels in Bordered
+    And Amount and Date align to the right in both tables
+    And the Default total amount spans the Amount and Date columns
+
+  Scenario: Inspect the fixed status size
+    Given the page size is Medium
+    When I choose Large
+    Then the table rows grow while Paid, Pending and Unpaid keep their extra-small tags

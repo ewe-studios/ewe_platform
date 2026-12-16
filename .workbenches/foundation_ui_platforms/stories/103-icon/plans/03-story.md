@@ -9,8 +9,8 @@ The owner approves this plan on 15 December 2026. Verification remains separate.
 Use an independent fixture for each scenario in `tests/acceptance/`.
 The scenario calls named steps. A driver supplies the input and returns the observation.
 
-- B4. Start with this condition. The gallery shows the inline search example. I inspect Search and Searching. Confirm that I can distinguish the action from its busy state.
-- B5. Start with this condition. The Icon panel is open. I open Custom Size. Confirm that I can read the size label 10.
+- B4. Start with this condition. The gallery shows the inline search example. I inspect Search and Searching. Confirm that Search shows a magnifying glass and Searching shows a rotating open circle.
+- B5. Start with this condition. The Icon panel is open. I inspect Custom Size. Confirm that I see 10 centered inside a small outlined square.
 
 ## Implementation
 

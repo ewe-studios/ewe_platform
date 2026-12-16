@@ -22,8 +22,8 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| B4 — I inspect Search and Searching | the gallery shows the inline search example | I inspect Search and Searching | I can distinguish the action from its busy state |
-| B5 — I open Custom Size | the Icon panel is open | I open Custom Size | I can read the size label 10 |
+| B4 — I inspect Search and Searching | the gallery shows the inline search example | I inspect Search and Searching | Search shows a magnifying glass and Searching shows a rotating open circle |
+| B5 — I inspect Custom Size | the Icon panel is open | I inspect Custom Size | I see 10 centered inside a small outlined square |
 
 ## Record the result
 

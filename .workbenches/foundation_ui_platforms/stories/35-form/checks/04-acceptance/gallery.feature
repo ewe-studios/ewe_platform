@@ -66,3 +66,10 @@ Feature: Form in the component gallery
     Given the labels are above their fields in two columns
     When I disable Multiple columns
     Then the form returns to one column without losing the name, email or bio
+
+  Scenario: Read the full-width line and birthday field
+    Given the form has two columns
+    When I inspect the fields below Bio
+    Then “This is a full width form field.” spans both columns
+    And the date label reads “Please select your birthday”
+    And its hint reads “Select your birthday, we will send you a gift.”

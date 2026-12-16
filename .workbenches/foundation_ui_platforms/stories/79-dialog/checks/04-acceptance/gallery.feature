@@ -8,7 +8,7 @@ Feature: Dialog in the component gallery
     And on desktop Focus return check and Run Action come last
 
   Scenario: Choose Open Dialog
-    Given the name is Ada
+    Given the name, selection and birth date are empty
     When I choose Open Dialog
     Then Basic Dialog shows Your Name, an empty selection, Date of Birth, Open Other Dialog, Cancel and Confirm
 
@@ -95,14 +95,30 @@ Feature: Dialog in the component gallery
       | Heading | Description |
       | Page | Present focused content above the current view. |
       | Default | Compose form controls and footer actions. |
-      | Without title | Render content without a heading. |
       | Custom actions | Replace the default footer actions. |
       | Scrollable | Keep long content inside a fixed dialog size. |
       | Data table | Embed a full interactive component. |
+      | Without title | Render content without a heading. |
       | Padding | Control spacing around dialog content. |
       | Custom style | Customize color, radius, and foreground. |
       | Custom content | Compose header, body, and footer explicitly. |
       | Selectable text | Embed selectable rich text. |
+
+  Scenario: Open Custom Paddings
+    Given Padding is visible
+    When I choose Custom Paddings
+    Then the heading reads Custom Dialog Title
+    And the same inset separates all four edges from the content
+    And the body reads
+      """
+      This is a custom dialog content, we can use paddings to control the layout and spacing within the dialog.
+      """
+
+  Scenario: Open Custom Dialog Style
+    Given Custom style is visible
+    When I choose Custom Dialog Style
+    Then Custom Dialog Title appears above “This is a custom dialog content.”
+    And the cyan surface uses the theme’s large corner radius and information foreground color
 
   Scenario: Read Dialog Options
     Given the page has just opened

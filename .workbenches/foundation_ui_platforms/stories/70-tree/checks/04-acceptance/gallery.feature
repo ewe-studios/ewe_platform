@@ -61,3 +61,14 @@ Feature: Tree in the component gallery
     Given the context menu targets tree.rs
     When I choose Delete on the sample
     Then the row remains in its original folder without a deletion dialog
+
+  Scenario: Select the only browser root
+    Given the browser sample has loaded with gpui-component as its only top-level item
+    When I press Select Item
+    Then gpui-component is selected and the reports read “Selected Index: 0” and “Selected: gpui-component”
+
+  Scenario: Distinguish the display parent from the file path
+    Given the browser sample shows mod.rs directly under src
+    When I select mod.rs
+    Then the report reads “Selected: gpui-component/crates/component/src/list/mod.rs”
+    And the visible parent remains src

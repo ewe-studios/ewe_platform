@@ -19,13 +19,13 @@ The Kit example suppresses sections 0, 2 and 3 even when they contain data.
 | Staffing and Recruiting | Veum Group | 66.80 | 31.78% |
 | Fine Art | Littel and Harris Group | 451.83 | -49.87% |
 
-Run the seven fixed company examples in [the gallery scenarios](gallery.feature).
+Run the fixed company examples in [the gallery scenarios](gallery.feature).
 
 ## Check the assertions
 
 Use the [Kit source comparison](../03-kit-review/check.md) and the [plan](../../plans/03-story.md).
 Kit uses indices that start at zero. The named command targets section index 5 and row index 1.
-The earlier feature summary describes the first row of the fifth section. That description conflicts with the source.
+Use the five visible companies for the missing target. Add Harbor Labs for the successful jump.
 Test the exact position as well as the visible company identity.
 
 Change one observed value at a time. Keep the expected rows fixed.

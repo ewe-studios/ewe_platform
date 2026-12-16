@@ -33,3 +33,10 @@ Feature: Tag in the component gallery
     Given the gallery shows all five tag groups
     When I choose Large for tags
     Then Default, Outline, Rounded, Square and Colors grow and retain their original labels
+
+  Scenario: Read Colors across wrapped lines
+    Given Colors is visible
+    When I read the tags in row order
+    Then Neutral, Red, Orange, Amber, Yellow, Lime, Green, Emerald and Teal appear first
+    And Cyan, Sky, Blue, Indigo, Violet, Purple, Fuchsia, Pink and Rose follow
+    And Gray is absent and each label occurs once

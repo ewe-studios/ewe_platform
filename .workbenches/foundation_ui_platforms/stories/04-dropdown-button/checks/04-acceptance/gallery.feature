@@ -67,12 +67,29 @@ Feature: DropdownButton in the component gallery
     When I open Options
     Then Disabled, Loading, Selected, Compact and Shadow report their own states
 
+  Scenario: Turn off the theme shadow
+    Given Shadow is checked and Last action reads Saved document
+    When I choose Shadow in Options
+    Then Last action still reads Saved document and the three split buttons keep their labels
+
+  Scenario: Inspect Shadow after turning it off
+    Given I turned off Shadow
+    When I reopen Options
+    Then Shadow is clear and Last action retains its previous text
+
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
       | Page | A button with an attached dropdown menu for additional options. |
+
+  Scenario: Read the three split buttons
+    Given DropdownButton is open
+    When I read the examples from top to bottom
+    Then Basic split shows Export with the primary treatment
+    And Inner button options shows Save with an outline
+    And Inherited styling shows a small ghost button labeled Open latest
 
   Scenario: Open the Save arrow
     Given Loading is on
