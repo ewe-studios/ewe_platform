@@ -1,5 +1,10 @@
 # Findings
 
+## Observed right pane minimum
+
+Compact right moves the divider 100 pixels in the live Mac window. Reset restores the starting position.
+The Icons combobox uses single selection even though its renderer can describe a count.
+
 ## Menu alternatives and example values
 
 A single menu can mix options, separators and commands. Read all alternatives in source order.

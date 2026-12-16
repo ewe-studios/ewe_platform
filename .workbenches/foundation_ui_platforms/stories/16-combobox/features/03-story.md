@@ -237,7 +237,7 @@ Scenario: Carry a matching industry icon into the closed field
   And the trigger no longer shows Select industry category
 ```
 
-For multiple selections the trigger uses the count followed by “selected” and omits a single industry icon.
+Icons accepts one industry at a time. Choosing another industry replaces both the symbol and the name.
 
 <!-- kit-reference-end -->
 

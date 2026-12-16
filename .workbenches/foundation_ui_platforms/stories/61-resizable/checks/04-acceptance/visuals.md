@@ -83,7 +83,7 @@ Read “Compact left → 100”, “Reset left → 200”, “Compact right → 
 The arrows belong to the text. Reject separate icons. Below them, use a 200-pixel high frame.
 “Left” and “Right” start at width 200 around “Center (grow)”. Center absorbs the full change.
 Repeat each command. Reject any second change or movement of the opposite pane.
-The [source discrepancy](../../research/01-source.md#right-pane-minimum) affects the 80-pixel result.
+Compact right → 80 leaves Right at the [measured minimum](../../research/01-source.md#right-pane-minimum) of 100 pixels. Center gains 100 pixels.
 
 ## Inspect the divider paint
 

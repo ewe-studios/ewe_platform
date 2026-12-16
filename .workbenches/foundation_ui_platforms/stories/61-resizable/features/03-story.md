@@ -112,6 +112,19 @@ At 953 × 1038 pixels the upper left pane reads “Left (120px .. 300px)”.
 The first line ends after the two periods. The second line reads “300px)”.
 Both lines start near x 305. Keep the separate Center and Right labels aligned with the first line.
 
+
+### Compare the requested and resulting right widths
+
+The button reads “Compact right → 80”. The [live Kit measurements](../research/01-source.md#right-pane-minimum) show the 100-pixel minimum.
+In the 953 × 1038 window, the frame spans x 288–919 and y 752–951.
+The left divider stays at x 489. The right divider moves as follows.
+
+| State | Divider x | Right width | Center width between dividers |
+| --- | ---: | ---: | ---: |
+| Initial | 719 | 200 | 230 |
+| Compact right → 80 | 819 | 100 | 330 |
+| Reset right → 200 | 719 | 200 | 230 |
+
 <!-- kit-reference-end -->
 
 ## Context
@@ -134,7 +147,7 @@ Run all 20 [gallery scenarios](../checks/04-acceptance/gallery.feature) in order
 ## Laws
 
 - Reset restores either outer pane to 200 pixels. Center absorbs the change.
-- Keep the 80-pixel target pending resolution of the [Kit minimum](../research/01-source.md#right-pane-minimum).
+- Keep the 80-pixel request and apply the 100-pixel [Kit minimum](../research/01-source.md#right-pane-minimum).
 
 ## Invariants
 
@@ -152,12 +165,13 @@ Rule: The left pane returns to 200 pixels
 ```
 
 ```gherkin
-Rule: The right pane measures 80 pixels
+Rule: The right pane measures 100 pixels
 
-  Scenario: The right pane measures 80 pixels
+  Scenario: The right pane measures 100 pixels
     Given The Programmatic Resize example starts with a 200 pixel right pane
     When I choose “Compact right → 80”
-    Then The right pane measures 80 pixels
+    Then the right pane measures 100 pixels
+    And Center gains 100 pixels while Left stays at 200 pixels
 ```
 
 ## Gallery acceptance checks
