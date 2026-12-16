@@ -3509,3 +3509,9 @@ Automatic capacity and exact capacity need different cache keys. Include the res
 The concurrent build fixture must derive its expected key from the options it supplies.
 The operator checks the formatted disk before it publishes a directory image.
 A private home directory alone does not isolate a startup test. The operator also checks the runtime directory for existing installations.
+
+## Command launch timing
+
+The process collector reads the same clock as the executor. A clock read cannot identify the launch step reliably.
+The testing feature injects a callback after registration and before the launch reply.
+The test waits for the callback and sends cancellation on a separate connection.

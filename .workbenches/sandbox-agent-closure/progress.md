@@ -885,3 +885,6 @@ The full offline Cloudflare selection passes 133 tests on macOS. Hosted checks r
 
 [Automatic guest capacity](../../specifications/77-foundation-platform-sandbox/progress.md#automatic-guest-disk-capacity-on-16-december-2026) passes 44 Linux checks and 24 macOS import checks.
 The four production package jobs pass. The native preset jobs follow the package jobs.
+
+The [command cancellation checks](../../specifications/77-foundation-platform-sandbox/progress.md#command-cancellation-on-16-december-2026) pass all nine cases on Dark Tower.
+The current macOS block storage suite passes 23 tests, including failed partial writes and cleanup retries.

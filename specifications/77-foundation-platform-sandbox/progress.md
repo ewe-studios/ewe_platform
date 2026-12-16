@@ -2713,3 +2713,11 @@ Dark Tower Linux passes 44 checks and strict Clippy for the reduced configuratio
 All 24 import checks pass on macOS. The Linux run also verifies the corrected concurrent build test.
 The directory fixture contains 1,024 small files and a larger file. Its disk has 35,696,640 free bytes and 10,722 free file identifiers.
 The startup log fixture now uses a private runtime directory. The isolated macOS check passes.
+
+## Command cancellation on 16 December 2026
+
+Dark Tower Linux passes all nine [background command tests](../../backends/foundation_sandbox/docs/guides/how-to-check-background-command-deadlines.md).
+The launch test pauses after process registration and before the guest acknowledges launch.
+The guest stops and collects the child before the test releases the reply.
+The completion test keeps an output pipe open after exit. Cancellation preserves the original exit status of 23.
+The guest test driver also builds without the testing feature. The compiler cache reports 153 requests and no errors.

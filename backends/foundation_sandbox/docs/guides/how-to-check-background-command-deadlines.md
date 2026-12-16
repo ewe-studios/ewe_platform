@@ -55,9 +55,31 @@ cargo test --locked --profile uat -p foundation_sandbox --no-default-features \
 ```
 
 The checks cover request deadlines, concurrent reads, owner isolation, cancellation, truncation, and expiry.
-Dark Tower Linux passes all seven checks with the native Linux guest.
+Dark Tower Linux passes all nine checks with the native Linux guest.
 The fixture stops the guest and removes the temporary files when it ends.
 See the [regression tests](../../tests/slave/exec.rs).
+
+## Check cancellation during launch and completion
+
+From the client machine, send an `ExecSignal` request with signal 9 and the original execution identifier.
+Use the same credentials and sandbox that started the invocation.
+Read the result by its execution identifier as shown above.
+If cancellation wins, the result reports the signal and the guest reaps the process.
+If the process already exited, the result keeps its original exit status.
+
+Run the [controlled race checks](../../tests/slave/exec.rs) on a Linux development host.
+
+```sh
+cargo test --locked --profile uat -p foundation_sandbox --no-default-features \
+  --features 'slave testing' --test mod -- slave::exec::background_cancellation_during
+```
+
+One check holds the launch reply after the guest has installed the real process handle.
+It cancels and reaps the process before releasing the reply.
+The other holds an output pipe open after the process exits.
+It sends the signal before the guest publishes the terminal event and verifies the original exit code.
+Both controlled checks pass on Dark Tower Linux.
+The fixture releases its gates, stops the guest, and removes its files.
 
 ## Run the local Cloudflare check
 

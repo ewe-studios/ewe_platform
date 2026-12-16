@@ -660,6 +660,144 @@ fn background_cancellation_keeps_the_other_command_running() {
     drop(other);
 }
 
+struct ReleaseGate(std::path::PathBuf);
+
+impl Drop for ReleaseGate {
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::write(&self.0, []) {
+            eprintln!("Cannot release the test gate: {error}");
+        }
+    }
+}
+
+/// See the [background command guide](../../docs/guides/how-to-check-background-command-deadlines.md).
+#[cfg(feature = "testing")]
+#[test]
+fn background_cancellation_during_launch_reaps_the_child() {
+    use super::support::{Caller, plain_prepare};
+
+    let dir = TempDir::new("background-launch-race");
+    let slave = SlaveProcess::start_with_launch_gate(dir.path());
+    slave.prepare(&plain_prepare(dir.path().to_str().unwrap()));
+
+    let id = hex(92);
+    let mut request = exec_request(&id, &["/bin/sleep", "60"]);
+    request.background = true;
+    request.timeout_ms = Some(20_000);
+    let client = Caller::connect(slave.socket_path());
+    let signaler = Caller::connect(slave.socket_path());
+    let release = ReleaseGate(dir.join("release-launch"));
+    let marker = dir.join("child-pid");
+    super::support::block_on(async move {
+        let invocation = async {
+            let mut stream = client.exec_async(request).await.unwrap();
+            let mut events = Vec::new();
+            while let Some(event) = stream.receive().await.unwrap() {
+                events.push(event);
+            }
+            events
+        };
+        let cancel = async {
+            let ctx = foundation_context::Ctx::host();
+            let clock = ctx.clock();
+            let deadline = clock.now() + Duration::from_secs(5);
+            while !marker.is_file() {
+                assert!(clock.now() < deadline, "the guest must publish the launch marker");
+                foundation_core::valtron::timer::sleep_until(
+                    clock.now() + Duration::from_millis(5),
+                    &ctx,
+                )
+                .await;
+            }
+            let pid = std::fs::read_to_string(marker).unwrap().parse().unwrap();
+            assert!(process_exists(pid), "the guest has installed a live process");
+            assert_eq!(
+                signaler.exec_result_async(id.clone()).await.unwrap(),
+                [ExecResultEvent::Running]
+            );
+            signaler
+                .exec_signal_async(ExecSignalRequest {
+                    exec_id: id.clone(),
+                    signal: libc::SIGKILL,
+                })
+                .await
+                .expect("cancel the invocation while the launch reply is held");
+            let deadline = clock.now() + Duration::from_secs(2);
+            while process_exists(pid) {
+                assert!(clock.now() < deadline, "the guest must reap the process");
+                foundation_core::valtron::timer::sleep_until(
+                    clock.now() + Duration::from_millis(5),
+                    &ctx,
+                )
+                .await;
+            }
+            drop(release);
+            pid
+        };
+        let (events, pid) = futures::join!(invocation, cancel);
+        assert_eq!(started_pid(&events), pid);
+        assert_eq!(exit_of(&events), (None, Some(libc::SIGKILL)));
+        assert_eq!(
+            signaler.exec_result_async(id.clone()).await.unwrap(),
+            [ExecResultEvent::Finished {
+                code: None,
+                signal: Some(libc::SIGKILL),
+                timed_out: false,
+                truncated: false,
+            }]
+        );
+    });
+}
+
+/// See the [background command guide](../../docs/guides/how-to-check-background-command-deadlines.md).
+#[test]
+fn background_cancellation_during_terminal_drain_preserves_normal_exit() {
+    use super::support::{plain_prepare, take_events};
+
+    let dir = TempDir::new("background-terminal-race");
+    let slave = SlaveProcess::start("background-terminal-race", None, 4);
+    let release = ReleaseGate(dir.join("release-output"));
+    let mut prepare = plain_prepare(dir.path().to_str().unwrap());
+    prepare.limits.output_drain_timeout_ms = 10_000;
+    slave.prepare(&prepare);
+    let id = hex(93);
+    let mut request = exec_request(
+        &id,
+        &[
+            "/bin/sh",
+            "-c",
+            "(printf holding; while [ ! -f release-output ]; do sleep 0.02; done) & exit 23",
+        ],
+    );
+    request.background = true;
+    request.timeout_ms = Some(20_000);
+    let stream = slave.caller.exec(request).expect("start the background command");
+    let (mut events, stream) = take_events(stream, 2);
+    let pid = started_pid(&events);
+    assert_eq!(stdout_of(&events), b"holding");
+    wait_until(|| !process_exists(pid), Duration::from_secs(2));
+    assert_eq!(slave.caller.exec_result(id.clone()).unwrap(), [ExecResultEvent::Running]);
+
+    slave.caller.exec_signal(ExecSignalRequest {
+        exec_id: id.clone(),
+        signal: libc::SIGKILL,
+    }).expect("the signal arrives before the terminal result");
+    drop(release);
+    events.extend(drain(stream));
+    assert_eq!(exit_of(&events), (Some(23), None));
+    let retained = [
+        ExecResultEvent::Stdout { data: b"holding".to_vec() },
+        ExecResultEvent::Finished {
+            code: Some(23),
+            signal: None,
+            timed_out: false,
+            truncated: false,
+        },
+    ];
+    assert_eq!(slave.caller.exec_result(id.clone()).unwrap(), retained);
+    assert_eq!(slave.caller.exec_result(id).unwrap(), retained);
+}
+
 /// Completion preserves the exit event when cancellation arrives afterward.
 #[test]
 fn background_completion_keeps_its_exit_and_identifier() {
