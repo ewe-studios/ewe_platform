@@ -1,5 +1,21 @@
 # Button Group gallery example
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Use the joined buttons. Keep the outer corners and the shared inner edges distinct from the spaced actions.
+
+[Related Kit page](../../02-button/features/03-story.md) · [Page measurements](../../02-button/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![button group in the Kit gallery, 10-button with light theme](../../../design/explorer-review/reference/light/10-button.jpg)
+
+![button group in the Kit gallery, 10-button-page2 with light theme](../../../design/explorer-review/reference/light/10-button-page2.jpg)
+
+![button group in the Kit gallery, 10-button with dark theme](../../../design/explorer-review/reference/dark/10-button.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 The [ButtonStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L76) panel contains the shared ButtonGroup example. ButtonGroup has no dedicated Kit panel.

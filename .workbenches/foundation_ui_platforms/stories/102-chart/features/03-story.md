@@ -1,5 +1,63 @@
 # Feature: Chart — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Chart
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/chart_story/chart_story.rs`.
+
+Page title — **Chart**
+
+Page description — “Beautiful Charts & Graphs.”
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[TrendingUp](../../../design/kit-icons/trending-up.svg) · [TrendingDown](../../../design/kit-icons/trending-down.svg) · [RotateCw](../../../design/kit-icons/rotate-cw.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/13-chart.jpg](../../../design/explorer-review/reference/light/13-chart.jpg) | 1141 × 1399 | 192, 591, 608, 1007, 1024 |
+| [light/13-chart-page2.jpg](../../../design/explorer-review/reference/light/13-chart-page2.jpg) | 1141 × 1399 | 489, 522, 921, 938, 1337 |
+| [light/13-chart-page3.jpg](../../../design/explorer-review/reference/light/13-chart-page3.jpg) | 1141 × 1399 | 489, 506, 905, 938, 1337, 1354 |
+| [light/13-chart-page4.jpg](../../../design/explorer-review/reference/light/13-chart-page4.jpg) | 1141 × 1399 | 489, 522, 921, 938, 1337, 1354 |
+| [light/13-chart-page5.jpg](../../../design/explorer-review/reference/light/13-chart-page5.jpg) | 1141 × 1399 | 505, 522, 921, 938, 1337, 1354 |
+| [light/13-chart-page6.jpg](../../../design/explorer-review/reference/light/13-chart-page6.jpg) | 1141 × 1399 | 505, 522, 921, 938, 1337, 1354 |
+| [light/13-chart-page7.jpg](../../../design/explorer-review/reference/light/13-chart-page7.jpg) | 1141 × 1399 | 505, 522, 921, 938, 1337, 1354 |
+| [light/13-chart-page8.jpg](../../../design/explorer-review/reference/light/13-chart-page8.jpg) | 1141 × 1399 | 505, 522, 921, 938, 1337, 1354 |
+| [light/13-chart-page9.jpg](../../../design/explorer-review/reference/light/13-chart-page9.jpg) | 1141 × 1399 | 505, 522, 921, 938, 1337, 1354 |
+| [light/13-chart-page10.jpg](../../../design/explorer-review/reference/light/13-chart-page10.jpg) | 1141 × 1399 | 505, 522, 921, 938, 1337 |
+| [light/13-chart-page11.jpg](../../../design/explorer-review/reference/light/13-chart-page11.jpg) | 1141 × 1399 | 489, 506, 905, 938, 1337, 1354 |
+| [light/13-chart-page12.jpg](../../../design/explorer-review/reference/light/13-chart-page12.jpg) | 1141 × 1399 | 489, 522, 921, 938, 1337 |
+| [light/13-chart-page13.jpg](../../../design/explorer-review/reference/light/13-chart-page13.jpg) | 1141 × 1399 | 489, 506, 905, 938, 1337, 1354 |
+| [light/13-chart-page14.jpg](../../../design/explorer-review/reference/light/13-chart-page14.jpg) | 1141 × 1399 | 489, 522, 921, 938, 1337 |
+| [light/13-chart-page15.jpg](../../../design/explorer-review/reference/light/13-chart-page15.jpg) | 1141 × 1399 | 489, 506, 905, 938, 1337, 1354 |
+| [light/13-chart-page16.jpg](../../../design/explorer-review/reference/light/13-chart-page16.jpg) | 1141 × 1399 | 489, 522, 921, 938, 1337 |
+| [light/13-chart-page17.jpg](../../../design/explorer-review/reference/light/13-chart-page17.jpg) | 1141 × 1399 | 505, 522, 921, 954, 1353 |
+| [dark/13-chart.jpg](../../../design/explorer-review/reference/dark/13-chart.jpg) | 1141 × 1399 | 192, 591, 608, 1007, 1024 |
+
+### Read the stacked visitor series
+
+The Visitors card covers April – June 2025. Desktop and Mobile are its two series. Keep these separate from the Traffic Source categories.
+
+```gherkin
+Scenario: Read the stacked visitor series
+  Given I open the stacked area example
+  When I follow the two series through the period
+  Then the card identifies Desktop and Mobile
+  And the caption uses visitors over the last three months
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the series and summary. Kit registers `ChartStory` for this panel. Compare the eight groups in source order. Read 38 cards. Replay repeats the animation with the same data. The gallery has no score editor.

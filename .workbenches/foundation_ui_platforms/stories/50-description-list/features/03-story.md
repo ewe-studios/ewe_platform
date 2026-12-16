@@ -1,5 +1,42 @@
 # DescriptionList · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for DescriptionList
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/description_list_story.rs`.
+
+Page title — **DescriptionList**
+
+Page description — “Present labels and values in a structured summary.”
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/22-descriptionlist.jpg](../../../design/explorer-review/reference/light/22-descriptionlist.jpg) | 1141 × 1399 | No continuous line in the measured area |
+
+### Keep labels paired when changing orientation
+
+Options offers Vertical followed by Bordered. The border starts enabled. The long platform value lists macOS, Windows, Linux.
+
+```gherkin
+Scenario: Keep labels paired when changing orientation
+  Given the summary has borders
+  When I toggle Vertical
+  Then Name stays paired with GPUI Component
+  And Version stays paired with 0.1.0
+  And License stays paired with Apache-2.0
+  And the borders remain visible
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [DescriptionListStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L88) for DescriptionList. The [source record](../research/01-source.md) lists the example and its visual references.

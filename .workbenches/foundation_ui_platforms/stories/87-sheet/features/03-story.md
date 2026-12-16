@@ -1,5 +1,64 @@
 # Sheet — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Sheet
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/sheet_story.rs`.
+
+Page title — **Sheet**
+
+Page description — “Sheet for open a popup in the edge of the window”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Placement | Open a sheet from any edge of the window. |
+| Scrollable Sheet | — |
+| Focus back test | — |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Check](../../../design/kit-icons/check.svg) · [Heart](../../../design/kit-icons/heart.svg) · [Inbox](../../../design/kit-icons/inbox.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/64-sheet.jpg](../../../design/explorer-review/reference/light/64-sheet.jpg) | 1141 × 1399 | 251, 316, 397, 462, 543, 656 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `escape` | Cancel | Shared | `base/src/sheet.rs#L24` |
+
+### Search inside the open sheet
+
+The list waits between 50 and 100 milliseconds for each simulated lookup. Match any part of the item text without regard to case.
+
+```gherkin
+Scenario: Search inside the open sheet
+  Given I open the sheet with the searchable list
+  When I type part of a visible item with different capitalization
+  Then that item remains among the results
+  And every remaining item contains the same text regardless of case
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `SheetStory` for this component. Use Options, Placement, Scrollable Sheet and Focus back test as the visual reference. These scenarios describe proposed Foundation outcomes.

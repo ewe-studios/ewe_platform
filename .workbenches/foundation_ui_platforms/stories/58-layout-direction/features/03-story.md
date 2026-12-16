@@ -1,4 +1,54 @@
 ---
+
+<!-- kit-reference-start -->
+## Kit reference for LayoutDirection
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/layout_direction_story.rs`.
+
+Page title — **Layout Direction**
+
+Page description — “Right-to-left layout follows one global direction for the whole app.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Direction | One global setting; components never take a per-instance direction. |
+| Arabic Form | — |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Search](../../../design/kit-icons/search.svg) · [ChevronLeft](../../../design/kit-icons/chevron-left.svg) · [ChevronRight](../../../design/kit-icons/chevron-right.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/40-layout-direction.jpg](../../../design/explorer-review/reference/light/40-layout-direction.jpg) | 1141 × 1399 | 203, 268, 349, 768 |
+
+### Reverse the application direction
+
+Keep the Arabic tabs الحساب, الملف الشخصي and الإعدادات in reading order. The direction applies across the entire application.
+
+```gherkin
+Scenario: Reverse the application direction
+  Given the direction reads Left to right
+  When I choose Switch to Right to Left
+  Then the direction reads Right to left
+  And the start edge moves to the right across the gallery
+  And the command changes to Switch to Left to Right
+```
+<!-- kit-reference-end -->
+
 acceptance-source: backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/layout_direction/spec.rs
 acceptance-package: component_explorer
 acceptance-target: desktop_headless

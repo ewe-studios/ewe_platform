@@ -1,5 +1,48 @@
 # Separator — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Separator
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/separator_story.rs`.
+
+Page title — **Separator**
+
+Page description — “A separator that can be either vertical or horizontal.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Horizontal | Separates stacked content, with optional labels and dashed rules. |
+| Vertical | Separates actions or values arranged in a row. |
+| In Context | Horizontal and vertical rules can structure compact content. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/61-separator.jpg](../../../design/explorer-review/reference/light/61-separator.jpg) | 1141 × 1399 | 203, 354, 454, 587, 687, 832 |
+
+### Keep rules aligned with their content
+
+Horizontal examples separate stacked content. With Label and Dashed With Label interrupt the line with text. Vertical examples sit between adjacent items.
+
+```gherkin
+Scenario: Keep rules aligned with their content
+  Given I view Dashed With Label
+  When I follow the line across the label
+  Then the dashes stop before the lettering and resume beyond it
+  And both parts share the same height on the page
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

@@ -1,5 +1,40 @@
 # Dock — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Dock
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/dock_story.rs`.
+
+Page title — **Dock**
+
+Page description — “Drag tabs between groups or towards an edge to split the workspace.”
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/25-dock.jpg](../../../design/explorer-review/reference/light/25-dock.jpg) | 1141 × 1399 | 176 |
+
+### Move a tab into an existing group
+
+Use the center of a tab group to join it. Use a group edge to split it. Resize side docks from the inner edge.
+
+```gherkin
+Scenario: Move a tab into an existing group
+  Given Explorer and Editor are in separate groups
+  When I drop the Explorer tab in the center of Editor
+  Then Explorer and Editor share a tab strip
+  And choosing either tab reveals its own content
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

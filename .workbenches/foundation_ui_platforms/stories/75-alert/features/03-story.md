@@ -1,5 +1,58 @@
 # Alert — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Alert
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/alert_story.rs`.
+
+Page title — **Alert**
+
+Page description — “Communicate important status changes without interrupting the user's workflow.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Title, icon, and rich text content. |
+| Variants | Info, success, warning, and error states. |
+| Banner | Full-width and closable alerts. |
+| Custom icon | Custom icon and long content. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Calendar](../../../design/kit-icons/calendar.svg) · [Info](../../../design/kit-icons/info.svg) · [CircleCheck](../../../design/kit-icons/circle-check.svg) · [TriangleAlert](../../../design/kit-icons/triangle-alert.svg) · [CircleX](../../../design/kit-icons/circle-x.svg) · [Close](../../../design/kit-icons/close.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/03-alert.jpg](../../../design/explorer-review/reference/light/03-alert.jpg) | 1141 × 1399 | 243, 396, 488, 907, 999, 1289 |
+| [light/03-alert-page2.jpg](../../../design/explorer-review/reference/light/03-alert-page2.jpg) | 1141 × 1399 | 220, 312, 731, 823, 1113, 1205, 1329 |
+| [dark/03-alert.jpg](../../../design/explorer-review/reference/dark/03-alert.jpg) | 1141 × 1399 | 243, 396, 488, 907, 999, 1289 |
+
+### Dismiss only the ledger banner
+
+The five full-width messages concern the ledger, desktop update, import, key expiry and disconnected updates. Keep their order.
+
+```gherkin
+Scenario: Dismiss only the ledger banner
+  Given the first banner says "Reporting is read-only while the nightly ledger closes."
+  When I close that banner
+  Then the update message becomes the first banner
+  And the success message still reports 1,284 records
+  And the expiry warning and disconnected message stay below it
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `AlertStory` for this component. Compare all four sections in order. Medium starts checked.

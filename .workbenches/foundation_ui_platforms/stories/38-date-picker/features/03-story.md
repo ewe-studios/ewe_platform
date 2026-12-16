@@ -1,5 +1,71 @@
 # DatePicker · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for DatePicker
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/date_picker_story.rs`.
+
+Page title — **DatePicker**
+
+Page description — “A date picker to select a date or date range.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Single-date selection with presets and clear action. |
+| Date and time | Edit the time of day below the calendar; changes apply as you make them. |
+| Disabled dates | Matchers can block intervals, ranges, or custom dates. |
+| Date range | Two months with range presets. |
+| Empty range | Empty range with presets. |
+| Year range | Custom year range. |
+| Custom style | Appearance-free input. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/21-datepicker.jpg](../../../design/explorer-review/reference/light/21-datepicker.jpg) | 1141 × 1399 | 239, 339, 427, 615, 703, 856, 944, 1009, 1097, 1162, 1250, 1315 |
+| [light/21-datepicker-page2.jpg](../../../design/explorer-review/reference/light/21-datepicker-page2.jpg) | 1141 × 1399 | 200, 288, 476, 564, 717, 805, 870, 958, 1023, 1111, 1176, 1264, 1329 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `enter` | Confirm | Shared | `component/src/time/date_picker.rs#L32` |
+| `escape` | Cancel | Shared | `component/src/time/date_picker.rs#L33` |
+| `delete` | Delete | Shared | `component/src/time/date_picker.rs#L34` |
+| `backspace` | Delete | Shared | `component/src/time/date_picker.rs#L35` |
+
+### Edit the time without a second confirmation
+
+Yesterday, Last Week and Last Month are single-date shortcuts. The range choices cover the last 7, 14, 30 and 90 days.
+
+```gherkin
+Scenario: Edit the time without a second confirmation
+  Given a date is selected in With seconds
+  When I change the seconds segment
+  Then the selected value reflects the new seconds immediately
+  And the date remains unchanged
+```
+
+### Pointer and keyboard behavior
+
+Inside the calendar, arrows move by day horizontally and by week vertically. Home and End select the focus position within the week.
+Page Up and Page Down move by month. Add Shift to move by year. Enter or Space activates the focused day.
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [DatePickerStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L87) for DatePicker. The [source record](../research/01-source.md) lists the example and its visual references.

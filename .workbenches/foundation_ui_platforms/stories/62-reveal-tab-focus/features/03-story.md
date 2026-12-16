@@ -1,5 +1,46 @@
 # RevealTabFocus — Story
 
+<!-- kit-reference-start -->
+## Kit reference for RevealTabFocus
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/reveal_tab_focus_story.rs`.
+
+Page title — **Reveal Tab Focus**
+
+Page description — “Scroll areas keep the focused control in view during keyboard navigation.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Nested scroll areas | Click Field 1, then press Tab or Shift+Tab. Fields 5–10 scroll inside the form. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/58-reveal-tab-focus.jpg](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg) | 1141 × 1399 | 203, 460 |
+
+### Keep focus visible across nested scrolling
+
+Use Field 1 as the starting point. Fields 5 through 10 use the inner 112-pixel scrolling area. Tab moves forward. Shift+Tab moves backward.
+
+```gherkin
+Scenario: Keep focus visible across nested scrolling
+  Given I reach Field 10 by tabbing through the inner area
+  When I press Shift+Tab
+  Then Field 9 receives focus
+  And its focus indicator is visible inside both scroll areas
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

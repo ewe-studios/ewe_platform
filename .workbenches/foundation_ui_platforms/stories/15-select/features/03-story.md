@@ -1,5 +1,76 @@
 # Select gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Select
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/select_story.rs`.
+
+Page title — **Select**
+
+Page description — “Displays a list of options for the user to pick from—triggered by a button.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Search and clear | Search options and clear the value. |
+| Menu width | Set trigger and menu widths independently. |
+| Disabled | Keep the selected value visible. |
+| Title prefix | Prefix the selected value. |
+| Menu height | Limit the popup height. |
+| Search | Filter options from the popup. |
+| Empty | Render a custom empty state. |
+| Custom appearance | Compose an appearance-free select with another control. |
+| Values | Read selected values from state. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Search](../../../design/kit-icons/search.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/60-select.jpg](../../../design/explorer-review/reference/light/60-select.jpg) | 1141 × 1399 | 243, 308, 400, 465, 557, 622, 714, 779, 871, 936, 1028, 1093, 1185, 1250, 1342 |
+| [light/60-select-page2.jpg](../../../design/explorer-review/reference/light/60-select-page2.jpg) | 1141 × 1399 | 158, 223, 315, 380, 472, 537, 629, 694, 786, 851, 943, 1026, 1118, 1329 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `space` | Confirm | Shared | `base/src/select.rs#L18` |
+| `up` | Select Up | Shared | `base/src/select.rs#L23` |
+| `down` | Select Down | Shared | `base/src/select.rs#L24` |
+| `enter` | Confirm | Shared | `base/src/select.rs#L25` |
+| `escape` | Cancel | Shared | `base/src/select.rs#L35` |
+
+### Clear the country without losing the fruit
+
+Search and clear uses a 280-pixel country trigger. Group countries by their first letter. Its search prompt reads “Search…”.
+Menu width uses a Search symbol on a 280-pixel fruit trigger. The popup spans 400 pixels. Its options include Apple, Orange, Banana, Grape, Pineapple, Watermelon and Avocado.
+
+```gherkin
+Scenario: Clear the country without losing the fruit
+  Given I choose Banana under Menu width and select a country under Search and clear
+  When I clear the country
+  Then the country trigger loses its selection
+  And the fruit trigger still reads Banana
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [SelectStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L126) as the dedicated panel.

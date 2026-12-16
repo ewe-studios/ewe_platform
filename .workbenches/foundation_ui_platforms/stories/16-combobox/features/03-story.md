@@ -1,5 +1,80 @@
 # Combobox gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Combobox
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/combobox_story.rs`.
+
+Page title — **Combobox**
+
+Page description — “An autocomplete input paired with a searchable dropdown list.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | — |
+| Multiple | — |
+| Groups | — |
+| Disabled items | — |
+| Icons | — |
+| Check icon | — |
+| Footer | — |
+| Custom trigger | — |
+| Badges | — |
+| Maximum selections | — |
+| Pinned items | — |
+| Rich items | — |
+| Overflow | — |
+| Count | — |
+| Values | Read selected values from each delegate. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Check](../../../design/kit-icons/check.svg) · [Cpu](../../../design/kit-icons/cpu.svg) · [Heart](../../../design/kit-icons/heart.svg) · [Globe](../../../design/kit-icons/globe.svg) · [BookOpen](../../../design/kit-icons/book-open.svg) · [Star](../../../design/kit-icons/star.svg) · [CircleCheck](../../../design/kit-icons/circle-check.svg) · [Plus](../../../design/kit-icons/plus.svg) · [Palette](../../../design/kit-icons/palette.svg) · [Close](../../../design/kit-icons/close.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/18-combobox.jpg](../../../design/explorer-review/reference/light/18-combobox.jpg) | 1141 × 1399 | 203, 268, 360, 425, 517, 582, 674, 739, 831, 896, 988, 1053, 1145, 1210, 1302, 1367 |
+| [light/18-combobox-page2.jpg](../../../design/explorer-review/reference/light/18-combobox-page2.jpg) | 1141 × 1399 | 226, 291, 383, 448, 540, 605, 697, 762, 854, 919, 1011, 1076, 1168, 1329 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `up` | Select Up | Shared | `base/src/combobox.rs#L18` |
+| `down` | Select Down | Shared | `base/src/combobox.rs#L19` |
+| `enter` | Confirm | Shared | `base/src/combobox.rs#L20` |
+| `escape` | Cancel | Shared | `base/src/combobox.rs#L30` |
+
+### Choose from grouped food results
+
+Keep Fruits, Vegetables and Beverages separate. Within Vegetables show Carrots, Broccoli and Spinach in order before filtering.
+
+```gherkin
+Scenario: Choose from grouped food results
+  Given I open the grouped food list with Broccoli disabled
+  When I try to select Broccoli
+  Then Broccoli remains unselected
+  And the current selection stays unchanged
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [ComboboxStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L84) as the dedicated panel.

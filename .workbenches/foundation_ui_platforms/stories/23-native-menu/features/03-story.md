@@ -1,5 +1,54 @@
 # Native Menu gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for NativeMenu
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/native_menu_story.rs`.
+
+Page title — **NativeMenu**
+
+Page description — “A menu rendered by the operating system. Unlike `PopupMenu`, it is drawn         by the OS and can extend beyond the window bounds — useful for small windows.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Builder API | Supports disabled items, checked states, and submenus. |
+| Menu Items | Existing GPUI menu definitions can be reused directly. |
+| Dropdown | A native menu can open from any anchored control. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Github](../../../design/kit-icons/github.svg) · [Inbox](../../../design/kit-icons/inbox.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/47-nativemenu.jpg](../../../design/explorer-review/reference/light/47-nativemenu.jpg) | 1141 × 1399 | 203, 332, 432, 561, 661, 726 |
+
+### Retain a native menu check
+
+Open Recent contains project-a and project-b. Its More submenu contains project-c and project-d. Keep the disabled item unavailable.
+
+```gherkin
+Scenario: Retain a native menu check
+  Given I right-click the Builder example and toggle Word Wrap
+  When I right-click the same example again
+  Then Word Wrap shows the opposite check state
+  And Open Recent still exposes both submenu levels
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [NativeMenuStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L113) as the dedicated panel.

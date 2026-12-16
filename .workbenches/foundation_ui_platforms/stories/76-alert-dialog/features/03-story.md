@@ -1,5 +1,73 @@
 # AlertDialog — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for AlertDialog
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/alert_dialog_story.rs`.
+
+Page title — **AlertDialog**
+
+Page description — “Require a response before the user can continue.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Compose the header, message, and footer actions. |
+| Imperative API | Open an alert directly from the window. |
+| Icon | Add a visual cue above the title. |
+| Destructive | Use a destructive action for irreversible choices. |
+| Without title | Render content without a heading. |
+| Custom footer | Replace the default action row. |
+| Custom content | Style header and footer regions independently. |
+| Keyboard | Disable keyboard dismissal when required. |
+| Confirm mode | Provide standard OK and Cancel actions. |
+| Prevent close | Callbacks can keep the dialog open. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Info](../../../design/kit-icons/info.svg) · [TriangleAlert](../../../design/kit-icons/triangle-alert.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/04-alertdialog.jpg](../../../design/explorer-review/reference/light/04-alertdialog.jpg) | 1141 × 1399 | 203, 268, 368, 433, 533, 598, 698, 763, 863, 928, 1028, 1093, 1193, 1258, 1358 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `escape` | Cancel | Shared | `base/src/dialog.rs#L96` |
+| `enter` | Confirm | Shared | `base/src/dialog.rs#L97` |
+
+### Keep editing after a discard request
+
+Discard Draft opens “Discard unsaved changes?” above “Your edits since the last save will be permanently lost.”
+Place the outlined Cancel action beside the destructive Discard action. Discard reports “Draft discarded”.
+
+```gherkin
+Scenario: Keep editing after a discard request
+  Given I open Discard Draft
+  When I choose Cancel
+  Then the prompt closes
+  And I see "Continuing to edit"
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `AlertDialogStory` for this component. Compare all ten sections in order. These scenarios describe proposed Foundation outcomes.

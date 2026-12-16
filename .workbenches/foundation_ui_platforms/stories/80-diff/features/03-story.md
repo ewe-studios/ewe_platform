@@ -1,5 +1,48 @@
 # Diff — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Diff
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/diff_story.rs`.
+
+Page title — **Diff**
+
+Page description — “Readonly unified and Git patches, merge conflicts and source files, with review comments.”
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[ArrowUp](../../../design/kit-icons/arrow-up.svg) · [ArrowDown](../../../design/kit-icons/arrow-down.svg) · [TriangleAlert](../../../design/kit-icons/triangle-alert.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/24-diff.jpg](../../../design/explorer-review/reference/light/24-diff.jpg) | 1141 × 1399 | 222, 254, 655, 733 |
+
+### Resolve the review on the modified line
+
+The Pull request example compares src/retry.rs. The patch changes the attempt limit from 3 to 5, adds capped exponential delay and revises the description.
+Keep the comment on modified line 21 in Unified and Split. Its text reads “Should callers be able to configure the 6.4-second delay cap?”.
+
+```gherkin
+Scenario: Resolve the review on the modified line
+  Given I open the comment on modified line 21
+  When I choose Resolve
+  Then the comment shows Resolved
+  And Reopen replaces Resolve
+  And the source change stays in place
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers DiffStory. Run all 84 gallery scenarios in Local and signed Server modes. Reset the example before each scenario.

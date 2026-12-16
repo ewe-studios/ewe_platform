@@ -1,5 +1,58 @@
 # Toolbar gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Toolbar
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/toolbar_story.rs`.
+
+Page title — **Toolbar**
+
+Page description — “Groups commands and controls into one keyboard-navigable row.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Keep document, history, and formatting commands in one compact editor toolbar. |
+| Mixed controls | Select and Combobox inherit the same density while preserving their own popup behavior. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Plus](../../../design/kit-icons/plus.svg) · [Save](../../../design/kit-icons/save.svg) · [Undo2](../../../design/kit-icons/undo-2.svg) · [Redo2](../../../design/kit-icons/redo-2.svg) · [Search](../../../design/kit-icons/search.svg) · [RotateCw](../../../design/kit-icons/rotate-cw.svg) · [Settings2](../../../design/kit-icons/settings-2.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/81-toolbar.jpg](../../../design/explorer-review/reference/light/81-toolbar.jpg) | 1141 × 1399 | 251, 334, 434, 517 |
+
+### Keep the command icons distinct
+
+New uses Plus. Save uses the Save artwork. Undo2 and Redo2 point in opposite directions. The search field starts with Search. Refresh and settings use RotateCw and Settings2.
+
+```gherkin
+Scenario: Keep the command icons distinct
+  Given the toolbar is enabled
+  When I change its size from Medium to Small
+  Then the same commands remain in order
+  And each icon stays centered in its own control
+```
+
+### Pointer and keyboard behavior
+
+In a horizontal toolbar, Right moves forward and Left moves back. Reverse the two in a right-to-left layout.
+Up and Down move within vertical toolbars. Wrap within the toolbar. Keep focus in place if no other command is reachable.
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [ToolbarStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L148) as the dedicated panel.

@@ -1,5 +1,48 @@
 # Rating gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Rating
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/rating_story.rs`.
+
+Page title — **Rating**
+
+Page description — “A simple interactive star rating component.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Select a value directly from the rating. |
+| Disabled | — |
+| Color | — |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/56-rating.jpg](../../../design/explorer-review/reference/light/56-rating.jpg) | 1141 × 1399 | 239, 292, 361, 414, 483, 536 |
+
+### Reflect a choice in the color example
+
+Show five stars in each row. Default and Color start at three. Disabled stays at two.
+
+```gherkin
+Scenario: Reflect a choice in the color example
+  Given I see three selected stars in Default
+  When I click the fourth star in Default
+  Then Default and Color each show four selected stars
+  And Disabled still shows two
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [RatingStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L122) as the dedicated panel.

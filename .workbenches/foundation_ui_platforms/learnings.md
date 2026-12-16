@@ -1,5 +1,18 @@
 # Findings
 
+## Kit gallery evidence on 16 December 2026
+
+The number of supplied items can differ from the number on screen.
+Avatar supplies six portraits to the upper group. Its default limit displays three.
+The lower row displays five portraits and a separate ellipsis.
+
+The Button example sets its Info loading state twice. The final toolbar value controls its appearance.
+The resting image shows Info. The Close drawing has two diagonal strokes. CircleX adds a surrounding circle.
+
+A selected navigation row alone cannot establish a visible frame.
+The Kit window reported Avatar after a click but returned a blank capture.
+Keep the original Kit images and distinguish source timing from measured motion.
+
 ## Window bounds
 
 The Linux accessibility root can omit its dimensions. The window manager supplies client dimensions.

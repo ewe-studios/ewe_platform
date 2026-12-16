@@ -1,5 +1,60 @@
 # MessageScroller — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for MessageScroller
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/message_scroller_story.rs`.
+
+Page title — **MessageScroller**
+
+Page description — “A virtualized message list with tail following, unread navigation, and anchor preservation.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Conversation | Scroll upward, append a row, jump to unread, or prepend history to exercise each behavior. |
+| Streaming responses | Append one assistant response, grow its text progressively, and remeasure only that row. |
+| Loading earlier messages | Prepend history without disturbing the currently visible message anchor. |
+| Jumping to messages | Applications resolve stable message IDs to their current row indices. |
+| Empty conversation | The application owns empty states and switches to a virtual list when data arrives. |
+| Custom jump button | Change the built-in button, transition, tooltip, list spacing, and row styles. |
+| Application-owned controls | Disable built-in chrome and place the jump action wherever the product needs it. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[RotateCw](../../../design/kit-icons/rotate-cw.svg) · [ArrowUp](../../../design/kit-icons/arrow-up.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/46-messagescroller.jpg](../../../design/explorer-review/reference/light/46-messagescroller.jpg) | 1141 × 1399 | 203, 871, 963 |
+| [light/46-messagescroller-page2.jpg](../../../design/explorer-review/reference/light/46-messagescroller-page2.jpg) | 1141 × 1399 | 449, 541, 922, 1014, 1315 |
+
+### Grow one reply as words arrive
+
+Start with a single placeholder for the reply. Add the next word every 110 milliseconds while streaming remains active.
+Allow the current reply to grow vertically as the text wraps.
+
+```gherkin
+Scenario: Grow one reply as words arrive
+  Given a reply has started streaming
+  When the next words arrive
+  Then the words extend the same reply with spaces between words
+  And a wrapped line increases the height of that reply without covering the next item
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `MessageScrollerStory` for this example. See the [source record](../research/01-source.md).

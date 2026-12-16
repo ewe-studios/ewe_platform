@@ -1,5 +1,53 @@
 # OtpInput · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for OtpInput
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/otp_input_story.rs`.
+
+Page title — **OtpInput**
+
+Page description — “Enter short verification and recovery codes with clear grouping and masking controls.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Six cells with masking and value updates. |
+| Grouping | Cells can be shown as one or several groups. |
+| Custom size | Custom cell dimensions. |
+| Disabled | Disabled input with a value. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/50-otpinput.jpg](../../../design/explorer-review/reference/light/50-otpinput.jpg) | 1141 × 1399 | 247, 312, 408, 521, 617, 705, 801, 866 |
+
+### Hide digits without changing their order
+
+The default input has six cells. The grouping examples contrast one continuous group with three groups.
+
+```gherkin
+Scenario: Hide digits without changing their order
+  Given I enter 123456 in the default cells with masking off
+  When I turn on Masked in Options
+  Then each occupied cell conceals its digit
+  And the six cells keep their positions
+```
+
+### Pointer and keyboard behavior
+
+Enter digits in sequence. Backspace removes the last digit. Masking changes the display and preserves the entered sequence.
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [OtpInputStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L116) for OtpInput. The [source record](../research/01-source.md) lists the example and its visual references.

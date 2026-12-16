@@ -1,5 +1,47 @@
 # Image — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Image
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/image_story.rs`.
+
+Page title — **Image**
+
+Page description — “Image and SVG image supported.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Remote SVG | Loads and renders an SVG from a remote URL. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/35-image.jpg](../../../design/explorer-review/reference/light/35-image.jpg) | 1141 × 1399 | 203, 416 |
+
+### Center the remote artwork
+
+Use the Kit asset `https://pub.lbkrs.com/files/202503/vEnnmgUM6bo362ya/sdk.svg`. The reference section is 480 pixels wide.
+The rounded inner panel spans the content width and has a one-pixel theme border.
+
+```gherkin
+Scenario: Center the remote artwork
+  Given the Remote SVG panel is visible
+  When the image finishes loading
+  Then the 96-pixel-high artwork sits at the horizontal and vertical center of the 180-pixel-high panel
+  And the artwork retains its proportions
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `ImageStory` for this example. See the [source record](../research/01-source.md).

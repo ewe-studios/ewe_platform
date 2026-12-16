@@ -1,5 +1,20 @@
 # Progress
 
+## Kit reference pass on 16 December 2026
+
+The owner stops all workers and puts product changes on hold.
+The coordinator records the Kit gallery first. A worker compares the product only after that review.
+
+- The 84 gallery features link their local images, section measurements and source observations.
+- The other 34 features identify shared examples or explain the missing view.
+- The [original icon drawings](design/kit-icons/README.md) preserve Kit shapes.
+- The 138 existing Kit images include scrolled sections, theme variants and an open dialog.
+- A new live capture shows Accordion. After navigation the window returns a blank image. Discard these blank frames.
+- Open menus, recording indicators, focus changes and motion still need direct observation where the existing images show only resting controls.
+
+These records describe expected behavior. They do not establish product behavior or change the earlier approval record.
+No product comparison or test run forms part of this pass.
+
 ## Desktop observations
 
 The native inspection interface returns all visible matches by name prefix and role.

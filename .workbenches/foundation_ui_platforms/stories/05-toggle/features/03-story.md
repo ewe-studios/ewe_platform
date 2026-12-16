@@ -1,5 +1,55 @@
 # Toggle gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Toggle
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/toggle_story.rs`.
+
+Page title — **Toggle**
+
+Page description — “Turn an option on or off, alone or in a group.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Text and icon toggles with clear selected states. |
+| Variants | Ghost and outline treatments for different surfaces. |
+| Group | Connected toggles keep related choices together. |
+| Single selection | One item at a time. Selecting the chosen item again clears it. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Star](../../../design/kit-icons/star.svg) · [Bell](../../../design/kit-icons/bell.svg) · [Inbox](../../../design/kit-icons/inbox.svg) · [Check](../../../design/kit-icons/check.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/80-toggle.jpg](../../../design/explorer-review/reference/light/80-toggle.jpg) | 1141 × 1399 | 239, 304, 392, 567, 655, 720, 808, 917 |
+
+### Move the single period selection
+
+Preview starts on and the star starts off. Bell, Inbox and Check repeat in Ghost and Outline. Bold, Italic and Code start clear.
+
+```gherkin
+Scenario: Move the single period selection
+  Given Week is selected between Day and Month
+  When I choose Month
+  Then Month alone is selected in the period group
+  And Preview stays on and the star stays off
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [ToggleStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L147) as the dedicated panel.

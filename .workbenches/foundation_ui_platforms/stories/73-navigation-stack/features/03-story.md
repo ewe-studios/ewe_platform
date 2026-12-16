@@ -1,5 +1,13 @@
 # NavigationStack — Story
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Kit uses the base navigation example. No gallery page shows this sequence. Keep the base source as the authority.
+
+[Kit source and scope](../research/01-source.md)
+<!-- shared-kit-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

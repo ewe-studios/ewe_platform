@@ -1,5 +1,76 @@
 # Popover — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Popover
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/popover_story.rs`.
+
+Page title — **Popover**
+
+Page description — “Show focused content beside a trigger.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Display lightweight contextual content. |
+| Form | Keep focus and controlled open state around a form. |
+| List | Place a scrollable selection list in the popover. |
+| Right click | Open from the secondary mouse button. |
+| Custom style | Customize appearance, radius, and shadow. |
+| Async submenu | Rebuild submenu content after asynchronous loading. |
+| Boundary | Keep a popover inside the pane its trigger sits in, not just the window. |
+| Anchor | Position content from each edge of the trigger. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/52-popover.jpg](../../../design/explorer-review/reference/light/52-popover.jpg) | 1141 × 1399 | 203, 368, 433, 533, 598, 698, 763, 863, 928, 1028, 1093, 1193, 1210 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `cmd-c` | Copy | macOS | `story/src/stories/popover_story.rs#L29` |
+| `ctrl-c` | Copy | Other desktops | `story/src/stories/popover_story.rs#L31` |
+| `cmd-v` | Paste | macOS | `story/src/stories/popover_story.rs#L33` |
+| `ctrl-v` | Paste | Other desktops | `story/src/stories/popover_story.rs#L35` |
+| `cmd-x` | Cut | macOS | `story/src/stories/popover_story.rs#L37` |
+| `ctrl-x` | Cut | Other desktops | `story/src/stories/popover_story.rs#L39` |
+| `cmd-shift-f` | Search All | macOS | `story/src/stories/popover_story.rs#L41` |
+| `ctrl-shift-f` | Search All | Other desktops | `story/src/stories/popover_story.rs#L43` |
+| `escape` | Cancel | Shared | `base/src/popover.rs#L20` |
+| `enter` | Confirm | Shared | `base/src/popover.rs#L21` |
+| `space` | Confirm | Shared | `base/src/popover.rs#L22` |
+| `escape` | Cancel | Shared | `base/src/popover.rs#L23` |
+| `enter` | No Action | Shared | `base/src/popover.rs#L27` |
+| `space` | No Action | Shared | `base/src/popover.rs#L28` |
+
+### Replace the loading row in the open submenu
+
+Opening Async Menu starts a one-second delay. Keep the submenu attached to its parent while the rows change.
+
+```gherkin
+Scenario: Replace the loading row in the open submenu
+  Given I open Async Menu and enter its submenu immediately
+  When the one-second delay ends
+  Then Loaded Item 1, Loaded Item 2 and Loaded Item 3 replace "Loading..." in order
+  And I can choose a row without reopening the menu
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `PopoverStory` for this component. Use the [eight section checks](../checks/04-acceptance/visuals.md). These scenarios describe proposed Foundation outcomes.

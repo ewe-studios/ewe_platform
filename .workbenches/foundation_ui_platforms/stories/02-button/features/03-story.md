@@ -1,5 +1,110 @@
 # Button gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Button
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/button_story.rs`.
+
+Page title — **Button**
+
+Page description — “Displays a button or a component that looks like a button.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Pressed style | — |
+| Variants | Visual treatments communicate action priority. |
+| Icons | Icons can lead labels or appear in custom content. |
+| Progress | Buttons can show determinate progress. |
+| Outline | Outlined treatments keep actions visually quiet. |
+| Dropdown | A caret indicates an attached menu. |
+| Horizontal group | — |
+| Vertical group | — |
+| Selection group | Groups support single or multiple selection. |
+| Icon-only | Compact actions can omit visible labels. |
+| Custom size | A fixed pixel size is available for compact icon actions. |
+| Custom color | — |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Check](../../../design/kit-icons/check.svg) · [Close](../../../design/kit-icons/close.svg) · [Maximize](../../../design/kit-icons/maximize.svg) · [ChevronDown](../../../design/kit-icons/chevron-down.svg) · [Eye](../../../design/kit-icons/eye.svg) · [Search](../../../design/kit-icons/search.svg) · [LoaderCircle](../../../design/kit-icons/loader-circle.svg) · [Info](../../../design/kit-icons/info.svg) · [ArrowLeft](../../../design/kit-icons/arrow-left.svg) · [Heart](../../../design/kit-icons/heart.svg) · [Bell](../../../design/kit-icons/bell.svg) · [Loader](../../../design/kit-icons/loader.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/10-button.jpg](../../../design/explorer-review/reference/light/10-button.jpg) | 1141 × 1399 | 232, 297, 397, 510, 610, 675, 775, 840, 940, 1088, 1188, 1301 |
+| [light/10-button-page2.jpg](../../../design/explorer-review/reference/light/10-button-page2.jpg) | 1141 × 1399 | 227, 340, 421, 486, 567, 696, 796, 861, 961, 1026, 1126, 1183, 1264, 1329 |
+| [dark/10-button.jpg](../../../design/explorer-review/reference/dark/10-button.jpg) | 1141 × 1399 | 232, 297, 397, 510, 610, 675, 775, 840, 940, 1088, 1188, 1301 |
+
+### Icon-only commands and their proportions
+
+![Kit icon-only commands below the selection group](../../../design/explorer-review/reference/light/10-button-page2.jpg)
+
+The heading starts at y=914. The description reads “Compact actions can omit visible labels.”
+The frame spans x=271–1124 and y=961–1026. The six centers share y=994.
+At Medium, each target measures 32 × 32 pixels. The group spans 272 pixels with five 16-pixel gaps.
+The symbols use 16-pixel boxes. Keep the actual drawn strokes inside each box.
+
+| Position | Horizontal target pixels | Symbol | Resting appearance |
+| --- | --- | --- | --- |
+| 1 | 562–593 | Search | Light lens and handle on near-black |
+| 2 | 610–641 | Info | Dark circle, separate dot and upright stem on white with a thin border |
+| 3 | 658–689 | Close | Two red diagonal strokes on pale red |
+| 4 | 706–737 | Search | Same size, shape and treatment as position 1 |
+| 5 | 754–785 | Search | Dark lens and handle inside a white outlined square |
+| 6 | 802–833 | ArrowLeft | A left arrow without a resting border or fill |
+
+| Size choice | Each square | Each symbol | Width of all six with gaps |
+| --- | --- | --- | --- |
+| XSmall | 20 | 12 | 200 |
+| Small | 24 | 14 | 224 |
+| Medium | 32 | 16 | 272 |
+| Large | 32 | 24 | 272 |
+
+Size changes apply to every position. Compact changes label padding on other buttons. It preserves these six square targets.
+The separate Custom size heart remains in a 24-pixel square with an 18-pixel symbol.
+At rest all four selection controls show off. Info has no permanent loading state.
+Loading replaces positions 1 and 6 with LoaderCircle. The other four positions use the standard loader.
+Each spinner repeats one turn every 800 milliseconds with acceleration and deceleration. Loading and Disabled both suppress activation.
+Turning Loading off restores all six symbols. The row has no visible captions or action report.
+The dropdown carets in the example above illustrate the shape. They do not open the toolbar menu.
+Kit defines the size rules in `component/src/button/button.rs` lines 695–699 and 741–748 and `component/src/icon.rs` lines 265–269.
+
+```gherkin
+Scenario Outline: Change all six icon targets together
+  Given the Icon-only section shows six buttons with Loading off
+  When I choose <size> in Size
+  Then all six targets measure <target> pixels on each side
+  And the six centered symbols measure <symbol> pixels on each side
+  And the second symbol shows Info
+  And the fourth symbol matches the first Search
+  And each adjacent pair has 16 pixels of clear space
+
+  Examples:
+    | size   | target | symbol |
+    | XSmall | 20     | 12     |
+    | Small  | 24     | 14     |
+    | Medium | 32     | 16     |
+    | Large  | 32     | 24     |
+```
+
+### Pointer and keyboard behavior
+
+Use the primary pointer button, Enter or Space on an enabled action. Tab and Shift+Tab skip disabled buttons.
+If a focused button becomes disabled, it keeps focus until the next move. Its activation stays unavailable.
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [ButtonStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L76) as the dedicated panel.

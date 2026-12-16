@@ -1,5 +1,41 @@
 # Feature: Welcome — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Welcome
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/welcome_story.rs`.
+
+Page title — **Introduction**
+
+Page description — “UI components for building fantastic desktop application by using GPUI.”
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/01-introduction.jpg](../../../design/explorer-review/reference/light/01-introduction.jpg) | 1141 × 1399 | No continuous line in the measured area |
+| [light/01-introduction-page2.jpg](../../../design/explorer-review/reference/light/01-introduction-page2.jpg) | 1141 × 1399 | 381, 420, 459, 522, 585, 1219, 1258, 1297, 1336 |
+
+### Read and select the introduction
+
+Render the pinned Kit README as selectable Markdown. The content has 16 pixels of horizontal padding and no extra panel padding.
+
+```gherkin
+Scenario: Read and select the introduction
+  Given I open Introduction
+  When I drag across a phrase in the document
+  Then only that text is selected
+  And the document remains scrollable
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the introduction and selection. Kit registers `WelcomeStory` for this panel. Check the scrollable project introduction without a zoom button. Select text near the end.

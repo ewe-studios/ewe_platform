@@ -1,5 +1,41 @@
 # VirtualList — Story
 
+<!-- kit-reference-start -->
+## Kit reference for VirtualList
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/virtual_list_story.rs`.
+
+Page title — **VirtualList**
+
+Page description — “Add vertical or horizontal, or both scrollbars to a container,         and use `virtual_list` to render a large number of items.”
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/84-virtuallist.jpg](../../../design/explorer-review/reference/light/84-virtuallist.jpg) | 1141 × 1399 | 226 |
+
+### Center an indexed row
+
+Items measure 100 by 30 pixels. The opening dataset has 5,000 rows and 100 columns. Explicitly choosing Standard sets 5,000 rows and 30 columns.
+Wide uses 100 by 100, Stress uses 500,000 by 100 and Short uses 5 by 10. Axis offers Both, Vertical and Horizontal.
+
+```gherkin
+Scenario: Center an indexed row
+  Given Standard is active with vertical scrolling and a viewport shorter than 50 rows
+  When I press Center 25
+  Then row 25 moves to the vertical center
+  And the Visible range includes row 25
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

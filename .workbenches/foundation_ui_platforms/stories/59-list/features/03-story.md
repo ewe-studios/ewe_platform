@@ -1,5 +1,63 @@
 # List — Story
 
+<!-- kit-reference-start -->
+## Kit reference for List
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/list_story.rs`.
+
+Page title — **List**
+
+Page description — “A list displays a series of items.”
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Folder](../../../design/kit-icons/folder.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/41-list.jpg](../../../design/explorer-review/reference/light/41-list.jpg) | 1141 × 1399 | 192, 225, 1353 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `escape` | Cancel | Shared | `component/src/list/list.rs#L30` |
+| `enter` | Confirm | Shared | `component/src/list/list.rs#L31` |
+| `up` | Select Up | Shared | `component/src/list/list.rs#L41` |
+| `down` | Select Down | Shared | `component/src/list/list.rs#L42` |
+
+### Keep the search within industry groups during loading
+
+Match any part of a company name regardless of case. Keep each match under its industry. Names vary between sessions.
+Go To offers Top, Selected, Section 5, Row 1 and Bottom in that order.
+The numbered destination centers the second row of the sixth section. Top and Bottom target the first and last items.
+With lazy loading active, allow one second per batch of 200. Stop loading at 6,000 total companies.
+
+```gherkin
+Scenario: Keep the search within industry groups during loading
+  Given I search for part of a visible company name with reversed letter case
+  When I reach the loading boundary with Lazy Load active
+  Then the list retains my query when the next batch arrives
+  And each visible company name contains the query regardless of case
+  And each new match appears with its own industry
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

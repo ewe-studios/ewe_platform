@@ -1,5 +1,55 @@
 # Shimmer — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Shimmer
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/shimmer_story.rs`.
+
+Page title — **Shimmer**
+
+Page description — “Reusable, theme-aware text loading effects with composable timing and appearance.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | A readable, theme-aware highlight crosses the existing text. |
+| Color | Highlight colors come from semantic theme roles. |
+| Duration | Each duration controls one complete sweep. |
+| Spread | Spread is a relative or absolute highlight half-width. |
+| Direction | Reverse changes movement without replacing text or layout. |
+| Play once | A stable explicit identity controls one-shot playback and replay. |
+| Reusable style | One ShimmerStyle can be shared by independent status labels. |
+| Typography and wrapping | Text inherits typography, color, and the surrounding layout. |
+| Marker | Marker applies the same reusable style to its text content. |
+| Attachment | An uploading or processing title can share its loading style. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/65-shimmer.jpg](../../../design/explorer-review/reference/light/65-shimmer.jpg) | 1141 × 1399 | 203, 296, 388, 515, 607, 734, 826, 987, 1079, 1172, 1264, 1367 |
+
+### Keep text fixed while highlights move
+
+Relative half-widths are 0.12, 0.30 and 0.60. The fixed band uses 48 pixels. The custom style combines a three-second sweep with 0.42.
+
+```gherkin
+Scenario: Keep text fixed while highlights move
+  Given Quick, Default and Relaxed start a sweep together
+  When four seconds elapse
+  Then Quick completes four sweeps, Default completes two and Relaxed completes one
+  And the letters keep the same positions and remain legible
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `ShimmerStory` for this component. Use Play once and Typography and wrapping as the visual reference. These scenarios describe proposed Foundation outcomes.

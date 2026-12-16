@@ -1,5 +1,50 @@
 # GroupBox — Story
 
+<!-- kit-reference-start -->
+## Kit reference for GroupBox
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/group_box_story.rs`.
+
+Page title — **GroupBox**
+
+Page description — “A styled container element that with an optional title         to groups related content together.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | — |
+| Filled | — |
+| Outlined | — |
+| Without Title | — |
+| Custom Style | — |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/32-groupbox.jpg](../../../design/explorer-review/reference/light/32-groupbox.jpg) | 1141 × 1399 | 184, 384, 465, 709, 790, 964, 1045, 1138, 1219 |
+
+### Change only the appearance choice
+
+Keep All activity, Product updates and Account activity inside Email notifications. Place Save preferences below those options.
+
+```gherkin
+Scenario: Change only the appearance choice
+  Given I select Light in the outlined group
+  When I choose Dark
+  Then Dark alone is selected among Light, Dark and System
+  And the notification choices stay unchanged
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The gallery registers [GroupBoxStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L98). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/group_box_story.rs#L67).

@@ -1,5 +1,58 @@
 # Collapsible — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Collapsible
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/collapsible_story.rs`.
+
+Page title — **Collapsible**
+
+Page description — “An interactive element that expands/collapses.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Basic | A trigger beside the title, with a summary that stays visible. |
+| Row trigger | The whole row is the trigger, as used by FAQ entries. |
+| Bottom trigger | The trigger sits on the bottom edge of the card it opens. |
+| Settings | Holds optional controls, keeping the default view short. |
+| Row actions | Actions live beside the trigger, in the header and in every row. |
+| Nested | Panels nest to any depth, here as a file tree. |
+| Profile | Shows who someone is, and their details only on request. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Inbox](../../../design/kit-icons/inbox.svg) · [Calendar](../../../design/kit-icons/calendar.svg) · [Globe](../../../design/kit-icons/globe.svg) · [ChevronDown](../../../design/kit-icons/chevron-down.svg) · [ChevronRight](../../../design/kit-icons/chevron-right.svg) · [File](../../../design/kit-icons/file.svg) · [FolderOpen](../../../design/kit-icons/folder-open.svg) · [Folder](../../../design/kit-icons/folder.svg) · [ChevronsUpDown](../../../design/kit-icons/chevrons-up-down.svg) · [ChevronUp](../../../design/kit-icons/chevron-up.svg) · [Plus](../../../design/kit-icons/plus.svg) · [Asterisk](../../../design/kit-icons/asterisk.svg) · [Ellipsis](../../../design/kit-icons/ellipsis.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/16-collapsible.jpg](../../../design/explorer-review/reference/light/16-collapsible.jpg) | 1141 × 1399 | 203, 308, 408, 498, 598, 754, 854, 1030, 1130, 1317 |
+
+### Preserve the order summary during disclosure
+
+Keep the shipping address and item count in the order example. Keep the notification toggles in Settings.
+
+```gherkin
+Scenario: Preserve the order summary during disclosure
+  Given the order details are collapsed
+  When I open the order details
+  Then Shipping address reads "100 Market St, San Francisco"
+  And Items reads "2x Studio Headphones"
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

@@ -1,5 +1,66 @@
 # Bubble — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Bubble
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/bubble_story.rs`.
+
+Page title — **Bubble**
+
+Page description — “A styleable chat surface for text, rich content, and reactions.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Variants | Semantic variants match the Base UI bubble treatments. |
+| Alignment | Use the same alignment value as Message. |
+| Reactions | Use action for integrated Button controls; child keeps emoji and arbitrary reactions composable. |
+| Group | Group consecutive bubbles using the shared spacing scale. |
+| Links and buttons | Compose external links and application actions inside a bubble. |
+| Collapsible content | Keep long responses readable with an explicit disclosure action. |
+| Tooltip | Label icon-only reaction controls with their concrete meaning. |
+| Popover | Use a semantic popover for contextual failure details. |
+| Rich content | Any GPUI element can be placed directly in the surface. |
+| Custom style | Caller refinements override the surface defaults. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[ChevronsUpDown](../../../design/kit-icons/chevrons-up-down.svg) · [CircleCheck](../../../design/kit-icons/circle-check.svg) · [Info](../../../design/kit-icons/info.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/09-bubble.jpg](../../../design/explorer-review/reference/light/09-bubble.jpg) | 1141 × 1399 | 203, 601, 693, 820, 912, 1107, 1199 |
+| [light/09-bubble-page2.jpg](../../../design/explorer-review/reference/light/09-bubble-page2.jpg) | 1141 × 1399 | 285, 377, 483, 575, 681, 773, 879, 971, 1163, 1255, 1329 |
+
+### Expand the review without changing its neighbors
+
+The paired vertical chevrons belong beside the disclosure label. Keep both detail sentences between the opener and that control.
+The thumbs-up shows “Like this message” on hover. Activation leaves 👍 2 and ✨ 1 unchanged.
+The read hint says “Read today at 4:32 PM”. The information button shows “Show error details” on hover.
+Clicking it opens “Build command failed” above “The workspace lockfile could not be found.”
+
+```gherkin
+Scenario: Expand the review without changing its neighbors
+  Given the opening sentence reads "The accessibility review found two focus states that need more contrast."
+  When I press Show more
+  Then I see "Dialog and sheet controls already keep their focus rings visible."
+  And the next line reads "Update the menu focus token separately from its pointer hover state."
+  And Show less replaces Show more below the details
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `BubbleStory` for this component. Compare all ten examples with the two Kit captures below.

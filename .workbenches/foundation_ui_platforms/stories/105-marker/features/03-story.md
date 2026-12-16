@@ -1,5 +1,61 @@
 # Feature: Marker — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Marker
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/marker_story.rs`.
+
+Page title — **Marker**
+
+Page description — “A compact row for conversation status, notifications, and separators.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Variants | Choose a plain row, a centered separator, or a bordered boundary. |
+| Alignment | Center a system notice or trail a delivery state; Separator centers by default. |
+| Status | Compose icons, spinners, and labels without a fixed status model. |
+| With icon | Icons can communicate sender activity, notices, and saved items. |
+| Loading styles | Choose a spinner or a sweeping, ChatGPT-style text shimmer. |
+| Shimmer settings | Customize timing, highlight width, direction, and playback independently. |
+| Separator | Place a conversation boundary between two semantic lines. |
+| Border | Use a bottom edge for an unread or section boundary. |
+| Links and buttons | Keep external destinations and in-app commands semantically distinct. |
+| Custom style | Caller refinements can replace spacing, color, and surface. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Info](../../../design/kit-icons/info.svg) · [CircleCheck](../../../design/kit-icons/circle-check.svg) · [Bell](../../../design/kit-icons/bell.svg) · [Star](../../../design/kit-icons/star.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/44-marker.jpg](../../../design/explorer-review/reference/light/44-marker.jpg) | 1141 × 1399 | 203, 340, 432, 672, 764, 917, 1009, 1129, 1221 |
+
+### Distinguish sweep speed from width
+
+The custom highlight uses a three-second sweep and a relative half-width of 0.45. Faster highlight sweep takes 900 milliseconds. Wider highlight band uses 0.55.
+
+```gherkin
+Scenario: Distinguish sweep speed from width
+  Given the animated markers are visible
+  When I follow the highlight across the faster example
+  Then the band repeats after 900 milliseconds
+  And the text and separator stay stationary
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the status text and busy state. Kit registers `MarkerStory` for this panel. Compare the spinner with the moving text highlight. Check the information symbol, centered notice, Retry and Open draft.

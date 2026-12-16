@@ -1,5 +1,17 @@
 # Link · Gallery story
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Use the underlined documentation link below the guide sentence. The adjacent Open report button has a different purpose.
+
+[Related Kit page](../../78-bubble/features/03-story.md) · [Page measurements](../../78-bubble/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![link in the Kit gallery, 09-bubble-page2 with light theme](../../../design/explorer-review/reference/light/09-bubble-page2.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 The Kit registers [BubbleStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L75) for Bubble. The Link example uses this shared story. The [source record](../research/01-source.md) lists the example and its visual references.

@@ -1,5 +1,59 @@
 # Radio gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Radio
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/radio_story.rs`.
+
+Page title — **Radio**
+
+Page description — “Choose one option from a set.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Delivery | Choose one option from a clearly described set. |
+| Billing cycle | Horizontal groups work for short, related choices. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Check](../../../design/kit-icons/check.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/55-radio.jpg](../../../design/explorer-review/reference/light/55-radio.jpg) | 1141 × 1399 | 239, 404, 492, 542 |
+
+### Keep billing and delivery separate
+
+Standard delivery starts selected with “Arrives in 3–5 business days.” Express delivery says “Arrives the next business day.” Store pickup is unavailable.
+
+```gherkin
+Scenario: Keep billing and delivery separate
+  Given Yearly and Standard delivery are selected
+  When I choose Express delivery
+  Then Standard delivery clears
+  And Yearly remains selected
+  And Store pickup stays disabled
+```
+
+### Pointer and keyboard behavior
+
+Down moves forward and Up moves back. Right moves forward in left-to-right layouts. Left moves forward in right-to-left layouts.
+Wrap at both ends. Skip Store pickup. From Express delivery, Down therefore returns to Standard delivery.
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [RadioStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L121) as the dedicated panel.

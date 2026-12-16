@@ -1,5 +1,60 @@
 # DataTable — Story
 
+<!-- kit-reference-start -->
+## Kit reference for DataTable
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/data_table_story.rs`.
+
+Page title — **DataTable**
+
+Page description — “A complex data table with selection, sorting, column moving, and loading more.”
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/20-datatable.jpg](../../../design/explorer-review/reference/light/20-datatable.jpg) | 1141 × 1399 | 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512, 544, 576, 608, 640, 672, 704, 736, 768, 800, 832, 864, 896, 928, 960, 992, 1024, 1056, 1088, 1120, 1152, 1184, 1216, 1248, 1280, 1312, 1317 |
+| [dark/20-datatable.jpg](../../../design/explorer-review/reference/dark/20-datatable.jpg) | 1141 × 1399 | 224, 256, 288, 305, 337, 369, 401, 433, 465, 497, 529, 561, 593, 625, 657, 689, 721, 753, 785, 817, 849, 881, 913, 945, 977, 1009, 1041, 1073, 1105, 1137, 1169, 1201, 1233, 1265, 1297 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `escape` | Cancel | Shared | `component/src/table/data_table.rs#L20` |
+| `up` | Select Up | Shared | `component/src/table/data_table.rs#L21` |
+| `down` | Select Down | Shared | `component/src/table/data_table.rs#L22` |
+| `left` | Select Prev Column | Shared | `component/src/table/data_table.rs#L23` |
+| `right` | Select Next Column | Shared | `component/src/table/data_table.rs#L24` |
+| `home` | Select First | Shared | `component/src/table/data_table.rs#L25` |
+| `end` | Select Last | Shared | `component/src/table/data_table.rs#L26` |
+| `pageup` | Select Page Up | Shared | `component/src/table/data_table.rs#L27` |
+| `pagedown` | Select Page Down | Shared | `component/src/table/data_table.rs#L28` |
+
+### Finish a lazy batch
+
+The table waits one second before adding 200 stocks. The loading state clears after each batch.
+Stop requesting batches when the total reaches 6,000. The separate refresh timer checks for updates every 33 milliseconds.
+
+```gherkin
+Scenario: Finish a lazy batch
+  Given lazy loading is active and the table has 5,800 stocks
+  When I scroll to the loading boundary
+  Then loading ends with 6,000 stocks
+  And scrolling to the end again adds no stocks
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Compare one stock table with the [measured Kit sections](../checks/04-acceptance/visuals.md).

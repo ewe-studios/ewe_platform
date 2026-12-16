@@ -1,5 +1,15 @@
 # TouchSelection — Gallery acceptance
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Touch selection requires a touch surface. No desktop gallery capture establishes handle movement.
+
+[Related Kit page](../../28-input/features/03-story.md) · [Page measurements](../../28-input/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+<!-- shared-kit-end -->
+
 ## Context
 
 This example shares `InputStory`. Kit has no dedicated `TouchSelectionStory` registration. Use the default input as the visual reference. These scenarios describe proposed Foundation outcomes.
