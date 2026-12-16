@@ -94,10 +94,28 @@ impl R2Store {
         prefix: &str,
         base_url: &str,
     ) -> Self {
+        Self::new_blob_with_client(
+            api_token,
+            bucket_name,
+            prefix,
+            base_url,
+            HttpClientBuilder::new().build(),
+        )
+    }
+
+    /// Open a blob store at the API prefix with a caller-provided network client.
+    #[must_use]
+    pub fn new_blob_with_client(
+        api_token: &str,
+        bucket_name: &str,
+        prefix: &str,
+        base_url: &str,
+        client: DynNetClient,
+    ) -> Self {
         Self {
             api_token: api_token.to_string(),
             api_prefix: base_url.trim_end_matches('/').to_string(),
-            client: HttpClientBuilder::new().build(),
+            client,
             mode: R2Mode::Blob {
                 bucket: bucket_name.to_string(),
                 prefix: prefix.to_string(),

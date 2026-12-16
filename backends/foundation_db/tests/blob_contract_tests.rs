@@ -902,3 +902,154 @@ async fn provider_native_r2_large_download_progresses_across_bounded_stalls() {
     .await;
     server.join().unwrap();
 }
+
+struct CountedResponse {
+    wire: Vec<u8>,
+    header_length: usize,
+    read: AtomicUsize,
+    consumed: AtomicUsize,
+    peak: AtomicUsize,
+}
+
+#[derive(Clone)]
+struct CountedConnection(Arc<CountedResponse>);
+
+impl std::fmt::Debug for CountedConnection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CountedConnection").finish_non_exhaustive()
+    }
+}
+
+impl Read for CountedConnection {
+    fn read(&mut self, output: &mut [u8]) -> std::io::Result<usize> {
+        let offset = self.0.read.load(Ordering::Acquire);
+        let length = output.len().min(self.0.wire.len() - offset);
+        let end = offset + length;
+        output[..length].copy_from_slice(&self.0.wire[offset..end]);
+        self.0.read.store(end, Ordering::Release);
+        let body_read = end.saturating_sub(self.0.header_length);
+        let consumed = self.0.consumed.load(Ordering::Acquire);
+        self.0
+            .peak
+            .fetch_max(body_read.saturating_sub(consumed), Ordering::Relaxed);
+        Ok(length)
+    }
+}
+
+impl Write for CountedConnection {
+    fn write(&mut self, input: &[u8]) -> std::io::Result<usize> {
+        Ok(input.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl foundation_netio::native::connection::OverlayReadWrite for CountedConnection {
+    fn clone_box(&self) -> Box<dyn foundation_netio::native::connection::OverlayReadWrite> {
+        Box::new(self.clone())
+    }
+
+    fn local_addr(&self) -> std::net::SocketAddr {
+        ([127, 0, 0, 1], 61111).into()
+    }
+
+    fn peer_addr(&self) -> std::net::SocketAddr {
+        ([127, 0, 0, 1], 80).into()
+    }
+
+    fn set_read_waker(&self, wake: foundation_netio::native::connection::ConnWaker) {
+        wake();
+    }
+
+    fn set_write_waker(&self, wake: foundation_netio::native::connection::ConnWaker) {
+        wake();
+    }
+
+    fn readable(&self) -> bool {
+        true
+    }
+
+    fn writable(&self) -> bool {
+        true
+    }
+
+    fn should_pool(&self) -> bool {
+        false
+    }
+}
+
+impl foundation_netio::native::connection::Connector for CountedConnection {
+    fn connect(
+        &self,
+        _: &str,
+        _: u16,
+        _: Option<std::time::Duration>,
+    ) -> std::io::Result<foundation_netio::native::connection::Connection> {
+        Ok(foundation_netio::native::connection::Connection::Overlay(
+            Box::new(self.clone()),
+        ))
+    }
+}
+
+/// Count native ingress while the complete response is available and the caller stalls.
+#[valtron_test(timeout = 30_000)]
+async fn provider_native_r2_ungated_download_bounds_read_ahead() {
+    use foundation_core::io::ioutils::DEFAULT_READ_SIZE;
+    use foundation_netio::HttpClientBuilder;
+    use sha2::{Digest, Sha256};
+
+    let batch_size = DEFAULT_READ_SIZE / 2;
+    // A body pull may fill its batch and leave one parser read buffered.
+    let bound = batch_size + DEFAULT_READ_SIZE;
+    let expected = large_download_fixture();
+    let mut wire = format!(
+        "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+        expected.len()
+    )
+    .into_bytes();
+    let header_length = wire.len();
+    wire.extend_from_slice(&expected);
+    let response = Arc::new(CountedResponse {
+        wire,
+        header_length,
+        read: AtomicUsize::new(0),
+        consumed: AtomicUsize::new(0),
+        peak: AtomicUsize::new(0),
+    });
+    let client = HttpClientBuilder::new()
+        .batch_size(batch_size)
+        .with_connector(Arc::new(CountedConnection(response.clone())))
+        .build();
+    let r2 = R2Store::new_blob_with_client("token", "bucket", "blobs", "http://127.0.0.1", client);
+    let store = foundation_db::StorageProvider::from_r2(r2);
+    let mut body = store.get_blob_stream("large").await.unwrap();
+    let mut digest = Sha256::new();
+    let mut consumed = 0;
+    loop {
+        let before_stall = response.read.load(Ordering::Acquire);
+        for _ in 0..8 {
+            futures_lite::future::yield_now().await;
+            assert_eq!(response.read.load(Ordering::Acquire), before_stall);
+        }
+        assert!(response.peak.load(Ordering::Acquire) <= bound);
+
+        let Some(chunk) = body.next().await else {
+            break;
+        };
+        let chunk = chunk.unwrap();
+        assert!(!chunk.is_empty());
+        assert!(chunk.len() <= batch_size);
+        let end = consumed + chunk.len();
+        assert_eq!(chunk, expected[consumed..end]);
+        digest.update(&chunk);
+        drop(chunk);
+        consumed = end;
+        response.consumed.store(consumed, Ordering::Release);
+    }
+
+    assert_eq!(consumed, expected.len());
+    assert_eq!(response.read.load(Ordering::Acquire), response.wire.len());
+    assert_eq!(digest.finalize(), Sha256::digest(expected));
+}

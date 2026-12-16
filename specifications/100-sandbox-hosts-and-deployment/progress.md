@@ -2783,3 +2783,10 @@ Oversized, corrupt and short uploads return one error and no receipt. The same n
 Dark Tower passes all 13 workload tests, including the paired storage tests for [issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590).
 The first part reaches storage before the source supplies the next part.
 The service removes rejected parts and receipts. A disconnected transfer cannot activate before or after expiry.
+
+## Native R2 read measurement on 16 December 2026
+
+The [independent read test](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#independent-native-r2-read-measurement) passes on macOS.
+All 23 blob contract tests pass. The native test uses the normal storage provider and network parser.
+The complete body stays available during stalls. Outstanding bytes never exceed the configured batch plus one parser fill.
+Dark Tower Linux passes the same 23 tests on identical source files. The compiler cache reports 226 hits and zero errors.

@@ -1848,3 +1848,9 @@ Use an independent source counter to detect reads that continue when the consume
 
 Check the stored prefix before releasing the next part. Compare storage keys after rejection and after the cleanup alarm.
 A rejected request alone cannot prove that the service removed the partial file.
+
+## Native R2 source counters on 16 December 2026
+
+A counter at the application read boundary can detect a complete download before the first consumer poll.
+Subtract the response header and keep each chunk outstanding until the caller verifies its bytes.
+The parser can retain a partial batch across consumer polls. Include its fill size when checking the maximum.

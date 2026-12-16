@@ -282,3 +282,13 @@ Oversized, corrupt and short uploads return one error and no receipt. The same n
 Dark Tower passes all 13 workload tests, including the paired storage tests for [issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590).
 The first part reaches storage before the source supplies the next part.
 The service removes rejected parts and receipts. A disconnected transfer cannot activate before or after expiry.
+
+### Independent native R2 read measurement
+
+[Issue 2589](https://github.com/ewe-studios/ewe_platform/issues/2589) adds a separate source counter to the [contract tests](../../../../backends/foundation_db/tests/blob_contract_tests.rs).
+The native store accepts a network client. The existing constructor still builds the default client.
+The test connection makes the complete response available immediately. It counts each byte read before the caller acknowledges a chunk.
+The client requests 4,096 bytes per batch. One parser fill allows 8,192 more bytes.
+The reader stays within 12,288 outstanding body bytes. Reads stop during consumer stalls.
+The test checks each byte and the final digest of one mebibyte.
+The limit covers application reads in this configuration. It excludes operating system socket buffers.
