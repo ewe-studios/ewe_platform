@@ -1,5 +1,9 @@
 # Findings
 
+## Kit chart captions and repeated data
+
+Kit uses Automotive for both statement footers. The annual revenue comparison uses all months. Its December tooltip uses one month.
+
 ## Circular and radar chart details
 
 The first Chart image shows an unfinished sweep. Only Plan Mix keeps deliberate gaps. Review Grades keeps six dots after hover ends.

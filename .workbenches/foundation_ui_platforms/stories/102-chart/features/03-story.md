@@ -408,7 +408,7 @@ Searching for `chart` leaves only **Chart**. Keep the heading and status name eq
 ### Follow the first chart drawing
 
 For charts with the standard entrance, the data draws over one second on first display.
-The drawing advances quickly at the start and slows near the final shape. Keep labels, axes and bounds stable during the reveal.
+The drawing advances quickly at the start and slows near the final shape. Keep axes and card bounds stable. Some labels fade in as the marks appear.
 
 Kit sources under `crates` — `component/src/theme/mod.rs`, `base/src/plot/appear.rs`.
 
@@ -633,6 +633,109 @@ After the entrance all forty sessions return. The card positions and toolbar sta
 Follow [cards 2–5 through Replay](../../113-pie-chart/features/03-story.md#separate-the-opening-sweep-from-slice-spacing).
 Compare [cards 6–9 by spoke, grade and pointer position](../../114-radar-chart/features/03-story.md#read-each-spoke-and-grade).
 The opening frame shows a temporary gap. Use the settled charts for slice spacing.
+
+
+### Match each card footer and legend
+
+Use the [numbered images](#read-all-38-chart-cards-in-order) and [original values](../checks/04-acceptance/values.md).
+These are the printed results of Kit `chart_story.rs` at the default text size.
+Keep a one-pixel border and 16 pixels of inner space. Leave 16 pixels above and below the plot.
+Place the semibold summary over the muted note. Align both with the title.
+Center cards 2–9. Put their legends eight pixels below the heading.
+For other cards, keep the heading at the left and wrap the legend at the right.
+Leave 12 pixels between legend entries. Keep each eight-pixel rounded square six pixels from its label.
+
+For each trend below, print “Trending” followed by the direction, “by”, the percentage and the period.
+Use “this month” unless the table specifies a different period.
+Place a 16-pixel [rising](../../../design/kit-icons/trending-up.svg) or [falling](../../../design/kit-icons/trending-down.svg) icon six pixels after the text.
+Use the success color for rising and the danger color for falling. Plain summaries have no trend icon.
+The artwork table shows the original drawing size.
+
+| Card | Direction and amount or plain summary | Note |
+| --- | --- | --- |
+| 1 | down 19.4% this week | 37K visitors over the last three months |
+| 10 | up 6.6% | $582K recognized this year |
+| 11 | N. America ahead of Europe by $32K | One shade per region |
+| 12 | 4.0K visitors in eight days | Stacked by device, a custom Plot |
+| 13 | down 15.5% | 5.3K new accounts this year; fully rounded bars |
+| 14 | down 11.3% | Bottom aligned: bars grow up from the axis |
+| 15 | down 41.1% | Top aligned: bars hang from the axis |
+| 16 | Pro plan outsells the next product by 830 | Left aligned: labels beside horizontal bars |
+| 17 | /pricing is the most visited page | Right aligned: bars grow leftward |
+| 18 | $88K net for the year | Revenue less expenses; the axis sits at zero |
+| 19 | up 13.2% | Shaded across the width, not along the length |
+| 20 | down 41.1% | The shading stays with the bar as it hangs |
+| 21 | 52K views across the top five pages | Horizontal bars shade top to bottom |
+| 22 | 9.7K units across the catalogue | The same shading on right-aligned bars |
+| 23 | down 6.3% | Fully rounded bars keep their shading |
+| 24 | down 11.3% | One diagonal gradient across all bars |
+| 25 | up 3.7% | $53K MRR in December, up from $39K in January |
+| 26 | down 3.2% | Visitors who signed up; straight segments |
+| 27 | up 1.7% | Counts change on renewal day; step after |
+| 28 | up 16.7% | 360 production deploys this year |
+| 29 | up 1.3% | Monthly active users; a flat fill |
+| 30 | down 6.3% | Straight segments between months |
+| 31 | up 37.2% year over year | Gradient fills fade to the baseline |
+| 32 | up 1.1% since the open | A pinned y axis, and room for the minutes still to come |
+| 33–36 | up 2.5% over 40 sessions | Closed at $185.97; ranged $180.87 – $206.92 |
+
+See the [four circular footers](../../113-pie-chart/features/03-story.md#separate-the-opening-sweep-from-slice-spacing), [four radar footers](../../114-radar-chart/features/03-story.md#read-each-spoke-and-grade) and [two statement footers](../../116-sankey-chart/features/03-story.md#distinguish-the-footer-from-total-revenue).
+
+```gherkin
+Scenario: Compare the full year and a single month
+  Given Revenue vs Last Year shows Trending up by 37.2% year over year
+  When I point to December
+  Then the tooltip shows Change +50.0%
+  And the footer retains 37.2% and its green rising icon
+
+Scenario: Wrap the device legend
+  Given Visitors by Device has Desktop, Mobile, Tablet and Watch in one row
+  When I narrow the card until the legend wraps
+  Then each color stays beside its device name
+  And the four entries retain their reading order
+  And the heading retains its width
+```
+
+
+### Follow Replay across chart families
+
+Kit sets the default timing in `component/src/theme/mod.rs` and `component/src/theme/motion.rs`.
+At 250 milliseconds the standard drawing has advanced 68.36%. At 500 milliseconds it has advanced 93.75%.
+Each chart uses its own first visible frame. Reduced motion shows the finished result immediately.
+The default pointer follows a spring without overshoot. Its timing and the hover fades use the 120-millisecond setting.
+
+| Cards | What moves |
+| --- | --- |
+| 1 and 25–32 | Reveal the line and any fill from left to right. Preserve the empty future portion of Intraday Price. |
+| 2–5 | Sweep clockwise. Start the outer label fade at 70% of drawing progress. |
+| 6–9 | Expand the profile vertices from the center along the spokes. Keep the grid fixed. |
+| 10–11 and 13–24 | Grow all bars together from zero. Fade in their value labels. |
+| 12 | Show all four parts of each device stack immediately. This custom plot has no entrance transition. |
+| 33–36 | Reveal bodies and wicks together from the left. Preserve all forty date slots. |
+| 37–38 | Reveal nodes and ribbons from the left. Fade in the labels. |
+
+```gherkin
+Scenario: Replay the positive and negative bars
+  Given Net Cash Flow shows June and August below zero
+  When I activate Replay
+  Then the June and August bars extend down as the other ten extend up
+  And their labels finish at -$900 and -$600
+  And the yearly net stays $88K
+
+Scenario: Move the emphasis between bars
+  Given the pointer highlights January in Downloads
+  When I move to February
+  Then the guide moves to February
+  And February returns to full strength
+  And the other bars settle at 55% of their original opacity
+
+Scenario: Trace the Automotive contribution
+  Given the income statement bands show at 30% opacity
+  When I point to Automotive
+  Then its connected band retains 30% opacity
+  And unrelated bands fade to 9% opacity
+  And all nodes keep their previous positions
+```
 
 <!-- kit-reference-end -->
 

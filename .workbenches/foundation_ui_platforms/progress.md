@@ -1,5 +1,9 @@
 # Progress
 
+## Kit chart captions and repeated data
+
+Recorded the remaining chart footers and legend spacing. Added the Jul 24 pointer example, horizontal bar pairs and both income statements.
+
 ## Circular and radar chart details
 
 Recorded the eight card captions, summaries and notes. Added examples for Replay, region selection, radar scores and pointer exit.
