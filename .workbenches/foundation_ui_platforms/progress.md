@@ -1,5 +1,9 @@
 # Progress
 
+## Live Kit readings for the chart families
+
+Story 102 now links six chart features with measured pointer results. The device guide, both income statements and candle values have live observations.
+
 ## Button and Icon at the same window width
 
 Issue #2614 corrects the custom heart measurement. All four Button sizes now have live center positions.

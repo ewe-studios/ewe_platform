@@ -1,5 +1,10 @@
 # Findings
 
+## Live Kit readings for the chart families
+
+A hidden axis label does not remove its candle. The June 6 candle remains readable between printed dates.
+Some tooltips use exact counts while their bar labels use rounded thousands.
+
 ## Button and Icon at the same window width
 
 The custom button fixes the target width. The toolbar still determines the heart drawing size.

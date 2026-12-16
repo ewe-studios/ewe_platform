@@ -11,6 +11,31 @@ The final pair shows fiscal year 2025 on the left and 2024 on the right. Only th
 [Kit source and scope](../research/01-source.md)
 
 ![Final candles above both annual income statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+
+### Read the same node in both years
+
+At the bottom of the 953 × 1038 light Kit window, the left and right cards start at x 271 and 612.
+The blue Automotive nodes sit near (351, 778) and (692, 770). B means billions of dollars.
+
+```gherkin
+Scenario: Inspect the first Automotive node
+  Given both income statements are visible
+  When I point to Automotive in fiscal year 2025
+  Then one row contains a blue swatch, Automotive and $82.06B
+  And the red percentage beside the node stays outside the tooltip
+
+Scenario: Switch periods
+  Given the single-row Automotive tooltip is visible
+  When I point to Automotive in fiscal year 2024
+  Then the previous tooltip disappears
+  And the new box has Automotive as its bold first line
+  And the second line contains a blue swatch and $87.60B
+  And the box contains no percentage
+```
+
+The narrow view abbreviates some node captions. Keep the full name in the tooltip.
+The two card summaries stay in place when moving between years.
+
 <!-- shared-kit-end -->
 
 ## Context

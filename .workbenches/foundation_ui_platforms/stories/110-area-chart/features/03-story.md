@@ -19,6 +19,26 @@ Visitors opens the page. The later area group starts with Active Users and Sessi
 ![Revenue comparison and intraday area above the first two candle cards](../../../design/explorer-review/reference/light/13-chart-page15.jpg)
 
 ![All four candle examples below the area group](../../../design/explorer-review/reference/light/13-chart-page16.jpg)
+
+### Compare the two bottom area plots
+
+In the live light window at 953 × 1038 pixels, the two cards start at y 577.
+The left plot spans x 288–579. Moving near (578, 730) marks the upper December endpoint near (579, 669).
+The white box opens to its left at x 420–570. It reads Dec, 2025 $62K, 2024 $41K and Change +50.0%.
+The change is green. Keep both year rows even when the pointer lies closer to one area.
+
+```gherkin
+Scenario: Cross into the unfinished trading session
+  Given the December comparison is visible
+  When I point to 10:16 in Intraday Price
+  Then the comparison box disappears
+  And a blue dot marks the price curve near (663, 804)
+  And the new box reads 10:16 above Price and 147.65
+  And the area ends before the right edge with room for later prices
+```
+
+The time axis reads 09:30, 11:40 and 13:50. The last painted column is near x 861 with the plot ending near x 920.
+
 <!-- shared-kit-end -->
 
 ## Context

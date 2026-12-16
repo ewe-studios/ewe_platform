@@ -27,6 +27,32 @@ Read the fifteen bars in eight rows at two columns. The second Orders example sp
 ![Shaded Top Products and Sessions above full-width Orders](../../../design/explorer-review/reference/light/13-chart-page10.jpg)
 
 ![Full-width Orders above Monthly Recurring Revenue and Conversion Rate](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+
+### Compare the bar label with the pointer value
+
+These live observations use the narrow light Kit window. The guide covers the selected category even above a short bar.
+The box opens beside the pointer and can move left when space runs out.
+K means thousands in the rounded labels. Preserve full counts in the two blue tooltips.
+
+```gherkin
+Scenario Outline: Read a category away from the bar tip
+  Given the final bar heights are visible in <card>
+  When I point above the <month> bar inside the plot
+  Then the box heading reads <heading>
+  And its row reads <series> and <value>
+  And the row marker is <color>
+  And the printed bar label remains <label>
+
+  Examples:
+    | card          | month | heading  | series    | value | color | label |
+    | Net Cash Flow | June  | Jun 2025 | Net       | -$900 | red   | -$900 |
+    | Downloads     | Feb   | Feb      | Downloads | 1819  | blue  | 1.8K  |
+    | Sessions      | Feb   | Feb      | Sessions  | 37784 | blue  | 38K   |
+```
+
+In Net Cash Flow the June column hangs below zero. Its amount in the box is red.
+The February Sessions example belongs to the rounded bars directly beside the second Top Products card.
+
 <!-- shared-kit-end -->
 
 ## Context
