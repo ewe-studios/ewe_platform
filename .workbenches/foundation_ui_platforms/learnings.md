@@ -1,5 +1,10 @@
 # Findings
 
+## Nested layout and time boundaries
+
+Read the displayed label and measure the drag separately. Bottom grows to about 199 pixels in the recorded window.
+The focus walkthrough lost its desktop connection. The initial viewport is measured and later focus steps follow source order.
+
 ## Kit display details and shared settings
 
 The Label mask hides three values together. The search text stays visible.

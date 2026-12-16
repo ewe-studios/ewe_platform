@@ -60,7 +60,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 ### Constrain both directions of a nested split
 
-In Nested Panels, Left accepts 120 to 300 pixels of width. Bottom accepts 80 to 150 pixels of height. Keep Center and Right beside Left.
+In Nested Panels, Left accepts 120 to 300 pixels of width. Bottom starts at 80 pixels and can grow past the printed 150 pixels. Keep Center and Right beside Left.
 
 ```gherkin
 Scenario: Constrain both directions of a nested split
@@ -81,6 +81,29 @@ Searching for `resizable` leaves only **Resizable**. Keep the heading and status
 
 Hide Left and Use flex_none: ON precede the width controls.
 Compact left → 100 and Reset left → 200 precede Compact right → 80 and Reset right → 200.
+
+
+### Drag past the printed height
+
+The live Mac window measures 953 × 1038 pixels. Nested Panels spans x 288–919 and y 220–819.
+The top row has vertical rules at x 439 and 619. The two horizontal rules start at y 480 and 739.
+Kit `resizable_story.rs` sets an 80-pixel minimum for Bottom. Remaining space limits its growth.
+
+```gherkin
+Scenario: Grow Bottom beyond the label
+  Given the lower divider starts at (590, 739)
+  When I drag it up to (590, 620)
+  Then Bottom occupies approximately 199 pixels below the divider
+  And the label still reads “Bottom (80px .. 150px)”
+  And the middle Center panel loses 119 pixels of height
+  And the divider at y 480 and both vertical rules stay in place
+```
+
+Growing Panel is 400 pixels tall. Left 2 starts at 200 pixels and grows to 400. Right (Grow) takes the remainder.
+Both remaining examples stand 200 pixels tall. Flex Behavior starts with Left visible and Use flex_none: ON.
+Left starts at 200 and accepts 150–400 pixels. Right starts at 280 and accepts 200–400 pixels.
+Hiding Left with fixed sides gives Center the released space. With growing sides, Right can take a share up to its limit.
+Programmatic Resize offers 100 and 200 pixels for Left and 80 and 200 for Right. Center (grow) fills the remaining space.
 
 <!-- kit-reference-end -->
 

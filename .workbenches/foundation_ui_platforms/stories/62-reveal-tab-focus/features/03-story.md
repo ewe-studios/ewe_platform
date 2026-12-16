@@ -70,6 +70,36 @@ Searching for `reveal tab focus` leaves only **Reveal Tab Focus**. Keep the head
 
 The first fourteen fields expose consecutive names from Value 1 through Value 14. Keep the numeric order across the visible boundary.
 
+
+### Follow focus into and out of the six inner fields
+
+In the live 953 × 1038 light window, the visible form spans x 412–795 and y 220–443.
+The first four inputs span x 496–775. Their top edges are at y 232, 276, 320 and 364.
+The inner frame begins at (424, 408). Only part of Field 5 appears at first.
+Kit `reveal_tab_focus_story.rs` gives the outer area a maximum width of 384 pixels and a height of 224.
+Each 64-pixel label precedes its input by eight pixels. The 112-pixel inner frame uses a one-pixel border.
+Leave 12 pixels between rows and 16 pixels for scrolling on the inner right edge.
+
+These navigation examples follow the Kit field order. The placeholders run from Value 1 through Value 14.
+
+```gherkin
+Scenario Outline: Cross a scroll boundary with the keyboard
+  Given Field <start> has focus with its full input visible
+  When I press <key>
+  Then Field <end> has focus and its full input is visible
+  And the focused input belongs to the <area> area
+  And all fourteen fields keep their values
+
+  Examples:
+    | start | key       | end | area  |
+    | 4     | Tab       | 5   | inner |
+    | 5     | Shift+Tab | 4   | outer |
+    | 9     | Tab       | 10  | inner |
+    | 10    | Tab       | 11  | outer |
+    | 11    | Shift+Tab | 10  | inner |
+    | 14    | Shift+Tab | 13  | outer |
+```
+
 <!-- kit-reference-end -->
 
 ## Context
