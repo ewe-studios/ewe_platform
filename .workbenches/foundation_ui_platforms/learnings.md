@@ -1,5 +1,9 @@
 # Findings
 
+## Combobox popup and keyboard observations
+
+A disabled choice can have a keyboard highlight. The pinned list can show three checks and one chosen name. Read the trigger and checks separately.
+
 ## Editor matching and read-only controls
 
 Whole Word keeps both arrows visible at zero matches. The accessibility tree omits those buttons. Use the image for their dimmed appearance.

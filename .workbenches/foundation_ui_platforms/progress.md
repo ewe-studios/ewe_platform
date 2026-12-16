@@ -1,5 +1,9 @@
 # Progress
 
+## Combobox popup and keyboard observations
+
+Recorded the live grouped keyboard sequence, footer action, custom search results, selection limits, pinned checks and independent summaries.
+
 ## Editor matching and read-only controls
 
 Checked both queries in all three completion modes. Recorded Find counts, keyboard wrapping, folding and a rejected replacement in the live Kit editor.
