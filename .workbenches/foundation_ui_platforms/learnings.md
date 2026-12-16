@@ -1,5 +1,9 @@
 # Findings
 
+## Select size and keyboard observations
+
+The first framework supplies the reported value. The phone prefix can change independently while the regular fields stay disabled.
+
 ## Combobox popup and keyboard observations
 
 A disabled choice can have a keyboard highlight. The pinned list can show three checks and one chosen name. Read the trigger and checks separately.

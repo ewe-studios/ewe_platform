@@ -470,6 +470,119 @@ Scenario: Clear the gallery filter
   And the complete list of pages returns
 ```
 
+
+### Compare four sizes with the same choices
+
+Use the [upper examples](../../../design/explorer-review/reference/light/60-select.jpg) and [lower examples](../../../design/explorer-review/reference/light/60-select-page2.jpg) for the initial Medium state.
+The live Mac measurements below use a 953 × 1038 window. The page starts at its upper scroll limit.
+All regular triggers span x 464–743. The first panel starts at y 243. Its field starts at y 260.
+Size and Options share one 24-pixel toolbar at y 152. Only the current size has a check.
+
+| Size | Field height | First panel height | Fruit field top | Distance between field tops |
+| --- | ---: | ---: | ---: | ---: |
+| XSmall | 20 | 54 | 405 | 145 |
+| Small | 24 | 58 | 409 | 149 |
+| Medium | 32 | 66 | 417 | 157 |
+| Large | 44 | 78 | 429 | 169 |
+
+```gherkin
+Scenario: Resize the inactive fields
+  Given Options has Disabled checked with Argentina and Pineapple selected
+  When I change Size from Medium to Large
+  Then the first two controls grow to 44 pixels high
+  And Argentina (AR) keeps its dim clear cross
+  And Pineapple keeps its dim magnifier
+  And the fruit field starts 12 pixels lower
+
+Scenario: Restore the regular fields
+  Given Options has Disabled checked
+  When I clear Disabled in Options
+  Then the country, fruit, both framework fields, Search and Empty become active
+  And the separate Disabled field stays pale and inactive with Please select
+  And all previous choices remain visible
+```
+
+### Navigate lists of different dimensions
+
+At Medium the fruit trigger spans y 417–448. Its open list spans approximately x 463–864 and y 454–713.
+The 400-pixel menu extends 120 pixels beyond the field on the right. The search row ends at y 487.
+Read Apple, Orange, Banana, Grape, Pineapple, the long Watermelon title and Avocado at 31-pixel intervals.
+Kit `select_story.rs` supplies “Watermelon & This is a long long long long long long long long long title”.
+Clip the sixth label with an ellipsis. Keep Avocado on its own row.
+
+Both framework menus use GPUI, Iced, egui, Makepad, Slint, QT, ImGui, Cocoa and WinUI in that order.
+The shorter popup has 96 pixels inside its border. At the upper scroll limit its outer edges reach y 925 and 1022.
+
+```gherkin
+Scenario: Choose the second fruit match
+  Given APPLE shows Apple and Pineapple in Menu width
+  And I move down once from Apple
+  When I press Return
+  Then the list closes and the focused field reads Pineapple
+  And the magnifier remains at the right edge
+
+Scenario: Reach the last framework in the short menu
+  Given Menu height shows GPUI checked above Iced and egui
+  When I press Up once
+  Then the menu scrolls to ImGui, Cocoa and WinUI
+  And WinUI has the highlight beside the bottom of the scrollbar
+  And the trigger still reads UI: GPUI
+
+Scenario: Confirm the second framework independently
+  Given Title prefix shows UI: Iced
+  And Menu height highlights WinUI
+  When I press Return
+  Then Menu height shows UI: WinUI
+  And Title prefix keeps UI: Iced
+  And Values still shows UI: Some("Iced")
+```
+
+### Separate empty results, phone codes and reported values
+
+At the lower scroll limit the Medium language field starts at y 285. Empty starts at y 442.
+Custom appearance has one 280 × 50 border at (464, 599). The prefix occupies the left 140 pixels.
+Its five rows read CN, US, HK, JP and KR. The menu stays under the prefix. Send stays on the right.
+The full phone placeholder reads “Your phone number”. At this width the visible text starts with “Your” and clips.
+
+```gherkin
+Scenario: Search for an absent language
+  Given Search shows Language
+  When I type xyz in its popup
+  Then the search row shows the magnifier, xyz and a clear cross
+  And the empty area centers a gray inbox at approximately (604, 394)
+  And Values keeps Language: None
+
+Scenario: Open an empty list with its own message
+  Given the Empty field reads Please select
+  When I open it
+  Then the popup centers No Data at approximately (604, 529)
+  And there is no search row or inbox
+
+Scenario: Change the phone prefix while regular fields are disabled
+  Given the phone prefix is HK and the input reads 42
+  And Disabled is checked in Options
+  When I choose JP from the phone prefix list
+  Then the prefix reads JP beside 42
+  And the country selector stays disabled on Argentina (AR)
+
+Scenario: Read all reported choices in order
+  Given I chose Argentina, Pineapple and Iced in the first three enabled fields
+  And Menu height shows WinUI
+  And script matches only JavaScript under Search
+  When I confirm JavaScript
+  Then the trigger reads Language: JavaScript
+  And Values shows the following lines in order
+    | line                       |
+    | Country: Some("AR")        |
+    | fruit: Some("Pineapple")   |
+    | UI: Some("Iced")           |
+    | Language: Some("JavaScript") |
+    | This is other text.        |
+```
+
+The Values panel spans y 757–968. Center the five lines as one left-aligned block with 38 pixels between lines.
+The first line moves from x 515 to x 493 when JavaScript becomes the longest entry.
+
 <!-- kit-reference-end -->
 
 ## Context
