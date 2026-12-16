@@ -379,3 +379,23 @@ At most 65,536 bytes await a write. The limit is less than 1 MiB.
 The test verifies the published file size, one container removal and an empty staging directory.
 The count excludes copies inside the disk builder and other process allocations.
 The [Linux checks](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) verify the disk limit, Alpine boot and file ownership.
+
+## Required Linux image checks
+
+The [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) describes the user commands.
+The [Linux check](../../../../backends/foundation_sandbox/tests/e2e_images/required-linux.sh) runs them with private storage.
+It exits with an error if the host lacks a prerequisite. A missing kernel fails before launch.
+
+Run from the repository root on a Linux host with hardware virtualization and control groups version 2.
+Use a test host with noninteractive administrator access and local Docker access through `/var/run/docker.sock`.
+Provide absolute paths to the verified operator, guest, jailer and kernel from the same supported release.
+Keep `python:3.12-slim` and `alpine:3.22` in the local Docker store. Allow network access to the Alpine archive.
+
+```sh
+bash backends/foundation_sandbox/tests/e2e_images/required-linux.sh \
+  "$OPERATOR" "$GUEST" "$JAILER" "$KERNEL"
+```
+
+The check verifies the linked Firecracker driver. It rejects an oversized input before publishing an image.
+It checks guest output, imported file permissions and the owner and group numbers.
+It removes the temporary Docker tags, image store, jail and control group before reporting success.

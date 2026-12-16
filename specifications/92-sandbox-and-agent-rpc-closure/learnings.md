@@ -2103,3 +2103,6 @@ A persistent storage failure can prevent confirmation from reaching disk. Keep t
 The hosted client job and the provider suite exercise different boundaries.
 The provider suite verifies that stopping one emulator leaves a second instance available.
 The hosted client job checks communication with the emulator.
+
+The linked operator needs generated manifests before Cargo can read its local dependencies.
+A prepared checkout can pass the locked dependency check while a clean update stops before resolution.

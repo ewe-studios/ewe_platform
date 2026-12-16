@@ -3627,3 +3627,12 @@ The counting stream measures outstanding input bytes. It cannot measure total he
 
 A temporary Docker tag alone does not isolate the imported sandbox image.
 The ownership test uses private registry, state and cache directories as well.
+
+## Installer timing on 16 December 2026
+
+Measure first installation time separately from the time between the success message and process exit.
+On Dark Tower, the signed operator still extracted the agent disk after five minutes.
+A 150-second limit on the entire command cannot distinguish that work from a shutdown failure.
+
+Shell command substitution removes trailing newlines. Compare guest output files with the expected bytes.
+A missing private Docker socket permits a negative control without changing the host daemon.

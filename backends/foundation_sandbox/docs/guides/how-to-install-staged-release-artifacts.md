@@ -45,6 +45,9 @@ ewe_sandbox install --driver firecracker
 ```
 
 On Dark Tower Linux AMD64, the command reports installed release assets and exits successfully.
+On 16 December 2026, a first installation of version 0.0.10 took 462 seconds on this host.
+The command downloads and extracts the agent disk before the final success message.
+Wait for the command to exit with status zero. A fixed 150-second limit can stop a first installation too early.
 The installed agent disk and kernel match the signed catalog archives.
 A guest boot also needs the administrator’s jail configuration, including `EWE_SANDBOX_JAIL_ROOT`.
 The local check stops before guest startup without this setting.

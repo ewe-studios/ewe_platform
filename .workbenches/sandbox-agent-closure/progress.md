@@ -1067,3 +1067,12 @@ The [Google Cloud package suite](../../specifications/92-sandbox-and-agent-rpc-c
 The hosted client check also passes. The live account check remains separate.
 The [four local Worker instances](../../specifications/100-sandbox-hosts-and-deployment/progress.md#local-token-isolation-on-16-december-2026) reject all 12 mismatched requests with distinct tokens.
 Issue #2462 remains open for credential isolation and permission checks before deployment.
+
+## Installation and dependency verification on 16 December 2026
+
+Both [first installations](../../specifications/77-foundation-platform-sandbox/progress.md#signed-installer-comparison-on-16-december-2026) exit successfully on Dark Tower.
+The operator needs more than 150 seconds before it reports success. The intermittent shutdown issue #2139 remains open.
+The [dependency check](tasks/06-release-and-safety/dependency-audit.md#clean-operator-resolution-on-16-december-2026) distinguishes a missing manifest in #2577 from the separate workspace update in #447.
+
+The [required Linux operator check](../../specifications/77-foundation-platform-sandbox/progress.md#required-linux-operator-check-on-16-december-2026) passes for #2594.
+The test rejects missing prerequisites and verifies guest output byte for byte.

@@ -287,6 +287,8 @@ ewe_sandbox image rm e2e-owners
 The guests print `640 1000 1000` and `4755`. The Docker source remains available.
 On 16 December 2026, all three checks passed on Dark Tower Linux with the signed 0.0.10 operator.
 The test removed its temporary Docker tag and preserved the existing images.
+Docker must be available for the Docker import. After import, the guest can use the stored image without Docker.
+The [Linux check](../../tests/e2e_images/required-linux.sh) verifies this by running the guest with an unavailable Docker socket.
 
 ## Verification
 

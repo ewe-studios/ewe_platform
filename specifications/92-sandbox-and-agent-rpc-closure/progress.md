@@ -3154,3 +3154,8 @@ cargo +stable clippy --locked --offline -p foundation_deployment_gcp --all-targe
 
 The [hosted Google Cloud emulator job](https://github.com/ewe-studios/ewe_platform/actions/runs/49714542091/job/153142990338) passes at the same revision.
 It verifies the client against the local service. It does not contact a billed project.
+
+## Operator dependency resolution on 16 December 2026
+
+The [clean archive check](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/dependency-audit.md#clean-operator-resolution-on-16-december-2026) reproduces #2577.
+Both prepared Linux dependency trees resolve on macOS. The managed dependency update still needs the two source manifests.

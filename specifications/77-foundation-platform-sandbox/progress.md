@@ -2937,3 +2937,24 @@ The [Docker ownership fixture](../../backends/foundation_sandbox/tests/e2e_image
 Each run uses a new tag and verifies its label before removal.
 The pre-existing `ewe-e2e-owners:1` image, other owner tags and container identifiers stay unchanged.
 The [guest checks](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) remain separate.
+
+## Signed installer comparison on 16 December 2026
+
+The [public installation command](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) exits successfully on Dark Tower Linux.
+A fresh checksum-verified 0.0.9 installation takes 188.49 seconds.
+A fresh signed 0.0.10 installation takes 462.22 seconds. It exits within 0.2 seconds of the observed success message.
+The test samples process state every 0.2 seconds. Neither first installation reproduces the shutdown failure in #2139.
+
+Two repeat logs for each version end with the asset success message.
+The second 0.0.10 repeat takes about 264 seconds to reach that message while extracting the agent disk again.
+The transport stops delivering results before it returns the repeat exit codes.
+The six process logs remain available. The four repeat messages alone cannot verify process exit status.
+
+## Required Linux operator check on 16 December 2026
+
+The [required check](features/13-container-image-source/feature.md#required-linux-image-checks) passes with signed 0.0.10 on Dark Tower Linux.
+The check exits with an error before launch when the kernel is missing.
+A Docker import fails with a missing socket. All four jailed guest runs succeed with the same missing socket.
+Their output matches `ok`, `1`, `640 1000 1000` and `4755`, each with one trailing newline.
+The 32 MiB disk rejects a 64 MiB archive input. The separate 600 MiB Docker check remains in progress.
+The test removes its private resources. Existing Docker tags and containers remain unchanged.
