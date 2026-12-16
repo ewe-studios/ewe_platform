@@ -254,8 +254,9 @@ At this width the left marks sit near x 279 and the right marks near x 922.
 
 Selecting Completions shows “Type fl or log to compare highlights.” above an empty numbered line.
 The editor starts at y 228. The completion menu starts near y 261. It has a pale selected row and blue matching letters.
-These results use the live Mac preview for Prefix with fl and Characters with both queries.
-Contains and the empty Prefix result follow the matching rules in Kit `editor_story.rs` and `completions.rs`.
+The live Mac preview shows all six results below. Each query starts on an empty or fully selected line.
+With Contains, the single row for fl spans x 336–657 and y 261–296.
+The two rows for log span x 344–665 and y 261–324.
 
 | Mode | Query | Results from top to bottom |
 | --- | --- | --- |
@@ -285,6 +286,92 @@ Scenario: Read an earlier match before a repeated suffix
 
 In the live window the four-row menu spans approximately x 336–657 and y 261–380.
 The two-row menu for log starts eight pixels farther right and ends near y 324.
+
+
+### Filter and dismiss suggestions
+
+```gherkin
+Scenario: Find a substring twice in the same suggestion
+  Given I select Contains under Completion highlight
+  When I type log on an empty line
+  Then dialog_log is selected above catalog
+  And the blue letters in dialog_log are the first log only
+  And catalog ends with a blue log
+
+Scenario: Keep an unmatched prefix
+  Given I select Prefix under Completion highlight
+  When I type log on an empty line
+  Then line 1 reads log
+  And no suggestion panel covers the next line
+
+Scenario: Dismiss without inserting
+  Given Contains shows flag for fl
+  When I press Escape
+  Then line 1 still reads fl
+  And the menu closes
+```
+
+### Search and fold the read-only document
+
+These measurements use the live 953 × 1038 Mac window, Code, Theme default and 13px.
+Enable Readonly in Options. The editor begins at (271, 200).
+Command+F inserts a 41-pixel search strip. The first text baseline moves down with the document.
+At y 221, read left to right from the query to Aa, Whole Word, previous, next, count and close.
+The two filter centers sit near x 700 and 716. The arrows sit near x 750 and 778.
+The count starts at x 795. The close cross sits near x 914.
+
+```gherkin
+Scenario: Search across the two spellings on line 2
+  Given both search filters are off in the read-only Code document
+  When I search for progress
+  Then the count reads 1/8
+  And the first progress in progress::Progress has the active blue highlight
+  And the capitalized Progress beside it has a muted highlight
+
+Scenario Outline: Wrap around the matching words
+  Given the query is progress and both filters are off
+  And the count reads <start>
+  When I press <key>
+  Then the count reads <end>
+
+  Examples:
+    | start | key          | end |
+    | 1/8   | Shift+Return | 8/8 |
+    | 8/8   | Return       | 1/8 |
+
+Scenario: Separate capitalization from word boundaries
+  Given progress has eight matches with both filters off
+  When I turn on Aa
+  Then the count reads 1/6
+  And the capitalized Progress on line 2 loses its highlight
+
+Scenario: Remove partial matches
+  Given Aa is on and prog shows 1/6
+  When I turn on Whole Word
+  Then the count reads 0/0
+  And the previous and next arrows stay visible in a lighter shade
+  And no document text has a match highlight
+
+Scenario: Fold while editing is locked
+  Given I close Find with Escape
+  And line 5 reads progress: f32, inside ProjectOverview
+  When I click the gutter arrow beside line 4
+  Then line 6 follows line 4 directly
+  And its closing brace stays visible
+  And the next implementation still begins at line 8
+
+Scenario: Restore the folded line
+  Given line 5 is folded inside ProjectOverview
+  When I click the gutter arrow beside line 4 again
+  Then line 5 returns between lines 4 and 6
+  And the closing brace moves down by 20 pixels
+
+Scenario: Reject replacement in Readonly
+  Given I double-click progress on line 5 in Readonly
+  When I type x
+  Then the field declaration still reads progress: f32,
+  And the rest of the document stays unchanged
+```
 
 <!-- kit-reference-end -->
 

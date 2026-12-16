@@ -1,5 +1,9 @@
 # Progress
 
+## Editor matching and read-only controls
+
+Checked both queries in all three completion modes. Recorded Find counts, keyboard wrapping, folding and a rejected replacement in the live Kit editor.
+
 ## Kit chart captions and repeated data
 
 Recorded the remaining chart footers and legend spacing. Added the Jul 24 pointer example, horizontal bar pairs and both income statements.

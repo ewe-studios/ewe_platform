@@ -1,5 +1,9 @@
 # Findings
 
+## Editor matching and read-only controls
+
+Whole Word keeps both arrows visible at zero matches. The accessibility tree omits those buttons. Use the image for their dimmed appearance.
+
 ## Kit chart captions and repeated data
 
 Kit uses Automotive for both statement footers. The annual revenue comparison uses all months. Its December tooltip uses one month.
