@@ -221,6 +221,17 @@ The grouping and check marks come from `crates/story/src/themes.rs` lines 184–
 ### Live Kit observation on Mac
 
 The selectable article starts with GPUI Kit. English and 简体中文 precede the first sentence about desktop applications.
+
+### Symbols in the example
+
+The drawings below use a common preview size. The Kit image gives the final proportions.
+
+| Symbol | Placement and state |
+| --- | --- |
+| <img src="../../../design/kit-icons/gallery-vertical-end.svg" width="24" height="24" alt="gallery-vertical-end"> | Place this drawing in the square by the gallery title. Repeat it before the component count. |
+| <img src="../../../design/kit-icons/panel-left-close.svg" width="24" height="24" alt="panel-left-close"> | Use this action while the sidebar is visible. |
+| <img src="../../../design/kit-icons/panel-left-open.svg" width="24" height="24" alt="panel-left-open"> | Use this action after the sidebar closes. |
+
 <!-- kit-reference-end -->
 
 ## Context

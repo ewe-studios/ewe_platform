@@ -415,6 +415,17 @@ Kit sources under `crates` — `component/src/theme/mod.rs`, `base/src/plot/appe
 ### Live Kit observation on Mac
 
 Replay is the page action. The drawn chart elements need the image and pointer observations for label placement.
+
+### Symbols in the example
+
+The drawings below use a common preview size. The Kit image gives the final proportions.
+
+| Symbol | Placement and state |
+| --- | --- |
+| <img src="../../../design/kit-icons/rotate-cw.svg" width="24" height="24" alt="rotate-cw"> | Replay uses the clockwise arrow. |
+| <img src="../../../design/kit-icons/trending-up.svg" width="24" height="24" alt="trending-up"> | Show an upward trend in the success color for zero and positive changes. |
+| <img src="../../../design/kit-icons/trending-down.svg" width="24" height="24" alt="trending-down"> | Show a downward trend in the danger color for negative changes. |
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -241,6 +241,42 @@ The first field starts at Medium. Its empty hint reads “Enter text here...”.
 The initial value starts with “Hello 世界，this is GPUI component.” Keep the full-width comma and the blank line after this sentence.
 The field shows the original Markdown text, including the quote marker, two image addresses and the Demo heading.
 
+
+### Inline references and draft actions
+
+The multiline example places four controls below the text. Send aligns to the far right.
+
+The initial text has two lines.
+
+```text
+/commit-pr for the token composer, then ask @alice to review [Image 1] against $gpui-kit 🙂
+Select part of a reference, delete it, and undo.
+```
+
+Kit `input_tokens.rs` defines the four choices. Each tooltip uses the action name.
+
+| Drawing | Action | Display | Copied text | Status after a click on the reference |
+| --- | --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/square-terminal.svg" width="24" height="24" alt="square-terminal"> | Insert command | /commit-pr | /commit-pr | Would run /commit-pr |
+| <img src="../../../design/kit-icons/image.svg" width="24" height="24" alt="image"> | Attach image | Image 1 | [Image 1] | Would preview Image 1 |
+| <img src="../../../design/kit-icons/sparkles.svg" width="24" height="24" alt="sparkles"> | Insert skill | gpui-kit | $gpui-kit | Would open the gpui-kit skill |
+| <img src="../../../design/kit-icons/at-sign.svg" width="24" height="24" alt="at-sign"> | Mention someone | Alice | @alice | Would open Alice's profile |
+
+Insert a space before the reference if the preceding character is not white space. Always insert one space after it.
+The readout starts with Text and References. Show Tokens only when references exist. Show Status only after an action supplies a message.
+Send reports the text without outer spaces in quotes and the number of references. Keep duplicate occurrences in the count.
+Save draft reports “Draft saved”. Readonly and Disabled each prevent Restore draft.
+
+```gherkin
+Scenario: Restore named references and their copied text
+  Given I save a draft with Alice and Image 1
+  And I delete both references
+  When I choose Restore draft
+  Then Alice and Image 1 return in their saved positions
+  And the Text row contains "@alice" and "[Image 1]"
+  And Status reads "Draft restored"
+```
+
 <!-- kit-reference-end -->
 
 ## Context

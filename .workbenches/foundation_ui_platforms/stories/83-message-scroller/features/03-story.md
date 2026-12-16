@@ -156,6 +156,38 @@ The empty composer shows “Write a message…”. Send and Stream response are 
 After Reset, the controls include Load five earlier, Scroll to oldest, First message, Message 9 and Latest.
 Add first message, Reveal jump button and Scroll to first remain available. Jump to latest starts disabled.
 
+
+### Stream transitions and text
+
+The Mac shows these control states. Kit `message_scroller_story.rs` supplies the timing and text.
+
+| Stage | Stream response | Stop | Expand response |
+| --- | --- | --- | --- |
+| Before the first request | Available | Disabled | Disabled |
+| While the response grows | Disabled | Available | Disabled |
+| After the last word | Available | Disabled | Available |
+| After Stop during another response | Available | Disabled | Available |
+
+The new row first reads “Preparing response…”. The first word replaces that text.
+Kit waits 110 milliseconds before each word. Later words extend the same row with one space between words.
+
+> The virtual list follows new content while you remain at the live edge. Scroll upward during this response and your reading position stays in place until you choose to return to the latest message.
+
+Expand response adds a blank line and the following text to the last row.
+
+> Expanded details demonstrate how images, Markdown, and progressive content can change an existing row without replacing its identity.
+
+```gherkin
+Scenario: Stop a second response partway through
+  Given one response is complete
+  And the second response has several words
+  When I choose Stop
+  Then the second response keeps its current words
+  And the first response stays complete
+  And Stop becomes unavailable
+  And Stream response and Expand response become available
+```
+
 <!-- kit-reference-end -->
 
 ## Context

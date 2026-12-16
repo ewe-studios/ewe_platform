@@ -169,6 +169,16 @@ Searching for `theme colors` leaves only **Theme Colors**. Keep the heading and 
 [Search themes...](../../98-welcome/features/03-story.md#preview-and-restore-a-gallery-theme) opens in a separate window overlay.
 The page field says “Search...”. It filters swatches within Theme Colors.
 Typing a color prefix in the page field keeps the active theme unchanged.
+
+### Symbols in the example
+
+The drawings below use a common preview size. The Kit image gives the final proportions.
+
+| Symbol | Placement and state |
+| --- | --- |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="search"> | Place the lens before the category filter inside the 300-pixel sidebar. |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="check"> | Reserve a 16-pixel square before every theme name. Only the active theme shows a check in the primary color. |
+
 <!-- kit-reference-end -->
 
 ## Context

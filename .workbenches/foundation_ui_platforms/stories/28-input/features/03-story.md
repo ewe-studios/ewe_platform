@@ -284,6 +284,111 @@ With the default blink setting, the focused insertion point is one pixel wide. I
 The default setting has no idle cutoff. With steady display, the focused insertion point stays visible.
 
 Kit sources under `crates` — `base/src/input/base/blink_cursor.rs`.
+
+### Metric search and linked fields
+
+Kit `input_story.rs` defines seven metric names. Match any part of the name without regard to letter case.
+Wait 150 milliseconds for the latest query. Exclude a name that exactly matches the query.
+The following results keep their original order.
+
+| Query | Suggestions |
+| --- | --- |
+| CPU | cpu.load, cpu.temperature, disk.cpu_wait |
+| cpu.load | None |
+| disk | disk.cpu_wait, disk.read_bytes |
+| memory | memory.available, memory.used |
+| bytes | disk.read_bytes, network.received_bytes |
+| network | network.received_bytes |
+
+```gherkin
+Scenario: Replace a partial metric
+  Given the query is "CPU"
+  And the selected suggestion is "disk.cpu_wait"
+  When I confirm the suggestion
+  Then the entire field reads "disk.cpu_wait"
+
+Scenario: Keep the latest suggestions
+  Given I enter "disk" in metric search
+  When I replace it with "memory" before 150 milliseconds pass
+  Then only "memory.available" and "memory.used" appear after the search delay
+
+Scenario: Mirror the second Default field
+  Given the States section shows a disabled field
+  When I enter "name@example.com" in the second Default field
+  Then the disabled field shows "name@example.com"
+  And the disabled field remains unavailable for editing
+```
+
+
+### Inline references and draft actions
+
+The single line starts with “Ask @alice to review [Image 1] 🙂”. The four controls and Send follow the text on the same line.
+
+Kit `input_tokens.rs` defines the four choices. Each tooltip uses the action name.
+
+| Drawing | Action | Display | Copied text | Status after a click on the reference |
+| --- | --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/square-terminal.svg" width="24" height="24" alt="square-terminal"> | Insert command | /commit-pr | /commit-pr | Would run /commit-pr |
+| <img src="../../../design/kit-icons/image.svg" width="24" height="24" alt="image"> | Attach image | Image 1 | [Image 1] | Would preview Image 1 |
+| <img src="../../../design/kit-icons/sparkles.svg" width="24" height="24" alt="sparkles"> | Insert skill | gpui-kit | $gpui-kit | Would open the gpui-kit skill |
+| <img src="../../../design/kit-icons/at-sign.svg" width="24" height="24" alt="at-sign"> | Mention someone | Alice | @alice | Would open Alice's profile |
+
+Insert a space before the reference if the preceding character is not white space. Always insert one space after it.
+The readout starts with Text and References. Show Tokens only when references exist. Show Status only after an action supplies a message.
+Send reports the text without outer spaces in quotes and the number of references. Keep duplicate occurrences in the count.
+Save draft reports “Draft saved”. Readonly and Disabled each prevent Restore draft.
+
+```gherkin
+Scenario: Restore named references and their copied text
+  Given I save a draft with Alice and Image 1
+  And I delete both references
+  When I choose Restore draft
+  Then Alice and Image 1 return in their saved positions
+  And the Text row contains "@alice" and "[Image 1]"
+  And Status reads "Draft restored"
+```
+
+
+### Variable completion
+
+The empty hint reads “Type $ to complete a variable”. The initial status reads “Enter submits when no menu is open.”
+Kit `input_completion.rs` places the menu below the left edge of the field. The description follows each name in muted text.
+
+| Name | Description |
+| --- | --- |
+| EDITOR | default editor |
+| HOME | user home directory |
+| LANG | locale identifier |
+| PATH | executable search path |
+| PWD | working directory |
+| SHELL | login shell |
+| TERM | terminal type |
+| USER | current user name |
+
+A dollar sign starts completion at the beginning of the field or after white space.
+Letters, digits and underscores can follow it. Ignore letter case. List prefix matches first, then other matches. Sort each group alphabetically.
+Hide the list if no names match. Up and Down stop at the first and last rows.
+When the list shrinks, keep the same position or use the last available row.
+Enter, Tab or a click accepts the highlighted choice. Replace only the text from the dollar sign to the caret.
+Add a trailing space and retain focus. Without an active choice, Enter reports the submitted text in quotes.
+The custom editing menu has Custom Action, a divider, Copy and Paste. Custom Action selects all text.
+
+```gherkin
+Scenario: Prefer a prefix over a later match
+  Given the variable field is empty
+  When I type "$e"
+  Then EDITOR comes first
+  And HOME, SHELL, TERM and USER follow in that order
+
+Scenario: Preserve the surrounding words
+  Given the field contains "echo $ho"
+  And HOME has the highlight
+  When I press Tab
+  Then the field reads "echo $HOME "
+  And the status reads "Completed $HOME"
+  And the field keeps focus
+```
+
 <!-- kit-reference-end -->
 
 ## Context
