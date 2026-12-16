@@ -1996,3 +1996,8 @@ The file store keeps a lock next to the resource directory.
 The first replay check rejects this valid layout before it reaches the fake provider.
 Check the lock type, owner, length and permissions. Reject unknown entries.
 Remove the lock only after the provider confirms that the original record is absent.
+
+## Rename checks
+
+The implementation commit changes the negative example in scenario B6 along with the package references.
+Compare negative examples with the original goal table after a package rename.

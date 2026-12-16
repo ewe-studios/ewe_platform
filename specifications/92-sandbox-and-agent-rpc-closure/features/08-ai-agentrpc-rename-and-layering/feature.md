@@ -91,7 +91,7 @@ The sandbox and model services have separate hosts.
 | B3 | The model server reports what it can run | `ai_agentrpc serve` with one GGUF | the caller sends `GetCapabilities` | it answers `Gguf` on `Cpu` with the model name |
 | B4 | A DO hosts the model runtime | the Worker with the DO class | the caller creates an instance and starts a turn | the turn streams; no `exec` call is made |
 | B5 | The sandbox crate has no models | the `foundation_sandbox` dependency tree | a build runs | the tree has no `foundation_ai` edge and no model type |
-| B6 | The old name is gone | the workspace | a search runs | no `foundation_ai_agentrpc` path and no `agent-rpc` binary remains |
+| B6 | The old name is gone | the workspace | a search runs | no `foundation_agent_rpc` path and no `agent-rpc` binary remains |
 
 ## 5. Tests, drivers and oracles
 

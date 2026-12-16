@@ -2961,3 +2961,11 @@ On macOS and Dark Tower Linux, each provider builds separately at `757baa338`.
 Each build lists its own recovery test and passes the offline replay test.
 The Linux compiler cache reports 459 hits, 402 misses and no errors.
 The tests contact no live provider. The worker removes the disposable Linux source after checking for active users.
+
+## Feature 08 name verification on 16 December 2026
+
+[Issue 2571](https://github.com/ewe-studios/ewe_platform/issues/2571) restores scenario B6 from [the original plan](https://github.com/ewe-studios/ewe_platform/commit/3c06ed0fe).
+The workspace uses `foundation_ai_agentrpc` and `foundation_ai_agentrpc_dst`.
+The only agent server binary is `ai_agentrpc`. Seven lock files contain the current names.
+The scan at `49f34f49b` finds no obsolete crate path, package entry or binary source.
+No executable test changes for this correction.

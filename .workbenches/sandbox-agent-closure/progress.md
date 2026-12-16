@@ -900,3 +900,6 @@ The staged Mac operator boots before and after repair. The protected Worker imag
 
 [All seven preset entries](../../specifications/77-foundation-platform-sandbox/progress.md#version-6-preset-inputs-on-16-december-2026) match the production inputs.
 The current [local Worker checks](../../specifications/77-foundation-platform-sandbox/progress.md#local-cloudflare-checks-on-16-december-2026) cover both image classes and two private services.
+
+[Feature 08 name verification](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-08-name-verification-on-16-december-2026) confirms the new crate and executable names.
+Scenario B6 again checks for the obsolete name from the original plan.
