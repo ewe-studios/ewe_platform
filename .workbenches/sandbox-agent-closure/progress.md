@@ -926,3 +926,7 @@ The [native selection checks](../../specifications/100-sandbox-hosts-and-deploym
 
 The [build check review](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#build-checks-on-16-december-2026) confirms the merged test pool, Windows diagnosis and linked host.
 Issues #2443, #2274 and #1598 close. Both pinned formatter commands pass on the candidate.
+
+The [published release](RELEASE.md) passes independent signature and inventory checks. The Mac public installer caches the verified catalog.
+The [issue register](../resumables/sandbox-ai-rpc.progress.md) contains 174 closed and 64 open issues after #2138 closes.
+The register excludes newer reports, including #2462 and #2577.

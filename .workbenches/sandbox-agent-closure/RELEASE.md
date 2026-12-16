@@ -12,3 +12,7 @@ The release uses revision `4ccd0f2fd`. This revision precedes the native storage
 
 Run the external WireGuard check last.
 The owner approves the signed tag at revision `4ccd0f2fd`. The [production run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875) passes all production checks.
+
+The [public installation](../../specifications/77-foundation-platform-sandbox/progress.md#published-version-0010-on-16-december-2026) passes on Apple Silicon.
+The production signature, Worker archive, all 23 payloads and their checksums pass verification.
+Issue #2076 closes. The newer work in pull request #2544 needs separate integration checks.

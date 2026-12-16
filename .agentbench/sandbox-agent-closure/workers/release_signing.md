@@ -49,3 +49,9 @@ Evidence: Release run 49664915875 uses the signed tag at 4ccd0f2fd.
 The reviewer approves the upload. The image push succeeds. Version 6 input assembly waits for a runner.
 
 Evidence: Run 49664915875 passes four package jobs and both native preset jobs. All four kernel hashes match.
+
+## 8 · completed
+
+The authorized production workflow publishes version 0.0.10. Independent signature, inventory and public installation checks pass.
+
+Evidence: Release run 49664915875 at 4ccd0f2fd. All 23 payloads match. The version 6 catalog contains seven verified entries. Issue 2076 closes.

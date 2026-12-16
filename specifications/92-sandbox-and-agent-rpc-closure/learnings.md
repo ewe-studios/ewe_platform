@@ -2004,3 +2004,10 @@ Compare negative examples with the original goal table after a package rename.
 
 The original files in both formatter reports already pass. Check each full package with the pinned formatter.
 A method chain in the wire adapter and imports in the Worker storage module still fail on the candidate.
+
+The public version 6 catalog and Worker archive come from the same signed release.
+The local capability check needs no model provider credential.
+
+A successful update of one unrelated package does not test the security update for the workspace.
+The linked operator requires the prepared Firecracker and utility crate paths before Cargo can resolve dependencies.
+The unmodified upstream source lacks the local patches.

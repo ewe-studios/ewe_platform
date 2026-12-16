@@ -1,12 +1,13 @@
 # Sandbox, artificial intelligence (AI) and agent remote procedure call (RPC) backlog
 
-15 December 2026 · Local branch `sandbox-workstream` · [Pull request #2492](https://github.com/ewe-studios/ewe_platform/pull/2492)
+16 December 2026 · `sandbox-workstream` → `origin/fix/sandbox-release-verification` · [Pull request #2544](https://github.com/ewe-studios/ewe_platform/pull/2544)
 
 Use `$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream` for all Sandbox worker tasks.
-The local branch tracks `origin/integration/sandbox-agent-closure`.
+The local branch tracks `origin/fix/sandbox-release-verification`.
 The [current assignments](../../.agentbench/sandbox-agent-closure/agents.json) take precedence over old worktree names and issue owners below.
-GitHub confirms 70 open and 168 closed issues in the 238-issue register.
-The open issues include 5 high, 37 medium, 27 low, and 1 with no severity label.
+GitHub confirms 64 open and 174 closed issues in the 238-issue register.
+The open issues include 3 high, 35 medium, and 26 low.
+The closed issues include 49 high, 63 medium, 61 low, and 1 with no severity label.
 [#2462](https://github.com/ewe-studios/ewe_platform/issues/2462) is a separate open high-severity issue for personal Cloudflare identity.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
@@ -16,10 +17,10 @@ A report can describe an old failure. Check the current code before a repair.
 
 1. Read the project rules and the [workbench](../sandbox-agent-closure/WORKBENCH.md).
 2. Check the current assignment, earlier checkpoints and pending files before editing.
-3. Keep the existing checkout and branch. Coordinate independent files with `storage_owner`.
+3. Keep the existing checkout and branch. Coordinate independent files with the coordinator.
 4. Use the configured Cargo storage and wait for its normal locks.
 5. Record the machine, revision, tests, results, blockers and next check.
-6. Send exact paths and evidence to `storage_owner`. Only this worker commits and pushes the integrated changes.
+6. Send exact paths and evidence to the coordinator for review and delivery.
 
 Use Dark Tower EweStore for Linux and Windows builds and tests. Windows covers the client and installation.
 Use the Mac for native macOS, Apple Silicon, and required Mac container checks. Use Kiri only for Mac containers.
@@ -28,15 +29,17 @@ Verify the Kiri context before launch. Check Dark Tower free space before Docker
 ```sh
 cd "$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream"
 test "$(git branch --show-current)" = sandbox-workstream || exit 1
-test "$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}')" = origin/integration/sandbox-agent-closure || exit 1
-git fetch origin master integration/sandbox-agent-closure
-git show origin/integration/sandbox-agent-closure:.workbenches/resumables/sandbox-ai-rpc.progress.md
+test "$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}')" = origin/fix/sandbox-release-verification || exit 1
+git fetch origin master fix/sandbox-release-verification
+git show origin/fix/sandbox-release-verification:.workbenches/resumables/sandbox-ai-rpc.progress.md
 ```
 
 ## Shared delivery
 
-Pull request #2492 combines the identity, deployment storage, Worker reader, authentication and coordination changes.
-GitHub confirms the signed integration merge at `f683d88bf`. The pull request is open and its merge state is blocked.
+Pull request #2544 targets master from `fix/sandbox-release-verification`.
+GitHub reports that #2544 is open and its merge state is blocked at `fea285c4e`.
+Earlier pull request #2492 combines identity, storage, Worker reader, authentication, and coordination changes.
+Its signed integration merge is `f683d88bf`.
 See the [closure checklist](../sandbox-agent-closure/closure-checklist.md) for the remaining acceptance gates.
 The native deployment suite passes all 39 tests on macOS. The 17 selected Cargo metadata checks pass.
 See [current verification](../../specifications/100-sandbox-hosts-and-deployment/progress.md) for the scope and open acceptance checks.
@@ -124,20 +127,20 @@ The coordinator and workers share the linked checkout below.
 ```sh
 cd "$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream"
 test "$(git branch --show-current)" = sandbox-workstream || exit 1
-test "$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}')" = origin/integration/sandbox-agent-closure || exit 1
+test "$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}')" = origin/fix/sandbox-release-verification || exit 1
 handoff=.workbenches/resumables/sandbox-ai-rpc.progress.md
 git status --short --branch
 git diff -- "$handoff"
 git diff --cached -- "$handoff"
 git fetch origin master
-gh pr view 2492 --json state,headRefName,headRefOid,baseRefOid,mergeable
+gh pr view 2544 --json state,headRefName,headRefOid,baseRefOid,mergeable
 git worktree list --porcelain
 ```
 
 If the pull request is open, fetch its reported branch and compare the local and remote revisions.
 
 ```sh
-branch=integration/sandbox-agent-closure
+branch=fix/sandbox-release-verification
 git fetch origin "$branch"
 git log --left-right --cherry-pick --oneline "origin/$branch...HEAD"
 git diff "origin/$branch" -- "$handoff"
@@ -145,7 +148,7 @@ git diff "origin/$branch" -- "$handoff"
 
 A difference is expected when someone has local notes. Inspect both versions and preserve unique changes.
 Use local branch `sandbox-workstream` for every handoff. Do not switch branches or start another checkout.
-The coordinator confirms approvals and assigns separate files. Only `storage_owner` pushes to `origin/integration/sandbox-agent-closure`.
+The coordinator confirms approvals and assigns separate files. The coordinator pushes verified changes to `origin/fix/sandbox-release-verification`.
 A listed role is an assignment and may have no running command or session.
 After an interruption, check the local status, remote revision, job state, and the last worker receipt.
 Ask each current worker for the exact source, tests, proof location, blocker, and next action.
@@ -296,8 +299,8 @@ The coordinator assigns work to the named worker. The host worker integrates rev
 ## Completion rules
 
 - Work only in the assigned worktree. Keep the main checkout free of worker edits.
-- Keep all handoffs on local branch `sandbox-workstream`. Deliver to `origin/integration/sandbox-agent-closure`.
-- Submit verified changes through #2492. Wait for owner approval before any merge.
+- Keep all handoffs on local branch `sandbox-workstream`. Deliver to `origin/fix/sandbox-release-verification`.
+- Submit verified changes through #2544. Wait for owner approval before any merge.
 
 - Check high severity issues first within each related group. Use the current worker queues after the verified #1637 fix.
 - Coordinate shared source files before edits. Only the integration owner updates the shared branch.
@@ -360,8 +363,8 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 
 | Issue | Severity | GitHub | Owner | Work state | Source title |
 | --- | --- | --- | --- | --- | --- |
-| [#2274](https://github.com/ewe-studios/ewe_platform/issues/2274) | medium | Open | `agent_specs` | The Windows runner uses shorter paths and requires a matching test. [The first retry](https://github.com/ewe-studios/ewe_platform/actions/runs/49182122128) reaches all ten tests. | Windows single-test diagnosis cannot check out long Cargo Git paths |
-| [#2273](https://github.com/ewe-studios/ewe_platform/issues/2273) | low | Open | `agent_specs` | The agent worker corrects import order in `84b5564d0`. | Pinned formatter rejects imports in auth and CI packages |
+| [#2274](https://github.com/ewe-studios/ewe_platform/issues/2274) | medium | Closed | `agent_specs` | The fix is on [master](https://github.com/ewe-studios/ewe_platform/commit/bbaa439b5). A later [Windows diagnosis](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056/job/151314268462) matches 11 tests and passes. Earlier checkpoint · The Windows runner uses shorter paths and requires a matching test. [The first retry](https://github.com/ewe-studios/ewe_platform/actions/runs/49182122128) reaches all ten tests. | Windows single-test diagnosis cannot check out long Cargo Git paths |
+| [#2273](https://github.com/ewe-studios/ewe_platform/issues/2273) | low | Open | `agent_specs` | The [candidate formatter fix](https://github.com/ewe-studios/ewe_platform/commit/fea285c4e) wraps the wire adapter method chain. Both pinned formatter checks pass. Await [#2544](https://github.com/ewe-studios/ewe_platform/pull/2544) and master verification. Earlier checkpoint · The agent worker corrects import order in `84b5564d0`. | Pinned formatter rejects imports in auth and CI packages |
 | [#2155](https://github.com/ewe-studios/ewe_platform/issues/2155) | medium | Closed | `agent_specs` | Draft standalone locks pass | Refresh the AgentRPC WebAssembly integration lockfile |
 | [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | medium | Closed | `agent_specs` | Closed on master | Case-duplicate spec 83 learnings files break checkouts on macOS |
 | [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | medium | Closed | `agent_specs` | GitHub closed this issue. See the report for its disposition. | Restore the strict AgentRPC package check |
@@ -444,7 +447,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) | medium | Closed | `agent_specs` | Exact master ff0e58a2 passes the pinned provider model check and 11 AWS fake-provider tests of rollback, cleanup, and replay. | AWS key service test cleanup stops before the second key |
 | [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) | medium | Open | `agent_specs` | Keep recovery records when cleanup fails. Test the failure path without cloud access. | Live key service tests discard retained cleanup state after failure |
 | [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281) | medium | Closed | `agent_specs` | Exact master ff0e58a2 passes 11 AWS tests, including lost creation replies, failed state writes, and known-key rollback. | AWS key test deployment can lose ownership after partial creation |
-| [#2283](https://github.com/ewe-studios/ewe_platform/issues/2283) | low | Open | `agent_specs` | Pin the formatter for five database and native filesystem files. Keep open until master verification. | Pinned formatter rejects database and native filesystem files |
+| [#2283](https://github.com/ewe-studios/ewe_platform/issues/2283) | low | Open | `agent_specs` | The [candidate formatter fix](https://github.com/ewe-studios/ewe_platform/commit/fea285c4e) sorts the Worker storage imports. The original five files pass. Await [#2544](https://github.com/ewe-studios/ewe_platform/pull/2544) and master verification. Earlier checkpoint · Pin the formatter for five database and native filesystem files. Keep open until master verification. | Pinned formatter rejects database and native filesystem files |
 | [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | medium | Closed | `agent_specs` | GitHub closed the issue. See the linked report for its disposition. | Windows checkout changes vendored Cloud KMS protocol hashes |
 | [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | high | Closed | `agent_specs` | GitHub closed the issue. See the linked report for its disposition. | Shared Cloud KMS bindings create a package publishing cycle |
 | [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | high | Closed | `agent_specs` | Closed on master | Live Google key creation omits the cryptoKeys collection path |
@@ -479,7 +482,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Closed | `host_specs` | Completed after the release gate accepts the canonical guest asset. | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Closed | `host_specs` | Completed after the Dark Tower probe reports 1024 virtual processors and preserves the configured scheduling limit. | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Closed | `host_specs` | Closed after 8 release-tool and 9 signing-script fixture checks on matching master inputs. Stable publication remains separate. | Keep Sandbox releases private until signature verification passes |
-| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | `host_specs` | Run [49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158) passes package and native preset builds, assembles a version 3 catalog, and passes hosted installed-artifact boot. The exact version 6 producer fixture passes 1/1 with seven synthetic preset rows. The release installer suite passes 7/7 after fixing accepted test sockets to use blocking reads. These are fixture checks only. Real source-matched registry inputs, version 6 catalog generation, and installation remain unverified. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
+| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Closed | `host_specs` | The [tagged production run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875) builds all seven catalog entries. The [public release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) passes signature, checksum, version 6 catalog, and Worker archive verification. Public macOS installation and hosted Firecracker boot pass. Earlier checkpoint · Run [49345326158](https://github.com/ewe-studios/ewe_platform/actions/runs/49345326158) passes package and native preset builds, assembles a version 3 catalog, and passes hosted installed-artifact boot. The exact version 6 producer fixture passes 1/1 with seven synthetic preset rows. The release installer suite passes 7/7 after fixing accepted test sockets to use blocking reads. These are fixture checks only. Real source-matched registry inputs, version 6 catalog generation, and installation remain unverified. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2421](https://github.com/ewe-studios/ewe_platform/issues/2421) | medium | Closed | `host_specs` | Fixed in [9e5786d0e](https://github.com/ewe-studios/ewe_platform/commit/9e5786d0e). Focused and full release installer tests pass. | Fix release installer fixture socket mode |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Closed | `host_specs` | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Closed | `host_specs` | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1848#issuecomment-7663928142) | Expose the installed sandbox operator version |
@@ -497,11 +500,11 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 
 | Issue | Severity | GitHub | Owner | Work state | Source title |
 | --- | --- | --- | --- | --- | --- |
-| [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | unspecified | Open | `host_specs` | Local linked boot passed | Build a self-contained sandbox host with vendored Firecracker source |
+| [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | unspecified | Closed | `host_specs` | The [tagged release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) includes the linked host. The [installed Firecracker boot](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) passes and the guest answers the local capability request. Earlier checkpoint · Local linked boot passed | Build a self-contained sandbox host with vendored Firecracker source |
 | [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) | low | Closed | `sandbox-recovery` | Dark Tower and hosted AMD64 pass the named restart test, including recovery of two guests. | Firecracker cannot reattach an existing guest after a daemon restart |
 | [#1430](https://github.com/ewe-studios/ewe_platform/issues/1430) | medium | Open | `host_specs` | Linked route supersedes helper | foundation_sandbox: the test host cannot find the agent-fc-net binary |
 | [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Open | `host_specs` | Tower kernel tests passed | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
-| [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Open | `host_specs` | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
+| [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Closed | `host_specs` | The [runner prerequisite fix](https://github.com/ewe-studios/ewe_platform/commit/c9be94f63) selects Ubuntu 24.04 and separate Linux header inputs. Tagged package builds pass on [x86-64](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/152979769920) and [Arm64](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/152979769884). Earlier checkpoint · Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Open | `host_specs` | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
 | [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Closed | `host_specs` | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
 | [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Closed | `host_specs` | Master run [49144444898](https://github.com/ewe-studios/ewe_platform/actions/runs/49144444898) on `c090346bc` passes `firecracker::e2e::e2e_bad_listen_arg`; the test asserts the serial console contains the listener diagnostic. Tower's physical receipts also verify guest power-off and console output. | Keep Firecracker guest listener errors visible during startup |
@@ -553,7 +556,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Closed | `host_specs` | Draft profile checks passed | Gate the guest download fixture by the image installer |
 | [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Closed | `host_specs` | Draft physical verification passed | Lease the private writable disk for a jailed Firecracker image import |
 | [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Closed | `host_specs` | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |
-| [#2138](https://github.com/ewe-studios/ewe_platform/issues/2138) | low | Open | `host_specs` | Draft Windows cross-check passed | Keep the reactor out of the native VFS-only dependency graph |
+| [#2138](https://github.com/ewe-studios/ewe_platform/issues/2138) | low | Closed | `host_specs` | [Master](https://github.com/ewe-studios/ewe_platform/commit/8c1d9cbe6) passes the Windows GNU build, 31 native Windows tests and 12 Linux polling tests. | Keep the reactor out of the native VFS-only dependency graph |
 | [#2139](https://github.com/ewe-studios/ewe_platform/issues/2139) | medium | Open | `host_specs` | Published issue reproduced | Published Linux Firecracker installer can stay running after success |
 | [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Open | `host_specs` | Mac dispatch tests passed | Local sandbox run requires a remote address |
 
@@ -650,7 +653,7 @@ Issue #2295 is outside this sandbox and dependency handoff.
 | [#2311](https://github.com/ewe-studios/ewe_platform/issues/2311) | medium | Open | `agent_specs` | `agent_specs` owns the catalog package compatibility check. | Sandbox catalog 0.1.1 changes legacy catalog decoding under the same caret line |
 | [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) | high | Closed | `agent_specs` | WireGuard 0.0.12 publication, the integrated operator pin, and the registry-backed Sandbox 0.0.10 package are verified. | Sandbox operator package needs WireGuard with matching NetIO traits |
 | [#2314](https://github.com/ewe-studios/ewe_platform/issues/2314) | high | Closed | `tower_checks` | Exact master `ff0e58a2` resolves the versioned dependency and linked metadata. | Duplicate ext4-view patch blocks linked Firecracker dependency resolution |
-| [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317) | high | Open | `host_specs` | Both integration locks select the published authentication upgrades and crypto-bigint 0.7.12. Master verification and the integration audit remain pending. | Update the elliptic curve dependencies that retain crypto-bigint 0.5.5 in both sandbox graphs |
+| [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317) | high | Closed | `host_specs` | GitHub now reports this issue closed. Earlier checkpoint · Both integration locks select the published authentication upgrades and crypto-bigint 0.7.12. Master verification and the integration audit remain pending. | Update the elliptic curve dependencies that retain crypto-bigint 0.5.5 in both sandbox graphs |
 | [#2319](https://github.com/ewe-studios/ewe_platform/issues/2319) | high | Closed | `tower_checks` | The linked Firecracker patch issue is closed in GitHub. | Remove the duplicate ext4-view patch in the linked Firecracker manifest |
 
 ### Guest control and execution

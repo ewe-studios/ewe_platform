@@ -2978,3 +2978,19 @@ The [Windows diagnosis](https://github.com/ewe-studios/ewe_platform/actions/runs
 The [merged pool fix](https://github.com/ewe-studios/ewe_platform/commit/1b5ba1e85) passes strict Clippy with `address-reporter-service` on macOS for #2443.
 [Issue 1598](https://github.com/ewe-studios/ewe_platform/issues/1598) closes after the linked Firecracker release.
 The [host checks](../99-vendored-firecracker-host/progress.md) include both processor types, process cleanup, guest isolation and measured package sizes.
+
+## Published preset closure on 16 December 2026
+
+[Issue 2076](https://github.com/ewe-studios/ewe_platform/issues/2076) closes after [public installation and signature verification](../77-foundation-platform-sandbox/progress.md#published-version-0010-on-16-december-2026).
+The public catalog uses version 6. Both the installed Firecracker and libkrun guests answer the local capabilities request.
+
+[Issue 2138](https://github.com/ewe-studios/ewe_platform/issues/2138) closes on master `8c1d9cbe6`.
+The isolated Windows GNU build excludes the reactor. Native Windows passes all 31 filesystem tests.
+Dark Tower Linux passes 12 polling tests. The polling profile restores the reactor and the ring input and output feature remains available.
+
+## Dependency updater on 16 December 2026
+
+The [workspace job](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793265/job/149947789434) and the [operator job](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793081/job/149947789209) have separate failures.
+The current workspace still has the Deno and libSQL constraints in [feature 15](features/15-open-high-issues/feature.md#remaining-dependency-verification).
+The operator job cannot fetch the generated Firecracker manifest. [Issue 2577](https://github.com/ewe-studios/ewe_platform/issues/2577) tracks this failure.
+Both release builds use the verified prepared sources. The dependency updater needs those sources before resolution.

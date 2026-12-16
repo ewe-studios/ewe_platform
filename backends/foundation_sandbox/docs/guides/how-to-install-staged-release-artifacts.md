@@ -130,6 +130,26 @@ The cached Alpine and Python disks, agent preset disk, and libkrun kernel match 
 The embedded guest executable and private firmware also match the tagged package.
 The test removes the profile and staged copies after the check. [Production release run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875)
 
+### Install the published version 6 release on macOS
+
+On the Apple Silicon host, use OpenSSL 3.5 or later.
+Get `install-release.sh` from the public release and verify it against the signed release manifest.
+Use the public key from the tagged repository source. [Published release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10)
+
+```sh
+bash ./install-release.sh --tag agent_sandbox-v0.0.10
+"$HOME/.local/bin/ewe_sandbox" doctor --driver libkrun
+```
+
+The installer puts the operator in the default location and runs the operator install.
+The operator selects libkrun and uses the published version 6 catalog.
+
+On Apple M5 with macOS 27.2.1, the public install and a second operator install succeed in a fresh profile.
+Doctor reports `libkrun: ok`.
+The cached catalog and checksum match the published files byte for byte.
+The cached agent preset and firmware match the files used in the staged boot check.
+The test removes the disposable profile after the check.
+
 ## Windows client
 
 Use the staged Windows x86-64 archive on the client.

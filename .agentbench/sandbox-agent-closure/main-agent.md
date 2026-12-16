@@ -174,3 +174,7 @@ Worker continuation passes. Continue native verification and release checks.
 ## 41 · active
 
 Review the platform checks and the signed release run. All three controlled recovery paths pass.
+
+## 42 · active
+
+The signed release and public Mac install pass. Review the Dark Tower public install, Windows filesystem profile and dependency checks.

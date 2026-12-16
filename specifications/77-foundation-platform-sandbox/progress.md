@@ -2804,3 +2804,17 @@ The [staged installation guide](../../backends/foundation_sandbox/docs/guides/ho
 The same tagged agent preset also boots on Apple M5 through libkrun.
 The read-only guest uses no external network. Its capabilities reply names `release-probe-model`.
 The check removes the private profile after it verifies that no test processes or sockets remain.
+
+## Published version 0.0.10 on 16 December 2026
+
+The [production job](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153069869181) publishes [48 files](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10).
+The tagged verifier and an independent OpenSSL check verify the manifest against the repository key.
+All 23 payloads and 23 checksum files match. The Worker archive and seven catalog entries match the original build.
+The [public Mac installer](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#install-the-published-version-6-release-on-macos) and a repeat install pass.
+The default installation caches the published catalog without changes. The libkrun diagnostic passes.
+The preset disk and firmware match the earlier guest boot. This check does not repeat that boot.
+[Issue 2076](https://github.com/ewe-studios/ewe_platform/issues/2076) closes.
+The release uses `4ccd0f2fd`. It excludes the later storage migration and deployment cancellation fixes.
+
+[Issue 1792](https://github.com/ewe-studios/ewe_platform/issues/1792) closes after [two](https://github.com/ewe-studios/ewe_platform/actions/runs/49656475150/job/152943134306) [master builds](https://github.com/ewe-studios/ewe_platform/actions/runs/49665039913/job/153004327657).
+Both jobs install the dependencies from Ubuntu sources and build the Firecracker kernel and Python guest image.

@@ -65,3 +65,9 @@ Evidence: Run 49664915875. Both archive hashes, all four disk and guest digests,
 All seven production preset inputs match the tagged source. Check the final catalog and signature separately.
 
 Evidence: Job 153041198852 succeeds. Artifact 16948836357 contains the four native rows, two Docker rows and Worker row.
+
+## 13 · completed
+
+The authorized production workflow publishes version 0.0.10. Independent signature, inventory and public installation checks pass.
+
+Evidence: Release run 49664915875 at 4ccd0f2fd. All 23 payloads match. The version 6 catalog contains seven verified entries. Issue 2076 closes.

@@ -3536,3 +3536,7 @@ The earlier version 3 staging check cannot verify the agent preset in the versio
 
 The same guest capability request verifies the packaged agent on Linux Firecracker and macOS libkrun.
 A local capability reply verifies the installed service without a live model request.
+
+The public bootstrap script runs the operator installation before it returns.
+A separate operator installation checks reuse of the private runtime and cache.
+The release contains a manifest and signature in addition to the 23 payloads and their checksums.

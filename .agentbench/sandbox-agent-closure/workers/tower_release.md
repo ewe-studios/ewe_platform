@@ -19,3 +19,9 @@ Evidence: EweStore/workspace-tests/foundation-diskimage.erRYisad/preset-v6/tower
 Wait for the matching signed release files before the installed guest check.
 
 Evidence: The release rehearsal passes. Dark Tower passes 40 isolated installer tests on the follow-up branch.
+
+## 3 · verifying
+
+The signed inputs are available. Check public installation and guest capabilities on Dark Tower.
+
+Evidence: Production job 153069869181 publishes the verified version 6 catalog, guest, kernel and preset archives.
