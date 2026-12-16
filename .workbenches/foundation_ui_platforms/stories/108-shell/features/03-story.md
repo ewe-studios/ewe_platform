@@ -287,6 +287,38 @@ Scenario: Return with a spring
   And the action reads "Run motion"
 ```
 
+
+### Live Kit observation on Mac
+
+The visual preview uses the pinned Kit revision at 953 by 1038 pixels.
+It omits the graphics library debug assertions because of [issue 2441](https://github.com/ewe-studios/ewe_platform/issues/2441).
+Use this observation for visible results only. It cannot establish accessibility behavior.
+
+The first board spans x=271–710. The second starts at x=727 and extends beyond the window at this width.
+The ten row centers start near y=289 and advance by 21 pixels. The first four text columns start with Symbol, Last, Change and Volume.
+The initial heading shows “0 / 10 watched”. Choosing Apple gives “1 / 10 watched”.
+Watch all changes the count to “10 / 10 watched”, disables Watch all and enables Clear.
+Pause on the Rust side changes its label to Resume. The script continues to refresh.
+One sample shows 19 script renders and 46 frames per second. Another shows 20 and 52. These rates depend on the machine.
+
+After scrolling to the end, the stage spans x=288–919 and y=572–747.
+The resting card starts at (309,621). Run motion moves it to (489,621) and changes the action to Send back.
+The price remains $228.26. The small Live label and percentage have very low contrast in Default Light.
+Selecting Spring and choosing Send back returns the card toward OPEN. Spring retains its check. The action reads Run motion again.
+The Rust pause message stays visible throughout. The timing table above gives the source values.
+
+```gherkin
+Scenario: Keep motion independent of the quote board
+  Given the Rust board shows Resume
+  And the motion card rests at LIVE TICK
+  And Spring has the check
+  When I choose Send back
+  Then the card returns to OPEN
+  And the button reads "Run motion"
+  And the Rust board remains paused
+  And the script board continues to receive quotes
+```
+
 <!-- kit-reference-end -->
 
 ## Context

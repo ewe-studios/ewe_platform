@@ -237,6 +237,57 @@ Scenario: Apply the preview
   And the selector marks its name with a check
 ```
 
+
+### Live Kit observation on Mac
+
+The visual preview uses the pinned Kit revision at 953 by 1038 pixels.
+It omits the graphics library debug assertions because of [issue 2441](https://github.com/ewe-studios/ewe_platform/issues/2441).
+Use this observation for visible results only. It cannot establish accessibility behavior.
+
+The Default Light selector spans x=271–570. Set Theme follows at x=579.
+At this width, Options sits on the next line at the right. Both panels start at y=236.
+The category search spans x=283–558. The checkerboard occupies x=587–936.
+The first six samples start at x=604. Their names start at x=680.
+Their top edges start near y=300 and advance by 80 pixels.
+
+| Global color in order | Displayed value |
+| --- | --- |
+| Background | `#ffffff` |
+| Border | `#e5e5e5` |
+| Foreground | `#0a0a0a` |
+| Link | `#0a0a0a` |
+| Overlay | `#0000000d` |
+| Ring | `#a3a3a3` |
+
+The sidebar starts with Global, Primary, Secondary, Accent, Base, Chart, Danger, Info, Input and List.
+The remaining groups are Muted, Sidebar, Skeleton, Slider, Success, Switch, Tab, Tab Bar, Table and Warning.
+
+```gherkin
+Scenario Outline: Identify four samples with one value
+  Given the preview shows Default Light with inherited colors hidden
+  When I enter "<query>" in the category search
+  Then Global shows Foreground followed by Link
+  And Primary shows only Active Background
+  And Input shows only Caret
+  And all four values read "#0a0a0a"
+  And no other category remains
+
+  Examples:
+    | query   |
+    | #0A0A0A |
+    | 0a0a0a  |
+
+Scenario: Search a complete category
+  Given the preview shows Default Light
+  When I enter "gLoBaL" in the category search
+  Then only Global remains with its six colors in the order above
+
+Scenario: Remove all matching colors
+  Given the preview shows Default Light
+  When I enter "no-match-987" in the category search
+  Then no category and no color copy action remain
+```
+
 <!-- kit-reference-end -->
 
 ## Context

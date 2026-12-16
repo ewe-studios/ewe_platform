@@ -153,6 +153,26 @@ The following widths include the lower marker and its four-pixel gap. Measure be
 Center each group independently. The first portrait stays on top at the overlap and moves to the right in a right-to-left layout.
 The marker stays at the trailing edge. It never replaces the fifth visible portrait.
 
+
+### Group spacing in a 953 × 1038 light window
+
+Gray placeholders reserve the portrait positions while the pictures load.
+The size menu lists XSmall, Small, Medium and Large. A check marks Medium initially.
+The two Medium portraits center at x 572 and 636 on y 280.
+The JL initials, person outline and building outline center at x 540, 604 and 668 on y 449.
+
+| Size | Row | Center height | Face centers from left | Three-dot marker center |
+| --- | --- | ---: | --- | --- |
+| Medium | Upper | 618 | 570, 604, 638 | None |
+| Medium | Lower | 686 | 510, 544, 578, 612, 646 | 698 |
+| Large | Upper | 698 | 548, 604, 660 | None |
+| Large | Lower | 798 | 450, 506, 562, 618, 674 | 758 |
+
+Both rows start with a photograph, a black drawing on white and a painted face.
+The lower row adds yellow spiral eyes and a person with glasses before the pale mint marker.
+Changing Medium to Large increases the distance between face centers from 34 to 56 pixels.
+The fixed 100-pixel examples retain their size.
+
 <!-- kit-reference-end -->
 
 ## Context

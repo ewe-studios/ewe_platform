@@ -1,5 +1,13 @@
 # Progress
 
+## Live observations for all 84 Kit pages
+
+Input, Theme Colors and Shell now have live observations. The other 81 pages use the regular build.
+The three additional observations use a visual build that omits GPUI debug assertions. See issue #2441.
+They establish visible results only. Accessibility remains unverified for these observations.
+Button, Avatar and Breadcrumb also record positions in a 953 × 1038 window.
+The page count does not establish coverage of every interaction. Product changes remain paused.
+
 ## Avatar groups, Bubble and Breadcrumb
 
 Avatar and AvatarGroup record all 11 accounts and the visible order.

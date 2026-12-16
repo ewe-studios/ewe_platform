@@ -389,6 +389,107 @@ Scenario: Preserve the surrounding words
   And the field keeps focus
 ```
 
+
+### Initial field contents and hints
+
+Kit `input_story.rs` defines the following example values. Keep each hint separate from the current value.
+The first Default field starts with “Hello 世界，this is GPUI component, this is a long text.” It has a clear action.
+The second starts empty with “Enter text here...”.
+States starts with “This is disabled input”, “This is read-only input” and a masked example with reveal and clear actions.
+
+Content type uses a 192-pixel label column, a 12-pixel gap and a flexible field. Keep each label on one line.
+The three concealed samples have individual reveal controls. The remaining nine show their text.
+
+| Label | Empty hint | Example text | Conceal initially |
+| --- | --- | --- | --- |
+| Name | Full name | Jane Doe | No |
+| Username | Username | jane.doe | No |
+| Password | Current password | current-password | Yes |
+| New password | New password | new-password | Yes |
+| One-time code | 123456 | 123456 | No |
+| Email | Email address | jane.doe@example.com | No |
+| Telephone | Telephone number | +1 415 555 0198 | No |
+| URL | Website URL | https://example.com | No |
+| Credit card number | Card number | 4242 4242 4242 4242 | No |
+| Credit card expiration | MM/YY | 12/28 | No |
+| Credit card security code | CVC | 123 | Yes |
+| Postal code | Postal code | 94107 | No |
+
+Alignment gives “Centered Text” and “Right Aligned Text” equal flexible widths. Leave 16 pixels between them and allow wrapping.
+The first prefix example uses a small Search icon. The middle combines Search and an extra-small Info action.
+The third uses only the Info suffix and accepts Latin letters and digits. All three have a clear action when populated.
+Composed states starts with “jane.doe@example.com” and “disabled.account@example.com”. Only the first accepts edits.
+Custom appearance uses a monospaced face, a two-pixel bottom border and 24 pixels of horizontal padding on each side.
+Text color starts with “Custom text color input” in the information color.
+
+### Formatting and editing
+
+The number mask groups integer digits in threes with commas. Keep a leading sign before the first digit.
+Allow up to three fractional digits. Keep a shorter fraction without adding zeroes.
+Phone mask uses `(999)-999-9999`. A 9 takes a digit.
+Mask pattern uses `AAA-###-AAA`. A takes a letter. Each number sign takes a letter or a digit.
+Both masks show “Value” and “Unmask Value” separately.
+Validation accepts a floating-point number. Clear on Escape provides a clear button and the Escape key.
+
+```gherkin
+Scenario: Mix letters and digits in the middle mask group
+  Given Mask pattern is empty
+  When I enter "ABC1D2XYZ"
+  Then the formatted value reads "ABC-1D2-XYZ"
+  And the unmasked value reads "ABC1D2XYZ"
+
+Scenario: Group currency without adding zeroes
+  Given Currency is empty
+  When I enter "1234567.8"
+  Then the field reads "1,234,567.8"
+
+Scenario: Select all from the custom editing menu
+  Given the custom context field contains "one two"
+  When I choose Custom Action from its context menu
+  Then both words and their space have the selection highlight
+```
+
+
+### Live Kit observation on Mac
+
+The visual preview uses the pinned Kit revision at 953 by 1038 pixels.
+It omits the graphics library debug assertions because of [issue 2441](https://github.com/ewe-studios/ewe_platform/issues/2441).
+Use this observation for visible results only. It cannot establish accessibility behavior.
+
+The sidebar lists Input, Input Group, NumberInput and OtpInput. Input stays selected.
+At Medium, the first two fields start at (348,256) and (348,304). Each measures 512 by 32 pixels.
+The three States fields begin at y=457, 505 and 553. The disabled field uses muted text on gray.
+The read-only field keeps dark text on white. The masked field shows the eye before the clear symbol.
+The twelve labels start at x=348. Their fields span x=552–859. The first starts at y=706. The vertical step is 48 pixels.
+Entering “name@example.com” in the second Default field also puts that value in the disabled field.
+
+At the bottom of the page, the Message row spans x=288–919. Its four insertion symbols center at x=745, 777, 809 and 841.
+Send follows at the right. The row below contains Save draft, Restore draft, Readonly and Disabled. Both checkboxes start clear.
+The readout gives “person:alice 4..10, image:1 21..30” and places Alice before Image 1.
+The metric field starts at (348,736). The suggestions span x=348–859 and y=772–865. Keep 28 pixels between their centers.
+
+```gherkin
+Scenario: Choose a match inside the metric name
+  Given I type "CPU" in List
+  And the menu shows cpu.load, cpu.temperature and disk.cpu_wait in order
+  When I click disk.cpu_wait
+  Then the field reads "disk.cpu_wait"
+  And the three-row menu closes
+
+Scenario: Complete the second visible variable
+  Given I type "$e" in Completion
+  And EDITOR appears above HOME and SHELL
+  And I move down once to HOME
+  When I press Tab
+  Then the field reads "$HOME " with a trailing space
+  And the status reads "Completed $HOME"
+  And the caret follows the space
+  And the metric field still reads "disk.cpu_wait"
+```
+
+The completion menu extends below the window at this scroll position. The source gives the full order above.
+The first three rows are visible in the narrow preview.
+
 <!-- kit-reference-end -->
 
 ## Context

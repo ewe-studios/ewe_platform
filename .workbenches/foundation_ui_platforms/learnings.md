@@ -1,5 +1,11 @@
 # Findings
 
+## Live observations for all 84 Kit pages
+
+Scrolling changes screen coordinates. Compare centers within each row and record the window size and scroll position.
+On Button, the six horizontal centers stay fixed during loading. Only the two end controls use open rings.
+Avatar changes the distance between face centers when the size changes. Fixed examples retain their size.
+
 ## Avatar groups, Bubble and Breadcrumb
 
 The upper portrait group takes six entries and displays three. The lower group takes eleven and displays five before the marker.
