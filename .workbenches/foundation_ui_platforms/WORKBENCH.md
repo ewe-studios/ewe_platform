@@ -9,6 +9,12 @@ stack: [rust, swift, kotlin, javascript]
 
 [Foundation runtime catalog](runtime-catalog.md) · Find the package that owns each operation and the checks for each delivery path.
 
+## Explorer design
+
+[Approved desktop layout](design/component-explorer.md#approved-desktop-and-web-layout) · [Interactive prototype](design/gallery/desktop-review-proposal.html) · [Preview](design/gallery/desktop-review-proposal.png)
+
+Use the prototype for navigation and page layout. Each gallery feature shows the original Kit images for its examples.
+
 ## Read the Kit stories
 
 Start with [Story 01](stories/01-read-in-my-language/STORY.md) for internationalization.

@@ -675,3 +675,7 @@ The Apple check also records rapid search text loss and the signed Checkbox limi
 ## Specify List, Editor, Editor Diff and Diff against Kit
 
 Editor Diff compares two read-only documents with changes on lines 10, 38, 44 and 51. Diff folds context independently of file disclosure. List hides three section indices.
+
+## Explorer design history
+
+Commit 780e694a2 adds the approved prototype. Commit f4220cd22 removes its navigation plan during story reorganization. The prototype survives under design/gallery.

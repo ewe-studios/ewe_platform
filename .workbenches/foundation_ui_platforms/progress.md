@@ -845,3 +845,7 @@ The tests must expose the current sample mismatch before the product changes.
 ## Specify List, Editor, Editor Diff and Diff against Kit
 
 I checked the original examples and corrected the first independent review findings. The four scenario files parse as Gherkin. Product verification remains open.
+
+## Explorer design recovery
+
+The workbench now links the approved 15 December layout and the interactive prototype. Desktop implementation remains deferred until component acceptance.

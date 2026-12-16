@@ -424,3 +424,7 @@ Android Local remains open. Rework List after independent Kit comparison. Review
 ## 94 · active
 
 All workers stopped. I review each Kit page and its acceptance requirements before independent verification.
+
+## 95 · active
+
+I checked the image assignments and applied the reported changes to the gallery examples. Runtime parity and remaining source checks stay open.

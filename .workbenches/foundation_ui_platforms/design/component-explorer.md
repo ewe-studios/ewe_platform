@@ -2,6 +2,26 @@
 
 Use the [upstream GPUI Kit captures](explorer-review/README.md) as the Explorer visual standard.
 
+## Approved desktop and web layout
+
+The owner approves the revised layout on 15 December 2026.
+The [work order](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#desktop-layout-proposal-for-15-december-2026) puts desktop component acceptance first.
+The current desktop application still uses the earlier layout.
+
+[Open the interactive prototype](gallery/desktop-review-proposal.html). It shows nine components and three story examples.
+
+![Approved Foundation header, category sidebar and preview cards](gallery/desktop-review-proposal.png)
+
+1. Keep Components and Stories in the header. Give each section its own search and scroll position.
+2. Group the 84 components by category in the sidebar. Open a component from its name.
+3. Keep preview controls separate from the title and arrow link.
+4. Give each variant its own heading and preview.
+5. Group the 28 story cases by their eight outcomes.
+6. Scroll the sidebar separately. Collapse it at narrow widths.
+7. Restore selection, draft, search, scroll position and keyboard focus on return.
+
+Check both delivery modes at widths of 640 and 1320 pixels. Use both themes and both reading directions.
+
 ## Test correction references
 
 The [test plan](https://github.com/ewe-studios/ewe_platform/blob/9ecf7dddb060431843fab13e3d18698a6cd1af89/.workbenches/foundation_ui_platforms/stories/04-navigate/plans/01-outcome-explorer.md#correct-existing-tests-first) keeps the existing desktop layout.
@@ -20,7 +40,7 @@ These light images show the upstream visual reference. The test plan defines the
 
 The dark reference set includes [Alert](explorer-review/reference/dark/03-alert.jpg). The other dark references in this group are open.
 
-## Interactive gallery proposal
+## Earlier gallery proposal from 14 December
 
 The owner requests a large rounded card for each component. Each card shows a preview, a name and a short description.
 People can use the sample or open the complete example. The owner approves the proposed card design for implementation on 14 December 2026.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 458,
+  "revision": 466,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -3345,9 +3345,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Independently compare all 84 pages and their user-facing acceptance specifications with pinned Kit sources and images. Report specific missing or incorrect expectations by page. Read only.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -3367,6 +3367,64 @@
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
+    },
+    "icons_first": {
+      "name": "icons_first",
+      "record": "workers/icons_first.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Independently review Kit icon identities, roles, states and screenshot section coverage in tabs 01–42. Compare specifications and Explorer. Report exact gaps for coordinator correction. Read only.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/icons_first",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "icons_last": {
+      "name": "icons_last",
+      "record": "workers/icons_last.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Independently review Kit icon identities, roles, states and screenshot section coverage in tabs 43–84. Compare specifications and Explorer. Report exact gaps for coordinator correction. Read only.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/icons_last",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -3376,7 +3434,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 94,
+    "revision": 95,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -3411,9 +3469,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 213,
-    "last_event": 103,
-    "reviewed_through": 103,
+    "sequence": 218,
+    "last_event": 106,
+    "reviewed_through": 106,
     "remaining_work": "ready",
     "events": []
   }
