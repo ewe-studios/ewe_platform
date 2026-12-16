@@ -142,6 +142,12 @@ Scenario: Reveal the same values from below
 In Layout, line one ends with “cleanly”. Line two reads “inside constrained layouts.”
 The first three labels align to the start, center and end of the same inset area.
 
+
+### Read the complete wrap example
+
+The original sentence is “Long labels wrap cleanly inside constrained layouts.”
+Keep a line height of 24 pixels at the default text scale. The line break follows the available width.
+
 <!-- kit-reference-end -->
 
 ## Context

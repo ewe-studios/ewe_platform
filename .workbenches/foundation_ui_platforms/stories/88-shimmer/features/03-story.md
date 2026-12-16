@@ -98,6 +98,41 @@ Replay is the only named action in the example area. Keep it distinct from the m
 | --- | --- |
 | Marker, loading text | Generating an answer… |
 
+
+### Follow each moving label in reading order
+
+Use these strings from Kit `shimmer_story.rs`. The centered dots and ellipses belong to the text.
+
+| Section | Lines from top to bottom |
+| --- | --- |
+| Default | Thinking…<br>Searching the current project… |
+| Color | Automatic theme-aware highlight<br>Primary highlight<br>Success highlight |
+| Duration | Quick sweep · 1 second<br>Default sweep · 2 seconds<br>Relaxed sweep · 4 seconds |
+| Spread | Narrow highlight · 0.12<br>Default highlight · 0.30<br>Wide highlight · 0.60<br>Fixed highlight · 48px |
+| Direction | Forward · left to right<br>Reverse · right to left |
+| Play once | A single sweep completes and then stops |
+| Reusable style | Analyzing source files…<br>Preparing a response… |
+| Typography and wrapping | Compact supporting status<br>Prominent status<br>Long loading messages remain readable as the surrounding region becomes narrower. |
+| Marker | Generating an answer… |
+| Attachment | meeting-transcript.pdf<br>Extracting key discussion points |
+
+```gherkin
+Scenario: Compare sweep counts over one slow cycle
+  Given all three Duration labels start together with motion enabled
+  When four seconds elapse without interruption
+  Then Quick completes four sweeps
+  And Default completes two sweeps
+  And Relaxed completes one sweep
+
+Scenario: Restart the stopped example
+  Given A single sweep completes and then stops has finished
+  When I choose Replay
+  Then only that example restarts for one sweep
+  And its text stays in place when the highlight stops
+```
+
+The two Reusable style lines share a three-second duration, primary highlight and spread of 0.42.
+
 <!-- kit-reference-end -->
 
 ## Context

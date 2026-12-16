@@ -80,7 +80,7 @@ Kit `reveal_tab_focus_story.rs` gives the outer area a maximum width of 384 pixe
 Each 64-pixel label precedes its input by eight pixels. The 112-pixel inner frame uses a one-pixel border.
 Leave 12 pixels between rows and 16 pixels for scrolling on the inner right edge.
 
-These navigation examples follow the Kit field order. The placeholders run from Value 1 through Value 14.
+The Kit field order gives these navigation examples. The live sequence below covers both scrolling areas. The placeholders run from Value 1 through Value 14.
 
 ```gherkin
 Scenario Outline: Cross a scroll boundary with the keyboard
@@ -98,6 +98,24 @@ Scenario Outline: Cross a scroll boundary with the keyboard
     | 10    | Tab       | 11  | outer |
     | 11    | Shift+Tab | 10  | inner |
     | 14    | Shift+Tab | 13  | outer |
+```
+
+
+### Track both scroll positions in the live Mac window
+
+Start in Field 1. Five presses of Tab put focus in Field 6 near y 428.
+The inner frame now starts at y 359. Its first two rows are Field 5 and Field 6.
+After three more presses, Field 9 has focus near y 428. The inner frame starts at y 333.
+Field 7 is partly visible above Field 8. The page heading and outer card stay in place.
+
+```gherkin
+Scenario: Return to the inner form without moving the outer form
+  Given I tab from Field 9 through Field 10 to Field 11
+  And the inner frame spans y 288–399 with Field 10 above Field 11
+  When I press Shift+Tab
+  Then the focus ring moves from Field 11 near y 428 to Field 10 near y 383
+  And the inner frame stays at y 288–399
+  And Field 11 remains fully visible below the frame
 ```
 
 <!-- kit-reference-end -->

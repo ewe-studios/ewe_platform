@@ -126,6 +126,12 @@ The initial open settings show Push notifications on. Email notifications and SM
 | Bottom trigger, cost | $18.08 / $20 |
 | Bottom trigger, amount | $200 |
 
+
+### Identify the account portrait
+
+Kit `collapsible_story.rs` pairs the extra-small Jason Lee avatar with @huacnlee.
+The adjacent handle uses medium weight and small text. The name identifies the avatar and does not replace the handle.
+
 <!-- kit-reference-end -->
 
 ## Context
