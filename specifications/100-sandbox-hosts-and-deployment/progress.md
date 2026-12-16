@@ -2725,3 +2725,12 @@ One client disconnects after acceptance. Another receives a deadline error after
 The Worker finishes both deployments. Each owner retrieves the saved result through the original receipt.
 Each program keeps its unique startup marker. Reading the result after stop leaves the deployment stopped.
 Nine workload tests and 20 control tests pass. They cover cancellation before claim, late admission and both alarm orders.
+
+## Native deployment selection on 16 December 2026
+
+Two controlled timing tests reproduce [issue 2572](https://github.com/ewe-studios/ewe_platform/issues/2572) before the fix.
+A deadline before the permanent write prevents later selection. After the write starts, the host reports its actual result.
+The [native deployment checks](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass on macOS and Linux.
+One earlier run reaches the client deadline before the first progress event. The unchanged test passes on rerun.
+All five final macOS tests and nine Dark Tower tests pass. Both configurations pass strict Clippy.
+The Linux compiler cache reports 1,259 hits and no errors.

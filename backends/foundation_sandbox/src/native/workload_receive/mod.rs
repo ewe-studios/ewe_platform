@@ -10,7 +10,9 @@ mod verify;
 
 pub(crate) use activate::remember_selected_stop;
 pub use activate::NativeWorkloads;
-pub(crate) use pending::{activation_events, observe_activation, PendingWorkloads, WorkloadCaller};
+pub(crate) use pending::{
+    activation_events, observe_activation, ActivationBudget, PendingWorkloads, WorkloadCaller,
+};
 pub use preset::WorkloadStartupSecrets;
 
 #[cfg(all(target_os = "linux", feature = "firecracker"))]

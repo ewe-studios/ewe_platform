@@ -258,12 +258,236 @@ fn check_create(work: Work) {
 }
 
 #[cfg(feature = "workload-delivery")]
+mod cutover {
+    use super::*;
+    use foundation_sandbox::shared::control::{
+        create::HostCreate, ExitReport, SandboxHandle, SandboxInfo,
+    };
+    use foundation_sandbox::shared::guest_deploy::WorkloadActivationEvent;
+    use foundation_sandbox::shared::handles::CreateStream;
+    use foundation_sandbox::shared::ids::SlaveName;
+    use futures::{channel::oneshot, StreamExt as _};
+
+    struct Probe {
+        manager: SandboxManager,
+        gate: std::sync::Mutex<Option<Gate>>,
+    }
+
+    struct Gate {
+        after_write: bool,
+        entered: oneshot::Sender<()>,
+        release: oneshot::Receiver<()>,
+        completed: oneshot::Sender<bool>,
+    }
+
+    pub(super) struct Check {
+        gate: Gate,
+        entered: oneshot::Receiver<()>,
+        release: oneshot::Sender<()>,
+        completed: oneshot::Receiver<bool>,
+    }
+
+    impl Check {
+        fn new(after_write: bool) -> Self {
+            let (entered, entry) = oneshot::channel();
+            let (resume, release) = oneshot::channel();
+            let (completed, completion) = oneshot::channel();
+            Self {
+                gate: Gate {
+                    after_write,
+                    entered,
+                    release,
+                    completed,
+                },
+                entered: entry,
+                release: resume,
+                completed: completion,
+            }
+        }
+
+        pub(super) fn wrap(self, manager: SandboxManager) -> (Arc<dyn SandboxProvider>, Observer) {
+            let Self {
+                gate,
+                entered,
+                release,
+                completed,
+            } = self;
+            let observer = Observer {
+                after_write: gate.after_write,
+                entered,
+                release,
+                completed,
+            };
+            (
+                Arc::new(Probe {
+                    manager,
+                    gate: std::sync::Mutex::new(Some(gate)),
+                }),
+                observer,
+            )
+        }
+    }
+
+    pub(super) struct Observer {
+        after_write: bool,
+        entered: oneshot::Receiver<()>,
+        release: oneshot::Sender<()>,
+        completed: oneshot::Receiver<bool>,
+    }
+
+    impl SandboxProvider for Probe {
+        fn probe(&self) -> BoxFuture<'_, SandboxResult<Vec<HostReport>>> {
+            self.manager.probe()
+        }
+
+        fn create(&self, spec: SandboxSpec) -> BoxFuture<'_, SandboxResult<SandboxHandle>> {
+            self.manager.create(spec)
+        }
+
+        fn create_with_progress(&self, spec: SandboxSpec) -> CreateStream {
+            self.manager.create_with_progress(spec)
+        }
+
+        fn create_on_host_with_progress(
+            &self,
+            spec: SandboxSpec,
+            progress: futures::channel::mpsc::Sender<CreateProgress>,
+        ) -> BoxFuture<'_, SandboxResult<HostCreate>> {
+            self.manager.create_on_host_with_progress(spec, progress)
+        }
+
+        fn commit_workload_name(
+            &self,
+            name: SlaveName,
+            expected: Option<SandboxId>,
+            candidate: SandboxId,
+            durable: BoxFuture<'static, SandboxResult<()>>,
+        ) -> BoxFuture<'static, SandboxResult<()>> {
+            let gate = self.gate.lock().unwrap().take().unwrap();
+            let Gate {
+                after_write,
+                entered,
+                release,
+                completed,
+            } = gate;
+            let commit = self.manager.commit_workload_name(
+                name,
+                expected,
+                candidate,
+                Box::pin(async move {
+                    if after_write {
+                        durable.await?;
+                        entered.send(()).unwrap();
+                        release.await.unwrap();
+                        Ok(())
+                    } else {
+                        entered.send(()).unwrap();
+                        release.await.unwrap();
+                        durable.await
+                    }
+                }),
+            );
+            Box::pin(async move {
+                let result = commit.await;
+                completed.send(result.is_ok()).unwrap();
+                result
+            })
+        }
+
+        fn get(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<SandboxHandle>> {
+            self.manager.get(id)
+        }
+
+        fn list(&self) -> BoxFuture<'_, SandboxResult<Vec<SandboxInfo>>> {
+            self.manager.list()
+        }
+
+        fn stop(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<ExitReport>> {
+            self.manager.stop(id)
+        }
+
+        fn kill(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<ExitReport>> {
+            self.manager.kill(id)
+        }
+    }
+
+    #[test]
+    fn deadline_before_cutover_cannot_publish_later() {
+        let _serial = crate::control::support::serial();
+        super::super::with_watchdog(|| {
+            check_workload_activation(Work::Advancing, None, Some(Check::new(false)));
+        });
+    }
+
+    #[test]
+    fn deadline_after_cutover_starts_reports_its_actual_result() {
+        let _serial = crate::control::support::serial();
+        super::super::with_watchdog(|| {
+            check_workload_activation(Work::Advancing, None, Some(Check::new(true)));
+        });
+    }
+
+    impl Observer {
+        pub(super) async fn check(self, client: &SandboxRpcClient, ctx: &Ctx) {
+            let receipt = client
+                .workload_stage(crate::workload_receive::guest_upload(), None)
+                .await
+                .unwrap();
+            let mut events = client.workload_activate(receipt, None).await.unwrap();
+            self.entered
+                .await
+                .expect("reach the durable cutover gate before the deadline");
+            if self.after_write {
+                ctx.timer()
+                    .sleep_until(ctx.clone(), ctx.clock().now() + Duration::from_secs(3))
+                    .await;
+                self.release.send(()).unwrap();
+                assert!(self.completed.await.unwrap());
+                loop {
+                    if let WorkloadActivationEvent::Ready(result) =
+                        events.next().await.unwrap().unwrap()
+                    {
+                        assert_eq!(client.list().await.unwrap()[0].id, result.id.as_str());
+                        client.stop(result.id).await.unwrap();
+                        break;
+                    }
+                }
+            } else {
+                let error = loop {
+                    match events.next().await.unwrap() {
+                        Ok(WorkloadActivationEvent::Progress(_)) => {}
+                        Ok(WorkloadActivationEvent::Ready(_)) => {
+                            panic!("the deadline must stop preparation")
+                        }
+                        Err(error) => break error,
+                    }
+                };
+                assert!(
+                    matches!(error.current_context(), SandboxError::Rpc { code, .. } if code == "deadline_exceeded")
+                );
+                self.release.send(()).unwrap();
+                let committed = self.completed.await.unwrap();
+                if committed {
+                    for record in client.list().await.unwrap() {
+                        client.stop(record.id.parse().unwrap()).await.unwrap();
+                    }
+                }
+                assert!(
+                    !committed,
+                    "a timed out operation published when the write gate reopened"
+                );
+            }
+        }
+    }
+}
+
+#[cfg(feature = "workload-delivery")]
 #[test]
 fn workload_activation_enforces_idle_and_total_deadlines() {
     let _serial = crate::control::support::serial();
     super::with_watchdog(|| {
         for work in [Work::Advancing, Work::Repeated, Work::Deadline] {
-            check_workload_activation(work, None);
+            check_workload_activation(work, None, None);
         }
     });
 }
@@ -273,13 +497,17 @@ fn workload_activation_enforces_idle_and_total_deadlines() {
 fn workload_activation_outlives_a_disconnected_or_timed_out_caller() {
     let _serial = crate::control::support::serial();
     super::with_watchdog(|| {
-        check_workload_activation(Work::Advancing, Some(false));
-        check_workload_activation(Work::Advancing, Some(true));
+        check_workload_activation(Work::Advancing, Some(false), None);
+        check_workload_activation(Work::Advancing, Some(true), None);
     });
 }
 
 #[cfg(feature = "workload-delivery")]
-fn check_workload_activation(work: Work, caller_times_out: Option<bool>) {
+fn check_workload_activation(
+    work: Work,
+    caller_times_out: Option<bool>,
+    cutover: Option<cutover::Check>,
+) {
     use foundation_sandbox::native::{
         host::native_host_file_system, serve::start_bound, workload_receive::NativeWorkloads,
     };
@@ -305,7 +533,7 @@ fn check_workload_activation(work: Work, caller_times_out: Option<bool>) {
     let slave = Arc::new(ScriptedSlave::new());
     slave.with_shutdown_exit(driver.substrate());
     let finished = Arc::new(AtomicBool::new(false));
-    let control: Arc<dyn SandboxProvider> = Arc::new(SandboxManager::new(
+    let manager = SandboxManager::new(
         ctx.clone(),
         vec![Arc::new(PreparationDriver {
             inner: driver,
@@ -315,7 +543,14 @@ fn check_workload_activation(work: Work, caller_times_out: Option<bool>) {
         in_memory_connector(slave),
         Arc::new(MemoryRecordStore::default()),
         ManagerConfig::default(),
-    ));
+    );
+    let (control, observer): (Arc<dyn SandboxProvider>, _) = match cutover {
+        Some(check) => {
+            let (control, observer) = check.wrap(manager);
+            (control, Some(observer))
+        }
+        None => (Arc::new(manager), None),
+    };
     let socket = SocketPath::new("activation-progress");
     let shutdown = Arc::new(ShutdownSignal::new());
     let bound = bind_control(
@@ -343,7 +578,9 @@ fn check_workload_activation(work: Work, caller_times_out: Option<bool>) {
     };
     let done = start_bound(ctx.clone(), control, bound, None, host_limits).unwrap();
     crate::pool::block_on(async move {
-        if let Some(times_out) = caller_times_out {
+        if let Some(observer) = observer {
+            observer.check(&client, &ctx).await;
+        } else if let Some(times_out) = caller_times_out {
             check_activation_reconnect(client, ctx, &socket, &finished, times_out).await;
         } else {
             check_activation_events(&client, work, &finished).await;

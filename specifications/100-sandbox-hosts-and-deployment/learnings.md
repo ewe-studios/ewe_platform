@@ -1811,3 +1811,7 @@ The Worker reads the caller deadline but needs a timer to end the response wait.
 A container creation limit alone does not cover program installation and service readiness.
 The upload lifetime controls admission. The host execution limit controls accepted work. The result lifetime starts at completion.
 One alarm serves the container and the receipt. Schedule the earlier deadline without changing the stored container expiry.
+
+Dropping the outer activation future cannot retract a selection write that another task already schedules.
+The host checks its deadline after it obtains the write lock and verifies the expected deployment.
+Once the write starts, the host must observe the actual result to avoid a false timeout.

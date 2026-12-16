@@ -28,6 +28,7 @@ use crate::shared::spec::{GuestArch, KernelSource, RootFs, SandboxSpec};
 use super::input::{
     self, GuestInput, ProgramInput, VerifiedInput, VerifiedWorkload, WorkloadStager,
 };
+use super::pending::ActivationBudget;
 use super::selection::{Generation, Selections};
 use super::verify::VfsReader;
 use super::{invalid, io, relay, stage_workload, DecodedUpload, StagedWorkload};
@@ -208,6 +209,7 @@ impl NativeWorkloads {
             target,
             limits,
             None,
+            ActivationBudget::new(None),
         )
         .await?;
         Ok(())
@@ -350,8 +352,17 @@ impl NativeWorkloads {
         let stage = self
             .verify_upload(ctx, control, guest_arch, &begin, input, rpc_limits)
             .await?;
-        self.activate_verified(ctx, control, guest_arch, begin, stage, rpc_limits, None)
-            .await
+        self.activate_verified(
+            ctx,
+            control,
+            guest_arch,
+            begin,
+            stage,
+            rpc_limits,
+            None,
+            ActivationBudget::new(None),
+        )
+        .await
     }
 
     pub(crate) async fn verify_upload(
@@ -399,6 +410,7 @@ impl NativeWorkloads {
         stage: VerifiedWorkload,
         rpc_limits: &SandboxLimits,
         progress: Option<Progress>,
+        budget: ActivationBudget,
     ) -> SandboxResult<WorkloadResult> {
         let target = self
             .preflight(ctx, control, guest_arch, &begin.requirements)
@@ -412,13 +424,13 @@ impl NativeWorkloads {
         match stage.input {
             VerifiedInput::Guest(stage) => {
                 activate_guest(
-                    self, ctx, control, stage, begin, target, rpc_limits, progress,
+                    self, ctx, control, stage, begin, target, rpc_limits, progress, budget,
                 )
                 .await
             }
             VerifiedInput::Program(stage) => {
                 activate_program(
-                    self, ctx, control, stage, begin, target, rpc_limits, progress,
+                    self, ctx, control, stage, begin, target, rpc_limits, progress, budget,
                 )
                 .await
             }
@@ -709,6 +721,7 @@ async fn activate_guest(
     target: WorkloadPreflight,
     limits: &SandboxLimits,
     progress: Option<Progress>,
+    budget: ActivationBudget,
 ) -> SandboxResult<WorkloadResult> {
     let name = begin.requirements.name.clone();
     let selections = selections(ctx).await?;
@@ -761,9 +774,15 @@ async fn activate_guest(
         begin.clone(),
     );
     let old_before = old_id.clone();
+    let selection_ctx = ctx.clone();
     let durable = Box::pin(async move {
         selections
-            .select(selected_id.as_ref(), old_before.as_ref(), generation)
+            .select(
+                selected_id.as_ref(),
+                old_before.as_ref(),
+                generation,
+                || budget.begin_publication(&selection_ctx),
+            )
             .await
     });
     let commit =
@@ -955,6 +974,7 @@ async fn activate_program(
     target: WorkloadPreflight,
     limits: &SandboxLimits,
     progress: Option<Progress>,
+    budget: ActivationBudget,
 ) -> SandboxResult<WorkloadResult> {
     super::preset::verify_base(&begin.requirements, stage.base.as_ref())?;
     let startup = begin
@@ -1039,6 +1059,7 @@ async fn activate_program(
         published,
         service_address,
         limits: limits.clone(),
+        budget,
         programs,
     }
     .run()
@@ -1100,6 +1121,7 @@ struct ProgramActivation {
     published: Option<relay::PublishedListener>,
     service_address: Option<SocketAddrV4>,
     limits: SandboxLimits,
+    budget: ActivationBudget,
     programs: futures::lock::OwnedMutexGuard<BTreeMap<SandboxId, ActiveProgram>>,
 }
 
@@ -1227,8 +1249,16 @@ impl ProgramActivation {
             Either::Left(_) => return Err(SandboxError::StreamLost.into()),
             Either::Right((result, _)) => result?,
         };
-        if reply.is_canceled() {
-            return Err(SandboxError::StreamLost.into());
+        let publication = if reply.is_canceled() {
+            Err(SandboxError::StreamLost.into())
+        } else {
+            self.budget.begin_publication(&self.ctx)
+        };
+        if let Err(error) = publication {
+            if let Err(cleanup) = stop_program(&self.ctx, &handle, &self.limits).await {
+                tracing::warn!(%cleanup, "cannot stop the unpublished workload program");
+            }
+            return Err(error);
         }
         let receipt = self.workloads.receipt(
             sandbox,

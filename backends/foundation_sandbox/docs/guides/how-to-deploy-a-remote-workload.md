@@ -238,6 +238,8 @@ Provide the client input filesystem and private staging filesystem to this call.
 
 After the native host accepts activation of a verified upload, it can finish without the original connection.
 The client timeout stops the wait. The host enforces its own execution and artifact idle limits.
+If the host deadline expires before publication starts, the host rejects the candidate.
+The host completes a publication already in progress and reports its actual result to a connected client.
 The client can also disconnect before the host accepts activation. An interrupted upload does not start activation.
 
 Reconnect to the same registered native host and run this command.

@@ -119,6 +119,7 @@ impl Selections {
         expected: Option<&SandboxId>,
         previous_guest: Option<&SandboxId>,
         mut next: Generation,
+        begin_publication: impl FnOnce() -> SandboxResult<()> + Send,
     ) -> SandboxResult<()> {
         let name = next.name().clone();
         let _lease = self.lock(&name).await?;
@@ -137,6 +138,7 @@ impl Selections {
                 next.previous.push(previous.clone());
             }
         }
+        begin_publication()?;
         self.write(&next).await
     }
 

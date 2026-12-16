@@ -1,5 +1,13 @@
 # Closure progress
 
+## Delivery on 16 December 2026 at revision e24ee841d
+
+The active branch tracks `origin/fix/sandbox-release-verification` for [pull request #2544](https://github.com/ewe-studios/ewe_platform/pull/2544).
+[Pull request #2492](https://github.com/ewe-studios/ewe_platform/pull/2492) merges on 15 December. Earlier branch references below describe that checkpoint.
+The [release record](RELEASE.md) identifies the published version and the newer storage changes.
+The [Cloudflare activation checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#cloudflare-activation-on-16-december-2026) pass on Apple Silicon.
+Both caller timeout and disconnect preserve accepted deployments. Reading the saved result after stop leaves the deployment stopped.
+
 ## Verification on 15 December 2026
 
 Pull request #2497 brings the agentbench tools to master. The merge at `786ecc19f` keeps the latest sandbox records.
@@ -913,3 +921,5 @@ The [staged version 6 installation](../../specifications/77-foundation-platform-
 
 The [installed agents](../../specifications/77-foundation-platform-sandbox/progress.md#linux-version-6-installation-on-16-december-2026) answer the capability check on Linux and macOS.
 The [updated creation fixture](../../specifications/83-agent-rpc-serving-system/progress.md#local-creation-recovery-on-16-december-2026) passes the Kiri rerun without residual containers or tags.
+
+The [native selection checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-deployment-selection-on-16-december-2026) reproduce both deadline races and pass after the fix.

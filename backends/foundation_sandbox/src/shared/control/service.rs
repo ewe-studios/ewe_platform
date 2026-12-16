@@ -873,7 +873,7 @@ impl SandboxService for ControlService {
             >,
         >,
     > {
-        use crate::native::workload_receive::WorkloadCaller;
+        use crate::native::workload_receive::{ActivationBudget, WorkloadCaller};
         use crate::shared::guest_deploy::WorkloadActivationEvent;
         use futures::channel::mpsc;
 
@@ -907,6 +907,8 @@ impl SandboxService for ControlService {
         let deadline = limits
             .create_timeout()
             .map(|duration| monitor.clock().now() + duration);
+        let budget = ActivationBudget::new(deadline);
+        let execution_budget = budget.clone();
         let (send, progress) = mpsc::channel(0);
         let activation_limits = limits.clone();
         let activate = async move {
@@ -919,13 +921,14 @@ impl SandboxService for ControlService {
                     stage,
                     &activation_limits,
                     Some(send),
+                    execution_budget,
                 )
                 .await
                 .map(WorkloadActivationEvent::Ready)
                 .map_err(|error| service.connect_error(&error))
         };
         let events = crate::native::workload_receive::activation_events(
-            monitor, &limits, deadline, progress, activate,
+            monitor, &limits, budget, progress, activate,
         );
         let observation = crate::native::workload_receive::observe_activation(events)
             .map_err(|error| self.connect_error(&error))?;
