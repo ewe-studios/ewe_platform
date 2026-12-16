@@ -87,6 +87,34 @@ Scenario: Choose NativeMenu among matching titles
   And the sidebar search still contains "menu"
   And the body shows the NativeMenu example
 ```
+
+### Native menu positions and hierarchy
+
+Kit `native_menu_story.rs` requests a position four pixels right of each right-click, at the same height.
+Open Menu requests the left edge of its container and eight pixels below its bottom.
+The operating system controls final placement and can draw outside the window.
+A slash below marks a divider.
+
+| Trigger | Ordered contents |
+| --- | --- |
+| Builder API and Open Menu | Cut, Copy, Paste / Github, Inbox, Search (SVG bytes) / Disabled item, Word Wrap / Open Recent / Select All |
+| Open Recent | project-a, project-b / More |
+| More | project-c, project-d |
+| Menu Items | Copy, Paste / Share |
+| Share | Email, Message |
+
+Github, Inbox and Search use their matching drawings. Github opens `https://github.com`.
+Disabled item has no action. Word Wrap starts checked. It shares the same state between the two full menus.
+The other commands add no result text to the story.
+
+```gherkin
+Scenario: Read the same Word Wrap choice from the button
+  Given Word Wrap starts checked in the first right-click menu
+  When I select Word Wrap there
+  Then Open Menu shows Word Wrap unchecked
+  And the second right-click menu still offers only Copy, Paste and Share
+```
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -1,5 +1,10 @@
 # Progress
 
+## Menu choices and state
+
+Five menu features now describe open menu contents, disabled commands, shared checks and keyboard movement.
+The open menus use Kit source. Live captures remain outstanding.
+
 ## Text positions and state symbols
 
 The 84 gallery records now include text positions.

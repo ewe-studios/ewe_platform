@@ -17,6 +17,23 @@ Checked rows use [Check](../../../design/kit-icons/check.svg). External destinat
 Use [ChevronRight](../../../design/kit-icons/chevron-right.svg) for submenus in left-to-right layouts and [ChevronLeft](../../../design/kit-icons/chevron-left.svg) in right-to-left layouts.
 
 Kit source under `crates/component/src` — `menu/popup_menu.rs`.
+
+### Keyboard movement in an open menu
+
+Use the [Edit rows](../../19-menu/features/03-story.md#edit) and [scrollable rows](../../19-menu/features/03-story.md#scrollable).
+Down starts at the first available choice. Up starts at the last.
+Both directions wrap. Skip labels, dividers and disabled rows.
+The arrow toward a submenu enters it and selects its first available choice.
+The reverse arrow returns to the parent. Follow the physical side when the submenu changes sides.
+
+```gherkin
+Scenario: Wrap in the short menu
+  Given Item 4 has focus in the five-item menu
+  When I press Down
+  Then Item 0 has focus
+  And the caption still reads "Total 100 items"
+```
+
 <!-- shared-kit-end -->
 
 ## Context
