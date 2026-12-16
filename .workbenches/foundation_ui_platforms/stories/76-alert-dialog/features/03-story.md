@@ -213,6 +213,38 @@ Show Allow above Deny. Both actions span the footer width.
 The account warning places Cancel beside Delete. The session footer offers only Sign in.
 These are demonstration messages. The gallery does not change a real account or system permission.
 
+
+### Keep the sync warning open
+
+Center Review Notice, Open Confirmation and Close During Sync in separate rows.
+At 728 points wide, the white dialog spans about 448 points. Its left edge sits near point 140.
+The message wraps before “syncing finishes.” Keep the cross at the upper right.
+Align the outlined Wait button and dark Close button at the lower right.
+Show each notification above the dimmed page near the upper right. Keep the same dialog underneath.
+
+```gherkin
+Scenario Outline: Reject dismissal during sync
+  Given I open Close During Sync
+  When I <action>
+  Then “Sync in progress” stays visible
+  And Wait and Close remain available
+
+  Examples:
+    | action                         |
+    | press Escape                   |
+    | choose the dialog corner cross |
+```
+
+The Kit example has no automatic completion event. Do not expect a timeout to release the warning.
+
+![Four lower examples have separate centered actions.](../../../design/explorer-review/reference/states/04-alertdialog-end.jpg)
+
+![The warning opens above the page.](../../../design/explorer-review/reference/states/04-alertdialog-sync.jpg)
+
+![Wait shows Waiting... while the warning stays open.](../../../design/explorer-review/reference/states/04-alertdialog-wait.jpg)
+
+![Close shows Cannot close: Process still running above the warning.](../../../design/explorer-review/reference/states/04-alertdialog-close.jpg)
+
 <!-- kit-reference-end -->
 
 ## Context
@@ -261,7 +293,7 @@ Feature: AlertDialog — Gallery acceptance
 | Imperative API | Delete File opens a dialog with danger-colored Info. |
 | Icon | A warning triangle appears above Network Permission Required. Allow sits above Deny. |
 
-The image stops at the Keyboard description. Use the Kit source for the dialogs and lower controls.
+The first image ends at Keyboard. The lower controls and sync dialog appear in the local frames above.
 
 ### Light · Default, Imperative API, Icon, Destructive, Without title, Custom footer, Custom content, Keyboard heading and description
 
@@ -301,7 +333,7 @@ Keep a capture for each layout. The source links identify examples only.
 [Section measurements and open states](../checks/04-acceptance/visuals.md) · [Local Kit image](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
 
 Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 40 tests.
-The light image shows seven full groups and part of Keyboard. Use source evidence for the remaining states.
+The light image shows seven full groups and part of Keyboard. Use the lower frames for the last three groups and the sync warning.
 
 The [case mapping](../checks/04-acceptance/check.md#case-mapping) separates the page description from the ten section descriptions.
 Run all 40 tests per mode, even when the page description differs.

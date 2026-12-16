@@ -1,5 +1,9 @@
 # Progress
 
+## Popover placement and two dismissal examples
+
+Ten Mac preview images record Popover, Tooltip and AlertDialog. The preview uses the graphics setting from issue #2441.
+
 ## Open country list and lower gallery examples
 
 Nine local Kit frames cover Select, Input Group, Marker and Shimmer. The Mac preview disables debug assertions for issue #2441. Each point spans two image pixels.

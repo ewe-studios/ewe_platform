@@ -137,7 +137,7 @@ Arrow starts off. The eight positions read TopLeft, TopCenter, TopRight, LeftCen
 | Anchor, body | Popover content |
 
 Submit dismisses the form. Use the secondary mouse button for the Right click example.
-The Boundary example opens to the left of its trigger.
+The text describes the preferred direction. Available space determines the final position. See the two open panes below.
 
 
 ### Delayed menu and right-click results
@@ -168,6 +168,44 @@ Read the result below Async Menu. The submenu itself contains only the three loa
 | Command+X | Control+X | You have clicked cut |
 | Command+V | Control+V | You have clicked paste |
 | Command+Shift+F | Control+Shift+F | You have clicked search all |
+
+
+### Compare the two pane edges and the top arrow
+
+Use a 728 by 881 point window with the sidebar hidden. Each point spans two pixels.
+The equal panes have a 16 point gap. Each Open button sits below its own label.
+The message wraps after “the” in both panels. The second line reads “trigger, wider than the room.”
+
+```gherkin
+Scenario Outline: Place the wide panel below Open
+  Given I see the two Boundary panes at 728 points
+  When I choose Open in "<pane>"
+  Then the panel starts below the button
+  And its left edge is near point <x> from the window left
+  And the panel <result>
+
+  Examples:
+    | pane          | x   | result                       |
+    | Without       | 7   | extends beyond its left pane |
+    | With boundary | 372 | stays inside its right pane  |
+
+Scenario: Show the upper pointer
+  Given I select Arrow in Anchor
+  When I choose TopCenter
+  Then “Popover content” appears below TopCenter
+  And a triangle points up at the center of the button
+```
+
+Keep three buttons in each outer row. Leave the middle space between LeftCenter and RightCenter empty.
+The TopCenter panel measures about 146 points across. Its center lies at point 364.
+
+![Arrow starts clear above eight positions.](../../../design/explorer-review/reference/states/52-popover-end.jpg)
+
+![The panel crosses the left pane edge.](../../../design/explorer-review/reference/states/52-popover-without.jpg)
+
+![The panel starts against the right pane edge.](../../../design/explorer-review/reference/states/52-popover-with.jpg)
+
+![The upper pointer connects the centered panel to TopCenter.](../../../design/explorer-review/reference/states/52-popover-top.jpg)
 
 <!-- kit-reference-end -->
 
