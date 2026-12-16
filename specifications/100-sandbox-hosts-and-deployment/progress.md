@@ -2859,3 +2859,10 @@ All five tests pass on macOS and Dark Tower Linux. The host accepts saved creden
 The client receives a final Create response that arrives before it registers its wake callback.
 A silent connection reaches the 30-second deadline. Neither test reproduces the intermittent timeout.
 Issues #1794 and #1808 remain open. These tests use local peers.
+
+## Workload cancellation watchdog on 16 December 2026
+
+The original macOS parallel run exits with status 101. The same binary passes all 17 tests with one test thread.
+The two cancellation tests now wait for the shared test pool before starting the watchdog.
+All 17 tests pass in parallel in 36.87 seconds. The watchdog still allows 30 seconds per test.
+The [WireGuard guide](../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md) also records both platform checks.

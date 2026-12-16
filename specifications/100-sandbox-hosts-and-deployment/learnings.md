@@ -1893,3 +1893,4 @@ A shared replay check verifies status, activation rejection and reservation reje
 Invitation expiry and a saved host connection have separate lifetimes.
 Use a fresh client process for each check before and after invitation expiry.
 A delayed final response and a silent connection require different checks. The client must accept the first and time out on the second.
+A test waiting for the shared pool cannot start its service. Start the service watchdog after the pool becomes available.

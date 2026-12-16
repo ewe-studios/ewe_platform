@@ -100,6 +100,7 @@ It also checks that a silent response reaches the original 30-second deadline.
 The [saved-host test](../../tests/serve/wireguard_saved.rs) uses a private client profile.
 Fresh operator processes list the same host before and after its original 120-second invitation expires.
 Both tests use loopback traffic and private fixture directories.
+The checks pass on Apple Silicon macOS and on Dark Tower Linux.
 
 This verification covers the local network. Outside-network access remains a separate check.
 An intermittent stock reconnect timeout remains open in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794).
