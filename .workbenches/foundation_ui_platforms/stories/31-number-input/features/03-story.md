@@ -61,6 +61,22 @@ Scenario: Release the upper step limit
   Then the increase button becomes available
   And the disabled example still reads 100
 ```
+
+### Open NumberInput from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/49-numberinput.jpg)
+
+The desktop sidebar places **NumberInput** at position 49, counting Introduction as the first page.
+The filter `input` returns Input, Input Group, NumberInput, OtpInput in that order. Initially it opens Input.
+
+```gherkin
+Scenario: Choose NumberInput among matching titles
+  Given the sidebar search contains "input"
+  When I choose the row named "NumberInput"
+  Then the highlighted row, heading and status name all read "NumberInput"
+  And the sidebar search still contains "input"
+  And the body shows the NumberInput example
+```
 <!-- kit-reference-end -->
 
 ## Context

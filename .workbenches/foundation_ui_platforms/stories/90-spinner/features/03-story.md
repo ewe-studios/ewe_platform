@@ -52,6 +52,13 @@ Scenario: Preserve the center during rotation
   And the third slows toward the end
   And each center remains fixed
 ```
+
+### Open Spinner from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/70-spinner.jpg)
+
+The desktop sidebar places **Spinner** at position 70, counting Introduction as the first page.
+Searching for `spinner` leaves only **Spinner**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

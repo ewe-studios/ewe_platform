@@ -43,6 +43,13 @@ Scenario: Cancel an early pointer visit
   When I leave the slow trigger after half a second
   Then the card stays closed even after the original opening time
 ```
+
+### Open HoverCard from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/33-hovercard.jpg)
+
+The desktop sidebar places **HoverCard** at position 33, counting Introduction as the first page.
+Searching for `hovercard` leaves only **HoverCard**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

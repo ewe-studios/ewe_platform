@@ -41,6 +41,13 @@ Scenario: Pulse without resizing the placeholders
   Then opacity falls to half its starting level and returns smoothly
   And the circle, lines and card keep their bounds
 ```
+
+### Open Skeleton from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/67-skeleton.jpg)
+
+The desktop sidebar places **Skeleton** at position 67, counting Introduction as the first page.
+Searching for `skeleton` leaves only **Skeleton**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

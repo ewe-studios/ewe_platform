@@ -52,6 +52,13 @@ Scenario: Retry only the failed composer image
   Then I see "Retrying photo.png…"
   And the document keeps its own retry action
 ```
+
+### Open Attachment from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/05-attachment.jpg)
+
+The desktop sidebar places **Attachment** at position 5, counting Introduction as the first page.
+Searching for `attachment` leaves only **Attachment**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

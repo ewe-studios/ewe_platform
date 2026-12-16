@@ -62,6 +62,13 @@ Scenario: Keep the other group open while changing questions
   And the second answer reveals the Switch and Or a Checkbox controls
   And Account Settings stays open with its New label
 ```
+
+### Open Accordion from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/02-accordion.jpg)
+
+The desktop sidebar places **Accordion** at position 2, counting Introduction as the first page.
+Searching for `accordion` leaves only **Accordion**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

@@ -103,6 +103,22 @@ Scenario Outline: Change all six icon targets together
 
 Use the primary pointer button, Enter or Space on an enabled action. Tab and Shift+Tab skip disabled buttons.
 If a focused button becomes disabled, it keeps focus until the next move. Its activation stays unavailable.
+
+### Open Button from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/10-button.jpg)
+
+The desktop sidebar places **Button** at position 10, counting Introduction as the first page.
+The filter `button` returns Button, DropdownButton in that order. Initially it opens Button.
+
+```gherkin
+Scenario: Choose Button among matching titles
+  Given the sidebar search contains "button"
+  When I choose the row named "Button"
+  Then the highlighted row, heading and status name all read "Button"
+  And the sidebar search still contains "button"
+  And the body shows the Button example
+```
 <!-- kit-reference-end -->
 
 ## Context

@@ -43,6 +43,22 @@ Scenario: Move navigation without changing the dashboard
 ### Pointer and keyboard behavior
 
 Up and Down move through the menu. Home and End reach its ends. In left-to-right layouts Right opens and Left closes a branch. Reverse those two keys for right-to-left layouts.
+
+### Open Sidebar from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/66-sidebar.jpg)
+
+The desktop sidebar places **Sidebar** at position 66, counting Introduction as the first page.
+The filter `bar` returns Scrollbar, Sidebar, StatusBar, Toolbar in that order. Initially it opens Scrollbar.
+
+```gherkin
+Scenario: Choose Sidebar among matching titles
+  Given the sidebar search contains "bar"
+  When I choose the row named "Sidebar"
+  Then the highlighted row, heading and status name all read "Sidebar"
+  And the sidebar search still contains "bar"
+  And the body shows the Sidebar example
+```
 <!-- kit-reference-end -->
 
 ## Context

@@ -47,6 +47,22 @@ Scenario: Retain a native menu check
   Then Word Wrap shows the opposite check state
   And Open Recent still exposes both submenu levels
 ```
+
+### Open NativeMenu from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/47-nativemenu.jpg)
+
+The desktop sidebar places **NativeMenu** at position 47, counting Introduction as the first page.
+The filter `menu` returns Menu, NativeMenu in that order. Initially it opens Menu.
+
+```gherkin
+Scenario: Choose NativeMenu among matching titles
+  Given the sidebar search contains "menu"
+  When I choose the row named "NativeMenu"
+  Then the highlighted row, heading and status name all read "NativeMenu"
+  And the sidebar search still contains "menu"
+  And the body shows the NativeMenu example
+```
 <!-- kit-reference-end -->
 
 ## Context

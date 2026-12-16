@@ -42,6 +42,13 @@ Scenario: Constrain both directions of a nested split
   Then Left stops growing at 300 pixels
   And Bottom keeps its height
 ```
+
+### Open Resizable from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/57-resizable.jpg)
+
+The desktop sidebar places **Resizable** at position 57, counting Introduction as the first page.
+Searching for `resizable` leaves only **Resizable**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

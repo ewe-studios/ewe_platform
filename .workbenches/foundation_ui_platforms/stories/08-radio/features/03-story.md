@@ -52,6 +52,13 @@ Scenario: Keep billing and delivery separate
 
 Down moves forward and Up moves back. Right moves forward in left-to-right layouts. Left moves forward in right-to-left layouts.
 Wrap at both ends. Skip Store pickup. From Express delivery, Down therefore returns to Standard delivery.
+
+### Open Radio from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/55-radio.jpg)
+
+The desktop sidebar places **Radio** at position 55, counting Introduction as the first page.
+Searching for `radio` leaves only **Radio**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

@@ -138,6 +138,22 @@ Scenario: Protect the source in Readonly mode
   Then the original sentence remains intact
   And the two spacing calls at lines 44 and 51 still read ".gap_3()"
 ```
+
+### Open Editor from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/28-editor.jpg)
+
+The desktop sidebar places **Editor** at position 28, counting Introduction as the first page.
+The filter `editor` returns Editor Diff, Editor in that order. Initially it opens Editor Diff.
+
+```gherkin
+Scenario: Choose Editor among matching titles
+  Given the sidebar search contains "editor"
+  When I choose the row named "Editor"
+  Then the highlighted row, heading and status name all read "Editor"
+  And the sidebar search still contains "editor"
+  And the body shows the Editor example
+```
 <!-- kit-reference-end -->
 
 ## Context

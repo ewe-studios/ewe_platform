@@ -69,6 +69,22 @@ Scenario: Clear the country without losing the fruit
   Then the country trigger loses its selection
   And the fruit trigger still reads Banana
 ```
+
+### Open Select from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/60-select.jpg)
+
+The desktop sidebar places **Select** at position 60, counting Introduction as the first page.
+The filter `sel` returns Carousel, Select in that order. Initially it opens Carousel.
+
+```gherkin
+Scenario: Choose Select among matching titles
+  Given the sidebar search contains "sel"
+  When I choose the row named "Select"
+  Then the highlighted row, heading and status name all read "Select"
+  And the sidebar search still contains "sel"
+  And the body shows the Select example
+```
 <!-- kit-reference-end -->
 
 ## Context

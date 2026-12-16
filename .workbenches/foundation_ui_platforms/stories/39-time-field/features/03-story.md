@@ -62,6 +62,13 @@ Scenario: Change the period without changing the minutes
   And the clock still shows 09:30
   And the active period has its own highlight inside the field focus ring
 ```
+
+### Open TimeField from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/79-timefield.jpg)
+
+The desktop sidebar places **TimeField** at position 79, counting Introduction as the first page.
+Searching for `timefield` leaves only **TimeField**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

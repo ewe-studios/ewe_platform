@@ -69,6 +69,13 @@ Scenario: Replace the loading row in the open submenu
   Then Loaded Item 1, Loaded Item 2 and Loaded Item 3 replace "Loading..." in order
   And I can choose a row without reopening the menu
 ```
+
+### Open Popover from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/52-popover.jpg)
+
+The desktop sidebar places **Popover** at position 52, counting Introduction as the first page.
+Searching for `popover` leaves only **Popover**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

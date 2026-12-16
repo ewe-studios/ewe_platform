@@ -49,6 +49,13 @@ Scenario: Replace a repeated unique notification
   When I press its trigger again
   Then only one copy of "This is a unique notification." remains
 ```
+
+### Open Notification from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/48-notification.jpg)
+
+The desktop sidebar places **Notification** at position 48, counting Introduction as the first page.
+Searching for `notification` leaves only **Notification**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

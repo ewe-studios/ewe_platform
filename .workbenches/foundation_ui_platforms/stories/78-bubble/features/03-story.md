@@ -59,6 +59,13 @@ Scenario: Expand the review without changing its neighbors
   And the next line reads "Update the menu focus token separately from its pointer hover state."
   And Show less replaces Show more below the details
 ```
+
+### Open Bubble from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/09-bubble.jpg)
+
+The desktop sidebar places **Bubble** at position 9, counting Introduction as the first page.
+Searching for `bubble` leaves only **Bubble**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

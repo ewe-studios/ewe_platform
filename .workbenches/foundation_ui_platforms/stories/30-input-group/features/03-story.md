@@ -54,6 +54,22 @@ Scenario: Select the complete read-only address
   And the entire address is selected
   And the field remains read-only
 ```
+
+### Open Input Group from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/37-input-group.jpg)
+
+The desktop sidebar places **Input Group** at position 37, counting Introduction as the first page.
+The filter `input` returns Input, Input Group, NumberInput, OtpInput in that order. Initially it opens Input.
+
+```gherkin
+Scenario: Choose Input Group among matching titles
+  Given the sidebar search contains "input"
+  When I choose the row named "Input Group"
+  Then the highlighted row, heading and status name all read "Input Group"
+  And the sidebar search still contains "input"
+  And the body shows the Input Group example
+```
 <!-- kit-reference-end -->
 
 ## Context

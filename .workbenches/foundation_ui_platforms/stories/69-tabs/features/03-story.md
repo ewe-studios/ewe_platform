@@ -58,6 +58,22 @@ Scenario: Skip a disabled profile tab
 
 Use Left and Right on horizontal strips. Reverse direction in a right-to-left layout. Vertical strips use Up and Down.
 Home and End reach the first and last enabled tabs. Skip disabled tabs when moving between neighbors.
+
+### Open Tabs from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/75-tabs.jpg)
+
+The desktop sidebar places **Tabs** at position 75, counting Introduction as the first page.
+The filter `tab` returns DataTable, Reveal Tab Focus, Table, Tabs in that order. Initially it opens DataTable.
+
+```gherkin
+Scenario: Choose Tabs among matching titles
+  Given the sidebar search contains "tab"
+  When I choose the row named "Tabs"
+  Then the highlighted row, heading and status name all read "Tabs"
+  And the sidebar search still contains "tab"
+  And the body shows the Tabs example
+```
 <!-- kit-reference-end -->
 
 ## Context

@@ -44,6 +44,13 @@ Scenario: Keep shape separate from meaning
   Then both keep the danger treatment
   And only the rounded example has pill ends
 ```
+
+### Open Tag from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/76-tag.jpg)
+
+The desktop sidebar places **Tag** at position 76, counting Introduction as the first page.
+Searching for `tag` leaves only **Tag**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

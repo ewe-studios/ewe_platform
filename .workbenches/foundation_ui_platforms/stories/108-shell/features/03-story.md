@@ -46,6 +46,13 @@ Scenario: Watch the entire quote board
   And Watch all becomes unavailable
   And Clear becomes available
 ```
+
+### Open Shell from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/63-shell-visual-only.jpg)
+
+The desktop sidebar places **Shell** at position 63, counting Introduction as the first page.
+Searching for `shell` leaves only **Shell**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

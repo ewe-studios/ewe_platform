@@ -146,6 +146,22 @@ Scenario: Move gutters without losing any changed lines
   Then each pane shows its line numbers at its left edge
   And the four marked line pairs retain their original and modified text
 ```
+
+### Open Editor Diff from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/27-editor-diff.jpg)
+
+The desktop sidebar places **Editor Diff** at position 27, counting Introduction as the first page.
+The filter `editor` returns Editor Diff, Editor in that order. Initially it opens Editor Diff.
+
+```gherkin
+Scenario: Choose Editor Diff among matching titles
+  Given the sidebar search contains "editor"
+  When I choose the row named "Editor Diff"
+  Then the highlighted row, heading and status name all read "Editor Diff"
+  And the sidebar search still contains "editor"
+  And the body shows the Editor Diff example
+```
 <!-- kit-reference-end -->
 
 ## Context

@@ -47,6 +47,22 @@ Scenario: Reverse the application direction
   And the start edge moves to the right across the gallery
   And the command changes to Switch to Left to Right
 ```
+
+### Open Layout Direction from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/40-layout-direction.jpg)
+
+The desktop sidebar places **Layout Direction** at position 40, counting Introduction as the first page.
+The filter `layout` returns GridLayout, Layout Direction in that order. Initially it opens GridLayout.
+
+```gherkin
+Scenario: Choose Layout Direction among matching titles
+  Given the sidebar search contains "layout"
+  When I choose the row named "Layout Direction"
+  Then the highlighted row, heading and status name all read "Layout Direction"
+  And the sidebar search still contains "layout"
+  And the body shows the Layout Direction example
+```
 <!-- kit-reference-end -->
 
 acceptance-source: backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/layout_direction/spec.rs

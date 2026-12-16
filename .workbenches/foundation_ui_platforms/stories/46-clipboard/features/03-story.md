@@ -40,6 +40,13 @@ Scenario: Copy the edited field value
   Then the clipboard contains "https://gpui-kit.com/"
   And the notification reads "Copied value: https://gpui-kit.com/"
 ```
+
+### Open Clipboard from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/15-clipboard.jpg)
+
+The desktop sidebar places **Clipboard** at position 15, counting Introduction as the first page.
+Searching for `clipboard` leaves only **Clipboard**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

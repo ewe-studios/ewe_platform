@@ -151,6 +151,13 @@ Scenario: Send a multiline message once
   Then one message appears with first above second
   And the composer clears
 ```
+
+### Open Textarea from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/77-textarea.jpg)
+
+The desktop sidebar places **Textarea** at position 77, counting Introduction as the first page.
+Searching for `textarea` leaves only **Textarea**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

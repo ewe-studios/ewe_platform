@@ -66,6 +66,22 @@ Scenario: Keep editing after a discard request
   Then the prompt closes
   And I see "Continuing to edit"
 ```
+
+### Open AlertDialog from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+The desktop sidebar places **AlertDialog** at position 4, counting Introduction as the first page.
+The filter `dialog` returns AlertDialog, Dialog in that order. Initially it opens AlertDialog.
+
+```gherkin
+Scenario: Choose AlertDialog among matching titles
+  Given the sidebar search contains "dialog"
+  When I choose the row named "AlertDialog"
+  Then the highlighted row, heading and status name all read "AlertDialog"
+  And the sidebar search still contains "dialog"
+  And the body shows the AlertDialog example
+```
 <!-- kit-reference-end -->
 
 ## Context

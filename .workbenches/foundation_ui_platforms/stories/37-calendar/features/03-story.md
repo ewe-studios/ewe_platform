@@ -48,6 +48,13 @@ Scenario: Keep month selections independent
 
 Left and Right move one day. Up and Down move seven days. Home and End move to the first and last day of the week.
 Page Up and Page Down move one month. Hold Shift with either key to move a year. Enter or Space selects the focused available date.
+
+### Open Calendar from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/11-calendar.jpg)
+
+The desktop sidebar places **Calendar** at position 11, counting Introduction as the first page.
+Searching for `calendar` leaves only **Calendar**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

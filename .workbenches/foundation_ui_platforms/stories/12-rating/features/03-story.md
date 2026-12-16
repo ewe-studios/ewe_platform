@@ -41,6 +41,13 @@ Scenario: Reflect a choice in the color example
   Then Default and Color each show four selected stars
   And Disabled still shows two
 ```
+
+### Open Rating from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/56-rating.jpg)
+
+The desktop sidebar places **Rating** at position 56, counting Introduction as the first page.
+Searching for `rating` leaves only **Rating**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

@@ -34,6 +34,22 @@ Scenario: Center an indexed row
   Then row 25 moves to the vertical center
   And the Visible range includes row 25
 ```
+
+### Open VirtualList from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/84-virtuallist.jpg)
+
+The desktop sidebar places **VirtualList** at position 84, counting Introduction as the first page.
+The filter `list` returns DescriptionList, List, VirtualList in that order. Initially it opens DescriptionList.
+
+```gherkin
+Scenario: Choose VirtualList among matching titles
+  Given the sidebar search contains "list"
+  When I choose the row named "VirtualList"
+  Then the highlighted row, heading and status name all read "VirtualList"
+  And the sidebar search still contains "list"
+  And the body shows the VirtualList example
+```
 <!-- kit-reference-end -->
 
 ## Context

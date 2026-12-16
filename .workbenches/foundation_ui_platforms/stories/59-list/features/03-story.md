@@ -56,6 +56,22 @@ Scenario: Keep the search within industry groups during loading
   And each visible company name contains the query regardless of case
   And each new match appears with its own industry
 ```
+
+### Open List from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/41-list.jpg)
+
+The desktop sidebar places **List** at position 41, counting Introduction as the first page.
+The filter `list` returns DescriptionList, List, VirtualList in that order. Initially it opens DescriptionList.
+
+```gherkin
+Scenario: Choose List among matching titles
+  Given the sidebar search contains "list"
+  When I choose the row named "List"
+  Then the highlighted row, heading and status name all read "List"
+  And the sidebar search still contains "list"
+  And the body shows the List example
+```
 <!-- kit-reference-end -->
 
 ## Context

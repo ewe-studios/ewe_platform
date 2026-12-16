@@ -43,6 +43,19 @@ Scenario: Search a color by its hexadecimal prefix
   Then the swatch remains in the results
   And swatches with the same prefix also remain
 ```
+
+### Open Theme Colors from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)
+
+The desktop sidebar places **Theme Colors** at position 78, counting Introduction as the first page.
+Searching for `theme colors` leaves only **Theme Colors**. Keep the heading and status name equal to the selected row.
+
+### Distinguish the two search fields
+
+[Search themes...](../../98-welcome/features/03-story.md#preview-and-restore-a-gallery-theme) opens in a separate window overlay.
+The page field says “Search...”. It filters swatches within Theme Colors.
+Typing a color prefix in the page field keeps the active theme unchanged.
 <!-- kit-reference-end -->
 
 ## Context

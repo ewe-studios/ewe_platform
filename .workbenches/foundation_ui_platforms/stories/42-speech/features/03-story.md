@@ -41,6 +41,13 @@ Scenario: Extend a single partial phrase
   Then the partial sentence grows by one word
   And earlier words appear only once
 ```
+
+### Open Speech from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/69-speech.jpg)
+
+The desktop sidebar places **Speech** at position 69, counting Introduction as the first page.
+Searching for `speech` leaves only **Speech**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

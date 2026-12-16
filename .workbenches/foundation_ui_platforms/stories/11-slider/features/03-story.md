@@ -52,6 +52,13 @@ Scenario: Stop at the end of the volume scale
 
 Up increases and Down decreases by one step. Right increases on a horizontal left-to-right track. Reverse the horizontal keys in a right-to-left layout.
 Page Up and Page Down move ten steps. Home and End reach the limits. Drag with the primary button and release even outside the track.
+
+### Open Slider from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/68-slider.jpg)
+
+The desktop sidebar places **Slider** at position 68, counting Introduction as the first page.
+Searching for `slider` leaves only **Slider**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Units

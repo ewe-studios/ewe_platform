@@ -60,6 +60,13 @@ Scenario: Keep the pinned tile in place
   Then Notes stays in its original cell
   And the other tiles retain their displayed values
 ```
+
+### Open GridLayout from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/31-gridlayout.jpg)
+
+The desktop sidebar places **GridLayout** at position 31, counting Introduction as the first page.
+Searching for `gridlayout` leaves only **GridLayout**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

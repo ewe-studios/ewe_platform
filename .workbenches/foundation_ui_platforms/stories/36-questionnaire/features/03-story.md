@@ -51,6 +51,13 @@ Scenario: Type a custom answer without firing shortcuts
 
 Up and Down move among answers. In a text field with content, leave editing keys to the field.
 Left and Right change a focused radio choice. Outside that group, Left goes back and Right advances only when the answer permits it.
+
+### Open Questionnaire from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/54-questionnaire.jpg)
+
+The desktop sidebar places **Questionnaire** at position 54, counting Introduction as the first page.
+Searching for `questionnaire` leaves only **Questionnaire**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context
