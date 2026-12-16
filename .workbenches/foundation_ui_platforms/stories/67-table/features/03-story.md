@@ -29,6 +29,50 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/74-table.jpg](../../../design/explorer-review/reference/light/74-table.jpg) | 1141 × 1399 | 232, 280, 312, 344, 376, 431, 463, 495, 527, 606, 687, 704, 736, 768, 800, 832, 919, 951, 968 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 74-table](../../../design/explorer-review/reference/light/74-table.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Table | 271 | 61 | 57 | 18 |
+| A basic table component for directly rendering tabular data. | 272 | 100 | 429 | 15 |
+| Default | 272 | 204 | 51 | 12 |
+| Invoice | 297 | 260 | 44 | 10 |
+| Status | 397 | 260 | 40 | 10 |
+| Amount | 867 | 260 | 49 | 10 |
+| Date | 1070 | 260 | 29 | 10 |
+| Credit Card | 577 | 291 | 72 | 11 |
+| PayPal | 577 | 324 | 41 | 13 |
+| Bank Transfer | 577 | 355 | 88 | 11 |
+| Credit Card | 577 | 387 | 72 | 11 |
+| Master Card / Visa | 577 | 410 | 117 | 14 |
+| PayPal | 577 | 443 | 41 | 13 |
+| Bank Transfer | 577 | 474 | 88 | 11 |
+| Credit Card | 577 | 506 | 72 | 11 |
+| Total | 297 | 539 | 29 | 10 |
+| A list of your recent invoices. | 602 | 562 | 185 | 28 |
+| Bordered | 272 | 659 | 65 | 12 |
+| Invoice | 298 | 716 | 44 | 10 |
+| Method | 398 | 716 | 48 | 10 |
+| Amount | 810 | 716 | 49 | 10 |
+| Date | 1069 | 716 | 29 | 10 |
+| Credit Card | 398 | 747 | 72 | 11 |
+| PayPal | 398 | 780 | 41 | 13 |
+| Bank Transfer | 398 | 811 | 88 | 11 |
+| Credit Card | 398 | 843 | 72 | 11 |
+| Master Card / Visa | 398 | 866 | 117 | 14 |
+| PayPal | 398 | 899 | 41 | 13 |
+| Bank Transfer | 398 | 930 | 88 | 11 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.

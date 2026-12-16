@@ -22,6 +22,24 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/59-scrollbar.jpg](../../../design/explorer-review/reference/light/59-scrollbar.jpg) | 1141 × 1399 | 192 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 59-scrollbar](../../../design/explorer-review/reference/light/59-scrollbar.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Scrollbar | 272 | 61 | 96 | 18 |
+| Add scrollbar to a scrollable element. | 272 | 100 | 266 | 12 |
+| Options | 1066 | 158 | 49 | 14 |
+
+</details>
+
 ### Keep horizontal overflow for a short dataset
 
 Each row is 50 pixels high. Standard contains 5,000 rows at 3,000 pixels wide. Wide, Stress and Short use 10,000 pixels of width.

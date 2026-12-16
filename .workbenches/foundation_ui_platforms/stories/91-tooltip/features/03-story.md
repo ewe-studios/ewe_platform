@@ -42,6 +42,44 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/82-tooltip.jpg](../../../design/explorer-review/reference/light/82-tooltip.jpg) | 1141 × 1399 | 203, 268, 356, 421, 509, 559, 647, 697, 785, 838, 926, 991, 1079, 1132, 1220, 1279, 1367 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 82-tooltip](../../../design/explorer-review/reference/light/82-tooltip.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Tooltip | 271 | 61 | 73 | 22 |
+| Describe a control on hover. | 272 | 100 | 198 | 12 |
+| Button | 272 | 156 | 47 | 12 |
+| Prefer the left, bottom, or right side, with an optional keyboard shortcut hint. | 272 | 179 | 427 | 11 |
+| Hover me | 740 | 231 | 60 | 10 |
+| Show delay | 272 | 309 | 81 | 15 |
+| Immediate | 588 | 383 | 66 | 11 |
+| Default | 694 | 383 | 45 | 11 |
+| Slow | 779 | 383 | 30 | 11 |
+| Checkbox | 272 | 462 | 71 | 12 |
+| Tooltips work on selection controls. | 272 | 485 | 195 | 11 |
+| Radio | 272 | 600 | 39 | 12 |
+| Explain an individual radio option. | 272 | 623 | 184 | 11 |
+| Switch | 272 | 738 | 47 | 12 |
+| Toggle | 272 | 879 | 47 | 15 |
+| Describe text and icon-only toggles. | 272 | 902 | 200 | 11 |
+| Clipboard | 272 | 1032 | 68 | 15 |
+| Clarify the copy action. | 272 | 1055 | 125 | 11 |
+| Custom content | 272 | 1173 | 115 | 12 |
+| Build tooltip content with an action hint. | 272 | 1196 | 220 | 11 |
+| Hover me | 664 | 1244 | 68 | 12 |
+| Removed trigger | 272 | 1320 | 119 | 15 |
+| Dismiss cleanly when the trigger leaves the view. | 272 | 1343 | 272 | 11 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.

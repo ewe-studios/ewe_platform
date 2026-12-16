@@ -32,6 +32,53 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/73-switch.jpg](../../../design/explorer-review/reference/light/73-switch.jpg) | 1141 × 1399 | 239, 444, 532, 711, 799, 852, 940, 993 |
 | [dark/73-switch.jpg](../../../design/explorer-review/reference/dark/73-switch.jpg) | 1141 × 1399 | 239, 444, 532, 711, 799, 852, 940, 993 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 73-switch](../../../design/explorer-review/reference/light/73-switch.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Switch | 272 | 61 | 72 | 18 |
+| Default | 272 | 192 | 51 | 12 |
+| Product updates | 460 | 279 | 119 | 16 |
+| New features and release notes. | 460 | 309 | 202 | 11 |
+| Security alerts | 460 | 364 | 103 | 16 |
+| Important activity on your account. | 460 | 394 | 220 | 13 |
+| Long labels | 272 | 485 | 81 | 15 |
+| Long setting names wrap while the track keeps its size. | 272 | 508 | 307 | 11 |
+| Automatically transcribe | 599 | 570 | 156 | 14 |
+| downloaded episodes | 600 | 590 | 140 | 14 |
+| episodes | 600 | 662 | 57 | 13 |
+| Disabled | 272 | 752 | 61 | 12 |
+| Unavailable switches preserve their current value. | 272 | 775 | 276 | 11 |
+| Color | 272 | 893 | 38 | 12 |
+
+[Dark · 73-switch](../../../design/explorer-review/reference/dark/73-switch.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Switch | 272 | 61 | 73 | 18 |
+| Default | 272 | 192 | 51 | 12 |
+| Product updates | 460 | 280 | 119 | 15 |
+| New features and release notes. | 460 | 309 | 202 | 11 |
+| Security alerts | 460 | 365 | 103 | 15 |
+| Important activity on your account. | 460 | 395 | 220 | 12 |
+| Long labels | 272 | 485 | 81 | 15 |
+| Automatically transcribe | 599 | 570 | 156 | 14 |
+| downloaded episodes | 599 | 590 | 141 | 14 |
+| episodes | 600 | 663 | 57 | 12 |
+| Disabled | 272 | 752 | 61 | 12 |
+| Unavailable switches preserve their current value. | 272 | 775 | 276 | 11 |
+| Color | 272 | 893 | 38 | 12 |
+
+</details>
+
 ### Enable security alerts independently
 
 Product updates starts on above “New features and release notes.” Security alerts starts off above “Important activity on your account.”

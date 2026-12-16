@@ -10,6 +10,12 @@ Use the microphone control in Speech. Distinguish the scripted example from the 
 [Kit source and scope](../research/01-source.md)
 
 ![speech button in the Kit gallery, 69-speech with light theme](../../../design/explorer-review/reference/light/69-speech.jpg)
+
+### Symbols by state
+
+The idle microphone uses [Mic](../../../design/kit-icons/mic.svg). Capture offers a square stop mark [Square](../../../design/kit-icons/square.svg). The stopping state uses loading feedback.
+
+Kit source under `crates/component/src` — `speech/button.rs`, `speech/indicator.rs`.
 <!-- shared-kit-end -->
 
 ## Context

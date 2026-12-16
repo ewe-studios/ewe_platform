@@ -36,6 +36,33 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/64-sheet.jpg](../../../design/explorer-review/reference/light/64-sheet.jpg) | 1141 × 1399 | 251, 316, 397, 462, 543, 656 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 64-sheet](../../../design/explorer-review/reference/light/64-sheet.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Sheet | 272 | 61 | 62 | 18 |
+| Sheet for open a popup in the edge of the window | 272 | 100 | 360 | 15 |
+| Options | 1066 | 158 | 49 | 14 |
+| Placement | 272 | 204 | 75 | 12 |
+| Open a sheet from any edge of the window. | 272 | 227 | 241 | 11 |
+| Top Sheet... | 585 | 278 | 76 | 14 |
+| Right Sheet... | 702 | 278 | 85 | 14 |
+| Scrollable Sheet | 272 | 369 | 116 | 12 |
+| Scrollable Sheet... | 640 | 424 | 115 | 11 |
+| Focus back test | 272 | 515 | 113 | 12 |
+| For test focus back on dialog close. | 454 | 570 | 227 | 14 |
+| Test Action | 661 | 618 | 71 | 11 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.
@@ -71,6 +98,12 @@ The opening surface starts 100 pixels beyond its final position on the chosen ed
 Top travels down, Bottom travels up, Left travels right and Right travels left. Keep the opposite side of the window visible for partial sheets.
 
 Kit sources under `crates` — `component/src/sheet.rs`.
+
+### Symbols by state
+
+The optional dismiss button uses [Close](../../../design/kit-icons/close.svg). Keep its two diagonals distinct from a circled error symbol.
+
+Kit source under `crates/component/src` — `sheet.rs`.
 <!-- kit-reference-end -->
 
 ## Context

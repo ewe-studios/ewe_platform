@@ -29,6 +29,50 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/31-gridlayout.jpg](../../../design/explorer-review/reference/light/31-gridlayout.jpg) | 1141 × 1399 | 203, 451, 655, 755, 915, 1019, 1036 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 31-gridlayout](../../../design/explorer-review/reference/light/31-gridlayout.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| GridLayout | 272 | 61 | 119 | 22 |
+| A grid whose items can be dragged and resized into place. | 272 | 100 | 421 | 15 |
+| Dashboard | 272 | 156 | 77 | 12 |
+| Drag a tile to move it and drag its corner to resize it. Click a tile, then use the arrow keys to move it and Shift with the arrow keys to resize it. | 272 | 170 | 784 | 28 |
+| Vertical | 297 | 226 | 48 | 11 |
+| Prevent collision | 546 | 226 | 104 | 11 |
+| Reset layout | 928 | 226 | 78 | 14 |
+| Free | 448 | 227 | 27 | 10 |
+| Revenue | 306 | 280 | 54 | 10 |
+| Orders | 722 | 280 | 43 | 10 |
+| Visitors | 930 | 280 | 47 | 10 |
+| Conversion | 722 | 383 | 71 | 11 |
+| Up 12% from last week | 306 | 418 | 146 | 13 |
+| Refunds | 306 | 487 | 52 | 11 |
+| Inventory | 583 | 488 | 59 | 12 |
+| Notes | 861 | 488 | 37 | 10 |
+| Pinned | 861 | 527 | 73 | 18 |
+| Locked in place: other tiles flow | 861 | 565 | 202 | 13 |
+| Two need review | 306 | 575 | 107 | 10 |
+| Three products low | 583 | 575 | 123 | 12 |
+| around it | 861 | 588 | 56 | 11 |
+| Rearrange a tile to see the saved layout. | 289 | 625 | 292 | 12 |
+| Drag Handle | 272 | 708 | 89 | 15 |
+| Orders | 722 | 787 | 43 | 11 |
+| Revenue | 306 | 788 | 54 | 10 |
+| Up 12% from last week | 306 | 878 | 146 | 13 |
+| 312 awaiting shipment | 722 | 878 | 142 | 13 |
+| Conversion | 583 | 943 | 71 | 11 |
+| Visitors | 306 | 944 | 47 | 10 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.

@@ -43,6 +43,59 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/60-select.jpg](../../../design/explorer-review/reference/light/60-select.jpg) | 1141 × 1399 | 243, 308, 400, 465, 557, 622, 714, 779, 871, 936, 1028, 1093, 1185, 1250, 1342 |
 | [light/60-select-page2.jpg](../../../design/explorer-review/reference/light/60-select-page2.jpg) | 1141 × 1399 | 158, 223, 315, 380, 472, 537, 629, 694, 786, 851, 943, 1026, 1118, 1329 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 60-select](../../../design/explorer-review/reference/light/60-select.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Select | 272 | 61 | 67 | 18 |
+| Search and clear | 272 | 196 | 121 | 12 |
+| Search options and clear the value. | 272 | 219 | 194 | 11 |
+| Menu width | 272 | 352 | 83 | 13 |
+| Set trigger and menu widths independently. | 272 | 376 | 245 | 11 |
+| Disabled | 272 | 510 | 61 | 12 |
+| Keep the selected value visible. | 272 | 533 | 173 | 11 |
+| Title prefix | 272 | 667 | 75 | 15 |
+| Prefix the selected value. | 272 | 690 | 138 | 9 |
+| Menu height | 272 | 824 | 89 | 15 |
+| Limit the popup height. | 272 | 838 | 126 | 28 |
+| Search | 272 | 981 | 49 | 12 |
+| Filter options from the popup. | 272 | 1004 | 163 | 11 |
+| Language | 570 | 1056 | 62 | 13 |
+| Empty | 272 | 1138 | 45 | 15 |
+| Render a custom empty state. | 272 | 1161 | 168 | 11 |
+| Custom appearance | 272 | 1295 | 145 | 15 |
+| Compose an appearance-free select with another control. | 272 | 1318 | 321 | 11 |
+
+[Light · 60-select-page2](../../../design/explorer-review/reference/light/60-select-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Select | 272 | 61 | 67 | 18 |
+| Title prefix | 272 | 267 | 75 | 16 |
+| Prefix the selected value. | 272 | 291 | 141 | 9 |
+| Menu height | 272 | 424 | 89 | 16 |
+| Limit the popup height. | 272 | 439 | 126 | 28 |
+| Search | 272 | 582 | 49 | 12 |
+| Filter options from the popup. | 272 | 605 | 163 | 11 |
+| Language | 570 | 657 | 62 | 13 |
+| Empty | 272 | 739 | 45 | 15 |
+| Render a custom empty state. | 272 | 762 | 168 | 11 |
+| Custom appearance | 272 | 896 | 145 | 15 |
+| Compose an appearance-free select with another control. | 272 | 919 | 325 | 11 |
+| Values | 272 | 1071 | 46 | 12 |
+| Read selected values from state. | 272 | 1094 | 183 | 9 |
+| This is other text. | 621 | 1293 | 124 | 13 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.
@@ -93,6 +146,290 @@ It moves down and fades in over 150 milliseconds. Motion slows near the end. The
 Closing removes the surface immediately. Reduced motion shows the final position on the first frame.
 
 Kit sources under `crates` — `component/src/searchable_list/state.rs`, `component/src/popover.rs`.
+
+### Search by the visible value
+
+The [complete country values](#country-values-in-display-order) preserve Kit spelling and consecutive groups.
+The first A contains Afghanistan. Åland Islands follows under Å. A second A begins with Albania.
+The ninth item in that second A group is Argentina. Show Argentina (AR) and retain the code AR.
+Match names without regard to case. Use the code for the selected value.
+The Language list offers Rust, Go, C++ and JavaScript in order.
+
+```gherkin
+Scenario: Find two fruits that share a word
+  Given I open Menu width
+  When I search for "APPLE"
+  Then Apple precedes Pineapple
+  And the other five fruits disappear
+  And the popup keeps its 400-pixel width
+
+Scenario: Keep a country value separate from the language search
+  Given the initial country is Argentina (AR)
+  When I search for "script" under Language
+  Then JavaScript is the only match
+  And the country still reads Argentina (AR)
+```
+
+The exact long fruit title reads “Watermelon & This is a long long long long long long long long long title”.
+Kit sources — `crates/story/src/fixtures/countries.json` and `crates/story/src/stories/select_story.rs`.
+
+#### Country values in display order
+
+<details>
+<summary>All 242 country choices</summary>
+
+| Group | Name and code |
+| --- | --- |
+| A | Afghanistan (AF) |
+| Å | Åland Islands (AX) |
+| A | Albania (AL) |
+| A | Algeria (DZ) |
+| A | American Samoa (AS) |
+| A | AndorrA (AD) |
+| A | Angola (AO) |
+| A | Anguilla (AI) |
+| A | Antarctica (AQ) |
+| A | Antigua and Barbuda (AG) |
+| A | Argentina (AR) |
+| A | Armenia (AM) |
+| A | Aruba (AW) |
+| A | Australia (AU) |
+| A | Austria (AT) |
+| A | Azerbaijan (AZ) |
+| B | Bahamas (BS) |
+| B | Bahrain (BH) |
+| B | Bangladesh (BD) |
+| B | Barbados (BB) |
+| B | Belarus (BY) |
+| B | Belgium (BE) |
+| B | Belize (BZ) |
+| B | Benin (BJ) |
+| B | Bermuda (BM) |
+| B | Bhutan (BT) |
+| B | Bolivia (BO) |
+| B | Bosnia and Herzegovina (BA) |
+| B | Botswana (BW) |
+| B | Bouvet Island (BV) |
+| B | Brazil (BR) |
+| B | British Indian Ocean Territory (IO) |
+| B | Brunei Darussalam (BN) |
+| B | Bulgaria (BG) |
+| B | Burkina Faso (BF) |
+| B | Burundi (BI) |
+| C | Cambodia (KH) |
+| C | Cameroon (CM) |
+| C | Canada (CA) |
+| C | Cape Verde (CV) |
+| C | Cayman Islands (KY) |
+| C | Central African Republic (CF) |
+| C | Chad (TD) |
+| C | Chile (CL) |
+| C | China (CN) |
+| C | Christmas Island (CX) |
+| C | Cocos (Keeling) Islands (CC) |
+| C | Colombia (CO) |
+| C | Comoros (KM) |
+| C | Congo (CG) |
+| C | Congo, The Democratic Republic of the (CD) |
+| C | Cook Islands (CK) |
+| C | Costa Rica (CR) |
+| C | Cote D'Ivoire (CI) |
+| C | Croatia (HR) |
+| C | Cuba (CU) |
+| C | Cyprus (CY) |
+| C | Czech Republic (CZ) |
+| D | Denmark (DK) |
+| D | Djibouti (DJ) |
+| D | Dominica (DM) |
+| D | Dominican Republic (DO) |
+| E | Ecuador (EC) |
+| E | Egypt (EG) |
+| E | El Salvador (SV) |
+| E | Equatorial Guinea (GQ) |
+| E | Eritrea (ER) |
+| E | Estonia (EE) |
+| E | Ethiopia (ET) |
+| F | Falkland Islands (Malvinas) (FK) |
+| F | Faroe Islands (FO) |
+| F | Fiji (FJ) |
+| F | Finland (FI) |
+| F | France (FR) |
+| F | French Guiana (GF) |
+| F | French Polynesia (PF) |
+| F | French Southern Territories (TF) |
+| G | Gabon (GA) |
+| G | Gambia (GM) |
+| G | Georgia (GE) |
+| G | Germany (DE) |
+| G | Ghana (GH) |
+| G | Gibraltar (GI) |
+| G | Greece (GR) |
+| G | Greenland (GL) |
+| G | Grenada (GD) |
+| G | Guadeloupe (GP) |
+| G | Guam (GU) |
+| G | Guatemala (GT) |
+| G | Guernsey (GG) |
+| G | Guinea (GN) |
+| G | Guinea-Bissau (GW) |
+| G | Guyana (GY) |
+| H | Haiti (HT) |
+| H | Heard Island and Mcdonald Islands (HM) |
+| H | Holy See (Vatican City State) (VA) |
+| H | Honduras (HN) |
+| H | Hong Kong (HK) |
+| H | Hungary (HU) |
+| I | Iceland (IS) |
+| I | India (IN) |
+| I | Indonesia (ID) |
+| I | Iran, Islamic Republic Of (IR) |
+| I | Iraq (IQ) |
+| I | Ireland (IE) |
+| I | Isle of Man (IM) |
+| I | Israel (IL) |
+| I | Italy (IT) |
+| J | Jamaica (JM) |
+| J | Japan (JP) |
+| J | Jersey (JE) |
+| J | Jordan (JO) |
+| K | Kazakhstan (KZ) |
+| K | Kenya (KE) |
+| K | Kiribati (KI) |
+| K | Korea, Democratic People'S Republic of (KP) |
+| K | Korea, Republic of (KR) |
+| K | Kuwait (KW) |
+| K | Kyrgyzstan (KG) |
+| L | Lao People'S Democratic Republic (LA) |
+| L | Latvia (LV) |
+| L | Lebanon (LB) |
+| L | Lesotho (LS) |
+| L | Liberia (LR) |
+| L | Libyan Arab Jamahiriya (LY) |
+| L | Liechtenstein (LI) |
+| L | Lithuania (LT) |
+| L | Luxembourg (LU) |
+| M | Macao (MO) |
+| M | Macedonia, The Former Yugoslav Republic of (MK) |
+| M | Madagascar (MG) |
+| M | Malawi (MW) |
+| M | Malaysia (MY) |
+| M | Maldives (MV) |
+| M | Mali (ML) |
+| M | Malta (MT) |
+| M | Marshall Islands (MH) |
+| M | Martinique (MQ) |
+| M | Mauritania (MR) |
+| M | Mauritius (MU) |
+| M | Mayotte (YT) |
+| M | Mexico (MX) |
+| M | Micronesia, Federated States of (FM) |
+| M | Moldova, Republic of (MD) |
+| M | Monaco (MC) |
+| M | Mongolia (MN) |
+| M | Montserrat (MS) |
+| M | Morocco (MA) |
+| M | Mozambique (MZ) |
+| M | Myanmar (MM) |
+| N | Namibia (NA) |
+| N | Nauru (NR) |
+| N | Nepal (NP) |
+| N | Netherlands (NL) |
+| N | Netherlands Antilles (AN) |
+| N | New Caledonia (NC) |
+| N | New Zealand (NZ) |
+| N | Nicaragua (NI) |
+| N | Niger (NE) |
+| N | Nigeria (NG) |
+| N | Niue (NU) |
+| N | Norfolk Island (NF) |
+| N | Northern Mariana Islands (MP) |
+| N | Norway (NO) |
+| O | Oman (OM) |
+| P | Pakistan (PK) |
+| P | Palau (PW) |
+| P | Palestinian Territory, Occupied (PS) |
+| P | Panama (PA) |
+| P | Papua New Guinea (PG) |
+| P | Paraguay (PY) |
+| P | Peru (PE) |
+| P | Philippines (PH) |
+| P | Pitcairn (PN) |
+| P | Poland (PL) |
+| P | Portugal (PT) |
+| P | Puerto Rico (PR) |
+| Q | Qatar (QA) |
+| R | Reunion (RE) |
+| R | Romania (RO) |
+| R | Russian Federation (RU) |
+| R | RWANDA (RW) |
+| S | Saint Helena (SH) |
+| S | Saint Kitts and Nevis (KN) |
+| S | Saint Lucia (LC) |
+| S | Saint Pierre and Miquelon (PM) |
+| S | Saint Vincent and the Grenadines (VC) |
+| S | Samoa (WS) |
+| S | San Marino (SM) |
+| S | Sao Tome and Principe (ST) |
+| S | Saudi Arabia (SA) |
+| S | Senegal (SN) |
+| S | Serbia and Montenegro (CS) |
+| S | Seychelles (SC) |
+| S | Sierra Leone (SL) |
+| S | Singapore (SG) |
+| S | Slovakia (SK) |
+| S | Slovenia (SI) |
+| S | Solomon Islands (SB) |
+| S | Somalia (SO) |
+| S | South Africa (ZA) |
+| S | South Georgia and the South Sandwich Islands (GS) |
+| S | Spain (ES) |
+| S | Sri Lanka (LK) |
+| S | Sudan (SD) |
+| S | Suriname (SR) |
+| S | Svalbard and Jan Mayen (SJ) |
+| S | Swaziland (SZ) |
+| S | Sweden (SE) |
+| S | Switzerland (CH) |
+| S | Syrian Arab Republic (SY) |
+| T | Tajikistan (TJ) |
+| T | Tanzania, United Republic of (TZ) |
+| T | Thailand (TH) |
+| T | Timor-Leste (TL) |
+| T | Togo (TG) |
+| T | Tokelau (TK) |
+| T | Tonga (TO) |
+| T | Trinidad and Tobago (TT) |
+| T | Tunisia (TN) |
+| T | Turkey (TR) |
+| T | Turkmenistan (TM) |
+| T | Turks and Caicos Islands (TC) |
+| T | Tuvalu (TV) |
+| U | Uganda (UG) |
+| U | Ukraine (UA) |
+| U | United Arab Emirates (AE) |
+| U | United Kingdom (GB) |
+| U | United States (US) |
+| U | United States Minor Outlying Islands (UM) |
+| U | Uruguay (UY) |
+| U | Uzbekistan (UZ) |
+| V | Vanuatu (VU) |
+| V | Venezuela (VE) |
+| V | Viet Nam (VN) |
+| V | Virgin Islands, British (VG) |
+| V | Virgin Islands, U.S. (VI) |
+| W | Wallis and Futuna (WF) |
+| W | Western Sahara (EH) |
+| Y | Yemen (YE) |
+| Z | Zambia (ZM) |
+| Z | Zimbabwe (ZW) |
+
+</details>
+
+### Symbols by state
+
+Show [Check](../../../design/kit-icons/check.svg) for a selected option. The default empty list uses [Inbox](../../../design/kit-icons/inbox.svg). Preserve custom empty content where the example supplies it.
+
+Kit source under `crates/component/src` — `searchable_list/item.rs`, `select.rs`, `combobox.rs`.
 <!-- kit-reference-end -->
 
 ## Context

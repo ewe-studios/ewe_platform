@@ -28,6 +28,30 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/24-diff.jpg](../../../design/explorer-review/reference/light/24-diff.jpg) | 1141 × 1399 | 222, 254, 655, 733 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 24-diff](../../../design/explorer-review/reference/light/24-diff.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Diff | 272 | 61 | 38 | 18 |
+| Readonly unified and Git patches, merge conflicts and source files, with review comments. | 272 | 99 | 651 | 16 |
+| Find in the diff | 834 | 158 | 91 | 11 |
+| Options | 1066 | 158 | 49 | 14 |
+| Pull request | 272 | 194 | 85 | 16 |
+| max_attempts: 5, | 479 | 368 | 122 | 15 |
+| /// Returns the delay before the next attempt. | 417 | 497 | 357 | 13 |
+| Resolve | 1064 | 595 | 43 | 10 |
+| /// Whether another request may be attempted. | 417 | 703 | 349 | 13 |
+
+</details>
+
 ### Resolve the review on the modified line
 
 The Pull request example compares src/retry.rs. The patch changes the attempt limit from 3 to 5, adds capped exponential delay and revises the description.

@@ -39,6 +39,32 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/49-numberinput.jpg](../../../design/explorer-review/reference/light/49-numberinput.jpg) | 1141 × 1399 | 203, 268, 356, 421, 509, 566, 654, 719, 807, 872, 960, 1025 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 49-numberinput](../../../design/explorer-review/reference/light/49-numberinput.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Adjust constrained numeric values precisely with typing or increment and decrement controls. | 272 | 99 | 677 | 16 |
+| Default | 272 | 156 | 51 | 12 |
+| Application-managed step events. | 271 | 179 | 190 | 11 |
+| Disabled | 272 | 309 | 61 | 12 |
+| Suffix | 272 | 462 | 41 | 12 |
+| Unsized Integer | 642 | 532 | 101 | 14 |
+| Range | 272 | 607 | 44 | 15 |
+| Step buttons disable at the minimum and maximum. | 272 | 630 | 287 | 11 |
+| Number format | 272 | 760 | 109 | 12 |
+| Grouping, decimals, range, and step. | 272 | 783 | 203 | 11 |
+| Custom style | 272 | 913 | 93 | 15 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.
@@ -77,6 +103,12 @@ Scenario: Choose NumberInput among matching titles
   And the sidebar search still contains "input"
   And the body shows the NumberInput example
 ```
+
+### Symbols by state
+
+Use [Minus](../../../design/kit-icons/minus.svg) for decrease and [Plus](../../../design/kit-icons/plus.svg) for increase. Keep both symbols in place when a limit disables one direction.
+
+Kit source under `crates/component/src` — `input/number_input.rs`.
 <!-- kit-reference-end -->
 
 ## Context

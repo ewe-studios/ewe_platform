@@ -39,6 +39,91 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/48-notification.jpg](../../../design/explorer-review/reference/light/48-notification.jpg) | 1141 × 1399 | 239, 304, 392, 457, 545, 610, 698, 763, 851, 916, 1004, 1069, 1157, 1222, 1310 |
 | [light/48-notification-page2.jpg](../../../design/explorer-review/reference/light/48-notification-page2.jpg) | 1141 × 1399 | 195, 283, 348, 436, 501, 589, 654, 742, 855, 958, 1023, 1111, 1176, 1264, 1329 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 48-notification](../../../design/explorer-review/reference/light/48-notification.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Notification | 272 | 61 | 125 | 18 |
+| Show transient feedback without interrupting the current task. | 272 | 100 | 448 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| Show a short message. | 272 | 215 | 126 | 11 |
+| Show Notification | 642 | 266 | 112 | 11 |
+| Types | 272 | 345 | 42 | 15 |
+| Use semantic treatments for common outcomes. | 272 | 368 | 270 | 9 |
+| Info | 562 | 419 | 23 | 11 |
+| Success | 623 | 419 | 53 | 11 |
+| Warning | 713 | 419 | 53 | 14 |
+| Error | 804 | 420 | 31 | 10 |
+| Title and description | 272 | 497 | 146 | 16 |
+| Info | 562 | 572 | 23 | 12 |
+| Success | 623 | 572 | 53 | 12 |
+| Warning | 713 | 572 | 54 | 15 |
+| Error | 804 | 573 | 31 | 10 |
+| Unique | 272 | 650 | 50 | 16 |
+| Replace duplicate notifications by type. | 272 | 674 | 218 | 11 |
+| Unique Notification | 636 | 725 | 122 | 14 |
+| Keyed | 272 | 804 | 43 | 15 |
+| Keep separate unique notifications with keys. | 272 | 827 | 250 | 11 |
+| B Notification | 716 | 878 | 86 | 11 |
+| Action | 272 | 957 | 44 | 12 |
+| Notification with Title | 630 | 1031 | 136 | 11 |
+| Lifecycle | 272 | 1110 | 63 | 15 |
+| Handle body clicks and close events independently. | 272 | 1133 | 288 | 11 |
+| Click vs Close | 653 | 1184 | 89 | 11 |
+| Placement per notification | 272 | 1263 | 188 | 15 |
+| TopLeft | 340 | 1337 | 49 | 14 |
+| TopRight | 534 | 1337 | 57 | 14 |
+| LeftCenter | 631 | 1337 | 68 | 11 |
+| RightCenter | 738 | 1337 | 76 | 14 |
+| BottomLeft | 854 | 1337 | 71 | 11 |
+| TopCenter | 428 | 1338 | 68 | 13 |
+| BottomCenter | 965 | 1338 | 90 | 10 |
+
+[Light · 48-notification-page2](../../../design/explorer-review/reference/light/48-notification-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Notification | 272 | 61 | 125 | 18 |
+| Show transient feedback without interrupting the current task. | 272 | 99 | 448 | 16 |
+| Unique Notification | 636 | 157 | 122 | 14 |
+| Keyed | 272 | 236 | 43 | 15 |
+| Keep separate unique notifications with keys. | 272 | 259 | 250 | 11 |
+| B Notification | 716 | 310 | 86 | 11 |
+| Action | 272 | 389 | 44 | 12 |
+| Notification with Title | 630 | 463 | 136 | 11 |
+| Lifecycle | 272 | 541 | 63 | 16 |
+| Handle body clicks and close events independently. | 272 | 565 | 288 | 11 |
+| Click vs Close | 653 | 608 | 89 | 28 |
+| Placement per notification | 272 | 695 | 188 | 15 |
+| TopLeft | 340 | 769 | 49 | 14 |
+| TopRight | 534 | 769 | 57 | 14 |
+| LeftCenter | 631 | 769 | 68 | 11 |
+| RightCenter | 738 | 769 | 76 | 14 |
+| BottomLeft | 854 | 769 | 71 | 11 |
+| TopCenter | 428 | 770 | 68 | 13 |
+| BottomCenter | 965 | 770 | 90 | 10 |
+| BottomRight | 658 | 817 | 79 | 14 |
+| System notification | 272 | 896 | 137 | 15 |
+| System only | 580 | 985 | 78 | 14 |
+| In-app and system | 697 | 985 | 118 | 14 |
+| Custom content | 272 | 1064 | 115 | 12 |
+| Render application-owned notification content. | 272 | 1087 | 261 | 11 |
+| Show Custom Notification | 615 | 1138 | 166 | 11 |
+| Manual close | 272 | 1217 | 94 | 12 |
+| Keep a notification visible until it is dismissed. | 272 | 1240 | 254 | 11 |
+| Show | 627 | 1291 | 34 | 11 |
+| Dismiss All | 701 | 1291 | 68 | 11 |
+
+</details>
+
 ### Replace a repeated unique notification
 
 The default trigger produces “This is a notification.” The unique example uses “This is a unique notification.”
@@ -72,6 +157,12 @@ Scenario: Keep an automatic notice while reading it
 ```
 
 Kit sources under `crates` — `component/src/notification.rs`, `base/src/toast.rs`.
+
+### Symbols by state
+
+Information uses [Info](../../../design/kit-icons/info.svg). Success uses [CircleCheck](../../../design/kit-icons/circle-check.svg). Warning uses [TriangleAlert](../../../design/kit-icons/triangle-alert.svg). Error uses [CircleX](../../../design/kit-icons/circle-x.svg). The close action uses [Close](../../../design/kit-icons/close.svg).
+
+Kit source under `crates/component/src` — `notification.rs`.
 <!-- kit-reference-end -->
 
 ## Context

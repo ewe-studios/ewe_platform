@@ -53,6 +53,92 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/36-input-visual-only-page2.jpg](../../../design/explorer-review/reference/light/36-input-visual-only-page2.jpg) | 1141 × 1399 | 285, 373, 486, 574, 681, 769, 902, 990, 1123, 1211, 1276, 1364 |
 | [light/36-input-visual-only-page3.jpg](../../../design/explorer-review/reference/light/36-input-visual-only-page3.jpg) | 1141 × 1399 | 147, 206, 294, 385, 473, 538, 626, 691, 779, 796, 977, 1080, 1145, 1233, 1329 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 36-input-visual-only](../../../design/explorer-review/reference/light/36-input-visual-only.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Input | 272 | 62 | 55 | 21 |
+| Capture and validate short-form text, credentials, identifiers, and formatted values. | 272 | 100 | 597 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| Text, email, and clearable inputs. | 271 | 215 | 181 | 11 |
+| Enter text here... | 454 | 315 | 105 | 10 |
+| States | 272 | 393 | 45 | 12 |
+| Disabled, read-only and revealable password inputs. | 272 | 416 | 294 | 11 |
+| This is disabled input | 454 | 468 | 135 | 12 |
+| This is read-only input | 453 | 515 | 144 | 14 |
+| Content type | 272 | 642 | 93 | 15 |
+| Content types adapt input behavior. | 272 | 665 | 199 | 11 |
+| Name | 443 | 717 | 36 | 10 |
+| Jane Doe | 658 | 717 | 59 | 10 |
+| jane.doe | 657 | 764 | 54 | 14 |
+| Username | 443 | 765 | 65 | 10 |
+| Password | 443 | 812 | 60 | 11 |
+| New password | 443 | 860 | 93 | 14 |
+| One-time code | 443 | 908 | 95 | 11 |
+| Email | 443 | 956 | 33 | 11 |
+| jane.doe@example.com | 657 | 956 | 153 | 14 |
+| Telephone | 442 | 1004 | 66 | 14 |
+| https://example.com | 658 | 1052 | 130 | 14 |
+| URL | 443 | 1053 | 26 | 10 |
+| Credit card number | 443 | 1100 | 124 | 11 |
+| Credit card expiration | 443 | 1148 | 138 | 14 |
+| Credit card security code | 443 | 1196 | 162 | 14 |
+| Postal code | 443 | 1244 | 74 | 11 |
+| Alignment | 272 | 1323 | 72 | 15 |
+| Align text to the center or end. | 271 | 1346 | 168 | 11 |
+
+[Light · 36-input-visual-only-page2](../../../design/explorer-review/reference/light/36-input-visual-only-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Input | 272 | 62 | 55 | 21 |
+| Capture and validate short-form text, credentials, identifiers, and formatted values. | 272 | 99 | 597 | 16 |
+| Composed states | 272 | 326 | 126 | 15 |
+| Composed inputs support disabled state. | 272 | 349 | 228 | 11 |
+| Currency | 272 | 527 | 65 | 15 |
+| Format currency while retaining its value. | 272 | 550 | 227 | 11 |
+| Phone mask | 272 | 722 | 88 | 12 |
+| Expose formatted and raw phone values. | 272 | 745 | 225 | 11 |
+| Mask pattern | 272 | 943 | 94 | 15 |
+| Combine letter and number placeholders. | 272 | 966 | 229 | 11 |
+| Validation | 272 | 1164 | 69 | 12 |
+| Validate values while the user types. | 271 | 1187 | 201 | 11 |
+| validate to limit float number. | 453 | 1238 | 186 | 11 |
+| Clear on Escape | 272 | 1317 | 116 | 15 |
+| Clear a value with its action or Escape. | 272 | 1340 | 213 | 11 |
+
+[Light · 36-input-visual-only-page3](../../../design/explorer-review/reference/light/36-input-visual-only-page3.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Input | 272 | 62 | 55 | 21 |
+| Capture and validate short-form text, credentials, identifiers, and formatted values. | 272 | 99 | 593 | 16 |
+| Custom appearance | 272 | 247 | 145 | 15 |
+| Remove the default field appearance. | 272 | 270 | 206 | 11 |
+| Custom Input use monospace, 0123456789. | 477 | 333 | 325 | 14 |
+| Context menu | 272 | 426 | 100 | 12 |
+| Text color | 272 | 579 | 70 | 12 |
+| Apply a semantic text color. | 271 | 602 | 156 | 11 |
+| Custom text color input | 454 | 645 | 150 | 29 |
+| Atomic inline tokens | 272 | 731 | 144 | 13 |
+| References keep their identity through selection, deletion and undo. Copy returns the underlying text. | 272 | 755 | 568 | 11 |
+| Text | 288 | 891 | 27 | 10 |
+| References | 289 | 917 | 71 | 11 |
+| List | 272 | 1017 | 25 | 13 |
+| Down and Up highlight a row, Enter accepts it, and Enter with none highlighted submits the text. | 272 | 1056 | 536 | 11 |
+| Metric, such as cpu.load | 454 | 1107 | 156 | 13 |
+| Completion | 272 | 1185 | 82 | 16 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.

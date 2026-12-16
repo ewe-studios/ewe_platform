@@ -38,6 +38,33 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/06-avatar.jpg](../../../design/explorer-review/reference/light/06-avatar.jpg) | 1141 × 1399 | 239, 320, 408, 489, 577, 726, 814, 947, 1035, 1168 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 06-avatar](../../../design/explorer-review/reference/light/06-avatar.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Avatar | 271 | 62 | 70 | 17 |
+| Represent a person or organization with an image or fallback. | 272 | 100 | 440 | 15 |
+| Image | 272 | 192 | 43 | 15 |
+| Use an image when one is available. | 272 | 215 | 198 | 11 |
+| Fallback | 272 | 361 | 58 | 12 |
+| Show initials or an icon when no image is available. | 272 | 384 | 282 | 11 |
+| Group | 272 | 530 | 43 | 15 |
+| Groups can limit visible avatars and show overflow. | 272 | 553 | 283 | 11 |
+| Custom shape | 272 | 767 | 103 | 15 |
+| Set an explicit size and corner radius. | 272 | 790 | 206 | 11 |
+| Custom style | 272 | 988 | 93 | 15 |
+| Add borders and shadows to the image. | 272 | 1011 | 219 | 11 |
+
+</details>
+
 ### Preserve both portrait groups at every size
 
 Use the Kit portraits in order. Their account numbers are 5518, 28998859, 20092316, 22312482, 150917089 and 20337280.

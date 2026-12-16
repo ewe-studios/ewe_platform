@@ -31,6 +31,33 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/57-resizable.jpg](../../../design/explorer-review/reference/light/57-resizable.jpg) | 1141 × 1399 | 203, 220, 480, 739, 819, 836, 936, 953, 1352 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 57-resizable](../../../design/explorer-review/reference/light/57-resizable.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Resizable | 272 | 61 | 103 | 18 |
+| The resizable panels. | 272 | 100 | 151 | 15 |
+| Nested Panels | 272 | 156 | 103 | 12 |
+| Combines horizontal and vertical splits with constrained panel sizes. | 272 | 179 | 381 | 11 |
+| Left (120px .. | 306 | 243 | 93 | 16 |
+| Right | 824 | 243 | 37 | 16 |
+| Center | 456 | 244 | 48 | 12 |
+| 300px) | 306 | 270 | 50 | 15 |
+| Center | 306 | 503 | 48 | 12 |
+| Growing Panel | 272 | 889 | 102 | 15 |
+| Left 2 | 306 | 976 | 40 | 13 |
+| Right (Grow) | 506 | 976 | 89 | 16 |
+
+</details>
+
 ### Constrain both directions of a nested split
 
 In Nested Panels, Left accepts 120 to 300 pixels of width. Bottom accepts 80 to 150 pixels of height. Keep Center and Right beside Left.

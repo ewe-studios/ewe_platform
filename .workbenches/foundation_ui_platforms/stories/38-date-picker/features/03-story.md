@@ -35,6 +35,61 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/21-datepicker.jpg](../../../design/explorer-review/reference/light/21-datepicker.jpg) | 1141 × 1399 | 239, 339, 427, 615, 703, 856, 944, 1009, 1097, 1162, 1250, 1315 |
 | [light/21-datepicker-page2.jpg](../../../design/explorer-review/reference/light/21-datepicker-page2.jpg) | 1141 × 1399 | 200, 288, 476, 564, 717, 805, 870, 958, 1023, 1111, 1176, 1264, 1329 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 21-datepicker](../../../design/explorer-review/reference/light/21-datepicker.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| DatePicker | 272 | 61 | 118 | 18 |
+| A date picker to select a date or date range. | 272 | 90 | 315 | 32 |
+| Default | 272 | 192 | 51 | 12 |
+| Single-date selection with presets and clear action. | 272 | 215 | 285 | 11 |
+| Date and time | 272 | 380 | 100 | 12 |
+| Edit the time of day below the calendar; changes apply as you make them. | 272 | 403 | 413 | 11 |
+| With seconds | 570 | 498 | 86 | 11 |
+| 12-hour clock | 571 | 542 | 89 | 11 |
+| Disabled dates | 272 | 656 | 106 | 12 |
+| Matchers can block intervals, ranges, or custom dates. | 272 | 679 | 304 | 11 |
+| Date range | 272 | 897 | 78 | 15 |
+| Empty range | 272 | 1050 | 90 | 15 |
+| Empty range with presets. | 272 | 1073 | 143 | 11 |
+| Range mode picker | 570 | 1124 | 123 | 14 |
+| Year range | 272 | 1203 | 76 | 15 |
+| Custom year range. | 272 | 1226 | 106 | 11 |
+| Select birthday | 570 | 1277 | 96 | 13 |
+
+[Light · 21-datepicker-page2](../../../design/explorer-review/reference/light/21-datepicker-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| DatePicker | 272 | 61 | 118 | 18 |
+| A date picker to select a date or date range. | 271 | 99 | 316 | 16 |
+| Date and time | 272 | 241 | 100 | 12 |
+| Edit the time of day below the calendar; changes apply as you make them. | 272 | 264 | 413 | 11 |
+| With seconds | 570 | 359 | 86 | 11 |
+| 12-hour clock | 571 | 403 | 89 | 11 |
+| Disabled dates | 272 | 516 | 106 | 13 |
+| Matchers can block intervals, ranges, or custom dates. | 272 | 540 | 308 | 11 |
+| Date range | 272 | 758 | 78 | 15 |
+| Empty range | 272 | 911 | 90 | 15 |
+| Empty range with presets. | 272 | 934 | 146 | 11 |
+| Range mode picker | 570 | 985 | 123 | 14 |
+| Year range | 272 | 1064 | 76 | 15 |
+| Custom year range. | 272 | 1087 | 109 | 11 |
+| Select birthday | 570 | 1138 | 96 | 14 |
+| Custom style | 272 | 1217 | 93 | 15 |
+| Appearance-free input. | 271 | 1240 | 127 | 11 |
+| Without appearance | 568 | 1291 | 130 | 14 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.
@@ -92,6 +147,13 @@ Kit sources under `crates` — `component/src/time/date_picker.rs`, `component/s
 ### Live Kit observation on Mac
 
 The single date has a Clear action. The range ends four days after its start in this capture. Use the session date for relative examples.
+
+### Symbols by state
+
+The calendar uses [ChevronLeft](../../../design/kit-icons/chevron-left.svg) and [ChevronRight](../../../design/kit-icons/chevron-right.svg) for month navigation. Reverse the directions in right-to-left layouts.
+The date picker trigger uses [Calendar](../../../design/kit-icons/calendar.svg).
+
+Kit source under `crates/component/src` — `time/calendar.rs`, `time/date_picker.rs`.
 <!-- kit-reference-end -->
 
 ## Context

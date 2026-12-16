@@ -31,6 +31,30 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/50-otpinput.jpg](../../../design/explorer-review/reference/light/50-otpinput.jpg) | 1141 × 1399 | 247, 312, 408, 521, 617, 705, 801, 866 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 50-otpinput](../../../design/explorer-review/reference/light/50-otpinput.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Enter short verification and recovery codes with clear grouping and masking controls. | 272 | 100 | 616 | 15 |
+| Default | 272 | 200 | 51 | 12 |
+| Six cells with masking and value updates. | 272 | 223 | 229 | 11 |
+| Grouping | 272 | 361 | 65 | 15 |
+| Cells can be shown as one or several groups. | 272 | 384 | 249 | 11 |
+| Custom size | 272 | 570 | 88 | 12 |
+| Custom cell dimensions. | 272 | 593 | 133 | 9 |
+| Disabled | 272 | 754 | 61 | 12 |
+| Disabled input with a value. | 272 | 777 | 150 | 11 |
+
+</details>
+
 ### Hide digits without changing their order
 
 The default input has six cells. The grouping examples contrast one continuous group with three groups.
@@ -62,6 +86,12 @@ Scenario: Choose OtpInput among matching titles
   And the sidebar search still contains "input"
   And the body shows the OtpInput example
 ```
+
+### Symbols by state
+
+Use [Asterisk](../../../design/kit-icons/asterisk.svg) in each filled masked cell. An empty cell has no symbol. Disabled cells keep their faint marks.
+
+Kit source under `crates/component/src` — `input/otp_input.rs`.
 <!-- kit-reference-end -->
 
 ## Context

@@ -29,6 +29,29 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/42-liveregion.jpg](../../../design/explorer-review/reference/light/42-liveregion.jpg) | 1141 × 1399 | 203, 268, 368, 433 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 42-liveregion](../../../design/explorer-review/reference/light/42-liveregion.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| LiveRegion | 272 | 61 | 118 | 23 |
+| Announce status changes to screen readers without moving focus. | 272 | 100 | 480 | 15 |
+| Polite | 272 | 156 | 39 | 12 |
+| Focus stays on the button; the status is announced after current speech. | 272 | 179 | 406 | 11 |
+| Save | 640 | 231 | 30 | 10 |
+| Assertive | 272 | 321 | 66 | 12 |
+| Interrupts current speech. Reserve for errors that block the task. | 272 | 344 | 360 | 11 |
+| Fail Save | 664 | 395 | 55 | 11 |
+
+</details>
+
 ### Recover after a failed save
 
 Begin with “Not saved”. Save announces “Saved 1 time” politely, without moving focus. Fail Save interrupts speech with “Could not save: disk full”.

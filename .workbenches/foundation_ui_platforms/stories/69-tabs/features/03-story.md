@@ -42,6 +42,76 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/75-tabs.jpg](../../../design/explorer-review/reference/light/75-tabs.jpg) | 1141 × 1399 | 220, 286, 355, 424, 493, 558, 627, 692, 761, 826, 895, 1029, 1046, 1149, 1262, 1350 |
 | [light/75-tabs-page2.jpg](../../../design/explorer-review/reference/light/75-tabs-page2.jpg) | 1141 × 1399 | 200, 269, 338, 407, 472, 541, 606, 675, 740, 809, 943, 960, 1063, 1176, 1264, 1329 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 75-tabs](../../../design/explorer-review/reference/light/75-tabs.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Tabs | 271 | 61 | 51 | 18 |
+| Tabs | 272 | 192 | 33 | 12 |
+| Profile | 430 | 248 | 40 | 11 |
+| Account | 349 | 249 | 53 | 10 |
+| Documents | 498 | 249 | 72 | 10 |
+| Underline Tabs | 272 | 327 | 107 | 12 |
+| Account | 288 | 384 | 53 | 10 |
+| Pill Tabs | 272 | 465 | 58 | 12 |
+| Outline Tabs | 272 | 599 | 89 | 12 |
+| Profile | 394 | 654 | 40 | 11 |
+| Documents &amp; Files | 474 | 654 | 119 | 11 |
+| Settings | 814 | 654 | 52 | 14 |
+| Mail | 633 | 655 | 25 | 10 |
+| Appearance | 697 | 655 | 77 | 13 |
+| About | 905 | 655 | 38 | 10 |
+| License | 983 | 655 | 48 | 10 |
+| Segmented Tabs | 272 | 733 | 120 | 15 |
+| Settings | 505 | 788 | 52 | 14 |
+| About | 584 | 789 | 38 | 10 |
+| License | 650 | 789 | 48 | 10 |
+| Folder Tabs | 272 | 867 | 83 | 12 |
+| Dynamic Tabs | 272 | 1087 | 100 | 15 |
+| onto another to move it before or after that tab. | 272 | 1125 | 263 | 9 |
+| Filling Space | 272 | 1303 | 90 | 15 |
+
+[Light · 75-tabs-page2](../../../design/explorer-review/reference/light/75-tabs-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Tabs | 271 | 61 | 51 | 18 |
+| Profile | 430 | 162 | 40 | 11 |
+| Settings | 755 | 162 | 52 | 14 |
+| About | 834 | 162 | 38 | 11 |
+| Account | 349 | 163 | 53 | 10 |
+| Underline Tabs | 272 | 240 | 107 | 13 |
+| Pill Tabs | 272 | 378 | 58 | 13 |
+| Outline Tabs | 272 | 512 | 89 | 13 |
+| Profile | 394 | 568 | 40 | 11 |
+| Documents &amp; Files | 474 | 568 | 119 | 11 |
+| Mail | 633 | 568 | 25 | 11 |
+| Settings | 814 | 568 | 52 | 14 |
+| Appearance | 697 | 569 | 77 | 13 |
+| About | 905 | 569 | 38 | 10 |
+| License | 983 | 569 | 48 | 10 |
+| Segmented Tabs | 272 | 647 | 120 | 15 |
+| Settings | 505 | 702 | 52 | 14 |
+| License | 650 | 702 | 48 | 11 |
+| About | 584 | 703 | 38 | 10 |
+| Folder Tabs | 272 | 781 | 83 | 12 |
+| Dynamic Tabs | 272 | 1000 | 100 | 16 |
+| onto another to move it before or after that tab. | 272 | 1039 | 266 | 9 |
+| Filling Space | 272 | 1216 | 90 | 16 |
+| Segmented tabs can share the available width equally. | 272 | 1240 | 302 | 11 |
+| About | 475 | 1291 | 38 | 11 |
+| Profile | 881 | 1291 | 40 | 11 |
+
+</details>
+
 ### Skip a disabled profile tab
 
 In the strip containing Documents & Files, keep Profile disabled. Mail, Appearance, Settings, About and License follow Documents & Files.

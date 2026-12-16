@@ -22,6 +22,39 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/22-descriptionlist.jpg](../../../design/explorer-review/reference/light/22-descriptionlist.jpg) | 1141 × 1399 | No continuous line in the measured area |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 22-descriptionlist](../../../design/explorer-review/reference/light/22-descriptionlist.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| DescriptionList | 272 | 61 | 163 | 22 |
+| Present labels and values in a structured summary. | 272 | 100 | 366 | 15 |
+| Name | 348 | 228 | 36 | 10 |
+| GPUI Component | 468 | 228 | 125 | 15 |
+| Description | 348 | 262 | 72 | 13 |
+| You can easily create your native desktop application by using GPUI | 467 | 364 | 488 | 16 |
+| Component. | 468 | 391 | 87 | 15 |
+| Author | 827 | 425 | 43 | 11 |
+| Longbridge | 947 | 425 | 81 | 16 |
+| Version | 347 | 426 | 47 | 10 |
+| License | 588 | 426 | 48 | 10 |
+| UI, Desktop, | 947 | 469 | 87 | 16 |
+| Category | 828 | 470 | 58 | 13 |
+| Repository | 348 | 483 | 68 | 13 |
+| Framework | 947 | 495 | 80 | 13 |
+| This is a long | 347 | 530 | 84 | 14 |
+| label for | 348 | 553 | 51 | 11 |
+| Platform | 348 | 576 | 53 | 11 |
+
+</details>
+
 ### Keep labels paired when changing orientation
 
 Options offers Vertical followed by Bordered. The border starts enabled. The long platform value lists macOS, Windows, Linux.

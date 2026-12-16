@@ -23,6 +23,75 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/01-introduction.jpg](../../../design/explorer-review/reference/light/01-introduction.jpg) | 1141 × 1399 | No continuous line in the measured area |
 | [light/01-introduction-page2.jpg](../../../design/explorer-review/reference/light/01-introduction-page2.jpg) | 1141 × 1399 | 381, 420, 459, 522, 585, 1219, 1258, 1297, 1336 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 01-introduction](../../../design/explorer-review/reference/light/01-introduction.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Introduction | 272 | 61 | 131 | 18 |
+| GPUI Kit | 666 | 299 | 64 | 13 |
+| Build fantastic, high-performance desktop apps with Rust and GPUI. | 272 | 414 | 492 | 16 |
+| application-grade data, layout, and editing capabilities, all built on a reusable foundation of behavior, state, and | 272 | 478 | 799 | 16 |
+| text | 1090 | 613 | 21 | 8 |
+| gpui-kit | 289 | 634 | 61 | 13 |
+| The one crate applications depend on | 452 | 634 | 281 | 13 |
+| Unstyled behavior, state, and infrastructure | 453 | 655 | 343 | 13 |
+| GPUI Component: the complete styled UI system | 453 | 676 | 351 | 13 |
+| supplies the styled catalog. | 272 | 777 | 196 | 16 |
+| verification commands. | 271 | 841 | 168 | 13 |
+| Features | 272 | 903 | 84 | 15 |
+| polished interactions and productive defaults. | 294 | 963 | 329 | 16 |
+| commercial desktop application. | 294 | 1019 | 233 | 16 |
+| covered by tests. | 294 | 1105 | 122 | 16 |
+| assert state, focus, layout, and accessibility. | 294 | 1161 | 316 | 16 |
+| thousands of rows. | 293 | 1277 | 137 | 13 |
+
+[Light · 01-introduction-page2](../../../design/explorer-review/reference/light/01-introduction-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Introduction | 272 | 61 | 131 | 18 |
+| every capability granted explicitly. | 294 | 136 | 243 | 16 |
+| Framework Architecture | 272 | 227 | 234 | 16 |
+| Three layers. One ecosystem. | 272 | 266 | 248 | 17 |
+| should be extensible in JavaScript after it ships. | 272 | 349 | 342 | 16 |
+| gpui-component | 289 | 396 | 108 | 14 |
+| gpui-base | 539 | 396 | 69 | 14 |
+| gpui-shell | 841 | 396 | 77 | 14 |
+| Complete, styled components | 285 | 435 | 203 | 14 |
+| Unstyled behavior and infrastructure | 535 | 435 | 248 | 14 |
+| JavaScript runtime hosted by Rust | 837 | 435 | 233 | 14 |
+| Full control over structure and visual | 535 | 474 | 246 | 11 |
+| Productive defaults with theming | 285 | 486 | 223 | 14 |
+| Capabilities granted one at a time | 837 | 486 | 227 | 14 |
+| design | 535 | 498 | 44 | 14 |
+| Best for plugins and scripted | 837 | 537 | 194 | 14 |
+| Best for building applications | 285 | 549 | 196 | 14 |
+| Best for building design systems | 535 | 549 | 220 | 14 |
+| applications | 837 | 561 | 81 | 14 |
+| text | 1090 | 611 | 21 | 8 |
+| APPLICATION | 515 | 633 | 85 | 9 |
+| gpui-base | 516 | 905 | 69 | 13 |
+| GPUI | 531 | 1011 | 30 | 9 |
+| Behavior belongs to the foundation. Presentation belongs to the application. | 288 | 1059 | 587 | 16 |
+| should own its component source, layout, styling, and motion while reusing difficult interaction behavior. Add | 272 | 1123 | 784 | 16 |
+| GPUI Kit ecosystem | 285 | 1234 | 133 | 14 |
+| Web ecosystem | 618 | 1234 | 107 | 14 |
+| GPUI | 285 | 1273 | 33 | 11 |
+| HTML + Tailwind CSS | 618 | 1273 | 145 | 11 |
+| Base UI | 618 | 1312 | 50 | 11 |
+| shadcn's styled component layer | 618 | 1351 | 224 | 14 |
+| gpui-component | 289 | 1352 | 108 | 13 |
+
+</details>
+
 ### Read and select the introduction
 
 Render the pinned Kit README as selectable Markdown. The content has 16 pixels of horizontal padding and no extra panel padding.

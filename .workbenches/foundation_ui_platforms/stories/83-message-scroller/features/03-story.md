@@ -41,6 +41,59 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/46-messagescroller.jpg](../../../design/explorer-review/reference/light/46-messagescroller.jpg) | 1141 × 1399 | 203, 871, 963 |
 | [light/46-messagescroller-page2.jpg](../../../design/explorer-review/reference/light/46-messagescroller-page2.jpg) | 1141 × 1399 | 449, 541, 922, 1014, 1315 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 46-messagescroller](../../../design/explorer-review/reference/light/46-messagescroller.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| MessageScroller | 272 | 61 | 181 | 23 |
+| A virtualized message list with tail following, unread navigation, and anchor preservation. | 268 | 90 | 638 | 32 |
+| Conversation | 272 | 156 | 94 | 12 |
+| Scroll upward, append a row, jump to unread, or prepend history to exercise each behavior. | 272 | 179 | 509 | 11 |
+| Prepend history | 622 | 230 | 101 | 14 |
+| Scroll to unread | 755 | 230 | 100 | 11 |
+| New Chat | 528 | 292 | 72 | 12 |
+| reach the top? | 609 | 375 | 92 | 14 |
+| prepend inserts the earlier rows while the row the | 528 | 439 | 317 | 14 |
+| the top, no lost context. | 527 | 485 | 152 | 14 |
+| change height while streaming? | 609 | 572 | 203 | 14 |
+| Yes. Remeasure just the growing row and the list | 527 | 636 | 312 | 14 |
+| keeps its anchor, so streamed markdown, images, | 528 | 659 | 319 | 14 |
+| and expanding content stay stable. | 527 | 682 | 225 | 14 |
+| Write a message... | 546 | 738 | 113 | 13 |
+| Streaming responses | 272 | 916 | 152 | 15 |
+| Append one assistant response, grow its text progressively, and remeasure only that row. | 271 | 939 | 500 | 11 |
+| Stream response | 510 | 991 | 108 | 13 |
+| Reset | 852 | 991 | 35 | 10 |
+| virtual-row measurement realistic. | 507 | 1148 | 219 | 11 |
+| How does streaming preserve my position? | 599 | 1285 | 276 | 14 |
+
+[Light · 46-messagescroller-page2](../../../design/explorer-review/reference/light/46-messagescroller-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| MessageScroller | 272 | 61 | 181 | 23 |
+| A virtualized message list with tail following, unread navigation, and anchor preservation. | 268 | 90 | 638 | 32 |
+| virtual-row measurement realistic. | 507 | 344 | 219 | 11 |
+| Jumping to messages | 272 | 494 | 157 | 15 |
+| First message | 568 | 568 | 88 | 14 |
+| Message 9 | 688 | 569 | 69 | 13 |
+| Latest | 789 | 569 | 39 | 10 |
+| virtual-row measurement realistic. | 507 | 799 | 219 | 11 |
+| Empty conversation | 272 | 967 | 142 | 15 |
+| Add first message | 639 | 1041 | 116 | 14 |
+| No messages yet | 634 | 1167 | 128 | 15 |
+| Send a message to start the conversation | 565 | 1196 | 266 | 14 |
+
+</details>
+
 ### Grow one reply as words arrive
 
 Start with a single placeholder for the reply. Add the next word every 110 milliseconds while streaming remains active.
@@ -76,6 +129,12 @@ The standard jump button and bottom fade each use 200 milliseconds. The custom j
 Keep the timing of the button independent from the 110-millisecond word interval in the streaming example.
 
 Kit sources under `crates` — `component/src/message_scroller.rs`, `story/src/stories/message_scroller_story.rs`.
+
+### Symbols by state
+
+Use [ArrowDown](../../../design/kit-icons/arrow-down.svg) for the standard jump action. Keep the shaft visible above the arrowhead.
+
+Kit source under `crates/component/src` — `message_scroller.rs`.
 <!-- kit-reference-end -->
 
 ## Context

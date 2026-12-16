@@ -10,6 +10,13 @@ The resting page shows the popup trigger. Use the Menu story for the available c
 [Kit source and scope](../research/01-source.md)
 
 ![popup menu in the Kit gallery, 43-menu with light theme](../../../design/explorer-review/reference/light/43-menu.jpg)
+
+### Symbols by state
+
+Checked rows use [Check](../../../design/kit-icons/check.svg). External destinations can show [ExternalLink](../../../design/kit-icons/external-link.svg).
+Use [ChevronRight](../../../design/kit-icons/chevron-right.svg) for submenus in left-to-right layouts and [ChevronLeft](../../../design/kit-icons/chevron-left.svg) in right-to-left layouts.
+
+Kit source under `crates/component/src` — `menu/popup_menu.rs`.
 <!-- shared-kit-end -->
 
 ## Context

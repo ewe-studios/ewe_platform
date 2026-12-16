@@ -29,6 +29,26 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/67-skeleton.jpg](../../../design/explorer-review/reference/light/67-skeleton.jpg) | 1141 × 1399 | 203, 284, 384, 645 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 67-skeleton](../../../design/explorer-review/reference/light/67-skeleton.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Skeleton | 272 | 61 | 93 | 18 |
+| Use to show a placeholder while content is loading. | 272 | 100 | 368 | 15 |
+| Text | 272 | 156 | 29 | 12 |
+| Represents an avatar and text while profile content loads. | 272 | 179 | 319 | 11 |
+| Card | 272 | 337 | 33 | 12 |
+
+</details>
+
 ### Pulse without resizing the placeholders
 
 Both examples use a 360-pixel section. A 48-pixel circular placeholder sits beside two 16-pixel lines. The lower line spans two thirds of the text area.

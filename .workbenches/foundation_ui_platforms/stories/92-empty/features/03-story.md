@@ -42,6 +42,39 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/29-empty.jpg](../../../design/explorer-review/reference/light/29-empty.jpg) | 1141 × 1399 | 203, 524, 616, 864, 956, 1245, 1337 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 29-empty](../../../design/explorer-review/reference/light/29-empty.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Empty | 272 | 62 | 69 | 21 |
+| Compose empty states with icons, avatars, actions, and custom content. | 272 | 100 | 523 | 15 |
+| Default | 272 | 156 | 51 | 12 |
+| No projects yet | 649 | 312 | 97 | 14 |
+| You haven't created any projects yet. Get started by | 529 | 343 | 334 | 14 |
+| creating your first project. | 615 | 366 | 166 | 14 |
+| Create project | 591 | 409 | 91 | 14 |
+| Import sample | 714 | 409 | 92 | 14 |
+| Learn more | 662 | 454 | 72 | 10 |
+| Outline | 272 | 568 | 50 | 13 |
+| Cloud storage is empty | 624 | 712 | 149 | 14 |
+| Upload files to your cloud storage to access them | 537 | 743 | 318 | 14 |
+| anywhere. | 666 | 767 | 64 | 13 |
+| Upload files... | 655 | 805 | 86 | 14 |
+| Background | 272 | 909 | 85 | 15 |
+| No notifications | 648 | 1080 | 100 | 11 |
+| You're all caught up. New notifications will appear here. | 520 | 1111 | 352 | 14 |
+| Avatar | 272 | 1290 | 45 | 12 |
+
+</details>
+
 ### Create a project from the empty state
 
 The default panel offers Create project and Import sample. Import sample adds Starter project. Learn more opens https://gpui-kit.com/docs/getting-started.

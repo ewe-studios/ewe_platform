@@ -29,6 +29,28 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/15-clipboard.jpg](../../../design/explorer-review/reference/light/15-clipboard.jpg) | 1141 × 1399 | 203, 256, 344, 409 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 15-clipboard](../../../design/explorer-review/reference/light/15-clipboard.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Clipboard | 272 | 61 | 104 | 22 |
+| Copy text or generated values to the clipboard. | 272 | 100 | 338 | 15 |
+| Default | 272 | 156 | 51 | 12 |
+| Copies a value supplied by the application. | 272 | 179 | 236 | 11 |
+| With Input | 272 | 297 | 73 | 15 |
+| Copies the field's current value. | 272 | 320 | 175 | 11 |
+| https://github.com | 470 | 371 | 117 | 14 |
+
+</details>
+
 ### Copy the edited field value
 
 The field starts with https://github.com. The separate Copy value action supplies “masked :false”. Preserve its space before the colon.
@@ -67,6 +89,12 @@ Kit sources under `crates` — `component/src/clipboard.rs`.
 ### Live Kit observation on Mac
 
 The first control reads Copy value. The editable address starts at https://github.com and its trailing control reads Copy.
+
+### Symbols by state
+
+Show [Copy](../../../design/kit-icons/copy.svg) at rest and [Check](../../../design/kit-icons/check.svg) for the two-second confirmation. Keep both drawings inside the same target.
+
+Kit source under `crates/component/src` — `clipboard.rs`.
 <!-- kit-reference-end -->
 
 ## Context

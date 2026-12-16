@@ -35,6 +35,28 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/81-toolbar.jpg](../../../design/explorer-review/reference/light/81-toolbar.jpg) | 1141 × 1399 | 251, 334, 434, 517 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 81-toolbar](../../../design/explorer-review/reference/light/81-toolbar.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Toolbar | 271 | 61 | 81 | 18 |
+| Groups commands and controls into one keyboard-navigable row. | 272 | 100 | 474 | 15 |
+| Default | 272 | 204 | 51 | 12 |
+| Keep document, history, and formatting commands in one compact editor toolbar. | 272 | 227 | 458 | 11 |
+| Inter | 764 | 288 | 28 | 10 |
+| Mixed controls | 272 | 386 | 105 | 13 |
+| Select and Combobox inherit the same density while preserving their own popup behavior. | 272 | 410 | 506 | 11 |
+
+</details>
+
 ### Keep the command icons distinct
 
 New uses Plus. Save uses the Save artwork. Undo2 and Redo2 point in opposite directions. The search field starts with Search. Refresh and settings use RotateCw and Settings2.

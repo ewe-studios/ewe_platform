@@ -29,6 +29,25 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/69-speech.jpg](../../../design/explorer-review/reference/light/69-speech.jpg) | 1141 × 1399 | 203, 268, 356, 421 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 69-speech](../../../design/explorer-review/reference/light/69-speech.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Speech | 272 | 61 | 81 | 22 |
+| Dictate text through the system recognizer or your own. | 272 | 100 | 401 | 15 |
+| With a custom recognizer | 272 | 156 | 184 | 15 |
+| System recognizer | 272 | 309 | 134 | 15 |
+
+</details>
+
 ### Extend a single partial phrase
 
 The custom recognizer uses the script “Speech input turns what you say into text.” then “Any recognizer plugs in through one trait.”
@@ -56,6 +75,12 @@ A burst of audio advances the display at an even rate. Word recognition can chan
 Stopping allows up to three seconds for a final recognizer response by default.
 
 Kit sources under `crates` — `component/src/speech/level.rs`, `component/src/speech/state.rs`.
+
+### Symbols by state
+
+The idle microphone uses [Mic](../../../design/kit-icons/mic.svg). Capture offers a square stop mark [Square](../../../design/kit-icons/square.svg). The stopping state uses loading feedback.
+
+Kit source under `crates/component/src` — `speech/button.rs`, `speech/indicator.rs`.
 <!-- kit-reference-end -->
 
 ## Context

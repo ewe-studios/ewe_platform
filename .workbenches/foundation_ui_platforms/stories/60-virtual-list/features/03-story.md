@@ -22,6 +22,22 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/84-virtuallist.jpg](../../../design/explorer-review/reference/light/84-virtuallist.jpg) | 1141 × 1399 | 226 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 84-virtuallist](../../../design/explorer-review/reference/light/84-virtuallist.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| VirtualList | 271 | 61 | 110 | 18 |
+
+</details>
+
 ### Center an indexed row
 
 Items measure 100 by 30 pixels. The opening dataset has 5,000 rows and 100 columns. Explicitly choosing Standard sets 5,000 rows and 30 columns.

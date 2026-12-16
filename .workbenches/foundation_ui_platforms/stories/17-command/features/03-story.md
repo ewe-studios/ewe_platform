@@ -41,6 +41,53 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/19-command.jpg](../../../design/explorer-review/reference/light/19-command.jpg) | 1141 × 1399 | 203, 560, 660, 725, 825, 973, 1073, 1361 |
 | [light/19-command-page2.jpg](../../../design/explorer-review/reference/light/19-command-page2.jpg) | 1141 × 1399 | 154, 219, 319, 467, 567, 855, 955, 1164, 1264, 1329 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 19-command](../../../design/explorer-review/reference/light/19-command.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Command | 272 | 61 | 111 | 18 |
+| A searchable list of commands and quick actions. | 268 | 96 | 360 | 24 |
+| Inline | 272 | 156 | 37 | 12 |
+| Suggestions | 522 | 269 | 68 | 11 |
+| Settings | 522 | 414 | 45 | 11 |
+| Dialog | 272 | 613 | 44 | 15 |
+| A dialog palette with its search field focused, a live match count and key hints. | 271 | 636 | 438 | 11 |
+| Open Menu | 661 | 688 | 73 | 13 |
+| Quick actions | 272 | 778 | 97 | 13 |
+| Scrollable | 272 | 1026 | 70 | 12 |
+| More commands than fit, capped at 220px. | 272 | 1049 | 238 | 11 |
+| Navigation | 522 | 1139 | 58 | 11 |
+| Actions | 521 | 1319 | 42 | 9 |
+
+[Light · 19-command-page2](../../../design/explorer-review/reference/light/19-command-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Command | 272 | 61 | 111 | 18 |
+| A searchable list of commands and quick actions. | 272 | 99 | 356 | 16 |
+| Open Menu | 661 | 182 | 73 | 13 |
+| Quick actions | 272 | 271 | 97 | 14 |
+| Scrollable | 272 | 520 | 70 | 12 |
+| More commands than fit, capped at 220px. | 272 | 543 | 238 | 11 |
+| Navigation | 522 | 633 | 58 | 11 |
+| Actions | 521 | 813 | 42 | 9 |
+| Variable-height rows | 271 | 907 | 149 | 16 |
+| Compact custom row | 522 | 1027 | 137 | 13 |
+| Expanded custom row | 522 | 1081 | 142 | 14 |
+| Its extra detail gives this row a different height. | 522 | 1107 | 260 | 11 |
+| Search panel | 272 | 1217 | 92 | 15 |
+| Search Stocks | 652 | 1291 | 91 | 11 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.
@@ -79,6 +126,46 @@ Searching for `command` leaves only **Command**. Keep the heading and status nam
 ### Live Kit observation on Mac
 
 The first field says “Type a command or search...”. Calendar starts selected. Search Emoji follows it. Calculator has no selection action. Profile and Billing follow.
+
+### Match the stock symbol or company
+
+The first five rows form Popular when the search field is empty.
+Each result pairs the symbol above the company name on the left. Align price above signed change on the right.
+These are the fixed Kit sample values.
+
+| Symbol | Company | Price | Change |
+| --- | --- | ---: | ---: |
+| AAPL.US | Apple Inc. | 228.52 | +1.24% |
+| NVDA.US | NVIDIA Corporation | 134.81 | -0.62% |
+| TSLA.US | Tesla, Inc. | 251.44 | +3.18% |
+| MSFT.US | Microsoft Corporation | 428.02 | +0.41% |
+| AMZN.US | Amazon.com, Inc. | 186.33 | -1.07% |
+| 700.HK | Tencent Holdings Ltd. | 412.60 | +0.87% |
+| 9988.HK | Alibaba Group Holding Ltd. | 82.15 | -2.31% |
+| 3690.HK | Meituan | 128.90 | +1.66% |
+| 600519.SH | Kweichow Moutai Co., Ltd. | 1482.00 | -0.34% |
+| 000858.SZ | Wuliangye Yibin Co., Ltd. | 142.77 | +0.19% |
+
+```gherkin
+Scenario: Find all three Hong Kong quotes
+  Given the stock search shows Popular
+  When I enter ".hk"
+  Then the results show 700.HK, 9988.HK and 3690.HK in order
+  And each row shows its own company, price and signed percentage
+  And the Popular heading disappears
+```
+
+For the command shortcuts, use Command on macOS and Control on other desktops.
+P opens Profile, B opens Billing and S opens Settings.
+H goes home, I opens Inbox, D opens Documents and F opens Folders.
+N creates a file and C copies the item. Backspace invokes Delete Item without a modifier.
+These shortcuts apply in the command context. Kit defines them in `crates/story/src/stories/command_story.rs` lines 277–323.
+
+### Symbols by state
+
+Keep [Search](../../../design/kit-icons/search.svg) before the query. A checked command has [Check](../../../design/kit-icons/check.svg) at the far end of its row.
+
+Kit source under `crates/component/src` — `command/state.rs`.
 <!-- kit-reference-end -->
 
 ## Context

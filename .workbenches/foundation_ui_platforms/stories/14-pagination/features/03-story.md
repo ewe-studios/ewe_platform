@@ -31,6 +31,28 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/51-pagination.jpg](../../../design/explorer-review/reference/light/51-pagination.jpg) | 1141 × 1399 | 232, 313, 413, 494, 575, 656, 737, 818 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 51-pagination](../../../design/explorer-review/reference/light/51-pagination.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Pagination | 272 | 61 | 113 | 22 |
+| Pagination with page navigation, next and previous links. | 272 | 100 | 406 | 15 |
+| Default | 272 | 204 | 51 | 12 |
+| Visible Pages | 272 | 366 | 95 | 15 |
+| Control how many page links remain visible in a larger result set. | 272 | 389 | 357 | 11 |
+| Compact Style | 272 | 547 | 105 | 15 |
+| Disabled | 272 | 709 | 61 | 12 |
+
+</details>
+
 ### Isolate page navigation
 
 Default starts at 5 of 10. Visible Pages starts at 1 of 50 with ten visible page links configured. Compact starts at 3 of 10. Disabled stays at 4 of 10.
@@ -49,6 +71,12 @@ Scenario: Isolate page navigation
 
 The desktop sidebar places **Pagination** at position 51, counting Introduction as the first page.
 Searching for `pagination` leaves only **Pagination**. Keep the heading and status name equal to the selected row.
+
+### Symbols by state
+
+Navigation uses [ChevronLeft](../../../design/kit-icons/chevron-left.svg) and [ChevronRight](../../../design/kit-icons/chevron-right.svg). Use [Ellipsis](../../../design/kit-icons/ellipsis.svg) for omitted pages. Keep the dots distinct from numbered destinations.
+
+Kit source under `crates/component/src` — `pagination.rs`.
 <!-- kit-reference-end -->
 
 ## Context

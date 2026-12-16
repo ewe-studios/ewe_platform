@@ -35,6 +35,31 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/53-progress.jpg](../../../design/explorer-review/reference/light/53-progress.jpg) | 1141 × 1399 | 239, 383, 471, 616 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 53-progress](../../../design/explorer-review/reference/light/53-progress.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Progress | 272 | 62 | 95 | 22 |
+| Show task completion with determinate or loading indicators. | 272 | 100 | 440 | 15 |
+| Upload | 272 | 192 | 50 | 15 |
+| Pair progress with a clear label, value, and status. | 272 | 215 | 274 | 11 |
+| Uploading design-assets.zip | 516 | 279 | 205 | 16 |
+| 24.8 MB of 96 MB | 516 | 336 | 101 | 9 |
+| About 1 min left | 792 | 336 | 88 | 9 |
+| Circular | 272 | 424 | 55 | 12 |
+| Use a compact radial indicator for focused tasks. | 272 | 447 | 272 | 11 |
+| Scanning components and dependencies. | 612 | 553 | 265 | 14 |
+
+</details>
+
 ### Replay a determinate upload
 
 Start at 25% with Loading off. The value menu offers 0%, 25%, 75% and 100%. Mark the matching preset.

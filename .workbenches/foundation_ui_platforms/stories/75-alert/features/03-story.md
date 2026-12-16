@@ -39,6 +39,69 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/03-alert-page2.jpg](../../../design/explorer-review/reference/light/03-alert-page2.jpg) | 1141 × 1399 | 220, 312, 731, 823, 1113, 1205, 1329 |
 | [dark/03-alert.jpg](../../../design/explorer-review/reference/dark/03-alert.jpg) | 1141 × 1399 | 243, 396, 488, 907, 999, 1289 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 03-alert](../../../design/explorer-review/reference/light/03-alert.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Alert | 271 | 61 | 52 | 18 |
+| Communicate important status changes without interrupting the user's workflow. | 272 | 100 | 583 | 15 |
+| Default | 272 | 196 | 51 | 12 |
+| Title, icon, and rich text content. | 271 | 219 | 179 | 11 |
+| Your workspace is ready for the team. | 468 | 300 | 242 | 14 |
+| Variants | 272 | 441 | 57 | 12 |
+| Banner | 272 | 952 | 50 | 12 |
+| Full-width and closable alerts. | 272 | 975 | 165 | 9 |
+| Custom icon | 272 | 1334 | 89 | 12 |
+| Custom icon and long content. | 272 | 1357 | 168 | 11 |
+
+[Light · 03-alert-page2](../../../design/explorer-review/reference/light/03-alert-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Alert | 271 | 61 | 52 | 18 |
+| Communicate important status changes without interrupting the user's workflow. | 272 | 99 | 583 | 16 |
+| Variants | 272 | 265 | 57 | 12 |
+| The transfer is queued and usually settles within one business day. | 468 | 449 | 429 | 14 |
+| Banner | 272 | 776 | 50 | 12 |
+| Full-width and closable alerts. | 272 | 799 | 165 | 9 |
+| Reporting is read-only while the nightly ledger closes. | 469 | 857 | 341 | 14 |
+| Your API key expires in 6 days. Rotate it before August 19. | 468 | 1016 | 371 | 14 |
+| Custom icon | 272 | 1157 | 89 | 13 |
+| Custom icon and long content. | 272 | 1181 | 168 | 11 |
+| Move one event or invite another owner before sending the agenda. | 469 | 1285 | 434 | 14 |
+
+[Dark · 03-alert](../../../design/explorer-review/reference/dark/03-alert.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Alert | 271 | 61 | 52 | 18 |
+| Communicate important status changes without interrupting the user's workflow. | 272 | 100 | 583 | 15 |
+| Default | 272 | 196 | 51 | 12 |
+| Title, icon, and rich text content. | 272 | 219 | 178 | 11 |
+| Your workspace is ready for the team. | 468 | 300 | 242 | 14 |
+| Variants | 272 | 441 | 57 | 12 |
+| Info, success, warning, and error states. | 272 | 455 | 221 | 28 |
+| Maintenance starts Friday at 22:00 UTC. | 469 | 545 | 259 | 14 |
+| The transfer is queued and usually settles within one business day. | 468 | 625 | 429 | 14 |
+| Ask them to generate a fresh set in Security settings. | 468 | 697 | 341 | 29 |
+| Unable to process your payment. | 469 | 762 | 220 | 14 |
+| Please verify your billing information and try again. | 469 | 785 | 324 | 14 |
+| Banner | 272 | 952 | 50 | 12 |
+| Full-width and closable alerts. | 272 | 975 | 165 | 9 |
+| Reporting is read-only while the nightly ledger closes. | 469 | 1033 | 345 | 14 |
+| Custom icon | 272 | 1334 | 89 | 12 |
+| Custom icon and long content. | 272 | 1357 | 168 | 11 |
+
+</details>
+
 ### Dismiss only the ledger banner
 
 The five full-width messages concern the ledger, desktop update, import, key expiry and disconnected updates. Keep their order.

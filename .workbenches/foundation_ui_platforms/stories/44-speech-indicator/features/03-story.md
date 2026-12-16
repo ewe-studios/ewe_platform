@@ -16,6 +16,12 @@ A burst of audio advances the display at an even rate. Word recognition can chan
 Stopping allows up to three seconds for a final recognizer response by default.
 
 Kit sources under `crates` — `component/src/speech/level.rs`, `component/src/speech/state.rs`.
+
+### Symbols by state
+
+The idle microphone uses [Mic](../../../design/kit-icons/mic.svg). Capture offers a square stop mark [Square](../../../design/kit-icons/square.svg). The stopping state uses loading feedback.
+
+Kit source under `crates/component/src` — `speech/button.rs`, `speech/indicator.rs`.
 <!-- shared-kit-end -->
 
 ## Context

@@ -35,6 +35,29 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/55-radio.jpg](../../../design/explorer-review/reference/light/55-radio.jpg) | 1141 × 1399 | 239, 404, 492, 542 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 55-radio](../../../design/explorer-review/reference/light/55-radio.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Radio | 272 | 61 | 60 | 18 |
+| Choose one option from a set. | 272 | 100 | 216 | 15 |
+| Delivery | 272 | 192 | 57 | 15 |
+| Choose one option from a clearly described set. | 272 | 215 | 266 | 11 |
+| Arrives the next business day. | 562 | 328 | 166 | 11 |
+| Unavailable for this order. | 563 | 376 | 141 | 9 |
+| Billing cycle | 272 | 445 | 84 | 15 |
+| Horizontal groups work for short, related choices. | 272 | 468 | 275 | 11 |
+
+</details>
+
 ### Keep billing and delivery separate
 
 Standard delivery starts selected with “Arrives in 3–5 business days.” Express delivery says “Arrives the next business day.” Store pickup is unavailable.

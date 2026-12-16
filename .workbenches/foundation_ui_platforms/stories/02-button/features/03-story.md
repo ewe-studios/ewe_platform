@@ -47,6 +47,100 @@ A line can separate sections or rows within a section. The image identifies its 
 | [light/10-button-page2.jpg](../../../design/explorer-review/reference/light/10-button-page2.jpg) | 1141 × 1399 | 227, 340, 421, 486, 567, 696, 796, 861, 961, 1026, 1126, 1183, 1264, 1329 |
 | [dark/10-button.jpg](../../../design/explorer-review/reference/dark/10-button.jpg) | 1141 × 1399 | 232, 297, 397, 510, 610, 675, 775, 840, 940, 1088, 1188, 1301 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 10-button](../../../design/explorer-review/reference/light/10-button.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Button | 272 | 62 | 71 | 17 |
+| Displays a button or a component that looks like a button. | 272 | 100 | 414 | 15 |
+| Pressed style | 272 | 204 | 96 | 15 |
+| Press me | 669 | 260 | 58 | 10 |
+| Variants | 272 | 350 | 57 | 12 |
+| Visual treatments communicate action priority. | 272 | 373 | 259 | 11 |
+| Default | 492 | 424 | 45 | 11 |
+| Warning | 851 | 424 | 53 | 14 |
+| Danger | 768 | 425 | 46 | 13 |
+| Success | 560 | 472 | 53 | 11 |
+| Info | 651 | 472 | 23 | 11 |
+| Ghost | 712 | 473 | 37 | 10 |
+| Icons | 272 | 563 | 37 | 12 |
+| Progress | 272 | 728 | 63 | 15 |
+| Buttons can show determinate progress. | 272 | 751 | 224 | 11 |
+| Outline | 272 | 893 | 50 | 12 |
+| Outlined treatments keep actions visually quiet. | 272 | 916 | 264 | 11 |
+| Normal Button | 653 | 968 | 92 | 10 |
+| Danger Button | 785 | 968 | 92 | 13 |
+| Info Button | 740 | 1015 | 69 | 11 |
+| Warning Button | 462 | 1016 | 98 | 13 |
+| Success Button | 601 | 1016 | 99 | 10 |
+| Ghost Button | 850 | 1016 | 84 | 10 |
+| Dropdown | 272 | 1141 | 73 | 15 |
+| A caret indicates an attached menu. | 272 | 1164 | 198 | 9 |
+| Horizontal group | 272 | 1354 | 119 | 15 |
+
+[Light · 10-button-page2](../../../design/explorer-review/reference/light/10-button-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Button | 272 | 62 | 71 | 17 |
+| Displays a button or a component that looks like a button. | 272 | 100 | 414 | 15 |
+| Dropdown | 272 | 180 | 73 | 15 |
+| Horizontal group | 272 | 393 | 119 | 15 |
+| Vertical group | 272 | 539 | 100 | 15 |
+| One | 685 | 595 | 25 | 10 |
+| Three | 679 | 658 | 37 | 11 |
+| Selection group | 272 | 749 | 113 | 15 |
+| Groups support single or multiple selection. | 272 | 772 | 242 | 11 |
+| Icon-only | 272 | 914 | 67 | 15 |
+| Compact actions can omit visible labels. | 272 | 937 | 222 | 11 |
+| Custom size | 272 | 1079 | 88 | 12 |
+| A fixed pixel size is available for compact icon actions. | 271 | 1102 | 302 | 11 |
+| Custom color | 272 | 1236 | 96 | 12 |
+
+[Dark · 10-button](../../../design/explorer-review/reference/dark/10-button.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Button | 272 | 61 | 71 | 18 |
+| Displays a button or a component that looks like a button. | 272 | 100 | 414 | 15 |
+| Options | 1066 | 158 | 49 | 14 |
+| Pressed style | 272 | 204 | 96 | 15 |
+| Press me | 669 | 260 | 58 | 10 |
+| Variants | 272 | 350 | 57 | 12 |
+| Visual treatments communicate action priority. | 272 | 373 | 259 | 11 |
+| Default | 492 | 424 | 45 | 11 |
+| Warning | 851 | 424 | 53 | 14 |
+| Danger | 768 | 425 | 46 | 13 |
+| Success | 560 | 472 | 53 | 11 |
+| Info | 651 | 472 | 23 | 11 |
+| Ghost | 712 | 472 | 37 | 11 |
+| Icons | 272 | 563 | 37 | 12 |
+| Icons can lead labels or appear in custom content. | 272 | 586 | 279 | 11 |
+| Progress | 272 | 728 | 63 | 15 |
+| Buttons can show determinate progress. | 272 | 751 | 223 | 11 |
+| Outline | 272 | 893 | 50 | 12 |
+| Outlined treatments keep actions visually quiet. | 272 | 907 | 263 | 28 |
+| Danger Button | 785 | 968 | 92 | 13 |
+| Info Button | 740 | 1015 | 69 | 11 |
+| Ghost Button | 850 | 1015 | 84 | 11 |
+| Warning Button | 462 | 1016 | 98 | 13 |
+| Success Button | 601 | 1016 | 99 | 10 |
+| Link Button | 616 | 1057 | 72 | 11 |
+| Text Button | 707 | 1058 | 73 | 10 |
+| Dropdown | 272 | 1141 | 73 | 15 |
+| A caret indicates an attached menu. | 268 | 1154 | 202 | 28 |
+| Horizontal group | 272 | 1354 | 119 | 15 |
+
+</details>
+
 ### Icon-only commands and their proportions
 
 ![Kit icon-only commands below the selection group](../../../design/explorer-review/reference/light/10-button-page2.jpg)

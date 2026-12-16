@@ -37,6 +37,44 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/72-stepper.jpg](../../../design/explorer-review/reference/light/72-stepper.jpg) | 1141 × 1399 | 220, 304, 373, 457, 526, 839, 908, 1015 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 72-stepper](../../../design/explorer-review/reference/light/72-stepper.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Stepper | 272 | 61 | 86 | 22 |
+| A step-by-step process for users to navigate through a series of steps. | 272 | 100 | 510 | 15 |
+| Horizontal Stepper | 272 | 192 | 135 | 15 |
+| Step 1 | 459 | 272 | 38 | 13 |
+| Step 2 | 677 | 272 | 40 | 13 |
+| Step 3 | 896 | 272 | 41 | 13 |
+| Icon Stepper | 272 | 345 | 91 | 15 |
+| Order Details | 459 | 424 | 84 | 11 |
+| Shipping | 606 | 424 | 55 | 14 |
+| Finish | 901 | 424 | 36 | 11 |
+| Preview | 754 | 425 | 49 | 10 |
+| Vertical Stepper | 272 | 498 | 115 | 15 |
+| Description for step 1. | 644 | 572 | 135 | 13 |
+| Description for step 2. | 643 | 650 | 138 | 13 |
+| Description for step 3. | 643 | 728 | 139 | 13 |
+| Description for step 4. | 643 | 806 | 139 | 13 |
+| Text Center | 272 | 880 | 82 | 12 |
+| Step 1 | 519 | 960 | 38 | 13 |
+| Step 2 | 678 | 960 | 40 | 13 |
+| Step 3 | 837 | 960 | 41 | 13 |
+| Desc for step 1. | 488 | 982 | 98 | 14 |
+| Desc for step 2. | 647 | 982 | 100 | 14 |
+| Desc for step 3. | 807 | 982 | 100 | 14 |
+
+</details>
+
 ### Keep the order icons paired with their steps
 
 The 480-pixel Icon Stepper starts at Order Details. Calendar, Inbox, Frame and Info represent Order Details, Shipping, Preview and Finish respectively.

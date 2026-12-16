@@ -36,6 +36,32 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/71-statusbar.jpg](../../../design/explorer-review/reference/light/71-statusbar.jpg) | 1141 × 1399 | 203, 265, 365, 427, 527, 796 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 71-statusbar](../../../design/explorer-review/reference/light/71-statusbar.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| StatusBar | 272 | 61 | 107 | 18 |
+| Editor | 272 | 156 | 42 | 12 |
+| Places repository state on the left and document state on the right. | 272 | 179 | 374 | 11 |
+| Application | 272 | 317 | 80 | 16 |
+| Combines connectivity, progress, save state, and notifications. | 272 | 341 | 349 | 11 |
+| Alignment | 272 | 480 | 72 | 15 |
+| Center content adapts when either side is empty or populated. | 272 | 503 | 352 | 11 |
+| Left | 327 | 606 | 21 | 9 |
+| Left | 327 | 710 | 21 | 9 |
+| Right | 1041 | 710 | 28 | 11 |
+| Left | 327 | 762 | 21 | 9 |
+
+</details>
+
 ### Activate the cursor position
 
 The left branch displays the GitHub symbol and main. The hint says “Git branch” and activation reports “Switch branch”.

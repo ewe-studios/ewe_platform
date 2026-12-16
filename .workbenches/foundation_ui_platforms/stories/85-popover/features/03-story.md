@@ -35,6 +35,46 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/52-popover.jpg](../../../design/explorer-review/reference/light/52-popover.jpg) | 1141 × 1399 | 203, 368, 433, 533, 598, 698, 763, 863, 928, 1028, 1093, 1193, 1210 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 52-popover](../../../design/explorer-review/reference/light/52-popover.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Popover | 272 | 62 | 88 | 21 |
+| Show focused content beside a trigger. | 272 | 100 | 281 | 15 |
+| Default | 272 | 156 | 51 | 12 |
+| Display lightweight contextual content. | 272 | 179 | 215 | 11 |
+| Default Open | 702 | 230 | 84 | 14 |
+| Popover | 610 | 231 | 52 | 13 |
+| This popover is open by default when first rendered. | 702 | 274 | 376 | 16 |
+| Form | 272 | 321 | 36 | 12 |
+| Keep focus and controlled open state around a form. | 272 | 344 | 292 | 11 |
+| Popup Form | 659 | 396 | 77 | 13 |
+| List | 272 | 486 | 25 | 12 |
+| Place a scrollable selection list in the popover. | 272 | 509 | 257 | 11 |
+| Popup List | 664 | 560 | 67 | 14 |
+| Right click | 272 | 651 | 74 | 15 |
+| Open from the secondary mouse button. | 272 | 674 | 224 | 11 |
+| Right Click Popover | 635 | 725 | 125 | 14 |
+| Custom style | 272 | 816 | 93 | 15 |
+| Customize appearance, radius, and shadow. | 272 | 839 | 245 | 11 |
+| Style Popover | 654 | 890 | 88 | 14 |
+| Boundary | 272 | 1146 | 68 | 15 |
+| Keep a popover inside the pane its trigger sits in, not just the window. | 272 | 1169 | 388 | 11 |
+| Without | 302 | 1229 | 56 | 13 |
+| With boundary | 720 | 1229 | 106 | 16 |
+| Open | 311 | 1264 | 33 | 13 |
+| Open | 729 | 1264 | 33 | 13 |
+
+</details>
+
 ### Keyboard commands by focus context
 
 A command applies while its control has focus and the action is available.

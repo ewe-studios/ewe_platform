@@ -36,6 +36,30 @@ A line can separate sections or rows within a section. The image identifies its 
 | --- | --- | --- |
 | [light/47-nativemenu.jpg](../../../design/explorer-review/reference/light/47-nativemenu.jpg) | 1141 × 1399 | 203, 332, 432, 561, 661, 726 |
 
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 47-nativemenu](../../../design/explorer-review/reference/light/47-nativemenu.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| NativeMenu | 272 | 61 | 129 | 18 |
+| Builder API | 272 | 156 | 77 | 12 |
+| Supports disabled items, checked states, and submenus. | 272 | 179 | 318 | 11 |
+| Right-click here | 641 | 262 | 113 | 15 |
+| Menu Items | 272 | 385 | 83 | 12 |
+| Existing GPUI menu definitions can be reused directly. | 272 | 408 | 301 | 11 |
+| Right-click here | 641 | 491 | 113 | 15 |
+| Dropdown | 272 | 614 | 73 | 15 |
+| Open Menu | 661 | 689 | 73 | 13 |
+
+</details>
+
 ### Retain a native menu check
 
 Open Recent contains project-a and project-b. Its More submenu contains project-c and project-d. Keep the disabled item unavailable.
