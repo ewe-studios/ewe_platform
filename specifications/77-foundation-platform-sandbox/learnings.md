@@ -3521,3 +3521,6 @@ Use a fresh profile per command to measure these effects independently.
 
 The reduced operator build omits the personal registration path. Run strict checks with the full operator features.
 The grouped request preserves the identity fields. The original registration method keeps its signature with one argument-count lint exception.
+
+The release stores the preset kernels in separate recipe archives.
+Compare each manifest entry with its recipe archive and check the kernel inside that archive.

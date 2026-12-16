@@ -43,3 +43,9 @@ Evidence: The signed tag selects 4ccd0f2fd. Run 49664915875 passes the plan and 
 Both Linux packages pass. Wait for the remaining platforms and the protected upload.
 
 Evidence: Release run 49664915875 uses the signed tag at 4ccd0f2fd.
+
+## 7 · waiting
+
+The reviewer approves the upload. The image push succeeds. Version 6 input assembly waits for a runner.
+
+Evidence: Run 49664915875 passes four package jobs and both native preset jobs. All four kernel hashes match.

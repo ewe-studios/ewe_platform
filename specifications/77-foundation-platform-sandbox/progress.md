@@ -2749,3 +2749,18 @@ The tag precedes the native storage migration. Package checks on that tag do not
 The macOS operator passes 90 tests. The suite skips one separate staged installation check.
 The [Windows guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#windows-client) lists all five tagged checks.
 The full macOS operator also passes strict Clippy for all targets.
+
+## Production preset verification on 16 December 2026
+
+[Run 49664915875](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875) uses revision `4ccd0f2fd`.
+Both Linux operator archives and both native presets match their checksums.
+All four native preset entries reference the correct Firecracker and libkrun kernel archives.
+The kernel checksums and processor types match the recipe records.
+Each disk contains the executable agent for its processor type. The guest checksums and sizes match the manifests.
+These archive checks do not execute the agent or verify the final catalog signature.
+
+The [tagged Mac operator](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#tagged-macos-package-verification) uses the same revision's staged version 3 catalog.
+The default installation and both explicit installs select one runtime generation.
+After the original package moves, the operator starts Alpine without network access.
+The diagnostic identifies the missing firmware. Repair restores the packaged bytes. The second boot also prints `ready`.
+The release workflow uploads the verified Worker image after review. The version 6 catalog remains a separate check.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 256,
+  "revision": 257,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1082,7 +1082,7 @@
       "role": "worker",
       "assignment": "Verify the draft source, catalog and release files. Sign matching files with the existing trusted release key. Keep the release in draft.",
       "status": "waiting",
-      "revision": 6,
+      "revision": 7,
       "resume_required": true,
       "pending": false,
       "history": [],

@@ -87,6 +87,32 @@ Run `ewe_sandbox install` from the standalone operator.
 The executable verifies the archive and copies the firmware into private storage.
 The [loopback release check](../../tests/install/private_runtime_download.py) exercises this path on Apple Silicon.
 
+### Tagged macOS package verification
+
+The macOS Arm64 package from the tagged run passes its archive checksums and strict signature check.
+The test uses an Apple M5 with macOS 27.2.1 and a private home, configuration, and runtime.
+The operator uses the verified version 3 catalog and Arm64 archives from the same-source rehearsal.
+Keep those archives next to the catalog. Set its absolute path.
+
+```sh
+catalog=/path/to/staged/sandbox-release-catalog.json
+./bin/ewe_sandbox install --release-catalog "$catalog"
+./bin/ewe_sandbox install --driver libkrun --release-catalog "$catalog"
+```
+
+The default install selects static libkrun. Both repeats reuse the same runtime generation.
+The native Linux guest executable matches the checksum embedded in the tagged operator.
+After the extracted package moves, the standalone operator still passes `doctor --driver libkrun`.
+The staged Alpine guest prints `ready` and exits with networking disabled.
+Doctor reports the exact firmware path after the test moves the installed firmware.
+The standalone install restores the verified firmware in a new private generation.
+Doctor passes again. The staged Alpine guest prints `ready` after repair and exits.
+The test removes its private installation and leaves the system settings unchanged.
+
+These commands use staged guest and kernel archives. They do not verify installation from a published catalog.
+
+[Tagged package run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875) · [Rehearsal catalog run](https://github.com/ewe-studios/ewe_platform/actions/runs/49611141049)
+
 ## Windows client
 
 Use the staged Windows x86-64 archive on the client.

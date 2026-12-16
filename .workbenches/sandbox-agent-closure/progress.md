@@ -894,3 +894,6 @@ The macOS command and concurrent build rerun passes 59 checks.
 
 The [full operator and guest checks](../../specifications/77-foundation-platform-sandbox/progress.md#full-operator-and-guest-checks-on-16-december-2026) pass on Linux.
 Both native preset jobs pass. GitHub accepts the environment review and queues the production image upload.
+
+The [production kernel and preset checks](../../specifications/77-foundation-platform-sandbox/progress.md#production-preset-verification-on-16-december-2026) pass for all four native entries.
+The staged Mac operator boots before and after repair. The protected Worker image upload succeeds.
