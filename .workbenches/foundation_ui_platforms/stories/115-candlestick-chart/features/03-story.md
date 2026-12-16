@@ -37,6 +37,24 @@ Scenario: Inspect the fifth session with sparse labels
 
 On Daily, the Jul 25 box opens to the left of the final candle. Its closing value matches the footnote.
 
+
+### Locate the penultimate session
+
+The [last full candle row](../../../design/explorer-review/reference/light/13-chart-page17.jpg) shows the pointer on Jul 24.
+All four subtitles begin “Jun 2 – Jul 25 2025 · ”. Append Daily, Narrow bodies, Wide bodies or Every tenth label.
+The first three axes show Jun 6, Jun 13, Jun 20, Jun 27, Jul 4, Jul 11, Jul 18 and Jul 25.
+The last shows Jun 13, Jun 27, Jul 11 and Jul 25.
+
+```gherkin
+Scenario: Inspect the candle immediately before Jul 25
+  Given the Every tenth label card shows four date labels
+  When I point to the second candle from the right
+  Then the vertical guide crosses Jul 24
+  And the box opens to its left above the axis
+  And four green markers precede Open $188.19, High $189.71, Low $186.16 and Close $188.27
+  And the final red candle remains visible on the right
+```
+
 <!-- shared-kit-end -->
 
 ## Context

@@ -53,6 +53,28 @@ Scenario Outline: Read a category away from the bar tip
 In Net Cash Flow the June column hangs below zero. Its amount in the box is red.
 The February Sessions example belongs to the rounded bars directly beside the second Top Products card.
 
+
+### Compare solid and shaded bars
+
+Compare [the horizontal pair](../../../design/explorer-review/reference/light/13-chart-page6.jpg) with [the shaded examples](../../../design/explorer-review/reference/light/13-chart-page9.jpg).
+Kit `chart_story.rs` changes opacity across each bar from 100% to 70% on cards 19–23.
+The two ends of a bar have the same shading. Card 24 uses one diagonal gradient across the chart.
+
+```gherkin
+Scenario Outline: Reverse the direction without reversing the categories
+  Given I have read the solid <title> bars from top to bottom
+  When I scroll to the shaded <title> card
+  Then the bars start at the <edge> edge
+  And the first row shows <first> with <largest>
+  And the last row shows <last> with <smallest>
+  And the shading varies vertically within each bar
+
+  Examples:
+    | title        | edge  | first    | largest | last     | smallest |
+    | Page Views   | left  | /pricing | 18K     | /about   | 2.9K     |
+    | Top Products | right | Pro plan | 3.2K    | Training | 310      |
+```
+
 <!-- shared-kit-end -->
 
 ## Context

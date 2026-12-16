@@ -36,6 +36,33 @@ Scenario: Switch periods
 The narrow view abbreviates some node captions. Keep the full name in the tooltip.
 The two card summaries stay in place when moving between years.
 
+
+### Distinguish the footer from Total Revenue
+
+Use the [last two cards](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Kit `chart_story.rs` takes the footer from the first node, Automotive.
+The printed M means millions of dollars. The diagram uses billions.
+Both captions read “How revenue flows into profit and expenses”.
+Place a source without an incoming band one column before its earliest destination. Allow 40 pixels between nodes.
+Use ten-pixel node widths. Keep even the smallest node and band at least one pixel thick.
+Place the first column labels on the left and the last column labels on the right. Center intermediate labels above their nodes.
+Scale the bands by the square root of their values so that small flows stay visible.
+
+```gherkin
+Scenario Outline: Read the footer beneath the correct statement
+  Given I can see TSLA Income Statement for <period>
+  When I follow the Automotive band into Total Revenue
+  Then Automotive shows <automotive>
+  And Total Revenue shows <total>
+  And the bold footer reads <summary>
+  And the footer has no trend icon
+
+  Examples:
+    | period  | automotive | total   | summary                                           |
+    | FY 2025 | $82.06B    | $94.83B | $82056.0M of revenue, down 6.3% year over year |
+    | FY 2024 | $87.60B    | $97.69B | $87604.0M of revenue, down 3.5% year over year |
+```
+
 <!-- shared-kit-end -->
 
 ## Context
