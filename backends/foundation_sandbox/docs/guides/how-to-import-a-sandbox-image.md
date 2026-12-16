@@ -239,6 +239,7 @@ The stored command test checks the imported arguments and the guest exit status.
 The tar test checks local import without Docker and verifies cleanup after a missing command.
 Dark Tower Linux passes all three checks at `c0d9b7abc` with a simulated guest.
 The release tag and master contain the same test file.
+On 16 December 2026, all three command tests and the separate importer cleanup test passed on Apple silicon.
 
 [Operator image flow test](../../tests/images/import/cli_flow.rs)
 

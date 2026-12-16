@@ -1031,3 +1031,16 @@ Workflow and shell checks pass. The [operator guide](../../backends/foundation_s
 
 The [independent source check](tasks/07-deployment-storage/task.md#independent-native-r2-read-measurement) verifies the application read limit for #2589.
 All 23 database contract tests pass on macOS and Dark Tower Linux.
+
+## Cloudflare package evidence on 16 December 2026
+
+The [feature checks](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-deployment-feature-checks-on-16-december-2026) pass 70 native tests and both WebAssembly builds.
+The clean archive passes without default features. The default registry package still needs the Workers repair in #2586.
+
+## Image and route checks on 16 December 2026
+
+The [operator checks](../../specifications/77-foundation-platform-sandbox/progress.md#operator-image-commands-on-16-december-2026) close #997.
+The [initial route checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#initial-route-checks-on-16-december-2026) close #1881.
+The register contains 200 closed and 38 open issues.
+
+The same 23 native R2 contract tests now pass on macOS, Linux and Windows.

@@ -2790,3 +2790,17 @@ The [independent read test](../../.workbenches/sandbox-agent-closure/tasks/07-de
 All 23 blob contract tests pass. The native test uses the normal storage provider and network parser.
 The complete body stays available during stalls. Outstanding bytes never exceed the configured batch plus one parser fill.
 Dark Tower Linux passes the same 23 tests on identical source files. The compiler cache reports 226 hits and zero errors.
+
+## Initial route checks on 16 December 2026
+
+Three [route tests](../../backends/foundation_sandbox/tests/deploy/workload_authority.rs) pass on macOS for #1881.
+The first response contains provider error 1042. A second response carries an application error with the same status.
+The publisher retries only the provider response. Cancellation and timeout remove the unselected candidate.
+The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#deploy-and-remove-the-workload) links the previous hosted response.
+Issue #1881 closes. The ordinary named two-owner deployment check remains open under #1784.
+
+## Windows R2 verification on 16 December 2026
+
+Dark Tower runs the [database checks](../../backends/foundation_db/tests/blob_contract_tests.rs) on Windows Server 2022 at `6d6b4671c`.
+All 23 tests pass with none ignored. The independent read test and the loopback test both pass.
+The compiler cache reports 394 requests, 202 hits and zero errors.

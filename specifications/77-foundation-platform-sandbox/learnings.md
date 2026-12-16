@@ -3603,3 +3603,8 @@ The automated check must select that feature explicitly.
 
 The build script links the shared system call filter library. The static operator needs the archive.
 Check both paths before compiling the linked operator.
+
+## Image command verification on 16 December 2026
+
+The operator owns image command dispatch. Its test uses the current parser and a simulated guest.
+The separate importer test verifies Docker cleanup. A physical guest boot requires an independent check.

@@ -5,9 +5,9 @@
 Use `$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream` for all Sandbox worker tasks.
 The local branch tracks `origin/fix/sandbox-release-verification`.
 The [current assignments](../../.agentbench/sandbox-agent-closure/agents.json) take precedence over old worktree names and issue owners below.
-GitHub confirms 40 open and 198 closed issues in the 238-issue register.
-The open issues include 3 high, 19 medium, and 18 low.
-The closed issues include 49 high, 79 medium, 69 low, and 1 with no severity label.
+GitHub confirms 38 open and 200 closed issues in the 238-issue register.
+The open issues include 3 high, 17 medium, and 18 low.
+The closed issues include 49 high, 81 medium, 69 low, and 1 with no severity label.
 [#2462](https://github.com/ewe-studios/ewe_platform/issues/2462) is a separate open high-severity issue for personal Cloudflare identity.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
@@ -401,14 +401,14 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | --- | --- | --- | --- | --- | --- |
 | [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Open | `agent_specs` | Authority handoff is on master through #2172. The integration branch passes two local named route tests. Two approved hosted sign-ins remain. | Pass the verified Access principal to named Cloudflare workload handlers |
 | [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784) | high | Open | `agent_specs` | The integration branch verifies local named host and Worker build paths. Hosted acceptance needs two approved Access identities. | Connect named sandbox deploy to Cloudflare workload formats |
-| [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Open | `agent_specs` | Check evidence | Handle initial Workers route propagation after named deployment |
+| [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Closed | `agent_specs` | [Route checks](../../backends/foundation_sandbox/tests/deploy/workload_authority.rs) pass provider retry, application response, timeout and cancellation. | Handle initial Workers route propagation after named deployment |
 | [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Closed | `agent_specs` | GitHub closed the issue. See the linked report for its disposition. | Order Worker publication cleanup after the receipt settles |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Closed | `agent_specs` | Closed on master | Report the registry stage when a Cloudflare image push times out |
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Closed | `agent_specs` | Closed on master | Two-agent demo can call Create before its control socket accepts requests |
 | [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Closed | `agent_specs` | Closed on master | The Cloudflare demo buffers a control error before applying its limit |
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Closed | `agent_specs` | Closed as obsolete | The persistent Cloudflare demo has no scheduled probe |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Closed | `agent_specs` | Closed on master | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
-| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Open | `agent_specs` | Needs platform proof | foundation_deployment_platform: the CLI image flow test is missing |
+| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Closed | `agent_specs` | [Operator command flow](../../backends/foundation_sandbox/tests/images/import/cli_flow.rs) passes on macOS. The test on master uses fake Docker and a simulated guest. | foundation_deployment_platform: the CLI image flow test is missing |
 | [#924](https://github.com/ewe-studios/ewe_platform/issues/924) | medium | Closed | `agent_specs` | GitHub closed the issue. See the linked report for its disposition. | foundation_sandbox: the provider id maps Docker and Cloudflare drivers to Firecracker |
 | [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | medium | Closed | `agent_specs` | Closed on master | spec77: the plans name ewe_deployables::cloudflare, which spec 70 deleted |
 
@@ -445,7 +445,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | Issue | Severity | GitHub | Owner | Work state | Source title |
 | --- | --- | --- | --- | --- | --- |
 | [#2279](https://github.com/ewe-studios/ewe_platform/issues/2279) | medium | Closed | `agent_specs` | Exact master ff0e58a2 passes the pinned provider model check and 11 AWS fake-provider tests of rollback, cleanup, and replay. | AWS key service test cleanup stops before the second key |
-| [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) | medium | Open | `agent_specs` | Keep recovery records when cleanup fails. Test the failure path without cloud access. | Live key service tests discard retained cleanup state after failure |
+| [#2278](https://github.com/ewe-studios/ewe_platform/issues/2278) | medium | Open | `agent_specs` | Offline recovery passes on [the candidate](https://github.com/ewe-studios/ewe_platform/commit/757baa338). Await merge of #2544. | Live key service tests discard retained cleanup state after failure |
 | [#2281](https://github.com/ewe-studios/ewe_platform/issues/2281) | medium | Closed | `agent_specs` | Exact master ff0e58a2 passes 11 AWS tests, including lost creation replies, failed state writes, and known-key rollback. | AWS key test deployment can lose ownership after partial creation |
 | [#2283](https://github.com/ewe-studios/ewe_platform/issues/2283) | low | Open | `agent_specs` | The [candidate formatter fix](https://github.com/ewe-studios/ewe_platform/commit/fea285c4e) sorts the Worker storage imports. The original five files pass. Await [#2544](https://github.com/ewe-studios/ewe_platform/pull/2544) and master verification. Earlier checkpoint · Pin the formatter for five database and native filesystem files. Keep open until master verification. | Pinned formatter rejects database and native filesystem files |
 | [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | medium | Closed | `agent_specs` | GitHub closed the issue. See the linked report for its disposition. | Windows checkout changes vendored Cloud KMS protocol hashes |

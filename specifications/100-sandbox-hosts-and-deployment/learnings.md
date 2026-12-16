@@ -1854,3 +1854,8 @@ A rejected request alone cannot prove that the service removed the partial file.
 A counter at the application read boundary can detect a complete download before the first consumer poll.
 Subtract the response header and keep each chunk outstanding until the caller verifies its bytes.
 The parser can retain a partial batch across consumer polls. Include its fill size when checking the maximum.
+
+## Initial route errors on 16 December 2026
+
+The provider and the application can both return status 404.
+The provider can omit the error type header. Check the bounded provider message and ray header before retrying.

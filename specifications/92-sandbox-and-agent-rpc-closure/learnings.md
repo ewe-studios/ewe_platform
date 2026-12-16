@@ -2085,3 +2085,9 @@ Check the request bytes and assignments to existing public types in the same con
 
 The build script links the shared system call filter library. The static operator needs the archive.
 Check both paths before compiling the linked operator.
+
+## Cloudflare package checks on 16 December 2026
+
+A workspace test uses the local generated clients. An extracted package resolves published dependencies.
+The same deployment source can pass all workspace tests and fail archive compilation.
+A consumer that passes a group object between two clients detects a split in their shared type versions.

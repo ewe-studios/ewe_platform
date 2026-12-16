@@ -292,3 +292,6 @@ The client requests 4,096 bytes per batch. One parser fill allows 8,192 more byt
 The reader stays within 12,288 outstanding body bytes. Reads stop during consumer stalls.
 The test checks each byte and the final digest of one mebibyte.
 The limit covers application reads in this configuration. It excludes operating system socket buffers.
+
+Windows Server 2022 on Dark Tower passes all 23 cases on commit `6d6b4671c`.
+The compiler cache reports 202 Rust hits and zero errors. The run removes its temporary files.

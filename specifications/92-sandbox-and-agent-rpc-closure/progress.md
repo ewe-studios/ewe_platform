@@ -3115,3 +3115,21 @@ No package is published. [Issue 2586](https://github.com/ewe-studios/ewe_platfor
 The [hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49707957120) reaches Firecracker and fails to link the system call filter library.
 The two-agent job now installs the release prerequisites and checks both library forms for [issue 2591](https://github.com/ewe-studios/ewe_platform/issues/2591).
 Workflow and shell checks pass. The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) lists the Ubuntu package. Hosted verification remains open.
+
+## Cloudflare deployment feature checks on 16 December 2026
+
+For [issue 2584](https://github.com/ewe-studios/ewe_platform/issues/2584), stable Cargo verifies all 38 files from clean commit `cb240e4c7` with default features disabled.
+The dry run uploads nothing. Both the default and Worker-only WebAssembly builds pass.
+The default native workspace tests pass all 70 cases on macOS.
+These include 26 container cases, 15 plans, four product cases, 17 type checks, six Wrangler checks, one clock and one multipart test.
+
+The negative registry fixture for [issue 2586](https://github.com/ewe-studios/ewe_platform/issues/2586) fails with the expected Rust type mismatch.
+Access uses Types 0.1.5. The proposed separate Types 0.2.0 package gives its group object a different type identity.
+The fixture with one Types 0.1.5 package passes. The full default archive still needs a compatible published Workers dependency.
+
+## Published catalog consumer checks on 16 December 2026
+
+A fresh consumer on macOS requests `^0.1.0`. Cargo selects the published 0.1.0 archive.
+The original `version_four_flat_presets_migrate_to_version_six` test passes unchanged.
+A second consumer pins 0.2.0. The same test fails at its migration assertion as expected.
+The decoded version stays at 4 instead of changing to 6. Both archive checksums match the public index.

@@ -2908,3 +2908,10 @@ The existing path filters exclude pull requests that change only the native tunn
 The [hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49707957120) reaches Firecracker and fails to link the system call filter library.
 The two-agent job now installs the release prerequisites and checks both library forms for [issue 2591](https://github.com/ewe-studios/ewe_platform/issues/2591).
 Workflow and shell checks pass. The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) lists the Ubuntu package. Hosted verification remains open.
+
+## Operator image commands on 16 December 2026
+
+All three [operator image checks](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verification) and the importer cleanup case pass on Apple silicon.
+The operator imports, lists, runs and removes the tagged disk. The explicit command returns 7. The stored command returns 9.
+Invalid input returns 64. The command removes the guest and tag.
+The [test on master](https://github.com/ewe-studios/ewe_platform/commit/b22af4aa4) matches the candidate. Issue #997 closes.
