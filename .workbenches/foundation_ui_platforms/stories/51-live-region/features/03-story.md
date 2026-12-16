@@ -1,5 +1,48 @@
 # LiveRegion · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for LiveRegion
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/live_region_story.rs`.
+
+Page title — **LiveRegion**
+
+Page description — “Announce status changes to screen readers without moving focus.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Polite | Focus stays on the button; the status is announced after current speech. |
+| Assertive | Interrupts current speech. Reserve for errors that block the task. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/42-liveregion.jpg](../../../design/explorer-review/reference/light/42-liveregion.jpg) | 1141 × 1399 | 203, 268, 368, 433 |
+
+### Recover after a failed save
+
+Begin with “Not saved”. Save announces “Saved 1 time” politely, without moving focus. Fail Save interrupts speech with “Could not save: disk full”.
+
+```gherkin
+Scenario: Recover after a failed save
+  Given I save once and then use Fail Save
+  When I press Save again
+  Then the error clears
+  And the status announces "Saved 2 times" after current speech
+  And focus stays on Save
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [LiveRegionStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L108) for LiveRegion. The [source record](../research/01-source.md) lists the example and its visual references.

@@ -1,5 +1,64 @@
 # Tree — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Tree
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/tree_story.rs`.
+
+Page title — **Tree**
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| File tree | — |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[File](../../../design/kit-icons/file.svg) · [FolderOpen](../../../design/kit-icons/folder-open.svg) · [Folder](../../../design/kit-icons/folder.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/83-tree.jpg](../../../design/explorer-review/reference/light/83-tree.jpg) | 1141 × 1399 | 228, 817 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `enter` | Rename | Shared | `story/src/stories/tree_story.rs#L29` |
+| `up` | Select Up | Shared | `base/src/tree.rs#L23` |
+| `down` | Select Down | Shared | `base/src/tree.rs#L24` |
+| `left` | Select Left | Shared | `base/src/tree.rs#L25` |
+| `right` | Select Right | Shared | `base/src/tree.rs#L26` |
+
+### Select an existing tree item
+
+The project root is gpui-component. The component source branch contains tree.rs and list/mod.rs. Select Item chooses from the available entries.
+
+```gherkin
+Scenario: Select an existing tree item
+  Given the tree contains several entries
+  When I press Select Item
+  Then the selected item information identifies an existing entry
+  And the choice can vary on the next activation
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

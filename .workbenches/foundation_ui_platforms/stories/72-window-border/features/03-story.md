@@ -1,5 +1,15 @@
 # WindowBorder — Story
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+The outer window belongs to the desktop host. A client image alone cannot establish the outer resize area.
+
+[Related Kit page](../../98-welcome/features/03-story.md) · [Page measurements](../../98-welcome/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+<!-- shared-kit-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

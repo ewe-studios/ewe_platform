@@ -1,5 +1,56 @@
 # Notification — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Notification
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/notification_story.rs`.
+
+Page title — **Notification**
+
+Page description — “Show transient feedback without interrupting the current task.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Show a short message. |
+| Types | Use semantic treatments for common outcomes. |
+| Title and description | Pair a concise title with supporting detail. |
+| Unique | Replace duplicate notifications by type. |
+| Keyed | Keep separate unique notifications with keys. |
+| Action | Add an inline action to the notification. |
+| Lifecycle | Handle body clicks and close events independently. |
+| Placement per notification | Override the global placement for a single notification. |
+| System notification | Deliver to the OS notification center; click the system                         notification to refocus the app. macOS shows them only when                         running from a bundled .app; Windows requires                         cx.set_app_identity(). |
+| Custom content | Render application-owned notification content. |
+| Manual close | Keep a notification visible until it is dismissed. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/48-notification.jpg](../../../design/explorer-review/reference/light/48-notification.jpg) | 1141 × 1399 | 239, 304, 392, 457, 545, 610, 698, 763, 851, 916, 1004, 1069, 1157, 1222, 1310 |
+| [light/48-notification-page2.jpg](../../../design/explorer-review/reference/light/48-notification-page2.jpg) | 1141 × 1399 | 195, 283, 348, 436, 501, 589, 654, 742, 855, 958, 1023, 1111, 1176, 1264, 1329 |
+
+### Replace a repeated unique notification
+
+The default trigger produces “This is a notification.” The unique example uses “This is a unique notification.”
+
+```gherkin
+Scenario: Replace a repeated unique notification
+  Given one unique notification is still visible
+  When I press its trigger again
+  Then only one copy of "This is a unique notification." remains
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `NotificationStory` for this component. Review both toolbar controls and all eleven sections. These scenarios describe proposed Foundation outcomes.

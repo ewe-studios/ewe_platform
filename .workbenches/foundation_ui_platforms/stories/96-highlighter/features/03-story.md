@@ -1,5 +1,17 @@
 # Highlighter — Gallery acceptance
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Use the syntax colors in Editor. Keep syntax colors distinct from selection and tracked range decoration.
+
+[Related Kit page](../../33-editor/features/03-story.md) · [Page measurements](../../33-editor/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![highlighter in the Kit gallery, 28-editor with light theme](../../../design/explorer-review/reference/light/28-editor.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 This example shares `EditorStory`. Kit has no dedicated `HighlighterStory` registration. Use the editor surface as the visual reference. These scenarios describe proposed Foundation outcomes.

@@ -1,5 +1,55 @@
 # Switch gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Switch
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/switch_story.rs`.
+
+Page title — **Switch**
+
+Page description — “Turn a setting on or off.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Switches work well in a compact settings list. |
+| Long labels | Long setting names wrap while the track keeps its size. |
+| Disabled | Unavailable switches preserve their current value. |
+| Color | Semantic colors can reinforce the setting state. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/73-switch.jpg](../../../design/explorer-review/reference/light/73-switch.jpg) | 1141 × 1399 | 239, 444, 532, 711, 799, 852, 940, 993 |
+| [dark/73-switch.jpg](../../../design/explorer-review/reference/dark/73-switch.jpg) | 1141 × 1399 | 239, 444, 532, 711, 799, 852, 940, 993 |
+
+### Enable security alerts independently
+
+Product updates starts on above “New features and release notes.” Security alerts starts off above “Important activity on your account.”
+The long-label example wraps in 320 pixels and keeps the track width fixed.
+
+```gherkin
+Scenario: Enable security alerts independently
+  Given both default settings show their initial states
+  When I activate Security alerts
+  Then both switches show on
+  And the long-label switch stays off
+```
+
+### Pointer and keyboard behavior
+
+Use a primary click or keyboard activation. The thumb slides with a spring. Toggle again during motion to reverse from the current position.
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [SwitchStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L140) as the dedicated panel.

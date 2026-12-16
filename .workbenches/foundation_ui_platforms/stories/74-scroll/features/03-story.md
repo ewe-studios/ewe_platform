@@ -1,5 +1,17 @@
 # Scroll — Story
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Use the scroll area below Options. Short has five rows but still extends beyond the viewport horizontally.
+
+[Related Kit page](../../63-scrollbar/features/03-story.md) · [Page measurements](../../63-scrollbar/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![scroll in the Kit gallery, 59-scrollbar with light theme](../../../design/explorer-review/reference/light/59-scrollbar.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

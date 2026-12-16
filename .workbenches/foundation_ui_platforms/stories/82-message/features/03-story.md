@@ -1,5 +1,63 @@
 # Message — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Message
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/message_story.rs`.
+
+Page title — **Message**
+
+Page description — “Compose sender identity, metadata, rich content, and message actions.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Alignment | The message owns alignment for all of its named slots. |
+| Avatar | Use sender avatars, initials, or an empty slot to preserve alignment. |
+| Header and footer | Compose sender metadata, timestamps, and delivery status explicitly. |
+| Actions | Keep copy, feedback, and retry actions keyboard-accessible. |
+| Attachment | Mix image previews, file attachments, and text within one message. |
+| Multiple bubbles | A message can hold multiple surfaces, reactions, and long-form text. |
+| Group | Group consecutive messages while keeping each row composable. |
+| Custom style | Every structural part accepts GPUI style refinements. |
+| Ghost surface | Typed ghost bubbles automatically remove metadata insets. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Copy](../../../design/kit-icons/copy.svg) · [Heart](../../../design/kit-icons/heart.svg) · [Star](../../../design/kit-icons/star.svg) · [FileText](../../../design/kit-icons/file-text.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/45-message.jpg](../../../design/explorer-review/reference/light/45-message.jpg) | 1141 × 1399 | 203, 438, 530, 776, 868, 1103, 1195 |
+| [light/45-message-page2.jpg](../../../design/explorer-review/reference/light/45-message-page2.jpg) | 1141 × 1399 | 368, 460, 664, 756, 904, 996, 1129, 1221, 1329 |
+| [dark/45-message.jpg](../../../design/explorer-review/reference/dark/45-message.jpg) | 1141 × 1399 | 203, 438, 530, 776, 868, 1103, 1195 |
+
+### Keep sender metadata on the correct side
+
+The first message pairs Alice and 10:24 AM with “Can you review this?” and Read. The reply pairs You and 10:25 AM with Delivered.
+
+```gherkin
+Scenario: Keep sender metadata on the correct side
+  Given both messages appear in Alignment
+  When I read the outgoing reply
+  Then I see "Sure — I will send notes shortly."
+  And You, 10:25 AM and Delivered align with that reply
+  And Read stays with Alice
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `MessageStory` for this example. See the [source record](../research/01-source.md).

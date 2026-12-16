@@ -1,5 +1,27 @@
 # Feature: LineChart — Story
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Use only the named chart examples in this story. Other charts can share the same image.
+
+[Related Kit page](../../102-chart/features/03-story.md) · [Page measurements](../../102-chart/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![line chart in the Kit gallery, 13-chart-page3 with light theme](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+
+![line chart in the Kit gallery, 13-chart-page4 with light theme](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+
+![line chart in the Kit gallery, 13-chart-page11 with light theme](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+
+![line chart in the Kit gallery, 13-chart-page12 with light theme](../../../design/explorer-review/reference/light/13-chart-page12.jpg)
+
+![line chart in the Kit gallery, 13-chart-page13 with light theme](../../../design/explorer-review/reference/light/13-chart-page13.jpg)
+
+![line chart in the Kit gallery, 13-chart-page14 with light theme](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 This example tracks the month and measured value. This example shares `ChartStory`. Kit has no separate LineChart registration. Compare monthly revenue, straight conversion segments, stepped subscriptions and deployment dots.

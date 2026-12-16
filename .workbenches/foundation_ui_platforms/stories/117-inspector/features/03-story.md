@@ -1,5 +1,13 @@
 # Feature: Inspector — Story
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Inspector is a window tool. The gallery has no individual Inspector page or dedicated capture.
+
+[Kit source and scope](../research/01-source.md)
+<!-- shared-kit-end -->
+
 ## Context
 
 This example tracks the selected element and style. Inspector is a desktop window tool. It has no separate Kit gallery registration. Use the desktop inspector on two named controls. Compare a valid edit with an invalid edit on the second control.

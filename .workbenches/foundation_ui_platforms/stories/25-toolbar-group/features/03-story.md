@@ -1,5 +1,17 @@
 # Toolbar Group gallery example
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Group New and Save before the vertical divider. Undo and Redo form a second group after the divider.
+
+[Related Kit page](../../24-toolbar/features/03-story.md) · [Page measurements](../../24-toolbar/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![toolbar group in the Kit gallery, 81-toolbar with light theme](../../../design/explorer-review/reference/light/81-toolbar.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 The [ToolbarStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L148) panel contains the shared ToolbarGroup example. ToolbarGroup has no dedicated Kit panel.

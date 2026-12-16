@@ -1,5 +1,57 @@
 # Feature: Badge — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Badge
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/badge_story.rs`.
+
+Page title — **Badge**
+
+Page description — “A red dot that indicates the number of unread messages.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Icon | — |
+| Count | — |
+| Badge icon | — |
+| Dot | — |
+| Color | — |
+| Nested | — |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Bell](../../../design/kit-icons/bell.svg) · [Inbox](../../../design/kit-icons/inbox.svg) · [Check](../../../design/kit-icons/check.svg) · [Star](../../../design/kit-icons/star.svg) · [Asterisk](../../../design/kit-icons/asterisk.svg) · [Sun](../../../design/kit-icons/sun.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/07-badge.jpg](../../../design/explorer-review/reference/light/07-badge.jpg) | 1141 × 1399 | 220, 269, 338, 419, 488, 569, 638, 719, 788, 869, 938, 1051 |
+
+### Cap counts without changing dot markers
+
+Use 99 as the numeric limit. Quantities above that limit show 99+. Keep the marker attached to its host when the size changes.
+
+```gherkin
+Scenario: Cap counts without changing dot markers
+  Given the Count examples represent 3 and 103
+  When I change the size
+  Then the counts still read 3 and 99+
+  And the dot examples contain no digits
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the unread count and display limit. Kit registers `BadgeStory` for this panel. Compare icons and portraits with counts 3 and 103. Inspect the nested check, star, asterisk and sun.

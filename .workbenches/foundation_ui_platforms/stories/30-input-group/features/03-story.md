@@ -1,5 +1,61 @@
 # InputGroup · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for InputGroup
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/input_group_story.rs`.
+
+Page title — **Input Group**
+
+Page description — “Compose inputs and textareas with icons, text, actions, and toolbars in one frame.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | — |
+| Text | Leading and trailing text share the input frame. |
+| Buttons | Multiple native actions retain their own behavior and focus. |
+| Keyboard shortcut and loading | — |
+| Validation and disabled | — |
+| Textarea toolbars | — |
+| Chat textarea | The retained textarea grows with the message; its actions remain below it. |
+| Sizes | — |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Search](../../../design/kit-icons/search.svg) · [Star](../../../design/kit-icons/star.svg) · [Check](../../../design/kit-icons/check.svg) · [Copy](../../../design/kit-icons/copy.svg) · [Eye](../../../design/kit-icons/eye.svg) · [EyeOff](../../../design/kit-icons/eye-off.svg) · [Info](../../../design/kit-icons/info.svg) · [File](../../../design/kit-icons/file.svg) · [Plus](../../../design/kit-icons/plus.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/37-input-group.jpg](../../../design/explorer-review/reference/light/37-input-group.jpg) | 1141 × 1399 | 184, 249, 341, 812, 904, 1065, 1157, 1366 |
+
+### Select the complete read-only address
+
+At the end of the documentation field, Copy URL uses the Copy symbol and changes to Check after copying.
+In the password row, Eye reveals the text. EyeOff hides it again. Both states say “Toggle password visibility”.
+
+```gherkin
+Scenario: Select the complete read-only address
+  Given the documentation address reads "https://gpui-kit.com"
+  When I press Select all
+  Then focus returns to the address field
+  And the entire address is selected
+  And the field remains read-only
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [InputGroupStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L103) for InputGroup. The [source record](../research/01-source.md) lists the example and its visual references.

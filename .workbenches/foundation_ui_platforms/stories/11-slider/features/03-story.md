@@ -1,5 +1,59 @@
 # Slider gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Slider
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/slider_story.rs`.
+
+Page title — **Slider**
+
+Page description — “Displays a slider control for selecting a value within a range.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Adjust a single value within a defined range. |
+| Range | Choose minimum and maximum values together. |
+| Reverse | Reverse the fill direction for remaining capacity. |
+| Duration | Compose a slider with a labeled tick scale. |
+| Color temperature | Place a color scale beside a regular slider. |
+| Color Picker | — |
+| Playback speed | Logarithmic mappings provide finer control near common values. |
+| Output level | A dB fader from silence to +6 dB, with finer travel around 0 dB. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/68-slider.jpg](../../../design/explorer-review/reference/light/68-slider.jpg) | 1141 × 1399 | 239, 372, 460, 591, 679, 778, 866, 991, 1079, 1198, 1267 |
+| [light/68-slider-page2.jpg](../../../design/explorer-review/reference/light/68-slider-page2.jpg) | 1141 × 1399 | 206, 305, 393, 518, 606, 725, 794, 955, 1043, 1142, 1230, 1329 |
+
+### Stop at the end of the volume scale
+
+The first slider starts at 75. Its limits are −255 and 255. Each step changes the value by 15. Keep range and reverse examples independent.
+
+```gherkin
+Scenario: Stop at the end of the volume scale
+  Given the default slider is enabled
+  When I drag its thumb to the maximum
+  Then Output volume reads 255
+  And the price range keeps its previous endpoints
+```
+
+### Pointer and keyboard behavior
+
+Up increases and Down decreases by one step. Right increases on a horizontal left-to-right track. Reverse the horizontal keys in a right-to-left layout.
+Page Up and Page Down move ten steps. Home and End reach the limits. Drag with the primary button and release even outside the track.
+<!-- kit-reference-end -->
+
 ## Units
 
 The examples use gigabytes (GB), kelvin (K) and decibels (dB).

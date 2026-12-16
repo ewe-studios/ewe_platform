@@ -1,5 +1,68 @@
 # NumberInput · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for NumberInput
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/number_input_story.rs`.
+
+Page title — **NumberInput**
+
+Page description — “Adjust constrained numeric values precisely with typing or increment and decrement controls.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Application-managed step events. |
+| Disabled | Read-only disabled state. |
+| Suffix | Small size with a suffix action. |
+| Range | Step buttons disable at the minimum and maximum. |
+| Number format | Grouping, decimals, range, and step. |
+| Custom style | Appearance-free input with dynamic steps. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Info](../../../design/kit-icons/info.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/49-numberinput.jpg](../../../design/explorer-review/reference/light/49-numberinput.jpg) | 1141 × 1399 | 203, 268, 356, 421, 509, 566, 654, 719, 807, 872, 960, 1025 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `up` | Increment | Shared | `base/src/number_input.rs#L18` |
+| `down` | Decrement | Shared | `base/src/number_input.rs#L19` |
+
+### Release the upper step limit
+
+Range starts at 10. The permitted interval is 0 through 10. At zero the decrease control is unavailable. The disabled example reads 100.
+
+```gherkin
+Scenario: Release the upper step limit
+  Given Range shows 10 and its increase button is disabled
+  When I decrease the value once
+  Then the increase button becomes available
+  And the disabled example still reads 100
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [NumberInputStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L115) for NumberInput. The [source record](../research/01-source.md) lists the example and its visual references.

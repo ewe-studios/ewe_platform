@@ -1,5 +1,60 @@
 # Empty — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Empty
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/empty_story.rs`.
+
+Page title — **Empty**
+
+Page description — “Compose empty states with icons, avatars, actions, and custom content.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | A named header, multiple actions, and an extra child below the content. Actions update this example. |
+| Outline | Add a border through Styled; the component already supplies the dashed treatment. |
+| Background | A semantic background can blend an empty state into its surrounding surface. |
+| Avatar | Default media keeps the Avatar component's own size and appearance. |
+| Avatar group | Compose AvatarGroup inside the same media slot; no new Empty variant is needed. |
+| Search | The parent owns search state. Clear the query or search for Design, Website, or Mobile to show results. |
+| Custom content | An existing Input can live in EmptyContent, with rich supporting content beneath it. |
+| Constrained layout | Refine each named slot independently. Long text wraps in this compact, leading-aligned panel. |
+| Minimal | Media and content slots are optional. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Folder](../../../design/kit-icons/folder.svg) · [HardDrive](../../../design/kit-icons/hard-drive.svg) · [Bell](../../../design/kit-icons/bell.svg) · [RotateCw](../../../design/kit-icons/rotate-cw.svg) · [Plus](../../../design/kit-icons/plus.svg) · [Search](../../../design/kit-icons/search.svg) · [Inbox](../../../design/kit-icons/inbox.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/29-empty.jpg](../../../design/explorer-review/reference/light/29-empty.jpg) | 1141 × 1399 | 203, 524, 616, 864, 956, 1245, 1337 |
+
+### Create a project from the empty state
+
+The default panel offers Create project and Import sample. Import sample adds Starter project. Learn more opens https://gpui-kit.com/docs/getting-started.
+
+```gherkin
+Scenario: Create a project from the empty state
+  Given the project area says "No projects yet"
+  When I choose Create project
+  Then the project area shows Untitled project
+  And the empty prompt disappears
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers EmptyStory. Compare all nine sections in Local and signed Server modes.

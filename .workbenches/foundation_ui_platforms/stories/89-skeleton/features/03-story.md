@@ -1,5 +1,48 @@
 # Skeleton — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Skeleton
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/skeleton_story.rs`.
+
+Page title — **Skeleton**
+
+Page description — “Use to show a placeholder while content is loading.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Text | Represents an avatar and text while profile content loads. |
+| Card | Combines media and text placeholders in a content card. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/67-skeleton.jpg](../../../design/explorer-review/reference/light/67-skeleton.jpg) | 1141 × 1399 | 203, 284, 384, 645 |
+
+### Pulse without resizing the placeholders
+
+Both examples use a 360-pixel section. A 48-pixel circular placeholder sits beside two 16-pixel lines. The lower line spans two thirds of the text area.
+The card reserves 180 pixels for media. Its lower text line spans 200 pixels.
+
+```gherkin
+Scenario: Pulse without resizing the placeholders
+  Given the profile and card placeholders are visible
+  When I observe a full two-second cycle
+  Then opacity falls to half its starting level and returns smoothly
+  And the circle, lines and card keep their bounds
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `SkeletonStory` for this example. See the [source record](../research/01-source.md).

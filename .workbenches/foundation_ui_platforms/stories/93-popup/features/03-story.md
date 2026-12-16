@@ -1,5 +1,17 @@
 # Popup — Gallery acceptance
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Use the Popover trigger and anchored content. The closed state cannot establish the final popup position.
+
+[Related Kit page](../../85-popover/features/03-story.md) · [Page measurements](../../85-popover/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![popup in the Kit gallery, 52-popover with light theme](../../../design/explorer-review/reference/light/52-popover.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 This example shares `PopoverStory`. Kit has no dedicated `PopupStory` registration. Use Boundary as the visual reference. These scenarios describe proposed Foundation outcomes.

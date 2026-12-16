@@ -1,5 +1,47 @@
 # Clipboard · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for Clipboard
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/clipboard_story.rs`.
+
+Page title — **Clipboard**
+
+Page description — “Copy text or generated values to the clipboard.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Copies a value supplied by the application. |
+| With Input | Copies the field's current value. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/15-clipboard.jpg](../../../design/explorer-review/reference/light/15-clipboard.jpg) | 1141 × 1399 | 203, 256, 344, 409 |
+
+### Copy the edited field value
+
+The field starts with https://github.com. The separate Copy value action supplies “masked :false”. Preserve its space before the colon.
+
+```gherkin
+Scenario: Copy the edited field value
+  Given I replace the field contents with "https://gpui-kit.com/"
+  When I copy from With Input
+  Then the clipboard contains "https://gpui-kit.com/"
+  And the notification reads "Copied value: https://gpui-kit.com/"
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [ClipboardStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L81) for Clipboard. The [source record](../research/01-source.md) lists the example and its visual references.

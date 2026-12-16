@@ -1,5 +1,17 @@
 # Toggle Group gallery example
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Bold, Italic and Code share one row. Day, Week and Month use a separate single selection.
+
+[Related Kit page](../../05-toggle/features/03-story.md) · [Page measurements](../../05-toggle/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![toggle group in the Kit gallery, 80-toggle with light theme](../../../design/explorer-review/reference/light/80-toggle.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 The [ToggleStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L147) panel contains the shared ToggleGroup example. ToggleGroup has no dedicated Kit panel.

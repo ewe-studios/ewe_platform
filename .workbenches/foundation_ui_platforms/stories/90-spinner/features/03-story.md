@@ -1,5 +1,59 @@
 # Spinner — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Spinner
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/spinner_story.rs`.
+
+Page title — **Spinner**
+
+Page description — “Displays an spinner showing the completion progress of a task.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | An indeterminate loading indicator. |
+| Color | Use a color that suits the surrounding status. |
+| Custom size | A fixed pixel size is also supported. |
+| Icon | Replace the default spinner glyph. |
+| Easing | Customize the rotation timing curve. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[LoaderCircle](../../../design/kit-icons/loader-circle.svg) · [Loader](../../../design/kit-icons/loader.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/70-spinner.jpg](../../../design/explorer-review/reference/light/70-spinner.jpg) | 1141 × 1399 | 239, 288, 376, 425, 513, 610, 698, 747, 835, 884 |
+
+### Preserve the center during rotation
+
+The default spinner turns once in 800 milliseconds with smooth acceleration and deceleration. The custom size is 64 pixels.
+The Icon example uses LoaderCircle. Easing uses Loader with linear, bouncing and quintic ease-out motion in order.
+
+```gherkin
+Scenario: Preserve the center during rotation
+  Given the three Easing examples are visible
+  When I follow their motion through one cycle
+  Then the first rotates at a constant rate
+  And the second reverses direction
+  And the third slows toward the end
+  And each center remains fixed
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `SpinnerStory`. Open [the measured reference](../checks/04-acceptance/visuals.md) for placement and source dimensions.

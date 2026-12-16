@@ -1,5 +1,17 @@
 # Searchable List gallery example
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Use the search field inside the open Combobox. The gallery sidebar filters pages instead.
+
+[Related Kit page](../../16-combobox/features/03-story.md) · [Page measurements](../../16-combobox/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![searchable list in the Kit gallery, 18-combobox with light theme](../../../design/explorer-review/reference/light/18-combobox.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 The [ComboboxStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L84) panel contains the shared SearchableList example. SearchableList has no dedicated Kit panel.

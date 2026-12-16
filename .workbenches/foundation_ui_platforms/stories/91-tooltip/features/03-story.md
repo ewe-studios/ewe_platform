@@ -1,5 +1,71 @@
 # Tooltip — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Tooltip
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/tooltip_story.rs`.
+
+Page title — **Tooltip**
+
+Page description — “Describe a control on hover.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Button | Prefer the left, bottom, or right side, with an optional keyboard shortcut hint. |
+| Show delay | Override the delay per trigger. Moving between triggers switches without waiting again. |
+| Checkbox | Tooltips work on selection controls. |
+| Radio | Explain an individual radio option. |
+| Switch | Add context without extending the visible label. |
+| Toggle | Describe text and icon-only toggles. |
+| Clipboard | Clarify the copy action. |
+| Custom content | Build tooltip content with an action hint. |
+| Removed trigger | Dismiss cleanly when the trigger leaves the view. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Heart](../../../design/kit-icons/heart.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/82-tooltip.jpg](../../../design/explorer-review/reference/light/82-tooltip.jpg) | 1141 × 1399 | 203, 268, 356, 421, 509, 559, 647, 697, 785, 838, 926, 991, 1079, 1132, 1220, 1279, 1367 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `ctrl-shift-delete` | Info | Shared | `story/src/stories/tooltip_story.rs#L24` |
+
+### Move between active hints
+
+Immediate shows “Shows as soon as the pointer enters.” Default shows “Shows after the application default delay.”
+Slow shows “Shows after 1 second.” Allow one second for a fresh pointer entry into Slow.
+
+```gherkin
+Scenario: Move between active hints
+  Given I can see the hint for Immediate
+  When I move directly onto Slow
+  Then the hint switches to "Shows after 1 second." without another delay
+  And the previous hint disappears
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `TooltipStory` for this component. Compare all nine sections in order. Scroll for the last action. These scenarios describe proposed Foundation outcomes.

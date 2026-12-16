@@ -1,5 +1,65 @@
 # Tabs — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Tabs
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/tabs_story.rs`.
+
+Page title — **Tabs**
+
+Page description — “A set of layered sections of content—known as tab panels—that are displayed one at a time.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Tabs | — |
+| Underline Tabs | — |
+| Pill Tabs | — |
+| Outline Tabs | — |
+| Segmented Tabs | — |
+| Folder Tabs | — |
+| Dynamic Tabs | Tabs can be added, removed, and composed with prefix and suffix content. Right-click a tab to close it, the others, or those to its right. Drag a tab onto another to move it before or after that tab. |
+| Filling Space | Segmented tabs can share the available width equally. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[ArrowLeft](../../../design/kit-icons/arrow-left.svg) · [ArrowRight](../../../design/kit-icons/arrow-right.svg) · [Inbox](../../../design/kit-icons/inbox.svg) · [Ellipsis](../../../design/kit-icons/ellipsis.svg) · [Bot](../../../design/kit-icons/bot.svg) · [Calendar](../../../design/kit-icons/calendar.svg) · [Map](../../../design/kit-icons/map.svg) · [Close](../../../design/kit-icons/close.svg) · [Plus](../../../design/kit-icons/plus.svg) · [BookOpen](../../../design/kit-icons/book-open.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/75-tabs.jpg](../../../design/explorer-review/reference/light/75-tabs.jpg) | 1141 × 1399 | 220, 286, 355, 424, 493, 558, 627, 692, 761, 826, 895, 1029, 1046, 1149, 1262, 1350 |
+| [light/75-tabs-page2.jpg](../../../design/explorer-review/reference/light/75-tabs-page2.jpg) | 1141 × 1399 | 200, 269, 338, 407, 472, 541, 606, 675, 740, 809, 943, 960, 1063, 1176, 1264, 1329 |
+
+### Skip a disabled profile tab
+
+In the strip containing Documents & Files, keep Profile disabled. Mail, Appearance, Settings, About and License follow Documents & Files.
+
+```gherkin
+Scenario: Skip a disabled profile tab
+  Given Documents & Files is selected
+  When I click the disabled Profile tab
+  Then Documents & Files remains selected
+  And Profile stays visibly disabled
+```
+
+### Pointer and keyboard behavior
+
+Use Left and Right on horizontal strips. Reverse direction in a right-to-left layout. Vertical strips use Up and Down.
+Home and End reach the first and last enabled tabs. Skip disabled tabs when moving between neighbors.
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

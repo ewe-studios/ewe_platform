@@ -1,5 +1,55 @@
 # Label · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for Label
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/label_story.rs`.
+
+Page title — **Label**
+
+Page description — “Display concise text with hierarchy, highlighting, and masking.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Present primary text with optional supporting context. |
+| Highlighting | Find matching text across Latin and CJK content. |
+| Layout | Labels support alignment and natural wrapping. |
+| Masked | Reveal or conceal sensitive values in place. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[EyeOff](../../../design/kit-icons/eye-off.svg) · [Eye](../../../design/kit-icons/eye.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/39-label.jpg](../../../design/explorer-review/reference/light/39-label.jpg) | 1141 × 1399 | 251, 376, 476, 643, 743, 948, 1048, 1158 |
+
+### Distinguish prefix and substring highlights
+
+The Mask control changes the display of the sample text. The Prefix Match option changes which characters qualify for highlighting.
+
+```gherkin
+Scenario: Distinguish prefix and substring highlights
+  Given I search for "中文" with masking and Prefix Match off
+  When I inspect "AAA中文BB"
+  Then only the two matching characters are highlighted
+  And the surrounding Latin letters stay visible
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [LabelStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L105) for Label. The [source record](../research/01-source.md) lists the example and its visual references.

@@ -1,5 +1,74 @@
 # Dialog — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Dialog
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/dialog_story.rs`.
+
+Page title — **Dialog**
+
+Page description — “Present focused content above the current view.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Compose form controls and footer actions. |
+| Without title | Render content without a heading. |
+| Custom actions | Replace the default footer actions. |
+| Scrollable | Keep long content inside a fixed dialog size. |
+| Data table | Embed a full interactive component. |
+| Padding | Control spacing around dialog content. |
+| Custom style | Customize color, radius, and foreground. |
+| Custom content | Compose header, body, and footer explicitly. |
+| Selectable text | Embed selectable rich text. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[TriangleAlert](../../../design/kit-icons/triangle-alert.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/23-dialog.jpg](../../../design/explorer-review/reference/light/23-dialog.jpg) | 1141 × 1399 | 251, 316, 416, 481, 581, 646, 746, 811, 911, 976, 1076, 1141, 1241, 1306 |
+| [light/23-dialog-page2.jpg](../../../design/explorer-review/reference/light/23-dialog-page2.jpg) | 1141 × 1399 | 196, 296, 361, 461, 526, 626, 691, 791, 856, 956, 1021, 1121, 1186 |
+| [dark/23-dialog.jpg](../../../design/explorer-review/reference/dark/23-dialog.jpg) | 1141 × 1399 | 251, 316, 416, 481, 581, 646, 746, 811, 911, 976, 1076, 1141, 1241, 1306 |
+| [dark/23-dialog-open.jpg](../../../design/explorer-review/reference/dark/23-dialog-open.jpg) | 1141 × 1399 | 481, 581, 646, 746, 811, 911, 976, 1076, 1141, 1241, 1306 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `escape` | Cancel | Shared | `base/src/dialog.rs#L96` |
+| `enter` | Confirm | Shared | `base/src/dialog.rs#L97` |
+
+### Return from a nested dialog
+
+Open Dialog presents Basic Dialog with Date of Birth. Open Other Dialog creates a second surface above it.
+
+```gherkin
+Scenario: Return from a nested dialog
+  Given Basic Dialog is open
+  When I choose Open Other Dialog
+  Then Other Dialog appears above Basic Dialog
+  And the foreground message reads "This is another dialog."
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `DialogStory` for this component. Use the four Kit captures for the nine sections and desktop focus check. These scenarios describe proposed Foundation outcomes.

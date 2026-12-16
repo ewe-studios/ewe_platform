@@ -1,5 +1,67 @@
 # GridLayout — Story
 
+<!-- kit-reference-start -->
+## Kit reference for GridLayout
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/grid_layout_story.rs`.
+
+Page title — **GridLayout**
+
+Page description — “A grid whose items can be dragged and resized into place.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Dashboard | Drag a tile to move it and drag its corner to resize it. Click a tile,                          then use the arrow keys to move it and Shift with the arrow keys to                          resize it. |
+| Drag Handle | Tiles move only by their header, leaving the body free for its own                          pointer interaction. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/31-gridlayout.jpg](../../../design/explorer-review/reference/light/31-gridlayout.jpg) | 1141 × 1399 | 203, 451, 655, 755, 915, 1019, 1036 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `left` | Move Left | Shared | `base/src/grid_layout/mod.rs#L51` |
+| `right` | Move Right | Shared | `base/src/grid_layout/mod.rs#L52` |
+| `up` | Move Up | Shared | `base/src/grid_layout/mod.rs#L53` |
+| `down` | Move Down | Shared | `base/src/grid_layout/mod.rs#L54` |
+| `shift-left` | Shrink Width | Shared | `base/src/grid_layout/mod.rs#L55` |
+| `shift-right` | Grow Width | Shared | `base/src/grid_layout/mod.rs#L56` |
+| `shift-up` | Shrink Height | Shared | `base/src/grid_layout/mod.rs#L57` |
+| `shift-down` | Grow Height | Shared | `base/src/grid_layout/mod.rs#L58` |
+| `tab` | Select Next Item | Shared | `base/src/grid_layout/mod.rs#L59` |
+| `shift-tab` | Select Previous Item | Shared | `base/src/grid_layout/mod.rs#L60` |
+| `escape` | Cancel | Shared | `base/src/grid_layout/mod.rs#L61` |
+
+### Keep the pinned tile in place
+
+Notes reads “Pinned”. The six movable tiles show Revenue $48,210, Orders 1,284, Visitors 23,906, Conversion 5.4%, Refunds 18 and Inventory 92%.
+
+```gherkin
+Scenario: Keep the pinned tile in place
+  Given Editable is on
+  When I try to drag Notes away from its cell
+  Then Notes stays in its original cell
+  And the other tiles retain their displayed values
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

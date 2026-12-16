@@ -1,5 +1,17 @@
 # Radio Group gallery example
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Keep the vertical delivery choices separate from the horizontal billing choices. Store pickup remains unavailable.
+
+[Related Kit page](../../08-radio/features/03-story.md) · [Page measurements](../../08-radio/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![radio group in the Kit gallery, 55-radio with light theme](../../../design/explorer-review/reference/light/55-radio.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 The [RadioStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L121) panel contains the shared RadioGroup example. RadioGroup has no dedicated Kit panel.

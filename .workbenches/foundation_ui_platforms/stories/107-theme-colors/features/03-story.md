@@ -1,5 +1,50 @@
 # Feature: ThemeColors — Story
 
+<!-- kit-reference-start -->
+## Kit reference for ThemeColors
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/theme_story/color_theme_story.rs`.
+
+Page title — **Theme Colors**
+
+Page description — “A color theme viewer to explore colors organized by categories.”
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Check](../../../design/kit-icons/check.svg) · [Search](../../../design/kit-icons/search.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/78-theme-colors-visual-only.jpg](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg) | 1141 × 1399 | No continuous line in the measured area |
+| [light/78-theme-colors-visual-only-page2.jpg](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page2.jpg) | 1141 × 1399 | No continuous line in the measured area |
+| [light/78-theme-colors-visual-only-page3.jpg](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page3.jpg) | 1141 × 1399 | No continuous line in the measured area |
+| [light/78-theme-colors-visual-only-page4.jpg](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page4.jpg) | 1141 × 1399 | No continuous line in the measured area |
+
+### Search a color by its hexadecimal prefix
+
+Trim the query and ignore case. Match any part of a category or entry name. A category match keeps all entries in that category.
+For a hexadecimal value, ignore a leading # and match from the start of the digits.
+
+```gherkin
+Scenario: Search a color by its hexadecimal prefix
+  Given a swatch shows a six-digit hexadecimal color
+  When I enter # followed by its first four digits in Search
+  Then the swatch remains in the results
+  And swatches with the same prefix also remain
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the preview and active theme. Kit registers `ThemeColorsStory` for this panel. Compare the preview with the active theme before and after Set Theme. Inspect the active Check in the theme selector. Options controls inheritance and expansion.

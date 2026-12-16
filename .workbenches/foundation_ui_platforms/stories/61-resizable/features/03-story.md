@@ -1,5 +1,49 @@
 # Resizable — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Resizable
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/resizable_story.rs`.
+
+Page title — **Resizable**
+
+Page description — “The resizable panels.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Nested Panels | Combines horizontal and vertical splits with constrained panel sizes. |
+| Growing Panel | A flexible panel absorbs the space left by a constrained neighbor. |
+| Flex Behavior | Compare fixed and growing panels while toggling visibility. |
+| Programmatic Resize | Panel sizes can be changed by actions as well as dragging. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/57-resizable.jpg](../../../design/explorer-review/reference/light/57-resizable.jpg) | 1141 × 1399 | 203, 220, 480, 739, 819, 836, 936, 953, 1352 |
+
+### Constrain both directions of a nested split
+
+In Nested Panels, Left accepts 120 to 300 pixels of width. Bottom accepts 80 to 150 pixels of height. Keep Center and Right beside Left.
+
+```gherkin
+Scenario: Constrain both directions of a nested split
+  Given the nested group has room for all panels
+  When I drag the left divider beyond 300 pixels
+  Then Left stops growing at 300 pixels
+  And Bottom keeps its height
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

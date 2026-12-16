@@ -1,5 +1,53 @@
 # Feature: Shell — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Shell
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/shell_story.rs`.
+
+Page title — **Shell**
+
+Page description — “Run a ticking JavaScript quote board beside a Rust one, sharing state through a native module.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Rust | — |
+| JavaScript · gpui-shell | — |
+| Render frequency | A script render and a GPUI frame are not the same event. Change the feed and watch the two counters come apart. |
+| Native motion · gpui-shell | A separate ScriptView with pixel targets. Clicking a control retargets transition or spring tracks; GPUI owns every in-between frame. |
+| Where the boundary is | The script holds no host object. Market data crosses the one native module this story registered; appearance comes from gpui-shell's call-scoped context. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/63-shell-visual-only.jpg](../../../design/explorer-review/reference/light/63-shell-visual-only.jpg) | 1141 × 1399 | 184, 548, 651, 826, 914, 1229, 1332 |
+| [light/63-shell-visual-only-page2.jpg](../../../design/explorer-review/reference/light/63-shell-visual-only-page2.jpg) | 1141 × 1399 | 444, 547, 722, 810, 1125, 1228, 1329 |
+
+### Watch the entire quote board
+
+The board contains ten symbols. The initial feed moves prices every 50 milliseconds. Quotes also offers 16 milliseconds.
+Repaint only redraws every 16 milliseconds without moving prices. Off stops the feed. The sampling interval is one second.
+
+```gherkin
+Scenario: Watch the entire quote board
+  Given no symbols are watched and Clear is disabled
+  When I choose Watch all
+  Then all ten symbols become watched
+  And Watch all becomes unavailable
+  And Clear becomes available
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the feed and board snapshots. Kit registers `ShellStory` for this panel. Use the desktop gallery only. Compare Off, both quote rates and repaint alone. Repainting alone must not change prices. Compare the Rust and JavaScript boards.

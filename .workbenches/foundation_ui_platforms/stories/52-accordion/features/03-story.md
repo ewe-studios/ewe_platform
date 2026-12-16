@@ -1,5 +1,69 @@
 # Accordion — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Accordion
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/accordion_story.rs`.
+
+Page title — **Accordion**
+
+Page description — “The accordion uses collapse internally to make it collapsible.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Expand one item at a time by default. |
+| Custom style | — |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Info](../../../design/kit-icons/info.svg) · [Inbox](../../../design/kit-icons/inbox.svg) · [Moon](../../../design/kit-icons/moon.svg) · [Settings](../../../design/kit-icons/settings.svg) · [Eye](../../../design/kit-icons/eye.svg) · [ChevronDown](../../../design/kit-icons/chevron-down.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/02-accordion.jpg](../../../design/explorer-review/reference/light/02-accordion.jpg) | 1141 × 1399 | 251, 520, 601, 873 |
+
+### Independent expansion and motion
+
+![Default and Custom style in Kit](../../../design/explorer-review/reference/light/02-accordion.jpg)
+
+The upper frame spans rows 251–520. The lower frame spans rows 601–873.
+Both groups center a 480-pixel column. Each starts with its first answer open.
+Medium is the initial size. Multiple, Icons, Disabled and Bordered start off.
+Options lists those four switches in that order. Size lists XSmall, Small, Medium and Large.
+The default questions use optional Info, Inbox and Moon icons in order.
+The disabled row has no working disclosure. The custom rows keep their own icons.
+Each custom icon sits in a 32-pixel rounded square. The custom answer starts 52 pixels from its row edge.
+The answer has no top padding and has 12 pixels below it.
+The chevron points up when open and down when closed. The half turn indicates state.
+The content height follows the theme control spring. A reversal continues from the current height.
+Reduced motion shows the final height immediately. A closed answer takes no space after settling.
+The separate Switch and “Or a Checkbox” controls belong to the second answer.
+Their state changes do not select a different heading.
+
+```gherkin
+Scenario: Keep the other group open while changing questions
+  Given Is it accessible? and Account Settings are open
+  And Multiple is off
+  When I activate Can it hold any content?
+  Then the first answer closes
+  And the second answer reveals the Switch and Or a Checkbox controls
+  And Account Settings stays open with its New label
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

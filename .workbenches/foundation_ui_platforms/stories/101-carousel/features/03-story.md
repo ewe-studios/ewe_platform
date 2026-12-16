@@ -1,5 +1,68 @@
 # Feature: Carousel — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Carousel
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/carousel_story.rs`.
+
+Page title — **Carousel**
+
+Page description — “A carousel for browsing a set of related items with keyboard and pointer navigation.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Basic | Browse one full-width item at a time with Left and Right. |
+| Custom controls | Replace control content and accessibility labels while retaining navigation behavior. |
+| Multiple items | A fractional flex basis shows several items at once. Pair the content's negative margin with matching item padding to tune the gap between them. |
+| Vertical | Use Up and Down to navigate a vertical carousel. |
+| Looping | Looping navigation wraps from the last slide to the first. |
+| Controlled | The selected index is owned by application state and can be changed programmatically. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/12-carousel.jpg](../../../design/explorer-review/reference/light/12-carousel.jpg) | 1141 × 1399 | 243, 708, 800, 1217, 1309 |
+| [light/12-carousel-page2.jpg](../../../design/explorer-review/reference/light/12-carousel-page2.jpg) | 1141 × 1399 | 160, 385, 477, 894, 986 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `left` | Select Left | Shared | `component/src/carousel/mod.rs#L19` |
+| `right` | Select Right | Shared | `component/src/carousel/mod.rs#L20` |
+| `up` | Select Up | Shared | `component/src/carousel/mod.rs#L21` |
+| `down` | Select Down | Shared | `component/src/carousel/mod.rs#L22` |
+| `home` | Select First | Shared | `component/src/carousel/mod.rs#L23` |
+| `end` | Select Last | Shared | `component/src/carousel/mod.rs#L24` |
+
+### Wrap only the looping slides
+
+Use Left and Right in the horizontal example. Use Up and Down in the vertical example.
+Back and Forward have the accessible names Previous project and Next project. Keep Go to first and Go to last in Controlled.
+
+```gherkin
+Scenario: Wrap only the looping slides
+  Given the last slide in Looping has focus
+  When I advance one slide
+  Then the first slide returns
+  And the selected slide in Controlled stays unchanged
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the ordered items and current position. Kit registers `CarouselStory` for this panel. Compare basic, custom, multiple-item and vertical controls. Test wrapping separately. Use Go to first and Go to last in Controlled.

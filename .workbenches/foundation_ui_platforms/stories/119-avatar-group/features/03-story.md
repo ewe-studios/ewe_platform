@@ -1,5 +1,17 @@
 # Feature: AvatarGroup — Story
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+In Group, show three overlapping portraits above five portraits and a separate ellipsis. The upper limit hides three supplied portraits.
+
+[Related Kit page](../../99-avatar/features/03-story.md) · [Page measurements](../../99-avatar/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![avatar group in the Kit gallery, 06-avatar with light theme](../../../design/explorer-review/reference/light/06-avatar.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 This example tracks the ordered portraits and visible limit. This example shares `AvatarStory`. Kit has no separate AvatarGroup registration. The Base showcase also uses initials and a count. Compare the default limit of three with five of eleven. Distinguish the initials example with +3 from the portrait ellipsis.

@@ -1,5 +1,55 @@
 # Stepper gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Stepper
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/stepper_story.rs`.
+
+Page title — **Stepper**
+
+Page description — “A step-by-step process for users to navigate through a series of steps.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Horizontal Stepper | — |
+| Icon Stepper | — |
+| Vertical Stepper | — |
+| Text Center | — |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Calendar](../../../design/kit-icons/calendar.svg) · [Inbox](../../../design/kit-icons/inbox.svg) · [Frame](../../../design/kit-icons/frame.svg) · [Info](../../../design/kit-icons/info.svg) · [Building2](../../../design/kit-icons/building-2.svg) · [Asterisk](../../../design/kit-icons/asterisk.svg) · [Folder](../../../design/kit-icons/folder.svg) · [CircleCheck](../../../design/kit-icons/circle-check.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/72-stepper.jpg](../../../design/explorer-review/reference/light/72-stepper.jpg) | 1141 × 1399 | 220, 304, 373, 457, 526, 839, 908, 1015 |
+
+### Keep the order icons paired with their steps
+
+The 480-pixel Icon Stepper starts at Order Details. Calendar, Inbox, Frame and Info represent Order Details, Shipping, Preview and Finish respectively.
+
+```gherkin
+Scenario: Keep the order icons paired with their steps
+  Given the stepper is enabled
+  When I choose Preview
+  Then the active step carries the Frame icon
+  And Shipping still uses Inbox and Finish still uses Info
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [StepperStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L139) as the dedicated panel.

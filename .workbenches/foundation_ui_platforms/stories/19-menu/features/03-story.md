@@ -1,5 +1,82 @@
 # Menu gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Menu
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/menu_story.rs`.
+
+Page title — **Menu**
+
+Page description — “Popup menu and context menu”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Popup Menu | Supports actions, links, checks, icons, destructive items, custom rows, and nested menus. |
+| Context Menu | Different regions can provide their own right-click actions. |
+| Scrollable | Long menus constrain their height while short menus stay compact. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Search](../../../design/kit-icons/search.svg) · [Info](../../../design/kit-icons/info.svg) · [Github](../../../design/kit-icons/github.svg) · [Copy](../../../design/kit-icons/copy.svg) · [Close](../../../design/kit-icons/close.svg) · [Delete](../../../design/kit-icons/delete.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/43-menu.jpg](../../../design/explorer-review/reference/light/43-menu.jpg) | 1141 × 1399 | 203, 268, 368, 678, 778, 843 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `cmd-c` | Copy | macOS | `story/src/stories/menu_story.rs#L23` |
+| `ctrl-c` | Copy | Other desktops | `story/src/stories/menu_story.rs#L25` |
+| `cmd-v` | Paste | macOS | `story/src/stories/menu_story.rs#L27` |
+| `ctrl-v` | Paste | Other desktops | `story/src/stories/menu_story.rs#L29` |
+| `cmd-x` | Cut | macOS | `story/src/stories/menu_story.rs#L31` |
+| `ctrl-x` | Cut | Other desktops | `story/src/stories/menu_story.rs#L33` |
+| `cmd-shift-f` | Search All | macOS | `story/src/stories/menu_story.rs#L35` |
+| `ctrl-shift-f` | Search All | Other desktops | `story/src/stories/menu_story.rs#L37` |
+| `ctrl-shift-alt-t` | Toggle Check | Shared | `story/src/stories/menu_story.rs#L38` |
+| `escape` | Cancel | Shared | `component/src/menu/app_menu_bar.rs#L21` |
+| `left` | Select Left | Shared | `component/src/menu/app_menu_bar.rs#L22` |
+| `right` | Select Right | Shared | `component/src/menu/app_menu_bar.rs#L23` |
+| `shift-f10` | Show Context Menu | Shared | `component/src/menu/context_menu.rs#L28` |
+| `enter` | Confirm | Shared | `component/src/menu/popup_menu.rs#L36` |
+| `escape` | Cancel | Shared | `component/src/menu/popup_menu.rs#L37` |
+| `up` | Select Up | Shared | `component/src/menu/popup_menu.rs#L38` |
+| `down` | Select Down | Shared | `component/src/menu/popup_menu.rs#L39` |
+| `left` | Select Left | Shared | `component/src/menu/popup_menu.rs#L40` |
+| `right` | Select Right | Shared | `component/src/menu/popup_menu.rs#L41` |
+
+### Dispatch a menu command by keyboard
+
+Use Command on macOS and Control elsewhere for C, X, V and Shift+F. These invoke Copy, Cut, Paste and Search All.
+Control+Shift+Alt+T toggles the check. The story reports each action.
+
+```gherkin
+Scenario: Dispatch a menu command by keyboard
+  Given the Menu example has focus on macOS
+  When I press Command+Shift+F
+  Then the feedback reads "You have clicked search all"
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [MenuStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L109) as the dedicated panel.

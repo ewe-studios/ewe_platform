@@ -1,5 +1,51 @@
 # Feature: Tag — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Tag
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/tag_story.rs`.
+
+Page title — **Tag**
+
+Page description — “A short item that can be used to categorize or label content.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | — |
+| Outline | — |
+| Rounded | — |
+| Square | — |
+| Colors | — |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/76-tag.jpg](../../../design/explorer-review/reference/light/76-tag.jpg) | 1141 × 1399 | 220, 278, 347, 405, 474, 532, 601, 659, 728, 819 |
+
+### Keep shape separate from meaning
+
+Each of the first four rows starts with Tag, Secondary, Danger, Success, Warning and Info. Default and Outline add Custom at the end.
+The Colors section limits its content width to 640 pixels.
+
+```gherkin
+Scenario: Keep shape separate from meaning
+  Given I locate the Danger label
+  When I compare Rounded and Square
+  Then both keep the danger treatment
+  And only the rounded example has pill ends
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the status meaning and label. Kit registers `TagStory` for this panel. Count 44 tags across Default, Outline, Rounded, Square and Colors. Check that the color list excludes Gray.

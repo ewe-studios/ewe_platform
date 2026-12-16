@@ -1,5 +1,17 @@
 # TitleBar — Story
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Use the title strip above the gallery. The Introduction content below the strip belongs to the selected page.
+
+[Related Kit page](../../98-welcome/features/03-story.md) · [Page measurements](../../98-welcome/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![title bar in the Kit gallery, 01-introduction with light theme](../../../design/explorer-review/reference/light/01-introduction.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

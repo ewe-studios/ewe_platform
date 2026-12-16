@@ -1,5 +1,48 @@
 # Settings gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Settings
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/settings_story.rs`.
+
+Page title — **Settings**
+
+Page description — “A collection of settings groups and items for the application.”
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Settings2](../../../design/kit-icons/settings-2.svg) · [Info](../../../design/kit-icons/info.svg) · [Globe](../../../design/kit-icons/globe.svg) · [Cpu](../../../design/kit-icons/cpu.svg) · [GalleryVerticalEnd](../../../design/kit-icons/gallery-vertical-end.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/62-settings.jpg](../../../design/explorer-review/reference/light/62-settings.jpg) | 1141 × 1399 | 176, 288 |
+| [light/62-settings-page2.jpg](../../../design/explorer-review/reference/light/62-settings-page2.jpg) | 1141 × 1399 | 176 |
+| [dark/62-settings.jpg](../../../design/explorer-review/reference/dark/62-settings.jpg) | 1141 × 1399 | 176, 288 |
+
+### Keep appearance settings distinct
+
+In General, group Dark Mode and Auto Switch Theme under Appearance. The help action opens https://gpui-kit.com/.
+
+```gherkin
+Scenario: Keep appearance settings distinct
+  Given I open General
+  When I read the Appearance descriptions
+  Then Dark Mode says "Switch between light and dark themes."
+  And Auto Switch Theme says "Automatically switch theme based on system settings."
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [SettingsStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L128) as the dedicated panel.

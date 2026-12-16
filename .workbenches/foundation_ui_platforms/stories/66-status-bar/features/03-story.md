@@ -1,5 +1,55 @@
 # StatusBar — Story
 
+<!-- kit-reference-start -->
+## Kit reference for StatusBar
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/status_bar_story.rs`.
+
+Page title — **StatusBar**
+
+Page description — “A horizontal bar with left/center/right regions, usually placed at the bottom.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Editor | Places repository state on the left and document state on the right. |
+| Application | Combines connectivity, progress, save state, and notifications. |
+| Alignment | Center content adapts when either side is empty or populated. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Github](../../../design/kit-icons/github.svg) · [CircleCheck](../../../design/kit-icons/circle-check.svg) · [Info](../../../design/kit-icons/info.svg) · [Check](../../../design/kit-icons/check.svg) · [Bell](../../../design/kit-icons/bell.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/71-statusbar.jpg](../../../design/explorer-review/reference/light/71-statusbar.jpg) | 1141 × 1399 | 203, 265, 365, 427, 527, 796 |
+
+### Activate the cursor position
+
+The left branch displays the GitHub symbol and main. The hint says “Git branch” and activation reports “Switch branch”.
+On the right, UTF-8 and Rust follow the position. Their actions report “Select encoding” and “Select language”.
+
+```gherkin
+Scenario: Activate the cursor position
+  Given the Editor status bar shows "Ln 12, Col 34"
+  When I click that position
+  Then the notification reads "Go to Line/Column"
+  And the branch remains main
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

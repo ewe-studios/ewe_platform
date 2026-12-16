@@ -1,5 +1,49 @@
 # Pagination gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Pagination
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/pagination_story.rs`.
+
+Page title — **Pagination**
+
+Page description — “Pagination with page navigation, next and previous links.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | — |
+| Visible Pages | Control how many page links remain visible in a larger result set. |
+| Compact Style | — |
+| Disabled | — |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/51-pagination.jpg](../../../design/explorer-review/reference/light/51-pagination.jpg) | 1141 × 1399 | 232, 313, 413, 494, 575, 656, 737, 818 |
+
+### Isolate page navigation
+
+Default starts at 5 of 10. Visible Pages starts at 1 of 50 with ten visible page links configured. Compact starts at 3 of 10. Disabled stays at 4 of 10.
+
+```gherkin
+Scenario: Isolate page navigation
+  Given the four examples show their initial pages
+  When I press Next in Default
+  Then Default indicates 6
+  And the other examples still indicate 1, 3 and 4 respectively
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [PaginationStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L117) as the dedicated panel.

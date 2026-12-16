@@ -1,5 +1,59 @@
 # Attachment — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Attachment
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/attachment_story.rs`.
+
+Page title — **Attachment**
+
+Page description — “Composable file and media attachments with lifecycle states and actions.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Composer | Image tiles and file chips in a scrolling row, with the built-in remove,                          retry, progress and tooltip controls. Hover a card for its remove control. |
+| Lifecycle | The states the composer row does not show: pending, an upload without a                          known percentage, processing with a custom shimmer, and a completed file. |
+| Preview card | A vertical card puts the preview above the metadata; actions sit over its                          upper trailing corner and stay clickable above the whole-card click. |
+| Sizes | One geometry scale per named size: card, media box and type move together. |
+| Custom style | Every public part takes style refinements, and an overlay is painted above                          the preview and any status scrim. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[FileText](../../../design/kit-icons/file-text.svg) · [CircleCheck](../../../design/kit-icons/circle-check.svg) · [Play](../../../design/kit-icons/play.svg)
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/05-attachment.jpg](../../../design/explorer-review/reference/light/05-attachment.jpg) | 1141 × 1399 | 203, 306, 413, 718, 810, 1006, 1098 |
+| [light/05-attachment-page2.jpg](../../../design/explorer-review/reference/light/05-attachment-page2.jpg) | 1141 × 1399 | 399, 491, 687, 779, 1080, 1172, 1329 |
+| [dark/05-attachment.jpg](../../../design/explorer-review/reference/dark/05-attachment.jpg) | 1141 × 1399 | 203, 306, 413, 718, 810, 1006, 1098 |
+
+### Retry only the failed composer image
+
+The failed image says “Network error · Click to retry”. The rejected image says “Image exceeds 20 MB limit · Remove to send”.
+Keep both states distinct from the uploading placeholder. The document retry reports “Retrying Q3 statement.pdf…”.
+
+```gherkin
+Scenario: Retry only the failed composer image
+  Given the failed image and document are visible
+  When I activate the image retry
+  Then I see "Retrying photo.png…"
+  And the document keeps its own retry action
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `AttachmentStory` for this component. Compare all five sections. These scenarios describe proposed Foundation outcomes.

@@ -1,5 +1,58 @@
 # ColorPicker · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for ColorPicker
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/color_picker_story.rs`.
+
+Page title — **ColorPicker**
+
+Page description — “Choose and preview a color value.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Theme Color | Select a color and preview the resulting value. |
+| Color Select | A framed field for forms: the whole field opens the picker, like a Select. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/17-colorpicker.jpg](../../../design/explorer-review/reference/light/17-colorpicker.jpg) | 1141 × 1399 | 251, 527, 627, 736 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `enter` | Confirm | Shared | `base/src/color_picker.rs#L27` |
+| `escape` | Cancel | Shared | `base/src/color_picker.rs#L28` |
+
+### Preview an accent color
+
+The preview pairs a filled swatch with a monospace hexadecimal value. Each framed Color Select opens across its full width.
+
+```gherkin
+Scenario: Preview an accent color
+  Given the empty Color Select says "Pick a color"
+  When I choose a new accent in Theme Color
+  Then the swatch and Selected color text describe the same color
+  And the empty Color Select still says "Pick a color"
+```
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [ColorPickerStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L83) for ColorPicker. The [source record](../research/01-source.md) lists the example and its visual references.
