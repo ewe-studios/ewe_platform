@@ -15,6 +15,7 @@ use foundation_core::valtron::valtron_test;
 use foundation_deployment::providers::common::{ByteStream, JsonLinesStream};
 use foundation_deployment_docker::client::body::{LogStream, ProgressStream};
 use foundation_deployment_docker::generated::create::CreateImageInfo;
+use foundation_deployment_docker::generated::push::PushImageInfo;
 use foundation_deployment_docker::generated::shared::BuildInfo;
 use foundation_deployment_docker::streaming::decoder::LogOutput;
 use foundation_deployment_docker::DockerError;
@@ -57,6 +58,109 @@ async fn an_in_band_error_ends_the_stream_with_the_endpoints_error() {
     assert!(
         matches!(&err, DockerError::PullFailed(m) if m == "denied"),
         "{err:?}"
+    );
+}
+
+const PUSH_DIGEST: &str = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+fn push(frames: &[serde_json::Value]) -> ProgressStream<PushImageInfo> {
+    let mut body = Vec::new();
+    for frame in frames {
+        serde_json::to_writer(&mut body, frame).unwrap();
+        body.push(b'\n');
+    }
+    ProgressStream::new(
+        JsonLinesStream::new(SendSafeBody::Bytes(body), limits().max_json_line),
+        DockerError::PushFailed,
+    )
+}
+
+fn push_result() -> serde_json::Value {
+    serde_json::json!({"aux": {"Tag": "latest", "Digest": PUSH_DIGEST, "Size": 123}})
+}
+
+#[valtron_test]
+async fn push_stream_decodes_typed_aux_and_ordinary_progress() {
+    let mut stream = push(&[
+        serde_json::json!({"status": "Pushing", "progressDetail": {"current": 1}}),
+        serde_json::json!({"aux": {"ManifestPushedInsteadOfIndex": true}}),
+        push_result(),
+    ]);
+    let progress = stream.next().await.unwrap().unwrap();
+    assert_eq!(progress.status.as_deref(), Some("Pushing"));
+    assert_eq!(
+        progress.progress_detail.and_then(|detail| detail.current),
+        Some(1)
+    );
+    assert!(progress.aux.is_none());
+    let notice = stream.next().await.unwrap().unwrap().aux.unwrap();
+    assert_eq!((notice.tag, notice.digest, notice.size), (None, None, None));
+    let result = stream.next().await.unwrap().unwrap().aux.unwrap();
+    assert_eq!(result.tag.as_deref(), Some("latest"));
+    assert_eq!(result.digest.as_deref(), Some(PUSH_DIGEST));
+    assert_eq!(result.size, Some(123));
+    assert!(stream.next().await.is_none());
+}
+
+#[valtron_test]
+async fn push_digest_accepts_classic_and_containerd_completion() {
+    let terminal =
+        serde_json::json!({"status": format!("latest: digest: {PUSH_DIGEST} size: 123")});
+    for frames in [
+        vec![push_result()],
+        vec![terminal.clone()],
+        vec![terminal, push_result()],
+    ] {
+        assert_eq!(
+            push(&frames).push_digest("latest").await.unwrap(),
+            PUSH_DIGEST
+        );
+    }
+}
+
+#[valtron_test]
+async fn push_digest_rejects_missing_or_invalid_completion() {
+    let cases = [
+        serde_json::json!({"status": "Pushed"}),
+        serde_json::json!({"aux": {"ManifestPushedInsteadOfIndex": true}}),
+        serde_json::json!({"aux": {"Tag": "latest", "Size": 123}}),
+        serde_json::json!({"aux": {"Tag": "other", "Digest": PUSH_DIGEST, "Size": 123}}),
+        serde_json::json!({"aux": {"Tag": "latest", "Digest": "sha256:wrong", "Size": 123}}),
+        serde_json::json!({"aux": {"Tag": "latest", "Digest": PUSH_DIGEST, "Size": 0}}),
+        serde_json::json!({"status": format!("other: digest: {PUSH_DIGEST} size: 123")}),
+        serde_json::json!({"status": format!("latest: digest: {PUSH_DIGEST} size: +123")}),
+        serde_json::json!({"status": format!("latest: digest: {PUSH_DIGEST} size: 123 trailing")}),
+    ];
+    for frame in cases {
+        let error = push(&[frame]).push_digest("latest").await.unwrap_err();
+        assert!(matches!(error, DockerError::PushFailed(_)));
+    }
+    let error = push(&[serde_json::json!({
+        "aux": {"Tag": "latest", "Digest": PUSH_DIGEST, "Size": "123"}
+    })])
+    .push_digest("latest")
+    .await
+    .unwrap_err();
+    assert!(matches!(error, DockerError::JsonParse(_)));
+}
+
+#[valtron_test]
+async fn push_digest_rejects_conflicts_and_preserves_late_daemon_errors() {
+    let conflict =
+        serde_json::json!({"status": format!("latest: digest: {PUSH_DIGEST} size: 124")});
+    let error = push(&[push_result(), conflict])
+        .push_digest("latest")
+        .await
+        .unwrap_err();
+    assert!(matches!(error, DockerError::PushFailed(message) if message.contains("conflicting")));
+
+    let failure = serde_json::json!({"errorDetail": {"message": "registry denied the manifest"}});
+    let error = push(&[push_result(), failure])
+        .push_digest("latest")
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, DockerError::PushFailed(message) if message == "registry denied the manifest")
     );
 }
 

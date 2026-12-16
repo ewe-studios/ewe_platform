@@ -165,8 +165,8 @@ impl Drop for Fixture {
 
 #[test]
 fn a_closed_workload_call_closes_its_service_connection() {
+    let _serial = crate::control::support::serial();
     super::with_watchdog(|| {
-        let _serial = crate::control::support::serial();
         let fixture = Fixture::start(95);
         let (service, closed) = streaming_not_found_service();
         fixture.register(service);
@@ -185,8 +185,8 @@ fn a_closed_workload_call_closes_its_service_connection() {
 
 #[test]
 fn a_closed_streaming_call_closes_its_service_connection() {
+    let _serial = crate::control::support::serial();
     super::with_watchdog(|| {
-        let _serial = crate::control::support::serial();
         let fixture = Fixture::start(96);
         let (service, closed) = streaming_ok_service();
         fixture.register(service);

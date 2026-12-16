@@ -602,7 +602,14 @@ pub(super) async fn register_cloudflare(
             .build();
         let session =
             connect_cloudflare_host(ctx.clone(), http, &endpoint, grant.access(), limits.clone())
-                .await?;
+                .await
+                .map_err(|error| {
+                    crate::host_client::https::cloudflare_registration_error(
+                        &name,
+                        expected_host,
+                        error,
+                    )
+                })?;
         let observed = session
             .probe
             .personal_host

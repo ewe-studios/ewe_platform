@@ -806,6 +806,7 @@ fn control_app(
         procedure::WORKLOAD_UPLOAD,
         procedure::WORKLOAD_STAGE,
         procedure::WORKLOAD_ACTIVATE,
+        procedure::WORKLOAD_STATUS,
         procedure::WORKLOAD_FETCH,
         procedure::IMAGE_BUILD,
         procedure::IMAGE_BUILD_RESULT,

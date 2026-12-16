@@ -399,3 +399,27 @@ bash backends/foundation_sandbox/tests/e2e_images/required-linux.sh \
 The check verifies the linked Firecracker driver. It rejects an oversized input before publishing an image.
 It checks guest output, imported file permissions and the owner and group numbers.
 It removes the temporary Docker tags, image store, jail and control group before reporting success.
+
+## Commands for individual image tags
+
+On 16 December 2026, the owner approves a separate default command for each tag in issue #2602.
+A local tag selects the shared disk and can store its own command.
+An atomic write replaces the tag record. Existing tags that contain only a disk key remain readable.
+Keep the original disk key, release records and disk manifest unchanged.
+Limit the record size through the image configuration.
+
+```mermaid
+flowchart LR
+    A[Import with a tag] --> B[Resolve the shared disk]
+    B --> C[Save the tag and optional command together]
+    C --> D[Open the tag after restart]
+    D --> E[Use the explicit run command or the tag default]
+```
+
+The operator shares the disk and keeps each tag's default command separate.
+
+- Import the same source twice with different tags and commands. Export the disk only once.
+- Reopen the store. Verify that both tags keep their commands. Verify that the disk key keeps its original command.
+- Require a tag when an import changes the command on an existing disk.
+- An explicit run command overrides the default for that run only.
+- Preserve the existing rules for retagging, removal and concurrent disk publication.

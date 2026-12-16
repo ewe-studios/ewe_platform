@@ -2823,3 +2823,77 @@ Issue #2462 remains open. These local checks do not verify Cloudflare account pe
 
 The account check reads the Workers subdomain. That response cannot confirm permission for every deployment operation.
 The [creation plan](features/05-cloud-hosts/plan.md) requires verification before any change to the account.
+
+## Cloudflare permission checks on 16 December 2026
+
+The [permission checks](features/05-cloud-hosts/plan.md#permission-checks-on-16-december-2026) use the existing credentials.
+The provider reports the operation, resource and numeric error when available.
+The client checks known resources before upload and retains confirmed deployment identifiers in partial failure reports.
+The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#correct-a-permission-error) explains the corrective action.
+On macOS, 76 default provider tests and 32 tests with reduced features pass.
+All 23 focused sandbox deployment and project tests pass with simulated provider responses.
+These checks do not establish live account permissions or recovery after a restart.
+The owner approves [persistent progress](features/05-cloud-hosts/plan.md#resume-provisioning-for-one-host) and [receipt history](features/04-project-deployment/plan.md#permanent-receipt-history-for-issue-2578).
+
+## Permanent receipt history on 16 December 2026
+
+The [receipt plan](features/04-project-deployment/plan.md#permanent-receipt-history-for-issue-2578) covers issue #2578.
+The [native host](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) reserves each identifier in the selected host repository.
+The [Cloudflare Worker](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#read-a-workload-receipt) uses a storage transaction in the selected object.
+Both hosts separate the read-only `WorkloadStatus` request from `WorkloadActivate`.
+The native macOS test removes the final status record after a deployment stops. It reopens the host and reads the same inactive result twice.
+The host rejects another owner and a repeated activation. The test observes one launch.
+
+On macOS, 15 native tests and 15 Cloudflare workload tests pass. The Worker WebAssembly check passes.
+The local Worker test verifies one winner for concurrent reservations and rejects use after a failed upload.
+The Kiri container test preserves the original deployment after a disconnect and after a caller deadline.
+The Worker rejects a second activation. Two status reads after Stop return the same inactive deployment.
+The tests use local resources. They do not deploy to a hosted Cloudflare account.
+The macOS program replacement test passes. Two programs use one sandbox. Only the current receipt reports ready. Repeated lookups run no commands.
+Dark Tower Linux passes strict lint and the grouped 18-test run. It covers failed activation, expiry, restart and program replacement.
+
+## WireGuard transport checks on 16 December 2026
+
+The [WireGuard guide](../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md) describes the saved host and encrypted response checks.
+All five tests pass on macOS and Dark Tower Linux. The host accepts saved credentials after the original 120-second invitation expires.
+The client receives a final Create response that arrives before it registers its wake callback.
+A silent connection reaches the 30-second deadline. Neither test reproduces the intermittent timeout.
+Issues #1794 and #1808 remain open. These tests use local peers.
+
+## Workload cancellation watchdog on 16 December 2026
+
+The original macOS parallel run exits with status 101. The same binary passes all 17 tests with one test thread.
+The two cancellation tests now wait for the shared test pool before starting the watchdog.
+All 17 tests pass in parallel in 36.87 seconds. The watchdog still allows 30 seconds per test.
+The [WireGuard guide](../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md) also records both platform checks.
+
+## Docker push verification on 16 December 2026
+
+The Docker client reads each progress item and keeps the confirmed manifest digest for #2615.
+The client rejects a missing result, a different tag, conflicting results and a later daemon failure.
+On macOS, 12 stream tests and 10 image tests pass. Regeneration produces the same Docker source files.
+The tests use simulated responses. They do not publish an image.
+
+## Personal provisioning recovery on 16 December 2026
+
+The [personal Worker guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) describes how to retry a denied operation.
+Direct creation and personal project creation use separate repositories for the verified account, owner and plane.
+The operator saves each confirmed step separately from the last verified release.
+A retry checks saved resource identifiers and stops on a mismatch or an uncertain provider change.
+A protected reservation disables both public and preview addresses. The client verifies Access before enabling the protected address.
+The client checks the owner and exact deployment identifier before confirming registration.
+Existing registered application deployments retain their separate workflow.
+
+On macOS, both provider configurations pass 37 adapter tests and 22 deployment tests each.
+The generated client checks explicit rollout failures for #2609. It still accepts result-only reads.
+The sandbox passes 55 deployment tests. Strict lint passes for the provider and the sandbox test target.
+The Access test denies application creation and reopens the repository in a new client context.
+The client reuses the Worker upload and creates the application. It saves the identifier before a simulated read denial.
+The release stays unverified. Issue #2462 remains open for hosted creation, sign-in and recovery.
+
+## Router and WireGuard checks on 16 December 2026
+
+On macOS and Dark Tower Linux, 36 contract tests and nine readiness and WireGuard checks pass.
+The router exposes exactly 28 methods. The test for #2616 sends one request to WorkloadStatus and verifies unary dispatch.
+The replay for #2618 uses one operator build across fresh processes and the original 120-second expiry.
+The progress stream delivers two events in order without waking itself. Issues #1794 and #1808 remain open.

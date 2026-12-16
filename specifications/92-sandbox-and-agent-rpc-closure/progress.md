@@ -3159,3 +3159,16 @@ It verifies the client against the local service. It does not contact a billed p
 
 The [clean archive check](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/dependency-audit.md#clean-operator-resolution-on-16-december-2026) reproduces #2577.
 Both prepared Linux dependency trees resolve on macOS. The managed dependency update still needs the two source manifests.
+
+## Package compatibility on 16 December 2026
+
+The candidate Workers 0.3.0 and deployment 0.4.0 archives build together with published Types 0.1.5.
+Twelve provider tests pass on macOS and Linux. Six generator tests pass. Release Workers before deployment for #2586.
+The Worker and demo WebAssembly checks pass after replacement of two withdrawn versions.
+The root audit still reports 25 vulnerabilities under #447. The linked Firecracker graph resolves on both prepared Linux targets.
+A clean checkout still lacks the generated source for #2577.
+
+## Authentication checks on 16 December 2026
+
+The strict Linux authentication check passes for #2620. The server-test profile passes all three route tests.
+The optional native profile passes two of three. The same startup failure occurs on the unmodified baseline under #2622.

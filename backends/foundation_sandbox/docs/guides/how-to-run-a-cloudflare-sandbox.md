@@ -207,6 +207,20 @@ The same storage accepts a valid replacement after cleanup.
 For a deployment, correct the file and follow the [remote workload guide](how-to-deploy-a-remote-workload.md).
 Use the new receipt for that upload. A status lookup must never start a second deployment.
 
+### Read a workload receipt
+
+Use the same authenticated control plane session that uploaded the workload.
+Send the original receipt to the `WorkloadStatus` remote procedure call (RPC).
+A pending result permits one activation before expiry. An activating result means the host accepted it.
+A ready result includes the selected deployment identifier.
+After Stop, the same request returns the saved result as inactive. It does not start the workload.
+The host rejects another `WorkloadActivate` request with the same receipt.
+A different user cannot read the result.
+
+Run the local [Worker check](../../../../infrastructure/sandbox_worker/test/access-workload.mjs) on the Mac.
+It checks status with the original owner. It also verifies cleanup and rejects a forced identifier collision.
+Use Kiri to include the program activation and Stop checks.
+
 ### Check activation after the client disconnects
 
 Use the Mac, Kiri, and the local Worker check above.

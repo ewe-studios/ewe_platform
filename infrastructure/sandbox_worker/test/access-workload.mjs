@@ -218,6 +218,53 @@ async function checkWorkloadTransferLimits(worker, actor) {
   console.log("WorkloadStage accepts a 64 KiB part and issues no receipt for an oversized, corrupt, or short upload.");
 }
 
+// See ../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#read-a-workload-receipt.
+async function checkReceiptCollision(worker, actor) {
+  const namespace = await worker.getDurableObjectNamespace("SANDBOX", actor.app);
+  const id = "0123456789ab";
+  const stub = namespace.get(namespace.idFromName(id));
+  const issuerLength = Buffer.alloc(8);
+  issuerLength.writeBigUInt64BE(BigInt(Buffer.byteLength(issuer)));
+  const fingerprint = createHash("sha256")
+    .update("ewe-cloudflare-access-workload-v1").update(issuerLength)
+    .update(issuer).update(actor.sub).digest();
+  const headers = {
+    "Content-Type": "application/connect+json",
+    "Connect-Protocol-Version": "1",
+    "x-ewe-sandbox-id": id,
+    [privateHeader]: JSON.stringify({ project: actor.project, fingerprint: [...fingerprint] }),
+  };
+  const stage = (body) => stub.fetch("http://fixture.test" + service + "WorkloadStage", {
+    method: "POST", headers, body, signal: AbortSignal.timeout(15_000),
+  });
+  const invalid = upload(Buffer.from("archive"), [Buffer.from("invalid")], "receipt-collision");
+  await expectStreamError(await stage(invalid), "internal", /artifact hash mismatch/);
+  const valid = upload(Buffer.from("archive"), [Buffer.from("archive")], "receipt-collision");
+  await expectStreamError(await stage(valid), "invalid_argument", /already reserved a workload receipt/);
+
+  const raceId = "0123456789ac";
+  const race = namespace.get(namespace.idFromName(raceId));
+  const submit = () => race.fetch("http://fixture.test" + service + "WorkloadStage", {
+    method: "POST", headers: { ...headers, "x-ewe-sandbox-id": raceId }, body: valid,
+    signal: AbortSignal.timeout(15_000),
+  });
+  const replies = await Promise.all([submit(), submit()]);
+  const frames = (await Promise.all(replies.map(async (reply) => {
+    assert.equal(reply.status, 200);
+    return messages(Buffer.from(await reply.arrayBuffer()));
+  }))).flat();
+  const issued = frames.filter(({ flags }) => flags === 0);
+  const denied = frames.filter(({ flags, message }) => flags === 2 && message.error);
+  assert.deepEqual(issued.map(({ message }) => message), [{ id: raceId }]);
+  assert.equal(denied.length, 1);
+  assert.equal(denied[0].message.error.code, "invalid_argument");
+
+  const status = await unary(worker, "WorkloadStatus", { id }, assertion(actor));
+  assert.equal(status.status, 200);
+  assert.equal(await status.json(), "failed");
+  await expectReceiptStatusDenied(worker, actor, { id });
+}
+
 function expectUnauthenticated(response) {
   return expectStreamError(response, "unauthenticated");
 }
@@ -268,6 +315,12 @@ function unary(worker, method, body, token) {
     headers: { "Content-Type": "application/json", "CF-Access-JWT-Assertion": token },
     body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
   });
+}
+
+async function expectReceiptStatusDenied(worker, actor, receipt) {
+  const response = await unary(worker, "WorkloadStatus", receipt, assertion(actor, { sub: "foreign" }));
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).code, "unauthenticated");
 }
 
 async function checkOwnService({ worker, actor, id, reply, request }) {
@@ -477,8 +530,12 @@ async function checkDetachedActivation(worker, actor, callerDeadline) {
     assert.equal(replyWithMarker.slice(0, reply.length), reply);
     assert.match(replyWithMarker.slice(reply.length), /^[0-9a-f-]{36}\n$/);
 
-    const replay = await successfulStream(activate());
-    assert.deepEqual(replay.filter(event => event.ready).map(event => event.ready.id), [selected]);
+    await expectStreamError(await activate(), "invalid_argument", /receipt was already used/);
+    const readback = await unary(worker, "WorkloadStatus", receipt, assertion(actor));
+    assert.equal(readback.status, 200);
+    const status = await readback.json();
+    assert.equal(status.ready.id, selected);
+    await expectReceiptStatusDenied(worker, actor, receipt);
     assert.equal(await preflight(), selected);
     expectServiceReply(
       await successfulStream(call(worker, "WorkloadFetch", request, assertion(actor))),
@@ -486,8 +543,12 @@ async function checkDetachedActivation(worker, actor, callerDeadline) {
     );
     await stop(selected);
     stopped = true;
-    const historical = await successfulStream(activate());
-    assert.deepEqual(historical, replay);
+    await expectStreamError(await activate(), "invalid_argument", /receipt was already used/);
+    for (let read = 0; read < 2; read += 1) {
+      const historical = await unary(worker, "WorkloadStatus", receipt, assertion(actor));
+      assert.equal(historical.status, 200);
+      assert.deepEqual(await historical.json(), { inactive: status.ready });
+    }
     assert.equal(await preflight(), null, "receipt readback does not restart a stopped workload");
     console.log(`After ${observerEnd}, receipt readback preserves the startup marker and does not restart a stopped workload.`);
   } finally {
@@ -640,6 +701,7 @@ try {
   });
   assert.equal(privatePath.status, 404, await privatePath.text());
   console.log("Local personal Workers independently stage the same name and reject forged authority and foreign activation.");
+  await checkReceiptCollision(first, alice);
   if (serviceImage) {
     await checkPrivateServices(workers);
     await checkDetachedActivation(workers[0], actors[0]);

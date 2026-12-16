@@ -1082,3 +1082,64 @@ The test rejects missing prerequisites and verifies guest output byte for byte.
 The [Linux and macOS checks](../../specifications/77-foundation-platform-sandbox/progress.md#docker-imports-without-a-default-command-on-16-december-2026) pass for #2599.
 The Linux size check rejects the oversized Docker image and leaves no temporary resources.
 Issue #2602 tracks the separate cache behavior.
+
+## Host permission checks on 16 December 2026
+
+The [offline checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#cloudflare-permission-checks-on-16-december-2026) cover explicit provider denials and partial failures.
+The owner approves separate host records for deployment progress and single-use receipts.
+
+## Local image commands on 16 December 2026
+
+The [Docker import check](../../specifications/77-foundation-platform-sandbox/progress.md#local-image-tag-commands-on-16-december-2026) verifies separate startup commands for issue #2602.
+Dark Tower verifies the tags across separate processes. The disk and manifest keep their original checksums.
+A repeated import without a command keeps the saved command when the tag still selects the same disk.
+
+## Read-only deployment status on 16 December 2026
+
+The [receipt checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#permanent-receipt-history-on-16-december-2026) cover issue #2578.
+Each host reserves the identifier before it issues a receipt. The owner can read the result after the workload stops.
+The native restart test and the local Cloudflare container test verify that reads cannot start another workload.
+The native program test on Apple silicon verifies that replacement in one sandbox leaves only the new receipt ready.
+Dark Tower passes strict lint and 18 focused tests, including receipt recovery and the streamed image import.
+
+## WireGuard coverage on 16 December 2026
+
+The [five encrypted transport checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#wireguard-transport-checks-on-16-december-2026) pass on macOS and Linux.
+The intermittent failures in #1794 and #1808 remain open.
+The [parallel macOS run](../../specifications/100-sandbox-hosts-and-deployment/progress.md#workload-cancellation-watchdog-on-16-december-2026) passes all 17 cases after the watchdog fix for #2613.
+
+## Docker push results on 16 December 2026
+
+The [Docker stream tests](../../specifications/100-sandbox-hosts-and-deployment/progress.md#docker-push-verification-on-16-december-2026) verify both completion formats for #2615.
+A deployment can save the returned manifest digest before the registry check.
+
+## Personal provisioning recovery on 16 December 2026
+
+The [macOS checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-provisioning-recovery-on-16-december-2026) cover retries after a confirmed refusal.
+A fresh client reuses its Worker and records the Access application before the next read.
+The client refuses an ambiguous provider change or a stale registration. Hosted verification remains open under #2462.
+
+## Release and host checks on 16 December 2026
+
+The [public installation](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862/job/153110163774) passes on Linux.
+The sandbox router and WireGuard checks pass on macOS and Linux.
+The original intermittent reports remain open. Issue #2617 tracks a separate kernel file permission failure.
+
+The [package checks](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#package-compatibility-on-16-december-2026) verify candidate Workers 0.3.0 with published Types 0.1.5.
+Publication and the clean Firecracker dependency check remain open.
+
+## Native agent lint on 16 December 2026
+
+All five strict lint profiles and 19 focused tests pass on macOS for #2619.
+
+## Installer and authentication checks on 16 December 2026
+
+Dark Tower boots the linked Firecracker operator with both file creation masks for #2617.
+The authentication lint profile for #2620 and all three standard route tests pass.
+Issue #2622 tracks a separate native startup failure that also occurs on the original revision.
+
+## Public installation on 16 December 2026
+
+The owner requires one curl command piped to Bash. Site commit 7a9e44a and both platform guides use this command for #2621.
+The installer retrieves the public key and checks the release automatically. Manual checks remain optional.
+The full installation from the published source passes on Apple silicon macOS with version 0.0.10.

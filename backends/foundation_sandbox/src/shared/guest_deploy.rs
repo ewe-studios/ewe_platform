@@ -208,6 +208,24 @@ pub struct WorkloadReceipt {
     pub id: String,
 }
 
+/// The current state of a receipt owned by the authenticated caller.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkloadStatus {
+    /// The host can still accept an activation.
+    Pending,
+    /// The host can no longer accept an activation.
+    Expired,
+    /// The host accepted the request and has no final result yet.
+    Activating,
+    /// The activation failed.
+    Failed,
+    /// The exact published deployment is ready.
+    Ready(WorkloadResult),
+    /// The exact published deployment is no longer ready.
+    Inactive(WorkloadResult),
+}
+
 /// A progress point or the final result of workload activation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -144,7 +144,7 @@
               "content": {
                 "application/json": {
                   "schema": {
-                    "$ref": "#/components/schemas/cc_SandboxRolloutResponse"
+                    "$ref": "#/components/schemas/cc_SandboxRolloutCreateResponse"
                   }
                 }
               }
@@ -506,9 +506,50 @@
             "status"
           ]
         },
+        "cc_SandboxRolloutCreateResponse": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/workers_api_response_common"
+            },
+            {
+              "type": "object",
+              "required": [
+                "result"
+              ],
+              "properties": {
+                "result": {
+                  "$ref": "#/components/schemas/cc_SandboxRollout"
+                }
+              }
+            }
+          ]
+        },
+        "cc_SandboxRolloutReadError": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "integer"
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        },
         "cc_SandboxRolloutResponse": {
           "type": "object",
           "properties": {
+            "success": {
+              "type": "boolean"
+            },
+            "errors": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/cc_SandboxRolloutReadError"
+              }
+            },
+            "messages": {
+              "$ref": "#/components/schemas/workers_messages"
+            },
             "result": {
               "$ref": "#/components/schemas/cc_SandboxRollout"
             }
@@ -520,6 +561,18 @@
         "cc_SandboxRolloutListResponse": {
           "type": "object",
           "properties": {
+            "success": {
+              "type": "boolean"
+            },
+            "errors": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/cc_SandboxRolloutReadError"
+              }
+            },
+            "messages": {
+              "$ref": "#/components/schemas/workers_messages"
+            },
             "result": {
               "type": "array",
               "items": {

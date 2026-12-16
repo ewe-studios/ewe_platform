@@ -153,6 +153,7 @@ impl WorkerDeploymentStore {
             prefix: "workload:",
         };
         WorkloadSlot::new(Arc::new(parts), Arc::clone(&self.object.alarm), limits)
+            .with_receipt_repository(self.records.clone())
     }
 
     #[cfg(target_family = "wasm")]
@@ -220,7 +221,7 @@ impl DeploymentStoreProvider for WorkerDeploymentManager {
                     op: "open Worker file root".into(),
                     message: error.to_string(),
                 }
-                .into())
+                .into());
             }
         }
         let pair = WorkerDeploymentStore {

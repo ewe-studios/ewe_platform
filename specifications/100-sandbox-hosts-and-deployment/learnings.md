@@ -1870,3 +1870,46 @@ On Windows, the portable WireGuard tests exclude native mesh code. They cannot v
 The saved account, owner and plane select the database and file storage.
 The Worker checks a separately supplied credential. Separate storage does not guarantee separate credentials.
 The local check confirms that each plane needs its own token value.
+
+## Cloudflare errors on 16 December 2026
+
+An account read cannot establish write access. A successful transport status can carry a provider rejection.
+Check the provider result before the next operation. Keep the first confirmed deployment identifier when a later step fails.
+A diagnostic can report a partial deployment. Recovery after restart also requires the verified host record.
+
+## Receipt identity and deployment identity on 16 December 2026
+
+A receipt authorizes one activation. Its identifier can differ from the identifier of the selected deployment.
+An existing compatible deployment can satisfy a new request. Store both the receipt association and the exact result.
+Keep the reservation when the upload expires or the host removes temporary files.
+A read checks the authenticated owner and the stored deployment. It cannot start a workload.
+The status of a stopped deployment stays inactive even if another deployment uses its name.
+A host cannot reconstruct receipts that it discarded before the upgrade.
+Programs can share the same sandbox identifier. Use the receipt association to distinguish the current program from its predecessor.
+A shared replay check verifies status, activation rejection and reservation rejection for each terminal state.
+
+## WireGuard invitation and response timing on 16 December 2026
+
+Invitation expiry and a saved host connection have separate lifetimes.
+Use a fresh client process for each check before and after invitation expiry.
+A delayed final response and a silent connection require different checks. The client must accept the first and time out on the second.
+A test waiting for the shared pool cannot start its service. Start the service watchdog after the pool becomes available.
+
+## Docker push completion on 16 December 2026
+
+The local image identifier and the published manifest digest identify different objects.
+A Docker push can report its manifest digest in an auxiliary object or in a status message.
+The client must read through the last item because the daemon can report a later error.
+Check the registry against the confirmed digest. A tag alone can select another manifest later.
+
+## Personal provisioning recovery on 16 December 2026
+
+A denied read before a change and a missing reply after a change require different actions.
+A known refusal permits retry. A lost reply can leave an unknown resource. Stop until the operator can verify its identity.
+Save each confirmed identifier before another request. Keep the most recent verified release separate during recovery.
+A Worker address can serve successive deployments. A delayed sign-in must confirm only its original deployment identifier.
+
+## Shared builds on 16 December 2026
+
+A second build can replace the operator during invitation expiry. Keep a private copy for each replay.
+A readiness callback wakes the Create stream when progress arrives. Unsupported sources terminate without a polling fallback.

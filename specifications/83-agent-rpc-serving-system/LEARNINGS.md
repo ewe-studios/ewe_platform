@@ -1730,3 +1730,7 @@ Keep the object name fixed during a binding change. Otherwise a different object
 
 The class fixture and the private service fixture use different request paths.
 Use the class fixture to check retries after a lost creation response and cleanup of its proxy containers.
+
+## Native listener checks on 16 December 2026
+
+Keep the listener checks together before model loading or address binding. This preserves the original error order.

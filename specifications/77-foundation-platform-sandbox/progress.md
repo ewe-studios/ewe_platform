@@ -2967,3 +2967,38 @@ The first manifest has no command. The second stores the explicit override.
 Docker creates, exports and removes each temporary container without starting it.
 The focused Linux regression passes. All 45 selected image and Docker tests pass on macOS.
 [Issue #2602](https://github.com/ewe-studios/ewe_platform/issues/2602) tracks a changed command on a later cache hit.
+
+## Local image tag commands on 16 December 2026
+
+[Issue #2602](https://github.com/ewe-studios/ewe_platform/issues/2602) adds a bounded command record to each local image tag.
+The record retains the original disk key. The store reads existing plain-key tags and release tags.
+An explicit command updates the local tag. An omitted command preserves an existing command for the same tag and disk.
+
+On Dark Tower Linux x86-64, the operator imported two tags for one Docker image through separate invocations.
+The second import reported a cache hit. The existing disk and manifest kept their SHA-256 digests.
+Independent invocations verified both tags and the disk key. An untagged command change exited with status 125.
+The removal command removed the shared disk and all aliases. The test removed only its Docker tag and temporary state.
+The simulated command-line test observed four guest commands in order: first, second, override, and second again.
+The image and concurrent build sweep passed 111 tests. Six focused tests passed after the bounded read correction.
+The command-line suite passed four tests, including the new dispatch test.
+The [import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag) records the workflow.
+The Linux import test streams a 200 mebibyte archive. It passes with the receipt tests in an 18-test run under strict lint.
+
+## Firecracker installation replay on 16 December 2026
+
+The [public verification](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862/job/153110163774) passes for #2583.
+Six Dark Tower installations across versions 0.0.9 and 0.0.10 exit within 0.20 seconds of the final message.
+The checks do not reproduce #2139. The separate boot check exposes #2617 with a restrictive file creation mask.
+
+## Jail input permissions on 16 December 2026
+
+The [staged installation check](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) passes on Dark Tower with masks 077 and 022.
+Both boots use the signed release guest assets and the updated operator. The private directories retain mode 0700.
+
+## One-command installation on 16 December 2026
+
+[Site change 7a9e44a](https://github.com/ewe-studios/ewe-sandbox/commit/7a9e44a47faff9780a25d24df8af398b871ea74a) restores one installation command for #2621.
+The site pins version 0.0.10. Update the tag and file digests when the site adopts a new release.
+The [installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) uses the same command.
+On Apple silicon macOS, the published source script installs the operator and Linux guest in a clean profile.
+The version, help and libkrun checks pass. Failed downloads, changed files and installer errors stop installation.

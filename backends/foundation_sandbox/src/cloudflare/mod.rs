@@ -15,7 +15,9 @@ mod sandbox_do;
 use std::sync::Arc;
 
 use foundation_compact::SendWrapper;
-use foundation_db::core::storage_provider::{content_etag, BlobStore, StorageError};
+use foundation_db::core::storage_provider::{
+    content_etag, BlobPutCondition, BlobStore, StorageError,
+};
 use futures::{Stream, StreamExt};
 use worker::js_sys::futures::JsFuture;
 use worker::wasm_bindgen::{JsCast, JsValue};
@@ -658,6 +660,63 @@ impl BlobStore for WorkerStorage {
         })
         .await
         .map_err(|error| StorageError::Backend(format!("cloudflare storage put: {error}")))
+    }
+
+    async fn put_blob_conditionally(
+        &self,
+        key: &str,
+        value: &[u8],
+        condition: BlobPutCondition,
+    ) -> Result<(), StorageError> {
+        let reserved = SendWrapper::new(async {
+            use std::{cell::Cell, rc::Rc};
+            use worker::js_sys::{futures::future_to_promise, Array, Promise, Uint8Array};
+            use worker::wasm_bindgen::closure::Closure;
+            use worker::worker_sys::DurableObjectTransaction;
+
+            let result = Rc::new(Cell::new(false));
+            let completed = Rc::clone(&result);
+            let name = key.to_owned();
+            let data = value.to_vec();
+            // The platform can retry the transaction callback.
+            let transaction = Closure::<dyn FnMut(DurableObjectTransaction) -> Promise>::new(
+                move |transaction: DurableObjectTransaction| {
+                    let name = name.clone();
+                    let value = Uint8Array::from(data.as_slice());
+                    let completed = Rc::clone(&completed);
+                    let condition = condition.clone();
+                    future_to_promise(std::panic::AssertUnwindSafe(async move {
+                        let existing = JsFuture::from(transaction.get(&name)?).await?;
+                        let available = match condition {
+                            BlobPutCondition::IfNoneMatch => existing.is_undefined(),
+                            BlobPutCondition::IfMatch(expected) => {
+                                if !(Array::is_array(&existing)
+                                    || existing.is_instance_of::<Uint8Array>())
+                                {
+                                    false
+                                } else {
+                                    content_etag(&Uint8Array::new(&existing).to_vec()) == expected
+                                }
+                            }
+                        };
+                        if available {
+                            JsFuture::from(transaction.put(&name, value.into())?).await?;
+                        }
+                        completed.set(available);
+                        Ok(JsValue::UNDEFINED)
+                    }))
+                },
+            );
+            JsFuture::from(self.inner.as_raw().transaction(&transaction)?).await?;
+            Ok::<_, JsValue>(result.get())
+        })
+        .await
+        .map_err(|_| StorageError::Backend("cannot reserve a Durable Object storage key".into()))?;
+        if reserved {
+            Ok(())
+        } else {
+            Err(StorageError::PreconditionFailed(key.to_owned()))
+        }
     }
 
     async fn delete_blob(&self, key: &str) -> Result<(), StorageError> {

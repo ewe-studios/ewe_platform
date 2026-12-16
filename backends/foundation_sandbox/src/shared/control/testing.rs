@@ -1078,6 +1078,15 @@ impl ScriptedSlave {
         }
     }
 
+    /// Sets the architecture in the default `Info` answer.
+    pub fn with_info_arch(&self, arch: crate::shared::spec::GuestArch) {
+        self.inner
+            .default_info
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .arch = arch.as_str().to_string();
+    }
+
     /// Sets whether the default `Info` answer is prepared.
     pub fn with_info_prepared(&self, prepared: bool) {
         self.inner

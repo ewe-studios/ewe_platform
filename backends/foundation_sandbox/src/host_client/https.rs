@@ -8,13 +8,13 @@ use foundation_core::url::Uri;
 use foundation_netio::DynNetClient;
 
 use super::{HostSession, NamedHostError};
-use crate::shared::{control::SandboxRpcClient, limits::SandboxLimits, Secret};
+use crate::shared::{Secret, control::SandboxRpcClient, limits::SandboxLimits};
 
 #[cfg(feature = "native-lan")]
 use foundation_nativeapis::shared::vfs::AsyncVfsFileSystem;
 #[cfg(feature = "native-lan")]
 use foundation_netio::{
-    native::connection::Connector, netcap::ssl::SSLConnector, HttpClientBuilder,
+    HttpClientBuilder, native::connection::Connector, netcap::ssl::SSLConnector,
 };
 
 #[cfg(feature = "native-lan")]
@@ -271,8 +271,9 @@ where
         .max_redirects(0)
         .read_timeout(limits.rpc_timeout)
         .build();
-    let session =
-        connect_https_host(ctx.clone(), http, &endpoint, token.clone(), limits.clone()).await?;
+    let session = connect_https_host(ctx.clone(), http, &endpoint, token.clone(), limits.clone())
+        .await
+        .map_err(|error| cloudflare_registration_error(&name, expected_host, error))?;
     let host = session
         .probe
         .personal_host
@@ -301,6 +302,37 @@ where
         &scoped,
     )
     .await
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+pub(crate) fn cloudflare_registration_error(
+    name: &HostName,
+    expected_host: Option<&crate::shared::personal_host::PersonalHostKey>,
+    error: NamedHostError,
+) -> NamedHostError {
+    use crate::shared::error::SandboxError;
+
+    let reason = match &error {
+        NamedHostError::Sandbox(SandboxError::Unauthorized) => {
+            "the credential was rejected; supply the current credential for this control plane"
+        }
+        NamedHostError::Sandbox(SandboxError::Rpc { code, .. }) if code == "unauthenticated" => {
+            "the credential was rejected; supply the current credential for this control plane"
+        }
+        NamedHostError::Sandbox(SandboxError::Rpc { code, .. }) if code == "permission_denied" => {
+            "the probe was denied; verify this credential has access to the control plane and retry"
+        }
+        NamedHostError::Sandbox(_) => {
+            "the control-plane probe failed; verify the endpoint and retry"
+        }
+        _ => return error,
+    };
+    NamedHostError::CloudflareRegistrationRejected {
+        name: name.clone(),
+        scope: expected_host
+            .map(|host| format!(" in account {}, plane {}", host.account(), host.name())),
+        reason,
+    }
 }
 
 #[cfg(feature = "native-lan")]

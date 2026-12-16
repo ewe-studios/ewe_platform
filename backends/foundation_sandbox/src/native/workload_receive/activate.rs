@@ -437,6 +437,14 @@ impl NativeWorkloads {
         }
     }
 
+    pub(super) async fn is_current_program_receipt(&self, id: &SandboxId, key: &str) -> bool {
+        self.programs
+            .lock()
+            .await
+            .get(id)
+            .is_some_and(|program| program.receipt_key.as_deref() == Some(key))
+    }
+
     /// Fetch an HTTP response through the workload's previously verified service.
     ///
     /// `cancel` stops the exchange when the caller closes its call. The
@@ -671,6 +679,30 @@ pub(crate) async fn remember_selected_stop(
     selections(ctx).await?.stop(name, id).await
 }
 
+pub(super) async fn receipt_guest_publication(
+    ctx: &Ctx,
+    name: &crate::shared::ids::SlaveName,
+    id: &SandboxId,
+) -> SandboxResult<Option<bool>> {
+    let store = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
+    let Some(directory) = store
+        .state_files()
+        .open_owned_directory_async("workload-authority", false, 0o077)
+        .await
+        .map_err(|error| io("read guest generation storage", &error))?
+    else {
+        return Ok(None);
+    };
+    let selected = Selections::new(ctx, directory).read(name).await?;
+    Ok(selected.and_then(|generation| {
+        if &generation.id == id {
+            Some(generation.running)
+        } else {
+            generation.replaces(id).then_some(false)
+        }
+    }))
+}
+
 async fn selections(ctx: &Ctx) -> SandboxResult<Selections> {
     let store = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
     let files = store.state_files();
@@ -775,7 +807,22 @@ async fn activate_guest(
     );
     let old_before = old_id.clone();
     let selection_ctx = ctx.clone();
+    let publication_name = name.clone();
+    let candidate_id = candidate.sandbox.id().clone();
+    let service_address = candidate.published.as_ref().map(|_| {
+        format!(
+            "{}?sandbox_id={candidate_id}",
+            crate::shared::rpc::sandbox::procedure::WORKLOAD_FETCH
+        )
+    });
+    let publication = WorkloadResult {
+        id: candidate_id,
+        service_address,
+    };
     let durable = Box::pin(async move {
+        budget
+            .save_guest_candidate(&selection_ctx, publication_name, publication)
+            .await?;
         selections
             .select(
                 selected_id.as_ref(),
@@ -955,6 +1002,7 @@ async fn finish_replacement(
 }
 
 struct ActiveProgram {
+    receipt_key: Option<String>,
     command: Command,
     startup: Option<crate::shared::preset_startup::PresetStartup>,
     name: crate::shared::ids::SlaveName,
@@ -1260,6 +1308,30 @@ impl ProgramActivation {
             }
             return Err(error);
         }
+        let receipt_key = self.budget.receipt_key()?;
+        if receipt_key.is_some() {
+            let id = sandbox.id().clone();
+            let service_address = self.service_address.map(|_| {
+                format!(
+                    "{}?sandbox_id={id}",
+                    crate::shared::rpc::sandbox::procedure::WORKLOAD_FETCH
+                )
+            });
+            let publication = WorkloadResult {
+                id,
+                service_address,
+            };
+            if let Err(error) = self
+                .budget
+                .save_program_publication(&self.ctx, publication)
+                .await
+            {
+                if let Err(cleanup) = stop_program(&self.ctx, &handle, &self.limits).await {
+                    tracing::warn!(%cleanup, "cannot stop the unpublished workload program");
+                }
+                return Err(error);
+            }
+        }
         let receipt = self.workloads.receipt(
             sandbox,
             self.port,
@@ -1271,6 +1343,7 @@ impl ProgramActivation {
         self.programs.insert(
             sandbox.id().clone(),
             ActiveProgram {
+                receipt_key,
                 command: self.command.clone(),
                 startup: self.startup.clone(),
                 name: self.name.clone(),

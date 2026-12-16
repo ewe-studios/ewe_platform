@@ -284,6 +284,17 @@ async fn handle_authorized(
             }
             forward(&env, binding, id.as_str(), &request, &body, Some(&id)).await
         }
+        RouteTarget::WorkloadStatus(id) => {
+            forward(
+                &env,
+                SANDBOX_BINDING,
+                id.as_str(),
+                &request,
+                &body,
+                Some(&id),
+            )
+            .await
+        }
         RouteTarget::WorkloadActivate(id)
         | RouteTarget::Sandbox(id)
         | RouteTarget::Container(id) => {

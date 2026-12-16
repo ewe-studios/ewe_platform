@@ -67,6 +67,8 @@ pub enum RouteTarget {
     WorkloadPreflight,
     /// Claim one verified upload in the object that received it.
     WorkloadActivate(SandboxId),
+    /// Read the existing receipt without activating a workload.
+    WorkloadStatus(SandboxId),
     /// `Create` makes a new sandbox identifier, then the call reaches that new
     /// Durable Object.
     NewSandbox,
@@ -128,6 +130,7 @@ pub fn route(path: &str, body: &[u8]) -> SandboxResult<RouteTarget> {
             "List" => Ok(RouteTarget::List),
             "WorkloadPreflight" => Ok(RouteTarget::WorkloadPreflight),
             "WorkloadActivate" => Ok(RouteTarget::WorkloadActivate(scoped_id(body, "id")?)),
+            "WorkloadStatus" => Ok(RouteTarget::WorkloadStatus(scoped_id(body, "id")?)),
             "Create" => Ok(RouteTarget::NewSandbox),
             known if SCOPED_METHODS.contains(&known) => {
                 Ok(RouteTarget::Sandbox(scoped_id(body, "sandbox_id")?))

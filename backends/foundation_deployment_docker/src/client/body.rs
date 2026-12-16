@@ -40,7 +40,7 @@ use serde::de::DeserializeOwned;
 use crate::error::DockerError;
 use crate::generated::create::CreateImageInfo;
 use crate::generated::events::EventMessage;
-use crate::generated::push::PushImageInfo;
+use crate::generated::push::{PushImageAux, PushImageInfo};
 use crate::generated::shared::{BuildInfo, ErrorDetail};
 use crate::generated::stats::ContainerStatsResponse;
 use crate::streaming::decoder::{DecodeOutcome, LogFrameDecoder, LogOutput};
@@ -125,6 +125,91 @@ impl<T: ProgressItem> ProgressStream<T> {
         }
         Ok(())
     }
+}
+
+impl ProgressStream<PushImageInfo> {
+    /// Read the full push stream and return the manifest digest for the requested tag.
+    ///
+    /// The daemon can report the result in an auxiliary object or a terminal
+    /// status message. When both forms occur, they must report the same result.
+    ///
+    /// # Errors
+    ///
+    /// Returns the stream error or an error for a missing, malformed or conflicting result.
+    pub async fn push_digest(mut self, expected_tag: &str) -> Result<String, DockerError> {
+        let mut saved = None;
+        while let Some(item) = self.next().await {
+            let item = item?;
+            let aux = push_aux(item.aux.as_ref(), expected_tag)?;
+            let status = push_status(item.status.as_deref(), expected_tag)?;
+            for result in [aux, status].into_iter().flatten() {
+                if saved.as_ref().is_some_and(|previous| previous != &result) {
+                    return Err(DockerError::PushFailed(
+                        "Docker reported conflicting image push results".to_string(),
+                    ));
+                }
+                saved = Some(result);
+            }
+        }
+        saved.map(|(digest, _)| digest).ok_or_else(|| {
+            DockerError::PushFailed("Docker did not report an image push result".to_string())
+        })
+    }
+}
+
+fn push_aux(
+    aux: Option<&PushImageAux>,
+    expected_tag: &str,
+) -> Result<Option<(String, i64)>, DockerError> {
+    let Some(aux) = aux else {
+        return Ok(None);
+    };
+    match (aux.tag.as_deref(), aux.digest.as_deref(), aux.size) {
+        (None, None, None) => Ok(None),
+        (Some(tag), Some(digest), Some(size)) => {
+            validate_push_result(expected_tag, tag, digest, size).map(Some)
+        }
+        _ => Err(invalid_push_result()),
+    }
+}
+
+fn push_status(
+    status: Option<&str>,
+    expected_tag: &str,
+) -> Result<Option<(String, i64)>, DockerError> {
+    let Some((tag, result)) = status.and_then(|status| status.split_once(": digest: ")) else {
+        return Ok(None);
+    };
+    let (digest, size) = result
+        .split_once(" size: ")
+        .ok_or_else(invalid_push_result)?;
+    if size.starts_with('0') || !size.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(invalid_push_result());
+    }
+    let size = size.parse().map_err(|_| invalid_push_result())?;
+    validate_push_result(expected_tag, tag, digest, size).map(Some)
+}
+
+fn validate_push_result(
+    expected_tag: &str,
+    tag: &str,
+    digest: &str,
+    size: i64,
+) -> Result<(String, i64), DockerError> {
+    let valid_digest = digest.strip_prefix("sha256:").is_some_and(|hex| {
+        hex.len() == 64
+            && hex
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    });
+    if tag.is_empty() || tag != expected_tag || !valid_digest || size <= 0 {
+        return Err(invalid_push_result());
+    }
+    Ok((digest.to_string(), size))
+}
+
+fn invalid_push_result() -> DockerError {
+    DockerError::PushFailed("Docker reported an invalid image push result".to_string())
 }
 
 impl ProgressStream<BuildInfo> {

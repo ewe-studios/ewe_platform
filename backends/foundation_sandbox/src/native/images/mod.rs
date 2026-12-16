@@ -2,7 +2,7 @@
 //!
 //! An image is `<cache_dir>/images/store/<key>/` with `rootfs.ext4` and
 //! `manifest.json`. A tag is a file `<cache_dir>/images/tags/<name>` that holds
-//! a key. A work image is a file in `<cache_dir>/images/work/` that is not an
+//! a key and can store a tag-specific command. A work image is a file in `<cache_dir>/images/work/` that is not an
 //! image yet.
 //!
 //! A committed image never changes (invariant I1). A commit is atomic: the
@@ -29,6 +29,7 @@ use crate::shared::limits::ImageVerification;
 use crate::shared::release_name::ReleaseGuestName;
 use crate::shared::spec::{GuestArch, ImageRef};
 
+mod tag;
 mod verification;
 
 /// The importer that turns a Docker image, a tar file or the Alpine archive
@@ -380,12 +381,13 @@ impl ImageStore {
                 directories.pop();
                 continue;
             };
-            entries_remaining = entries_remaining
-                .checked_sub(1)
-                .ok_or_else(|| SandboxError::InvalidSpec {
-                    field: "image root".into(),
-                    reason: "the directory exceeds the configured entry limit".into(),
-                })?;
+            entries_remaining =
+                entries_remaining
+                    .checked_sub(1)
+                    .ok_or_else(|| SandboxError::InvalidSpec {
+                        field: "image root".into(),
+                        reason: "the directory exceeds the configured entry limit".into(),
+                    })?;
             let metadata = files
                 .inspect_path_async(path.clone())
                 .await
@@ -407,7 +409,9 @@ impl ImageStore {
                     files
                         .stream_paths_async(path.clone())
                         .await
-                        .map_err(|error| file_error("list an image root directory", &path, error))?,
+                        .map_err(|error| {
+                            file_error("list an image root directory", &path, error)
+                        })?,
                 );
             }
         }
@@ -479,7 +483,8 @@ impl ImageStore {
         // Read through the high free-block count in the ext4 superblock.
         const SUPERBLOCK: usize = 1024;
         const END: usize = SUPERBLOCK + 0x15c;
-        let metadata = self.cache_files()?
+        let metadata = self
+            .cache_files()?
             .read_file_prefix_async(self.cache_path(path).to_owned(), END as u64)
             .await
             .map_err(|error| file_error("read the formatted image capacity", path, error))?;
@@ -825,7 +830,7 @@ impl ImageStore {
     }
 
     async fn resolve_entry(&self, image: &ImageRef) -> SandboxResult<(PathBuf, ImageManifest)> {
-        let key = self.key_of(image).await?;
+        let (key, command) = self.reference_record(image).await?;
         let files = self.cache_files()?;
         let store = self.store_dir().join(&key);
         let path = self.cache_path(&store);
@@ -835,9 +840,12 @@ impl ImageStore {
             }
             .into());
         }
-        let manifest = read_manifest(&files, path).await?;
+        let mut manifest = read_manifest(&files, path).await?;
         manifest.check_schema()?;
         check_arch(&manifest)?;
+        if let Some(command) = command {
+            manifest.cmd = Some(command);
+        }
         Ok((store.join("rootfs.ext4"), manifest))
     }
 
@@ -1023,10 +1031,10 @@ impl ImageStore {
             .map_err(|error| file_error("remove the image", &store, error))?;
         for directory in [self.tags_dir(), self.root.join(RELEASE_TAGS)] {
             for tag in list_cache_paths(&files, self.cache_path(&directory).to_owned()).await? {
-                let names_key = files
-                    .read_file_prefix_async(tag.clone(), 64)
+                let names_key = self
+                    .read_tag(&tag, directory == self.tags_dir())
                     .await
-                    .is_ok_and(|body| body == key.as_bytes());
+                    .is_ok_and(|(target, _)| target == key);
                 if names_key {
                     files
                         .remove_file_entry_async(tag.clone())
@@ -1038,66 +1046,17 @@ impl ImageStore {
         Ok(())
     }
 
-    /// The resolution of one reference, without the arch check.
     async fn key_of(&self, image: &ImageRef) -> SandboxResult<String> {
-        match image {
-            ImageRef::Key(key) => {
-                if is_image_key(key) {
-                    Ok(key.clone())
-                } else {
-                    Err(SandboxError::InvalidSpec {
-                        field: "image".to_string(),
-                        reason: format!(
-                            "an image key is 32 lower-case hexadecimal characters: {key}"
-                        ),
-                    }
-                    .into())
-                }
-            }
-            ImageRef::Tag(name) => {
-                let path = if let Some(release) = ReleaseGuestName::parse(name) {
-                    self.release_tag(release)
-                } else if valid_tag(name) {
-                    self.tags_dir().join(name)
-                } else {
-                    return Err(SandboxError::InvalidSpec {
-                        field: "image".to_string(),
-                        reason: format!(
-                            "use a plain local tag or a versioned release name: {name}"
-                        ),
-                    }
-                    .into());
-                };
-                let body = self
-                    .cache_files()?
-                    .read_file_prefix_async(self.cache_path(&path).to_owned(), 64)
-                    .await
-                    .map_err(|_| SandboxError::NotFound {
-                        what: format!("image tag {name}"),
-                    })?;
-                let key = String::from_utf8_lossy(&body).trim().to_string();
-                if is_image_key(&key) {
-                    Ok(key)
-                } else {
-                    Err(SandboxError::Io {
-                        op: "read an image tag".to_string(),
-                        message: format!("the tag {name} does not name a key"),
-                    }
-                    .into())
-                }
-            }
-        }
+        self.reference_record(image).await.map(|(key, _)| key)
     }
 
     /// Writes one tag through a temporary file and a rename.
     async fn write_tag(&self, name: &str, key: &str) -> SandboxResult<()> {
-        if !valid_tag(name) {
-            return Err(SandboxError::InvalidSpec {
-                field: "tag".to_string(),
-                reason: format!("a tag is a plain file name: {name}"),
-            }
-            .into());
-        }
+        self.publish_tag(name, key.as_bytes().to_vec()).await
+    }
+
+    async fn publish_tag(&self, name: &str, bytes: Vec<u8>) -> SandboxResult<()> {
+        tag::validate_local_name(name)?;
         let files = self.cache_files()?;
         let directory = self.cache_path(&self.tags_dir()).to_owned();
         let target = directory.join(name);
@@ -1112,7 +1071,7 @@ impl ImageStore {
             .map_err(|error| file_error("stage the image tag", &target, error))?;
         let staged_files = files.with_staging_lifetime(&stage);
         let record = temporary.join("tag");
-        write_output(&staged_files, &record, key.as_bytes().to_vec()).await?;
+        write_output(&staged_files, &record, bytes).await?;
         staged_files
             .rename_entry_async(record, target.clone())
             .await

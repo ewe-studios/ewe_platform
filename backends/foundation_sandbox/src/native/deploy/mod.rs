@@ -3,8 +3,8 @@
 mod docker;
 
 pub use docker::{
-    cloudflare_on_native_host, cloudflare_project_host, cloudflare_project_host_for_image,
-    cloudflare_with_docker, CloudflareAccount, CloudflareProjectHost,
+    CloudflareAccount, CloudflareProjectHost, cloudflare_on_native_host, cloudflare_project_host,
+    cloudflare_project_host_for_image, cloudflare_with_docker,
 };
 
 use std::path::PathBuf;
@@ -13,18 +13,120 @@ use std::sync::Arc;
 use foundation_connectrpc::H1Transport;
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
-    Binding, CloudflareDeployHost, CloudflareDeployer, ContainerImage, DeployError, DeployFuture,
-    DeploymentOutcome, DeploymentPlan, FoundationCloudflareDeployer, SecretSource, SecretStore,
+    Binding, CloudflareDeployHost, ContainerImage, DeployError, DeployFuture, DeploymentOutcome,
+    DeploymentPlan, FoundationCloudflareDeployer, PreparedWorkerBundle, PreparedWorkerModule,
+    SecretSource, SecretStore, WorkerModuleKind,
 };
 use sha2::{Digest, Sha256};
 
-use crate::host_client::{HostIdentity, HOST_IDENTITY_BINDING};
+use crate::host_client::{HOST_IDENTITY_BINDING, HostIdentity};
+use crate::shared::Secret;
 use crate::shared::control::{SandboxProvider, SandboxRpcClient};
 use crate::shared::error::SandboxError;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::personal_host::PersonalHostKey;
-use crate::shared::Secret;
 use foundation_netio::{DynNetClient, HttpClientBuilder};
+
+struct DirectProvisioning {
+    journal: Arc<crate::project_deploy::ProvisioningJournal>,
+    image_id: Option<String>,
+    api: Arc<foundation_deployment_cloudflare::GeneratedCloudflareApi>,
+}
+
+pub(crate) async fn provisioning_fingerprint(
+    ctx: &Ctx,
+    plan: &DeploymentPlan,
+    image_id: Option<&str>,
+    bundle: Option<&foundation_deployment_cloudflare::deploy::PreparedWorkerBundle>,
+) -> Result<String, DeployError> {
+    let mut digest = Sha256::new();
+    let plan_bytes = serde_json::to_vec(&(plan, image_id)).map_err(|_| DeployError::Io {
+        op: "encode provisioning inputs".into(),
+        message: "invalid deployment plan".into(),
+    })?;
+    digest.update(plan_bytes);
+    let files =
+        crate::native::driver_files::files(ctx).map_err(|_| DeployError::HostNotConfigured {
+            entry: "native filesystem".into(),
+        })?;
+    if let Some(bundle) = bundle {
+        let mut modules = bundle.modules.iter().collect::<Vec<_>>();
+        modules.sort_by_key(|module| &module.name);
+        for module in modules {
+            let (hash, _) = crate::native::publication::hash_output(&files, &module.path)
+                .await
+                .map_err(|_| DeployError::Io {
+                    op: "hash provisioning inputs".into(),
+                    message: "cannot read a Worker module".into(),
+                })?;
+            digest.update((module.name.len() as u64).to_be_bytes());
+            digest.update(module.name.as_bytes());
+            digest.update(module.kind.content_type().as_bytes());
+            digest.update(hash.as_bytes());
+        }
+    } else {
+        let (hash, _) = crate::native::publication::hash_output(&files, &plan.worker.main)
+            .await
+            .map_err(|_| DeployError::Io {
+                op: "hash provisioning inputs".into(),
+                message: "cannot read the Worker entry module".into(),
+            })?;
+        digest.update(hash.as_bytes());
+    }
+    Ok(format!("{:x}", digest.finalize()))
+}
+
+async fn direct_worker_bundle(
+    ctx: &Ctx,
+    entry: &std::path::Path,
+) -> Result<PreparedWorkerBundle, DeployError> {
+    use foundation_nativeapis::shared::vfs::VfsFileType;
+
+    let unavailable = || DeployError::Io {
+        op: "read the direct Worker bundle".into(),
+        message: "cannot read the selected modules".into(),
+    };
+    let files = crate::native::driver_files::files(ctx).map_err(|_| unavailable())?;
+    let root = entry.parent().ok_or_else(unavailable)?;
+    let name = |path: &std::path::Path| -> Result<String, DeployError> {
+        let relative = path.strip_prefix(root).map_err(|_| unavailable())?;
+        let relative = relative.to_str().ok_or_else(unavailable)?;
+        Ok(relative.replace('\\', "/"))
+    };
+    let mut directories = vec![root.to_owned()];
+    let mut modules = Vec::new();
+    while let Some(directory) = directories.pop() {
+        for path in files
+            .list_paths_async(directory)
+            .await
+            .map_err(|_| unavailable())?
+        {
+            let kind = files
+                .symlink_metadata_async(path.to_str().ok_or_else(unavailable)?.to_owned())
+                .await
+                .map_err(|_| unavailable())?
+                .file_type;
+            if kind == VfsFileType::Directory {
+                directories.push(path);
+            } else if kind == VfsFileType::Regular {
+                let kind = match path.extension().and_then(std::ffi::OsStr::to_str) {
+                    Some("js" | "mjs") => WorkerModuleKind::EsModule,
+                    Some("wasm") => WorkerModuleKind::Wasm,
+                    _ => continue,
+                };
+                modules.push(PreparedWorkerModule {
+                    name: name(&path)?,
+                    kind,
+                    path,
+                });
+            }
+        }
+    }
+    Ok(PreparedWorkerBundle {
+        main_module: name(entry)?,
+        modules,
+    })
+}
 
 /// Apply the Cloudflare deployment budget to its native HTTP client.
 pub(crate) fn deployment_http_client(limits: &SandboxLimits) -> DynNetClient {
@@ -56,8 +158,12 @@ pub enum CloudflareDeploymentError {
     #[display("invalid Cloudflare deployment input: {_0}")]
     Input(#[error(not(source))] &'static str),
     /// The provider fails to complete the deployment.
-    #[display("Cloudflare deployment of {worker} failed: {source}")]
+    #[display("Cloudflare account {account}{}, Worker {worker}: {source}", plane.as_ref().map_or_else(String::new, |name| format!(", plane {name}")))]
     Deploy {
+        /// Selected provider account.
+        account: String,
+        /// Personal plane when the operation has a verified personal identity.
+        plane: Option<String>,
         /// Name to use to inspect any resources created.
         worker: String,
         /// Provider error for the failed step.
@@ -72,7 +178,7 @@ pub enum CloudflareDeploymentError {
         source: DeployError,
     },
     /// The Worker exists. The application has no verified healthy placement.
-    #[display("Cloudflare deployment {} exists at {} but its container is not ready", outcome.id, outcome.worker_url)]
+    #[display("Cloudflare deployment {} exists at {} but its container is not ready{}", outcome.id, outcome.worker_url, source.as_ref().map_or_else(String::new, |error| format!(": {error}")))]
     ContainerNotReady {
         /// Deployment that the operator can inspect or remove.
         outcome: DeploymentOutcome,
@@ -80,10 +186,12 @@ pub enum CloudflareDeploymentError {
         source: Option<DeployError>,
     },
     /// The provider reports a deployment, but the control plane check fails.
-    #[display("Cloudflare deployment {} exists at {} but sandbox list failed", outcome.id, outcome.worker_url)]
+    #[display("Cloudflare deployment {} exists at {} but control-plane verification failed: {reason}", outcome.id, outcome.worker_url)]
     Verify {
         /// Deployment that the operator can inspect or remove.
         outcome: DeploymentOutcome,
+        /// A diagnostic that contains no provider response body.
+        reason: &'static str,
     },
 }
 
@@ -156,17 +264,40 @@ pub async fn cloudflare(
     container.image = request.image;
 
     let deploy_ctx = ctx.fork();
-    deploy_ctx.store(host.with_secrets(Arc::new(SandboxToken(request.sandbox_token.clone()))));
-    let outcome = FoundationCloudflareDeployer::new()
-        .deploy(deploy_ctx, plan)
-        .await
-        .map_err(|source| CloudflareDeploymentError::Deploy {
-            worker: worker.clone(),
-            source,
-        })?;
+    let outcome = async {
+        deploy_ctx.store(host.with_secrets(Arc::new(SandboxToken(request.sandbox_token.clone()))));
+        let attempt =
+            ctx.get::<DirectProvisioning>()
+                .ok_or_else(|| DeployError::HostNotConfigured {
+                    entry: "verified direct provisioning receipt".into(),
+                })?;
+        let bundle = direct_worker_bundle(ctx, &plan.worker.main).await?;
+        plan.worker.main = bundle.main_module.clone().into();
+        let fingerprint =
+            provisioning_fingerprint(ctx, &plan, attempt.image_id.as_deref(), Some(&bundle))
+                .await?;
+        if let Some(saved) = attempt.journal.verified_outcome(&fingerprint).await? {
+            attempt
+                .api
+                .verify_recorded_deployment(&worker, &saved.id)
+                .await?;
+            return Ok(saved);
+        }
+        deploy_ctx.store(attempt.journal.begin(fingerprint).await?);
+        FoundationCloudflareDeployer::new()
+            .deploy_prepared(deploy_ctx, plan, bundle)
+            .await
+    }
+    .await
+    .map_err(|source| CloudflareDeploymentError::Deploy {
+        account: request.identity.account().to_owned(),
+        plane: Some(request.identity.name().to_owned()),
+        worker: worker.clone(),
+        source,
+    })?;
 
-    if outcome.worker_url == expected_url
-        && verify_personal_control_plane(
+    let verified = if outcome.worker_url == expected_url {
+        check_personal_control_plane(
             ctx,
             http,
             &request.identity,
@@ -175,10 +306,12 @@ pub async fn cloudflare(
             limits,
         )
         .await
-    {
-        Ok(outcome)
     } else {
-        Err(CloudflareDeploymentError::Verify { outcome })
+        Err("Cloudflare returned an unexpected Worker address")
+    };
+    match verified {
+        Ok(()) => Ok(outcome),
+        Err(reason) => Err(CloudflareDeploymentError::Verify { outcome, reason }),
     }
 }
 
@@ -191,6 +324,19 @@ pub async fn verify_personal_control_plane(
     token: Secret,
     limits: SandboxLimits,
 ) -> bool {
+    check_personal_control_plane(ctx, http, key, address, token, limits)
+        .await
+        .is_ok()
+}
+
+pub(crate) async fn check_personal_control_plane(
+    ctx: &Ctx,
+    http: DynNetClient,
+    key: &PersonalHostKey,
+    address: &str,
+    token: Secret,
+    limits: SandboxLimits,
+) -> Result<(), &'static str> {
     let worker = personal_worker_name(key);
     let account = address
         .strip_prefix("https://")
@@ -203,19 +349,19 @@ pub async fn verify_personal_control_plane(
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
     }) {
-        return false;
+        return Err("the Worker address does not match the selected personal plane");
     }
     let identity = worker_host_identity(key.account(), &worker);
     verify_control_plane_probe(ctx, http, address, token, limits, Some((key, &identity))).await
 }
 
-pub(crate) async fn verify_control_plane_address(
+pub(crate) async fn check_control_plane_address(
     ctx: &Ctx,
     http: DynNetClient,
     address: &str,
     token: Secret,
     limits: SandboxLimits,
-) -> bool {
+) -> Result<(), &'static str> {
     verify_control_plane_probe(ctx, http, address, token, limits, None).await
 }
 
@@ -226,7 +372,7 @@ async fn verify_control_plane_probe(
     token: Secret,
     limits: SandboxLimits,
     expected: Option<(&PersonalHostKey, &HostIdentity)>,
-) -> bool {
+) -> Result<(), &'static str> {
     let deadline = ctx.clock().now() + limits.boot_timeout;
     let retry = limits.start_retry_backoff;
     let transport = Arc::new(H1Transport::new(http));
@@ -246,11 +392,26 @@ async fn verify_control_plane_probe(
         }
         .await;
         match result {
-            Ok(verified) => return verified,
+            Ok(true) => return Ok(()),
+            Ok(false) => return Err("the Worker reported a different personal identity"),
             Err(error) if matches!(error.current_context(), SandboxError::Unauthorized) => {
-                return false;
+                return Err(
+                    "the control plane rejected its token; verify the selected token and retry",
+                );
             }
-            Err(_) if ctx.clock().now() >= deadline => return false,
+            Err(error)
+                if matches!(
+                    error.current_context(),
+                    SandboxError::Rpc { code, .. } if code == "unauthenticated" || code == "permission_denied"
+                ) =>
+            {
+                return Err(
+                    "the control-plane check was denied; verify the selected credential and retry",
+                );
+            }
+            Err(_) if ctx.clock().now() >= deadline => {
+                return Err("sandbox list did not succeed before the verification deadline");
+            }
             Err(_) => foundation_context::timer::sleep_for(retry, ctx).await,
         }
     }

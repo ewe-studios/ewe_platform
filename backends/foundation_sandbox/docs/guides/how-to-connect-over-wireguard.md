@@ -94,5 +94,18 @@ Two fresh Mac processes listed the host after their separate invitations expired
 One earlier Create command timed out after Tower reported the guest ready.
 [Issue #1808](https://github.com/ewe-studios/ewe_platform/issues/1808) tracks that missing final response.
 
+Create waits for its progress stream to signal that an event is ready.
+The [readiness test](../../tests/control/service_create.rs) pauses the progress stream twice and releases each event by callback.
+It checks that the stream waits without waking itself and keeps both events in order.
+This check passed on Apple Silicon macOS and Dark Tower Linux.
+
+The [encrypted transport test](../../tests/serve/wireguard_terminal.rs) uses two local peers.
+It sends the final Create response after the reader would block and before it registers its wake callback.
+It also checks that a silent response reaches the original 30-second deadline.
+The [saved-host test](../../tests/serve/wireguard_saved.rs) uses a private client profile.
+Fresh operator processes list the same host before and after its original 120-second invitation expires.
+Both tests use loopback traffic and private fixture directories.
+The checks pass on Apple Silicon macOS and on Dark Tower Linux.
+
 This verification covers the local network. Outside-network access remains a separate check.
 An intermittent stock reconnect timeout remains open in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794).

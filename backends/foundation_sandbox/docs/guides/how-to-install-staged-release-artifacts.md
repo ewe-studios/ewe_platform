@@ -53,6 +53,12 @@ A guest boot also needs the administrator’s jail configuration, including `EWE
 The local check stops before guest startup without this setting.
 The [hosted boot](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) verifies the installed agent separately.
 
+The public quickstart uses a root-owned package parent with mode `0755`.
+It uses separate private runtime home and jail directories with mode `0700`.
+The published operator passes its version and Firecracker doctor checks.
+The Docker sample prints `hello`. The jailed Firecracker sample prints `Hello from the sandbox.`
+[Public Linux quickstart verification](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862/job/153110163774)
+
 A repeat installation keeps the verified artifacts. Retain them for later sandboxes.
 To verify a boot on a Linux execution host with Firecracker, run:
 
@@ -62,6 +68,7 @@ ewe_sandbox run --driver firecracker --image ewe/alpine:3.22.8 \
 ```
 
 The guest prints `6.1.155` and `3.22.8`. The one-shot command stops the guest on exit.
+On 16 December 2026, the signed operator prints both versions with networking disabled on Dark Tower Linux.
 For the recorded named-host workflow, use the create, execute, and stop commands in the next guide.
 
 Use these same artifact names in the [Mac-to-Linux named two-driver guide](how-to-run-two-drivers-from-macos.md).
@@ -147,17 +154,21 @@ The test removes the profile and staged copies after the check. [Production rele
 
 ### Install the published version 6 release on macOS
 
-On the Apple Silicon host, use OpenSSL 3.5 or later.
-Get `install-release.sh` from the public release and verify it against the signed release manifest.
-Use the public key from the tagged repository source. [Published release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10)
+On the Apple Silicon host, use Bash, curl, Python 3 and OpenSSL 3.5 or later.
 
-```sh
-bash ./install-release.sh --tag agent_sandbox-v0.0.10
-"$HOME/.local/bin/ewe_sandbox" doctor --driver libkrun
+```bash
+curl -fsSL https://ewe-studios.github.io/ewe-sandbox/install.sh | bash
 ```
 
-The installer puts the operator in the default location and runs the operator install.
-The operator selects libkrun and uses the published version 6 catalog.
+Open a new terminal and check the operator and its local runtime.
+
+```sh
+ewe_sandbox --help
+ewe_sandbox doctor --driver libkrun
+```
+
+The installer verifies the [published release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) and prepares libkrun with the version 6 catalog.
+For an optional independent check, see [Release signing](../../../../docs/release-signing.md#install-order).
 
 On Apple M5 with macOS 27.2.1, the public install and a second operator install succeed in a fresh profile.
 Doctor reports `libkrun: ok`.
@@ -364,3 +375,10 @@ Controlled installation directories and all other ancestors still require root o
 The 40 isolated installer checks pass on Dark Tower Linux AMD64. The verification keeps host permissions unchanged.
 A separate diagnostic starts a jailed guest with a verified copy of the operator. It reports kernel `6.1.155` and Alpine `3.22.8`.
 The tagged Linux job passes the privileged installation with a disposable signing key and boots the installed version 6 agent preset. [Linux release verification](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688)
+
+## Check jail input permissions
+
+Use the preview operator with the fix for #2617 on the Linux execution host.
+Use the signed version 0.0.10 guest assets and the Firecracker setup in this guide.
+Run the boot check from a shell with your usual file creation mask. The operator sets the required permissions on each new jail input.
+Dark Tower verifies Linux 6.1.155 and Alpine 3.22.8 with masks 077 and 022. The private jail directory keeps mode 0700.

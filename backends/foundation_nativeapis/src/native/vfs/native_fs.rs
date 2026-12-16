@@ -466,6 +466,42 @@ impl NativeFs {
             .await
     }
 
+    /// Creates one owner-only file and flushes its contents before returning.
+    /// On Unix, also flushes the containing directories through this filesystem root.
+    ///
+    /// # Errors
+    /// Returns an error for an existing entry, an unsafe path, or an I/O failure.
+    /// A failed write or flush can leave the new entry in place.
+    pub async fn create_owned_durable_async(&self, path: PathBuf, bytes: Vec<u8>) -> VfsResult<()> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                use std::io::Write as _;
+                if root.host_paths {
+                    return Err(VfsError::InvalidPath {
+                        path: path.display().to_string(),
+                    }
+                    .into());
+                }
+                let entry = root.resolve_native(&path, false)?;
+                let mut file = create_new_owned_file(&entry).map_err(io_err)?;
+                file.write_all(&bytes).map_err(io_err)?;
+                file.sync_all().map_err(io_err)?;
+
+                #[cfg(unix)]
+                for directory in entry.ancestors().skip(1) {
+                    std::fs::File::open(directory)
+                        .and_then(|file| file.sync_all())
+                        .map_err(io_err)?;
+                    if directory == root.directory {
+                        break;
+                    }
+                }
+                Ok(())
+            })
+            .await
+    }
+
     /// Opens a directory as a new filesystem root and shares the offload pool.
     /// The final entry must be a directory. On Unix, the effective user must own it
     /// and its mode must exclude every bit in `forbidden_mode`.

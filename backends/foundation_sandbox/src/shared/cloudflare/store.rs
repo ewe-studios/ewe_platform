@@ -5,7 +5,10 @@
 
 use std::sync::Arc;
 
-use foundation_db::core::storage_provider::BlobStore;
+use foundation_db::core::storage_provider::{
+    content_etag, BlobPutCondition, BlobStore, StorageError,
+};
+use sha2::{Digest, Sha256};
 
 use crate::shared::cloudflare::{blob_error, DoAlarm, SandboxIndex};
 use crate::shared::control::{RecordStore, SandboxInfo};
@@ -16,7 +19,23 @@ use crate::shared::BoxFuture;
 
 /// The storage key of the one sandbox record.
 pub const SANDBOX_KEY: &str = "sandbox";
+const WORKLOAD_RECEIPT_HISTORY: &str = "receipt-history:issued";
 pub(super) const PENDING_CREATE_KEY: &str = "pending_create_expiry_ms";
+
+#[derive(serde::Deserialize, serde::Serialize)]
+pub(super) struct WorkloadReceiptHistory {
+    pub(super) id: [u8; 32],
+    pub(super) owner: super::workload::WorkloadOwner,
+    pub(super) expires: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) completed: Option<WorkloadReceiptCompletion>,
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+pub(super) struct WorkloadReceiptCompletion {
+    pub(super) name: crate::shared::ids::SlaveName,
+    pub(super) result: crate::shared::guest_deploy::WorkloadResult,
+}
 
 /// A record store over the DO key-value store and the Worker-wide index.
 #[derive(Clone)]
@@ -39,6 +58,104 @@ impl DoRecordStore {
             index,
             alarm,
         }
+    }
+
+    pub(super) async fn reserve_workload_receipt(
+        &self,
+        id: &SandboxId,
+        owner: &super::workload::WorkloadOwner,
+        expires: u64,
+    ) -> SandboxResult<()> {
+        let history = WorkloadReceiptHistory {
+            id: Sha256::digest(id.as_str().as_bytes()).into(),
+            owner: owner.clone(),
+            expires,
+            completed: None,
+        };
+        let bytes = serde_json::to_vec(&history).map_err(|_| receipt_history_error())?;
+        match self
+            .storage
+            .put_blob_conditionally(
+                WORKLOAD_RECEIPT_HISTORY,
+                &bytes,
+                BlobPutCondition::IfNoneMatch,
+            )
+            .await
+        {
+            Ok(()) => Ok(()),
+            Err(StorageError::PreconditionFailed(_)) => Err(SandboxError::InvalidSpec {
+                field: "workload receipt".into(),
+                reason: "the object already reserved a workload receipt".into(),
+            }
+            .into()),
+            Err(error) => Err(blob_error(&error).into()),
+        }
+    }
+
+    pub(super) async fn workload_receipt_history(
+        &self,
+        id: &SandboxId,
+    ) -> SandboxResult<Option<WorkloadReceiptHistory>> {
+        Ok(self
+            .read_workload_history(id)
+            .await?
+            .map(|(history, _)| history))
+    }
+
+    pub(super) async fn complete_workload_receipt(
+        &self,
+        id: &SandboxId,
+        owner: &super::workload::WorkloadOwner,
+        name: crate::shared::ids::SlaveName,
+        result: crate::shared::guest_deploy::WorkloadResult,
+        expires: u64,
+    ) -> SandboxResult<()> {
+        let digest = Sha256::digest(id.as_str().as_bytes()).into();
+        let existing = self.read_workload_history(id).await?;
+        let (mut history, condition) = if let Some((history, etag)) = existing {
+            if &history.owner != owner || history.completed.is_some() {
+                return Err(receipt_history_error().into());
+            }
+            (history, BlobPutCondition::IfMatch(etag))
+        } else {
+            // A receipt created before the upgrade can still finish.
+            (
+                WorkloadReceiptHistory {
+                    id: digest,
+                    owner: owner.clone(),
+                    expires,
+                    completed: None,
+                },
+                BlobPutCondition::IfNoneMatch,
+            )
+        };
+        history.completed = Some(WorkloadReceiptCompletion { name, result });
+        let bytes = serde_json::to_vec(&history).map_err(|_| receipt_history_error())?;
+        self.storage
+            .put_blob_conditionally(WORKLOAD_RECEIPT_HISTORY, &bytes, condition)
+            .await
+            .map_err(|error| blob_error(&error).into())
+    }
+
+    async fn read_workload_history(
+        &self,
+        id: &SandboxId,
+    ) -> SandboxResult<Option<(WorkloadReceiptHistory, String)>> {
+        let Some(bytes) = self
+            .storage
+            .get_blob(WORKLOAD_RECEIPT_HISTORY)
+            .await
+            .map_err(|error| blob_error(&error))?
+        else {
+            return Ok(None);
+        };
+        let history: WorkloadReceiptHistory =
+            serde_json::from_slice(&bytes).map_err(|_| receipt_history_error())?;
+        let digest: [u8; 32] = Sha256::digest(id.as_str().as_bytes()).into();
+        if history.id != digest {
+            return Err(receipt_history_error().into());
+        }
+        Ok(Some((history, content_etag(&bytes))))
     }
 
     /// The index entry of one stored record.
@@ -133,5 +250,12 @@ impl RecordStore for DoRecordStore {
             })?;
             Ok(vec![record])
         })
+    }
+}
+
+fn receipt_history_error() -> SandboxError {
+    SandboxError::Io {
+        op: "read workload receipt history".into(),
+        message: "the saved receipt history is invalid".into(),
     }
 }

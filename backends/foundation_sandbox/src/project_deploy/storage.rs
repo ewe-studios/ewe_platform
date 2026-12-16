@@ -57,6 +57,15 @@ impl DeploymentManager {
         Self::new(ctx, project.into(), root, verified, "client")
     }
 
+    #[cfg(feature = "deploy-cloudflare")]
+    pub(crate) fn direct(
+        ctx: &Ctx,
+        root: NativeFs,
+        verified: PersonalHostKey,
+    ) -> Result<Self, RegistryError> {
+        Self::new(ctx, "personal".into(), root, verified, "direct-client")
+    }
+
     /// Configure the control plane's own storage for an authorized project.
     ///
     /// # Errors

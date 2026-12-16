@@ -403,36 +403,61 @@ impl ImageImporter {
             image_key(&identified.identity, identified.arch, options.size_mib)
         };
 
-        // Step 2: the cache. A hit sets the tag and starts nothing.
-        if let Some(manifest) = self.store.manifest_of(&key).await {
+        let tag_record = options
+            .tag
+            .as_deref()
+            .map(|tag| {
+                self.store
+                    .import_tag_bytes(&key, tag, options.cmd.as_deref())
+                    .map(|record| (tag, record))
+            })
+            .transpose()?;
+        // A cache hit never opens an export stream.
+        let mut report = if let Some(manifest) = self.store.manifest_of(&key).await {
             progress.check_cancelled()?;
             progress.progress(ImportProgress::CacheHit);
-            if let Some(tag) = &options.tag {
-                self.store.set_tag(&key, tag).await?;
-            }
-            return Ok(ImportReport {
-                image: reference_for(&key, options.tag.as_deref()),
+            ImportReport {
+                image: ImageRef::Key(key.clone()),
                 manifest,
                 dropped_config: identified.dropped,
                 cached: true,
-            });
-        }
+            }
+        } else {
+            // The temporary container comes first so every later failure removes it.
+            let mut fill = Fill::new();
+            let outcome = self
+                .run_fill(&identified, &options, &key, &mut fill, &progress)
+                .await;
+            fill.remove_container().await;
+            if outcome.is_err() {
+                fill.discard(&native_files).await;
+            } else if let SourcePlan::Oci(plan) = &identified.plan {
+                self.prune_registry_cache(plan).await;
+            }
+            outcome?
+        };
 
-        // Step 3: open the export stream. The temporary container comes first,
-        // so a failure in a later step still removes it.
-        let mut fill = Fill::new();
-        let outcome = self
-            .run_fill(&identified, &options, &key, &mut fill, &progress)
-            .await;
-
-        // Step 6: remove the temporary container on every path.
-        fill.remove_container().await;
-        if outcome.is_err() {
-            fill.discard(&native_files).await;
-        } else if let SourcePlan::Oci(plan) = &identified.plan {
-            self.prune_registry_cache(plan).await;
+        match (tag_record, options.cmd) {
+            (Some((tag, record)), command) => {
+                let command = self
+                    .store
+                    .publish_import_tag(&key, tag, record, command)
+                    .await?;
+                report.image = ImageRef::Tag(tag.to_owned());
+                if let Some(command) = command {
+                    report.manifest.cmd = Some(command);
+                }
+            }
+            (None, Some(command)) if report.manifest.cmd.as_ref() != Some(&command) => {
+                return Err(SandboxError::InvalidSpec {
+                    field: "tag".into(),
+                    reason: "a different command on a cached image requires an explicit tag".into(),
+                }
+                .into());
+            }
+            _ => {}
         }
-        outcome
+        Ok(report)
     }
 
     /// Steps 3 to 5: open the source, fill the work image, commit it.
@@ -652,12 +677,7 @@ impl ImageImporter {
         progress.progress(ImportProgress::Committing);
         let image = self
             .store
-            .commit_keyed(
-                output,
-                identified.manifest.clone(),
-                options.tag.as_deref(),
-                key.into(),
-            )
+            .commit_keyed(output, identified.manifest.clone(), None, key.into())
             .await?;
         fill.work = None;
         let manifest = self
@@ -1578,14 +1598,6 @@ fn check_alpine_version(version: &str) -> SandboxResult<()> {
             reason: format!("Alpine {version} is unavailable. Use {pinned} or {short}."),
         }
         .into())
-    }
-}
-
-/// The reference that one import returns.
-fn reference_for(key: &str, tag: Option<&str>) -> ImageRef {
-    match tag {
-        Some(tag) => ImageRef::Tag(tag.to_string()),
-        None => ImageRef::Key(key.to_string()),
     }
 }
 

@@ -449,7 +449,7 @@ fn only_artifact_admission_streams_requests() {
 
     let mut router = Router::new();
     register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));
-    assert_eq!(router.len(), 27);
+    assert_eq!(router.len(), 28);
 
     let request_streams = |source: &'static str| {
         source
@@ -470,6 +470,30 @@ fn only_artifact_admission_streams_requests() {
         request_streams(include_str!("../../src/shared/rpc/sandbox.rs")),
         ["workload_upload", "workload_stage", "image_build"],
     );
+}
+
+/// The status lookup accepts a unary Connect request on its registered route.
+#[test]
+fn workload_status_is_registered_as_a_unary_procedure() {
+    use foundation_context::Ctx;
+    use foundation_netio::shared::http::{
+        Proto, SendSafeBody, SimpleHeader, SimpleIncomingRequest, SimpleMethod, Status,
+    };
+    use foundation_sandbox::shared::guest_deploy::WorkloadReceipt;
+
+    let mut router = Router::new();
+    register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));
+    let receipt = WorkloadReceipt { id: "fixture-receipt".into() };
+    let request = SimpleIncomingRequest::builder()
+        .with_parsed_url("http://test/ewe.sandbox.control.v1.SandboxService/WorkloadStatus")
+        .with_proto(Proto::HTTP11)
+        .with_method(SimpleMethod::POST)
+        .add_header_raw(SimpleHeader::CONTENT_TYPE, "application/json")
+        .with_body(SendSafeBody::Bytes(serde_json::to_vec(&receipt).unwrap()))
+        .build()
+        .expect("build the unary status request");
+    let response = crate::pool::block_on(router.into_handler().dispatch(Ctx::host(), request));
+    assert_eq!(response.status, Status::NotImplemented);
 }
 
 /// A host report survives RPC.
