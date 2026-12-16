@@ -179,6 +179,64 @@ The drawings below use a common preview size. The Kit image gives the final prop
 | <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="search"> | Place the lens before the category filter inside the 300-pixel sidebar. |
 | <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="check"> | Reserve a 16-pixel square before every theme name. Only the active theme shows a check in the primary color. |
 
+
+### Theme preview, category search and value filters
+
+Kit defines these rules in `theme_story/color_theme_story.rs` and `theme_story/checkerboard.rs`.
+The 300-pixel selector lists theme names alphabetically without regard to letter case.
+The check marks the active application theme. Selecting another theme previews it in the right panel.
+Set Theme applies the preview to the application and moves the check.
+Selecting another theme clears a value filter. Preserve the text in Search...
+
+The left sidebar measures 300 pixels across. Leave 16 pixels between panels.
+Only the first category starts open. A category click switches its open state.
+Its context menu offers Expand All followed by Collapse All.
+Options offers Inherited Colors and Expand All with separate checks. Both start clear.
+Inherited colors have a six-pixel dot. Each sidebar entry ends with a 16-pixel sample and a one-pixel border.
+
+The preview has a one-pixel border and 16 pixels of horizontal padding.
+The checkerboard uses 12-pixel squares. Light mode alternates white and 95 percent lightness.
+Dark mode alternates 10 and 13 percent lightness.
+Each group starts with a semibold heading above a horizontal rule. Leave 12 pixels before the samples.
+Each item uses 220 pixels across. Leave 16 pixels between items. Wrap the row before an item crosses the panel edge.
+The sample square measures 64 pixels. Leave 12 pixels before the name and color value.
+Use muted names for inherited colors. Put the value below the name.
+Hover over the group to reveal Copy. Copy includes the leading number sign.
+The notification reads “Copied” followed by the value and “to clipboard”, with spaces between parts.
+
+| Input or action | Expected result |
+| --- | --- |
+| Text with outer spaces | Remove the outer spaces before matching. Ignore letter case. |
+| Part of a category name | Keep all available entries in the matching category. |
+| Part of a color name | Keep matching entries and their category headings. |
+| Start of a hexadecimal color | Accept the prefix with or without a leading number sign. Match from the first digit. |
+| No matches | Hide every empty category. |
+| Filter By Value on a sidebar color | Compare the red, green, blue and opacity values rounded to eight bits each. Include inherited matches. |
+| Show All Values | Clear the color restriction. Apply the current inherited option and text search. |
+
+Display lowercase hexadecimal digits. Use six digits for an opaque color. Add two opacity digits for a transparent or translucent color.
+The displayed digits omit fractional parts after multiplication by 255. Value matching rounds each channel instead.
+
+```gherkin
+Scenario: Preview a different theme
+  Given the selector marks the active light theme
+  When I select a dark theme for preview
+  Then the right panel uses the dark colors and dark checkerboard
+  And the application still uses the light theme
+
+Scenario: Combine text and value restrictions
+  Given I choose Filter By Value on a color
+  When I enter part of a color name
+  Then the remaining entries match both restrictions
+  And no empty category remains
+
+Scenario: Apply the preview
+  Given a different theme appears in the right panel
+  When I click Set Theme
+  Then the application uses that theme
+  And the selector marks its name with a check
+```
+
 <!-- kit-reference-end -->
 
 ## Context

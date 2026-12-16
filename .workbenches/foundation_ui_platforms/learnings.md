@@ -1,5 +1,10 @@
 # Findings
 
+## Shell motion and theme filtering
+
+Kit uses different rules for displayed color digits and equality. Compare all four rounded channels for value filtering.
+The Shell motion card has a fixed example price. The two quote boards share changing prices.
+
 ## Nested artwork and interaction sequences
 
 Some examples use additional files for their symbols. Read the shared composer and the nested examples before counting the drawings.
