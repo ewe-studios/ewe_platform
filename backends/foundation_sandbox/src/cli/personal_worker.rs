@@ -140,17 +140,26 @@ async fn grant(
         .await
 }
 
-pub(super) async fn create(
-    ctx: Ctx,
-    name: Option<String>,
-    alias: Option<HostName>,
-    email: Option<String>,
-    account_id: Option<String>,
-    with_cf_access: bool,
-    login_timeout: u64,
-    project_root: PathBuf,
-    limits: SandboxLimits,
-) -> i32 {
+pub(super) struct CreateArgs {
+    pub(super) name: Option<String>,
+    pub(super) alias: Option<HostName>,
+    pub(super) email: Option<String>,
+    pub(super) account_id: Option<String>,
+    pub(super) with_cf_access: bool,
+    pub(super) login_timeout: u64,
+    pub(super) project_root: PathBuf,
+}
+
+pub(super) async fn create(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
+    let CreateArgs {
+        name,
+        alias,
+        email,
+        account_id,
+        with_cf_access,
+        login_timeout,
+        project_root,
+    } = args;
     let Some(name) = name else {
         eprintln!("Personal Cloudflare provisioning needs --name.");
         return 2;
@@ -317,11 +326,7 @@ async fn provision(
     } else if with_cf_access {
         super::hosts::register_cloudflare(
             ctx.clone(),
-            name,
-            endpoint.clone(),
-            true,
-            None,
-            login_timeout,
+            super::hosts::CloudflareRegistration::access(name, endpoint.clone(), login_timeout),
             Some(&host),
             limits,
         )

@@ -3515,3 +3515,9 @@ A private home directory alone does not isolate a startup test. The operator als
 The process collector reads the same clock as the executor. A clock read cannot identify the launch step reliably.
 The testing feature injects a callback after registration and before the launch reply.
 The test waits for the callback and sends cancellation on a separate connection.
+
+On Windows, default diagnosis opens the local state directory. The explicit libkrun checks use the platform capability report directly.
+Use a fresh profile per command to measure these effects independently.
+
+The reduced operator build omits the personal registration path. Run strict checks with the full operator features.
+The grouped request preserves the identity fields. The original registration method keeps its signature with one argument-count lint exception.

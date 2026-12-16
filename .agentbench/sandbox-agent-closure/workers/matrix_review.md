@@ -49,3 +49,9 @@ Evidence: Linux passes 258 checks together and three focused reruns. Windows lin
 The reduced operator passes strict lint for all targets. Hosted checks remain queued.
 
 Evidence: Dark Tower passes 48 tests. macOS passes 17 container tests and strict Clippy without dependencies.
+
+## 8 · verifying
+
+Dark Tower passes strict full operator and guest checks for #2563.
+
+Evidence: 43 host and enrollment tests and 28 guest tests pass. Windows tagged package passes five checks.

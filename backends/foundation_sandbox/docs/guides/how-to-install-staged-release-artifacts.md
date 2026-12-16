@@ -87,6 +87,28 @@ Run `ewe_sandbox install` from the standalone operator.
 The executable verifies the archive and copies the firmware into private storage.
 The [loopback release check](../../tests/install/private_runtime_download.py) exercises this path on Apple Silicon.
 
+## Windows client
+
+Use the staged Windows x86-64 archive on the client.
+Keep the extracted operator in the package directory.
+Run these commands in PowerShell from that directory.
+
+```powershell
+.\bin\ewe_sandbox.exe --version
+.\bin\ewe_sandbox.exe install
+.\bin\ewe_sandbox.exe doctor
+.\bin\ewe_sandbox.exe install --driver libkrun
+.\bin\ewe_sandbox.exe doctor --driver libkrun
+```
+
+The tagged package prints version 0.0.10 on Dark Tower Windows Server 2022.
+The two install commands require a configured execution host and exit with status 1.
+Default doctor reports that Docker is unusable without a configured transport and exits with status 1.
+Explicit libkrun doctor requires a Linux or macOS build with libkrun support and exits with status 1.
+Default doctor creates empty state and records directories. The other disposable profiles stay empty.
+The test removes its profiles and restores the Windows guest to its stopped state.
+[Tagged release run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875)
+
 ## Repeat the Linux artifact tests
 
 Start with a private directory that all test profiles in the same run can access.

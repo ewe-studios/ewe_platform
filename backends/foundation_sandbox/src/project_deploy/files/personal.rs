@@ -188,13 +188,18 @@ impl FileRegistry<NativeFs> {
         let observed = host.api.worker_tag(&worker_name).await?;
         let mut record = repository
             .prepare_personal_receipt(
-                key,
-                owner,
-                team,
-                with_cf_access,
-                expected_endpoint,
                 &directory,
-                &worker_name,
+                PersonalRecord {
+                    host: owner.clone(),
+                    key: key.clone(),
+                    team: team.into(),
+                    with_cf_access,
+                    worker_name: worker_name.clone(),
+                    worker_tag: None,
+                    access: None,
+                    managed_policy_id: None,
+                },
+                expected_endpoint.is_some(),
                 observed.as_deref(),
             )
             .await?;
@@ -359,13 +364,9 @@ impl FileRegistry<NativeFs> {
 
     async fn prepare_personal_receipt(
         &self,
-        key: &DeploymentKey,
-        owner: &PersonalHostKey,
-        team: &str,
-        with_cf_access: bool,
-        expected_endpoint: Option<&str>,
         directory: &str,
-        worker_name: &str,
+        requested: PersonalRecord,
+        has_expected_endpoint: bool,
         observed_tag: Option<&str>,
     ) -> Result<PersonalRecord, PersonalWorkerError> {
         if let Some(record) = self
@@ -373,11 +374,11 @@ impl FileRegistry<NativeFs> {
             .read_file::<PersonalRecord>(format!("{directory}/{RECEIPT_FILE}"))
             .await?
         {
-            if record.key != *key
-                || record.with_cf_access != with_cf_access
-                || record.worker_name != worker_name
-                || record.team != team
-                || record.host != *owner
+            if record.key != requested.key
+                || record.with_cf_access != requested.with_cf_access
+                || record.worker_name != requested.worker_name
+                || record.team != requested.team
+                || record.host != requested.host
             {
                 return Err(invalid(
                     "the saved personal deployment identity does not match",
@@ -393,23 +394,13 @@ impl FileRegistry<NativeFs> {
                 "the provider name exists without a verified Worker receipt",
             ));
         }
-        if expected_endpoint.is_some() {
+        if has_expected_endpoint {
             return Err(invalid(
                 "this client alias has no matching personal project record",
             ));
         }
         // The full key remains in the receipt and the protected Worker bindings.
-        let record = PersonalRecord {
-            host: owner.clone(),
-            key: key.clone(),
-            team: team.into(),
-            with_cf_access,
-            worker_name: worker_name.into(),
-            worker_tag: None,
-            access: None,
-            managed_policy_id: None,
-        };
-        Ok(record)
+        Ok(requested)
     }
 }
 
@@ -458,19 +449,18 @@ fn validate_personal_inputs(
     team: &str,
     plan: &DeploymentPlan,
 ) -> Result<(), PersonalWorkerError> {
-    if with_cf_access {
-        if !foundation_deployment_cloudflare::GeneratedCloudflareApi::is_exact_personal_email(email)
+    if with_cf_access
+        && (!foundation_deployment_cloudflare::GeneratedCloudflareApi::is_exact_personal_email(email)
             || team.is_empty()
             || team.starts_with('-')
             || team.ends_with('-')
             || !team
                 .bytes()
-                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
-        {
-            return Err(invalid(
-                "an exact email address and an Access team are required",
-            ));
-        }
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'))
+    {
+        return Err(invalid(
+            "an exact email address and an Access team are required",
+        ));
     }
     if !plan.routes.is_empty()
         || plan.bindings.iter().any(|binding| {

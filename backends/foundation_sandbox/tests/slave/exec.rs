@@ -307,12 +307,7 @@ fn background_command_survives_disconnect() {
 fn background_command_keeps_its_execution_budget_after_request_deadline() {
     use std::os::unix::fs::PermissionsExt;
 
-    use foundation_connectrpc::shared::transport::Transport;
-    use foundation_connectrpc::{ClientOptions, Code, H1Transport, Request, RpcCtx};
-    use foundation_netio::HttpClientBuilder;
-    use foundation_sandbox::shared::rpc::SlaveServiceClient;
-
-    use super::support::{block_on, plain_prepare, Caller};
+    use super::support::{Caller, plain_prepare};
 
     let dir = TempDir::new("background-deadline");
     let slave = SlaveProcess::start("background-deadline", None, 4);
@@ -326,20 +321,6 @@ fn background_command_keeps_its_execution_budget_after_request_deadline() {
         0o600
     );
 
-    let transport: Arc<dyn Transport> = Arc::new(H1Transport::new(
-        HttpClientBuilder::new()
-            .unix_socket(slave.socket_path())
-            .read_timeout(Duration::from_secs(10))
-            .build(),
-    ));
-    let client = SlaveServiceClient::new(
-        transport,
-        "http://slave.local",
-        ClientOptions::new().with_codec("json"),
-    )
-    .expect("build the deadline client");
-
-    let request_budget = Duration::from_secs(2);
     let execution_budget = Duration::from_secs(20);
     let mut request = exec_request(
         &hex(84),
@@ -359,32 +340,7 @@ fn background_command_keeps_its_execution_budget_after_request_deadline() {
             .expect("test budget"),
     );
 
-    let deadline_call = block_on(async move {
-        let mut stream = client
-            .exec(
-                RpcCtx::background().with_deadline(request_budget),
-                Request::new(request),
-            )
-            .await
-            .expect("the owner opens the invocation");
-        let started = stream
-            .receive()
-            .await
-            .expect("receive acceptance")
-            .expect("started event");
-        assert!(
-            started_pid(&[started]) > 0,
-            "the slave accepted the command"
-        );
-        stream
-            .receive()
-            .await
-            .expect_err("the request expires while the command waits")
-    });
-    assert_eq!(
-        deadline_call.current_context().code(),
-        Code::DeadlineExceeded
-    );
+    expect_background_request_deadline(slave.socket_path(), request);
     assert!(
         !dir.join("result").exists(),
         "the test still holds the command"
@@ -448,16 +404,79 @@ fn background_command_keeps_its_execution_budget_after_request_deadline() {
         .collect();
     assert_eq!(stdout, b"owner stdout");
     assert_eq!(stderr, b"owner stderr");
-    let first = Caller::connect(slave.socket_path());
-    let second = Caller::connect(slave.socket_path());
+    assert_concurrent_background_result_reads(slave.socket_path(), hex(84), &retained);
+}
+
+fn assert_concurrent_background_result_reads(
+    socket: &std::path::Path,
+    id: String,
+    expected: &[ExecResultEvent],
+) {
+    use super::support::{Caller, block_on};
+
+    let first = Caller::connect(socket);
+    let second = Caller::connect(socket);
     let (first, second) = block_on(async move {
         futures::join!(
-            first.exec_result_async(hex(84)),
-            second.exec_result_async(hex(84))
+            first.exec_result_async(id.clone()),
+            second.exec_result_async(id),
         )
     });
-    assert_eq!(first.unwrap(), retained);
-    assert_eq!(second.unwrap(), retained);
+    assert_eq!(first.unwrap(), expected);
+    assert_eq!(second.unwrap(), expected);
+}
+
+fn expect_background_request_deadline(
+    socket: &std::path::Path,
+    request: foundation_sandbox::shared::rpc::messages::ExecRequest,
+) {
+    use foundation_connectrpc::shared::transport::Transport;
+    use foundation_connectrpc::{ClientOptions, Code, H1Transport, Request, RpcCtx};
+    use foundation_netio::HttpClientBuilder;
+    use foundation_sandbox::shared::rpc::SlaveServiceClient;
+
+    use super::support::block_on;
+
+    let transport: Arc<dyn Transport> = Arc::new(H1Transport::new(
+        HttpClientBuilder::new()
+            .unix_socket(socket)
+            .read_timeout(Duration::from_secs(10))
+            .build(),
+    ));
+    let client = SlaveServiceClient::new(
+        transport,
+        "http://slave.local",
+        ClientOptions::new().with_codec("json"),
+    )
+    .expect("build the deadline client");
+
+    let request_budget = Duration::from_secs(2);
+    let deadline_call = block_on(async move {
+        let mut stream = client
+            .exec(
+                RpcCtx::background().with_deadline(request_budget),
+                Request::new(request),
+            )
+            .await
+            .expect("the owner opens the invocation");
+        let started = stream
+            .receive()
+            .await
+            .expect("receive acceptance")
+            .expect("started event");
+        assert!(
+            started_pid(&[started]) > 0,
+            "the slave accepted the command"
+        );
+        stream
+            .receive()
+            .await
+            .expect_err("the request expires while the command waits")
+    });
+    assert_eq!(
+        deadline_call.current_context().code(),
+        Code::DeadlineExceeded
+    );
 }
 
 /// See the [background command guide](../../docs/guides/how-to-check-background-command-deadlines.md).

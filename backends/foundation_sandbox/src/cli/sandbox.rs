@@ -787,8 +787,12 @@ impl LocalSandboxCommandEnv {
 /// Run one sandbox command and return its process exit code.
 #[must_use]
 pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
+    Box::pin(dispatch(ctx, cli.command)).await
+}
+
+async fn dispatch(ctx: Ctx, command: SandboxCommand) -> i32 {
     let limits = SandboxLimits::default();
-    match cli.command {
+    match command {
         #[cfg(feature = "deploy-cloudflare-cli")]
         SandboxCommand::Deploy(args) => {
             match crate::cli::deploy::deploy(foundation_tasks::TaskContext::new(ctx), args).await {
@@ -2014,13 +2018,15 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
             }) => {
                 return super::personal_worker::create(
                     ctx,
-                    name,
-                    host,
-                    email,
-                    account_id,
-                    with_cf_access,
-                    login_timeout,
-                    project_root,
+                    super::personal_worker::CreateArgs {
+                        name,
+                        alias: host,
+                        email,
+                        account_id,
+                        with_cf_access,
+                        login_timeout,
+                        project_root,
+                    },
                     limits,
                 )
                 .await;

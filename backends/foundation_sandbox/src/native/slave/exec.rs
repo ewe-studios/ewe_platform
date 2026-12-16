@@ -818,41 +818,37 @@ impl SessionTable {
         use io::{Error, ErrorKind};
 
         let mut sessions = self.lock();
-        match sessions.get_mut(id) {
-            Some(slot) => {
-                if slot.background && slot.owner.as_deref() != owner {
-                    return Err(Error::new(
-                        ErrorKind::PermissionDenied,
-                        "foreign invocation",
-                    ));
-                }
-                if signal == libc::SIGKILL {
-                    if slot.cancelled {
-                        return Ok(true);
-                    }
-                    if let Some(session) = &slot.session {
-                        session.signal_group(signal)?;
-                    }
-                    slot.cancelled = true;
-                } else if let Some(session) = &slot.session {
-                    session.signal_group(signal)?;
-                } else {
-                    return Ok(false);
-                }
-                Ok(true)
+        let Some(slot) = sessions.get_mut(id) else {
+            let finished = self.finished_lock();
+            let entry = finished.iter().rev().find(|entry| &entry.id == id);
+            if entry.is_some_and(|entry| entry.background && entry.owner.as_deref() != owner) {
+                return Err(Error::new(
+                    ErrorKind::PermissionDenied,
+                    "foreign invocation",
+                ));
             }
-            None => {
-                let finished = self.finished_lock();
-                let entry = finished.iter().rev().find(|entry| &entry.id == id);
-                if entry.is_some_and(|entry| entry.background && entry.owner.as_deref() != owner) {
-                    return Err(Error::new(
-                        ErrorKind::PermissionDenied,
-                        "foreign invocation",
-                    ));
-                }
-                Ok(entry.is_some())
-            }
+            return Ok(entry.is_some());
+        };
+        if slot.background && slot.owner.as_deref() != owner {
+            return Err(Error::new(
+                ErrorKind::PermissionDenied,
+                "foreign invocation",
+            ));
         }
+        if signal == libc::SIGKILL {
+            if slot.cancelled {
+                return Ok(true);
+            }
+            if let Some(session) = &slot.session {
+                session.signal_group(signal)?;
+            }
+            slot.cancelled = true;
+        } else if let Some(session) = &slot.session {
+            session.signal_group(signal)?;
+        } else {
+            return Ok(false);
+        }
+        Ok(true)
     }
 
     pub(super) fn input_session(

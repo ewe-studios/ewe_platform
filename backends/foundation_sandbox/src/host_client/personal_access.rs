@@ -21,6 +21,22 @@ struct SavedGrant {
     grant: AccessGrant,
 }
 
+/// The identity and grant to verify when registering a personal host.
+pub struct PersonalAccessRegistration<'a> {
+    /// The local host alias.
+    pub name: super::HostName,
+    /// The verified Worker endpoint.
+    pub url: String,
+    /// The host identity reported by the Worker.
+    pub identity: super::HostIdentity,
+    /// The account, owner, and plane that the Worker must report.
+    pub expected_host: &'a PersonalHostKey,
+    /// Whether the signed-in account must own the plane.
+    pub require_owner: bool,
+    /// The current Access grant.
+    pub grant: AccessGrant,
+}
+
 /// Resolve private credentials with an application-supplied store and OAuth client.
 pub struct ManagedAccessCredentials {
     ctx: Ctx,
@@ -133,10 +149,11 @@ impl ManagedAccessCredentials {
         Ok(access)
     }
 
-    /// Register an authenticated personal host in the supplied host and credential stores.
+    /// Register an authenticated personal host with individual arguments.
     ///
     /// # Errors
     /// Returns an error for a conflicting host, changed credential scope, or storage failure.
+    #[expect(clippy::too_many_arguments, reason = "preserve the published registration signature")]
     pub async fn register(
         &self,
         registry: &dyn super::HostRegistry,
@@ -147,6 +164,37 @@ impl ManagedAccessCredentials {
         require_owner: bool,
         grant: AccessGrant,
     ) -> Result<super::RegisteredHost, NamedHostError> {
+        self.register_personal(
+            registry,
+            PersonalAccessRegistration {
+                name,
+                url,
+                identity,
+                expected_host,
+                require_owner,
+                grant,
+            },
+        )
+        .await
+    }
+
+    /// Register an authenticated personal host in the supplied host and credential stores.
+    ///
+    /// # Errors
+    /// Returns an error for a conflicting host, changed credential scope, or storage failure.
+    pub async fn register_personal(
+        &self,
+        registry: &dyn super::HostRegistry,
+        request: PersonalAccessRegistration<'_>,
+    ) -> Result<super::RegisteredHost, NamedHostError> {
+        let PersonalAccessRegistration {
+            name,
+            url,
+            identity,
+            expected_host,
+            require_owner,
+            grant,
+        } = request;
         let (session, saved) = self.encode_verified(&url, grant).await?;
         if name.is_local()
             || &session.host != expected_host

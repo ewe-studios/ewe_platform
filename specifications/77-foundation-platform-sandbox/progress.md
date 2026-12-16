@@ -2721,3 +2721,31 @@ The launch test pauses after process registration and before the guest acknowled
 The guest stops and collects the child before the test releases the reply.
 The completion test keeps an output pipe open after exit. Cancellation preserves the original exit status of 23.
 The guest test driver also builds without the testing feature. The compiler cache reports 153 requests and no errors.
+
+## Tagged platform checks on 16 December 2026
+
+The [production package jobs](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875) pass on all four platforms.
+The Windows and macOS archive digests and all seven manifest checksums match.
+The Mac operator passes signature and entitlement checks. Its embedded Linux guest matches its recorded digest.
+The Mac operator uses system libraries and the packaged firmware.
+
+Dark Tower runs the tagged Windows operator on Windows Server 2022.
+All five [platform checks](../../.workbenches/sandbox-agent-closure/tasks/01-private-libkrun/task.md#platform-checks) return the expected results.
+The default installation requests a configured host. Default diagnosis reports the unavailable Docker transport.
+Only default diagnosis creates two empty directories. Both explicit libkrun commands leave the test profile empty.
+The worker removes the fixture and returns the Windows guest to its stopped state.
+
+The separate development build passes all 59 macOS command and concurrent build checks after the fixture corrections.
+
+## Full operator and guest checks on 16 December 2026
+
+Dark Tower Linux passes strict Clippy for all targets with `operator-cli testing` and `slave cli testing` in issue #2563.
+All 43 personal host, control and enrollment checks pass. They include an existing client after storage migration.
+All 28 guest execution checks pass. They include cancellation during launch and after exit.
+
+Both native preset jobs pass for the production tag. GitHub accepts the review for `sandbox-image-push` and queues the image upload.
+The tag precedes the native storage migration. Package checks on that tag do not verify the migration.
+
+The macOS operator passes 90 tests. The suite skips one separate staged installation check.
+The [Windows guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#windows-client) lists all five tagged checks.
+The full macOS operator also passes strict Clippy for all targets.

@@ -553,9 +553,9 @@ pub async fn create_sandbox(
             attempt,
             restarts,
         } => Some(
-            await_slave(
+            Box::pin(await_slave(
                 ctx, task, id, spec, substrate, client, deadline, attempt, restarts,
-            )
+            ))
             .await,
         ),
         CreateState::Prepare {

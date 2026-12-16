@@ -53,3 +53,9 @@ Evidence: All 12 focused Python tests pass on macOS arm64 at integration revisio
 The new production run supersedes the earlier draft.
 
 Evidence: Run 49664915875 must produce the version 6 inputs before catalog verification.
+
+## 11 · waiting
+
+Both production native presets pass static verification. The signed catalog waits for image upload.
+
+Evidence: Run 49664915875. Both archive hashes, all four disk and guest digests, agent permissions and processor types match.

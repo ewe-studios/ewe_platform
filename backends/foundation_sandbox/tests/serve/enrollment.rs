@@ -104,9 +104,7 @@ fn migrated_host_preserves_enrolled_clients_and_the_ordinary_listener_identity()
     use foundation_nativeapis::native::vfs::NativeFs;
     use foundation_sandbox::host_client::FileHostRegistry;
     use foundation_sandbox::native::serve::{bind_control, ServeConfig};
-    use foundation_sandbox::native::storage::NativeDeploymentManager;
     use foundation_sandbox::shared::listen::ListenAddress;
-    use foundation_storage::DeploymentStore;
 
     let _serial = crate::control::support::serial();
     super::with_watchdog(|| {
@@ -127,30 +125,7 @@ fn migrated_host_preserves_enrolled_clients_and_the_ordinary_listener_identity()
             assert_ne!(old_identity, new_identity);
             drop(before);
 
-            // Preserve the old enrollment while modeling directories from before paired storage.
-            std::fs::create_dir(state.join("sandbox-hosts")).unwrap();
-            std::fs::copy(
-                state.join("fixture-registry/sandbox-hosts/local.toml"),
-                state.join("sandbox-hosts/local.toml"),
-            )
-            .unwrap();
-            let cache = state.join("fixture-cache");
-            std::fs::remove_file(state.join(".native-storage-state.toml")).unwrap();
-            std::fs::remove_file(cache.join(".native-storage-cache.toml")).unwrap();
-            ctx.store(SandboxHost::native(HostConfig {
-                state_dir: state.clone(),
-                registry_dir: registry,
-                cache_dir: cache,
-                ..HostConfig::default()
-            }));
-            let manager = NativeDeploymentManager::from_ctx(&ctx).unwrap();
-            let approval = manager.migration().await.unwrap().unwrap();
-            assert_eq!(approval.identity(), &new_identity);
-            assert_eq!(approval.enrollment_identity(), Some(&old_identity));
-            manager.migrate(&approval).await.unwrap();
-            let pair = manager.open().await.unwrap();
-            ctx.store(pair.key().clone());
-            ctx.store(pair);
+            migrate_legacy_enrollment(&ctx, &state, registry, &old_identity, &new_identity).await;
 
             let reopened = EnrollmentServer::open(
                 ctx.clone(),
@@ -164,17 +139,17 @@ fn migrated_host_preserves_enrolled_clients_and_the_ordinary_listener_identity()
             let slave = Arc::new(ScriptedSlave::new());
             let manager = super::manager(&ctx, driver, slave);
             let managed_shutdown = Arc::new(ShutdownSignal::new());
-            let managed = bind_control_tls(
+            let enrolled_listener = bind_control_tls(
                 "127.0.0.1:0".parse().unwrap(),
                 managed_shutdown.clone(),
                 TlsControl::managed(Arc::new(reopened)).unwrap(),
             )
             .unwrap();
-            let endpoint = format!("https://{}", managed.local_addr().unwrap());
+            let endpoint = format!("https://{}", enrolled_listener.local_addr().unwrap());
             let done = start_bound(
                 ctx.clone(),
                 manager.clone(),
-                managed,
+                enrolled_listener,
                 None,
                 super::client_limits(),
             )
@@ -216,6 +191,43 @@ fn migrated_host_preserves_enrolled_clients_and_the_ordinary_listener_identity()
             assert_eq!(ordinary.unwrap().host_identity, Some(new_identity));
         });
     });
+}
+
+#[cfg(feature = "workload-delivery")]
+async fn migrate_legacy_enrollment(
+    ctx: &Ctx,
+    state: &Path,
+    registry: PathBuf,
+    old_identity: &foundation_sandbox::host_client::HostIdentity,
+    new_identity: &foundation_sandbox::host_client::HostIdentity,
+) {
+    use foundation_sandbox::native::storage::NativeDeploymentManager;
+    use foundation_storage::DeploymentStore;
+
+    // Preserve the old enrollment while modeling directories from before paired storage.
+    std::fs::create_dir(state.join("sandbox-hosts")).unwrap();
+    std::fs::copy(
+        state.join("fixture-registry/sandbox-hosts/local.toml"),
+        state.join("sandbox-hosts/local.toml"),
+    )
+    .unwrap();
+    let cache = state.join("fixture-cache");
+    std::fs::remove_file(state.join(".native-storage-state.toml")).unwrap();
+    std::fs::remove_file(cache.join(".native-storage-cache.toml")).unwrap();
+    ctx.store(SandboxHost::native(HostConfig {
+        state_dir: state.to_path_buf(),
+        registry_dir: registry,
+        cache_dir: cache,
+        ..HostConfig::default()
+    }));
+    let manager = NativeDeploymentManager::from_ctx(ctx).unwrap();
+    let approval = manager.migration().await.unwrap().unwrap();
+    assert_eq!(approval.identity(), new_identity);
+    assert_eq!(approval.enrollment_identity(), Some(old_identity));
+    manager.migrate(&approval).await.unwrap();
+    let pair = manager.open().await.unwrap();
+    ctx.store(pair.key().clone());
+    ctx.store(pair);
 }
 
 #[test]

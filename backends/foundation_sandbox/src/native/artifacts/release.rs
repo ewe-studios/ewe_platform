@@ -185,7 +185,7 @@ impl ArtifactStore {
         // Stage the preset images for every installed guest driver. A
         // libkrun-only install must still stage its libkrun preset images.
         tags.extend(
-            self.prepare_preset_images(source, stage, files, &catalog, &images, drivers, arch)
+            self.prepare_preset_images(source, stage, files, &catalog, images, drivers, arch)
                 .await?,
         );
         let guard = publication_lease(files, &self.root.join("release.publish.guard")).await?;
