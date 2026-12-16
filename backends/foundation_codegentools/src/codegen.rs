@@ -226,8 +226,13 @@ pub fn cloudflare_wire_types(
     codegen: Codegen,
     workspace_root: &Path,
 ) -> Result<Codegen, CodegenError> {
+    let mut codegen = codegen.overlays_in(workspace_root.join(CLOUDFLARE_OVERLAYS_DIR))?;
+    // Types 0.1.5 published this shape before Create Worker acquired its own request.
+    codegen.shared_shape_names.insert(
+        ("workers/mod.rs".into(), "EditWorkerRequest".into()),
+        "CreateWorkerRequestShape".into(),
+    );
     Ok(codegen
-        .overlays_in(workspace_root.join(CLOUDFLARE_OVERLAYS_DIR))?
         .hoist_to_shared(CLOUDFLARE_HOISTED_SCHEMAS.iter().copied())
         .typed_unions(CLOUDFLARE_TYPED_UNIONS.iter().copied()))
 }
@@ -261,6 +266,7 @@ pub struct Codegen {
     overlays: Vec<PathBuf>,
     /// Schemas whose `oneOf` is emitted as an untagged enum.
     typed_unions: Vec<String>,
+    shared_shape_names: BTreeMap<(String, String), String>,
     /// Emit an inline string `enum` as a Rust enum.
     inline_enums: bool,
     /// Omit an optional field from the JSON when it is `None`.
@@ -297,6 +303,7 @@ impl Default for Codegen {
             },
             overlays: Vec::new(),
             typed_unions: Vec::new(),
+            shared_shape_names: BTreeMap::new(),
             inline_enums: false,
             skip_optional_none: false,
             error_types: false,
@@ -962,6 +969,7 @@ impl Codegen {
         let mut generator = UnifiedGenerator::new(targets.output.clone())
             .with_formatter(self.formatter)
             .with_typed_unions(self.typed_unions.iter())
+            .with_shared_shape_names(self.shared_shape_names.clone())
             .with_inline_enums(self.inline_enums)
             .with_skip_optional_none(self.skip_optional_none)
             .with_error_types(self.error_types);

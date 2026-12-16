@@ -473,7 +473,7 @@ checksum = "144e573728da132683b9488acd528274c790e07fc06ff81ee29f9d8f8b1041e0"
 dependencies = [
  "blowfish",
  "pbkdf2 0.13.0",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -1524,7 +1524,7 @@ checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
 dependencies = [
  "curve25519-dalek",
  "ed25519",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "subtle",
 ]
 
@@ -1874,7 +1874,7 @@ dependencies = [
  "ring",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "tracing",
  "url",
  "wasm-bindgen",
@@ -1897,7 +1897,7 @@ dependencies = [
  "futures-lite",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "tracing",
 ]
 
@@ -1947,7 +1947,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "ssh-key",
  "time",
  "tracing",
@@ -1970,7 +1970,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -1984,7 +1984,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -1998,7 +1998,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2012,7 +2012,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2026,7 +2026,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2040,7 +2040,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2054,7 +2054,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2068,7 +2068,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2082,7 +2082,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2096,7 +2096,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2110,7 +2110,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2124,7 +2124,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2138,7 +2138,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2152,7 +2152,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2166,7 +2166,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2180,7 +2180,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2194,7 +2194,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2208,7 +2208,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2222,7 +2222,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2236,7 +2236,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2250,7 +2250,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2264,7 +2264,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2278,7 +2278,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2292,7 +2292,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2306,7 +2306,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2320,7 +2320,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2334,7 +2334,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2348,7 +2348,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2362,7 +2362,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2376,7 +2376,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2390,7 +2390,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2404,7 +2404,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2418,7 +2418,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2432,7 +2432,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2446,7 +2446,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2460,7 +2460,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2474,7 +2474,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2488,7 +2488,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2502,7 +2502,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2516,7 +2516,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2527,7 +2527,7 @@ dependencies = [
  "foundation_macros",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2541,12 +2541,12 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
 name = "foundation_cloudflare_workers"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2555,7 +2555,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2569,7 +2569,7 @@ dependencies = [
  "foundation_netio",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2743,7 +2743,7 @@ dependencies = [
  "libc",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "tracing",
  "turso",
  "wasm-bindgen",
@@ -2774,7 +2774,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "tracing",
 ]
 
@@ -2862,7 +2862,7 @@ dependencies = [
  "futures-lite",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "tar",
  "tracing",
 ]
@@ -2914,7 +2914,7 @@ version = "0.0.1"
 dependencies = [
  "chrono",
  "hmac 0.13.0",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -2970,7 +2970,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml_ng",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "syn 2.0.119",
  "synstructure 0.13.2",
  "uuid",
@@ -4009,7 +4009,7 @@ dependencies = [
  "ecdsa",
  "elliptic-curve",
  "primeorder",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "signature",
  "wnaf",
 ]
@@ -4551,7 +4551,7 @@ dependencies = [
  "elliptic-curve",
  "primefield",
  "primeorder",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -4565,7 +4565,7 @@ dependencies = [
  "fiat-crypto",
  "primefield",
  "primeorder",
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -4796,9 +4796,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.18"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "piper"
@@ -5335,7 +5335,7 @@ dependencies = [
  "pkcs1",
  "pkcs8 0.11.0",
  "rand_core 0.10.1",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "signature",
  "spki 0.8.1",
  "zeroize",
@@ -5668,9 +5668,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.2"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -5905,7 +5905,7 @@ dependencies = [
  "p256",
  "rand_core 0.10.1",
  "sec1",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "signature",
  "ssh-cipher",
  "ssh-encoding",

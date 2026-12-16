@@ -1124,3 +1124,6 @@ The client refuses an ambiguous provider change or a stale registration. Hosted 
 The [public installation](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862/job/153110163774) passes on Linux.
 The sandbox router and WireGuard checks pass on macOS and Linux.
 The original intermittent reports remain open. Issue #2617 tracks a separate kernel file permission failure.
+
+The [package checks](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#package-compatibility-on-16-december-2026) verify candidate Workers 0.3.0 with published Types 0.1.5.
+Publication and the clean Firecracker dependency check remain open.

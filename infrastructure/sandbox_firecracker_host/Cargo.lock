@@ -2450,7 +2450,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_workers"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",

@@ -2106,3 +2106,9 @@ The hosted client job checks communication with the emulator.
 
 The linked operator needs generated manifests before Cargo can read its local dependencies.
 A prepared checkout can pass the locked dependency check while a clean update stops before resolution.
+
+## Published type names on 16 December 2026
+
+The first request in a group can change when one operation receives its own type.
+Keep the published name of the shared type for the remaining operations.
+Cargo needs the real source targets for dependency resolution. Copying only the manifests does not prepare a clean checkout.

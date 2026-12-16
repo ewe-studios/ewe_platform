@@ -4289,6 +4289,33 @@ pub struct CpuMsObject {
     pub cpu_ms: Option<i64>,
 }
 
+/// A shape 3 generated types share.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct CreateWorkerRequestShape {
+    /// `created_on` property.
+    pub created_on: String,
+    /// `deployed_on` property.
+    pub deployed_on: Option<String>,
+    /// `id` property.
+    pub id: String,
+    /// `logpush` property.
+    pub logpush: bool,
+    /// `name` property.
+    pub name: String,
+    /// `observability` property.
+    pub observability: std::collections::HashMap<String, serde_json::Value>,
+    /// `references` property.
+    pub references: std::collections::HashMap<String, serde_json::Value>,
+    /// `subdomain` property.
+    pub subdomain: std::collections::HashMap<String, serde_json::Value>,
+    /// `tags` property.
+    pub tags: Vec<String>,
+    /// `tail_consumers` property.
+    pub tail_consumers: Vec<std::collections::HashMap<String, serde_json::Value>>,
+    /// `updated_on` property.
+    pub updated_on: String,
+}
+
 /// A shape 5 generated types share.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct CreatedAtDeploymentIdVersionIdObject {
@@ -4866,33 +4893,6 @@ pub struct DoneTotalObject {
     pub done: i64,
     /// `total` property.
     pub total: i64,
-}
-
-/// A shape 3 generated types share.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
-pub struct EditWorkerRequestShape {
-    /// `created_on` property.
-    pub created_on: String,
-    /// `deployed_on` property.
-    pub deployed_on: Option<String>,
-    /// `id` property.
-    pub id: String,
-    /// `logpush` property.
-    pub logpush: bool,
-    /// `name` property.
-    pub name: String,
-    /// `observability` property.
-    pub observability: std::collections::HashMap<String, serde_json::Value>,
-    /// `references` property.
-    pub references: std::collections::HashMap<String, serde_json::Value>,
-    /// `subdomain` property.
-    pub subdomain: std::collections::HashMap<String, serde_json::Value>,
-    /// `tags` property.
-    pub tags: Vec<String>,
-    /// `tail_consumers` property.
-    pub tail_consumers: Vec<std::collections::HashMap<String, serde_json::Value>>,
-    /// `updated_on` property.
-    pub updated_on: String,
 }
 
 /// A shape 2 generated types share.

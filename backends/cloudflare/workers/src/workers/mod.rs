@@ -1727,8 +1727,8 @@ pub type DurableObjectsNamespaceListObjectsResponse =
 
 /// `EditWorkerRequest` type.
 ///
-/// Same shape as `super::shared::EditWorkerRequestShape`.
-pub type EditWorkerRequest = super::shared::EditWorkerRequestShape;
+/// Same shape as `super::shared::CreateWorkerRequestShape`.
+pub type EditWorkerRequest = super::shared::CreateWorkerRequestShape;
 
 /// `EditWorkerResponse` type.
 ///
@@ -3648,8 +3648,8 @@ pub type UpdateTriggerResponse = CreateTriggerResponse;
 
 /// `UpdateWorkerRequest` type.
 ///
-/// Same shape as `super::shared::EditWorkerRequestShape`.
-pub type UpdateWorkerRequest = super::shared::EditWorkerRequestShape;
+/// Same shape as `super::shared::CreateWorkerRequestShape`.
+pub type UpdateWorkerRequest = super::shared::CreateWorkerRequestShape;
 
 /// `UpdateWorkerResponse` type.
 ///
@@ -5049,8 +5049,8 @@ pub type WorkersVersionsUploadResponse = super::shared::ApiEnvelope<WorkersVersi
 
 /// `WorkersWorker` type.
 ///
-/// Same shape as `super::shared::EditWorkerRequestShape`.
-pub type WorkersWorker = super::shared::EditWorkerRequestShape;
+/// Same shape as `super::shared::CreateWorkerRequestShape`.
+pub type WorkersWorker = super::shared::CreateWorkerRequestShape;
 
 // =============================================================================
 // ARGS TYPES (per-endpoint)

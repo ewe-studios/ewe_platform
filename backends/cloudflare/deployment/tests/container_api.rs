@@ -930,6 +930,20 @@ fn rollout_tracking_accepts_result_only_list_and_detail_responses() {
 }
 
 #[test]
+fn worker_edit_and_response_use_the_published_shared_shape() {
+    use foundation_deployment_cloudflare::generated::shared::CreateWorkerRequestShape;
+    use foundation_deployment_cloudflare::generated::workers::{
+        EditWorkerRequest, UpdateWorkerRequest, WorkersWorker,
+    };
+
+    let published = CreateWorkerRequestShape::default();
+    let edit: EditWorkerRequest = published;
+    let update: UpdateWorkerRequest = edit;
+    let response: WorkersWorker = update;
+    assert_eq!(response.id, "");
+}
+
+#[test]
 fn create_worker_only_sends_address_controls_when_supplied() {
     use foundation_deployment_cloudflare::generated::workers::{
         CreateWorkerRequest, WorkersSandboxCreateSubdomain,
