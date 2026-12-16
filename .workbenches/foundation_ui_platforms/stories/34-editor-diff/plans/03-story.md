@@ -24,3 +24,5 @@ Use the Kit replacements for progress, the schedule message and each spacing cal
 Mark only the changed rows. Align the number columns at the center by default.
 Check both scroll directions, both gutter positions, icons and the source text after each action.
 Compare the desktop detail with the reference image at its original size.
+
+[Detailed acceptance examples](../checks/04-acceptance/check.md) apply to this correction.

@@ -15,3 +15,9 @@ Mac. Verify seven Local and seven signed Apple examples, direct return, lazy cat
 ## 2 · active
 
 Mac. Preserve Apple language verification. Prioritize Story 33 Editor and Story 34 Editor Diff using the Kit source and failing examples first.
+
+## 3 · blocked
+
+Owner stops worker edits. The coordinator reviews each page before independent review.
+
+Evidence: Preserve partial work. No acceptance or closure.

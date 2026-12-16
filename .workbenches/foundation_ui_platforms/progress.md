@@ -841,3 +841,7 @@ The owner requests corrections for the code examples. The three gallery plans li
 The [Diff plan](stories/80-diff/plans/03-story.md) identifies both changes in the retry example.
 [Editor](stories/33-editor/plans/03-story.md) and [Editor Diff](stories/34-editor-diff/plans/03-story.md) use the same Rust source.
 The tests must expose the current sample mismatch before the product changes.
+
+## Specify List, Editor, Editor Diff and Diff against Kit
+
+I checked the original examples and corrected the first independent review findings. The four scenario files parse as Gherkin. Product verification remains open.

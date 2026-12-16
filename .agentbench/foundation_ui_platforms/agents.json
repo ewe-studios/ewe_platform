@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 447,
+  "revision": 458,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -3196,8 +3196,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Preserve Apple language verification. Prioritize Story 33 Editor and Story 34 Editor Diff using the Kit source and failing examples first.",
-      "status": "active",
-      "revision": 2,
+      "status": "blocked",
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -3217,7 +3217,8 @@
       "worktree_name": "foundation_ui",
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "Preserve partial work. No acceptance or closure."
     },
     "apple_local_build": {
       "name": "apple_local_build",
@@ -3254,8 +3255,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Build current desktop. Prioritize the approved Story 80 Diff correction against Kit with failing examples first. Monitor the desktop run and preserve browser work.",
-      "status": "active",
-      "revision": 3,
+      "status": "blocked",
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -3275,7 +3276,8 @@
       "worktree_name": "foundation_ui",
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "Preserve partial work. No acceptance or closure."
     },
     "android_story_verify": {
       "name": "android_story_verify",
@@ -3283,8 +3285,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Verify Story 01 Android in both modes on the dedicated emulator. Check named subtree labels with Android driver regression coverage.",
-      "status": "active",
-      "revision": 1,
+      "status": "blocked",
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -3304,6 +3306,66 @@
       "worktree_name": "foundation_ui",
       "branch": "foundation_ui",
       "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex",
+      "blocker": "Issue 2570. Server cases pass. Local startup fails."
+    },
+    "kit_review": {
+      "name": "kit_review",
+      "record": "workers/kit_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Audit all 84 Kit tabs and 118 stories. Write complete user-facing examples for each tab. Submit each for independent review before delivery. Start with List.",
+      "status": "blocked",
+      "revision": 2,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/kit_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex",
+      "blocker": "Preserve partial work. No acceptance or closure."
+    },
+    "spec_audit": {
+      "name": "spec_audit",
+      "record": "workers/spec_audit.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Independently compare all 84 pages and their user-facing acceptance specifications with pinned Kit sources and images. Report specific missing or incorrect expectations by page. Read only.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/spec_audit",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
       "harness": "codex"
     }
   },
@@ -3314,7 +3376,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 92,
+    "revision": 94,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -3349,9 +3411,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 207,
-    "last_event": 99,
-    "reviewed_through": 99,
+    "sequence": 213,
+    "last_event": 103,
+    "reviewed_through": 103,
     "remaining_work": "ready",
     "events": []
   }

@@ -79,3 +79,5 @@ Kit registers `DiffStory` for this component. The proposed plans need owner appr
 ### Related children and dependencies
 
 [46-clipboard](../46-clipboard/STORY.md)
+
+[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

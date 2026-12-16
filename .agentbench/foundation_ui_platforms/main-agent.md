@@ -416,3 +416,11 @@ Confirmed 600 shared cases and 24 integration checks after retirement. Continue 
 ## 92 · active
 
 Verified current simulator bundle and isolated cache path. Continue runtime checks and full desktop execution.
+
+## 93 · active
+
+Android Local remains open. Rework List after independent Kit comparison. Review Diff and Editor against Kit before acceptance.
+
+## 94 · active
+
+All workers stopped. I review each Kit page and its acceptance requirements before independent verification.

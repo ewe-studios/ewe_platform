@@ -671,3 +671,7 @@ One viewport handles scrolling. Search replaces the named list and keeps the fie
 Kit uses a pull request patch for Diff. The two editor stories share a Rust project overview.
 A short project brief cannot verify syntax, line alignment or the navigation between changes.
 The Apple check also records rapid search text loss and the signed Checkbox limit.
+
+## Specify List, Editor, Editor Diff and Diff against Kit
+
+Editor Diff compares two read-only documents with changes on lines 10, 38, 44 and 51. Diff folds context independently of file disclosure. List hides three section indices.
