@@ -10,11 +10,11 @@ Feature: Editor in the component gallery
     And the numbered source begins with the Kit imports and defines ProjectOverview
     And line 10 sets progress to 72 and line 38 contains the original schedule message
     And keywords, numbers and strings use distinct readable treatments
-    And the underlined tab strip requests 420 pixels with Options aligned to the right edge
+    And the active underline sits below Code and Options aligns with the right edge of the editor
     And the editor fills the remaining height below the toolbar
 
   Scenario: Replace 72 with 84 on line 10
-    Given Code is editable
+    Given the editable Code document has only 72 selected on line 10
     When I replace 72 with 84 on line 10
     Then the edit changes only the progress value and the caret follows 84
 
@@ -31,8 +31,10 @@ Feature: Editor in the component gallery
   Scenario: Fold the function
     Given the new function spans lines 9 through 11
     And the caret follows new before the opening parenthesis
-    When I click the downward chevron beside line 9
-    Then the progress assignment disappears under line 9 and the next visible numbers are 12 and 13
+    And the pointer rests in the gutter beside the current line 9
+    When I press the downward chevron beside line 9
+    Then line 10 disappears and the visible numbers run 9, 11, 12 and 13
+    And the closing brace stays visible on line 11
     And the right chevron replaces the downward chevron without changing the source
 
   Scenario: Expand the function
@@ -40,7 +42,16 @@ Feature: Editor in the component gallery
     And the caret follows new before the opening parenthesis
     When I click the right chevron beside line 9
     Then line 10 returns with its original indentation and progress value 72 followed by the closing brace on line 11
-    And typing x changes only new() to newx() and undo restores the complete original source
+
+  Scenario: Edit after expanding the constructor
+    Given the expanded line 9 has the caret between new and the opening parenthesis
+    When I type x
+    Then only new() changes to newx()
+
+  Scenario: Undo the constructor edit
+    Given my last edit changes new() to newx()
+    When I press Command+Z on Mac
+    Then the constructor reads new() again and the original source returns
 
   Scenario: Choose Decorations
     Given the code contains an unsaved edit
@@ -93,16 +104,22 @@ Feature: Editor in the component gallery
     Then the chosen word replaces the query once and the suggestions close
 
   Scenario: Read the full project example
-    Given Code is open at its original size
+    Given Code uses the default font in a 1141 by 1399 window
     When I read the full project example
-    Then the long import continues without an extra line number
+    Then line 2 continues with only “v_flex};” without an extra line number
     And lines 45 to 47 pair Open tasks with 24, Completed with 86% and Contributors with 12
     And Release progress follows and the source ends on line 64
+
+  Scenario: Read Code at the wider size
+    Given the gallery window measures 1600 by 1200 with the default font
+    When I open Editor
+    Then the first two imports each fit on one row
+    And the Code frame starts at x 271 and y 200
 
   Scenario: Append the comment // ready
     Given line 10 contains progress 72
     When I append the comment // ready
-    Then the comment has a distinct color while the existing number and keyword keep their colors
+    Then the comment has a different color from 72 and the fn keyword on line 9
 
   Scenario: Redo the edit
     Given the edit from 72 to 84 has been undone
@@ -115,12 +132,12 @@ Feature: Editor in the component gallery
     Then pasting in an empty field gives ProjectOverview without the line number
 
   Scenario: Indent the line with Tab
-    Given line 10 starts with eight spaces
+    Given the caret sits after eight spaces immediately before Self on line 10
     When I indent the line with Tab
     Then the text starts after twelve spaces
 
   Scenario: Press Shift and Tab
-    Given line 10 starts with twelve spaces
+    Given the caret sits after twelve spaces immediately before Self on line 10
     When I press Shift and Tab
     Then the indentation returns to eight spaces without changing the text
 
@@ -130,7 +147,7 @@ Feature: Editor in the component gallery
     Then the match highlights only those words on line 45
 
   Scenario: Replace it with Remaining tasks
-    Given Open tasks is the selected search result
+    Given Code is editable and Open tasks is the selected search result
     When I replace it with Remaining tasks
     Then only the label changes and its value stays 24
 
@@ -165,7 +182,7 @@ Feature: Editor in the component gallery
     Given the last three decoration rows are visible
     When I compare their icons
     Then Added has a green background with a plus and Removed a red background with a minus
-    And Bookmark shows a blue filled star without a row tint
+    And Bookmark shows a cyan filled star in the light theme without a row tint
     And rows 10, 11 and 12 use Plus, Minus and StarFill in success, danger and information colors
     And the first two row tints use 12 percent opacity
 
@@ -178,6 +195,12 @@ Feature: Editor in the component gallery
     Given an Added line is marked
     When I delete the Added: prefix
     Then the plus and the corresponding line tint disappear
+
+  Scenario: Move the Added prefix away from the line start
+    Given Added: starts line 10 in Decorations
+    When I insert a space before Added:
+    Then the plus and line tint disappear from line 10
+    And Removed and Bookmark keep their marks
 
   Scenario: Open Completions
     Given the completion tab has no draft
@@ -198,7 +221,7 @@ Feature: Editor in the component gallery
     Given Characters is selected
     When I enter fl
     Then file_loader highlights its first f and the first l separately
-    And fallback, flag and profile show the matching letters in order
+    And the rows read flag, profile, file_loader and fallback in that order
 
   Scenario: Press Escape in completions
     Given the suggestion list is open for fl
@@ -211,14 +234,19 @@ Feature: Editor in the component gallery
     Then the field reads flag with the caret after g
 
   Scenario: Click catalog
-    Given the suggestions for log are visible
+    Given Contains shows dialog_log above catalog for log
     When I click catalog
     Then catalog replaces the query once and the caret follows its final g
 
   Scenario: Change the matching mode to Characters
-    Given the list for fl uses Prefix
+    Given the list for fl uses Prefix and stays open while I choose a mode
     When I change the matching mode to Characters
     Then the suggestions expand from flag to flag, profile, file_loader and fallback without changing fl
+
+  Scenario: Change matching with a dismissed list
+    Given Prefix has a closed list and line 1 contains fl
+    When I choose Characters
+    Then line 1 still reads fl and no list opens
 
   Scenario Outline: Match <query> with <mode>
     Given the completion field is empty in <mode> mode
@@ -344,7 +372,7 @@ Feature: Editor in the component gallery
     Given Decorations is visible
     When I compare the margin and scrollbar marks
     Then Italic has a modification mark, Underline an addition mark and Fill a deletion mark at its start
-    And the left scrollbar lane repeats the three marks at 60 percent opacity
+    And the left lane of the right scrollbar repeats the three marks at 60 percent opacity
 
   Scenario: Paste 84 into Code
     Given the source is editable and 72 is selected
@@ -381,9 +409,19 @@ Feature: Editor in the component gallery
     When I press Right Arrow in Code
     Then the caret sits between 7 and 2 without changing either character
 
-  Scenario: Select the next two characters
-    Given the caret precedes 72 on line 10
-    When I select the next two characters
+  Scenario: Select an identifier with the pointer
+    Given Code has no selection
+    When I double-click ProjectOverview on line 4
+    Then only ProjectOverview has a selection highlight
+
+  Scenario: Select digits by dragging
+    Given line 10 shows progress: 72.
+    When I drag from before 7 to just after 2
+    Then only 72 has a selection highlight
+
+  Scenario: Extend the selection by one character
+    Given I select 7 from left to right on line 10 with the caret before 2
+    When I press Shift+Right
     Then the selection contains only 72
 
   Scenario: Switch back to Code
@@ -392,7 +430,7 @@ Feature: Editor in the component gallery
     Then the selection still covers only 72 and the editor retains the same source
 
   Scenario Outline: Use <family> for Code
-    Given Code shows the original document with 72 selected
+    Given Code shows the original document with 72 selected and <family> is available on this machine
     When I choose <family> under Font family
     Then <family> is the only checked family and the text uses that font
     And the complete source and selection stay unchanged

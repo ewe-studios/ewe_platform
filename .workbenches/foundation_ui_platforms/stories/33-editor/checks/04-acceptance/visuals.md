@@ -106,8 +106,8 @@ Save a capture before folding, while folded and after reopening. Include the gut
 4. Undo the comment. Place the caret between `new` and `(` on line 9.
 5. Hover over the number gutter. Check for a 14-pixel ChevronDown beside line 9. Click it once.
 6. Check the selected ChevronRight beside line 9. Move the pointer away. The collapsed control stays visible.
-7. Check that line 9 retains its header. Reject visible rows 10 and 11 or a second copy of the body.
-8. Check blank line 12 immediately below line 9. The next function starts on line 13 with `fn metric`.
+7. Check that line 9 retains its header. Check that line 10 disappears and line 11 keeps its closing brace.
+8. Check blank line 12 immediately below line 11. The next function starts on line 13 with `fn metric`.
 9. Click ChevronRight once. Check ChevronDown and the restored numbers 9, 10, 11, 12 and 13 in sequence.
 10. Check eight spaces before `Self { progress: 72. }` on line 10 and four before `}` on line 11.
 11. Without moving the caret, type x. Only `new()` changes to `newx()`. Undo and compare all 64 lines again.

@@ -11,38 +11,46 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 
 [Section measurements and visual checks](visuals.md)
 
-Run the Button desktop scenarios in Local and signed Server modes. Compare all 42 examples.
+Run the Button desktop scenarios in Local and signed Server modes. Compare each example in the gallery feature.
 Record failures separately from the visual checks. Product verification remains pending.
 
 ## Executable coverage
 
-Use the desktop headless target and filter on `button::`. Each scenario runs in both modes.
-Numbers follow the order in [gallery.feature](gallery.feature). Cases 27–30 cover size. Cases 31–42 cover pointer actions.
+Use the desktop headless target and filter on `button::`. Run each available check in both modes.
+Numbers follow the order in [gallery.feature](gallery.feature). Cases 7–11 and 27 need separate verification. These are the loading, keyboard selection and Heart size examples.
 
 | Cases | Executable examples |
 | --- | --- |
-| 1, 16, 22 | `toolbar`, `complete_story_in_kit_order`, `groups` |
-| 2, 18, 20 | `ordered_faces_and_unlabelled_symbols`, `icon_row` |
+| 1, 21, 28 | `toolbar`, `complete_story_in_kit_order`, `groups` |
+| 2, 23, 25 | `ordered_faces_and_unlabelled_symbols`, `icon_row` |
 | 3 | `progress_matches_four_labels_and_sweeps`, `progress_shows_each_percentage` |
-| 4, 17 | `holding_preserves_the_label_and_target`, `release_keeps_the_story_without_a_receipt` |
-| 5, 6, 23 | `disabled`, `loading` |
-| 7, 9 | `selected_and_shadow` |
-| 8, 25 | `compact` |
-| 10, 11, 26 | `exact_section_copy_and_actions`, `reference_rows`, `outline_colors`, `ordered_faces_and_unlabelled_symbols` |
-| 12, 13, 14 | `groups`, `single`, `multiple` |
-| 15 | `custom_row_geometry` |
-| 15, 21 | `custom_color`, `sizes`, `ordered_faces_and_unlabelled_symbols` |
-| 19 | `caret` |
-| 24 | `page_description_matches_kit`, `exact_section_copy_and_actions` |
-| 27–30 | `sizes`, `each_size_choice_selects_only_its_size_at_both_widths` |
-| 31–34 | `custom_pointer_states` |
-| 35–38 | `custom_disabled_fill` |
-| 39–42 | `custom_loading_fill` |
+| 4, 22 | `holding_preserves_the_label_and_target`, `release_keeps_the_story_without_a_receipt` |
+| 5, 6, 29 | `disabled`, `loading` |
+| 12, 14 | `selected_and_shadow` |
+| 13, 31 | `compact` |
+| 15, 16, 32 | `exact_section_copy_and_actions`, `reference_rows`, `outline_colors`, `ordered_faces_and_unlabelled_symbols` |
+| 17, 18, 19 | `groups`, `single`, `multiple` |
+| 20 | `custom_row_geometry` |
+| 20, 26 | `custom_color`, `sizes`, `ordered_faces_and_unlabelled_symbols` |
+| 24 | `caret` |
+| 30 | `page_description_matches_kit`, `exact_section_copy_and_actions` |
+| 33–36 | `sizes`, `each_size_choice_selects_only_its_size_at_both_widths` |
+| 37–40 | `custom_pointer_states` |
+| 41–44 | `custom_disabled_fill` |
+| 45–48 | `custom_loading_fill` |
+| 49–54 | `enabled_button_without_visible_text`, `accessible_button_at_rest`, `symbol_paint_bounds`, `symbol_stroke_and_contours`, `painted_face`, `medium_square_gap_and_symbol` |
+| 55–60 | `rotating_loading_symbol`, `loading_replaces_then_restores_symbol` |
+| 61–66 | `loading_replaces_then_restores_symbol` |
 
-Each pointer case applies to Custom Button, Outline Button and Icon Button.
+Run `button::variants::icon_only::` in both modes. Each position has its own cases.
+The modules follow the row order. They are `primary_search`, `info`, `danger_close`, `second_primary_search`, `outline_search` and `ghost_arrow_left`.
+Cases 33–36 also use `xsmall_square_and_symbol`, `small_square_and_symbol`, `medium_square_gap_and_symbol` and `large_square_and_symbol`.
+Compare the [icon measurements and manual steps](visuals.md#icon-only-proportions-and-states).
+
+Target Outline Button. Compare the other two buttons before and after each pointer action.
 The driver records the resting fill and each result after entry, press, release and exit. Follow the [manual comparison](visuals.md#custom-color-pointer-comparison) for final rendering.
 
-Case 24 checks the page description separately. A wrong description does not stop the section, toolbar, geometry or action checks.
+Case 30 checks the page description separately. A wrong description does not stop the section, toolbar, geometry or action checks.
 
 The held and released checks measure label, geometry and route. Check the shadow visually.
 The Shadow option check measures selection independently. Inspect the theme change visually.

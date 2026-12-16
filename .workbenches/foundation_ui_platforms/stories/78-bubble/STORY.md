@@ -15,7 +15,7 @@ I move focus to the thumbs-up button with Tab. I press Space. The counts stay at
 
 ## Start
 
-Back to components has focus when I open Bubble. Like this message shows 👍 2 without selection. The second reply shows ✨ 1.
+I open Bubble and find Reactions. The unselected Like this message button shows 👍 2. The second reply shows ✨ 1 as text.
 
 ## Behaviours
 
@@ -34,8 +34,9 @@ I move focus to the thumbs-up button with Tab. I press Space. The counts stay at
 
 #### Activities
 
-1. I press Space.
-2. Check that the counts stay at 👍 2 and ✨ 1 without a selection change.
+1. I use Tab to focus Like this message.
+2. I press Space.
+3. Both counts and the selection stay unchanged.
 
 ### Negative example
 
@@ -45,9 +46,9 @@ The reaction starts unselected. When I move focus to the reaction without activa
 
 #### Activities
 
-1. Start with Back to components focused and Like this message unselected.
-2. I press Tab once.
-3. Like this message has focus. Both counts and the selection stay unchanged.
+1. I start with Like this message unselected.
+2. I use Tab to move focus to Like this message without activating it.
+3. The button shows keyboard focus. Both counts and the selection stay unchanged.
 
 ## Entities and aggregates
 
