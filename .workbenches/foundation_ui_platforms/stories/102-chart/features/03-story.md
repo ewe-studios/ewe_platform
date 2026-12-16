@@ -536,6 +536,50 @@ Scenario: Leave the device plot
 
 The first four examples use live Kit observations. The device examples use the Kit device table and stacked chart behavior.
 
+
+### Follow every chart row as the panel changes width
+
+Use the [card numbers and local images](#read-all-38-chart-cards-in-order). A slash starts another row.
+These layouts follow the section order and width rules in Kit `chart_story.rs`.
+The saved light images show the two-column layout. The wider layouts follow the source.
+
+| Group | Two columns | Three columns | Four columns |
+| --- | --- | --- | --- |
+| Stacked visitors | 1 | 1 | 1 |
+| Circular | 2–3 / 4–5 | 2–4 / 5 | 2–5 |
+| Radar | 6–7 / 8–9 | 6–8 / 9 | 6–9 |
+| Bar | 10–11 / 12–13 / 14–15 / 16–17 / 18–19 / 20–21 / 22–23 / 24 | 10–12 / 13–15 / 16–18 / 19–21 / 22–24 | 10–13 / 14–17 / 18–21 / 22–24 |
+| Line | 25–26 / 27–28 | 25–27 / 28 | 25–28 |
+| Area | 29–30 / 31–32 | 29–31 / 32 | 29–32 |
+| Candlestick | 33–34 / 35–36 | 33–35 / 36 | 33–36 |
+| Income statements | 37–38 | 37–38 | 37–38 |
+
+Count only rows with charts. Six separate rules appear before groups three through eight.
+At one column, all 38 cards occupy separate rows. The number of columns can exceed four on wider screens.
+
+```gherkin
+Scenario Outline: Keep the final bars separate from the first line
+  Given I open Chart with all eight groups
+  When I set the panel width to <width> pixels
+  Then I can scroll through <rows> rows of charts
+  And the last bar row contains <bars> from left to right
+  And a rule separates that row from Monthly Recurring Revenue
+  And the last group shows the 2025 statement before the 2024 statement
+
+  Examples:
+    | width | rows | bars                        |
+    | 607   | 38   | Orders                      |
+    | 608   | 20   | Orders                      |
+    | 904   | 17   | Top Products, Sessions, Orders |
+    | 1200  | 11   | Top Products, Sessions, Orders |
+
+Scenario: Distinguish the two Orders charts at the first two-column width
+  Given the Chart panel measures 608 pixels across
+  When I scroll through the bars
+  Then the first Orders card measures 280 pixels across beside Refunds
+  And the diagonal gradient Orders card measures 576 pixels across alone
+```
+
 <!-- kit-reference-end -->
 
 ## Context

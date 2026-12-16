@@ -1,5 +1,10 @@
 # Findings
 
+## Chart rows at four panel widths
+
+Each group starts on a new row. Count the six separators separately.
+At 608 pixels, the two Orders cards have different widths.
+
 ## Desktop Inspector, window layers and shared editing examples
 
 Malformed JSON preserves the selected style. An unknown Rust method can coexist with valid changes.

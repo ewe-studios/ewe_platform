@@ -1,5 +1,10 @@
 # Progress
 
+## Chart rows at four panel widths
+
+Story 102 now maps all 38 cards to rows at two, three and four columns.
+The resize examples include the last bars and the next group.
+
 ## Desktop Inspector, window layers and shared editing examples
 
 The Mac Inspector now has measured pick and invalid edit states. Root records the active dark dialog and nested layer.
