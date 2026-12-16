@@ -8,6 +8,27 @@ The outer window belongs to the desktop host. A client image alone cannot establ
 [Related Kit page](../../98-welcome/features/03-story.md) · [Page measurements](../../98-welcome/checks/04-acceptance/visuals.md)
 
 [Kit source and scope](../research/01-source.md)
+
+### Frame dimensions by host
+
+Kit gives a client-drawn frame a one-pixel border on each free edge.
+On Linux the default outer shadow space measures 20 pixels per free edge. Other hosts use zero shadow space.
+A system-drawn frame receives no extra Kit border inset.
+The default resize region extends four pixels on each side of the visible frame edge.
+Use the corner direction when the pointer lies in two adjacent free resize regions.
+
+A tiled edge has no outer inset. Both corners that touch it become square.
+Free corners keep the theme radius. A zero theme radius leaves all corners square.
+
+```gherkin
+Scenario: Tile only the left side on Linux
+  Given the application draws its own border with rounded free corners
+  When I tile the left edge
+  Then the left shadow space disappears
+  And both left corners become square
+  And the free right corners retain the theme radius
+```
+
 <!-- shared-kit-end -->
 
 ## Context

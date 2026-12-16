@@ -10,6 +10,19 @@ Use the syntax colors in Editor. Keep syntax colors distinct from selection and 
 [Kit source and scope](../research/01-source.md)
 
 ![highlighter in the Kit gallery, 28-editor with light theme](../../../design/explorer-review/reference/light/28-editor.jpg)
+
+### Distinguish syntax, decorations and completion text
+
+The [Editor page](../../33-editor/features/03-story.md) opens the Rust ProjectOverview example.
+Line four reads `pub struct ProjectOverview {`. The next line declares `progress: f32,` after four spaces.
+The constructor uses the numeric literal `72.`. Changing the theme may change colors. It preserves these characters.
+
+The separate Decoration styles sample uses plain text.
+Its Color, Italic, Underline, Fill and Frame examples remain distinct from language colors.
+The Added row combines a line background with a margin symbol. Bookmark has the symbol alone.
+The completion field uses Prefix, Contains or Characters to mark matches in suggestions.
+A highlight alone adds no characters to the document or clipboard.
+
 <!-- shared-kit-end -->
 
 ## Context

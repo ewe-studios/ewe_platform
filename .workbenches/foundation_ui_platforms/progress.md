@@ -1,5 +1,10 @@
 # Progress
 
+## Desktop Inspector, window layers and shared editing examples
+
+The Mac Inspector now has measured pick and invalid edit states. Root records the active dark dialog and nested layer.
+The shared stories also specify frame edges, navigation motion, editor history, syntax and touch geometry.
+
 ## Color selection and shared control references
 
 The Button Group feature starts with the image that shows all three groups.
