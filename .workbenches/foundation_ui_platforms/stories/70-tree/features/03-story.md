@@ -102,6 +102,42 @@ Select Item precedes the file tree. The Mac shows folders from the launch direct
 Kit sorts folders before files and labels within each group. It excludes ignored paths and the .git directory.
 Use the image as one directory example. Preserve the actual file names when the launch directory changes.
 
+
+### Select a root and open its menu
+
+Kit `tree_story.rs` chooses a random top-level entry for Select Item.
+The tree stands 540 pixels tall with four pixels of padding. The focus outline replaces the normal border.
+Start each item 12 pixels from the left. Add 16 pixels per level and eight pixels between icon and text.
+Leave 16 pixels before the footer. Read Selected Index: on the left and Selected: with the identifier on the right.
+
+```gherkin
+Scenario: Keep the random choice at the top level
+  Given a folder has visible children
+  When I choose Select Item
+  Then the highlighted entry belongs to the top level
+  And the index and identifier below the tree describe that entry
+
+Scenario: Inspect a file
+  Given I have selected a file
+  When I open its secondary menu
+  Then I see Open, Rename and Copy above a divider
+  And Copy offers Name and Path
+  And Delete follows the divider
+
+Scenario: Inspect a folder
+  Given I have selected a folder
+  When I open its secondary menu
+  Then Rename comes first and Open is absent
+  And Copy and Delete retain their positions around the divider
+```
+
+Enter requests Rename in the tree. The Kit example logs these actions. It leaves names, files and clipboard unchanged.
+
+On the web, gpui-component, crates and ui start expanded. The ui folder contains a closed src folder and Cargo.toml.
+Opening src reveals tree.rs and mod.rs. The closed story folder follows ui under crates.
+Opening story reveals tree_story.rs and gallery.rs. README.md follows crates at the root.
+Selecting ui reports `gpui-component/crates/component`. The identifier for mod.rs ends with `/src/list/mod.rs`.
+
 <!-- kit-reference-end -->
 
 ## Context
