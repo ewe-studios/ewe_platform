@@ -95,3 +95,6 @@ Use the [measured Kit layout](../checks/04-acceptance/visuals.md) and [four gall
 Check all four heading and description pairs. Compare each group with its own description.
 Read eight plain hints, three outlined hints and four literal labels in order.
 Reject extra controls, missing symbols and command effects. Check the preview separately from the open page.
+
+Compare [each painted symbol with its key bounds](../checks/04-acceptance/visuals.md#check-each-painted-key).
+Check both Command symbols, the minus and both plus strokes independently.

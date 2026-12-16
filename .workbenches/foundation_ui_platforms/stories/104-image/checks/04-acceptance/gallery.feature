@@ -8,6 +8,7 @@ Feature: Image in the component gallery
     Then I read "Image" and "Image and SVG image supported."
     And the only image uses "https://pub.lbkrs.com/files/202503/vEnnmgUM6bo362ya/sdk.svg"
     And no search icon, fallback, chart or chart controls appear
+    And the image label names Python and Rust once each in visual order
 
   Scenario: Resize the window
     Given the remote artwork is visible at 1141 by 1399

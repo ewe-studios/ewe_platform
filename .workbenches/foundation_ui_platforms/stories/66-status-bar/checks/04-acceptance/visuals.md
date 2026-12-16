@@ -74,3 +74,33 @@ Check the fourth caption against the remaining space between Left and Right.
 The image shows idle light mode only. It cannot verify dark colors, hover, click, clipping under stress or callback counts.
 Inspect actual glyph shapes, arc sweep, exact paint colors, font metrics, frame corners and separators manually.
 Check for unnamed extra items and unexpected notifications manually. Named bounds cannot prove complete painted content.
+
+## Measure the painted progress arc
+
+The [light image](../../../../design/explorer-review/reference/light/71-statusbar.jpg) shows inclusive frame rows 203–265, 365–427 and 527–796.
+The ring occupies columns 626–641 and rows 389–404. Its center lies at (634, 397).
+The Syncing… label starts at x 650, eight pixels after the ring. Both share the same vertical center.
+The dark arc begins at the top, crosses the right side and stops just before the bottom.
+The left track stays pale. The center shows the strip fill.
+
+[Kit drawing code](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/progress/progress_circle.rs#L90-L121) uses 15 percent of the width for this stroke.
+At width 16 this gives 2.4 logical pixels. The track uses 20 percent opacity.
+The source value 45 gives a clockwise sweep of 162 degrees. These numbers come from the source.
+
+1. Open StatusBar in English with the light theme. Use a 1141 × 1399 viewport at unit scale.
+2. Wait for motion to stop. Save the full viewport without scaling or cropping.
+3. Run these commands from this directory with Python 3 and ImageMagick installed.
+4. Replace CAPTURE.png with the saved image. Repeat for local and in-process server delivery.
+
+```sh
+python3 -B check-ring.py ../../../../design/explorer-review/reference/light/71-statusbar.jpg
+python3 -B check-ring.py CAPTURE.png
+```
+
+The desktop driver cannot read painted arc paths. The image check samples 20 sector midpoints at radius 6.8 pixels.
+Expect nine dark samples followed by eleven pale samples and a hollow center.
+Test thresholds on the 0–255 gray scale are 0–120 for ink, 150–230 for track and at least 235 for center.
+These ranges allow image compression. They do not define theme colors.
+Magnify the crop and compare both ends with Kit. Reject gaps between samples, rotation, reversed sweep or a filled center.
+Check the adjacent label for the single ellipsis and verify the count stays at 3.
+Record the capture path, mode, sample result and visual differences. A value of 45 alone cannot pass this check.

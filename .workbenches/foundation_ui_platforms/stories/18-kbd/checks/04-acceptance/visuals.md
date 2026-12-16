@@ -82,3 +82,52 @@ Compare the full capture separately for page margins, frame size, padding, corne
 Check exact ink placement, unnamed icons, unnamed controls, clipping and wrapping at a narrow width separately.
 The observer cannot count silent commands. Verify zero commands with an action trace.
 No dark Kbd capture exists. Dark fill and border both use #262626. Inspect the dark interior and perimeter separately.
+
+## Check each painted key
+
+Measure the original light image at one image pixel per coordinate.
+The table gives the smallest rectangle around pixels with grayscale values below 200.
+These are visible strokes inside the key bounds above. They exclude the fill and border.
+
+| Group | Text | Ink x | Ink y |
+| --- | --- | --- | --- |
+| Default | ⇧⌘P | 569–597 | 224–232 |
+| Default | ⌃⌘T | 617–643 | 224–232 |
+| Default | ⌘- | 662–676 | 224–232 |
+| Default | ⌘+ | 695–711 | 224–232 |
+| Default | ⎋ | 730–739 | 223–233 |
+| Default | ⌫ | 758–768 | 224–232 |
+| Default | / | 790–793 | 224–234 |
+| Default | ⏎ | 815–825 | 224–232 |
+| Outlined | ⇧⌘P | 644–672 | 374–382 |
+| Outlined | ⌃⌘T | 694–720 | 374–382 |
+| Outlined | ⏎ | 742–751 | 374–382 |
+| Label | Esc | 607–625 | 525–533 |
+| Label | ⌘1–9 | 644–673 | 525–533 |
+| Label | ↑↓ | 692–708 | 525–533 |
+| Label | Enter / Tab | 728–786 | 524–535 |
+
+### Mac procedure for Local and signed Server
+
+1. Open Kbd in English with the light theme and default text size.
+2. Set the window to 1141 × 1399 at single pixel scale. Scroll to the top.
+3. Capture the entire window without a shadow. Keep the title bar. Do not resize the file.
+4. Save one lossless capture per mode inside the assigned worktree. Record the revision and mode.
+5. Run the [capture check](check.md#painted-symbols) on each file.
+6. Magnify each capture and the Kit image eight times without smoothing.
+7. Compare each key rectangle with its ink rectangle. Check every letter, symbol, arrowhead and slash.
+8. Reject cropped strokes, missing tails, joined symbols, edge contact or paint outside the key.
+9. Check the two Command symbols separately at x 662–670 and 695–703, y 224–232. Each has four loops.
+10. Check the minus at x 673–676 on y 229. Reject a vertical stem.
+11. Check the plus across x 706–711 on y 229 and down x 708–709 from y 226–231.
+12. Reject a missing arm or a sign that touches Command. Keep two clear columns between each modifier and sign.
+13. Inspect all frame edges and the four outlined keys. Check the white interiors, rounded corners and centered text.
+14. Narrow the window until a row wraps. Verify whole keys in reading order without clipped text.
+15. Switch to dark appearance. Compare the #0a0a0a outlined interiors with the #262626 fill and perimeter.
+16. Record the capture, affected key and failed stroke for each difference. Mark unavailable measurements as pending.
+
+The desktop observer reports key bounds. Its percentage samples cannot resolve the four-pixel minus.
+The separate capture check compares ink at fixed coordinates. It cannot establish font identity or detect every small cut.
+If the window scale differs, record the scale and compare key-relative margins manually. Leave the fixed-size check pending.
+For command verification, start an action trace after navigation. Read the page and inspect each hint without pressing a shortcut.
+Expect zero Kbd commands. Record the trace separately. Leave this check pending if tracing is unavailable.

@@ -12,3 +12,5 @@ The proposed tests use named text bounds, icon file names and a ring value of 45
 They allow two pixels for rounding. This tolerance belongs to the tests.
 The existing single bar and toggle controls do not implement the three Kit sections.
 The tests await registration and execution. Report missing named observations separately from visual differences.
+
+Run the [painted arc check](visuals.md#measure-the-painted-progress-arc) for each delivery mode after Inspect Syncing….

@@ -7,3 +7,6 @@ Compare the [measured page and section](visuals.md). Record a capture, mode, dim
 Reject any missing or extra example. Keep visual review open until the capture matches.
 
 - [View 1](../../../../design/explorer-review/reference/light/35-image.jpg)
+
+Run the [painted artwork comparison](visuals.md#compare-the-painted-illustration) with separate captures from both modes.
+Record the full accessible label and verify that it belongs to the illustrated symbols.
