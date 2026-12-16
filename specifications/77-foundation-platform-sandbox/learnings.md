@@ -3624,3 +3624,6 @@ Use a unique Docker source tag. The fixed ownership tag already exists on Dark T
 The first generated archive lacked numeric ownership fields. The disk builder rejected it.
 Set the user number, group number and timestamp before computing the header checksum.
 The counting stream measures outstanding input bytes. It cannot measure total heap use.
+
+A temporary Docker tag alone does not isolate the imported sandbox image.
+The ownership test uses private registry, state and cache directories as well.

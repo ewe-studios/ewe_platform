@@ -219,3 +219,9 @@ The [signed release](https://github.com/ewe-studios/ewe_platform/releases/tag/ag
 The [production run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875) passes. The version 6 catalog contains seven verified entries.
 The Docker Hub images use `ewestudios/agent-rpc-preset`. The existing build image stays unchanged.
 The [installation guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) separates staged tests from public installations.
+
+## Google Cloud ownership verification for issue 2363
+
+The [offline tests](../../../../backends/foundation_deployment_gcp/tests/kms/live.rs) cover failed reservation, failed confirmation and recovery after cleanup fails.
+They also cover an uncertain second creation and previous records without pending requests.
+See [recovery behaviour](../../../../specifications/92-sandbox-and-agent-rpc-closure/features/13-live-kms-tests/feature.md#google-cloud-cleanup-after-an-interrupted-create).

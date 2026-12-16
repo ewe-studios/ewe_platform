@@ -2930,3 +2930,10 @@ The Alpine guest prints `ok`. The other guests report `640 1000 1000` and `4755`
 These runs use the linked operator directly. [Issue #2594](https://github.com/ewe-studios/ewe_platform/issues/2594) tracks the automated harness.
 
 All 21 image import tests pass on Dark Tower Linux. The [complete export](features/13-container-image-source/feature.md#export-and-archive-verification-on-16-december-2026) peaks at 65,536 bytes awaiting a write.
+
+## Owner image isolation on 16 December 2026
+
+The [Docker ownership fixture](../../backends/foundation_sandbox/tests/e2e_images/mod.rs) passes twice on Dark Tower Linux.
+Each run uses a new tag and verifies its label before removal.
+The pre-existing `ewe-e2e-owners:1` image, other owner tags and container identifiers stay unchanged.
+The [guest checks](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) remain separate.

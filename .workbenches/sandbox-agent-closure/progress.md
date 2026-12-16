@@ -1053,3 +1053,10 @@ The 13 Worker workload tests pass again on macOS with the stable compiler.
 
 All 21 Linux import tests pass. The [200 MiB export](../../specifications/77-foundation-platform-sandbox/features/13-container-image-source/feature.md#export-and-archive-verification-on-16-december-2026) has at most 65,536 bytes awaiting a write.
 All four signed operator checks pass on Dark Tower. Issue #2594 tracks the separate automated harness.
+
+## Google Cloud cleanup on 16 December 2026
+
+All seven [offline ownership tests](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#google-cloud-ownership-recovery-on-16-december-2026) pass on macOS for #2363.
+The provider retains an uncertain request and retries cleanup only for confirmed versions.
+
+The [owner image fixture](../../specifications/77-foundation-platform-sandbox/progress.md#owner-image-isolation-on-16-december-2026) now passes on Dark Tower with separate source and sandbox storage.

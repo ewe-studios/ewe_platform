@@ -1879,7 +1879,7 @@ At 30 days, the two versions cost approximately USD 0.1184 before test operation
 ## First ownership write in Google Cloud provisioning
 
 The test-state guard retains files that exist on failure.
-The Google Cloud provider first saves ownership after provisioning.
+Before the repair, the Google Cloud provider first saved ownership after provisioning.
 If this save and direct rollback both fail, the guard has no durable record to retain.
 [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) tracks the provider fix.
 
@@ -2091,3 +2091,11 @@ Check both paths before compiling the linked operator.
 A workspace test uses the local generated clients. An extracted package resolves published dependencies.
 The same deployment source can pass all workspace tests and fail archive compilation.
 A consumer that passes a group object between two clients detects a split in their shared type versions.
+
+## Partial ownership on 16 December 2026
+
+A list of confirmed versions alone cannot distinguish a rejected second request from a lost response.
+The original provider also kept both versions in memory until the last write.
+When that write and cleanup failed, a new client found no record and sent no cleanup request.
+Reserve the record first. Record the next intent with the confirmed version.
+A persistent storage failure can prevent confirmation from reaching disk. Keep the earlier intent and report the errors.

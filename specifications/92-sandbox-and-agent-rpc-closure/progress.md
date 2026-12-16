@@ -2790,8 +2790,7 @@ Each row identifies its proof or remaining acceptance.
 ### Google Cloud test ownership
 
 [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) tracks a failed first ownership save followed by failed cleanup.
-The current typed provider returns both failures.
-The fix must make confirmed test key versions recoverable without searching for keys.
+The original provider returned both failures. The [repair](#google-cloud-ownership-recovery-on-16-december-2026) retains confirmed versions without a search.
 
 ### Exact-master model and sandbox boundary
 
@@ -2810,7 +2809,7 @@ Master passes three fake Google Cloud teardown tests.
 They check both versions, interrupted creation and safe replay.
 [Pull request #2268](https://github.com/ewe-studios/ewe_platform/pull/2268) removes the former command-line teardown path.
 Task 06 decision 31 applies, and [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) closes as obsolete.
-The separate first-save recovery issue [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) stays open.
+The [first-save repair](#google-cloud-ownership-recovery-on-16-december-2026) covers #2363 separately.
 
 ## Feature 11 Linux strict checks on 15 December 2026
 
@@ -3133,3 +3132,12 @@ A fresh consumer on macOS requests `^0.1.0`. Cargo selects the published 0.1.0 a
 The original `version_four_flat_presets_migrate_to_version_six` test passes unchanged.
 A second consumer pins 0.2.0. The same test fails at its migration assertion as expected.
 The decoded version stays at 4 instead of changing to 6. Both archive checksums match the public index.
+
+## Google Cloud ownership recovery on 16 December 2026
+
+The [offline provider tests](../../backends/foundation_deployment_gcp/tests/kms/live.rs) reproduce [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) before the repair.
+All seven tests pass on macOS after the repair. A failed reservation sends no request.
+A failed first checkpoint and failed cleanup retain the exact version for a new client.
+After a lost second reply, the provider refuses another deployment and checks only the first version.
+An older record without a pending request still permits cleanup.
+These tests use simulated responses. The live Google Cloud test in #2362 remains separate.
