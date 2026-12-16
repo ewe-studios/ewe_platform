@@ -3643,3 +3643,11 @@ Docker requires a command when it creates the export container, even when the co
 Use a temporary command only when the source has no entry point or command.
 Build the image manifest from the original configuration and the explicit import options.
 A second import with the same source and capacity can reuse the first manifest. Test this case separately.
+
+## Local image tag defaults on 16 December 2026
+
+A disk key identifies the source, architecture, and capacity. The command has no effect on the disk contents.
+A shared immutable manifest keeps the first disk command. A local tag can specify a different command.
+The store reads the key and command from one record. An atomic replacement keeps readers from seeing a partial update.
+A no-command reimport keeps an existing tag command only when the tag still selects the same disk.
+The image removal scan reads both plain keys and versioned records so it removes each alias of the shared disk.

@@ -230,6 +230,36 @@ If the image has no stored command, supply one after `--`.
 The operator reports usage status 64 and releases the sandbox if that command is missing.
 Runs through a control-plane endpoint also require an explicit command.
 
+## Keep a different default command for each local tag
+
+On the operator host, use a preview that includes [issue 2602](https://github.com/ewe-studios/ewe_platform/issues/2602).
+Use a local Docker image for the host architecture. The example uses `alpine:3.22`.
+Choose unused local image tags. A configured guest driver is required for the run commands.
+
+```sh
+ewe_sandbox image import docker:alpine:3.22 --no-pull --tag command-first --guest-disk-size-mib 32 --cmd '["/bin/echo","first"]'
+ewe_sandbox image import docker:alpine:3.22 --no-pull --tag command-second --guest-disk-size-mib 32 --cmd '["/bin/echo","second"]'
+ewe_sandbox image list
+ewe_sandbox run --image command-first
+ewe_sandbox run --image command-second
+ewe_sandbox run --image command-second -- /bin/echo override
+ewe_sandbox image rm command-first
+```
+
+The second import reports that the image is already in the store. The list shows one disk.
+The run commands print `first`, `second`, and `override`, in that order.
+An explicit run command affects only that run.
+Require a tag to set a different command for a disk already in the store.
+An import without `--cmd` keeps the saved command when the same tag still selects the same disk.
+A new tag without `--cmd` uses the stored disk default.
+The removal command removes the shared disk and every tag that selects it.
+
+Dark Tower Linux x86-64 verified both commands through separate operator invocations against the same disk.
+It verified cache reuse, unchanged disk and manifest digests, and removal of all aliases.
+The [image import tests](../../tests/images/import.rs) check one export, reopened defaults, and the configured record limit.
+The [command-line test](../../tests/images/import/cli_flow.rs) uses a simulated guest.
+It checks both tag defaults and an explicit override for one run, followed by the unchanged tag default.
+
 ## Import a Docker image without a default command
 
 On Linux, use a preview operator that includes [issue 2599](https://github.com/ewe-studios/ewe_platform/issues/2599).

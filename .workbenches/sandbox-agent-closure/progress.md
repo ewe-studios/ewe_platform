@@ -1087,3 +1087,9 @@ Issue #2602 tracks the separate cache behavior.
 
 The [offline checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#cloudflare-permission-checks-on-16-december-2026) cover explicit provider denials and partial failures.
 The owner approves separate host records for deployment progress and single-use receipts.
+
+## Local image commands on 16 December 2026
+
+The [Docker import check](../../specifications/77-foundation-platform-sandbox/progress.md#local-image-tag-commands-on-16-december-2026) verifies separate startup commands for issue #2602.
+Dark Tower verifies the tags across separate processes. The disk and manifest keep their original checksums.
+A repeated import without a command keeps the saved command when the tag still selects the same disk.

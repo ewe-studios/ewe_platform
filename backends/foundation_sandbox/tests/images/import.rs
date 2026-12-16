@@ -580,6 +580,173 @@ fn import_cache_hit() {
     );
 }
 
+/// [Keep a different default command for each local tag](../../docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag).
+#[test]
+fn cached_import_preserves_independent_commands_for_two_tags() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new(2602);
+    harness.docker.add_image(IMAGE);
+    harness
+        .docker
+        .set_export(ExportBody::Bytes(archive_bytes()));
+    let first_command = vec!["/bin/echo".to_string(), "first".to_string()];
+    let second_command = vec!["/bin/echo".to_string(), "second".to_string()];
+    crate::pool::block_on(async {
+        let mut options = Harness::options();
+        options.tag = Some("first".into());
+        options.cmd = Some(first_command.clone());
+        let first = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), options.clone())
+            .await
+            .expect("import the first tag");
+        options.tag = Some("second".into());
+        options.cmd = Some(second_command.clone());
+        let second = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), options)
+            .await
+            .expect("reuse the disk for the second tag");
+        assert!(!first.cached);
+        assert!(second.cached);
+        assert_eq!(first.manifest.key, second.manifest.key);
+        assert_eq!(harness.create_calls(), 1);
+        assert_eq!(harness.export_calls(), 1);
+        assert_eq!(harness.driver.launch_calls(), 0);
+
+        let (ctx, _clock) = crate::control::support::ctx(2603);
+        super::support::inject_files(&ctx, &harness.directory);
+        let reopened = ImageStore::new(
+            ctx,
+            super::support::host(&harness.directory, ImageLimits::default()),
+        );
+        let (first_disk, first_saved) = reopened
+            .resolve(&first.image)
+            .await
+            .expect("reopen the first tag");
+        let (second_disk, second_saved) = reopened
+            .resolve(&second.image)
+            .await
+            .expect("reopen the second tag");
+        assert_eq!(first_disk, second_disk);
+        assert_eq!(reopened.list().await.expect("one committed disk").len(), 1);
+        assert_eq!(first_saved.cmd, Some(first_command));
+        assert_eq!(second_saved.cmd, Some(second_command));
+        assert_eq!(second.manifest, second_saved);
+        let key = ImageRef::Key(first.manifest.key);
+        let (_, canonical) = reopened
+            .resolve(&key)
+            .await
+            .expect("read the canonical manifest");
+        assert_eq!(canonical.cmd, first_saved.cmd);
+
+        let mut warm = Harness::options();
+        warm.tag = Some("second".into());
+        warm.cmd = None;
+        let unchanged = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), warm.clone())
+            .await
+            .expect("an omitted command keeps an existing tag default");
+        assert_eq!(unchanged.manifest.cmd, second_saved.cmd);
+        warm.tag = Some("new-tag".into());
+        let inherited = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), warm)
+            .await
+            .expect("a new tag inherits the original disk default");
+        assert_eq!(inherited.manifest.cmd, canonical.cmd);
+
+        let mut untagged = Harness::options();
+        untagged.tag = None;
+        untagged.cmd = Some(vec!["/bin/false".into()]);
+        let refused = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), untagged)
+            .await
+            .expect_err("a changed command needs a tag");
+        assert!(refused.to_string().contains("requires an explicit tag"));
+        assert_eq!(harness.export_calls(), 1);
+
+        reopened
+            .remove(&key)
+            .await
+            .expect("remove the shared disk and both aliases");
+        assert!(
+            !harness
+                .directory
+                .path()
+                .join("cache/images/tags/first")
+                .exists()
+        );
+        assert!(
+            !harness
+                .directory
+                .path()
+                .join("cache/images/tags/second")
+                .exists()
+        );
+    });
+}
+
+/// [Keep a different default command for each local tag](../../docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag).
+#[test]
+fn oversized_tag_record_keeps_the_previous_tag_readable() {
+    let _serial = crate::control::support::serial();
+    let harness =
+        Harness::with_image_limits(2604, ImageLimits::default().with_tag_record_max_bytes(128));
+    harness.docker.add_image(IMAGE);
+    harness
+        .docker
+        .set_export(ExportBody::Bytes(archive_bytes()));
+    crate::pool::block_on(async {
+        let mut options = Harness::options();
+        options.tag = Some("bounded".into());
+        options.cmd = None;
+        let first = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), options.clone())
+            .await
+            .expect("a plain key tag stays supported");
+        // This fits as raw input but exceeds the configured limit when escaped as JSON.
+        options.cmd = Some(vec![r"\".repeat(64)]);
+        let error = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), options)
+            .await
+            .expect_err("an oversized tag must fail without replacement");
+        assert!(error.to_string().contains("128 bytes"));
+        let (_, saved) = harness
+            .store
+            .resolve(&first.image)
+            .await
+            .expect("keep the plain tag");
+        assert_eq!(saved, first.manifest);
+
+        // A command published under a larger limit remains intact after a limit reduction.
+        let tag = harness.directory.path().join("cache/images/tags/bounded");
+        let larger_record = serde_json::to_vec(&serde_json::json!({
+            "schema": 1, "key": first.manifest.key, "command": ["x".repeat(128)],
+        }))
+        .expect("encode a record that fits the default limit");
+        std::fs::write(&tag, &larger_record).expect("save the record from the previous limit");
+        let mut no_command = Harness::options();
+        no_command.cmd = None;
+        no_command.tag = Some("bounded".into());
+        harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), no_command)
+            .await
+            .expect_err("reject the bounded read without clearing the saved command");
+        assert_eq!(
+            std::fs::read(tag).expect("read the retained tag"),
+            larger_record
+        );
+
+        assert_eq!(harness.export_calls(), 1);
+    });
+}
+
 #[test]
 fn import_arch_mismatch() {
     let _serial = crate::control::support::serial();

@@ -2967,3 +2967,18 @@ The first manifest has no command. The second stores the explicit override.
 Docker creates, exports and removes each temporary container without starting it.
 The focused Linux regression passes. All 45 selected image and Docker tests pass on macOS.
 [Issue #2602](https://github.com/ewe-studios/ewe_platform/issues/2602) tracks a changed command on a later cache hit.
+
+## Local image tag commands on 16 December 2026
+
+[Issue #2602](https://github.com/ewe-studios/ewe_platform/issues/2602) adds a bounded command record to each local image tag.
+The record retains the original disk key. The store reads existing plain-key tags and release tags.
+An explicit command updates the local tag. An omitted command preserves an existing command for the same tag and disk.
+
+On Dark Tower Linux x86-64, the operator imported two tags for one Docker image through separate invocations.
+The second import reported a cache hit. The existing disk and manifest kept their SHA-256 digests.
+Independent invocations verified both tags and the disk key. An untagged command change exited with status 125.
+The removal command removed the shared disk and all aliases. The test removed only its Docker tag and temporary state.
+The simulated command-line test observed four guest commands in order: first, second, override, and second again.
+The image and concurrent build sweep passed 111 tests. Six focused tests passed after the bounded read correction.
+The command-line suite passed four tests, including the new dispatch test.
+The [import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag) records the workflow.
