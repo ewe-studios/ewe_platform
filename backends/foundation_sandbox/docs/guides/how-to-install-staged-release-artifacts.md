@@ -154,17 +154,21 @@ The test removes the profile and staged copies after the check. [Production rele
 
 ### Install the published version 6 release on macOS
 
-On the Apple Silicon host, use OpenSSL 3.5 or later.
-Get `install-release.sh` from the public release and verify it against the signed release manifest.
-Use the public key from the tagged repository source. [Published release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10)
+On the Apple Silicon host, use Bash, curl, Python 3 and OpenSSL 3.5 or later.
 
-```sh
-bash ./install-release.sh --tag agent_sandbox-v0.0.10
-"$HOME/.local/bin/ewe_sandbox" doctor --driver libkrun
+```bash
+curl -fsSL https://ewe-studios.github.io/ewe-sandbox/install.sh | bash
 ```
 
-The installer puts the operator in the default location and runs the operator install.
-The operator selects libkrun and uses the published version 6 catalog.
+Open a new terminal and check the operator and its local runtime.
+
+```sh
+ewe_sandbox --help
+ewe_sandbox doctor --driver libkrun
+```
+
+The installer verifies the [published release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) and prepares libkrun with the version 6 catalog.
+For an optional independent check, see [Release signing](../../../../docs/release-signing.md#install-order).
 
 On Apple M5 with macOS 27.2.1, the public install and a second operator install succeed in a fresh profile.
 Doctor reports `libkrun: ok`.

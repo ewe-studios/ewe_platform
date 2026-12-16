@@ -18,51 +18,42 @@ machine (microVM) starts the guest command as process identifier 1.
 The native release packages cover Linux x86-64 and Arm64, Apple Silicon macOS,
 and Windows x86-64. Intel macOS is outside this release matrix. Match the guest
 command and the Linux kernel and image to the execution host architecture.
-Use `agent_sandbox doctor` to see the drivers built into the command and the
+Use `ewe_sandbox doctor` to see the drivers built into the command and the
 checks for each. Install a driver or prepare its prerequisites on the machine
 that runs it.
 
 ## Install the host command
 
-On Linux, Apple Silicon macOS, or Windows with Git Bash, use Bash, curl, and Python 3.
-Use OpenSSL 3.5 or later.
-Run the following commands from the repository root.
-For a [signed release download](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10), keep the trusted public key beside the installer.
-Use `bash ./install-release.sh --tag agent_sandbox-v0.0.10 --download-only`
-from that directory.
+Install the command on your client and each Linux execution host.
+Use Bash, curl, Python 3 and OpenSSL 3.5 or later. On Windows, use Git Bash.
 
 ```bash
-bash scripts/sandbox/install-release.sh --tag agent_sandbox-v0.0.10 --download-only
-"$HOME/.local/bin/ewe_sandbox" --version
+curl -fsSL https://ewe-studios.github.io/ewe-sandbox/install.sh | bash
 ```
 
-If your current shell cannot find the command, open a new shell.
-Use `--tag RELEASE_TAG` to select the release. Use `--bin-dir DIRECTORY` to
-select the command directory.
-See the [project site](https://ewe-studios.github.io/ewe-sandbox/).
+Open a new terminal and check the command.
 
-The installer downloads `operator-release.json` and its signature first.
-It verifies the ML-DSA-65 signature with the public key beside the installer.
-The release attaches `release-key.pub` and `release-key.pub.sha256` in the same
-directory as `install-release.sh`. Keep the key beside the installer.
-The installer stops before any download when the key is absent or is not
-ML-DSA-65.
-It then verifies the archive SHA-256 and every archive member.
-It stops when a check fails. It needs OpenSSL 3.5 or later.
-It adds the binary directory to the Bash, Zsh, or Fish search path.
-It makes the same verified executable available as `ewe_sandbox` and `agent_sandbox`.
-Without `--download-only`, it also runs local runtime setup on Linux and Apple Silicon macOS.
-Run `ewe_sandbox install` on the Linux or Apple Silicon macOS execution host
-to prepare its runtime. On Windows, use the downloaded command as a remote
-client.
+```bash
+ewe_sandbox --help
+```
+
+The installer verifies the release signature, the archive and its contents automatically.
+It prepares the local runtime on Linux and Apple Silicon macOS.
+Windows uses the command as a remote client.
+See the [project site](https://ewe-studios.github.io/ewe-sandbox/) for examples.
+
+### Optional release verification and advanced installation
+
+For an independent check, follow [Release signing](release-signing.md#install-order).
+For a specific version, download the installer and public key from the [signed release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10).
+Keep `release-key.pub` beside `install-release.sh`.
+Use `--tag RELEASE_TAG` to select the release and `--bin-dir DIRECTORY` to select the command directory.
+Use `--download-only` to skip runtime setup. Run `ewe_sandbox install` later on the execution host.
 
 On Linux, the installer keeps each version in a separate directory.
-It records `install.json` in each version. It moves one `current` link with an
-atomic replace. Use `--rollback` to return to the previous verified version.
+It records `install.json` in each version and replaces the `current` link in one operation.
+Use `--rollback` to return to the previous verified version.
 Use `--prune --keep N` to remove old versions.
-See [Release signing](release-signing.md#install-order) for the check order and
-the limit options.
-
 
 The signed installer selects the archive for the host.
 

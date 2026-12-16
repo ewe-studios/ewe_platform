@@ -2994,3 +2994,11 @@ The checks do not reproduce #2139. The separate boot check exposes #2617 with a 
 
 The [staged installation check](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) passes on Dark Tower with masks 077 and 022.
 Both boots use the signed release guest assets and the updated operator. The private directories retain mode 0700.
+
+## One-command installation on 16 December 2026
+
+[Site change 7a9e44a](https://github.com/ewe-studios/ewe-sandbox/commit/7a9e44a47faff9780a25d24df8af398b871ea74a) restores one installation command for #2621.
+The site pins version 0.0.10. Update the tag and file digests when the site adopts a new release.
+The [installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) uses the same command.
+On Apple silicon macOS, the published source script installs the operator and Linux guest in a clean profile.
+The version, help and libkrun checks pass. Failed downloads, changed files and installer errors stop installation.

@@ -1137,3 +1137,9 @@ All five strict lint profiles and 19 focused tests pass on macOS for #2619.
 Dark Tower boots the linked Firecracker operator with both file creation masks for #2617.
 The authentication lint profile for #2620 and all three standard route tests pass.
 Issue #2622 tracks a separate native startup failure that also occurs on the original revision.
+
+## Public installation on 16 December 2026
+
+The owner requires one curl command piped to Bash. Site commit 7a9e44a and both platform guides use this command for #2621.
+The installer retrieves the public key and checks the release automatically. Manual checks remain optional.
+The full installation from the published source passes on Apple silicon macOS with version 0.0.10.

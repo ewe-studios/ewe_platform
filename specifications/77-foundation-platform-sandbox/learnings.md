@@ -3660,3 +3660,9 @@ Measure shutdown from the final asset message. A cached installation can still s
 ## Jail input permissions on 16 December 2026
 
 The file creation mask can remove read access for the jail monitor. Set the intended permissions through the new file descriptor.
+
+## One-command installation on 16 December 2026
+
+Bash reads the public command from a pipe. The release installer needs its own file path and a public key beside it.
+The site script creates a private directory for both files. It checks both digests and starts the installer from that directory.
+The release installer checks the signature and the package contents. The user supplies no key.
