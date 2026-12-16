@@ -15,6 +15,16 @@ Monthly Revenue shows the money scale. Visitors by Device shows the four-part st
 ![Radar examples above Monthly Revenue and Revenue by Region](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
 
 ![Device stacks and Signups above solid Orders and Refunds](../../../design/explorer-review/reference/light/13-chart-page5.jpg)
+
+### Read the first device guide
+
+In the live light Kit window at 953 × 1038 pixels, align the device baseline at y 464.
+The eight centers run from x 306 to 562. The Apr 1 guide covers x 295–316.
+Point near (305, 423). The white box occupies approximately x 312–463 and y 264–415.
+Use Apr 1 as the heading. Under it place desktop 222, mobile 111, tablet 67 and watch 28.
+Each row has a blue marker from darkest to lightest. The final total 428 has no marker.
+Keep numbers right aligned. Moving down to the date at y 477 clears both box and guide.
+
 <!-- shared-kit-end -->
 
 ## Context

@@ -534,7 +534,7 @@ Scenario: Leave the device plot
   Then the guide and the value box disappear
 ```
 
-The first four examples use live Kit observations. The device examples use the Kit device table and stacked chart behavior.
+All six examples use live Kit observations. The first device band shows the total for all four colors.
 
 
 ### Follow every chart row as the panel changes width
@@ -606,6 +606,26 @@ Scenario: Compare December revenue before rounding
 ```
 
 Use 61,500 and 41,000 to calculate the percentage. Rounding the amounts first changes the result.
+
+
+### Compare the live chart tooltips at a narrow width
+
+The light Mac window measures 953 × 1038 pixels. Plot coordinates change with scrolling.
+Use the named card and datum to identify each target. Each linked feature gives the content and placement.
+
+| Card | Pointer target | Result |
+| --- | --- | --- |
+| 12 | [First device stack](../../109-plot/features/03-story.md#read-the-first-device-guide) | Four colors and total 428 |
+| 18 | [June cash flow](../../111-bar-chart/features/03-story.md#compare-the-bar-label-with-the-pointer-value) | Red Net -$900 |
+| 19 and 23 | [February](../../111-bar-chart/features/03-story.md#compare-the-bar-label-with-the-pointer-value) | Downloads 1819 or Sessions 37784 |
+| 25 | [December recurring revenue](../../112-line-chart/features/03-story.md#read-the-end-of-the-revenue-curve) | MRR $53K |
+| 31 and 32 | [December comparison and morning price](../../110-area-chart/features/03-story.md#compare-the-two-bottom-area-plots) | Change +50.0% and Price 147.65 |
+| 33 and 36 | [Falling and rising candles](../../115-candlestick-chart/features/03-story.md#inspect-a-day-between-axis-labels) | Four red or four green markers |
+| 37 and 38 | [Automotive](../../116-sankey-chart/features/03-story.md#read-the-same-node-in-both-years) | One line in 2025 and two in 2024 |
+
+At the bottom scroll limit the final pair spans y 593–992. Replay stays at the top right.
+During replay the candle series draws again from the left. The statements remain below it.
+After the entrance all forty sessions return. The card positions and toolbar stay fixed.
 
 <!-- kit-reference-end -->
 

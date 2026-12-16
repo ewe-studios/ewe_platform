@@ -42,6 +42,22 @@ Scenario: Read the last conversion point
 ![Subscription steps and deployment dots above Active Users and Sessions](../../../design/explorer-review/reference/light/13-chart-page13.jpg)
 
 ![End of the line group above the four area charts](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
+
+### Read the end of the revenue curve
+
+The light 953 × 1038 Mac window shows Monthly Recurring Revenue to the left of Conversion Rate.
+The curve uses horizontal rules at $0, $14K, $28K, $42K and $56K.
+The time labels read Jan, May, Aug and Dec. The series name MRR means monthly recurring revenue.
+
+```gherkin
+Scenario: Read the last marker
+  Given Monthly Recurring Revenue starts its card at y 577
+  When I point near (569, 674) on the final segment
+  Then the endpoint has a blue dot inside a larger pale circle near (579, 669)
+  And a white box to the left shows Dec above a blue swatch, MRR and $53K
+  And the footnote still compares $53K in December with $39K in January
+```
+
 <!-- shared-kit-end -->
 
 ## Context

@@ -15,6 +15,28 @@ The Daily and Narrow bodies examples precede Wide bodies and Every tenth label. 
 ![Revenue comparison and intraday area above the first two candle cards](../../../design/explorer-review/reference/light/13-chart-page15.jpg)
 
 ![Final candles above both annual income statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+
+### Inspect a day between axis labels
+
+These live readings use the 953 × 1038 light Mac window.
+Read Open, High, Low and Close in that order under the date. Align amounts at the right.
+All four swatches follow the direction of the session. A vertical band marks the session.
+
+| Card | Date | Open | High | Low | Close | Swatches |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Daily | Jul 25 | $187.45 | $188.32 | $185.14 | $185.97 | Red |
+| Every tenth label | Jun 6 | $189.83 | $190.63 | $188.50 | $190.42 | Green |
+
+```gherkin
+Scenario: Inspect the fifth session with sparse labels
+  Given Every tenth label prints Jun 13, Jun 27, Jul 11 and Jul 25
+  When I point to the fifth candle
+  Then the box shows Jun 6 and the four green values above
+  And the time axis retains its original four labels
+```
+
+On Daily, the Jul 25 box opens to the left of the final candle. Its closing value matches the footnote.
+
 <!-- shared-kit-end -->
 
 ## Context
