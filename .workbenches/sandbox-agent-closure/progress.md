@@ -897,3 +897,6 @@ Both native preset jobs pass. GitHub accepts the environment review and queues t
 
 The [production kernel and preset checks](../../specifications/77-foundation-platform-sandbox/progress.md#production-preset-verification-on-16-december-2026) pass for all four native entries.
 The staged Mac operator boots before and after repair. The protected Worker image upload succeeds.
+
+[All seven preset entries](../../specifications/77-foundation-platform-sandbox/progress.md#version-6-preset-inputs-on-16-december-2026) match the production inputs.
+The current [local Worker checks](../../specifications/77-foundation-platform-sandbox/progress.md#local-cloudflare-checks-on-16-december-2026) cover both image classes and two private services.

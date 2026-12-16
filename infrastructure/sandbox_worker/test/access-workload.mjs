@@ -1,4 +1,4 @@
-// See the operator workflow in ../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md.
+// See ../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
@@ -30,8 +30,10 @@ if (serviceImage) {
 }
 const base = { Oci: "docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419" };
 const service = "/ewe.sandbox.control.v1.SandboxService/";
+const containerService = "/ewe.sandbox.container.v1.ContainerService/";
 const privateHeader = "ewe-forwarded-workload-owner";
 const fixturePort = 8021;
+const fixturePath = "/version";
 const fixtureProgram = (reply) => String.raw`from http.server import BaseHTTPRequestHandler, HTTPServer
 
 class FixtureService(BaseHTTPRequestHandler):
@@ -41,7 +43,7 @@ class FixtureService(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        if self.path != "/version" or not getattr(self.server, "probed", False):
+        if self.path != ${JSON.stringify(fixturePath)} or not getattr(self.server, "probed", False):
             self.send_error(503, "The Worker must send its readiness probe first.")
             return
         self.send_response(200)
@@ -148,24 +150,28 @@ function messages(bytes) {
   return frames;
 }
 
-async function call(worker, method, body, token, extra = {}) {
+async function call(worker, method, body, token, extra = {}, servicePrefix = service) {
   const headers = {
     "Content-Type": "application/connect+json",
     "Connect-Protocol-Version": "1",
     ...extra,
   };
   if (token) headers["CF-Access-JWT-Assertion"] = token;
-  return worker.dispatchFetch("http://fixture.test" + service + method, {
+  return worker.dispatchFetch("http://fixture.test" + servicePrefix + method, {
     method: "POST", headers, body, signal: AbortSignal.timeout(180_000),
   });
 }
 
-async function expectUnauthenticated(response) {
+async function expectStreamError(response, code) {
   assert.equal(response.status, 200);
   const frames = messages(Buffer.from(await response.arrayBuffer()));
   assert.equal(frames.length, 1, JSON.stringify(frames));
   assert.equal(frames[0].flags, 2);
-  assert.equal(frames[0].message.error.code, "unauthenticated", JSON.stringify(frames));
+  assert.equal(frames[0].message.error.code, code, JSON.stringify(frames));
+}
+
+function expectUnauthenticated(response) {
+  return expectStreamError(response, "unauthenticated");
 }
 
 async function successfulStream(pending) {
@@ -221,6 +227,10 @@ async function checkOwnService({ worker, actor, id, reply, request }) {
   assert.equal(preflight.status, 200, await preflight.clone().text());
   assert.equal((await preflight.json()).existing_id, id);
   const output = await successfulStream(call(worker, "WorkloadFetch", request, assertion(actor)));
+  expectServiceReply(output, reply);
+}
+
+function expectServiceReply(output, reply) {
   assert.equal(output[0]?.Head?.status, 200, JSON.stringify(output));
   const body = Buffer.concat(output.slice(1).map(({ Chunk }) => Buffer.from(Chunk.data, "base64")));
   assert.equal(body.toString(), reply);
@@ -291,27 +301,41 @@ async function checkPrivateServices(workers) {
       const events = await successfulStream(call(worker, "WorkloadActivate", frame(receipt), assertion(actor)));
       const id = events.find((event) => event.ready)?.ready?.id;
       assert.match(id, /^[0-9a-f]{12}$/, JSON.stringify(events));
-      const request = frame({ sandbox_id: id, method: "GET", path: "/version", headers: [], body: "" });
-      active.push({ worker, actor, id, reply, request });
+      const serviceRequest = { method: "GET", path: fixturePath, headers: [], body: "" };
+      const request = frame({ sandbox_id: id, ...serviceRequest });
+      const portRequest = frame({ container_id: id, port: fixturePort, request: serviceRequest });
+      active.push({ worker, actor, id, reply, request, portRequest });
       assert.equal(id, receipt.id);
     }
     assert.notEqual(active[0].id, active[1].id);
     for (const [index, current] of active.entries()) {
-      const { worker, actor, id, request } = current;
+      const { worker, actor, id, reply, request, portRequest } = current;
       const other = active[1 - index];
       const foreign = assertion(actor, { sub: "different-owner" });
       const forged = { [privateHeader]: JSON.stringify({ project: actor.project, fingerprint: Array(32).fill(7) }) };
       for (const token of [undefined, foreign, assertion(other.actor)]) {
         await expectUnauthenticated(await call(worker, "WorkloadFetch", request, token, forged));
+        await expectUnauthenticated(await call(worker, "Fetch", portRequest, token, forged, containerService));
       }
       await expectUnauthenticated(await call(worker, "WorkloadFetch", other.request, assertion(actor)));
+      await expectStreamError(
+        await call(worker, "Fetch", other.portRequest, assertion(actor), {}, containerService),
+        "not_found",
+      );
       const stop = await unary(worker, "Stop", { sandbox_id: id }, foreign);
       assert.equal(stop.status, 401, await stop.clone().text());
       assert.equal((await stop.json()).code, "unauthenticated");
       await checkOwnService(current);
+      const forwarded = await successfulStream(call(worker, "Fetch", portRequest, assertion(actor), {}, containerService));
+      expectServiceReply(forwarded, reply);
+      const direct = await worker.dispatchFetch("http://fixture.test" + fixturePath, {
+        headers: { "CF-Access-JWT-Assertion": assertion(actor) },
+      });
+      assert.equal(direct.status, 404, await direct.text());
       if (process.env.EWE_CHECK_BACKGROUND_RESULT === "1") await checkBackgroundResult(current);
     }
     console.log("Two local projects select the same workload name and return their own staged replies.");
+    console.log("Both owners also fetch their service through the explicit port RPC. Direct HTTP returns 404.");
     console.log("Anonymous, foreign-subject and foreign-project requests fail. Both workloads survive denied Stop.");
   } finally {
     const stopped = await Promise.allSettled(active.map(async ({ worker, actor, id }) => {

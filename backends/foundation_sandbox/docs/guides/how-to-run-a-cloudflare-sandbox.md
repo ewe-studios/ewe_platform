@@ -179,7 +179,12 @@ The program returns a reply for this run only after it receives the readiness pr
 The fixture uses two local projects and test assertions.
 Both projects activate the same name and return different service replies.
 The name lookup selects the current sandbox in each project.
-The fixture denies anonymous and foreign access. It stops both temporary workloads after the check.
+On macOS with Kiri, both owners also receive their exact reply through the authenticated `ContainerService/Fetch` remote procedure call (RPC).
+Anonymous requests and requests from another subject or project fail for both RPC paths.
+Each owner also uses its own identity with the other project's sandbox identifier.
+Both RPC paths return an error with no service bytes.
+A direct Hypertext Transfer Protocol (HTTP) request to the same service path returns status 404.
+The fixture stops both temporary workloads after the check.
 
 ## Filesystem snapshots
 

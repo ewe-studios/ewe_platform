@@ -59,3 +59,9 @@ Evidence: Run 49664915875 must produce the version 6 inputs before catalog verif
 Both production native presets pass static verification. The signed catalog waits for image upload.
 
 Evidence: Run 49664915875. Both archive hashes, all four disk and guest digests, agent permissions and processor types match.
+
+## 12 · verifying
+
+All seven production preset inputs match the tagged source. Check the final catalog and signature separately.
+
+Evidence: Job 153041198852 succeeds. Artifact 16948836357 contains the four native rows, two Docker rows and Worker row.

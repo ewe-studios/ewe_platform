@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 257,
+  "revision": 258,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -144,8 +144,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Check the latest hosted release and run the approved local preset checks for issue 2076. Keep publication separate.",
-      "status": "waiting",
-      "revision": 11,
+      "status": "verifying",
+      "revision": 12,
       "resume_required": true,
       "pending": false,
       "history": [

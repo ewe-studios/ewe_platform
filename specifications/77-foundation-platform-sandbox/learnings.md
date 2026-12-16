@@ -3524,3 +3524,9 @@ The grouped request preserves the identity fields. The original registration met
 
 The release stores the preset kernels in separate recipe archives.
 Compare each manifest entry with its recipe archive and check the kernel inside that archive.
+
+The preset input archive contains the Docker index reference. The assembly job compares the actual index with both platform digests.
+Check the job result and the archive together.
+
+A successful service lookup does not prove that the owner can fetch a reply through a specific port.
+Check the named service and the container port separately. Verify the response bytes on both paths.

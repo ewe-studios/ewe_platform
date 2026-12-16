@@ -2764,3 +2764,24 @@ The default installation and both explicit installs select one runtime generatio
 After the original package moves, the operator starts Alpine without network access.
 The diagnostic identifies the missing firmware. Repair restores the packaged bytes. The second boot also prints `ready`.
 The release workflow uploads the verified Worker image after review. The version 6 catalog remains a separate check.
+
+## Version 6 preset inputs on 16 December 2026
+
+The [assembly job](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153041198852) passes.
+All seven entries in [the input archive](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/artifacts/16948836357) match the same release revision.
+Four entries select the native disks and kernels. Two entries select one Docker index in `ewestudios/agent-rpc-preset`.
+The job checks both Linux processor types and their exact image digests.
+The seventh entry matches the protected Worker image and its deployment archive.
+
+## Local Cloudflare checks on 16 December 2026
+
+On macOS, 152 native Cloudflare tests and two filesystem and backup tests pass.
+The deployment digest check and three cleanup checks also pass.
+The Worker build uses source from `097e15c0f`. The WebAssembly digest is `41021226d85d131b1cb4bd92997643d80715d82074b69ac7c5edd7dcc2cae003`.
+The [two-class check](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) runs both pinned images with Kiri.
+Each image returns its own reply. The Worker rejects an unknown digest. All three stop requests succeed.
+The [private services check](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services) verifies distinct replies for two local owners.
+The check uses signed test identities. Hosted checks still need the approved Cloudflare environment.
+Each owner receives the expected reply through the named service and explicit port.
+A valid owner who supplies the other sandbox identifier receives one error and no service bytes on either path.
+The Worker rejects anonymous requests and requests from other owners. Both stop requests succeed.
