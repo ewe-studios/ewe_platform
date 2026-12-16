@@ -2746,3 +2746,10 @@ The [local Worker check](../../backends/foundation_sandbox/docs/guides/how-to-ru
 A stop during accepted container startup returns status 400 before selection.
 With the fix, both stop and forced termination return status 200 and leave no selected workload.
 Nine offline workload tests pass. The Mac uses Kiri and the local linker workaround from #2478.
+
+## Receipt storage checks on 16 December 2026
+
+All 11 [offline Cloudflare workload tests](../../backends/foundation_sandbox/tests/cloudflare/workload.rs) pass on macOS for #2572.
+A fresh handler rejects a second claim during activation and after the first handler cancels the operation.
+After completion, only the original caller in the original project receives the saved result.
+The [guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) distinguishes these checks from hosted verification.

@@ -576,3 +576,142 @@ fn workload_alarm_keeps_the_earlier_deadline_without_rewriting_container_expiry(
         }
     });
 }
+
+/// See the [Cloudflare activation guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects).
+#[test]
+fn reopened_slot_rejects_a_second_claim_and_returns_the_saved_result_to_the_owner() {
+    use foundation_sandbox::shared::error::SandboxError;
+
+    let (ctx, _) = simulated_ctx(619);
+    let storage = Arc::new(MemoryDoStorage::new());
+    let open = || {
+        WorkloadSlot::new(
+            storage.clone(),
+            Arc::new(FakeAlarm::new()),
+            CloudflareWorkloadLimits::default(),
+        )
+    };
+    let caller = owner(1, "owner");
+    let foreign_caller = owner(1, "foreign");
+    let foreign_project = owner(2, "owner");
+    let result = WorkloadResult {
+        id: "1a2b3c4d5e6f".parse().unwrap(),
+        service_address: None,
+    };
+
+    block_on(async {
+        let original = open();
+        original
+            .stage(
+                &ctx,
+                caller.clone(),
+                begin(b"archive"),
+                futures::stream::iter([Ok(WorkloadUpload::Chunk(b"archive".to_vec()))]),
+                &SandboxLimits::default(),
+            )
+            .await
+            .unwrap();
+        let budget = Duration::from_secs(10);
+        let ClaimedWorkload::Activate { bytes, .. } = original
+            .claim_for_activation(&ctx, &caller, budget, || Ok(()))
+            .await
+            .unwrap()
+        else {
+            panic!("the verified upload must grant its first claim");
+        };
+
+        let reopened = open();
+        let duplicate = reopened
+            .claim_for_activation(&ctx, &caller, budget, || {
+                panic!("a second claim must not run")
+            })
+            .await;
+        assert!(
+            matches!(duplicate, Err(error) if matches!(error.current_context(), SandboxError::InvalidSpec { .. }))
+        );
+        assert_eq!(
+            bytes.try_collect::<Vec<_>>().await.unwrap(),
+            [b"archive".to_vec()]
+        );
+
+        original
+            .complete(&ctx, &caller, result.clone())
+            .await
+            .unwrap();
+        drop(original);
+        drop(reopened);
+
+        let completed = open();
+        for foreign in [&foreign_caller, &foreign_project] {
+            let replay = completed
+                .claim_for_activation(&ctx, foreign, budget, || {
+                    panic!("foreign claims must not run")
+                })
+                .await;
+            assert!(
+                matches!(replay, Err(error) if matches!(error.current_context(), SandboxError::Unauthorized))
+            );
+        }
+        let ClaimedWorkload::Complete(saved) = completed
+            .claim_for_activation(&ctx, &caller, budget, || {
+                panic!("readback must not claim again")
+            })
+            .await
+            .unwrap()
+        else {
+            panic!("the owner must receive the saved result instead of the upload");
+        };
+        assert_eq!(saved, result);
+    });
+}
+
+/// See the [Cloudflare activation guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects).
+#[test]
+fn reopened_slot_rejects_replay_after_activation_aborts() {
+    use foundation_sandbox::shared::error::SandboxError;
+
+    let (ctx, _) = simulated_ctx(620);
+    let storage = Arc::new(MemoryDoStorage::new());
+    let open = || {
+        WorkloadSlot::new(
+            storage.clone(),
+            Arc::new(FakeAlarm::new()),
+            CloudflareWorkloadLimits::default(),
+        )
+    };
+    let caller = owner(1, "owner");
+
+    block_on(async {
+        let original = open();
+        original
+            .stage(
+                &ctx,
+                caller.clone(),
+                begin(b"archive"),
+                futures::stream::iter([Ok(WorkloadUpload::Chunk(b"archive".to_vec()))]),
+                &SandboxLimits::default(),
+            )
+            .await
+            .unwrap();
+        let budget = Duration::from_secs(10);
+        assert!(matches!(
+            original
+                .claim_for_activation(&ctx, &caller, budget, || Ok(()))
+                .await
+                .unwrap(),
+            ClaimedWorkload::Activate { .. }
+        ));
+        original.abort(&caller).await.unwrap();
+        drop(original);
+
+        assert!(storage.keys().is_empty());
+        let replay = open()
+            .claim_for_activation(&ctx, &caller, budget, || {
+                panic!("an aborted claim must not run again")
+            })
+            .await;
+        assert!(
+            matches!(replay, Err(error) if matches!(error.current_context(), SandboxError::Unauthorized))
+        );
+    });
+}

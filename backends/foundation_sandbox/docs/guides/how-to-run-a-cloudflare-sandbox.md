@@ -204,6 +204,11 @@ The same local check sends `Stop` and `Kill` in separate runs after acceptance a
 Each command waits for that activation to finish, then removes the workload.
 Both commands succeed on the Mac with Kiri. The name has no selected workload after each command.
 
+The [offline receipt checks](../../tests/cloudflare/workload.rs) reopen the same simulated storage on macOS.
+A new handler rejects a second request to activate the same upload during startup or after a failure.
+Only the original caller in the original project can read the saved result.
+These checks use local storage. They do not restart a hosted Worker.
+
 ## Filesystem snapshots
 
 Use a preview library host with two sandbox handles. The source guest needs the tape archive utility (`tar`).

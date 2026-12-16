@@ -939,3 +939,5 @@ The unchanged provider suite passes all six tests on macOS. Issue #2294 closes. 
 The [native receipt tests](../../specifications/100-sandbox-hosts-and-deployment/progress.md#receipt-replay-on-16-december-2026) pass seven cases. Issue #2578 tracks identifier reuse across uploads.
 
 On the local Worker, both termination commands now wait for accepted container activation. The name stays free after termination.
+
+The [receipt storage checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#receipt-storage-checks-on-16-december-2026) pass 11 offline Cloudflare cases.

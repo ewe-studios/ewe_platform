@@ -1825,3 +1825,9 @@ The preparation counter verifies that condition.
 
 The Worker script already serializes termination with activation. Container termination used the generic control handler without that lock.
 The container path now holds the activation lock through the control response for that object.
+
+## Receipt storage checks on 16 December 2026
+
+The offline test gives each handler a separate lock and alarm.
+Only the simulated storage stays the same.
+The second handler reads the active claim from storage before it can start another activation.
