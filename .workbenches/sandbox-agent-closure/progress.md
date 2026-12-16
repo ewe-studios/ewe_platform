@@ -943,3 +943,9 @@ On the local Worker, both termination commands now wait for accepted container a
 The [receipt storage checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#receipt-storage-checks-on-16-december-2026) pass 11 offline Cloudflare cases.
 
 The [native process restart checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-receipt-restart-on-16-december-2026) pass all eight cases on macOS and Linux.
+
+## Signed installation guide on 16 December 2026
+
+[Website pull request 1](https://github.com/ewe-studios/ewe-sandbox/pull/1) updates the signed installer and sample for #1840.
+The [operator instructions](../../docs/sandbox.md) correct the release tag and guest name for #2580.
+The macOS installation and link checks pass. Publication and the hosted Linux guest check remain open.

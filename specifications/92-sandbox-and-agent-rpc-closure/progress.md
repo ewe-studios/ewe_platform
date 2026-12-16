@@ -3005,3 +3005,10 @@ The change removes one comma and orders two imports. All test expectations stay 
 Issue #2294 closes. The fixture in `673cf2719` matches master.
 On macOS, Rust 1.98.0 passes `provider_error_is_typed` alone and all six tests in `sandbox_provider_tests`.
 The original assertion still requires `UnsupportedRootFs`.
+
+## Signed installation guide on 16 December 2026
+
+The [operator guide](../../docs/sandbox.md) specifies the release tag and separate guest executable for #2580.
+Both command names report `agent_sandbox 0.0.10` after a clean download on macOS with OpenSSL 3.5.9.
+All six replacement links resolve on the public site and the candidate. The four section targets exist.
+The [website candidate](features/17-release-and-pages/feature.md#version-0010-candidate-on-16-december-2026) still needs publication and a hosted guest check.

@@ -2020,3 +2020,10 @@ It also removes the trailing comma after the empty cancellation arm.
 ## Provider fixture on 16 December 2026
 
 A zero processor limit rejects the request before root validation. One virtual processor lets the test reach the expected root error.
+
+## Signed installation guide on 16 December 2026
+
+The installer needs a file path, a trusted public key and an explicit tag.
+Sending its contents directly to Bash loses the path to the public key.
+The former site path returns status 404. The current site still serves an earlier installer.
+A successful installation from a release archive alone does not verify the website.
