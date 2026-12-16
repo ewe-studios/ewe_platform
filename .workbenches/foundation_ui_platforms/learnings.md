@@ -1,5 +1,9 @@
 # Findings
 
+## Popover placement and two dismissal examples
+
+The Popover message describes a preferred direction. The measured pane edges determine the visible result. Restore button also restores the original help text.
+
 ## Open country list and lower gallery examples
 
 The Select menu omits country codes. The field retains the code. Scrolling reveals four Shimmer examples below Play once. Still images cannot establish timing.

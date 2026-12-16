@@ -161,6 +161,31 @@ The plain Hover me text has its own tooltip in Kit `tooltip_story.rs`.
 Its exact sentence is “This is a default tooltip style by GPUI.”
 Show the Info action shortcut for Control+Shift+Delete beside the text using the current platform’s key symbols.
 
+
+### Remove and restore the tooltip trigger
+
+At 728 points wide, the two buttons share the same center at point 364.
+The pale red Remove me button measures about 96 points across. The neutral Restore button measures about 118 points.
+
+```gherkin
+Scenario: Remove the trigger
+  Given Remove me offers “Clicking this button removes the trigger.”
+  When I choose Remove me
+  Then Restore button replaces it in the same row
+  And the old hint disappears
+  And Restore button has no removal hint
+
+Scenario: Restore the original hint
+  Given I see Restore button
+  When I choose Restore button
+  Then Remove me replaces it
+  And the help text reads “Clicking this button removes the trigger.”
+```
+
+![Remove me sits below Hover me.](../../../design/explorer-review/reference/states/82-tooltip-end.jpg)
+
+![The wider Restore button occupies the same center.](../../../design/explorer-review/reference/states/82-tooltip-removed.jpg)
+
 <!-- kit-reference-end -->
 
 ## Context
