@@ -10,6 +10,47 @@ Use the two framed fields under Color Select. Only the empty field initially sho
 [Kit source and scope](../research/01-source.md)
 
 ![color select in the Kit gallery, 17-colorpicker with light theme](../../../design/explorer-review/reference/light/17-colorpicker.jpg)
+
+### Field and palette measurements
+
+At Medium, each field measures 440 × 32 pixels. The gap measures 12 pixels.
+The original image places the fields at x 478–917 with centers at y 660 and 704.
+Each 16-pixel swatch centers at x 497. The text starts at x 513. The downward chevron centers near x 899.
+The first field shows indigo and #6366F1. The second shows an empty outlined swatch and Pick a color.
+
+In the 953 × 1038 window, both fields move 94 pixels left. Their widths and vertical positions remain unchanged.
+The empty field opens a white panel about 290 pixels wide.
+Palette precedes hue, saturation, lightness and alpha (HSLA). The active tab has a raised white background.
+Each square measures 20 pixels with four pixels between neighbors.
+The featured pairs are red, blue, green, yellow, cyan and magenta. Each regular color precedes its lighter partner.
+Eleven squares fit across the first row. Light magenta wraps to the left of the next row.
+A horizontal divider separates those colors from nine rows of eleven shades each.
+Read stone, red, orange, yellow, green, cyan, blue, purple and pink from top to bottom.
+Each row runs from dark at the left to light at the right.
+
+```gherkin
+Scenario: Fill only the empty field
+  Given both the accent and first field show #6366F1
+  And I open Pick a color
+  When I choose the first featured red
+  Then the panel closes
+  And the lower field shows a red square and #DC2626
+  And the accent and first field still show #6366F1
+
+Scenario: Dismiss a blue preview over the red value
+  Given the lower field shows #DC2626
+  And I preview the fourth featured color #60A5FA
+  And I open HSLA
+  And the rows read Hue 213, Saturation 94, Lightness 68 and Alpha 100
+  When I press Escape
+  Then the panel closes
+  And the lower field still shows #DC2626
+```
+
+A hover preview adds a color square and a hexadecimal field below a divider.
+A valid typed color updates the preview. Enter accepts a valid color and closes the panel.
+An incomplete value preserves the previous preview. Dragging a slider changes the selected color while the panel stays open.
+
 <!-- shared-kit-end -->
 
 ## Context

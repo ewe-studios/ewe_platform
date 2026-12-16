@@ -10,6 +10,28 @@ Use the Popover trigger and anchored content. The closed state cannot establish 
 [Kit source and scope](../research/01-source.md)
 
 ![popup in the Kit gallery, 52-popover with light theme](../../../design/explorer-review/reference/light/52-popover.jpg)
+
+### Boundary and anchor examples
+
+Boundary has two equal panes with a 16-pixel gap. Each pane measures 160 pixels high with 12 pixels of inner space.
+The left pane reads Without. The right reads With boundary. Each has a small outlined Open button.
+Both request a 256-pixel panel that opens leftward. The right example also accounts for its pane edges.
+Read “Opens leftward from the trigger, wider than the room.” in each panel.
+
+Anchor uses at least 224 pixels of height. Arrow starts off.
+Read TopLeft, TopCenter and TopRight across the top. The middle has LeftCenter and RightCenter at opposite ends.
+Read BottomLeft, BottomCenter and BottomRight across the bottom.
+Each small outlined button opens “Popover content”. Arrow controls the pointer shape for all eight placements.
+
+```gherkin
+Scenario: Show an arrow on another placement
+  Given I enable Arrow
+  And I open and dismiss TopCenter
+  When I activate BottomCenter
+  Then the new panel shows "Popover content" with an arrow
+  And the previous panel stays closed
+```
+
 <!-- shared-kit-end -->
 
 ## Context

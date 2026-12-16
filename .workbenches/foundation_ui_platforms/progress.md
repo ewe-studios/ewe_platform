@@ -1,5 +1,10 @@
 # Progress
 
+## Color selection and shared control references
+
+The Button Group feature starts with the image that shows all three groups.
+ColorPicker and Color Select record the preview and committed colors. Text, Link, Scroll and Popup identify their own examples.
+
 ## Shared controls and exact Command searches
 
 Issue #2608 covers the incomplete Search panel description. All three sample searches now have observed results.
