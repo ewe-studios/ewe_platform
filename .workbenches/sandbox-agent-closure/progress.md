@@ -1118,3 +1118,9 @@ A deployment can save the returned manifest digest before the registry check.
 The [macOS checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-provisioning-recovery-on-16-december-2026) cover retries after a confirmed refusal.
 A fresh client reuses its Worker and records the Access application before the next read.
 The client refuses an ambiguous provider change or a stale registration. Hosted verification remains open under #2462.
+
+## Release and host checks on 16 December 2026
+
+The [public installation](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862/job/153110163774) passes on Linux.
+The sandbox router and WireGuard checks pass on macOS and Linux.
+The original intermittent reports remain open. Issue #2617 tracks a separate kernel file permission failure.

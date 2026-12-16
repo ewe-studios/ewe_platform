@@ -1908,3 +1908,8 @@ A denied read before a change and a missing reply after a change require differe
 A known refusal permits retry. A lost reply can leave an unknown resource. Stop until the operator can verify its identity.
 Save each confirmed identifier before another request. Keep the most recent verified release separate during recovery.
 A Worker address can serve successive deployments. A delayed sign-in must confirm only its original deployment identifier.
+
+## Shared builds on 16 December 2026
+
+A second build can replace the operator during invitation expiry. Keep a private copy for each replay.
+A readiness callback wakes the Create stream when progress arrives. Unsupported sources terminate without a polling fallback.

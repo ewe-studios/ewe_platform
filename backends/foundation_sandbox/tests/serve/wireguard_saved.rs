@@ -18,9 +18,15 @@ use std::process::{Command, Output, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
-fn command(clock: &dyn Clock, home: &Path, args: &[&str], invitation: Option<&str>) -> Output {
+fn command(
+    operator: &Path,
+    clock: &dyn Clock,
+    home: &Path,
+    args: &[&str],
+    invitation: Option<&str>,
+) -> Output {
     let started = clock.now();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"));
+    let mut command = Command::new(operator);
     command
         .env_clear()
         .env("HOME", home)
@@ -127,6 +133,9 @@ fn fresh_operator_reopens_saved_wireguard_host_after_invitation_expiry() {
         foundation_sandbox::native::host::native_host_file_system().expect("open host filesystem"),
     );
     let directory = tempfile::tempdir().expect("private fixture root");
+    let operator = directory.path().join("ewe_sandbox");
+    std::fs::copy(env!("CARGO_BIN_EXE_ewe_sandbox"), &operator)
+        .expect("keep the same operator build for every replay command");
     let home = directory.path().join("client");
     std::fs::create_dir(&home).expect("private client home");
     let state = directory.path().join("host");
@@ -138,6 +147,7 @@ fn fresh_operator_reopens_saved_wireguard_host_after_invitation_expiry() {
         crate::pool::block_on(start_host(&ctx, &state, tcp, endpoint));
     let port = address.port().to_string();
     let result = command(
+        &operator,
         &*clock,
         &home,
         &[
@@ -159,7 +169,7 @@ fn fresh_operator_reopens_saved_wireguard_host_after_invitation_expiry() {
         String::from_utf8_lossy(&result.stderr)
     );
     let saved_list = ["list", "--host", "saved-tower"];
-    let first = command(&*clock, &home, &saved_list, None);
+    let first = command(&operator, &*clock, &home, &saved_list, None);
     assert!(
         first.status.success(),
         "pre-expiry List failed: {}",
@@ -177,8 +187,8 @@ fn fresh_operator_reopens_saved_wireguard_host_after_invitation_expiry() {
         );
         std::thread::sleep(Duration::from_millis(200));
     }
-    let first_after = command(&*clock, &home, &saved_list, None);
-    let retry = command(&*clock, &home, &saved_list, None);
+    let first_after = command(&operator, &*clock, &home, &saved_list, None);
+    let retry = command(&operator, &*clock, &home, &saved_list, None);
     crate::pool::block_on(async {
         control.stop().await;
         enrollment.stop().await;

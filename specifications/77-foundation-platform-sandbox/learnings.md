@@ -3652,3 +3652,7 @@ The store reads the key and command from one record. An atomic replacement keeps
 A no-command reimport keeps an existing tag command only when the tag still selects the same disk.
 The image removal scan reads both plain keys and versioned records so it removes each alias of the shared disk.
 The streaming test checks the spool length with a checked conversion. The test fails if the size exceeds the process range.
+
+## Firecracker installation timing on 16 December 2026
+
+Measure shutdown from the final asset message. A cached installation can still spend several minutes on extraction before that message.

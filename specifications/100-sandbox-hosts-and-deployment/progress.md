@@ -2890,3 +2890,10 @@ The sandbox passes 55 deployment tests. Strict lint passes for the provider and 
 The Access test denies application creation and reopens the repository in a new client context.
 The client reuses the Worker upload and creates the application. It saves the identifier before a simulated read denial.
 The release stays unverified. Issue #2462 remains open for hosted creation, sign-in and recovery.
+
+## Router and WireGuard checks on 16 December 2026
+
+On macOS and Dark Tower Linux, 36 contract tests and nine readiness and WireGuard checks pass.
+The router exposes exactly 28 methods. The test for #2616 sends one request to WorkloadStatus and verifies unary dispatch.
+The replay for #2618 uses one operator build across fresh processes and the original 120-second expiry.
+The progress stream delivers two events in order without waking itself. Issues #1794 and #1808 remain open.

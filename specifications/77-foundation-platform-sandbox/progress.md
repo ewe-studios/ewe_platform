@@ -2983,3 +2983,9 @@ The image and concurrent build sweep passed 111 tests. Six focused tests passed 
 The command-line suite passed four tests, including the new dispatch test.
 The [import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag) records the workflow.
 The Linux import test streams a 200 mebibyte archive. It passes with the receipt tests in an 18-test run under strict lint.
+
+## Firecracker installation replay on 16 December 2026
+
+The [public verification](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862/job/153110163774) passes for #2583.
+Six Dark Tower installations across versions 0.0.9 and 0.0.10 exit within 0.20 seconds of the final message.
+The checks do not reproduce #2139. The separate boot check exposes #2617 with a restrictive file creation mask.

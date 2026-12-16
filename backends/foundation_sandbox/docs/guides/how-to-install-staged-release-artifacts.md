@@ -53,6 +53,12 @@ A guest boot also needs the administrator’s jail configuration, including `EWE
 The local check stops before guest startup without this setting.
 The [hosted boot](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) verifies the installed agent separately.
 
+The public quickstart uses a root-owned package parent with mode `0755`.
+It uses separate private runtime home and jail directories with mode `0700`.
+The published operator passes its version and Firecracker doctor checks.
+The Docker sample prints `hello`. The jailed Firecracker sample prints `Hello from the sandbox.`
+[Public Linux quickstart verification](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862/job/153110163774)
+
 A repeat installation keeps the verified artifacts. Retain them for later sandboxes.
 To verify a boot on a Linux execution host with Firecracker, run:
 
@@ -62,6 +68,7 @@ ewe_sandbox run --driver firecracker --image ewe/alpine:3.22.8 \
 ```
 
 The guest prints `6.1.155` and `3.22.8`. The one-shot command stops the guest on exit.
+On 16 December 2026, the signed operator prints both versions with networking disabled on Dark Tower Linux.
 For the recorded named-host workflow, use the create, execute, and stop commands in the next guide.
 
 Use these same artifact names in the [Mac-to-Linux named two-driver guide](how-to-run-two-drivers-from-macos.md).
