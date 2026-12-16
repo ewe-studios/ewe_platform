@@ -721,3 +721,16 @@ Measure image coordinates from the stated origin. Use the source for states outs
 The Dock driver can find the panel by its description and Back button.
 Collect the panel controls before checking each group. A missing group then has a specific failure message.
 Check the children of All files. A matching label can control a different group in the application preview.
+
+### Separate navigation, captions and layout
+
+Confirm the open panel with its description and Back button before checking the title.
+The Form and GroupBox recheck confirms navigation. The combined request alone cannot identify which selector fails.
+Record the window, action, expected roles and observed values. See [issue 2596](https://github.com/ewe-studios/ewe_platform/issues/2596).
+
+The earlier snapshot in `.artefacts/kit-spec-review/caption-audit.md` shows independent interaction cases in both modes.
+A failed caption can still stop later measurements in the same case.
+At that point, Badge and Collapsible lacked independent full layout checks. Badge now has separate checks.
+The snapshot also shows gaps in frame measurements for Calendar and ColorPicker.
+Check captions separately so each layout and action can report its own result.
+Registration alone cannot confirm a pass. See [issue 2597](https://github.com/ewe-studios/ewe_platform/issues/2597).

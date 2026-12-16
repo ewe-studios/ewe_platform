@@ -924,3 +924,16 @@ The Checkbox detail connects All files to Notes and Photos. Kit connects it to R
 The visual checker accepts the three controls and rejects all 15 altered records.
 The document checks do not establish a live visual match.
 See [Breadcrumb](https://github.com/ewe-studios/ewe_platform/issues/2588), [Bubble](https://github.com/ewe-studios/ewe_platform/issues/2592) and [Dock](https://github.com/ewe-studios/ewe_platform/issues/2593).
+
+### Native desktop sample on 16 December 2026
+
+The Mac run in `.artefacts/kit-spec-review/native-sample.log` reports 24 failures.
+The observer finds no matching window in six cases. Sixteen requests fail their observation conditions.
+These 22 failures do not establish product regressions.
+Both Dock runs open the panel and report the missing Search control.
+
+All four Form and GroupBox checks fail in `.artefacts/kit-spec-review/heading-recheck.log`.
+Both Local and signed Server modes request `panel-title` and `panel-description` as text with bounds.
+A separate check finds the description and Back button in all four windows.
+[Issue 2596](https://github.com/ewe-studios/ewe_platform/issues/2596) tracks native observation.
+[Issue 2597](https://github.com/ewe-studios/ewe_platform/issues/2597) tracks stale page descriptions.
