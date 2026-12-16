@@ -34,9 +34,25 @@ use super::shared::ApiResponse;
 // TYPE DECLARATIONS
 // =============================================================================
 
+/// `PushImageAux` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct PushImageAux {
+    /// `Digest` property.
+    #[serde(rename = "Digest")]
+    pub digest: Option<String>,
+    /// `Size` property.
+    #[serde(rename = "Size")]
+    pub size: Option<i64>,
+    /// `Tag` property.
+    #[serde(rename = "Tag")]
+    pub tag: Option<String>,
+}
+
 /// `PushImageInfo` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct PushImageInfo {
+    /// `aux` property.
+    pub aux: Option<PushImageAux>,
     /// `errorDetail` property.
     #[serde(rename = "errorDetail")]
     pub error_detail: Option<ErrorDetail>,

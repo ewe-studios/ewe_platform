@@ -57,7 +57,32 @@ STREAM_ITEMS = {
 def main():
     with open(SRC) as f:
         source = yaml.safe_load(f)
+    # The classic image store sends PushResult in aux. Other Docker stores
+    # can send different aux objects, so the push result fields are optional.
+    definitions = source["definitions"]
+    definitions["PushImageInfo"]["properties"]["aux"] = {
+        "$ref": "#/definitions/PushImageAux"
+    }
+    definitions["PushImageAux"] = {
+        "type": "object",
+        "description": "Auxiliary Docker image push progress. May report the manifest result.",
+        "properties": {
+            "Tag": {"type": "string", "description": "The pushed image tag."},
+            "Digest": {"type": "string", "description": "The manifest digest."},
+            "Size": {
+                "type": "integer",
+                "format": "int64",
+                "description": "The manifest size in bytes.",
+            },
+        },
+    }
     spec3 = convert(source, STREAM_ITEMS)
+    # Preserve the existing API support for repeated build tags.
+    build_tag = next(
+        param for param in spec3["paths"]["/build"]["post"]["parameters"]
+        if param["name"] == "t"
+    )
+    build_tag["schema"] = {"type": "array", "items": {"type": "string"}}
     with open(OUT, "w") as f:
         json.dump(spec3, f)
     print(

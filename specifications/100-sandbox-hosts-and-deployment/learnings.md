@@ -1894,3 +1894,10 @@ Invitation expiry and a saved host connection have separate lifetimes.
 Use a fresh client process for each check before and after invitation expiry.
 A delayed final response and a silent connection require different checks. The client must accept the first and time out on the second.
 A test waiting for the shared pool cannot start its service. Start the service watchdog after the pool becomes available.
+
+## Docker push completion on 16 December 2026
+
+The local image identifier and the published manifest digest identify different objects.
+A Docker push can report its manifest digest in an auxiliary object or in a status message.
+The client must read through the last item because the daemon can report a later error.
+Check the registry against the confirmed digest. A tag alone can select another manifest later.

@@ -1107,3 +1107,8 @@ Dark Tower passes strict lint and 18 focused tests, including receipt recovery a
 The [five encrypted transport checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#wireguard-transport-checks-on-16-december-2026) pass on macOS and Linux.
 The intermittent failures in #1794 and #1808 remain open.
 The [parallel macOS run](../../specifications/100-sandbox-hosts-and-deployment/progress.md#workload-cancellation-watchdog-on-16-december-2026) passes all 17 cases after the watchdog fix for #2613.
+
+## Docker push results on 16 December 2026
+
+The [Docker stream tests](../../specifications/100-sandbox-hosts-and-deployment/progress.md#docker-push-verification-on-16-december-2026) verify both completion formats for #2615.
+A deployment can save the returned manifest digest before the registry check.

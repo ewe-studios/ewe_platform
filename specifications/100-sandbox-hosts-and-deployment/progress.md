@@ -2866,3 +2866,10 @@ The original macOS parallel run exits with status 101. The same binary passes al
 The two cancellation tests now wait for the shared test pool before starting the watchdog.
 All 17 tests pass in parallel in 36.87 seconds. The watchdog still allows 30 seconds per test.
 The [WireGuard guide](../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md) also records both platform checks.
+
+## Docker push verification on 16 December 2026
+
+The Docker client reads each progress item and keeps the confirmed manifest digest for #2615.
+The client rejects a missing result, a different tag, conflicting results and a later daemon failure.
+On macOS, 12 stream tests and 10 image tests pass. Regeneration produces the same Docker source files.
+The tests use simulated responses. They do not publish an image.
