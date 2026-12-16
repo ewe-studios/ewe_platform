@@ -3651,3 +3651,4 @@ A shared immutable manifest keeps the first disk command. A local tag can specif
 The store reads the key and command from one record. An atomic replacement keeps readers from seeing a partial update.
 A no-command reimport keeps an existing tag command only when the tag still selects the same disk.
 The image removal scan reads both plain keys and versioned records so it removes each alias of the shared disk.
+The streaming test checks the spool length with a checked conversion. The test fails if the size exceeds the process range.

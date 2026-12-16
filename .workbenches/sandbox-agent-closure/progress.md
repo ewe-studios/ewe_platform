@@ -1100,3 +1100,4 @@ The [receipt checks](../../specifications/100-sandbox-hosts-and-deployment/progr
 Each host reserves the identifier before it issues a receipt. The owner can read the result after the workload stops.
 The native restart test and the local Cloudflare container test verify that reads cannot start another workload.
 The native program test on Apple silicon verifies that replacement in one sandbox leaves only the new receipt ready.
+Dark Tower passes strict lint and 18 focused tests, including receipt recovery and the streamed image import.

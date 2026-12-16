@@ -2850,3 +2850,4 @@ The Kiri container test preserves the original deployment after a disconnect and
 The Worker rejects a second activation. Two status reads after Stop return the same inactive deployment.
 The tests use local resources. They do not deploy to a hosted Cloudflare account.
 The macOS program replacement test passes. Two programs use one sandbox. Only the current receipt reports ready. Repeated lookups run no commands.
+Dark Tower Linux passes strict lint and the grouped 18-test run. It covers failed activation, expiry, restart and program replacement.

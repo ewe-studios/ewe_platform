@@ -198,9 +198,9 @@ impl PendingWorkloads {
                 .entries
                 .lock()
                 .map_err(|error| io("read staged workload status", &error))?;
-            if !entries
+            if entries
                 .get(&receipt.id)
-                .is_some_and(|pending| pending.until > ctx.clock().now())
+                .is_none_or(|pending| pending.until <= ctx.clock().now())
             {
                 return Ok(WorkloadStatus::Expired);
             }

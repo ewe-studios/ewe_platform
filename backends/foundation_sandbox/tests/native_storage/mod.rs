@@ -464,6 +464,6 @@ fn permanent_workload_receipt_reservation_has_one_winner_and_survives_reopen() {
             .reserve_workload_receipt("00112233445566778899aabbccddeeff")
             .await
             .is_ok());
-        assert!(reopened.repository().list().await.unwrap().is_empty());
+        assert_eq!(reopened.repository().list().await.unwrap(), []);
     });
 }

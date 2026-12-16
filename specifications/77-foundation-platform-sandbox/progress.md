@@ -2982,3 +2982,4 @@ The simulated command-line test observed four guest commands in order: first, se
 The image and concurrent build sweep passed 111 tests. Six focused tests passed after the bounded read correction.
 The command-line suite passed four tests, including the new dispatch test.
 The [import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag) records the workflow.
+The Linux import test streams a 200 mebibyte archive. It passes with the receipt tests in an 18-test run under strict lint.

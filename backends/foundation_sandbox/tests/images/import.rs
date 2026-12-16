@@ -783,7 +783,7 @@ fn import_streams() {
     header.set_cksum();
     let export = Arc::new(CountedTar::new(
         work.clone(),
-        *header.as_bytes(),
+        header.as_bytes(),
         archive_size,
     ));
     harness.docker.add_image(IMAGE);

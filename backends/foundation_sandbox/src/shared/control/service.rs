@@ -874,8 +874,10 @@ impl SandboxService for ControlService {
             >,
         >,
     > {
-        use crate::native::workload_receive::{ActivationBudget, WorkloadCaller};
-        use crate::shared::guest_deploy::WorkloadActivationEvent;
+        use crate::native::workload_receive::{
+            save_receipt_status, ActivationBudget, WorkloadCaller,
+        };
+        use crate::shared::guest_deploy::{WorkloadActivationEvent, WorkloadStatus};
         use futures::channel::mpsc;
 
         let owner = WorkloadCaller::from_call(&ctx, self.workload_caller.as_ref())
@@ -896,9 +898,6 @@ impl SandboxService for ControlService {
         if ctx.is_canceled() {
             return Err(ConnectError::canceled("workload activation request cancelled").into());
         }
-
-        use crate::native::workload_receive::save_receipt_status;
-        use crate::shared::guest_deploy::WorkloadStatus;
 
         let receipt = request.msg;
         let (begin, stage, claim) = self

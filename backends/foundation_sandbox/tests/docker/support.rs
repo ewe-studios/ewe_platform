@@ -941,10 +941,10 @@ pub struct CountedTar {
 
 #[cfg(feature = "images")]
 impl CountedTar {
-    pub fn new(work: PathBuf, header: [u8; 512], archive_size: usize) -> Self {
+    pub fn new(work: PathBuf, header: &[u8; 512], archive_size: usize) -> Self {
         Self {
             work,
-            header,
+            header: *header,
             archive_size,
             emitted: AtomicUsize::new(0),
             persisted_at_end: AtomicUsize::new(0),
@@ -985,7 +985,8 @@ impl Iterator for CountedTarIterator {
                 .find(|path| path.is_file());
         }
         let persisted = self.spool.as_ref().map_or(0, |path| {
-            path.metadata().expect("stat the live spool").len() as usize
+            usize::try_from(path.metadata().expect("stat the live spool").len())
+                .expect("the spool size fits in this process")
         });
         let emitted = export.emitted.load(Ordering::Relaxed);
         assert!(persisted <= emitted);

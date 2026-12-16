@@ -1886,3 +1886,4 @@ A read checks the authenticated owner and the stored deployment. It cannot start
 The status of a stopped deployment stays inactive even if another deployment uses its name.
 A host cannot reconstruct receipts that it discarded before the upgrade.
 Programs can share the same sandbox identifier. Use the receipt association to distinguish the current program from its predecessor.
+A shared replay check verifies status, activation rejection and reservation rejection for each terminal state.
