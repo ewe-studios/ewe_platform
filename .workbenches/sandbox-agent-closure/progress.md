@@ -1131,3 +1131,9 @@ Publication and the clean Firecracker dependency check remain open.
 ## Native agent lint on 16 December 2026
 
 All five strict lint profiles and 19 focused tests pass on macOS for #2619.
+
+## Installer and authentication checks on 16 December 2026
+
+Dark Tower boots the linked Firecracker operator with both file creation masks for #2617.
+The authentication lint profile for #2620 and all three standard route tests pass.
+Issue #2622 tracks a separate native startup failure that also occurs on the original revision.

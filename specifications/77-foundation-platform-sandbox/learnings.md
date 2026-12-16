@@ -3656,3 +3656,7 @@ The streaming test checks the spool length with a checked conversion. The test f
 ## Firecracker installation timing on 16 December 2026
 
 Measure shutdown from the final asset message. A cached installation can still spend several minutes on extraction before that message.
+
+## Jail input permissions on 16 December 2026
+
+The file creation mask can remove read access for the jail monitor. Set the intended permissions through the new file descriptor.

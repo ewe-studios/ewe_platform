@@ -3167,3 +3167,8 @@ Twelve provider tests pass on macOS and Linux. Six generator tests pass. Release
 The Worker and demo WebAssembly checks pass after replacement of two withdrawn versions.
 The root audit still reports 25 vulnerabilities under #447. The linked Firecracker graph resolves on both prepared Linux targets.
 A clean checkout still lacks the generated source for #2577.
+
+## Authentication checks on 16 December 2026
+
+The strict Linux authentication check passes for #2620. The server-test profile passes all three route tests.
+The optional native profile passes two of three. The same startup failure occurs on the unmodified baseline under #2622.

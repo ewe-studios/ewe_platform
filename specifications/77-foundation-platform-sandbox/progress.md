@@ -2989,3 +2989,8 @@ The Linux import test streams a 200 mebibyte archive. It passes with the receipt
 The [public verification](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862/job/153110163774) passes for #2583.
 Six Dark Tower installations across versions 0.0.9 and 0.0.10 exit within 0.20 seconds of the final message.
 The checks do not reproduce #2139. The separate boot check exposes #2617 with a restrictive file creation mask.
+
+## Jail input permissions on 16 December 2026
+
+The [staged installation check](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) passes on Dark Tower with masks 077 and 022.
+Both boots use the signed release guest assets and the updated operator. The private directories retain mode 0700.

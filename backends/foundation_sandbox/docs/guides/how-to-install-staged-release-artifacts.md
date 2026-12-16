@@ -371,3 +371,10 @@ Controlled installation directories and all other ancestors still require root o
 The 40 isolated installer checks pass on Dark Tower Linux AMD64. The verification keeps host permissions unchanged.
 A separate diagnostic starts a jailed guest with a verified copy of the operator. It reports kernel `6.1.155` and Alpine `3.22.8`.
 The tagged Linux job passes the privileged installation with a disposable signing key and boots the installed version 6 agent preset. [Linux release verification](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688)
+
+## Check jail input permissions
+
+Use the preview operator with the fix for #2617 on the Linux execution host.
+Use the signed version 0.0.10 guest assets and the Firecracker setup in this guide.
+Run the boot check from a shell with your usual file creation mask. The operator sets the required permissions on each new jail input.
+Dark Tower verifies Linux 6.1.155 and Alpine 3.22.8 with masks 077 and 022. The private jail directory keeps mode 0700.
