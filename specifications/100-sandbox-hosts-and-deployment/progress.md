@@ -2775,3 +2775,11 @@ All 22 [database contract checks](../../backends/foundation_db/tests/blob_contra
 The wrapper reads the full object with at most one 64 kibibyte window outstanding.
 The native R2 loopback check verifies all bytes and the digest under a sender limit.
 [Issue 2589](https://github.com/ewe-studios/ewe_platform/issues/2589) retains the distinction between progress and an independent native read limit.
+
+## Rejected Worker uploads on 16 December 2026
+
+The [local Worker check](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload) accepts a 64 kibibyte part on macOS.
+Oversized, corrupt and short uploads return one error and no receipt. The same name accepts a valid retry.
+Dark Tower passes all 13 workload tests, including the paired storage tests for [issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590).
+The first part reaches storage before the source supplies the next part.
+The service removes rejected parts and receipts. A disconnected transfer cannot activate before or after expiry.

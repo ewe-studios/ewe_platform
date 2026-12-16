@@ -73,3 +73,9 @@ The hosted job now installs the pinned protocol compiler without the nightly Car
 The hosted kernel builds still need verification.
 
 [Agent guest guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+
+## Linked operator prerequisites on 16 December 2026
+
+The [hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49707957120) reaches Firecracker and fails to link the system call filter library.
+The two-agent job now installs the release prerequisites and checks both library forms for [issue 2591](https://github.com/ewe-studios/ewe_platform/issues/2591).
+Workflow and shell checks pass. The [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) lists the Ubuntu package. Hosted verification remains open.

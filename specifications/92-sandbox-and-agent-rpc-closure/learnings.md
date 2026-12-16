@@ -2080,3 +2080,8 @@ The strict catalog reader has a separate version line.
 The Worker creation request and the edit request previously shared a generated type.
 Changing the creation schema can rename the type used by edits and responses.
 Check the request bytes and assignments to existing public types in the same consumer.
+
+## Firecracker build libraries on 16 December 2026
+
+The build script links the shared system call filter library. The static operator needs the archive.
+Check both paths before compiling the linked operator.

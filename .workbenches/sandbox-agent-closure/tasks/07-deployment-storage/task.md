@@ -274,3 +274,11 @@ The wrapper reads from an ungated source. During consumer stalls the source coun
 The largest observed difference between bytes requested and bytes consumed is 64 kibibytes.
 The native R2 test server waits for each acknowledgment. This verifies progress across every window.
 The native transport has no public ingress counter. This test cannot establish its independent buffering limit.
+
+## Rejected Worker uploads on 16 December 2026
+
+The [local Worker check](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload) accepts a 64 kibibyte part on macOS.
+Oversized, corrupt and short uploads return one error and no receipt. The same name accepts a valid retry.
+Dark Tower passes all 13 workload tests, including the paired storage tests for [issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590).
+The first part reaches storage before the source supplies the next part.
+The service removes rejected parts and receipts. A disconnected transfer cannot activate before or after expiry.

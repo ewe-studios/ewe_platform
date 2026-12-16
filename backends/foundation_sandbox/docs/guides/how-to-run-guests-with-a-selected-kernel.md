@@ -51,7 +51,8 @@ The recorded demo check uses a managed control plane and verifies the additional
 ## Start an agent guest
 
 On the Linux host, use the [agent demo recipes](../../examples/sandbox-agent-demo/README.md) from a clean checkout.
-Install Docker and the Linux kernel build tools. Enable read and write access to `/dev/kvm`.
+Install Docker and the Linux kernel build tools. On Ubuntu, install `libseccomp-dev` for the linked operator.
+Enable read and write access to `/dev/kvm`.
 The preview build uses the committed source for the Docker images.
 The disk build needs administrator access because it starts a jailed virtual machine to add files.
 

@@ -634,7 +634,11 @@ jobs:
         id: guest-image
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bc bison cpio e2fsprogs flex libelf-dev libssl-dev clang lld musl-tools
+          sudo apt-get install -y --no-install-recommends \
+            bc binutils bison clang cpio e2fsprogs flex gcc libelf-dev libseccomp-dev \
+            libssl-dev lld make musl-tools uidmap xz-utils
+          test -f "$(gcc -print-file-name=libseccomp.so)"
+          test -f "$(gcc -print-file-name=libseccomp.a)"
           export EWE_SANDBOX_CONFIG_DIR="$RUNNER_TEMP/agent-demo/build-config"
           backends/foundation_sandbox/examples/sandbox-agent-demo/build.sh
 

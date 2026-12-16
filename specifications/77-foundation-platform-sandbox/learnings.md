@@ -3598,3 +3598,8 @@ Repeated successful guest tests cannot prove that the connection always wakes af
 The Linux tunnel control request type depends on the target C library.
 The portable implementation uses `libc::Ioctl`. The static guest build does not enable the tunnel feature.
 The automated check must select that feature explicitly.
+
+## Firecracker build libraries on 16 December 2026
+
+The build script links the shared system call filter library. The static operator needs the archive.
+Check both paths before compiling the linked operator.

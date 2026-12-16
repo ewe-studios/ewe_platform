@@ -2,6 +2,7 @@
 //!
 //! The [deployment guide](../../docs/guides/how-to-deploy-a-remote-workload.md)
 //! describes the operator path.
+//! See the [rejected upload check](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,7 +21,7 @@ use foundation_sandbox::shared::{spec::GuestArch, Secret};
 use futures::{StreamExt as _, TryStreamExt as _};
 use sha2::{Digest as _, Sha256};
 
-use super::support::{block_on, simulated_ctx};
+use super::support::{block_on, simulated_ctx, Harness};
 
 const PYTHON_RECIPE: &[u8] = b"FROM oci:docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419\nCMD [\"python3\",\"server.py\"]\n";
 
@@ -137,6 +138,163 @@ fn disconnect_expires_the_receipt_and_its_written_parts() {
         assert_eq!(storage.keys(), Vec::<String>::new());
         assert!(slot.claim(&ctx, &caller).await.is_err());
     });
+}
+
+async fn paired_workload_slot(
+    h: &Harness,
+    limits: CloudflareWorkloadLimits,
+) -> (WorkloadSlot, WorkloadOwner) {
+    use foundation_sandbox::shared::cloudflare::storage::{WorkerBinding, WorkerDeploymentManager};
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+    use foundation_storage::DeploymentStoreProvider;
+
+    let key = PersonalHostKey::new(&"a".repeat(32), "owner@example.test", "test").unwrap();
+    let input = format!("{}\0ewe-ph-{}", key.account(), &key.digest()[..56]);
+    let fingerprint = HostIdentity::new(Sha256::digest(input.as_bytes()).into());
+    let binding = WorkerBinding::verify(key.clone(), &fingerprint).unwrap();
+    let caller = WorkloadOwner::from_bearer(fingerprint, &Secret::new("caller"));
+    let manager = WorkerDeploymentManager::for_test(&h.ctx, &h.host, &binding);
+    let pair = manager.open(key).await.unwrap();
+    (pair.workload_slot(limits), caller)
+}
+
+#[test]
+fn paired_worker_removes_parts_after_rejected_transfers() {
+    let h = Harness::new_simulated(2170);
+    let limits = SandboxLimits::default().with_chunk_bytes(4);
+    let cases = [
+        (
+            b"headlarge".as_slice(),
+            vec![b"large".as_slice()],
+            "invalid size",
+        ),
+        (
+            b"headtail".as_slice(),
+            vec![b"fail".as_slice()],
+            "hash mismatch",
+        ),
+        (
+            b"headtail".as_slice(),
+            vec![],
+            "ended before its declared length",
+        ),
+        (
+            b"headtailmore".as_slice(),
+            vec![b"tail".as_slice(), b"more".as_slice()],
+            "allowed part count",
+        ),
+    ];
+
+    block_on(async {
+        let (slot, caller) = paired_workload_slot(
+            &h,
+            CloudflareWorkloadLimits {
+                max_parts: 2,
+                ..CloudflareWorkloadLimits::default()
+            },
+        )
+        .await;
+        let original_keys = h.storage.keys();
+        for (archive, tail, reason) in cases {
+            let prefix = futures::stream::iter([Ok(WorkloadUpload::Chunk(b"head".to_vec()))]);
+            let remaining = futures::stream::once(async {
+                assert_eq!(
+                    h.storage.value("workload:part:0").as_deref(),
+                    Some(b"head".as_slice())
+                );
+                assert!(h.storage.value("workload:part:1").is_none());
+                assert!(h.storage.value("workload:receipt").is_some());
+                futures::stream::iter(
+                    tail.into_iter()
+                        .map(|part| Ok(WorkloadUpload::Chunk(part.to_vec()))),
+                )
+            })
+            .flatten();
+            let error = slot
+                .stage(
+                    &h.ctx,
+                    caller.clone(),
+                    begin(archive),
+                    prefix.chain(remaining),
+                    &limits,
+                )
+                .await
+                .unwrap_err();
+            assert!(error.to_string().contains(reason), "{error}");
+            assert_eq!(h.storage.keys(), original_keys);
+            assert!(slot.claim(&h.ctx, &caller).await.is_err());
+        }
+        assert_paired_upload(&h.ctx, &slot, &caller, &limits).await;
+    });
+}
+
+#[test]
+fn paired_worker_expires_parts_after_a_disconnected_transfer() {
+    let h = Harness::new_simulated(2171);
+    let lifetime = Duration::from_secs(2);
+    let limits = SandboxLimits::default();
+    block_on(async {
+        let (slot, caller) = paired_workload_slot(
+            &h,
+            CloudflareWorkloadLimits {
+                receipt_lifetime: lifetime,
+                ..CloudflareWorkloadLimits::default()
+            },
+        )
+        .await;
+        let original_keys = h.storage.keys();
+        let interrupted = futures::stream::iter([Ok(WorkloadUpload::Chunk(b"head".to_vec()))])
+            .chain(futures::stream::pending());
+        let mut stage = Box::pin(slot.stage(
+            &h.ctx,
+            caller.clone(),
+            begin(b"headtail"),
+            interrupted,
+            &limits,
+        ));
+        assert!(futures::poll!(&mut stage).is_pending());
+        drop(stage);
+        assert!(h.alarm.value().is_some());
+        assert_eq!(
+            h.storage.value("workload:part:0").as_deref(),
+            Some(b"head".as_slice())
+        );
+        assert!(slot.claim(&h.ctx, &caller).await.is_err());
+        let elapsed = lifetime + Duration::from_millis(1);
+        h.clock.advance(elapsed);
+        h.clock.advance_wall(elapsed);
+        slot.expire(&h.ctx).await.unwrap();
+        assert_eq!(h.storage.keys(), original_keys);
+        assert!(slot.claim(&h.ctx, &caller).await.is_err());
+        assert_paired_upload(&h.ctx, &slot, &caller, &limits).await;
+    });
+}
+
+async fn assert_paired_upload(
+    ctx: &foundation_context::Ctx,
+    slot: &WorkloadSlot,
+    caller: &WorkloadOwner,
+    limits: &SandboxLimits,
+) {
+    let parts = [b"head".to_vec(), b"tail".to_vec()];
+    slot.stage(
+        ctx,
+        caller.clone(),
+        begin(b"headtail"),
+        futures::stream::iter(
+            parts
+                .clone()
+                .into_iter()
+                .map(|part| Ok(WorkloadUpload::Chunk(part))),
+        ),
+        limits,
+    )
+    .await
+    .unwrap();
+    let ClaimedWorkload::Activate { bytes, .. } = slot.claim(ctx, caller).await.unwrap() else {
+        panic!("the valid replacement upload must become available for activation");
+    };
+    assert_eq!(bytes.try_collect::<Vec<_>>().await.unwrap(), parts);
 }
 
 #[test]

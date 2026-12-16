@@ -1843,3 +1843,8 @@ A successful upload after rejection shows that the second listener can still dep
 A receiver can process the first chunk while the sender waits for an acknowledgment.
 This proves early delivery. The sender itself limits outstanding bytes in this test.
 Use an independent source counter to detect reads that continue when the consumer stops.
+
+## Worker upload cleanup on 16 December 2026
+
+Check the stored prefix before releasing the next part. Compare storage keys after rejection and after the cleanup alarm.
+A rejected request alone cannot prove that the service removed the partial file.

@@ -186,6 +186,27 @@ Both RPC paths return an error with no service bytes.
 A direct Hypertext Transfer Protocol (HTTP) request to the same service path returns status 404.
 The fixture stops both temporary workloads after the check.
 
+### Check a rejected upload
+
+On the Mac, use the preview Worker module and Wrangler from the class check.
+The [local upload check](../../../../infrastructure/sandbox_worker/test/access-workload.mjs) runs without a guest image.
+Leave `EWE_PRIVATE_SERVICE_FIXTURE_IMAGE` unset for this check. Run from the repository root.
+
+```sh
+node infrastructure/sandbox_worker/test/access-workload.mjs
+```
+
+Expect one error and no receipt for each oversized part, incorrect digest or incomplete upload.
+The next upload uses the same name and a valid 64 kibibyte part. Expect one receipt.
+The local check disposes of the Worker. It does not start a workload or create cloud resources.
+This check passed on Apple silicon with the release Worker module.
+On Dark Tower Linux, all 13 [workload checks](../../tests/cloudflare/workload.rs) pass with simulated storage.
+The service removes rejected parts and receipts. An interrupted upload cannot activate and expires at the cleanup alarm.
+The same storage accepts a valid replacement after cleanup.
+
+For a deployment, correct the file and follow the [remote workload guide](how-to-deploy-a-remote-workload.md).
+Use the new receipt for that upload. A status lookup must never start a second deployment.
+
 ### Check activation after the client disconnects
 
 Use the Mac, Kiri, and the local Worker check above.

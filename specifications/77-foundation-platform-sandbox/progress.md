@@ -2902,3 +2902,9 @@ Dark Tower compiles `foundation_nativeapis` for `x86_64-unknown-linux-musl` with
 The [Sandbox workflow](../../.github/workflows/sandbox-e2e.yaml) adds this check to the existing Ubuntu job for [issue 1249](https://github.com/ewe-studios/ewe_platform/issues/1249).
 Workflow lint and shell syntax checks pass. The check skips dedicated libkrun runs.
 The existing path filters exclude pull requests that change only the native tunnel source.
+
+## Linked operator prerequisites on 16 December 2026
+
+The [hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49707957120) reaches Firecracker and fails to link the system call filter library.
+The two-agent job now installs the release prerequisites and checks both library forms for [issue 2591](https://github.com/ewe-studios/ewe_platform/issues/2591).
+Workflow and shell checks pass. The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) lists the Ubuntu package. Hosted verification remains open.

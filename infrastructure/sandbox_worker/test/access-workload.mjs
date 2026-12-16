@@ -133,16 +133,16 @@ function frame(message) {
   return Buffer.concat([header, bytes]);
 }
 
-function upload(payload) {
+function upload(payload, parts, name = "same-name") {
   const bytes = Buffer.from(payload);
   return Buffer.concat([
     frame({ Begin: {
-      requirements: { name: "same-name", kind: { Program: { arch: "x86_64" } }, runtime: { base, entry: "python3" } },
+      requirements: { name, kind: { Program: { arch: "x86_64" } }, runtime: { base, entry: "python3" } },
       length: bytes.length,
       sha256: createHash("sha256").update(bytes).digest("hex"),
       manifest: { sandboxfile_sha256: "b".repeat(64), startup: ["python3", "server.py"], service_port: 8080 },
     } }),
-    frame({ Chunk: [...bytes] }),
+    ...(parts ?? [bytes]).map((part) => frame({ Chunk: [...part] })),
   ]);
 }
 
@@ -169,12 +169,53 @@ async function call(worker, method, body, token, extra = {}, servicePrefix = ser
   });
 }
 
-async function expectStreamError(response, code) {
+async function expectStreamError(response, code, reason) {
   assert.equal(response.status, 200);
   const frames = messages(Buffer.from(await response.arrayBuffer()));
   assert.equal(frames.length, 1, JSON.stringify(frames));
   assert.equal(frames[0].flags, 2);
   assert.equal(frames[0].message.error.code, code, JSON.stringify(frames));
+  if (reason) assert.match(frames[0].message.error.message, reason);
+}
+
+// See ../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload.
+async function checkWorkloadTransferLimits(worker, actor) {
+  const name = "transfer-limits";
+  const maxPartBytes = 64 * 1024;
+  const prefix = Buffer.from("prefix");
+  const boundary = Buffer.alloc(maxPartBytes, 1);
+  const archive = Buffer.concat([prefix, boundary]);
+  const badPart = Buffer.alloc(maxPartBytes + 1, 1);
+  const cases = [
+    {
+      payload: Buffer.concat([prefix, badPart]),
+      parts: [prefix, badPart],
+      code: "invalid_argument",
+      reason: /workload chunk has an invalid size/,
+    },
+    {
+      payload: archive,
+      parts: [prefix, Buffer.alloc(maxPartBytes, 2)],
+      code: "internal",
+      reason: /artifact hash mismatch/,
+    },
+    {
+      payload: archive,
+      parts: [prefix],
+      code: "invalid_argument",
+      reason: /upload ended before its declared length/,
+    },
+  ];
+  const stage = (payload, parts) =>
+    call(worker, "WorkloadStage", upload(payload, parts, name), assertion(actor));
+  for (const { payload, parts, code, reason } of cases) {
+    const response = await stage(payload, parts);
+    await expectStreamError(response, code, reason);
+  }
+  const receipts = await successfulStream(stage(archive, [prefix, boundary]));
+  assert.equal(receipts.length, 1);
+  assert.match(receipts[0].id, /^[a-f0-9]{12}$/);
+  console.log("WorkloadStage accepts a 64 KiB part and issues no receipt for an oversized, corrupt, or short upload.");
 }
 
 function expectUnauthenticated(response) {
@@ -544,6 +585,13 @@ for (const actor of [oldActor, mismatched, actors[0]]) {
   }
 }
 console.log("Token and Access reject incomplete identities and mismatched Worker fingerprints.");
+
+const transferWorker = start(actors[0]);
+try {
+  await checkWorkloadTransferLimits(transferWorker, actors[0]);
+} finally {
+  await transferWorker.dispose();
+}
 
 const workers = actors.map(start);
 try {
