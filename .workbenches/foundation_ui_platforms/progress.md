@@ -1,5 +1,10 @@
 # Progress
 
+## Button and Icon at the same window width
+
+Issue #2614 corrects the custom heart measurement. All four Button sizes now have live center positions.
+Icon records the three heart drawings and the separate counter at the same window width.
+
 ## Observed right pane minimum
 
 Issue #2612 replaces the requested width with the measured width in the Resizable outcome.

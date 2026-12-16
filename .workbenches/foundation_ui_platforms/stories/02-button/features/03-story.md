@@ -189,7 +189,7 @@ The symbols use 16-pixel boxes. Keep the actual drawn strokes inside each box.
 | Large | 32 | 24 | 272 |
 
 Size changes apply to every position. Compact changes label padding on other buttons. It preserves these six square targets.
-The separate Custom size heart remains in a 24-pixel square with an 18-pixel symbol.
+The separate Custom size heart keeps a 24-pixel square. Its drawing follows the selected size.
 At rest all four selection controls show off. Info has no permanent loading state.
 Loading replaces positions 1 and 6 with LoaderCircle. The other four positions use the standard loader.
 Each spinner repeats one turn every 800 milliseconds with acceleration and deceleration. Loading and Disabled both suppress activation.
@@ -280,7 +280,7 @@ White Search on black repeats. Dark Search on outlined white precedes a bare Arr
 The custom Heart centers at (604, 794).
 The purple row centers at y 936. It shows Custom Button, Outline Button and Icon Button with a leading Bell.
 
-With Loading active, the observed row centers at y 727 after the scroll position changes.
+At the bottom scroll limit, Loading keeps the row at y 633. At an intermediate scroll position it appeared at y 727.
 All six horizontal centers stay fixed. Open rings occupy the ends. Four spoke spinners fill the middle.
 The custom Heart also becomes a spoke spinner.
 
@@ -337,6 +337,40 @@ Scenario: Replace the previous choice
   When I choose Selected in that group
   Then Selected is the sole marked choice
   And Compact clears in Options
+```
+
+
+### Measure all four sizes at the same scroll limit
+
+These live measurements use the 953 × 1038 light Mac window. Return to the bottom after each size change.
+The toolbar scrolls with the examples. The page heading stays in place.
+The symbol box is the area available for the drawing. The visible lines can occupy less space.
+
+| Size | Six horizontal centers | Center y | Heart center | Heart target | Heart symbol box |
+| --- | --- | ---: | --- | ---: | ---: |
+| XSmall | 514, 550, 586, 622, 658, 694 | 651 | (604, 806) | 24 | 12 |
+| Small | 504, 544, 584, 624, 664, 704 | 645 | (604, 802) | 24 | 14 |
+| Medium | 484, 532, 580, 628, 676, 724 | 633 | (604, 794) | 24 | 16 |
+| Large | 484, 532, 580, 628, 676, 724 | 633 | (604, 794) | 24 | 24 |
+
+The [Heart outline](../../../design/kit-icons/heart.svg) spans approximately 11, 13, 15 and 22 pixels across these four sizes.
+The frame around Custom size stays 58 pixels tall. The neighboring Custom color row changes height.
+The three purple labels keep their order. Only Icon Button has a Bell when Loading is off.
+
+```gherkin
+Scenario: Enlarge the drawings while keeping the target centers
+  Given Medium is active with Loading off
+  When I choose Large and return to the bottom
+  Then all six centers keep their Medium positions
+  And the Search, Info, Close, Search, Search and ArrowLeft boxes grow from 16 to 24 pixels
+  And the separate heart drawing grows inside its unchanged 24-pixel target
+
+Scenario: Restore the six symbols from the menu
+  Given Large shows two open rings around four spoke spinners
+  When I clear Loading in Options
+  Then the second button shows Info and the sixth shows ArrowLeft
+  And the heart replaces the separate spoke spinner
+  And the Selection group shows Loading off
 ```
 
 <!-- kit-reference-end -->
