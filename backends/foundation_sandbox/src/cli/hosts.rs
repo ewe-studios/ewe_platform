@@ -456,19 +456,7 @@ pub async fn register(
             eprintln!("WireGuard device public key: {peer_key}");
             Ok(host)
         }
-        AddHost::Cloudflare(args) => {
-            register_cloudflare(
-                ctx,
-                args.name,
-                args.endpoint,
-                args.with_cf_access,
-                args.token_file,
-                args.login_timeout,
-                None,
-                limits,
-            )
-            .await
-        }
+        AddHost::Cloudflare(args) => args.run(ctx, limits).await,
         #[cfg(feature = "native-lan")]
         AddHost::Https {
             name,
@@ -561,14 +549,17 @@ async fn read_enrollment_stdin(
 #[allow(clippy::unused_async)]
 pub(super) async fn register_cloudflare(
     ctx: Ctx,
-    name: HostName,
-    endpoint: String,
-    with_cf_access: bool,
-    token_file: Option<PathBuf>,
-    login_timeout: u64,
+    args: CloudflareRegistration,
     expected_host: Option<&crate::shared::personal_host::PersonalHostKey>,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
+    let CloudflareRegistration {
+        name,
+        endpoint,
+        with_cf_access,
+        token_file,
+        login_timeout,
+    } = args;
     crate::host_client::https::verify_https_endpoint(&endpoint)?;
     if name.is_local() {
         return Err(NamedHostError::ReservedName);
@@ -621,14 +612,16 @@ pub(super) async fn register_cloudflare(
             return Err(NamedHostError::HostIdentityChanged { name });
         }
         ManagedAccessCredentials::native(&ctx, files, &limits)
-            .register(
+            .register_personal(
                 &registry,
-                name,
-                endpoint,
-                session.identity,
-                observed,
-                expected_host.is_some(),
-                grant,
+                crate::host_client::personal_access::PersonalAccessRegistration {
+                    name,
+                    url: endpoint,
+                    identity: session.identity,
+                    expected_host: observed,
+                    require_owner: expected_host.is_some(),
+                    grant,
+                },
             )
             .await
     }
@@ -687,22 +680,23 @@ pub(super) async fn register_cloudflare_with_token(
 }
 
 impl CloudflareRegistration {
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(super) fn access(name: HostName, endpoint: String, login_timeout: u64) -> Self {
+        Self {
+            name,
+            endpoint,
+            with_cf_access: true,
+            token_file: None,
+            login_timeout,
+        }
+    }
+
     pub(super) async fn run(
         self,
         ctx: Ctx,
         limits: SandboxLimits,
     ) -> Result<RegisteredHost, NamedHostError> {
-        register_cloudflare(
-            ctx,
-            self.name,
-            self.endpoint,
-            self.with_cf_access,
-            self.token_file,
-            self.login_timeout,
-            None,
-            limits,
-        )
-        .await
+        register_cloudflare(ctx, self, None, limits).await
     }
 }
 

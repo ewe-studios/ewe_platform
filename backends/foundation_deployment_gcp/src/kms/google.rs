@@ -279,24 +279,12 @@ impl GcpKmsDeployment {
         client: ProviderClient<FileStateStore>,
     ) -> Result<GcpKmsTestResource, DeploymentError> {
         let ctx = client.ctx.clone();
-        let store = self.store(&client);
         let state_key = instance_id.to_string();
-        if self.layer == KmsLayer::Live
-            && store
-                .get_typed::<GcpKmsState>(&state_key)
-                .await
-                .map_err(|error| DeploymentError::StateFailed(error.to_string()))?
-                .is_some()
-        {
-            return Err(DeploymentError::StateFailed(
-                "the live deployment has an existing record".to_string(),
-            ));
-        }
-        let mut live_key_versions = Vec::new();
-        let mut create_error = None;
-
         let (endpoint, token, service, right_id, wrong_id) = match self.layer {
-            KmsLayer::Emulator => self.start_emulator(&ctx).await?,
+            KmsLayer::Emulator => {
+                let (endpoint, token, service, right, wrong) = self.start_emulator(&ctx).await?;
+                (endpoint, Some(token), service, right, wrong)
+            }
             KmsLayer::Live => {
                 let effects = ctx
                     .require_env()
@@ -304,34 +292,13 @@ impl GcpKmsDeployment {
                 let run_id = effects.ids().next_id();
                 let right_id = format!("ewe-live-test-{run_id}");
                 let wrong_id = format!("ewe-live-test-wrong-{run_id}");
-                let token = self.live_token()?;
-                if let Err(error) = self
-                    .create_live_keys(
-                        &client.http_client,
-                        &token,
-                        [&right_id, &wrong_id],
-                        &mut live_key_versions,
-                    )
-                    .await
-                {
-                    if live_key_versions.is_empty() {
-                        return Err(error);
-                    }
-                    create_error = Some(error);
-                }
-                (
-                    LIVE_ENDPOINT.to_string(),
-                    token,
-                    None::<ServiceState>,
-                    right_id,
-                    wrong_id,
-                )
+                (LIVE_ENDPOINT.to_string(), None, None, right_id, wrong_id)
             }
         };
 
         let key_name = self.key_name(&right_id);
         let wrong_key_name = self.key_name(&wrong_id);
-        let state = GcpKmsState {
+        let mut state = GcpKmsState {
             layer: layer_name(self.layer).to_string(),
             endpoint: endpoint.clone(),
             project: self.project.clone(),
@@ -339,27 +306,61 @@ impl GcpKmsDeployment {
             key_ring: self.key_ring.clone(),
             key_name: key_name.clone(),
             wrong_key_name: wrong_key_name.clone(),
-            live_key_versions,
+            live_key_versions: Vec::new(),
+            pending_create: (self.layer == KmsLayer::Live).then_some(PendingCreate::First),
             service,
         };
-        let saved = self.save_deployment(&client, &state_key, &state).await;
-        if let Err(error) = saved {
-            let cleanup = match state.service {
-                Some(ServiceState::LocalGcp { pid }) => {
-                    self.stop_process(pid, self.ready_timeout, self.poll, &ctx)
+        let token = if let Some(token) = token {
+            if let Err(error) = self.checkpoint(&client, &state_key, &state).await {
+                let cleanup = match state.service {
+                    Some(ServiceState::LocalGcp { pid }) => {
+                        self.stop_process(pid, self.ready_timeout, self.poll, &ctx)
+                            .await
+                    }
+                    None => Ok(()),
+                };
+                return Err(with_cleanup_error(error, cleanup));
+            }
+            token
+        } else {
+            let reserved = self
+                .store(&client)
+                .store_typed_if_absent(&state_key, &state, &ctx)
+                .await
+                .map_err(|error| DeploymentError::StateFailed(error.to_string()))?;
+            if !reserved {
+                return Err(DeploymentError::StateFailed(
+                    "the live deployment has an existing record".to_string(),
+                ));
+            }
+            let token = match self.live_token() {
+                Ok(token) => token,
+                Err(error) => {
+                    let cleanup = self
+                        .store(&client)
+                        .remove(&state_key)
                         .await
-                }
-                None => {
-                    schedule_live_versions(&client.http_client, &token, &state.live_key_versions)
-                        .await
+                        .map_err(|error| DeploymentError::StateFailed(error.to_string()));
+                    return Err(with_cleanup_error(error, cleanup));
                 }
             };
-            return Err(with_cleanup_error(error, cleanup));
-        }
-        if let Some(error) = create_error {
-            let cleanup = self.destroy_inner(instance_id, client).await;
-            return Err(with_cleanup_error(error, cleanup));
-        }
+            if let Err(error) = self
+                .create_live_keys(
+                    &client,
+                    &state_key,
+                    &token,
+                    [&right_id, &wrong_id],
+                    &mut state,
+                )
+                .await
+            {
+                let cleanup = self
+                    .rollback_live(&client, &state_key, &token, &state)
+                    .await;
+                return Err(with_cleanup_error(error, cleanup));
+            }
+            token
+        };
 
         Ok(GcpKmsTestResource {
             layer: self.layer,
@@ -373,29 +374,57 @@ impl GcpKmsDeployment {
         })
     }
 
-    /// Save each live ownership record only once.
-    async fn save_deployment(
+    async fn checkpoint(
         &self,
         client: &ProviderClient<FileStateStore>,
         state_key: &str,
         state: &GcpKmsState,
     ) -> Result<(), DeploymentError> {
-        let store = self.store(client);
-        match self.layer {
-            KmsLayer::Emulator => store
-                .store_typed(state_key, state, &client.ctx)
-                .await
-                .map_err(|error| DeploymentError::StateFailed(error.to_string())),
-            KmsLayer::Live => match store
-                .store_typed_if_absent(state_key, state, &client.ctx)
-                .await
-            {
-                Ok(true) => Ok(()),
-                Ok(false) => Err(DeploymentError::StateFailed(
-                    "another live deployment wrote the record".to_string(),
-                )),
-                Err(error) => Err(DeploymentError::StateFailed(error.to_string())),
-            },
+        self.store(client)
+            .store_typed(state_key, state, &client.ctx)
+            .await
+            .map_err(|error| DeploymentError::StateFailed(error.to_string()))
+    }
+
+    async fn rollback_live(
+        &self,
+        client: &ProviderClient<FileStateStore>,
+        state_key: &str,
+        token: &str,
+        state: &GcpKmsState,
+    ) -> Result<(), DeploymentError> {
+        let mut failures = Vec::new();
+        // A failed confirmation write can leave only the earlier intent on disk.
+        let checkpoint_failed = if state.live_key_versions.is_empty() {
+            false
+        } else if let Err(error) = self.checkpoint(client, state_key, state).await {
+            failures.push(format!("save confirmed ownership before cleanup: {error}"));
+            true
+        } else {
+            false
+        };
+        let cleanup =
+            schedule_live_versions(&client.http_client, token, &state.live_key_versions).await;
+        if let Some(pending) = state.pending_create {
+            failures.push(pending.error().to_string());
+        }
+        let retain = cleanup.is_err() || state.pending_create.is_some();
+        if let Err(error) = cleanup {
+            failures.push(error.to_string());
+        }
+        if retain {
+            if checkpoint_failed {
+                if let Err(error) = self.checkpoint(client, state_key, state).await {
+                    failures.push(format!("retain confirmed ownership after cleanup: {error}"));
+                }
+            }
+        } else if let Err(error) = self.store(client).remove(state_key).await {
+            failures.push(format!("remove completed cleanup state: {error}"));
+        }
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(DeploymentError::Generic(failures.join("\n")))
         }
     }
 
@@ -465,7 +494,7 @@ impl GcpKmsDeployment {
                 if state.project != self.project
                     || state.location != self.location
                     || state.key_ring != self.key_ring
-                    || state.live_key_versions.is_empty()
+                    || (state.live_key_versions.is_empty() && state.pending_create.is_none())
                 {
                     return Err(DeploymentError::StateFailed(
                         "the live record has no version ownership data for this deployment"
@@ -485,9 +514,36 @@ impl GcpKmsDeployment {
                         "the live record names an unexpected key version".to_string(),
                     ));
                 }
-                let token = self.live_token()?;
-                schedule_live_versions(&client.http_client, &token, &state.live_key_versions)
-                    .await?;
+                if let Some(pending) = state.pending_create {
+                    let pending_version = match pending {
+                        PendingCreate::First => &expected_versions[0],
+                        PendingCreate::Second => &expected_versions[1],
+                    };
+                    if state.live_key_versions.contains(pending_version) {
+                        return Err(DeploymentError::StateFailed(
+                            "the pending key version also appears in confirmed ownership".into(),
+                        ));
+                    }
+                }
+                let cleanup = if state.live_key_versions.is_empty() {
+                    Ok(())
+                } else {
+                    match self.live_token() {
+                        Ok(token) => {
+                            schedule_live_versions(
+                                &client.http_client,
+                                &token,
+                                &state.live_key_versions,
+                            )
+                            .await
+                        }
+                        Err(error) => Err(error),
+                    }
+                };
+                if let Some(pending) = state.pending_create {
+                    return Err(with_cleanup_error(pending.error(), cleanup));
+                }
+                cleanup?;
             }
         }
         store
@@ -640,21 +696,17 @@ impl GcpKmsDeployment {
     /// Create both keys and record only the versions this request creates.
     async fn create_live_keys(
         &self,
-        http: &DynNetClient,
+        client: &ProviderClient<FileStateStore>,
+        state_key: &str,
         token: &str,
         key_ids: [&str; 2],
-        owned_versions: &mut Vec<String>,
+        state: &mut GcpKmsState,
     ) -> Result<(), DeploymentError> {
         let url = format!(
             "{LIVE_ENDPOINT}/v1/{}/keyRings?keyRingId={}",
             self.parent(),
             self.key_ring
         );
-        let ring = json_body("CreateKeyRing", &KeyRing::default())?;
-        let answer = rest_request(http, "POST", &url, token, Some(&ring), false).await?;
-        if !is_success(answer.status) && !is_already_exists(&answer) {
-            return Err(rest_error("CreateKeyRing", &answer));
-        }
         let template = CryptoKeyVersionTemplate {
             algorithm: buffa::EnumValue::Known(
                 CryptoKeyVersionAlgorithm::GOOGLE_SYMMETRIC_ENCRYPTION,
@@ -669,17 +721,50 @@ impl GcpKmsDeployment {
                 .collect(),
             ..Default::default()
         };
-        let body = json_body("CreateCryptoKey", &key)?;
-        for key_id in key_ids {
+        let ring = json_body("CreateKeyRing", &KeyRing::default())
+            .and_then(|ring| json_body("CreateCryptoKey", &key).map(|key| (ring, key)));
+        let (ring, body) = match ring {
+            Ok(bodies) => bodies,
+            Err(error) => {
+                state.pending_create = None;
+                return Err(error);
+            }
+        };
+        let http = &client.http_client;
+        match rest_request(http, "POST", &url, token, Some(&ring), false).await {
+            Ok(answer) if is_success(answer.status) || is_already_exists(&answer) => {}
+            answer => {
+                state.pending_create = None;
+                return Err(match answer {
+                    Ok(answer) => rest_error("CreateKeyRing", &answer),
+                    Err(error) => error,
+                });
+            }
+        }
+        for (key_id, next) in [
+            (key_ids[0], Some(PendingCreate::Second)),
+            (key_ids[1], None),
+        ] {
             let url = format!(
                 "{LIVE_ENDPOINT}/v1/{}/cryptoKeys?cryptoKeyId={key_id}",
                 self.key_ring_name()
             );
             let answer = rest_request(http, "POST", &url, token, Some(&body), false).await?;
             if !is_success(answer.status) {
+                if matches!(answer.status, 400 | 401 | 403 | 404 | 409 | 412 | 422) {
+                    state.pending_create = None;
+                }
                 return Err(rest_error("CreateCryptoKey", &answer));
             }
-            owned_versions.push(initial_key_version(&self.key_name(key_id)));
+            state
+                .live_key_versions
+                .push(initial_key_version(&self.key_name(key_id)));
+            state.pending_create = next;
+            if let Err(error) = self.checkpoint(client, state_key, state).await {
+                // The next request has not started. Roll back only confirmed versions.
+                state.pending_create = None;
+                return Err(error);
+            }
         }
         Ok(())
     }
@@ -751,7 +836,29 @@ struct GcpKmsState {
     wrong_key_name: String,
     #[serde(default)]
     live_key_versions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pending_create: Option<PendingCreate>,
     service: Option<ServiceState>,
+}
+
+/// The key whose creation has not been durably resolved.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum PendingCreate {
+    First,
+    Second,
+}
+
+impl PendingCreate {
+    fn error(self) -> DeploymentError {
+        let key = match self {
+            Self::First => "first",
+            Self::Second => "second",
+        };
+        DeploymentError::StateFailed(format!(
+            "creation of the {key} Google Cloud key is unconfirmed"
+        ))
+    }
 }
 
 /// How the emulator runs, so a later destroy can stop it.

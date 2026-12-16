@@ -24,7 +24,9 @@ use futures::Stream;
 
 use crate::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
 use crate::shared::ids::ExecId;
-use crate::shared::rpc::messages::{ExecEventKind, ExecEventMsg, ExecRequest, SlaveLimits};
+use crate::shared::rpc::messages::{
+    ExecEventKind, ExecEventMsg, ExecRequest, ExecResultEvent, SlaveLimits,
+};
 use crate::shared::sequence::Sequence;
 use crate::shared::user::{resolve_user, ResolvedUser};
 
@@ -112,18 +114,57 @@ struct SinkInner {
     closed: bool,
     detached: bool,
     next_seq: u64,
+    result: Option<ResultCapture>,
+}
+
+#[derive(Debug)]
+struct ResultCapture {
+    events: Vec<ExecResultEvent>,
+    remaining: usize,
+    truncated: bool,
+}
+
+impl ResultCapture {
+    fn append(&mut self, kind: &ExecEventKind) {
+        let (stdout, data) = match kind {
+            ExecEventKind::Stdout { data } => (true, data),
+            ExecEventKind::Stderr { data } => (false, data),
+            _ => return,
+        };
+        if self.truncated || data.is_empty() {
+            return;
+        }
+        let metadata = std::mem::size_of::<ExecResultEvent>();
+        let retained = data.len().min(self.remaining.saturating_sub(metadata));
+        self.truncated |= retained < data.len();
+        if retained == 0 {
+            return;
+        }
+        self.remaining -= metadata + retained;
+        let data = data[..retained].to_vec();
+        self.events.push(if stdout {
+            ExecResultEvent::Stdout { data }
+        } else {
+            ExecResultEvent::Stderr { data }
+        });
+    }
 }
 
 impl EventSink {
     /// A sink of `capacity` events. `room` is notified when a receiver takes
     /// an event.
-    fn new(capacity: usize, room: Arc<Notify>) -> Self {
+    fn new(capacity: usize, room: Arc<Notify>, result_budget: Option<usize>) -> Self {
         Self {
             inner: Mutex::new(SinkInner {
                 queue: VecDeque::new(),
                 closed: false,
                 detached: false,
                 next_seq: 0,
+                result: result_budget.map(|remaining| ResultCapture {
+                    events: Vec::new(),
+                    remaining,
+                    truncated: false,
+                }),
             }),
             changed: Arc::new(Notify::new()),
             room,
@@ -136,13 +177,16 @@ impl EventSink {
         loop {
             {
                 let mut inner = self.lock();
-                if inner.detached {
-                    return true;
-                }
                 if inner.closed {
                     return false;
                 }
-                if inner.queue.len() < self.capacity {
+                if inner.detached || inner.queue.len() < self.capacity {
+                    if let Some(result) = &mut inner.result {
+                        result.append(&kind);
+                    }
+                    if inner.detached {
+                        return true;
+                    }
                     let seq = inner.next_seq;
                     inner.next_seq += 1;
                     inner.queue.push_back(ExecEventMsg { seq, event: kind });
@@ -544,11 +588,68 @@ struct FinishedInvocation {
     limit: usize,
     background: bool,
     exit: Option<(Option<i32>, Option<i32>)>,
+    result: Option<Arc<RetainedResult>>,
+    owner: Option<String>,
+}
+
+struct RetainedResult {
+    events: Mutex<Option<Vec<ExecResultEvent>>>,
+    expires_at: Instant,
+    evicted: Arc<Notify>,
+}
+
+impl RetainedResult {
+    fn events(&self) -> std::sync::MutexGuard<'_, Option<Vec<ExecResultEvent>>> {
+        self.events
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn retained_event(&self, now: Instant, index: usize) -> Option<ExecResultEvent> {
+        let mut events = self.events();
+        if now >= self.expires_at {
+            *events = None;
+        }
+        match events.as_ref() {
+            Some(events) => events.get(index).cloned(),
+            None => Some(ExecResultEvent::Expired),
+        }
+    }
+
+    fn schedule_expiration(self: &Arc<Self>, ctx: &Ctx) {
+        use futures::future::FutureExt;
+
+        let weak = Arc::downgrade(self);
+        let evicted = Arc::clone(&self.evicted);
+        let ctx = ctx.clone();
+        let expires_at = self.expires_at;
+        let future = async move {
+            let expired = sleep_until(expires_at, &ctx).fuse();
+            let evicted = super::wait::until(evicted, || weak.strong_count() == 0).fuse();
+            futures::pin_mut!(expired, evicted);
+            let _ = futures::future::select(expired, evicted).await;
+            if let Some(result) = weak.upgrade() {
+                *result.events() = None;
+            }
+        };
+        if let Err(error) =
+            foundation_core::valtron::send(foundation_core::valtron::from_future(future))
+        {
+            tracing::warn!(%error, "could not schedule background command result expiry");
+        }
+    }
+}
+
+impl Drop for RetainedResult {
+    fn drop(&mut self) {
+        self.evicted.notify();
+    }
 }
 
 #[derive(Default)]
 struct SessionSlot {
     background: bool,
+    owner: Option<String>,
     session: Option<Arc<Session>>,
     cancelled: bool,
 }
@@ -632,6 +733,16 @@ impl SessionTable {
         limit: usize,
         background: bool,
     ) -> SandboxResult<Reservation> {
+        self.reserve_owned(id, limit, background, None)
+    }
+
+    fn reserve_owned(
+        self: &Arc<Self>,
+        id: ExecId,
+        limit: usize,
+        background: bool,
+        owner: Option<String>,
+    ) -> SandboxResult<Reservation> {
         let mut sessions = self.lock();
         if self.closed.load(Ordering::Relaxed) {
             return Err(slave_error(
@@ -639,6 +750,18 @@ impl SessionTable {
                 None,
                 "the slave is shutting down",
             ));
+        }
+        if sessions
+            .get(&id)
+            .is_some_and(|slot| slot.background && slot.owner != owner)
+            || self
+                .finished_lock()
+                .iter()
+                .rev()
+                .find(|entry| entry.id == id)
+                .is_some_and(|entry| entry.background && entry.owner != owner)
+        {
+            return Err(SandboxError::Unauthorized.into());
         }
         let reusable = sessions.get(&id).is_some_and(|slot| {
             !slot.background
@@ -666,6 +789,7 @@ impl SessionTable {
             id.clone(),
             SessionSlot {
                 background,
+                owner,
                 ..SessionSlot::default()
             },
         );
@@ -682,26 +806,73 @@ impl SessionTable {
     /// # Errors
     /// Returns the operating system error if it cannot deliver the signal.
     pub fn signal(&self, id: &ExecId, signal: i32) -> io::Result<bool> {
+        self.signal_owned(id, signal, None)
+    }
+
+    pub(super) fn signal_owned(
+        &self,
+        id: &ExecId,
+        signal: i32,
+        owner: Option<&str>,
+    ) -> io::Result<bool> {
+        use io::{Error, ErrorKind};
+
         let mut sessions = self.lock();
-        match sessions.get_mut(id) {
-            Some(slot) => {
-                if signal == libc::SIGKILL {
-                    if slot.cancelled {
-                        return Ok(true);
-                    }
-                    if let Some(session) = &slot.session {
-                        session.signal_group(signal)?;
-                    }
-                    slot.cancelled = true;
-                } else if let Some(session) = &slot.session {
-                    session.signal_group(signal)?;
-                } else {
-                    return Ok(false);
-                }
-                Ok(true)
+        let Some(slot) = sessions.get_mut(id) else {
+            let finished = self.finished_lock();
+            let entry = finished.iter().rev().find(|entry| &entry.id == id);
+            if entry.is_some_and(|entry| entry.background && entry.owner.as_deref() != owner) {
+                return Err(Error::new(
+                    ErrorKind::PermissionDenied,
+                    "foreign invocation",
+                ));
             }
-            None => Ok(self.is_recently_finished(id)),
+            return Ok(entry.is_some());
+        };
+        if slot.background && slot.owner.as_deref() != owner {
+            return Err(Error::new(
+                ErrorKind::PermissionDenied,
+                "foreign invocation",
+            ));
         }
+        if signal == libc::SIGKILL {
+            if slot.cancelled {
+                return Ok(true);
+            }
+            if let Some(session) = &slot.session {
+                session.signal_group(signal)?;
+            }
+            slot.cancelled = true;
+        } else if let Some(session) = &slot.session {
+            session.signal_group(signal)?;
+        } else {
+            return Ok(false);
+        }
+        Ok(true)
+    }
+
+    pub(super) fn input_session(
+        &self,
+        id: &ExecId,
+        owner: Option<&str>,
+    ) -> SandboxResult<Option<Arc<Session>>> {
+        let sessions = self.lock();
+        if let Some(slot) = sessions.get(id) {
+            if slot.background && slot.owner.as_deref() != owner {
+                return Err(SandboxError::Unauthorized.into());
+            }
+            return Ok(slot.session.clone());
+        }
+        let finished = self.finished_lock();
+        if finished
+            .iter()
+            .rev()
+            .find(|entry| &entry.id == id)
+            .is_some_and(|entry| entry.background && entry.owner.as_deref() != owner)
+        {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        Ok(None)
     }
 
     fn finished_lock(&self) -> std::sync::MutexGuard<'_, VecDeque<FinishedInvocation>> {
@@ -728,6 +899,55 @@ impl SessionTable {
             .exit
     }
 
+    pub(super) fn result(
+        &self,
+        id: &ExecId,
+        ctx: &Ctx,
+        owner: Option<&str>,
+    ) -> SandboxResult<Option<Pin<Box<dyn Stream<Item = ExecResultEvent> + Send>>>> {
+        let sessions = self.lock();
+        if self.closed.load(Ordering::Relaxed) {
+            return Ok(None);
+        }
+        let status = if let Some(slot) = sessions.get(id) {
+            if !slot.background {
+                return Ok(None);
+            }
+            if slot.owner.as_deref() != owner {
+                return Err(SandboxError::Unauthorized.into());
+            }
+            ExecResultEvent::Running
+        } else {
+            let finished = self.finished_lock();
+            let Some(invocation) = finished.iter().rev().find(|entry| &entry.id == id) else {
+                return Ok(None);
+            };
+            if invocation.background && invocation.owner.as_deref() != owner {
+                return Err(SandboxError::Unauthorized.into());
+            }
+            let Some(result) = invocation.result.as_ref() else {
+                return Ok(None);
+            };
+            let result = Arc::downgrade(result);
+            return Ok(Some(Box::pin(futures::stream::unfold(
+                (result, ctx.clone(), Some(0_usize)),
+                |(result, ctx, index)| async move {
+                    let index = index?;
+                    let event = match result.upgrade() {
+                        Some(result) => result.retained_event(ctx.clock().now(), index)?,
+                        None => ExecResultEvent::Expired,
+                    };
+                    let next = match event {
+                        ExecResultEvent::Finished { .. } | ExecResultEvent::Expired => None,
+                        _ => Some(index + 1),
+                    };
+                    Some((event, (result, ctx, next)))
+                },
+            ))));
+        };
+        Ok(Some(Box::pin(futures::stream::iter([status]))))
+    }
+
     /// Finds a session.
     #[must_use]
     pub fn get(&self, exec_id: &ExecId) -> Option<Arc<Session>> {
@@ -747,11 +967,41 @@ impl SessionTable {
         }
         if let Some(slot) = sessions.remove(id) {
             let mut finished = self.finished_lock();
+            let exit = slot
+                .session
+                .as_ref()
+                .and_then(|session| session.snapshot().exit);
+            let result = slot.session.and_then(|session| {
+                if self.closed.load(Ordering::Relaxed) {
+                    return None;
+                }
+                let (code, signal) = exit?;
+                let timed_out = session.lock().timed_out;
+                let mut capture = session.sink.lock().result.take()?;
+                let truncated = capture.truncated;
+                capture.events.push(ExecResultEvent::Finished {
+                    code,
+                    signal,
+                    timed_out,
+                    truncated,
+                });
+                let duration =
+                    Duration::from_millis(u64::from(session.limits.background_result_retention_ms));
+                let result = Arc::new(RetainedResult {
+                    events: Mutex::new(Some(capture.events)),
+                    expires_at: session.ctx.clock().now() + duration,
+                    evicted: Arc::new(Notify::new()),
+                });
+                result.schedule_expiration(&session.ctx);
+                Some(result)
+            });
             finished.push_back(FinishedInvocation {
                 id: id.clone(),
                 limit: limit.max(1),
                 background: slot.background,
-                exit: slot.session.and_then(|session| session.snapshot().exit),
+                exit,
+                result,
+                owner: slot.owner,
             });
             let total = finished.iter().map(|entry| entry.limit).max().unwrap_or(1);
             while finished.len() > total {
@@ -776,6 +1026,7 @@ impl SessionTable {
     pub(super) fn close(&self) -> Vec<Arc<Session>> {
         let mut sessions = self.lock();
         self.closed.store(true, Ordering::Relaxed);
+        self.finished_lock().clear();
         sessions
             .values_mut()
             .filter_map(|slot| {
@@ -856,7 +1107,7 @@ pub(crate) async fn start(
     table: &Arc<SessionTable>,
     request: &ExecRequest,
 ) -> SandboxResult<(Arc<Session>, SessionStream)> {
-    let reservation = reserve_request(prepare, table, request)?;
+    let reservation = reserve_request(prepare, table, request, None)?;
     start_reserved(ctx, prepare, children, reservation, request).await
 }
 
@@ -864,13 +1115,21 @@ pub(super) fn reserve_request(
     prepare: &PrepareRecord,
     table: &Arc<SessionTable>,
     request: &ExecRequest,
+    owner: Option<String>,
 ) -> SandboxResult<Reservation> {
-    table.reserve(
+    table.reserve_owned(
         parse_exec_id(&request.exec_id)?,
         prepare.limits().max_exec_sessions as usize,
         request.background,
+        owner,
     )
 }
+
+/// A fixture callback after the guest installs a process and before it acknowledges launch.
+#[cfg(feature = "testing")]
+pub struct LaunchProbe(
+    pub Arc<dyn Fn(i32) -> crate::shared::BoxFuture<'static, ()> + Send + Sync>,
+);
 
 pub(super) async fn start_reserved(
     ctx: &Ctx,
@@ -933,6 +1192,11 @@ pub(super) async fn start_reserved(
         user.as_ref().map(|user| (user.uid, user.gid)),
     )
     .await?;
+
+    #[cfg(feature = "testing")]
+    if let Some(probe) = ctx.get::<LaunchProbe>() {
+        (probe.0)(spawned.session.pid).await;
+    }
 
     let deadline = request
         .timeout_ms
@@ -1031,7 +1295,13 @@ async fn spawn_process(
             pid,
             children: Arc::downgrade(children),
             background: request.background,
-            sink: EventSink::new(limits.event_queue_len as usize, Arc::clone(&changed)),
+            sink: EventSink::new(
+                limits.event_queue_len as usize,
+                Arc::clone(&changed),
+                request
+                    .background
+                    .then_some(limits.background_result_max_bytes as usize),
+            ),
             input: if request.stdin {
                 Some(Arc::new(InputQueue::new(limits.input_queue_bytes as usize)))
             } else {
@@ -1712,7 +1982,10 @@ async fn exit_watch(session: Arc<Session>, table: Arc<SessionTable>, deadline: O
         return;
     }
     if waited == ExitWait::TimedOut {
-        // The time-out closes the pipes; later output is lost.
+        // The output deadline closes the pipes and can leave unread bytes.
+        if let Some(result) = &mut session.sink.lock().result {
+            result.truncated = true;
+        }
         session.stop_pumps();
     }
     let (code, signal) = session.snapshot().exit.unwrap_or((None, None));

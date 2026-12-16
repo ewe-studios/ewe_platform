@@ -2790,8 +2790,7 @@ Each row identifies its proof or remaining acceptance.
 ### Google Cloud test ownership
 
 [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) tracks a failed first ownership save followed by failed cleanup.
-The current typed provider returns both failures.
-The fix must make confirmed test key versions recoverable without searching for keys.
+The original provider returned both failures. The [repair](#google-cloud-ownership-recovery-on-16-december-2026) retains confirmed versions without a search.
 
 ### Exact-master model and sandbox boundary
 
@@ -2810,7 +2809,7 @@ Master passes three fake Google Cloud teardown tests.
 They check both versions, interrupted creation and safe replay.
 [Pull request #2268](https://github.com/ewe-studios/ewe_platform/pull/2268) removes the former command-line teardown path.
 Task 06 decision 31 applies, and [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) closes as obsolete.
-The separate first-save recovery issue [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) stays open.
+The [first-save repair](#google-cloud-ownership-recovery-on-16-december-2026) covers #2363 separately.
 
 ## Feature 11 Linux strict checks on 15 December 2026
 
@@ -2920,3 +2919,243 @@ Docker Hub confirms exactly two platforms for `docker.io/ewestudios/agent-rpc-pr
 
 The private image remains separate from the draft at `a69e6e61e`.
 The release still needs the version 6 catalog and the protected Cloudflare upload from one release run.
+
+## Durable storage check on 16 December 2026
+
+[Issue 2543](https://github.com/ewe-studios/ewe_platform/issues/2543) tracks the obsolete object body call.
+The block reader now streams the selected range through the database adapter.
+The locked WebAssembly check passes. No lock file changes.
+The first local Worker build exceeds the readiness deadline. The completed build passes the Wrangler check in 13.12 seconds.
+The check covers conditional writes, repeated writes, exact ranges, missing objects, short ranges and database readback.
+
+## Worker readiness on 16 December 2026
+
+The durable storage check builds the locked Worker before measuring readiness.
+The local Worker test passes in 24.46 seconds after this step. The shell syntax check passes.
+[Issue 2548](https://github.com/ewe-studios/ewe_platform/issues/2548) records the initial timeout.
+
+## Native Google Cloud test selection on 16 December 2026
+
+The [native provider test](features/03-gcp-kms-grpc/feature.md#native-live-provider-check) builds on Apple Silicon.
+One offline test passes. The default run ignores the live test.
+Running the ignored test without the explicit selector reports a skip before it reads credentials.
+[Issue 2362](https://github.com/ewe-studios/ewe_platform/issues/2362) needs a billed run and verification of both key versions.
+
+## Dependency audit on 16 December 2026
+
+The five audited lock files in the pull request match master.
+The [workspace update](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793265) and [operator update](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793081) still lack a successful replacement run.
+The successful update for a separate package does not cover these changes. [Issue 447](https://github.com/ewe-studios/ewe_platform/issues/447) stays open.
+
+## Key service cleanup recovery on 16 December 2026
+
+The [recovery command](features/13-live-kms-tests/feature.md#retry-cleanup-after-the-test-exits) reopens the original private state for one provider.
+Seven selector checks pass on macOS and Dark Tower Linux. All seven lifecycle tests pass on macOS.
+The test reopens a retained record and keeps it after a simulated failure. The successful retry removes the state.
+The five native transport tests pass on macOS. These tests use no billed resources.
+
+### Separate provider builds
+
+On macOS and Dark Tower Linux, each provider builds separately at `757baa338`.
+Each build lists its own recovery test and passes the offline replay test.
+The Linux compiler cache reports 459 hits, 402 misses and no errors.
+The tests contact no live provider. The worker removes the disposable Linux source after checking for active users.
+
+## Feature 08 name verification on 16 December 2026
+
+[Issue 2571](https://github.com/ewe-studios/ewe_platform/issues/2571) restores scenario B6 from [the original plan](https://github.com/ewe-studios/ewe_platform/commit/3c06ed0fe).
+The workspace uses `foundation_ai_agentrpc` and `foundation_ai_agentrpc_dst`.
+The only agent server binary is `ai_agentrpc`. Seven lock files contain the current names.
+The scan at `49f34f49b` finds no obsolete crate path, package entry or binary source.
+No executable test changes for this correction.
+
+## Build checks on 16 December 2026
+
+The pinned Rust formatter passes both package checks for [#2273](https://github.com/ewe-studios/ewe_platform/issues/2273) and [#2283](https://github.com/ewe-studios/ewe_platform/issues/2283).
+The change wraps one method chain and sorts imports. The original eight reported files already pass.
+The [Windows diagnosis](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056/job/151314268462) matches 11 tests and passes the attempt for #2274.
+The [merged pool fix](https://github.com/ewe-studios/ewe_platform/commit/1b5ba1e85) passes strict Clippy with `address-reporter-service` on macOS for #2443.
+[Issue 1598](https://github.com/ewe-studios/ewe_platform/issues/1598) closes after the linked Firecracker release.
+The [host checks](../99-vendored-firecracker-host/progress.md) include both processor types, process cleanup, guest isolation and measured package sizes.
+
+## Published preset closure on 16 December 2026
+
+[Issue 2076](https://github.com/ewe-studios/ewe_platform/issues/2076) closes after [public installation and signature verification](../77-foundation-platform-sandbox/progress.md#published-version-0010-on-16-december-2026).
+The public catalog uses version 6. Both the installed Firecracker and libkrun guests answer the local capabilities request.
+
+[Issue 2138](https://github.com/ewe-studios/ewe_platform/issues/2138) closes on master `8c1d9cbe6`.
+The isolated Windows GNU build excludes the reactor. Native Windows passes all 31 filesystem tests.
+Dark Tower Linux passes 12 polling tests. The polling profile restores the reactor and the ring input and output feature remains available.
+
+## Dependency updater on 16 December 2026
+
+The [workspace job](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793265/job/149947789434) and the [operator job](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793081/job/149947789209) have separate failures.
+The current workspace still has the Deno and libSQL constraints in [feature 15](features/15-open-high-issues/feature.md#remaining-dependency-verification).
+The operator job cannot fetch the generated Firecracker manifest. [Issue 2577](https://github.com/ewe-studios/ewe_platform/issues/2577) tracks this failure.
+Both release builds use the verified prepared sources. The dependency updater needs those sources before resolution.
+
+## Reactor formatting on 16 December 2026
+
+The macOS check for #2286 passes with `cargo +nightly-2026-09-20 fmt --check -p foundation_reactor`.
+The change removes one comma and orders two imports. All test expectations stay the same.
+
+## Provider fixture on 16 December 2026
+
+Issue #2294 closes. The fixture in `673cf2719` matches master.
+On macOS, Rust 1.98.0 passes `provider_error_is_typed` alone and all six tests in `sandbox_provider_tests`.
+The original assertion still requires `UnsupportedRootFs`.
+
+## Signed installation guide on 16 December 2026
+
+The [operator guide](../../docs/sandbox.md) specifies the release tag and separate guest executable for #2580.
+Both command names report `agent_sandbox 0.0.10` after a clean download on macOS with OpenSSL 3.5.9.
+All six replacement links resolve on the public site and the candidate. The four section targets exist.
+The [website candidate](features/17-release-and-pages/feature.md#version-0010-candidate-on-16-december-2026) still needs publication and a hosted guest check.
+
+## Registry package verification on 16 December 2026
+
+The workspace, linked operator and Worker release locks use Serde 1.0.230 on master, the release tag and `c0d9b7abc`.
+On macOS, Cargo 1.98.1 verifies the registry package without a withdrawn Serde warning.
+
+```sh
+cargo +stable publish --dry-run --locked -p foundation_deployment_aws
+```
+
+The dry run stops before upload. The published `foundation_db` 0.0.15 package contains `store_typed_if_absent`.
+All 12 key management tests pass, including reservation and rollback.
+Issues #2292 and #2293 close. [Issue 2581](https://github.com/ewe-studios/ewe_platform/issues/2581) tracks 28 separate nested lockfiles.
+
+## Public website on 16 December 2026
+
+The [published site](features/17-release-and-pages/feature.md#public-site-on-16-december-2026) passes the live installation on macOS.
+The first Linux check stops before Firecracker startup. The [second run](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862) checks the corrected paths for #2583.
+
+## Registry consumers on 16 December 2026
+
+The [package records](../../.workbenches/sandbox-agent-closure/workers/agent_specs/progress.md) and registry archive checks confirm the Context, Tasks and filesystem releases.
+Issues #2296, #2297 and #2299 close. The discovery check keeps both dependency roles.
+The generator and client use Prost 0.14. Issue #2300 closes.
+Stable Cargo verifies the authentication adapter 0.0.3 against registry dependencies on macOS.
+The build uses `foundation_connectrpc` 0.0.20, `foundation_http` 0.0.20, `foundation_auth` 0.0.20 and `foundation_db` 0.0.15.
+Issues #2302, #2303, #2306 and #2308 close.
+The earlier release test records cover readiness, authentication and storage. This check builds the archive without uploading it.
+
+## Cloudflare deployment archive on 16 December 2026
+
+[Issue 2584](https://github.com/ewe-studios/ewe_platform/issues/2584) tracks six missing imports when Cargo disables default features.
+The native helpers now require the generated zones or Workers features that they use.
+All 63 zones tests pass on macOS. Stable Cargo verifies the 38 archive files with default features off and local changes allowed.
+No generated source or test expectations change.
+
+The default build resolves all 44 client packages. The published Workers client still requires server fields during creation.
+[Issue 2586](https://github.com/ewe-studios/ewe_platform/issues/2586) blocks the default registry check for #2301.
+
+## Transport archive checks on 16 December 2026
+
+Stable Cargo verifies the WireGuard 0.0.12 archive against Reactor 0.0.8 and Native APIs 0.0.19 on macOS.
+The dry run uploads nothing. Issue #2298 closes.
+All 44 Cloudflare clients compile against the published transport dependencies.
+The [earlier body stream and client checks](../../.workbenches/sandbox-agent-closure/workers/agent_specs/progress.md) cover the common helper and generated clients.
+Issues #2304 and #2307 close. The Worker creation request mismatch in #2586 still blocks the deployment archive.
+
+## Public Linux sample on 16 December 2026
+
+[Run 49704645862](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862) verifies the released guest and kernel.
+Firecracker returns `Hello from the sandbox.`
+The signed version 0.0.10 installation passes on Linux. Website change 2 still awaits merge.
+
+## Two-agent Firecracker check on 16 December 2026
+
+Dark Tower builds the linked operator and separate guest program from the preview source.
+The jailed build adds all five files and exports a 384 mebibyte disk.
+The check reuses a verified Linux 6.1.155 kernel.
+Both Firecracker agents stream two text events each. The second agent answers again after the first stops.
+Both run directories disappear. The disk checksum stays the same.
+The hosted two-agent check for #1686 remains open.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
+
+## Linux libkrun and stable Cargo on 16 December 2026
+
+Dark Tower verifies the same guest disk on Fedora 44 with libkrun 1.19.8 and Linux 6.12.62.
+Both agents stream their own replies. The second responds after the first stops.
+Both run directories disappear. The original disk checksum stays unchanged.
+The hosted job now installs the pinned protocol compiler without the nightly Cargo environment.
+The hosted kernel builds still need verification.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+
+## Catalog registry on 16 December 2026
+
+[Issue 2311](https://github.com/ewe-studios/ewe_platform/issues/2311) closes.
+Each downloaded catalog archive matches the checksum in the public registry index.
+All five tracked lockfiles select 0.2.0.
+
+| Version | Registry state | Version 4 flat presets |
+| --- | --- | --- |
+| 0.1.0 | Available | The original fixture requires migration to version 6. |
+| 0.1.1 | Withdrawn from new selections | The reader rejects the old shape. |
+| 0.2.0 | Available | The strict reader rejects both old shapes. |
+
+An existing lockfile can retain 0.1.1. Clients that need migration can select 0.1.0 explicitly.
+The [earlier fixture checks](../../.workbenches/sandbox-agent-closure/workers/agent_specs/progress.md#catalog-registry-compatibility-version) cover both behaviors.
+
+## Cloudflare registry simulation on 16 December 2026
+
+A private test registry supplies a candidate Workers 0.3.0 package.
+Stable Cargo checks the extracted default deployment package with all 44 Cloudflare packages.
+The test uses one published Types 0.1.5 package.
+The creation request serializes only the name. Edit requests and responses retain the published type.
+The fixture also checks the shared Access type.
+No package is published. [Issue 2586](https://github.com/ewe-studios/ewe_platform/issues/2586) remains open.
+
+## Linked operator prerequisites on 16 December 2026
+
+The [hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49707957120) reaches Firecracker and fails to link the system call filter library.
+The two-agent job now installs the release prerequisites and checks both library forms for [issue 2591](https://github.com/ewe-studios/ewe_platform/issues/2591).
+Workflow and shell checks pass. The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) lists the Ubuntu package. Hosted verification remains open.
+
+## Cloudflare deployment feature checks on 16 December 2026
+
+For [issue 2584](https://github.com/ewe-studios/ewe_platform/issues/2584), stable Cargo verifies all 38 files from clean commit `cb240e4c7` with default features disabled.
+The dry run uploads nothing. Both the default and Worker-only WebAssembly builds pass.
+The default native workspace tests pass all 70 cases on macOS.
+These include 26 container cases, 15 plans, four product cases, 17 type checks, six Wrangler checks, one clock and one multipart test.
+
+The negative registry fixture for [issue 2586](https://github.com/ewe-studios/ewe_platform/issues/2586) fails with the expected Rust type mismatch.
+Access uses Types 0.1.5. The proposed separate Types 0.2.0 package gives its group object a different type identity.
+The fixture with one Types 0.1.5 package passes. The full default archive still needs a compatible published Workers dependency.
+
+## Published catalog consumer checks on 16 December 2026
+
+A fresh consumer on macOS requests `^0.1.0`. Cargo selects the published 0.1.0 archive.
+The original `version_four_flat_presets_migrate_to_version_six` test passes unchanged.
+A second consumer pins 0.2.0. The same test fails at its migration assertion as expected.
+The decoded version stays at 4 instead of changing to 6. Both archive checksums match the public index.
+
+## Google Cloud ownership recovery on 16 December 2026
+
+The [offline provider tests](../../backends/foundation_deployment_gcp/tests/kms/live.rs) reproduce [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) before the repair.
+All seven tests pass on macOS after the repair. A failed reservation sends no request.
+A failed first checkpoint and failed cleanup retain the exact version for a new client.
+After a lost second reply, the provider refuses another deployment and checks only the first version.
+An older record without a pending request still permits cleanup.
+These tests use simulated responses. The live Google Cloud test in #2362 remains separate.
+
+The complete suite passes on Apple Silicon macOS at [640170dce](https://github.com/ewe-studios/ewe_platform/commit/640170dce).
+All eight tests run. The emulator test starts two instances on separate ports.
+Stopping the first leaves the second available. Both processes exit after cleanup.
+The strict package lint check passes.
+
+```sh
+cargo +stable test --locked --offline -p foundation_deployment_gcp --test kms_tests
+cargo +stable clippy --locked --offline -p foundation_deployment_gcp --all-targets --no-deps -- -D warnings
+```
+
+The [hosted Google Cloud emulator job](https://github.com/ewe-studios/ewe_platform/actions/runs/49714542091/job/153142990338) passes at the same revision.
+It verifies the client against the local service. It does not contact a billed project.
+
+## Operator dependency resolution on 16 December 2026
+
+The [clean archive check](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/dependency-audit.md#clean-operator-resolution-on-16-december-2026) reproduces #2577.
+Both prepared Linux dependency trees resolve on macOS. The managed dependency update still needs the two source manifests.

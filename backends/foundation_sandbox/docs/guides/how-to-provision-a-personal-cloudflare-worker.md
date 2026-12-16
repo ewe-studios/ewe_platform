@@ -71,8 +71,10 @@ ewe_sandbox stop --host work-dev --name web
 ```
 
 Creation requires the owner email in both authentication modes.
-The default command uses the control-plane token `SANDBOX_TOKEN`. Use a distinct token for each plane.
-It makes no Cloudflare Access request.
+The default command uses the control-plane token `SANDBOX_TOKEN`. It makes no Cloudflare Access request.
+Use a distinct private token for each plane, including planes in separate accounts.
+The command uses the value you supply. A different host alias or storage directory does not change that value.
+Keep each token in its own private file for later registration.
 Set `CLOUDFLARE_API_TOKEN` and `SANDBOX_TOKEN` before you run it.
 The client saves the verified endpoint under the alias. If you omit `--host`, the alias is the plane name.
 Use the saved alias for later operations. Only creation needs the owner email.
@@ -205,3 +207,22 @@ Both deployments stream a distinct reply for the same instance name.
 The check destroys both instances and confirms their removal.
 Remove both disposable deployments and their Access applications from the approved provider account.
 Verify that neither application or Worker remains. Remove the two local credential files.
+
+## Verify an agent session after a restart
+
+Use the Mac with Node.js, the project version of Wrangler, and the local preview Worker build.
+The [migration check](../../../../infrastructure/sandbox_worker/test/agent_migration.mjs) uses synthetic credentials and a local Durable Object.
+From `infrastructure/sandbox_worker`, run the following command. Set `EWE_WRANGLER_BIN` to the Wrangler JavaScript entry file.
+
+```sh
+node test/agent_migration.mjs build
+```
+
+The check sends an authenticated request to create an instance.
+It uses the saved Structured Query Language (SQL) record from before the storage pair is present.
+The authenticated owner sees the same session after the Worker binds the storage and after a second restart.
+A different owner binding on the original object cannot read that session.
+The original owner can still read the session when the verified binding returns.
+The check removes its local storage and makes no changes to a Cloudflare account.
+
+The check passed on Apple silicon with the local release Worker build and Wrangler 4.170.0.

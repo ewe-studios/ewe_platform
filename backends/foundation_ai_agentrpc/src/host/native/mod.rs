@@ -112,7 +112,7 @@ impl NativeHost {
         )?);
 
         let registry_trait: Arc<dyn crate::core::registry::InstanceRegistry> = registry.clone();
-        let service = Arc::new(AgentRpcService::new(
+        let service = AgentRpcService::new(
             registry_trait,
             catalog,
             config.registry.clone(),
@@ -124,7 +124,15 @@ impl NativeHost {
             }
             .into()],
             "native",
-        ));
+        )
+        .with_turn_spawner(Arc::new(|future| {
+            use foundation_core::valtron::{from_future, send};
+            send(from_future(future)).map_err(|error| {
+                AgentRpcError::Inference(format!("cannot schedule the accepted turn: {error}"))
+                    .into()
+            })
+        }));
+        let service = Arc::new(service);
 
         let keys = match &config.security {
             NativeSecurity::InsecurePlaintext => listener::HostKeys::Insecure,

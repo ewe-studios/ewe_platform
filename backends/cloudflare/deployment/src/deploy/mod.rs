@@ -7,6 +7,7 @@
 //! spec 77 feature 08, section 6.8.
 
 pub mod foundation;
+#[cfg(all(feature = "cloudflare_shared", feature = "cloudflare_workers"))]
 pub mod generated_api;
 pub mod host;
 pub mod plan;
@@ -19,6 +20,7 @@ use std::sync::Arc;
 use foundation_context::Ctx;
 
 pub use foundation::FoundationCloudflareDeployer;
+#[cfg(all(feature = "cloudflare_shared", feature = "cloudflare_workers"))]
 pub use generated_api::GeneratedCloudflareApi;
 pub use host::{
     CloudflareDeployHost, CommandOutput, CommandRunner, CommandSpec, DeployFuture, DeploymentApi,

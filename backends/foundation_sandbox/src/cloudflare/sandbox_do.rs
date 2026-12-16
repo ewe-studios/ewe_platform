@@ -28,7 +28,7 @@ use crate::shared::cloudflare::{
     SandboxIndex, SendStream,
 };
 use crate::shared::container::PortRequest;
-use crate::shared::control::authorize;
+use crate::shared::control::{authorize, HostSpawn};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{
     WorkloadActivationEvent, WorkloadBegin, WorkloadKind, WorkloadMember, WorkloadReceipt,
@@ -47,7 +47,7 @@ use super::index_do::WorkerSandboxIndex;
 use super::workload_program::install_program;
 use super::{
     connect_error_response, read_bounded_body, worker_error_from_sandbox, WorkerAlarm,
-    WorkerStorage, SANDBOX_ID_HEADER, SANDBOX_TOKEN_SECRET,
+    WorkerHostSpawn, WorkerStorage, SANDBOX_ID_HEADER, SANDBOX_TOKEN_SECRET,
 };
 
 /// Keeps the request listener alive while the response stream can run.
@@ -200,21 +200,31 @@ impl SandboxObject {
                 return self.error_response(&request, &[], error.current_context().clone());
             }
         };
-        let worker_operation =
-            (path.ends_with("/Get") || path.ends_with("/Stop") || path.ends_with("/Kill"))
-                && self
-                    .workload_slot()
-                    .await?
-                    .read_worker_candidate()
-                    .await
-                    .map_err(worker_error_from_sandbox)?
-                    .is_some();
+        let terminating = path.ends_with("/Stop") || path.ends_with("/Kill");
+        let worker_operation = (path.ends_with("/Get") || terminating)
+            && self
+                .workload_slot()
+                .await?
+                .uses_worker()
+                .await
+                .map_err(worker_error_from_sandbox)?;
         if path.ends_with("/WorkloadActivate")
             || path.ends_with("/WorkloadFetch")
             || worker_operation
         {
             return self.activate_workload(request, id, &body).await;
         }
+        // Worker termination takes this lock in stop_worker. Keep container
+        // termination on the same order as activation and the expiry alarm.
+        let termination_slot = if terminating {
+            Some(self.workload_slot().await?)
+        } else {
+            None
+        };
+        let _activation = match termination_slot.as_ref() {
+            Some(slot) => Some(slot.lock_activation().await),
+            None => None,
+        };
         let parts = simple_request(&request, &body)?;
         let control = match self.control(Some(id.clone())).await {
             Ok(Some(control)) => control,
@@ -309,6 +319,13 @@ impl SandboxObject {
                 item
             })));
             response
+        } else if crate::shared::cloudflare::routing::forwards_exec_caller(&path) {
+            match self.exec_caller(&request, binding.is_none()) {
+                Ok(caller) => control.handle_exec_caller(parts, caller).await,
+                Err(error) => {
+                    return self.error_response(&request, &body, error.current_context().clone());
+                }
+            }
         } else {
             control.handle(parts).await
         };
@@ -411,10 +428,10 @@ impl SandboxObject {
         {
             return worker::Response::empty();
         }
-        let Some(control) = control else {
-            return worker::Response::empty();
-        };
-        control.on_alarm().await;
+        if let Some(control) = control {
+            control.on_alarm().await;
+        }
+        arm_workload_expiry(&slot, &self.state.storage()).await?;
         worker::Response::empty()
     }
 
@@ -438,10 +455,52 @@ impl SandboxObject {
         WorkloadOwner::from_private_header(&self.project_identity()?, header.as_deref())
     }
 
+    fn exec_caller(
+        &self,
+        request: &worker::Request,
+        standalone: bool,
+    ) -> SandboxResult<crate::shared::control::BackgroundExecCaller> {
+        use crate::shared::control::BackgroundExecCaller;
+
+        if standalone && !personal_access(&self.env) {
+            use sha2::{Digest, Sha256};
+
+            let secret = self.verified_workload_token(request)?;
+            let digest = Sha256::digest(secret.expose().as_bytes());
+            return Ok(BackgroundExecCaller::verified(format!(
+                "standalone:{}:{digest:x}",
+                self.state.id(),
+            )));
+        }
+        let owner = if personal_access(&self.env) {
+            let key = crate::shared::cloudflare::routing::EXEC_CALLER_HEADER;
+            let header = request
+                .headers()
+                .get(key)
+                .map_err(|_| SandboxError::Unauthorized)?;
+            WorkloadOwner::from_private_header(&self.project_identity()?, header.as_deref())?
+        } else {
+            self.workload_owner(request)?
+        };
+        let identity = serde_json::to_string(&owner).map_err(|error| SandboxError::Io {
+            op: "encode verified command caller".into(),
+            message: error.to_string(),
+        })?;
+        Ok(BackgroundExecCaller::verified(identity))
+    }
+
     fn workload_owner(&self, request: &worker::Request) -> SandboxResult<WorkloadOwner> {
         if personal_access(&self.env) {
             return self.access_workload_owner(request);
         }
+        let secret = self.verified_workload_token(request)?;
+        Ok(WorkloadOwner::from_bearer(
+            self.project_identity()?,
+            &secret,
+        ))
+    }
+
+    fn verified_workload_token(&self, request: &worker::Request) -> SandboxResult<Secret> {
         let convert = |error: worker::Error| SandboxError::Io {
             op: "read workload deployment authority".into(),
             message: error.to_string(),
@@ -454,10 +513,7 @@ impl SandboxObject {
         );
         let authorization = request.headers().get("authorization").map_err(convert)?;
         authorize(authorization.as_deref(), &secret)?;
-        Ok(WorkloadOwner::from_bearer(
-            self.project_identity()?,
-            &secret,
-        ))
+        Ok(secret)
     }
 
     async fn activate_workload(
@@ -503,6 +559,9 @@ impl SandboxObject {
             id,
             limits: self.limits.clone(),
             index: Arc::new(WorkerSandboxIndex::new(self.env.clone())),
+            spawn: Arc::new(WorkerHostSpawn::new(&self.state)),
+            execution_timeout: stream_max_duration,
+            storage: Arc::new(foundation_compact::SendWrapper::new(self.state.storage())),
             env: Arc::new(foundation_compact::SendWrapper::new(self.env.clone())),
             control,
         };
@@ -865,6 +924,9 @@ struct WorkloadActivationService {
     id: SandboxId,
     limits: SandboxLimits,
     index: Arc<WorkerSandboxIndex>,
+    spawn: Arc<dyn HostSpawn>,
+    execution_timeout: std::time::Duration,
+    storage: Arc<foundation_compact::SendWrapper<worker::Storage>>,
     env: Arc<foundation_compact::SendWrapper<worker::Env>>,
     control: Option<Arc<DoControlPlane>>,
 }
@@ -948,6 +1010,7 @@ impl WorkloadActivationService {
         request: crate::shared::rpc::messages::SandboxRef,
         killed: bool,
     ) -> SandboxResult<crate::shared::control::ExitReport> {
+        let _activation = self.slot.lock_activation().await;
         let worker = self
             .slot
             .read_worker_candidate()
@@ -981,9 +1044,12 @@ impl WorkloadActivationService {
         if &manifest.project != self.owner.project() {
             return Err(SandboxError::Unauthorized.into());
         }
-        let publisher =
-            super::worker_publisher(&self.env, &self.ctx, self.limits.create_deadline())?
-                .with_upload_idle_timeout(self.limits.upload_idle_timeout);
+        let timeout = call
+            .remaining_timeout()
+            .unwrap_or(self.execution_timeout)
+            .min(self.limits.create_deadline());
+        let publisher = super::worker_publisher(&self.env, &self.ctx, timeout)?
+            .with_upload_idle_timeout(self.limits.upload_idle_timeout);
         let mut candidate = WorkerCandidate {
             project: manifest.project.clone(),
             receipt: self.id.clone(),
@@ -1069,13 +1135,66 @@ impl WorkloadActivationService {
         Ok(result)
     }
 
-    async fn activate(self, call: RpcCtx) -> SandboxResult<WorkloadResult> {
-        let cancel = call.cancel_signal();
-        let _activation = self.slot.lock_activation().await;
-        let (begin, bytes) = match self.slot.claim(&self.ctx, &self.owner).await? {
-            ClaimedWorkload::Activate { begin, bytes } => (begin, bytes),
-            ClaimedWorkload::Complete(result) => return Ok(result),
+    async fn accept_activation(
+        self,
+        observer: RpcCtx,
+        accepted: futures::channel::oneshot::Sender<SandboxResult<()>>,
+        finished: futures::channel::oneshot::Sender<SandboxResult<WorkloadResult>>,
+    ) {
+        let slot = Arc::clone(&self.slot);
+        let _activation = slot.lock_activation().await;
+        let claimed = slot
+            .claim_for_activation(&self.ctx, &self.owner, self.execution_timeout, || {
+                ensure_activation_current(&observer)
+            })
+            .await;
+        let claimed = match claimed {
+            Ok(claimed) => claimed,
+            Err(error) => {
+                if accepted.send(Err(error)).is_err() {
+                    tracing::debug!("the workload observer stopped before acceptance");
+                }
+                return;
+            }
         };
+        if accepted.send(Ok(())).is_err() {
+            tracing::debug!("the workload observer stopped after acceptance");
+        }
+
+        let operation = RpcCtx::client(self.ctx.clone()).with_deadline(self.execution_timeout);
+        let result = match claimed {
+            ClaimedWorkload::Activate { begin, bytes } => {
+                self.refresh_receipt_alarm().await;
+                let outcome = self.clone().activate(*begin, bytes, operation).await;
+                self.refresh_receipt_alarm().await;
+                outcome
+            }
+            ClaimedWorkload::Complete(result) => Ok(result),
+        };
+        if let Err(Err(error)) = finished.send(result) {
+            tracing::warn!(
+                code = ?error.current_context().code(),
+                "accepted workload activation failed after the observer left",
+            );
+        }
+    }
+
+    async fn refresh_receipt_alarm(&self) {
+        if arm_workload_expiry(&self.slot, &self.storage)
+            .await
+            .is_err()
+        {
+            tracing::warn!("cannot update the workload receipt alarm");
+        }
+    }
+
+    async fn activate(
+        self,
+        begin: WorkloadBegin,
+        bytes: BoxByteStream,
+        call: RpcCtx,
+    ) -> SandboxResult<WorkloadResult> {
+        let cancel = call.cancel_signal();
         if let Some(active) = self
             .index
             .selected_workload(&begin.requirements.name)
@@ -1118,18 +1237,42 @@ impl WorkloadActivationService {
             self.slot.bind_owner(owner).await?;
         }
         if matches!(begin.requirements.kind, WorkloadKind::Worker { .. }) {
-            return self.publish_worker(*begin, bytes, &call).await;
+            return self.publish_worker(begin, bytes, &call).await;
         }
         let previous = begin.requirements.expected_id.clone();
         let outcome = async {
-            let sandbox = self
-                .container_control()?
-                .prepare_workload_container(self.limits.clone(), cancel.clone())
-                .await?;
-            install_program(&self.ctx, &sandbox, &begin, bytes).await?;
-            if let Some(port) = begin.manifest.service_port {
-                self.wait_for_service(port, cancel).await?;
-            }
+            let prepare = async {
+                let receipt_expiry = self
+                    .slot
+                    .receipt_expiry()
+                    .await?
+                    .ok_or(SandboxError::StreamLost)?;
+                let sandbox = self
+                    .container_control()?
+                    .prepare_workload_container(self.limits.clone(), cancel.clone(), receipt_expiry)
+                    .await?;
+                self.refresh_receipt_alarm().await;
+                install_program(&self.ctx, &sandbox, &begin, bytes).await?;
+                if let Some(port) = begin.manifest.service_port {
+                    self.wait_for_service(port, &cancel).await?;
+                }
+                Ok::<_, foundation_errstacks::ErrorTrace<SandboxError>>(sandbox)
+            };
+            let timeout = call.remaining_timeout().unwrap_or(self.execution_timeout);
+            let deadline = self.ctx.clock().now() + timeout;
+            let sandbox = match futures::future::select(
+                Box::pin(prepare),
+                Box::pin(crate::shared::control::wait_until(deadline, &self.ctx)),
+            )
+            .await
+            {
+                futures::future::Either::Left((prepared, _)) => prepared?,
+                futures::future::Either::Right((elapsed, _)) => {
+                    elapsed?;
+                    cancel.cancel();
+                    return Err(activation_deadline());
+                }
+            };
 
             ensure_activation_current(&call)?;
             let mut record = sandbox.info();
@@ -1146,6 +1289,7 @@ impl WorkloadActivationService {
             self.slot
                 .write_service_port(begin.manifest.service_port)
                 .await?;
+            ensure_activation_current(&call)?;
             self.index
                 .select_workload(record, begin.requirements.expected_id)
                 .await?;
@@ -1422,34 +1566,90 @@ impl SandboxService for WorkloadActivationService {
         ctx: RpcCtx,
         receipt: Request<WorkloadReceipt>,
     ) -> impl std::future::Future<Output = ConnectResult<WorkloadActivationReply>> {
-        if receipt.msg.id != self.id.as_str() {
-            return std::future::ready(Err(SandboxError::Unauthorized.into()));
-        }
-        let service = self.clone();
-        let max_error = self.limits.max_error_message;
-        let accepted = futures::stream::iter([Ok(WorkloadActivationEvent::Progress(
-            crate::shared::driver::CreateProgress::Accepted,
-        ))]);
-        let run = futures::stream::once(foundation_compact::SendWrapper::new(async move {
-            service
-                .activate(ctx)
+        async move {
+            if receipt.msg.id != self.id.as_str() {
+                return Err(SandboxError::Unauthorized.into());
+            }
+            let service = self.clone();
+            let max_error = self.limits.max_error_message;
+            let (accepted, acceptance) = futures::channel::oneshot::channel();
+            let (finished, result) = futures::channel::oneshot::channel();
+            self.spawn
+                .try_spawn(Box::pin(foundation_compact::SendWrapper::new(
+                    service.accept_activation(ctx.clone(), accepted, finished),
+                )))
+                .map_err(|error| error.current_context().to_connect(max_error))?;
+
+            observe_activation(&ctx, acceptance)
                 .await
-                .map(WorkloadActivationEvent::Ready)
-                .map_err(|error| error.current_context().to_connect(max_error).into())
-        }));
-        let events: WorkloadActivationReply = Box::pin(accepted.chain(run));
-        std::future::ready(Ok(events))
+                .map_err(|error| error.current_context().to_connect(max_error))?;
+            let accepted = futures::stream::iter([Ok(WorkloadActivationEvent::Progress(
+                crate::shared::driver::CreateProgress::Accepted,
+            ))]);
+            let ready = futures::stream::once(async move {
+                observe_activation(&ctx, result)
+                    .await
+                    .map(WorkloadActivationEvent::Ready)
+                    .map_err(|error| error.current_context().to_connect(max_error).into())
+            });
+            let events: WorkloadActivationReply = Box::pin(accepted.chain(ready));
+            Ok(events)
+        }
     }
+}
+
+// A Durable Object has one alarm. Keep the earlier of the workload and
+// container deadlines, including when the container alarm is rearmed.
+async fn arm_workload_expiry(slot: &WorkloadSlot, storage: &worker::Storage) -> worker::Result<()> {
+    let Some(expires) = slot
+        .receipt_expiry()
+        .await
+        .map_err(worker_error_from_sandbox)?
+    else {
+        return Ok(());
+    };
+    let current = storage
+        .get_alarm()
+        .await?
+        .and_then(|value| u64::try_from(value).ok());
+    if current.is_none_or(|value| expires < value) {
+        let date = worker::Date::new(worker::DateInit::Millis(expires)).into();
+        let alarm = storage
+            .as_raw()
+            .set_alarm(date, worker::js_sys::Object::new())?;
+        worker::js_sys::futures::JsFuture::from(alarm).await?;
+    }
+    Ok(())
+}
+
+async fn observe_activation<T>(
+    observer: &RpcCtx,
+    result: futures::channel::oneshot::Receiver<SandboxResult<T>>,
+) -> SandboxResult<T> {
+    if let Some(deadline) = observer.request.deadline {
+        use futures::future::{select, Either};
+        let elapsed = crate::shared::control::wait_until(deadline, &observer.ctx);
+        return match select(Box::pin(elapsed), result).await {
+            Either::Left((elapsed, _)) => {
+                elapsed?;
+                Err(activation_deadline())
+            }
+            Either::Right((result, _)) => result.map_err(|_| SandboxError::StreamLost)?,
+        };
+    }
+    result.await.map_err(|_| SandboxError::StreamLost)?
+}
+
+fn activation_deadline() -> foundation_errstacks::ErrorTrace<SandboxError> {
+    SandboxError::from_connect(&foundation_connectrpc::ConnectError::deadline_exceeded(
+        "workload activation deadline elapsed",
+    ))
+    .into()
 }
 
 fn ensure_activation_current(call: &RpcCtx) -> SandboxResult<()> {
     if call.remaining_timeout().is_some_and(|time| time.is_zero()) {
-        return Err(SandboxError::from_connect(
-            &foundation_connectrpc::ConnectError::deadline_exceeded(
-                "workload activation deadline elapsed",
-            ),
-        )
-        .into());
+        return Err(activation_deadline());
     }
     if call.is_canceled() {
         return Err(SandboxError::StreamLost.into());

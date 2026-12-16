@@ -31,3 +31,27 @@ Evidence: Issue 2533 passes on Windows. Issue 2534 blocks staging before the fir
 Local plan and all 46 locks pass. The two test target corrections and Windows image fix pass.
 
 Evidence: Hosted jobs remain queued. The local results appear in specification 92.
+
+## 5 · active
+
+The rehearsal passes. The owner authorizes production at master revision 4ccd0f2fd. Resolve hosted failures separately.
+
+Evidence: Release run 49664915875 follows the signed tag. Pull request 2518 has six failed checks.
+
+## 6 · verifying
+
+Hosted checks remain queued. Review scoped lint corrections.
+
+Evidence: Linux passes 258 checks together and three focused reruns. Windows links the target with 346 compiler cache requests.
+
+## 7 · verifying
+
+The reduced operator passes strict lint for all targets. Hosted checks remain queued.
+
+Evidence: Dark Tower passes 48 tests. macOS passes 17 container tests and strict Clippy without dependencies.
+
+## 8 · verifying
+
+Dark Tower passes strict full operator and guest checks for #2563.
+
+Evidence: 43 host and enrollment tests and 28 guest tests pass. Windows tagged package passes five checks.

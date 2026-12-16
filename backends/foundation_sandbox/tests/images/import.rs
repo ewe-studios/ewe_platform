@@ -11,7 +11,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use futures::FutureExt as _;
 
@@ -35,7 +35,9 @@ use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
 use serde_json::json;
 
-use crate::docker::support::{Call, ExportBody, ExportGate, Failure, FakeDockerApi, Op};
+use crate::docker::support::{
+    Call, CountedTar, ExportBody, ExportGate, Failure, FakeDockerApi, Op,
+};
 
 /// The image that the fake daemon has.
 const IMAGE: &str = "python:3.12-slim";
@@ -80,6 +82,38 @@ impl Harness {
         mkfs: Option<&str>,
         shutdown_exits: bool,
     ) -> Self {
+        Self::build_with_limits(
+            seed,
+            driver,
+            slave,
+            docker,
+            mkfs,
+            shutdown_exits,
+            ImageLimits::default(),
+        )
+    }
+
+    fn with_image_limits(seed: u64, limits: ImageLimits) -> Self {
+        Self::build_with_limits(
+            seed,
+            Arc::new(SimDriver::new(DriverId::Firecracker)),
+            &Arc::new(ScriptedSlave::new()),
+            FakeDockerApi::new(),
+            Some("/bin/mkfs.ext4"),
+            true,
+            limits,
+        )
+    }
+
+    fn build_with_limits(
+        seed: u64,
+        driver: Arc<SimDriver>,
+        slave: &Arc<ScriptedSlave>,
+        docker: FakeDockerApi,
+        mkfs: Option<&str>,
+        shutdown_exits: bool,
+        limits: ImageLimits,
+    ) -> Self {
         let (ctx, _clock) = crate::control::support::ctx(seed);
         if shutdown_exits {
             slave.with_shutdown_exit(driver.substrate());
@@ -113,7 +147,7 @@ impl Harness {
             mkfs_ext4_path: mkfs_path.or_else(|| Some(directory.path().join("missing-mkfs"))),
             driver_order: vec![DriverId::Firecracker],
             artifact_limits: ArtifactLimits::default(),
-            image_limits: ImageLimits::default(),
+            image_limits: limits,
         };
         let host = SandboxHost {
             processes: spawner,
@@ -514,6 +548,70 @@ fn import_arch_mismatch() {
     assert_eq!(harness.export_calls(), 0, "nothing is exported");
 }
 
+/// See [Import a sandbox image](../../docs/guides/how-to-import-a-sandbox-image.md).
+#[test]
+fn import_streams() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new(305);
+    let archive_size = 200 * 1024 * 1024;
+    let payload_size = archive_size - 3 * 512;
+    let work = harness.directory.path().join("cache/images/work");
+    let mut header = tar::Header::new_gnu();
+    header.set_path("large.bin").expect("a valid file name");
+    header.set_mode(0o644);
+    header.set_uid(0);
+    header.set_gid(0);
+    header.set_mtime(0);
+    header.set_size(payload_size as u64);
+    header.set_cksum();
+    let export = Arc::new(CountedTar::new(
+        work.clone(),
+        *header.as_bytes(),
+        archive_size,
+    ));
+    harness.docker.add_image(IMAGE);
+    harness
+        .docker
+        .set_export(ExportBody::CountedTar(Arc::clone(&export)));
+
+    let report = crate::pool::block_on(harness.importer.import(
+        ImageSource::Docker(IMAGE.to_string()),
+        ImportOptions {
+            size_mib: 256,
+            ..Harness::options()
+        },
+    ))
+    .expect("the full Docker export is imported");
+    let (emitted, persisted, peak) = export.counts();
+    assert_eq!(emitted, archive_size);
+    assert_eq!(persisted, archive_size);
+    assert!(
+        peak > 0 && peak < 1024 * 1024,
+        "{peak} bytes await spooling"
+    );
+    println!("Exported {emitted} bytes with at most {peak} bytes awaiting spooling");
+    let (rootfs, _) = crate::pool::block_on(harness.store.resolve(&report.image))
+        .expect("the committed image resolves");
+    let disk = ext4_view::Ext4::load_from_path(&rootfs).expect("the committed disk opens");
+    let file = disk
+        .metadata("/large.bin")
+        .expect("the exported file exists");
+    assert_eq!(file.len(), payload_size as u64);
+    assert_eq!(harness.export_calls(), 1);
+    assert_eq!(
+        harness
+            .docker
+            .count(|call| matches!(call, Call::Remove(_, true))),
+        1
+    );
+    assert!(
+        std::fs::read_dir(&work)
+            .expect("the work directory exists")
+            .next()
+            .is_none()
+    );
+}
+
 #[test]
 fn import_cancels_during_bounded_docker_spool() {
     let _serial = crate::control::support::serial();
@@ -645,10 +743,9 @@ fn import_disconnect_discards_incomplete_docker_input() {
     wait_for_import("the temporary container and spool are removed", || {
         import_cleaned_up(&harness, &work)
     });
-    assert!(
-        crate::pool::block_on(harness.store.list())
-            .expect("the image store lists")
-            .is_empty()
+    assert_eq!(
+        crate::pool::block_on(harness.store.list()).expect("the image store lists"),
+        [] as [foundation_sandbox::shared::images::ImageManifest; 0]
     );
     assert_eq!(harness.export_calls(), 1);
 }
@@ -717,9 +814,10 @@ fn gate_export(harness: &Harness, bytes: Vec<u8>) -> Arc<ExportGate> {
 }
 
 fn wait_for_import(description: &str, mut condition: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let clock = foundation_context::Ctx::host().clock();
+    let deadline = clock.now() + Duration::from_secs(10);
     while !condition() {
-        assert!(Instant::now() < deadline, "{description}");
+        assert!(clock.now() < deadline, "{description}");
         std::thread::sleep(Duration::from_millis(1));
     }
 }
@@ -879,6 +977,113 @@ fn import_tar_source() {
     assert_eq!(report.manifest.arch, GuestArch::host());
     // A tar source needs no Docker call.
     assert_eq!(harness.export_calls(), 0);
+}
+
+/// See [Import an archive on macOS](../../docs/guides/how-to-import-a-sandbox-image.md#import-an-archive-on-macos).
+#[test]
+fn automatic_import_preserves_reserve_and_separates_cache_keys() {
+    use std::io::{Read as _, Seek as _, SeekFrom};
+
+    let _serial = crate::control::support::serial();
+    let ceiling = 64;
+    let mib = 1024 * 1024;
+    let mut keys = Vec::new();
+    for (seed, reserve) in [(320, 8 * mib), (321, 12 * mib)] {
+        let limits = ImageLimits::default()
+            .with_default_size_mib(ceiling)
+            .with_auto_reserve_bytes(reserve);
+        let harness = Harness::with_image_limits(seed, limits);
+        let tar = harness.directory.path().join("root.tar");
+        std::fs::write(&tar, archive_bytes()).expect("the source archive");
+        let options = ImportOptions {
+            cmd: Some(vec!["/bin/sh".into()]),
+            ..ImportOptions::default()
+        };
+        let import = |options| {
+            crate::pool::block_on(
+                harness
+                    .importer
+                    .import(ImageSource::Tar(tar.clone()), options),
+            )
+            .expect("the archive imports")
+        };
+        let automatic = import(options.clone());
+        assert!(!automatic.cached);
+        assert!(automatic.manifest.rootfs_size < u64::from(ceiling) * mib);
+        let cached = import(options.clone());
+        assert!(cached.cached);
+        assert_eq!(cached.manifest.key, automatic.manifest.key);
+        let (path, _) = crate::pool::block_on(harness.store.resolve(&automatic.image))
+            .expect("the image exists");
+        let mut disk = std::fs::File::open(&path).expect("the image opens");
+        disk.seek(SeekFrom::Start(1024 + 12)).unwrap();
+        let mut free_blocks = [0; 4];
+        disk.read_exact(&mut free_blocks).unwrap();
+        disk.seek(SeekFrom::Start(1024 + 24)).unwrap();
+        let mut log_block_size = [0; 4];
+        disk.read_exact(&mut log_block_size).unwrap();
+        let block_size = 1024_u64 << u32::from_le_bytes(log_block_size);
+        assert!(u64::from(u32::from_le_bytes(free_blocks)) * block_size >= reserve);
+
+        let explicit = import(ImportOptions {
+            size_mib: ceiling,
+            ..options
+        });
+        assert!(!explicit.cached);
+        assert_eq!(explicit.manifest.rootfs_size, u64::from(ceiling) * mib);
+        assert_eq!(
+            explicit.manifest.key,
+            image_key(&explicit.manifest.source, GuestArch::host(), ceiling)
+        );
+        assert_ne!(explicit.manifest.key, automatic.manifest.key);
+        keys.push(automatic.manifest.key);
+    }
+    assert_ne!(keys[0], keys[1]);
+}
+
+/// See [Import an archive on macOS](../../docs/guides/how-to-import-a-sandbox-image.md#import-an-archive-on-macos).
+#[test]
+fn automatic_import_rejects_capacity_over_the_configured_limit() {
+    let _serial = crate::control::support::serial();
+    let limits = ImageLimits::default()
+        .with_default_size_mib(8)
+        .with_auto_reserve_bytes(8 * 1024 * 1024);
+    let harness = Harness::with_image_limits(322, limits);
+    let tar = harness.directory.path().join("too-large.tar");
+    std::fs::write(&tar, archive_bytes()).expect("the source archive");
+    let result = crate::pool::block_on(harness.importer.import(
+        ImageSource::Tar(tar),
+        ImportOptions {
+            tag: Some("too-large".into()),
+            cmd: Some(vec!["/bin/sh".into()]),
+            ..ImportOptions::default()
+        },
+    ));
+    assert!(matches!(
+        crate::control::support::expect_error(result, "image exceeds the limit"),
+        SandboxError::ArtifactTooLarge { limit, .. } if limit == 8 * 1024 * 1024
+    ));
+    assert!(
+        crate::pool::block_on(harness.store.resolve(&ImageRef::Tag("too-large".into()))).is_err()
+    );
+    assert!(
+        std::fs::read_dir(harness.directory.path().join("cache/images/work"))
+            .unwrap()
+            .next()
+            .is_none()
+    );
+}
+
+#[test]
+fn legacy_image_limits_get_the_automatic_reserve_default() {
+    let mut value = serde_json::to_value(ImageLimits::default()).unwrap();
+    value.as_object_mut().unwrap().remove("auto_reserve_bytes");
+    let limits: ImageLimits = serde_json::from_value(value).unwrap();
+    assert_eq!(limits.auto_reserve_bytes, 8 * 1024 * 1024);
+    let configured = limits.with_auto_reserve_bytes(5 * 1024 * 1024);
+    let value = serde_json::to_value(configured).unwrap();
+    let restored: ImageLimits = serde_json::from_value(value).unwrap();
+    assert_eq!(restored.auto_reserve_bytes, 5 * 1024 * 1024);
 }
 
 #[test]

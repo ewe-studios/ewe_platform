@@ -248,3 +248,52 @@ See the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how
 
 The Worker module has Secure Hash Algorithm 256 (SHA-256) digest `12046c5cc88220f5f5b822762b1373639b02689362189bfec47225ee60fbd2f3`.
 The build uses the offline Worker lock refresh for issue 2317.
+
+## Operation recovery checks on 16 December 2026
+
+The owner approves all three interface changes and implementation on 16 December 2026.
+
+The existing services need three paths to meet the approved cancellation policy.
+The owner retains control of each accepted operation.
+
+This diagram shows when the service takes responsibility for work.
+
+```mermaid
+flowchart LR
+    A[Authenticated caller] --> B[Check owner and complete input]
+    B --> C[Accept once for this owner and operation]
+    C --> D[Service executes within its budget]
+    D --> E[Owner reads status and result]
+    C --> F[Owner cancels the selected operation]
+```
+
+- Extend the existing sandbox control service for image builds. Preserve local caller cancellation.
+- Accept only complete staged inputs. Bind the request identifier to the owner and input identity.
+- Return the same operation on an identical retry. Reject changed inputs and foreign requests.
+- Keep the original command output and exit result under the invocation owner.
+- Stream result reads. Apply configurable byte limits and retention. Report expiry and truncation explicitly.
+- Add a service setting for model generation after disconnect. Keep cancellation as the default.
+- Continue an accepted turn only under the configured continuation policy. Preserve the result in the existing conversation.
+- Keep explicit cancellation, execution deadlines and shutdown effective in both modes.
+- Use existing services, storage pairs and authentication. Add no external resources.
+
+```gherkin
+Scenario: Recover accepted work
+  Given an authenticated caller submits a complete operation
+  When the caller disconnects after acceptance
+  Then the owner can obtain the original result without starting a second operation
+  And another owner cannot obtain or cancel it
+
+Scenario: Apply the model policy
+  Given a turn starts under each configured policy
+  When the response reader disconnects
+  Then the cancellation policy stops the model
+  And the continuation policy saves the final answer once
+```
+
+### Deployment status after acceptance on 16 December 2026
+
+The owner permits read-only receipt checks. The host must never deploy a second time through the same receipt.
+The [native host](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) rejects a second activation and exposes the running deployment through the list.
+The [Cloudflare Worker](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) returns the saved result for a completed receipt.
+Reading a historical result after stop must leave the workload stopped.

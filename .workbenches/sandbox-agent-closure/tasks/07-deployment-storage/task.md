@@ -234,7 +234,7 @@ Keep the personal Cloudflare store and encrypted agent archives separate.
 
 Use the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) to confirm existing storage.
 The test host uses separate registry, state and cache directories.
-The [provider checks](../../../../backends/foundation_sandbox/tests/native_storage.rs) exercise the saved identity and both directory bindings.
+The [provider checks](../../../../backends/foundation_sandbox/tests/native_storage/mod.rs) exercise the saved identity and both directory bindings.
 The [command checks](../../../../backends/foundation_sandbox/tests/cli/storage.rs) exercise the operator interface.
 Reject foreign or stale approvals before changing the binding.
 Check a second startup against the same registry. Verify that previous files and records survive.
@@ -245,3 +245,53 @@ Exercise the same provider through native image selection and workload recovery.
 The owner approves the [enrollment migration](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md#preserve-enrolled-clients-during-native-migration).
 Verify the registry-only, enrollment-only, matching and distinct identity cases.
 Keep the existing authenticated client working after the upgrade.
+
+### Personal Agent session recovery on 16 December 2026
+
+The [personal Agent restart check](../../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-an-agent-session-after-a-restart) uses the current control plane key.
+The owner recovers the original session after pairing and restart. A foreign binding fails at the original object.
+The production Agent opens the file store. Only adapter checks exercise its file operations.
+The Sandbox Worker uses its own paired file store for workload parts.
+
+## Transfer evidence review on 16 December 2026
+
+- [Issue 2589](https://github.com/ewe-studios/ewe_platform/issues/2589) tracks the full download through the database wrapper and native R2.
+  The original cancellation case stops after one byte. Keep it separate from full digest verification.
+  A server that waits for acknowledgments proves progress. Measure reader demand independently before drawing conclusions about buffering.
+- [Issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590) tracks Worker transfer and cleanup checks.
+  A rejected upload must leave no active workload or reusable partial file.
+  Verify that a later valid upload can use the same name.
+
+The Agent service opens its own repository and filesystem pair.
+The restart fixture covers the repository. The file checks use the adapter directly.
+The service does not expose a deployment file command.
+
+### Database download checks on 16 December 2026
+
+All 22 [blob contract tests](../../../../backends/foundation_db/tests/blob_contract_tests.rs) pass on macOS with the native R2 feature.
+Each new case reads one mebibyte in 16 windows. Both verify every byte and the final digest.
+The wrapper reads from an ungated source. During consumer stalls the source counter stays at the last window.
+The largest observed difference between bytes requested and bytes consumed is 64 kibibytes.
+The native R2 test server waits for each acknowledgment. This verifies progress across every window.
+The native transport has no public ingress counter. This test cannot establish its independent buffering limit.
+
+## Rejected Worker uploads on 16 December 2026
+
+The [local Worker check](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload) accepts a 64 kibibyte part on macOS.
+Oversized, corrupt and short uploads return one error and no receipt. The same name accepts a valid retry.
+Dark Tower passes all 13 workload tests, including the paired storage tests for [issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590).
+The first part reaches storage before the source supplies the next part.
+The service removes rejected parts and receipts. A disconnected transfer cannot activate before or after expiry.
+
+### Independent native R2 read measurement
+
+[Issue 2589](https://github.com/ewe-studios/ewe_platform/issues/2589) adds a separate source counter to the [contract tests](../../../../backends/foundation_db/tests/blob_contract_tests.rs).
+The native store accepts a network client. The existing constructor still builds the default client.
+The test connection makes the complete response available immediately. It counts each byte read before the caller acknowledges a chunk.
+The client requests 4,096 bytes per batch. One parser fill allows 8,192 more bytes.
+The reader stays within 12,288 outstanding body bytes. Reads stop during consumer stalls.
+The test checks each byte and the final digest of one mebibyte.
+The limit covers application reads in this configuration. It excludes operating system socket buffers.
+
+Windows Server 2022 on Dark Tower passes all 23 cases on commit `6d6b4671c`.
+The compiler cache reports 202 Rust hits and zero errors. The run removes its temporary files.

@@ -112,3 +112,67 @@ async fn gcp_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
     println!("Cloud KMS confirmed destruction scheduling and refused use of both versions.");
     println!("\nGoogle Cloud live key service verification passed.");
 }
+
+/// Retry cleanup of the explicitly selected original provider state.
+#[cfg(unix)]
+#[valtron_test(threads = 2, timeout = 600_000)]
+#[ignore = "explicit recovery of live resources from original private state"]
+async fn retry_gcp_live_cleanup() {
+    use foundation_db::state::StateStore as _;
+
+    let path = std::env::var_os("EWE_KMS_RECOVERY_DIR").expect("select EWE_KMS_RECOVERY_DIR");
+    crate::common::retry_live_cleanup(
+        path.into(),
+        &["ewe-live-gcp-kms-", "ewe-live-gcp-kms-grpc-"],
+        async |path| {
+            let mut client = foundation_deployment_gcp::test_client(&path);
+            Arc::get_mut(&mut client.state_store)
+                .expect("the recovery test owns the state store")
+                .set_state_file_creator(foundation_nativeapis::native::vfs::create_new_owned_file);
+            let (_, env) = test_ctx();
+            client.ctx.store(env);
+            let grpc = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("ewe-live-gcp-kms-grpc-"));
+            let token = has_live_value("GCP_ACCESS_TOKEN");
+            if !token
+                && (grpc || std::env::var("EWE_KMS_USE_CLI_CREDENTIALS").as_deref() != Ok("1"))
+            {
+                return Err(
+                    "the selected recovery requires authorized Google Cloud credentials".into(),
+                );
+            }
+            let project = std::env::var("GCP_PROJECT").map_err(|e| e.to_string())?;
+            let location = std::env::var("GCP_LOCATION")
+                .or_else(|error| {
+                    if grpc {
+                        Err(error)
+                    } else {
+                        Ok("global".into())
+                    }
+                })
+                .map_err(|e| e.to_string())?;
+            let mut deployment = GcpKmsDeployment::live(project, location);
+            if grpc {
+                deployment = deployment
+                    .with_key_ring(std::env::var("GCP_KEY_RING").map_err(|e| e.to_string())?);
+            }
+            let store = deployment.store(&client);
+            if store.get("0").await.map_err(|e| e.to_string())?.is_none() {
+                return Err("the selected provider recovery record is absent".into());
+            }
+            deployment
+                .destroy(0, client)
+                .await
+                .map_err(|e| e.to_string())?;
+            if store.get("0").await.map_err(|e| e.to_string())?.is_some() {
+                return Err("the provider retained owned resources".into());
+            }
+            Ok(())
+        },
+    )
+    .await
+    .expect("retry cleanup of the original owned resources");
+    println!("GCP live key service cleanup passed.");
+}

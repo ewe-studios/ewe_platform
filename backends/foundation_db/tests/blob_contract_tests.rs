@@ -753,3 +753,303 @@ async fn provider_r2_moves_both_prefixes_before_their_tails() {
     assert_eq!(received, prefix);
     server.join().unwrap();
 }
+
+/// The fixture releases one window at a time. The object spans many windows.
+const DOWNLOAD_WINDOW: usize = 64 * 1024;
+
+fn large_download_fixture() -> Vec<u8> {
+    (0..(16 * DOWNLOAD_WINDOW))
+        .map(|index| ((index * 23) ^ (index / 257)).to_le_bytes()[0])
+        .collect()
+}
+
+struct LargeDownload {
+    bytes: Arc<Vec<u8>>,
+    emitted: Arc<AtomicUsize>,
+}
+
+#[async_trait::async_trait]
+impl BlobStore for LargeDownload {
+    async fn get_blob_stream(&self, key: &str) -> Result<BlobStream, StorageError> {
+        assert_eq!(key, "large");
+        let bytes = self.bytes.clone();
+        let emitted = self.emitted.clone();
+        Ok(Box::pin(futures_lite::stream::iter(
+            (0..bytes.len())
+                .step_by(DOWNLOAD_WINDOW)
+                .map(move |offset| {
+                    let chunk = bytes[offset..offset + DOWNLOAD_WINDOW].to_vec();
+                    emitted.fetch_add(chunk.len(), Ordering::Release);
+                    Ok(chunk)
+                }),
+        )))
+    }
+
+    async fn get_blob(&self, _: &str) -> Result<Option<Vec<u8>>, StorageError> {
+        panic!("unexpected whole read")
+    }
+
+    async fn put_blob(&self, _: &str, _: &[u8]) -> Result<(), StorageError> {
+        panic!("unexpected whole write")
+    }
+
+    async fn delete_blob(&self, _: &str) -> Result<(), StorageError> {
+        panic!("unexpected delete")
+    }
+
+    async fn blob_exists(&self, _: &str) -> Result<bool, StorageError> {
+        panic!("unexpected precondition check")
+    }
+}
+
+async fn verify_stalled_download(
+    mut stream: BlobStream,
+    expected: &[u8],
+    emitted: &AtomicUsize,
+    mut acknowledge: impl FnMut(usize),
+) {
+    use sha2::{Digest, Sha256};
+
+    let mut digest = Sha256::new();
+    let mut consumed = 0;
+    let mut peak = 0;
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.unwrap();
+        assert!(!chunk.is_empty());
+        let end = consumed + chunk.len();
+        assert_eq!(chunk, expected[consumed..end]);
+
+        let sent = emitted.load(Ordering::Acquire);
+        assert!(sent >= end);
+        peak = peak.max(sent - consumed);
+        assert!(peak <= DOWNLOAD_WINDOW);
+
+        let window_complete = end == sent && end.is_multiple_of(DOWNLOAD_WINDOW);
+        if window_complete {
+            for _ in 0..8 {
+                futures_lite::future::yield_now().await;
+                assert_eq!(emitted.load(Ordering::Acquire), sent);
+            }
+        }
+        digest.update(&chunk);
+        drop(chunk);
+        consumed = end;
+        if window_complete {
+            acknowledge(consumed);
+        }
+    }
+    assert_eq!(consumed, expected.len());
+    assert_eq!(emitted.load(Ordering::Acquire), consumed);
+    assert_eq!(peak, DOWNLOAD_WINDOW);
+    assert_eq!(digest.finalize(), Sha256::digest(expected));
+}
+
+// WHY: A wrapper must not prefetch data while its caller holds a chunk.
+#[valtron_test(timeout = 30_000)]
+async fn provider_large_download_stays_bounded_during_consumer_stalls() {
+    let bytes = Arc::new(large_download_fixture());
+    let emitted = Arc::new(AtomicUsize::new(0));
+    let store = foundation_db::StorageProvider::memory().with_blob_store(LargeDownload {
+        bytes: bytes.clone(),
+        emitted: emitted.clone(),
+    });
+
+    let stream = store.get_blob_stream("large").await.unwrap();
+    assert_eq!(emitted.load(Ordering::Acquire), 0);
+    verify_stalled_download(stream, &bytes, &emitted, |_| {}).await;
+}
+
+// WHY: Each window must reach the caller before the mock sends the next one.
+// The mock bounds the bytes it sends. This test cannot measure native transport buffers.
+#[valtron_test(timeout = 30_000)]
+async fn provider_native_r2_large_download_progresses_across_bounded_stalls() {
+    use std::time::Duration;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let store = foundation_db::StorageProvider::from_r2(R2Store::new_blob_with_base_url(
+        "token", "acct", "bucket", "blobs", &base,
+    ));
+    let bytes = Arc::new(large_download_fixture());
+    let emitted = Arc::new(AtomicUsize::new(0));
+    let (acknowledge, wait) = std::sync::mpsc::channel();
+    let expected = bytes.clone();
+    let sent = emitted.clone();
+    let server = thread::spawn(move || {
+        let mut response = accept_headers(&listener, "GET ").into_inner();
+        response
+            .set_write_timeout(Some(Duration::from_secs(15)))
+            .unwrap();
+        write!(
+            response,
+            "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+            expected.len()
+        )
+        .unwrap();
+
+        for (index, chunk) in expected.chunks(DOWNLOAD_WINDOW).enumerate() {
+            let end = (index + 1) * DOWNLOAD_WINDOW;
+            sent.store(end, Ordering::Release);
+            response.write_all(chunk).unwrap();
+            assert_eq!(wait.recv_timeout(Duration::from_secs(15)).unwrap(), end);
+        }
+    });
+
+    let stream = store.get_blob_stream("large").await.unwrap();
+    verify_stalled_download(stream, &bytes, &emitted, |offset| {
+        acknowledge.send(offset).unwrap();
+    })
+    .await;
+    server.join().unwrap();
+}
+
+struct CountedResponse {
+    wire: Vec<u8>,
+    header_length: usize,
+    read: AtomicUsize,
+    consumed: AtomicUsize,
+    peak: AtomicUsize,
+}
+
+#[derive(Clone)]
+struct CountedConnection(Arc<CountedResponse>);
+
+impl std::fmt::Debug for CountedConnection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CountedConnection").finish_non_exhaustive()
+    }
+}
+
+impl Read for CountedConnection {
+    fn read(&mut self, output: &mut [u8]) -> std::io::Result<usize> {
+        let offset = self.0.read.load(Ordering::Acquire);
+        let length = output.len().min(self.0.wire.len() - offset);
+        let end = offset + length;
+        output[..length].copy_from_slice(&self.0.wire[offset..end]);
+        self.0.read.store(end, Ordering::Release);
+        let body_read = end.saturating_sub(self.0.header_length);
+        let consumed = self.0.consumed.load(Ordering::Acquire);
+        self.0
+            .peak
+            .fetch_max(body_read.saturating_sub(consumed), Ordering::Relaxed);
+        Ok(length)
+    }
+}
+
+impl Write for CountedConnection {
+    fn write(&mut self, input: &[u8]) -> std::io::Result<usize> {
+        Ok(input.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl foundation_netio::native::connection::OverlayReadWrite for CountedConnection {
+    fn clone_box(&self) -> Box<dyn foundation_netio::native::connection::OverlayReadWrite> {
+        Box::new(self.clone())
+    }
+
+    fn local_addr(&self) -> std::net::SocketAddr {
+        ([127, 0, 0, 1], 61111).into()
+    }
+
+    fn peer_addr(&self) -> std::net::SocketAddr {
+        ([127, 0, 0, 1], 80).into()
+    }
+
+    fn set_read_waker(&self, wake: foundation_netio::native::connection::ConnWaker) {
+        wake();
+    }
+
+    fn set_write_waker(&self, wake: foundation_netio::native::connection::ConnWaker) {
+        wake();
+    }
+
+    fn readable(&self) -> bool {
+        true
+    }
+
+    fn writable(&self) -> bool {
+        true
+    }
+
+    fn should_pool(&self) -> bool {
+        false
+    }
+}
+
+impl foundation_netio::native::connection::Connector for CountedConnection {
+    fn connect(
+        &self,
+        _: &str,
+        _: u16,
+        _: Option<std::time::Duration>,
+    ) -> std::io::Result<foundation_netio::native::connection::Connection> {
+        Ok(foundation_netio::native::connection::Connection::Overlay(
+            Box::new(self.clone()),
+        ))
+    }
+}
+
+/// Count native ingress while the complete response is available and the caller stalls.
+#[valtron_test(timeout = 30_000)]
+async fn provider_native_r2_ungated_download_bounds_read_ahead() {
+    use foundation_core::io::ioutils::DEFAULT_READ_SIZE;
+    use foundation_netio::HttpClientBuilder;
+    use sha2::{Digest, Sha256};
+
+    let batch_size = DEFAULT_READ_SIZE / 2;
+    // A body pull may fill its batch and leave one parser read buffered.
+    let bound = batch_size + DEFAULT_READ_SIZE;
+    let expected = large_download_fixture();
+    let mut wire = format!(
+        "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n",
+        expected.len()
+    )
+    .into_bytes();
+    let header_length = wire.len();
+    wire.extend_from_slice(&expected);
+    let response = Arc::new(CountedResponse {
+        wire,
+        header_length,
+        read: AtomicUsize::new(0),
+        consumed: AtomicUsize::new(0),
+        peak: AtomicUsize::new(0),
+    });
+    let client = HttpClientBuilder::new()
+        .batch_size(batch_size)
+        .with_connector(Arc::new(CountedConnection(response.clone())))
+        .build();
+    let r2 = R2Store::new_blob_with_client("token", "bucket", "blobs", "http://127.0.0.1", client);
+    let store = foundation_db::StorageProvider::from_r2(r2);
+    let mut body = store.get_blob_stream("large").await.unwrap();
+    let mut digest = Sha256::new();
+    let mut consumed = 0;
+    loop {
+        let before_stall = response.read.load(Ordering::Acquire);
+        for _ in 0..8 {
+            futures_lite::future::yield_now().await;
+            assert_eq!(response.read.load(Ordering::Acquire), before_stall);
+        }
+        assert!(response.peak.load(Ordering::Acquire) <= bound);
+
+        let Some(chunk) = body.next().await else {
+            break;
+        };
+        let chunk = chunk.unwrap();
+        assert!(!chunk.is_empty());
+        assert!(chunk.len() <= batch_size);
+        let end = consumed + chunk.len();
+        assert_eq!(chunk, expected[consumed..end]);
+        digest.update(&chunk);
+        drop(chunk);
+        consumed = end;
+        response.consumed.store(consumed, Ordering::Release);
+    }
+
+    assert_eq!(consumed, expected.len());
+    assert_eq!(response.read.load(Ordering::Acquire), response.wire.len());
+    assert_eq!(digest.finalize(), Sha256::digest(expected));
+}

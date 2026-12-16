@@ -198,12 +198,12 @@ fn image_verify_rejects_corruption_with_manual_policy() {
     };
     let intact = verify();
     assert!(intact.status.success(), "{intact:?}");
-    assert!(String::from_utf8_lossy(&intact.stdout).contains("Verified image"));
+    assert_eq!(String::from_utf8_lossy(&intact.stdout).trim(), format!("Verified image {key}"));
     std::fs::write(&disk, b"bad!").expect("same-length corruption");
     let corrupt = verify();
     assert_eq!(corrupt.status.code(), Some(125), "{corrupt:?}");
     assert!(
-        String::from_utf8_lossy(&corrupt.stderr).contains("hash"),
+        String::from_utf8_lossy(&corrupt.stderr).contains("artifact hash mismatch: expected"),
         "{corrupt:?}"
     );
 }
@@ -785,20 +785,41 @@ fn hosts_add_rejects_mixed_registration_modes() {
     }
 }
 
+/// See the [local server log guide](../../docs/guides/how-to-run-local-sandboxes.md).
 #[test]
 fn serve_opens_private_logs_for_startup_failures_and_appends_on_restart() {
-    let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join(format!(".cli-serve-log-{}", std::process::id()));
-    std::fs::create_dir_all(&home).expect("create a clean home");
-    let overridden = home.join("override");
-    for (directory, explicit) in [(home.join("config/ewe_sandbox"), false), (overridden, true)] {
+    let home = tempfile::Builder::new()
+        .prefix(".cli-serve-log-")
+        .tempdir_in(env!("CARGO_MANIFEST_DIR"))
+        .expect("create a private test home");
+    let runtime = tempfile::Builder::new()
+        .prefix("runtime-")
+        .tempdir_in(home.path())
+        .expect("create a private runtime directory");
+    let home_path = home.path();
+    let overridden = home_path.join("override");
+    for (directory, explicit) in [
+        (home_path.join("config/ewe_sandbox"), false),
+        (overridden, true),
+    ] {
         for level in ["DEBUG", "trace"] {
             let mut command = Command::new(UNIFIED);
             command
                 .args(["serve", "--listen", "invalid", "--log-level", level])
-                .env("HOME", &home)
-                .env("USERPROFILE", &home)
-                .env_remove("EWE_SANDBOX_CONFIG_DIR");
+                .env("HOME", home_path)
+                .env("USERPROFILE", home_path)
+                .env("XDG_RUNTIME_DIR", runtime.path());
+            for variable in [
+                "EWE_SANDBOX_CONFIG_DIR",
+                "EWE_SANDBOX_STATE_DIR",
+                "EWE_SANDBOX_CACHE_DIR",
+                "EWE_SANDBOX_REGISTRY_DIR",
+                "XDG_CACHE_HOME",
+                "XDG_CONFIG_HOME",
+                "LOCALAPPDATA",
+            ] {
+                command.env_remove(variable);
+            }
             if explicit {
                 command.env("EWE_SANDBOX_CONFIG_DIR", &directory);
             }
@@ -818,7 +839,6 @@ fn serve_opens_private_logs_for_startup_failures_and_appends_on_restart() {
             );
         }
     }
-    std::fs::remove_dir_all(home).expect("remove the test home");
 }
 
 #[cfg(all(unix, feature = "operator-cli"))]

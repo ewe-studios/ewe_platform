@@ -34,8 +34,10 @@ if [[ -z "$dns" ]]; then
 fi
 
 work=$(mktemp -d /tmp/ewe-fc-run.XXXXXX)
+export EWE_SANDBOX_CONFIG_DIR="$work/config"
 export EWE_SANDBOX_STATE_DIR="$work/state"
 export EWE_SANDBOX_CACHE_DIR="$work/cache"
+export EWE_SANDBOX_REGISTRY_DIR="$work/registry"
 address="unix:$work/control.sock"
 server_pid=
 first_id=
@@ -114,8 +116,11 @@ kernel_checksum=
 if [[ -f "$out/named-base-key" ]]; then
     read -r named_base < "$out/named-base-key"
     [[ "$named_base" =~ ^[a-f0-9]{32}$ ]]
-    cp -R --sparse=always -- "$out/cache" "$EWE_SANDBOX_CACHE_DIR"
+    sandbox image list >/dev/null
     name_dir="$EWE_SANDBOX_CACHE_DIR/kernel-build"
+    mkdir -p -- "$name_dir"
+    cp -R --sparse=always -- "$out/cache/images" "$EWE_SANDBOX_CACHE_DIR/"
+    cp -R --sparse=always -- "$out/cache/kernel-build/"{entries,tags,Kernelfile.lock} "$name_dir/"
     kernel_key=$(cat "$name_dir/tags/packet-capture")
     [[ "$kernel_key" =~ ^[a-f0-9]{64}$ ]]
     kernel_entry="$name_dir/entries/$kernel_key"

@@ -9,6 +9,12 @@ Prepare the required kernel and guest files before you start a sandbox.
 Use the [Firecracker demo recipes](../../examples/firecracker-sandbox-demo/README.md) to prepare `vmlinux` and `rootfs.ext4`.
 Run from the directory that contains these two files.
 
+To run a downloaded demo bundle on the Linux host, use the documented `run.sh` command.
+The script checks the bundle, creates private local storage, and copies the verified image and kernel into that storage.
+Dark Tower Linux passes this check with the guest and kernel from hosted run `49619129534`.
+Both guests report kernel `6.1.155`, reach the public test endpoint, and return distinct service replies.
+The script stops both guests and verifies removal of their run directories and published ports.
+
 ```sh
 ewe_sandbox run --driver firecracker --kernel ./vmlinux --rootfs ./rootfs.ext4 \
   -- /usr/bin/python3 --version
@@ -44,10 +50,24 @@ The recorded demo check uses a managed control plane and verifies the additional
 
 ## Start an agent guest
 
-Use the [agent demo recipes](../../examples/sandbox-agent-demo/README.md) to prepare the matching disk and kernel.
-The image includes an agent fixture that supplies deterministic replies without a model account.
+On the Linux host, use the [agent demo recipes](../../examples/sandbox-agent-demo/README.md) from a clean checkout.
+Install Docker and the Linux kernel build tools. On Ubuntu, install `libseccomp-dev` for the linked operator.
+Enable read and write access to `/dev/kvm`.
+The preview build uses the committed source for the Docker images.
+The disk build needs administrator access because it starts a jailed virtual machine to add files.
 
 ```sh
+cd backends/foundation_sandbox/examples/sandbox-agent-demo
+./build.sh
+```
+
+Use the [linked Firecracker guide](how-to-run-linked-firecracker.md) to configure the protected host operator and its control group.
+Use the matching `builds/tools/ewe_sandbox` as the operator in that protected location.
+Keep the separate guest program available on the host.
+The guest returns predictable replies without a model account.
+
+```sh
+export EWE_SANDBOX_SLAVE="$PWD/builds/tools/ewe_sandbox_slave"
 ewe_sandbox run --driver firecracker --kernel ./builds/amd64/vmlinux \
   --rootfs ./builds/guest.ext4 -- /opt/agent-demo/start-service.sh example
 ```
@@ -61,7 +81,12 @@ ewe_sandbox run --driver libkrun --kernel ./builds/libkrun/amd64/vmlinux \
 ```
 
 Here the libkrun profile output is in a separate directory. The checked kernel reports Linux 6.12.62.
-The agent acceptance check verifies streamed replies and teardown in two guests.
+On 16 December 2026, Dark Tower verified the rebuilt operator, guest program and disk with a previously verified Linux 6.1.155 kernel.
+Both Firecracker agents streamed replies. The second agent answered again after the first stopped.
+The operator removed both run directories. The original disk checksum stayed the same.
+The same disk passes the two-agent check with libkrun 1.19.8 on Fedora 44 and Linux 6.12.62.
+The second agent completes another turn after the first stops. Both guests leave the original disk unchanged.
+These runs reuse verified kernels. Fresh kernel builds need a separate check.
 It waits for the managed control plane to answer `list` before starting either guest.
 A local operator fixture verifies that a delayed or unresponsive control plane cannot trigger an early Create.
 
@@ -73,18 +98,22 @@ Run in a new directory on the host. This build can run on an Apple Silicon Mac w
 ```sh
 mkdir rootfs
 printf 'sandbox\n' > rootfs/hello.txt
-ewe_sandbox image create --from-dir rootfs --size-mib 16 --tag local-base
+ewe_sandbox image create --from-dir rootfs --guest-disk-size-mib 16 --tag local-base
 cat > Sandboxfile <<'EOF'
 FROM image:local-base
 KERNEL packet-capture
 EOF
-ewe_sandbox image build --size-mib 16 --tag local-meta .
+ewe_sandbox image build --guest-disk-size-mib 16 --tag local-meta .
 ewe_sandbox image list
 ```
 
+`--guest-disk-size-mib` sets the capacity in mebibytes. The older `--size-mib` spelling still works.
+Omit the option to size a fresh image from its input. A build from a stored image keeps that disk's capacity.
 The build prints `local-meta`. The list shows the new image key and its Sandboxfile source.
 The `builds` directory contains `guest.ext4`, `guest.json`, and `guest.sha256`.
 The manifest names `packet-capture`. Install that kernel before booting an image that uses it.
+On 16 December 2026, Dark Tower passed nine kernel checks.
+The operator resolves the local name and rejects changed kernel bytes. The default still selects the pinned kernel.
 
 ```sh
 ewe_sandbox image rm local-meta
@@ -95,6 +124,7 @@ ewe_sandbox image list
 The list omits both images. Remove the example directory when you finish with the exported files.
 On an Apple M5, the preview build passes this sequence with no registered driver.
 The check verifies the checksum, file contents, file system, and image cleanup. [Worker check record](../../../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-metadata-and-error-messages)
+On Dark Tower Linux, a separate offline build checks both automatic sizing and an exact 32 MiB override. [Build capacity check](../../tests/cli/mod.rs)
 
 ## Build a sandbox image from a local Docker image
 

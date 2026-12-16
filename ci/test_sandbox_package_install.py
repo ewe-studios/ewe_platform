@@ -15,11 +15,14 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,6 +111,41 @@ def runtime_script(marker):
 
 @unittest.skipUnless(OPENSSL, "OpenSSL 3.5 or later with ML-DSA-65 is required")
 @unittest.skipUnless(os.name != "nt", "the installer uses a POSIX shell")
+class ProtectedPrefix(unittest.TestCase):
+    def test_read_only_linux_root_is_allowed_only_as_an_ancestor(self):
+        source = INSTALLER.read_text().split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0]
+        installer = {"__name__": "test_sandbox_installer"}
+        exec(compile(source, str(INSTALLER), "exec"), installer)
+        check = installer["check_protected_prefix"]
+        root = Path("/")
+        prefix = Path("/var/lib/ewe-sandbox")
+        cases = [
+            ("read-only root", root, 0, stat.S_IFDIR | 0o555, False, prefix, True),
+            ("writable root", root, 0, stat.S_IFDIR | 0o777, False, prefix, False),
+            ("foreign root", root, 1000, stat.S_IFDIR | 0o555, False, prefix, False),
+            ("root link", root, 0, stat.S_IFDIR | 0o555, True, prefix, False),
+            ("read-only other ancestor", prefix.parent, 0, stat.S_IFDIR | 0o555, False, prefix, False),
+            ("read-only destination", prefix, 0, stat.S_IFDIR | 0o555, False, prefix, False),
+            ("root destination", root, 0, stat.S_IFDIR | 0o555, False, root, False),
+        ]
+        for case, target, uid, mode, link, destination, accepted in cases:
+            with self.subTest(case=case):
+                def info(path):
+                    if path == target:
+                        return SimpleNamespace(st_uid=uid, st_mode=mode)
+                    return SimpleNamespace(st_uid=0, st_mode=stat.S_IFDIR | 0o755)
+
+                with (patch("platform.system", return_value="Linux"),
+                      patch.object(Path, "is_symlink", lambda path: path == target and link),
+                      patch.object(Path, "exists", return_value=True),
+                      patch.object(Path, "lstat", info)):
+                    if accepted:
+                        check(destination, True)
+                    else:
+                        with self.assertRaises(installer["InstallError"]):
+                            check(destination, True)
+
+
 class SignedInstall(unittest.TestCase):
     def setUp(self):
         self.scratch = tempfile.TemporaryDirectory()

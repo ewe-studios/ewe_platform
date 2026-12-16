@@ -9,7 +9,10 @@ use std::task::Poll;
 use foundation_compact::{rng::Rng, Instant};
 use foundation_connectrpc::{Code, ConnectError, ConnectResult, RpcCtx};
 use foundation_context::Ctx;
-use futures::{channel::mpsc, Stream};
+use futures::{
+    channel::{mpsc, oneshot},
+    Stream, StreamExt,
+};
 
 use crate::shared::control::{spawn_detached, wait_until};
 use crate::shared::driver::{CreateArtifactStage, CreatePhase, CreateProgress};
@@ -20,12 +23,12 @@ use crate::shared::limits::SandboxLimits;
 use super::input::VerifiedWorkload;
 use super::io;
 
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum WorkloadCaller {
     #[cfg(feature = "native-lan")]
     Certificate(String),
     // Each listener has a separate receipt store and one bearer credential.
-    Bearer,
+    Bearer(String),
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     Local,
 }
@@ -156,11 +159,127 @@ impl PendingWorkloads {
 
 type ActivationResult = ConnectResult<WorkloadActivationEvent>;
 
-/// Drive activation only while its response stream remains open.
+/// Run accepted activation independently of its observer.
+pub(crate) fn observe_activation(
+    events: impl Stream<Item = ActivationResult> + Send + 'static,
+) -> SandboxResult<impl Stream<Item = ActivationResult> + Send + 'static> {
+    let (mut send_progress, progress) = mpsc::channel(0);
+    let (send_result, result) = oneshot::channel();
+    let work = async move {
+        let mut events = std::pin::pin!(events);
+        let result = loop {
+            match events.next().await {
+                Some(Ok(step @ WorkloadActivationEvent::Progress(_))) => {
+                    if let Err(error) = send_progress.try_send(step) {
+                        // Full means the observer still has an unread update.
+                        // Closed means it no longer wants progress. Both are best effort.
+                        if error.is_disconnected() {
+                            send_progress.close_channel();
+                        }
+                    }
+                }
+                Some(result) => break result,
+                None => {
+                    break Err(ConnectError::new(
+                        Code::Unavailable,
+                        "the workload activation task ended without a result",
+                    )
+                    .into())
+                }
+            }
+        };
+        if let Err(Err(error)) = send_result.send(result) {
+            tracing::warn!(
+                code = ?error.current_context().code(),
+                "native workload activation failed after the client stopped observing"
+            );
+        }
+    };
+    foundation_core::valtron::send(foundation_core::valtron::from_future(work))
+        .map_err(|error| io("schedule workload activation", &error))?;
+
+    Ok(progress.map(Ok).chain(futures::stream::once(async move {
+        result.await.unwrap_or_else(|_| {
+            Err(ConnectError::new(Code::Unavailable, "the workload activation task stopped").into())
+        })
+    })))
+}
+
+/// Coordinates the host deadline with the first irreversible publication step.
+#[derive(Clone)]
+pub(crate) struct ActivationBudget {
+    deadline: Option<Instant>,
+    phase: Arc<Mutex<ActivationPhase>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ActivationPhase {
+    Preparing,
+    Cancelled,
+    Publishing,
+}
+
+impl ActivationBudget {
+    pub(crate) fn new(deadline: Option<Instant>) -> Self {
+        Self {
+            deadline,
+            phase: Arc::new(Mutex::new(ActivationPhase::Preparing)),
+        }
+    }
+
+    pub(super) fn begin_publication(&self, ctx: &Ctx) -> SandboxResult<()> {
+        let mut phase = self
+            .phase
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *phase == ActivationPhase::Cancelled
+            || self
+                .deadline
+                .is_some_and(|deadline| ctx.clock().now() >= deadline)
+        {
+            return Err(SandboxError::from_connect(&activation_deadline()).into());
+        }
+        *phase = ActivationPhase::Publishing;
+        Ok(())
+    }
+
+    fn cancel_preparation(&self) -> bool {
+        let mut phase = self
+            .phase
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *phase == ActivationPhase::Publishing {
+            return false;
+        }
+        *phase = ActivationPhase::Cancelled;
+        true
+    }
+
+    fn wake_at(&self, heartbeat: Instant, artifact_idle: Option<Instant>) -> Instant {
+        let phase = self
+            .phase
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *phase == ActivationPhase::Publishing {
+            heartbeat
+        } else {
+            self.deadline
+                .into_iter()
+                .chain(artifact_idle)
+                .fold(heartbeat, Instant::min)
+        }
+    }
+}
+
+fn activation_deadline() -> ConnectError {
+    ConnectError::new(Code::DeadlineExceeded, "workload activation deadline")
+}
+
+/// Drive activation under the host execution and artifact idle limits.
 pub(crate) fn activation_events(
     ctx: Ctx,
     limits: &SandboxLimits,
-    deadline: Option<Instant>,
+    budget: ActivationBudget,
     mut progress: mpsc::Receiver<CreateProgress>,
     activate: impl Future<Output = ActivationResult> + Send + 'static,
 ) -> impl Stream<Item = ActivationResult> + Send + 'static {
@@ -173,8 +292,8 @@ pub(crate) fn activation_events(
     let mut last_change = since;
     let mut last_bytes = 0;
     let mut next_heartbeat = since + heartbeat;
-    let mut next_wake = next_heartbeat;
-    let mut wake = wake_for_activation(ctx.clone(), next_wake, deadline);
+    let mut next_wake = budget.wake_at(next_heartbeat, None);
+    let mut wake = Some(wake_for_activation(ctx.clone(), next_wake));
     let mut activate = Some(Box::pin(activate));
     let mut result = None;
     futures::stream::poll_fn(move |cx| {
@@ -187,28 +306,17 @@ pub(crate) fn activation_events(
             }
         )
         .then(|| last_change + idle);
-        let failure = if deadline.is_some_and(|deadline| now >= deadline) {
-            Some(ConnectError::new(
-                Code::DeadlineExceeded,
-                "workload activation deadline",
-            ))
-        } else if artifact_idle.is_some_and(|due| now >= due) {
-            Some(
-                SandboxError::CreateStalled {
-                    name: "workload activation".to_string(),
-                    stage: format!("{phase:?}"),
-                    done: last_bytes,
-                    elapsed_ms: u64::try_from(now.duration_since(last_change).as_millis())
-                        .unwrap_or(u64::MAX),
-                    silence: false,
-                }
-                .to_connect(error_limit),
-            )
-        } else {
-            None
-        };
-        if let Some(failure) = failure {
-            if activate.take().is_some() {
+        if let Some(failure) = activation_failure(
+            budget.deadline,
+            now,
+            artifact_idle,
+            phase,
+            last_change,
+            last_bytes,
+            error_limit,
+        ) {
+            if activate.is_some() && budget.cancel_preparation() {
+                activate = None;
                 return Poll::Ready(Some(Err(failure.into())));
             }
         }
@@ -243,33 +351,65 @@ pub(crate) fn activation_events(
         if result.is_some() || activate.is_none() {
             return Poll::Ready(result.take());
         }
-        let due = artifact_idle.map_or(next_heartbeat, |idle| idle.min(next_heartbeat));
-        if due != next_wake {
+        let due = budget.wake_at(next_heartbeat, artifact_idle);
+        if wake.is_some() && due != next_wake {
             next_wake = due;
-            wake = wake_for_activation(ctx.clone(), next_wake, deadline);
+            wake = Some(wake_for_activation(ctx.clone(), due));
         }
-        match wake.as_mut().poll(cx) {
+        let Some(timer) = wake.as_mut() else {
+            return Poll::Pending;
+        };
+        match timer.as_mut().poll(cx) {
             Poll::Ready(Ok(())) => {
                 cx.waker().wake_by_ref();
                 Poll::Pending
             }
             Poll::Ready(Err(error)) => {
-                activate = None;
-                Poll::Ready(Some(Err(error
-                    .current_context()
-                    .to_connect(error_limit)
-                    .into())))
+                if budget.cancel_preparation() {
+                    activate = None;
+                    Poll::Ready(Some(Err(error
+                        .current_context()
+                        .to_connect(error_limit)
+                        .into())))
+                } else {
+                    tracing::warn!(%error, "workload heartbeat timer failed during publication");
+                    wake = None;
+                    Poll::Pending
+                }
             }
             Poll::Pending => Poll::Pending,
         }
     })
 }
 
+fn activation_failure(
+    deadline: Option<Instant>,
+    now: Instant,
+    artifact_idle: Option<Instant>,
+    phase: CreatePhase,
+    last_change: Instant,
+    last_bytes: u64,
+    error_limit: usize,
+) -> Option<ConnectError> {
+    if deadline.is_some_and(|deadline| now >= deadline) {
+        return Some(activation_deadline());
+    }
+    artifact_idle.filter(|due| now >= *due).map(|_| {
+        SandboxError::CreateStalled {
+            name: "workload activation".to_string(),
+            stage: format!("{phase:?}"),
+            done: last_bytes,
+            elapsed_ms: u64::try_from(now.duration_since(last_change).as_millis())
+                .unwrap_or(u64::MAX),
+            silence: false,
+        }
+        .to_connect(error_limit)
+    })
+}
+
 fn wake_for_activation(
     ctx: Ctx,
-    heartbeat: Instant,
-    deadline: Option<Instant>,
+    until: Instant,
 ) -> crate::shared::BoxFuture<'static, SandboxResult<()>> {
-    let until = deadline.map_or(heartbeat, |deadline| deadline.min(heartbeat));
     Box::pin(async move { wait_until(until, &ctx).await })
 }

@@ -90,9 +90,9 @@ fn native_migration_confirms_both_paths_and_preserves_files() {
             run(restarted.clone(), command(confirmation(&approval))).await,
             0
         );
-        let mut stale = confirmation(&approval);
-        stale[1] = "ef".repeat(32).into();
-        assert_ne!(run(restarted, command(stale)).await, 0);
+        let mut wrong_identity = confirmation(&approval);
+        wrong_identity[1] = "ef".repeat(32).into();
+        assert_ne!(run(restarted, command(wrong_identity)).await, 0);
     });
 
     assert_eq!(

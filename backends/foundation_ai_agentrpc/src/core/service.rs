@@ -11,7 +11,9 @@
 //! [`Principal`] into the call context. A handler turns it into a [`Caller`]
 //! and calls the registry. A streamed turn goes out event by event.
 
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 
 use buffa::Message;
 use foundation_auth::client_auth::Principal;
@@ -20,11 +22,13 @@ use foundation_connectrpc::{
 };
 use foundation_connectrpc_auth::{get_auth_artifact, get_auth_info};
 use foundation_errstacks::ErrorTrace;
-use futures::StreamExt;
+use futures::{channel::oneshot, future::BoxFuture, Stream, StreamExt};
 
 use crate::core::config::{RegistryConfig, TurnLimits};
 use crate::core::model::{Device, ModelCapabilities, ModelCatalog};
-use crate::core::registry::{Caller, InstanceInfo, InstanceRegistry, ScopePolicy, TextDelivery};
+use crate::core::registry::{
+    Caller, InstanceInfo, InstanceRegistry, ScopePolicy, TextDelivery, TurnEventStream,
+};
 use crate::error::{AgentRpcError, AgentRpcResult};
 use crate::proto::v1::agent_service::{register_agent_service, AgentService};
 use crate::proto::v1::{
@@ -44,6 +48,7 @@ pub struct AgentRpcService {
     catalog: Arc<dyn ModelCatalog>,
     config: RegistryConfig,
     turns: TurnLimits,
+    turn_spawner: Option<TurnSpawner>,
     protocols: Vec<String>,
     auth_modes: Vec<String>,
     host_kind: String,
@@ -76,10 +81,25 @@ impl AgentRpcService {
             catalog,
             config,
             turns,
+            turn_spawner: None,
             protocols,
             auth_modes,
             host_kind: host_kind.into(),
         }
+    }
+
+    /// Install the task scheduler on the host that runs the model.
+    #[cfg(any(
+        all(feature = "multi", not(target_family = "wasm")),
+        all(feature = "worker", target_family = "wasm")
+    ))]
+    pub(crate) fn with_turn_spawner(mut self, spawn: TurnSpawner) -> Self {
+        if self.turns.model_disconnect_policy
+            == crate::core::config::ModelDisconnectPolicy::Continue
+        {
+            self.turn_spawner = Some(spawn);
+        }
+        self
     }
 
     /// The registry this service operates on.
@@ -280,10 +300,14 @@ impl AgentService for AgentRpcService {
         let registry = Arc::clone(&self.registry);
         let policy = self.config.scope_policy;
         let limit = self.turns.max_unary_reply_bytes;
+        let spawn = self.turn_spawner.clone();
         async move {
             let caller = caller(&ctx, policy).map_err(|error| trace_rpc_error(&error))?;
+            check_caller_waits(&ctx)?;
+            let continuation =
+                register_continuation(spawn).map_err(|error| trace_rpc_error(&error))?;
             let request = request.msg;
-            let mut stream = registry
+            let stream = registry
                 .start_turn_as(
                     &caller,
                     &request.instance,
@@ -292,6 +316,7 @@ impl AgentService for AgentRpcService {
                 )
                 .await
                 .map_err(|error| trace_rpc_error(&error))?;
+            let mut stream = ResponseTurn::new(stream, continuation);
             let mut text = String::new();
             let mut usage = pb::Usage::default();
             let mut message_count = 0_u64;
@@ -302,6 +327,7 @@ impl AgentService for AgentRpcService {
                     Some(pb::__buffa::oneof::turn_event::Event::Text(chunk)) => {
                         text.push_str(&chunk);
                         if text.len() > limit {
+                            stream.cancel_on_drop();
                             return Err(rpc_error(&AgentRpcError::ReplyTooLarge(limit)));
                         }
                     }
@@ -338,21 +364,110 @@ impl AgentService for AgentRpcService {
     ) -> impl std::future::Future<Output = ConnectResult<WireTurnEventStream>> + Send {
         let registry = Arc::clone(&self.registry);
         let policy = self.config.scope_policy;
+        let spawn = self.turn_spawner.clone();
         async move {
             let caller = caller(&ctx, policy).map_err(|error| trace_rpc_error(&error))?;
+            check_caller_waits(&ctx)?;
+            let continuation =
+                register_continuation(spawn).map_err(|error| trace_rpc_error(&error))?;
             let request = request.msg;
             let stream = registry
                 .start_turn(&caller, &request.instance, request.prompt)
                 .await
                 .map_err(|error| trace_rpc_error(&error))?;
+            let stream = ResponseTurn::new(stream, continuation);
             Ok(Box::pin(ConnectTurnEvents { inner: stream }) as WireTurnEventStream)
+        }
+    }
+}
+
+fn check_caller_waits(ctx: &RpcCtx) -> ConnectResult<()> {
+    if ctx.is_canceled() {
+        return Err(
+            ConnectError::new(foundation_connectrpc::Code::Canceled, "turn canceled").into(),
+        );
+    }
+    Ok(())
+}
+
+type TurnSpawner = Arc<dyn Fn(BoxFuture<'static, ()>) -> AgentRpcResult<()> + Send + Sync>;
+
+fn register_continuation(
+    spawner: Option<TurnSpawner>,
+) -> AgentRpcResult<Option<oneshot::Sender<TurnEventStream>>> {
+    let Some(spawn) = spawner else {
+        return Ok(None);
+    };
+    let (send, receive) = oneshot::channel::<TurnEventStream>();
+    spawn(Box::pin(async move {
+        if let Ok(mut turn) = receive.await {
+            while let Some(event) = turn.next().await {
+                if let Err(error) = event {
+                    tracing::warn!(%error, "accepted turn failed after disconnect");
+                    break;
+                }
+            }
+        }
+    }))?;
+    Ok(Some(send))
+}
+
+/// Keep one guarded turn with its response until the response disconnects.
+struct ResponseTurn {
+    inner: Option<TurnEventStream>,
+    continuation: Option<oneshot::Sender<TurnEventStream>>,
+}
+
+impl ResponseTurn {
+    fn new(inner: TurnEventStream, continuation: Option<oneshot::Sender<TurnEventStream>>) -> Self {
+        Self {
+            inner: Some(inner),
+            continuation,
+        }
+    }
+
+    fn cancel_on_drop(&mut self) {
+        self.continuation = None;
+    }
+}
+
+impl Stream for ResponseTurn {
+    type Item = AgentRpcResult<pb::TurnEvent>;
+
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        let this = self.get_mut();
+        let Some(inner) = &mut this.inner else {
+            return Poll::Ready(None);
+        };
+        let next = inner.as_mut().poll_next(cx);
+        use pb::__buffa::oneof::turn_event::Event;
+        let ended = match &next {
+            Poll::Ready(Some(Ok(event))) => {
+                matches!(&event.event, Some(Event::Done(_) | Event::Failed(_)))
+            }
+            Poll::Ready(_) => true,
+            Poll::Pending => false,
+        };
+        if ended {
+            this.continuation = None;
+            this.inner = None;
+        }
+        next
+    }
+}
+
+impl Drop for ResponseTurn {
+    fn drop(&mut self) {
+        if let (Some(continuation), Some(turn)) = (self.continuation.take(), self.inner.take()) {
+            // If the host stopped, dropping the returned turn aborts it.
+            let _ = continuation.send(turn);
         }
     }
 }
 
 /// The wire stream of one turn.
 struct ConnectTurnEvents {
-    inner: crate::core::registry::TurnEventStream,
+    inner: ResponseTurn,
 }
 
 impl futures::Stream for ConnectTurnEvents {
@@ -362,7 +477,7 @@ impl futures::Stream for ConnectTurnEvents {
         self: std::pin::Pin<&mut Self>,
         cx: &mut std::task::Context<'_>,
     ) -> std::task::Poll<Option<Self::Item>> {
-        let stream = self.get_mut().inner.as_mut();
+        let stream = std::pin::Pin::new(&mut self.get_mut().inner);
         match futures::Stream::poll_next(stream, cx) {
             std::task::Poll::Ready(Some(Ok(event))) => std::task::Poll::Ready(Some(Ok(event))),
             std::task::Poll::Ready(Some(Err(error))) => {

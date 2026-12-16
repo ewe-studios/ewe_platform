@@ -209,3 +209,18 @@ Direct registry checks match all five checksums and show no withdrawals for thos
 The upstream lock retains four other withdrawn versions and a `rustix` warning.
 Both linked targets select `rustix` 1.1.6.
 Keep [issue 447](https://github.com/ewe-studios/ewe_platform/issues/447) open.
+
+## Clean operator resolution on 16 December 2026
+
+On macOS, a clean archive of `640170dce` lacks two manifests under `infrastructure/sandbox_firecracker_host/source`.
+Cargo metadata exits with status 101 at the local `vmm-sys-util` patch.
+The [operator update job](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793081) stops at the Firecracker manifest before it runs Cargo.
+
+After source preparation, the pinned commit, three patch digests and four upstream file digests match.
+The locked dependency trees resolve for both Linux processor targets.
+They select Firecracker 1.18.0, `rustls` 0.23.49 and `rustls-webpki` 0.103.16.
+The preparation step runs in the platform build. A clean dependency update still lacks those inputs. Issue #2577 remains open.
+
+The [workspace update job](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793265) reached dependency resolution.
+The current root lock selects `glib` 0.22.11, `hickory-resolver` 0.25.2 and `libsql-sqlite3-parser` 0.13.0.
+A weekly version update cannot establish that the security update succeeds. Issue #447 remains open.

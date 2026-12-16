@@ -1,23 +1,23 @@
 FROM ewestudios/ewe-platform-ci@sha256:bd8be317652fdca5df0deb7b6d4e1c7768b75a2a220dfd9cf2fbce1c0f27e7f7 AS agent-build
 WORKDIR /src
 COPY . .
-RUN CARGO_PROFILE_UAT_DEBUG=0 CARGO_PROFILE_UAT_STRIP=debuginfo \
+RUN --mount=type=cache,id=ewe-agent-demo-sccache,target=/var/cache/ewe-agent-demo-sccache,sharing=locked \
+    CARGO_INCREMENTAL=0 RUSTC_WRAPPER=sccache SCCACHE_DIR=/var/cache/ewe-agent-demo-sccache \
+    CARGO_PROFILE_UAT_DEBUG=0 CARGO_PROFILE_UAT_STRIP=debuginfo \
     cargo build --locked --profile uat -p foundation_ai_agentrpc \
-      --no-default-features --features multi --bin ai_agentrpc --example agent_demo_client
+      --no-default-features --features multi --bin ai_agentrpc --example agent_demo_client && sccache --show-stats
 
-FROM agent-build AS sandbox-build
-RUN cargo build --locked --profile agent -p foundation_sandbox \
-      --no-default-features --features operator-cli --bin agent_sandbox && \
-    cp target/agent/agent_sandbox /operator && \
+FROM agent-build AS guest-build
+RUN --mount=type=cache,id=ewe-agent-demo-sccache,target=/var/cache/ewe-agent-demo-sccache,sharing=locked \
     target="$(uname -m)-unknown-linux-musl" && rustup target add "$target" && \
+    CARGO_INCREMENTAL=0 RUSTC_WRAPPER=sccache SCCACHE_DIR=/var/cache/ewe-agent-demo-sccache \
     RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
       cargo build --locked --profile agent -p foundation_sandbox \
-        --target "$target" --no-default-features --features cli,guest-services --bin agent_sandbox && \
-    cp "target/$target/agent/agent_sandbox" /guest
+        --target "$target" --no-default-features --features slave-cli --bin ewe_sandbox_slave && \
+    cp "target/$target/agent/ewe_sandbox_slave" /guest && sccache --show-stats
 
 FROM scratch AS tools
-COPY --from=sandbox-build /operator /agent_sandbox
-COPY --from=sandbox-build /guest /agent_sandbox-guest
+COPY --from=guest-build /guest /ewe_sandbox_slave
 
 FROM ubuntu:24.04 AS base
 RUN apt-get update && \

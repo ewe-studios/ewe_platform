@@ -91,6 +91,9 @@ The stop command removes the selected workload from its project.
 
 The publication authority checks the candidate route before deployment returns its address.
 The check uses the authority's route deadline and stops when the caller cancels.
+The publisher retries Cloudflare route errors 1022 and 1042. An application response with status 404 reaches the service.
+The route probe sends no authorization header. It does not follow redirects.
+On 16 December 2026, the macOS tests verified retry, cancellation and timeout with a simulated endpoint.
 If the route stays unavailable, deployment reports an error and removes the candidate.
 An existing selected workload remains available after that error.
 

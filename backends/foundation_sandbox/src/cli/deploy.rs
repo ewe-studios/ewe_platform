@@ -181,34 +181,12 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
     };
     let host = SandboxHost::from_ctx(task.context()).map_err(TaskError::operation)?;
     let files = task.require::<NativeFs>()?;
-    #[cfg(unix)]
-    {
-        use foundation_nativeapis::shared::vfs::VfsFileType;
-
-        let metadata = files
-            .stat_path_async(token_file.clone())
-            .await
-            .map_err(|_| input("cannot read the sandbox token file"))?;
-        if metadata.file_type != VfsFileType::Regular || metadata.permissions & 0o077 != 0 {
-            return Err(input("use a private sandbox token file with mode 0600"));
-        }
-    }
-    let bytes = files
-        .read_file_prefix_async(
-            token_file.clone(),
-            host.config.artifact_limits.max_error_message as u64,
-        )
-        .await
-        .map_err(|_| input("cannot read the sandbox token file"))?;
-    let sandbox_token = std::str::from_utf8(&bytes)
-        .map_err(|_| input("the sandbox token file is not UTF-8"))?
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .trim();
-    if sandbox_token.is_empty() {
-        return Err(input("the sandbox token file is empty"));
-    }
+    let sandbox_token = read_sandbox_token(
+        &files,
+        &token_file,
+        host.config.artifact_limits.max_error_message as u64,
+    )
+    .await?;
     let worker_main = files
         .canonicalize_path_async(worker_main)
         .await
@@ -222,7 +200,7 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
             identity,
             worker_main,
             image: ContainerImage::LocalImage(guest_image),
-            sandbox_token: Secret::new(sandbox_token),
+            sandbox_token,
             program_runtime,
         },
     )
@@ -246,6 +224,37 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         .write(OutputStream::Stdout, message.as_bytes())
         .await
         .map_err(TaskError::operation)
+}
+
+async fn read_sandbox_token(
+    files: &NativeFs,
+    path: &Path,
+    maximum: u64,
+) -> Result<Secret, TaskError> {
+    #[cfg(unix)]
+    {
+        let metadata = files
+            .stat_path_async(path.to_path_buf())
+            .await
+            .map_err(|_| input("cannot read the sandbox token file"))?;
+        if metadata.file_type != VfsFileType::Regular || metadata.permissions & 0o077 != 0 {
+            return Err(input("use a private sandbox token file with mode 0600"));
+        }
+    }
+    let bytes = files
+        .read_file_prefix_async(path.to_path_buf(), maximum)
+        .await
+        .map_err(|_| input("cannot read the sandbox token file"))?;
+    let sandbox_token = std::str::from_utf8(&bytes)
+        .map_err(|_| input("the sandbox token file is not UTF-8"))?
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim();
+    if sandbox_token.is_empty() {
+        return Err(input("the sandbox token file is empty"));
+    }
+    Ok(Secret::new(sandbox_token))
 }
 
 async fn fetch_workload(

@@ -135,3 +135,34 @@ The integration branch contains emulator tests, live tests, and a nightly workfl
 The latest audited nightly run passed its credential check and skipped the live test step.
 This run confirms the skip behavior. A real-account result requires a run that executes the live tests and checks cleanup.
 [Audited nightly run](https://github.com/ewe-studios/ewe_platform/actions/runs/48083478172)
+
+## Retry cleanup after the test exits
+
+Use the original private state directory on the Unix test machine.
+Select one provider and the original account and region. Use the original Google Cloud project and location for Google Cloud.
+The native Google Cloud test also requires the original key ring and an approved short-lived access token.
+Do not copy credentials into the state directory.
+
+Run only the command for the selected provider. Replace the example path with the path from the failed test.
+
+```sh
+foundation-ci live-kms --provider aws --recover /absolute/original/path
+foundation-ci live-kms --provider gcp --recover /absolute/original/path
+```
+
+The runner selects the cleanup test without enabling resource creation.
+The provider checks the original record and retries the unfinished cleanup.
+A failed attempt keeps the record. A successful attempt removes the empty private directory.
+See the [selector tests](../../../../backends/foundation_ci/tests/live_kms.rs) and [lifecycle tests](../../../../backends/foundation_auth/tests/kms/lifecycle.rs).
+
+## Google Cloud cleanup after an interrupted create
+
+The provider reserves the private record before it contacts Google Cloud.
+It records each confirmed key version before it sends another create request.
+An optional `pending_create` field identifies the first or second request when its outcome is uncertain.
+Earlier records without this field retain their confirmed versions.
+
+If recovery reports an unconfirmed request, keep the original directory.
+Recovery checks only confirmed versions. It cannot infer ownership from a candidate name.
+The provider refuses another deployment with the same record.
+A crash can leave a pending request even when the provider never receives it.

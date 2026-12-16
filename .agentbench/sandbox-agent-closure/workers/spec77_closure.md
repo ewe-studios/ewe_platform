@@ -19,3 +19,15 @@ Evidence: .tmp/spec77-private-runtime-20261216 and specification 77 progress
 Preview installation passes. A separate guest boot is diagnostic only.
 
 Evidence: Issue 2532 tracks the privileged installation check. Issue 2076 still needs the complete version 6 catalog.
+
+## 3 · active
+
+The rehearsal passes. The owner authorizes production at master revision 4ccd0f2fd. Resolve hosted failures separately.
+
+Evidence: Release run 49664915875 follows the signed tag. Pull request 2518 has six failed checks.
+
+## 4 · verifying
+
+Verify integration of boot, storage, installer and disconnect fixes.
+
+Evidence: Pull request 2544 includes three Firecracker passes, 40 installer checks and the controlled operation checks.

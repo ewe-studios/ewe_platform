@@ -3,7 +3,7 @@ use std::{
     io::{self, Read, Write},
     os::fd::AsRawFd,
     os::unix::fs::OpenOptionsExt,
-    sync::{Arc, mpsc},
+    sync::{mpsc, Arc},
     task::{Wake, Waker},
     time::Duration,
 };

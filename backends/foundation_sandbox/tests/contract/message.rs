@@ -243,6 +243,8 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
         chunk_bytes: 65_536,
         max_exec_sessions: 128,
         output_drain_timeout_ms: 2_000,
+        background_result_max_bytes: 1024 * 1024,
+        background_result_retention_ms: 300_000,
         upload_idle_timeout_ms: 60_000,
         input_queue_bytes: 262_144,
         input_pipe_bytes: 32_768,
@@ -269,6 +271,8 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
             chunk_bytes: 65_536,
             max_exec_sessions: 128,
             output_drain_timeout_ms: 2_000,
+            background_result_max_bytes: 1024 * 1024,
+            background_result_retention_ms: 300_000,
             upload_idle_timeout_ms: 60_000,
             input_queue_bytes: 262_144,
             input_pipe_bytes: 32_768,
@@ -436,16 +440,16 @@ proptest! {
     }
 }
 
-/// Only workload transfer procedures stream their requests.
+/// Only workload transfer and image build admission stream their requests.
 #[test]
-fn only_workload_transfer_streams_requests() {
+fn only_artifact_admission_streams_requests() {
     let mut router = Router::new();
     register_slave_service(&mut router, Arc::new(UnimplementedSlaveServiceHandler));
-    assert_eq!(router.len(), 16);
+    assert_eq!(router.len(), 17);
 
     let mut router = Router::new();
     register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));
-    assert_eq!(router.len(), 23);
+    assert_eq!(router.len(), 27);
 
     let request_streams = |source: &'static str| {
         source
@@ -464,7 +468,7 @@ fn only_workload_transfer_streams_requests() {
     );
     assert_eq!(
         request_streams(include_str!("../../src/shared/rpc/sandbox.rs")),
-        ["workload_upload", "workload_stage"],
+        ["workload_upload", "workload_stage", "image_build"],
     );
 }
 

@@ -3,6 +3,7 @@
 ## Prerequisites
 
 - A signed `ewe_sandbox` preview package with image import support.
+- Use a build that includes [the disk sizing change](https://github.com/ewe-studios/ewe_platform/issues/2544) for `--guest-disk-size-mib`.
 - A plain or gzip-compressed Linux root file system archive, or a supported Docker image.
 - Enough free disk space for the compressed source, private build files, and final image.
 - A Linux or Apple Silicon host to boot the image after import.
@@ -15,7 +16,7 @@ Image import runs on the host. It writes a private fourth extended filesystem (e
 Run these commands on the Mac. Choose a size that fits the files and metadata.
 
 ```sh
-ewe_sandbox image import tar:./rootfs.tar --size-mib 256 --tag imported-root
+ewe_sandbox image import tar:./rootfs.tar --guest-disk-size-mib 256 --tag imported-root
 ewe_sandbox image list
 ewe_sandbox image verify imported-root
 ```
@@ -26,6 +27,81 @@ The import preserves valid fractional modification times before 1970 and past th
 An invalid timestamp prevents image publication.
 
 The same command accepts a gzip-compressed tar archive. It also accepts a Docker image when the local Docker Engine has that image.
+
+## Choose guest disk capacity
+
+Run these commands on the operator host. Omit the size to calculate capacity from the imported files or directory.
+Install `mkfs.ext4` on the operator host before using `image create --from-dir`.
+
+```sh
+ewe_sandbox image import tar:./rootfs.tar --tag imported-auto
+ewe_sandbox image create --from-dir ./rootfs --tag directory-auto
+```
+
+Automatic sizing budgets for file data, filesystem metadata, and free space.
+The default reserve is 8 mebibytes (MiB). The default automatic capacity ceiling is 4,096 MiB.
+A directory image is published only when the formatted filesystem has the required free space and a free inode.
+A directory scan counts a symbolic link as a link and leaves its target outside the capacity calculation.
+
+Use an explicit capacity when you expect later commands to write more data than the reserve can hold.
+The older `--size-mib` option remains an alias.
+
+```sh
+ewe_sandbox image import tar:./rootfs.tar --guest-disk-size-mib 256 --tag imported-256
+ewe_sandbox image build --guest-disk-size-mib 512 --tag app .
+```
+
+A build from a stored image keeps that disk's existing capacity. Import the base with enough room before building it.
+Automatic sizing accounts for files available when the disk is created. It cannot predict files added by later build commands.
+
+The [command tests](../../tests/cli/mod.rs) cover the option and its alias.
+The [import checks](../../tests/images/import.rs) cover the reserve, capacity ceiling, and cache identity.
+The [directory checks](../../tests/images/directory.rs) read the formatted disk and check free blocks, free inodes, and symbolic links.
+On Dark Tower Linux AMD64, the test leaves 35,696,640 free bytes and 10,722 free inodes with a 16 MiB reserve.
+
+Remove the test image tags when you finish.
+
+```sh
+ewe_sandbox image rm imported-auto
+ewe_sandbox image rm directory-auto
+ewe_sandbox image rm imported-256
+ewe_sandbox image rm app
+```
+
+## Verify a stored image
+
+Run the checks on the operator host that stores the image. Use a tag or image key from `ewe_sandbox image list`.
+
+| `EWE_SANDBOX_IMAGE_VERIFICATION` | What the operator checks |
+| --- | --- |
+| `on-change` (default) | Reads and hashes the disk on first use, after a file identity, size, or timestamp change, or when the verification record is missing. |
+| `always` | Reads and hashes the disk before every use. |
+| `manual` | Skips automatic disk verification. The explicit verify command and import and export integrity checks still run. |
+
+The default can reuse a prior result when the file metadata and recorded digest match.
+Matching metadata cannot prove that the bytes remain intact. Use `always` when each use needs a fresh digest.
+
+Run an explicit check with any policy. This example uses the image from the archive import above.
+
+```sh
+EWE_SANDBOX_IMAGE_VERIFICATION=manual ewe_sandbox image verify imported-root
+```
+
+The command prints `Verified image imported-root` on success.
+If the bytes differ from the recorded digest, it exits with status 125.
+The error reports `artifact hash mismatch` and shows the expected and actual digests.
+A failed check keeps the previous verification record.
+Export checks the staged copy before it replaces the exported disk.
+If this check fails, the previous export remains in place.
+
+On Dark Tower Linux AMD64, four [verification checks](../../tests/images/store.rs) pass.
+They include repeated default cache hits, the [manual command](../../tests/cli/entry.rs), and staged export cleanup.
+
+Remove the test image after the check when you no longer need it.
+
+```sh
+ewe_sandbox image rm imported-root
+```
 
 ## Build from a context outside the working directory
 
@@ -135,7 +211,7 @@ The last list omits `imported-root`.
 
 Use the operator on the execution host. The host needs Docker Engine for the import
 and a configured guest driver for the run. Make sure the image tag names an image
-for the host architecture. Use a preview operator with support for stored image commands.
+for the host architecture. Version 0.0.10 supports stored image commands.
 In this example, the image includes `/bin/sh` and its stored command prints `ready`.
 
 ```sh
@@ -154,6 +230,66 @@ If the image has no stored command, supply one after `--`.
 The operator reports usage status 64 and releases the sandbox if that command is missing.
 Runs through a control-plane endpoint also require an explicit command.
 
+## Run Python on Linux
+
+Use the signed 0.0.10 operator on a Linux host with Docker and the [linked Firecracker setup](how-to-run-linked-firecracker.md).
+Use a local `python:3.12-slim` image for the host architecture.
+Set `KERNEL` to the verified kernel path. Choose an unused sandbox image tag.
+
+```sh
+ewe_sandbox doctor --driver firecracker
+ewe_sandbox image import docker:python:3.12-slim --no-pull --tag python
+ewe_sandbox image list
+ewe_sandbox run --driver firecracker --kernel "$KERNEL" --image python -- python3 -c 'print(1)' < /dev/null
+ewe_sandbox image rm python
+```
+
+The list shows the imported image. Python prints `1` and exits with status zero.
+The last command removes the sandbox image. It leaves the Docker source image in place.
+
+On 16 December 2026, Dark Tower ran the command with a temporary Docker tag for the same Python image.
+The guest printed `1`. Cleanup removed the private store, temporary tag, import container, jail and control group.
+The separate operator test verifies `image rm`.
+
+## Check archive size and file ownership on Linux
+
+Use the Linux host and kernel from the Python check. Choose unused sandbox tags.
+Use a tar archive with a 64 MiB file for the size check. Allow network access for the Alpine download.
+
+```sh
+ewe_sandbox image import tar:./large.tar --tag e2e-too-large --size-mib 32
+ewe_sandbox image list
+```
+
+The signed 0.0.10 operator exits with status 125. The message identifies the 32 MiB limit.
+The list contains no `e2e-too-large` image. No partial image needs removal.
+
+```sh
+ewe_sandbox image import alpine:3.22 --tag e2e-alpine
+ewe_sandbox run --driver firecracker --kernel "$KERNEL" --image e2e-alpine -- /bin/sh -c 'echo ok' < /dev/null
+ewe_sandbox image rm e2e-alpine
+```
+
+The guest prints `ok`. The last command removes the imported tag.
+
+For the ownership check, set `SOURCE` to your local Docker image name and tag.
+Use an image with the following files and the `stat` command.
+The file `/data/f` has mode 0640. Its user and group numbers are both 1000.
+The file `/bin/suidtool` has mode 4755. The leading 4 sets the user identity bit.
+
+```sh
+ewe_sandbox image import "docker:$SOURCE" --no-pull --tag e2e-owners
+ewe_sandbox run --driver firecracker --kernel "$KERNEL" --image e2e-owners -- stat -c '%a %u %g' /data/f < /dev/null
+ewe_sandbox run --driver firecracker --kernel "$KERNEL" --image e2e-owners -- stat -c '%a' /bin/suidtool < /dev/null
+ewe_sandbox image rm e2e-owners
+```
+
+The guests print `640 1000 1000` and `4755`. The Docker source remains available.
+On 16 December 2026, all three checks passed on Dark Tower Linux with the signed 0.0.10 operator.
+The test removed its temporary Docker tag and preserved the existing images.
+Docker must be available for the Docker import. After import, the guest can use the stored image without Docker.
+The [Linux check](../../tests/e2e_images/required-linux.sh) verifies this by running the guest with an unavailable Docker socket.
+
 ## Verification
 
 On Apple Silicon, the operator image flow test checks import, list, local run, and removal.
@@ -161,6 +297,9 @@ It uses a fake Docker Engine and a simulated guest.
 The test checks the selected disk, the explicit command, and its exit status.
 The stored command test checks the imported arguments and the guest exit status.
 The tar test checks local import without Docker and verifies cleanup after a missing command.
+Dark Tower Linux passes all three checks at `c0d9b7abc` with a simulated guest.
+The release tag and master contain the same test file.
+On 16 December 2026, all three command tests and the separate importer cleanup test passed on Apple silicon.
 
 [Operator image flow test](../../tests/images/import/cli_flow.rs)
 

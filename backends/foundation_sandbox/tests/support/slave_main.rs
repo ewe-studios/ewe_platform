@@ -11,13 +11,17 @@
 #[cfg(target_os = "linux")]
 fn main() {
     use foundation_sandbox::native::slave::{
-        block_sigchld, run, ListenAddr, SlaveArgs, SlaveRuntimeConfig,
+        ListenAddr, SlaveArgs, SlaveRuntimeConfig, block_sigchld, run,
     };
 
     block_sigchld().expect("the slave blocks SIGCHLD");
     let ctx = foundation_context::Ctx::host();
     foundation_core::env::install(&ctx, foundation_core::env::system)
         .expect("the test process supplies the slave environment");
+    #[cfg(feature = "testing")]
+    if let Some(path) = std::env::var_os("EWE_TEST_SLAVE_LAUNCH_GATE") {
+        install_launch_gate(&ctx, path.into());
+    }
     let socket = std::env::var("EWE_SLAVE_SOCKET").expect("EWE_SLAVE_SOCKET is set");
     let plain_root = std::env::var("EWE_SLAVE_PLAIN_ROOT").unwrap_or_else(|_| "/".to_string());
     let threads: usize = std::env::var("EWE_SLAVE_THREADS")
@@ -38,6 +42,34 @@ fn main() {
     };
     let code = run(ctx, args);
     std::process::exit(code);
+}
+
+#[cfg(all(target_os = "linux", feature = "testing"))]
+fn install_launch_gate(ctx: &foundation_context::Ctx, directory: std::path::PathBuf) {
+    use foundation_context::Duration;
+    use foundation_sandbox::native::slave::exec::LaunchProbe;
+    use std::sync::Arc;
+
+    let gate_ctx = ctx.with_empty_map();
+    ctx.store(LaunchProbe(Arc::new(move |pid| {
+        let ctx = gate_ctx.clone();
+        let directory = directory.clone();
+        Box::pin(async move {
+            let pending = directory.join("child-pid.tmp");
+            std::fs::write(&pending, pid.to_string()).expect("write the launch gate process");
+            std::fs::rename(pending, directory.join("child-pid")).expect("announce the launch gate");
+            let clock = ctx.clock();
+            let deadline = clock.now() + Duration::from_secs(10);
+            while !directory.join("release-launch").is_file() {
+                assert!(clock.now() < deadline, "the test must release the launch gate");
+                foundation_core::valtron::timer::sleep_until(
+                    clock.now() + Duration::from_millis(2),
+                    &ctx,
+                )
+                .await;
+            }
+        })
+    })));
 }
 
 #[cfg(not(target_os = "linux"))]

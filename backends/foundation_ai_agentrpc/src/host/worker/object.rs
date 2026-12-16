@@ -39,6 +39,7 @@ use foundation_ai::agentic::KvMemoryStore;
 use foundation_ai::types::SessionId;
 use foundation_auth::client_auth::{AuthMethod, ForwardedPrincipalAuth, Principal};
 use foundation_compact::ids::Id;
+use foundation_compact::SendWrapper;
 use foundation_connectrpc::{Interceptor, Router};
 use foundation_connectrpc_auth::ClientAuthInterceptor;
 use foundation_context::Ctx;
@@ -51,6 +52,7 @@ use foundation_http::shared::app::HttpApp;
 use foundation_http::wasm::bridge::cf::CfHttpApp;
 use foundation_http::wasm::serve_cf::CfServe;
 use foundation_sandbox::shared::personal_host::PersonalHostKey;
+use worker::wasm_bindgen::{JsCast, JsValue};
 
 /// The Durable Object binding of the history archive.
 pub const ARCHIVE_BINDING: &str = "AGENT_RPC_ARCHIVE";
@@ -352,7 +354,10 @@ async fn build(
     let registry = Arc::new(registry);
     let registry_trait: Arc<dyn InstanceRegistry> = registry.clone();
 
-    let service = Arc::new(AgentRpcService::new(
+    let state = SendWrapper::new(
+        <worker::worker_sys::DurableObjectState as AsRef<JsValue>>::as_ref(state.as_raw()).clone(),
+    );
+    let service = AgentRpcService::new(
         registry_trait,
         Arc::clone(&catalog),
         registry_config,
@@ -360,7 +365,22 @@ async fn build(
         vec!["connect".into(), "grpc-web".into()],
         vec!["forwarded-principal".into()],
         "worker-do",
-    ));
+    )
+    .with_turn_spawner(Arc::new(move |future| {
+        let state: worker::worker_sys::DurableObjectState = (*state).clone().unchecked_into();
+        let (start, registered) = futures::channel::oneshot::channel();
+        let promise =
+            wasm_bindgen_futures::future_to_promise(std::panic::AssertUnwindSafe(async move {
+                if registered.await.is_ok() {
+                    future.await;
+                }
+                Ok(JsValue::UNDEFINED)
+            }));
+        let rejected = || AgentRpcError::Inference("cannot schedule the accepted turn".into());
+        state.wait_until(&promise).map_err(|_| rejected())?;
+        start.send(()).map_err(|_| rejected().into())
+    }));
+    let service = Arc::new(service);
     let interceptor: Arc<dyn Interceptor> = Arc::new(ClientAuthInterceptor::new(Arc::new(
         ForwardedPrincipalAuth::new(),
     )));

@@ -2695,3 +2695,131 @@ Windows passes both upload tests and both directory access tests. The child file
 Linux passes three sandbox checks and the directory check. The Mac passes all 43 native filesystem checks.
 [Issue 2534](https://github.com/ewe-studios/ewe_platform/issues/2534) tracks the original Windows failure.
 The Mac also passes four workload checks for paired transfer, rejection, corruption and separate filesystems.
+
+## Test discovery on 16 December 2026
+
+[Pull request 2518](https://github.com/ewe-studios/ewe_platform/pull/2518) merges native migration into master at `f12ea9fc9`.
+The [provider tests](../../backends/foundation_sandbox/tests/native_storage/mod.rs) now compile as part of the shared test target.
+All eight pass on Dark Tower Linux with the hosted feature set and automatic target discovery.
+[Issue 2539](https://github.com/ewe-studios/ewe_platform/issues/2539) records the duplicate target.
+
+## Accepted activation on 16 December 2026
+
+[Issue 2572](https://github.com/ewe-studios/ewe_platform/issues/2572) tracks the activation lifetime after a caller disconnects.
+The [deployment plan](features/04-project-deployment/plan.md#staged-activation-with-progress) separates status checks from activation.
+The native and Worker paths need separate verification. A second activation must never deploy the workload again.
+
+Both [native activation checks](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass on macOS.
+The client disconnects or reaches its own deadline before the host finishes.
+A new connection finds exactly one ready deployment with the original name and content digest.
+The host rejects a duplicate activation. The test stops the workload and verifies an empty list.
+The separate host timeout test preserves the 330 millisecond client deadline and sets a 250 millisecond host limit.
+
+Dark Tower Linux passes both activation tests and the one-use certificate test.
+The full operator passes strict Clippy. The compiler cache reports 862 hits and no errors.
+
+## Cloudflare activation on 16 December 2026
+
+The [private service checks](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) pass with Kiri and Wrangler 4.170.0 on Apple Silicon.
+One client disconnects after acceptance. Another receives a deadline error after two seconds.
+The Worker finishes both deployments. Each owner retrieves the saved result through the original receipt.
+Each program keeps its unique startup marker. Reading the result after stop leaves the deployment stopped.
+Nine workload tests and 20 control tests pass. They cover cancellation before claim, late admission and both alarm orders.
+
+## Native deployment selection on 16 December 2026
+
+Two controlled timing tests reproduce [issue 2572](https://github.com/ewe-studios/ewe_platform/issues/2572) before the fix.
+A deadline before the permanent write prevents later selection. After the write starts, the host reports its actual result.
+The [native deployment checks](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass on macOS and Linux.
+One earlier run reaches the client deadline before the first progress event. The unchanged test passes on rerun.
+All five final macOS tests and nine Dark Tower tests pass. Both configurations pass strict Clippy.
+The Linux compiler cache reports 1,259 hits and no errors.
+
+## Receipt replay on 16 December 2026
+
+The [native activation checks](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass all seven cases on macOS.
+Two clients use one receipt. The host rejects a second request during startup and after an injected failure.
+Each case counts one preparation attempt. All five earlier cases retain their original assertions.
+[Issue #2578](https://github.com/ewe-studios/ewe_platform/issues/2578) tracks a different risk if a future upload receives an old identifier.
+
+The [local Worker check](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) reproduces issue #2572 on the earlier build.
+A stop during accepted container startup returns status 400 before selection.
+With the fix, both stop and forced termination return status 200 and leave no selected workload.
+Nine offline workload tests pass. The Mac uses Kiri and the local linker workaround from #2478.
+
+## Receipt storage checks on 16 December 2026
+
+All 11 [offline Cloudflare workload tests](../../backends/foundation_sandbox/tests/cloudflare/workload.rs) pass on macOS for #2572.
+A fresh handler rejects a second claim during activation and after the first handler cancels the operation.
+After completion, only the original caller in the original project receives the saved result.
+The [guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) distinguishes these checks from hosted verification.
+
+## Native receipt restart on 16 December 2026
+
+All eight [activation checks](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass on macOS and Dark Tower Linux.
+The parent test runs the child helper twice. The normal test list skips this helper.
+Both processes use the same host identity, socket and storage directories.
+The second process rejects the old receipt before another upload. Its new receipt starts the workload.
+The check uses normal random numbers. It does not force the collision in [#2578](https://github.com/ewe-studios/ewe_platform/issues/2578).
+
+## Transfer evidence review on 16 December 2026
+
+The [storage checklist](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#transfer-evidence-review-on-16-december-2026) identifies two verification gaps.
+The database checks need a full download and digest under repeated consumer stalls.
+The Worker checks need to verify cleanup before activation after a failed transfer.
+The two checks have separate owners and test files.
+
+## Database downloads on 16 December 2026
+
+All 22 [database contract checks](../../backends/foundation_db/tests/blob_contract_tests.rs) pass on macOS.
+The wrapper reads the full object with at most one 64 kibibyte window outstanding.
+The native R2 loopback check verifies all bytes and the digest under a sender limit.
+[Issue 2589](https://github.com/ewe-studios/ewe_platform/issues/2589) retains the distinction between progress and an independent native read limit.
+
+## Rejected Worker uploads on 16 December 2026
+
+The [local Worker check](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload) accepts a 64 kibibyte part on macOS.
+Oversized, corrupt and short uploads return one error and no receipt. The same name accepts a valid retry.
+Dark Tower passes all 13 workload tests, including the paired storage tests for [issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590).
+The first part reaches storage before the source supplies the next part.
+The service removes rejected parts and receipts. A disconnected transfer cannot activate before or after expiry.
+
+## Native R2 read measurement on 16 December 2026
+
+The [independent read test](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#independent-native-r2-read-measurement) passes on macOS.
+All 23 blob contract tests pass. The native test uses the normal storage provider and network parser.
+The complete body stays available during stalls. Outstanding bytes never exceed the configured batch plus one parser fill.
+Dark Tower Linux passes the same 23 tests on identical source files. The compiler cache reports 226 hits and zero errors.
+
+## Initial route checks on 16 December 2026
+
+Three [route tests](../../backends/foundation_sandbox/tests/deploy/workload_authority.rs) pass on macOS for #1881.
+The first response contains provider error 1042. A second response carries an application error with the same status.
+The publisher retries only the provider response. Cancellation and timeout remove the unselected candidate.
+The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#deploy-and-remove-the-workload) links the previous hosted response.
+[Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#hosted-ownership-check-for-issues-2167-1784-and-1881) also requires two hosted owners.
+Issue #1881 reopens for the ordinary named deployment check with #1784 and #2167.
+
+## Windows R2 verification on 16 December 2026
+
+Dark Tower runs the [database checks](../../backends/foundation_db/tests/blob_contract_tests.rs) on Windows Server 2022 at `6d6b4671c`.
+All 23 tests pass with none ignored. The independent read test and the loopback test both pass.
+The compiler cache reports 394 requests, 202 hits and zero errors.
+
+## Windows WireGuard verification on 16 December 2026
+
+Dark Tower runs Windows Server 2022 at revision `c032311c1`.
+All 52 portable tests pass with default features disabled.
+The default build reports 24 diagnostics for Unix socket and file descriptor interfaces. No default tests run. Issue #529 remains open.
+Only `web-sys` uses the compiler directly with a response file because the expanded command exceeds the Windows limit.
+The compiler cache records 218 hits and zero errors for the other crates. The guest returns to its stopped state.
+
+## Local token isolation on 16 December 2026
+
+On macOS at `640170dce`, four local Worker instances use separate synthetic credentials.
+All four matching requests succeed. The Workers reject all 12 requests for a different plane.
+The [personal plane guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) requires a different token for each plane.
+Issue #2462 remains open. These local checks do not verify Cloudflare account permissions or hosted Access.
+
+The account check reads the Workers subdomain. That response cannot confirm permission for every deployment operation.
+The [creation plan](features/05-cloud-hosts/plan.md) requires verification before any change to the account.

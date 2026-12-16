@@ -62,6 +62,9 @@ pub struct ServeManifest {
     pub kek_file: Option<PathBuf>,
     /// The policy that controls access to the service.
     pub token_policy: TokenPolicy,
+    /// Whether an accepted turn continues after a caller disconnects.
+    #[serde(default)]
+    pub model_disconnect_policy: crate::core::config::ModelDisconnectPolicy,
     /// Accept HTTP/1.1 from an authenticated container ingress in addition to HTTP/2.
     #[serde(default)]
     pub ingress_http1: bool,
@@ -199,6 +202,8 @@ impl ServeManifest {
             ingress_http1: self.ingress_http1,
             public_url: self.public_url,
             public_enroll_url: self.public_enroll_url,
+            turns: crate::core::config::TurnLimits::default()
+                .with_model_disconnect_policy(self.model_disconnect_policy),
             ..NativeHostConfig::default()
         };
         match self.model {

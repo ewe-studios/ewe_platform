@@ -369,6 +369,12 @@ where
             if this.shutdown.is_fired() {
                 return Poll::Ready(Some(Ok(this.fail("server shutting down"))));
             }
+            if this
+                .total_deadline
+                .is_some_and(|deadline| this.ctx.clock().now() >= deadline)
+            {
+                return Poll::Ready(Some(Ok(this.fail("turn time limit"))));
+            }
             if this.timer.is_none() {
                 this.arm_timer();
             }

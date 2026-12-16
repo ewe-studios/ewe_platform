@@ -43,7 +43,7 @@ pub struct CloudflareWorkloadLimits {
     pub max_manifest_bytes: usize,
     /// Stored parts. The default allows the largest archive in parts as small as 32 KiB.
     pub max_parts: usize,
-    /// How long an unused or interrupted receipt lasts.
+    /// How long an unused receipt or completed result lasts.
     ///
     /// The default follows the ten-minute idle period for Cloudflare containers.
     pub receipt_lifetime: Duration,
@@ -130,6 +130,8 @@ struct Upload {
     expires: u64,
     parts: usize,
     stage: Stage,
+    #[serde(default)]
+    managed_lifetime: bool,
 }
 
 /// Provider resources owned by this project's activation candidate.
@@ -248,8 +250,7 @@ impl WorkloadSlot {
         {
             return Err(SandboxError::Unauthorized.into());
         }
-        let expiry_ms = u64::try_from(self.limits.receipt_lifetime.as_millis()).unwrap_or(u64::MAX);
-        let expires = created_unix_ms(ctx).saturating_add(expiry_ms);
+        let expires = expiry_after(ctx, self.limits.receipt_lifetime);
         {
             let _access = self.access.lock().await;
             if self.read().await?.is_some() {
@@ -262,6 +263,7 @@ impl WorkloadSlot {
                 expires,
                 parts: 0,
                 stage: Stage::Receiving,
+                managed_lifetime: false,
             })
             .await?;
         }
@@ -314,6 +316,33 @@ impl WorkloadSlot {
     /// # Errors
     /// Reports an expired, unverified, or foreign receipt, or a storage error.
     pub async fn claim(&self, ctx: &Ctx, owner: &WorkloadOwner) -> SandboxResult<ClaimedWorkload> {
+        self.claim_inner(ctx, owner, None, || Ok(())).await
+    }
+
+    /// Claim a verified receipt only while its observer can accept it.
+    ///
+    /// The host budget replaces the admission expiry once the claim is durable.
+    /// A completed result is a read and ignores the admission check.
+    ///
+    /// # Errors
+    /// Reports a rejected check, an invalid or foreign receipt, or a storage error.
+    pub async fn claim_for_activation(
+        &self,
+        ctx: &Ctx,
+        owner: &WorkloadOwner,
+        host_budget: Duration,
+        check: impl FnOnce() -> SandboxResult<()> + Send,
+    ) -> SandboxResult<ClaimedWorkload> {
+        self.claim_inner(ctx, owner, Some(host_budget), check).await
+    }
+
+    async fn claim_inner(
+        &self,
+        ctx: &Ctx,
+        owner: &WorkloadOwner,
+        host_budget: Option<Duration>,
+        check: impl FnOnce() -> SandboxResult<()> + Send,
+    ) -> SandboxResult<ClaimedWorkload> {
         let _access = self.access.lock().await;
         let mut pending = self.active(ctx).await?;
         if &pending.owner != owner {
@@ -327,6 +356,11 @@ impl WorkloadSlot {
             }
         }
         pending.stage = Stage::Activating;
+        if let Some(budget) = host_budget {
+            pending.managed_lifetime = true;
+            pending.expires = expiry_after(ctx, budget);
+        }
+        check()?;
         self.write(&pending).await?;
 
         let storage = Arc::clone(&self.storage);
@@ -398,11 +432,19 @@ impl WorkloadSlot {
         result: WorkloadResult,
     ) -> SandboxResult<()> {
         let _access = self.access.lock().await;
-        let mut pending = self.active(ctx).await?;
-        if &pending.owner != owner || !matches!(pending.stage, Stage::Activating) {
+        let Some(mut pending) = self.read().await? else {
+            return Err(SandboxError::Unauthorized.into());
+        };
+        if &pending.owner != owner
+            || !matches!(pending.stage, Stage::Activating)
+            || (!pending.managed_lifetime && pending.expires <= created_unix_ms(ctx))
+        {
             return Err(SandboxError::Unauthorized.into());
         }
         pending.stage = Stage::Complete(result);
+        if pending.managed_lifetime {
+            pending.expires = expiry_after(ctx, self.limits.receipt_lifetime);
+        }
         self.write(&pending).await?;
         self.delete_parts(pending.parts).await
     }
@@ -459,6 +501,15 @@ impl WorkloadSlot {
             self.alarm.set(pending.expires).await?;
         }
         Ok(waiting)
+    }
+
+    /// Read the time when the current receipt needs its next cleanup.
+    ///
+    /// # Errors
+    /// Reports a storage error.
+    pub async fn receipt_expiry(&self) -> SandboxResult<Option<u64>> {
+        let _access = self.access.lock().await;
+        Ok(self.read().await?.map(|receipt| receipt.expires))
     }
 
     /// Record the selected service independently from temporary upload parts.
@@ -666,6 +717,11 @@ impl WorkloadSlot {
         }
         Ok(())
     }
+}
+
+fn expiry_after(ctx: &Ctx, lifetime: Duration) -> u64 {
+    let millis = u64::try_from(lifetime.as_millis()).unwrap_or(u64::MAX);
+    created_unix_ms(ctx).saturating_add(millis)
 }
 
 fn part_key(index: usize) -> String {

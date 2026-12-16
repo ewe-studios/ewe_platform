@@ -702,7 +702,7 @@ All three passing runs leave zero containers and image tags for their test ident
 The proxy removal guard matches run-owned names with and without a Workerd hash.
 The earlier Kiri run on Apple Silicon left zero containers and tags.
 The updated fixture adds a random suffix for each run. Three Node.js tests pass, including repeated process numbers.
-The updated fixture passes the syntax check. Its live Kiri run remains open.
+The updated fixture passes the syntax check and the [Kiri rerun](#local-creation-recovery-on-16-december-2026).
 [#2329](https://github.com/ewe-studios/ewe_platform/issues/2329)
 See [the local user guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
 
@@ -747,7 +747,6 @@ The reconnect test checks that the first model stops before its timer expires an
 All seven Connect streaming tests and 343 agent loop tests pass on Apple Silicon with macOS 27.2.1.
 The agent loop suite includes shell cancellation and priority steering.
 
-The continuation acceptance check remains open. Task 04 records the policy requirement.
 Task 07 uses the verified personal control-plane key for both services. Five agent storage tests and the local Worker restart check pass.
 
 [Issue #2501](https://github.com/ewe-studios/ewe_platform/issues/2501)
@@ -755,3 +754,41 @@ Task 07 uses the verified personal control-plane key for both services. Five age
 
 At `786ecc19f`, Dark Tower Linux passes all five native agent storage tests.
 The tests check restart and isolation on disk. The hosted two-owner check remains open.
+
+### Optional model turn continuation
+
+The service cancels an unfinished turn on disconnect by default.
+An operator can allow an accepted turn to finish in its existing conversation.
+The host registers a continuation task before model execution starts.
+The response transfers its existing turn stream to this task when the caller disconnects.
+The task keeps the original execution limits and instance claim.
+
+On Apple Silicon, nine Connect streaming checks pass.
+The following turn reads one complete answer from the first disconnected turn.
+The checks cover default cancellation, reconnect, execution timeout, explicit destruction, and native shutdown.
+The default native store keeps conversation history in process memory.
+The Worker uses its existing Durable Object store and lifetime controls.
+The locked WebAssembly Worker check passes on Apple Silicon.
+The local Worker proof uses a fixture credential and model response.
+The client disconnects after the first text. The next turn reads one complete answer from the original turn.
+The client destroys the fixture instance after the check.
+The [Worker test guide](../../backends/foundation_ai_agentrpc/examples/cf-agent-rpc/README.md#verify-model-continuation-after-disconnect) gives the local invocation.
+
+[Model continuation issue #2547](https://github.com/ewe-studios/ewe_platform/issues/2547)
+and [session teardown issue #2549](https://github.com/ewe-studios/ewe_platform/issues/2549) track the changes.
+[Agent service guide](../../backends/foundation_ai_agentrpc/README.md#continue-a-model-turn-after-disconnect)
+
+## Personal Agent storage on 16 December 2026
+
+Both [migration checks](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-an-agent-session-after-a-restart) pass on Apple Silicon with Wrangler 4.170.0.
+The test removes the pair metadata from a disposable current session. The original session survives pairing and restart.
+A changed owner at the same object receives status 503. Restoring the owner restores access to the same session.
+This test checks the session and the file table. The service has no deployment file command.
+
+## Local creation recovery on 16 December 2026
+
+The [two-class test](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) passes on macOS with Kiri and Wrangler 4.170.0.
+The Worker uses source `f5e4090d2`. The WebAssembly digest is `9328e6e6ebc09946f6b2f7638013d5c078a2a7974b4b1ad459dadfef8fff2095`.
+Both classes return the expected replies. The Worker rejects an unknown image and a retry with the wrong class.
+The original sandbox identifier survives a lost response, two retries and cancellation of a different request.
+All three cleanup tests pass. No containers or image tags remain for run `67574-324be855b323ad56`.

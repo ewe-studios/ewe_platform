@@ -208,3 +208,92 @@ async fn dropping_a_live_proof_keeps_its_owned_state() {
         b"owned test key"
     );
 }
+
+#[cfg(unix)]
+#[valtron_test]
+async fn explicit_retry_reopens_private_state_and_preserves_failed_cleanup() {
+    use crate::common::retry_live_cleanup;
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let parent = tempfile::tempdir().unwrap();
+    let root = live_state_directory("ewe-test-recovery-", parent.path())
+        .unwrap()
+        .keep();
+    let state = root.join("kms-state/resources-v1");
+    let mut client = foundation_deployment_aws::test_client(&root);
+    std::sync::Arc::get_mut(&mut client.state_store)
+        .unwrap()
+        .set_state_file_creator(foundation_nativeapis::native::vfs::create_new_owned_file);
+    let deployment = foundation_deployment_aws::kms::AwsKmsDeployment::live("us-east-1");
+    let original = "original fake ownership";
+    deployment
+        .store(&client)
+        .store_typed("0", &original, &client.ctx)
+        .await
+        .unwrap();
+    let record = std::fs::read_dir(&state)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let original_bytes = std::fs::read(&record).unwrap();
+
+    let failed = retry_live_cleanup(root.clone(), &["ewe-test-recovery-"], async |_| {
+        Err("injected provider failure".into())
+    })
+    .await;
+    assert_eq!(failed.unwrap_err(), "injected provider failure");
+    assert_eq!(std::fs::read(&record).unwrap(), original_bytes);
+
+    let refused = retry_live_cleanup(root.clone(), &["another-provider-"], async |_| {
+        panic!("cleanup must not run for a foreign layout");
+    })
+    .await;
+    assert!(refused.is_err());
+
+    std::fs::set_permissions(&record, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let exposed = retry_live_cleanup(root.clone(), &["ewe-test-recovery-"], async |_| {
+        panic!("cleanup must not run for a non-private record");
+    })
+    .await;
+    assert!(exposed.is_err());
+    std::fs::set_permissions(&record, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let extra = state.join("foreign-record");
+    std::fs::write(&extra, b"another record").unwrap();
+    let ambiguous = retry_live_cleanup(root.clone(), &["ewe-test-recovery-"], async |_| {
+        panic!("cleanup must not run for ambiguous records");
+    })
+    .await;
+    assert!(ambiguous.is_err());
+    std::fs::remove_file(extra).unwrap();
+
+    let wrong_name = state.join("foreign.json");
+    std::fs::rename(&record, &wrong_name).unwrap();
+    let mismatch = retry_live_cleanup(root.clone(), &["ewe-test-recovery-"], async |reopened| {
+        use foundation_db::state::StateStore as _;
+        let client = foundation_deployment_aws::test_client(&reopened);
+        let store = deployment.store(&client);
+        if store.get("0").await.unwrap().is_none() {
+            return Err("the selected provider recovery record is absent".into());
+        }
+        panic!("cleanup must not run for a mismatched record");
+    })
+    .await;
+    assert!(mismatch.unwrap_err().contains("record is absent"));
+    assert_eq!(std::fs::read(&wrong_name).unwrap(), original_bytes);
+    std::fs::rename(wrong_name, record).unwrap();
+    retry_live_cleanup(root.clone(), &["ewe-test-recovery-"], async |reopened| {
+        assert_eq!(reopened, root);
+        let client = foundation_deployment_aws::test_client(&reopened);
+        let store = deployment.store(&client);
+        assert_eq!(
+            store.get_typed::<String>("0").await.unwrap().as_deref(),
+            Some(original)
+        );
+        store.remove("0").await.map_err(|error| error.to_string())
+    })
+    .await
+    .unwrap();
+    assert!(!root.exists());
+}

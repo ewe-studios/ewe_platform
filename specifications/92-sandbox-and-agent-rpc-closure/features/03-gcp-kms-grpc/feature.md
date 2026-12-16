@@ -115,3 +115,22 @@ Run only the secure local fixtures with these commands.
 cargo test --locked --offline --profile uat -p foundation_gcp_kms --test gcp_grpc_tls
 cargo test --locked --offline --profile uat -p foundation_connectrpc --test h2_streaming_tests tls::
 ```
+
+## Native live provider check
+
+The [native test](../../../../backends/foundation_gcp_kms/tests/gcp_grpc_live.rs) runs on Unix.
+The default test checks provider selection with fake inputs. It makes no network request.
+
+Use only an approved billed test project. Set the project, location and key ring in the test environment.
+Use `GCP_PROJECT`, `GCP_LOCATION` and `GCP_KEY_RING`. Set `GCP_KMS_CA_BUNDLE` to the trusted certificate bundle.
+Supply a short-lived `GCP_ACCESS_TOKEN` through the test environment. Keep it out of logs and records.
+
+```sh
+EWE_KMS_RUN_LIVE=gcp-grpc cargo test --locked --profile uat \
+  -p foundation_gcp_kms --test gcp_grpc_live -- --ignored --exact \
+  gcp_grpc_live_seals_opens_refuses_a_wrong_key_and_cleans_up --nocapture
+```
+
+The test seals a record, opens it and checks rejection with another key.
+The provider schedules destruction of both owned key versions. The native client checks both version states.
+Keep [issue 2362](https://github.com/ewe-studios/ewe_platform/issues/2362) open until a live run verifies these results.
