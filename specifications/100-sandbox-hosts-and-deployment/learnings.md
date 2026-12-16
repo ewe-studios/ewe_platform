@@ -1885,3 +1885,4 @@ Keep the reservation when the upload expires or the host removes temporary files
 A read checks the authenticated owner and the stored deployment. It cannot start a workload.
 The status of a stopped deployment stays inactive even if another deployment uses its name.
 A host cannot reconstruct receipts that it discarded before the upgrade.
+Programs can share the same sandbox identifier. Use the receipt association to distinguish the current program from its predecessor.

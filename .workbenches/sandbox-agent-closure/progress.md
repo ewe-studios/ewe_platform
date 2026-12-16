@@ -1099,3 +1099,4 @@ A repeated import without a command keeps the saved command when the tag still s
 The [receipt checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#permanent-receipt-history-on-16-december-2026) cover issue #2578.
 Each host reserves the identifier before it issues a receipt. The owner can read the result after the workload stops.
 The native restart test and the local Cloudflare container test verify that reads cannot start another workload.
+The native program test on Apple silicon verifies that replacement in one sandbox leaves only the new receipt ready.

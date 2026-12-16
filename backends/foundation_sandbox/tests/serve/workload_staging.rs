@@ -426,3 +426,164 @@ fn native_receipt_status_is_read_only_across_stop_and_listener_restart() {
         });
     });
 }
+
+/// See [Deploy a workload to a named host](../../docs/guides/how-to-deploy-a-remote-workload.md).
+#[test]
+fn replacing_program_in_same_sandbox_keeps_receipt_status_specific_to_program() {
+    use foundation_sandbox::shared::spec::GuestArch;
+
+    let _serial = crate::control::support::serial();
+    super::with_watchdog(|| {
+        let ctx = super::ctx(2578);
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        ctx.store(SandboxHost::native(HostConfig {
+            state_dir: root.path().join("state"),
+            cache_dir: root.path().join("cache"),
+            registry_dir: root.path().join("registry"),
+            ..HostConfig::default()
+        }));
+        ctx.store(native_host_file_system().unwrap());
+        let slave = Arc::new(ScriptedSlave::new());
+        slave.with_info_arch(GuestArch::host());
+        let driver = SimDriver::new(DriverId::Firecracker);
+        slave.with_shutdown_exit(driver.substrate());
+        let manager = super::manager(&ctx, driver, Arc::clone(&slave));
+        let socket = SocketPath::new("receipt-program");
+        let shutdown = Arc::new(ShutdownSignal::new());
+        let bound = bind_control(
+            &ListenAddress::Unix {
+                path: socket.0.clone(),
+            },
+            Arc::clone(&shutdown),
+            &ServeConfig::default(),
+        )
+        .unwrap();
+        let limits = super::client_limits();
+        let client = SandboxRpcClient::connect(
+            ctx.clone(),
+            ConnectAddr::Unix(socket.0.clone()),
+            limits.clone(),
+        )
+        .unwrap();
+        crate::pool::block_on(async {
+            crate::native_storage::bind_fixture(&ctx).await;
+            let done = start_bound(ctx.clone(), manager, bound, None, limits).unwrap();
+            check_program_receipt_status(&client, &slave).await;
+            drop(client);
+            shutdown.turn_on();
+            done.await.unwrap();
+        });
+    });
+}
+
+async fn check_program_receipt_status(client: &SandboxRpcClient, slave: &ScriptedSlave) {
+    use foundation_sandbox::shared::control::testing::SlaveCall;
+    use foundation_sandbox::shared::guest_deploy::WorkloadStatus;
+    use foundation_sandbox::shared::rpc::messages::ExecEventKind;
+
+    let (upload, _) = input("program-receipt").await;
+    let guest = client.workload_stage(upload, None).await.unwrap();
+    let guest = activation(client, guest).await.unwrap();
+    let mut programs = Vec::new();
+    for value in ["first", "second"] {
+        // Directory creation succeeds before the program start.
+        slave.with_exec_events(vec![
+            ExecEventKind::Started { pid: 1 },
+            ExecEventKind::Exit {
+                code: Some(0),
+                signal: None,
+            },
+        ]);
+        slave.with_gated_exec(
+            vec![ExecEventKind::Started { pid: 2 }],
+            ExecEventKind::Exit {
+                code: None,
+                signal: Some(15),
+            },
+        );
+        let receipt = client
+            .workload_stage(program_upload(value), None)
+            .await
+            .unwrap();
+        let result = activation(client, receipt.clone()).await.unwrap();
+        assert_eq!(result.id, guest.id);
+        assert_eq!(
+            client.workload_status(receipt.clone()).await.unwrap(),
+            WorkloadStatus::Ready(result.clone())
+        );
+        programs.push((receipt, result));
+    }
+    let (older, first) = programs.remove(0);
+    let (current, second) = programs.remove(0);
+    assert_ne!(older, current);
+    let exec_calls = || {
+        slave
+            .calls()
+            .into_iter()
+            .filter(|call| matches!(call, SlaveCall::Exec { .. }))
+            .count()
+    };
+    let before = exec_calls();
+    for _ in 0..2 {
+        assert_eq!(
+            client.workload_status(older.clone()).await.unwrap(),
+            WorkloadStatus::Inactive(first.clone())
+        );
+        assert_eq!(
+            client.workload_status(current.clone()).await.unwrap(),
+            WorkloadStatus::Ready(second.clone())
+        );
+    }
+    assert!(activation(client, older).await.is_err());
+    assert_eq!(exec_calls(), before);
+    client.stop(guest.id).await.unwrap();
+}
+
+fn program_upload(value: &str) -> WorkloadStream {
+    use flate2::{write::GzEncoder, Compression};
+    use foundation_sandbox::shared::guest_deploy::{
+        WorkloadBegin, WorkloadKind, WorkloadManifest, WorkloadRequirements,
+    };
+    use foundation_sandbox::shared::spec::{FirecrackerLaunch, GuestArch};
+
+    let recipe = format!("FROM image:ewe/alpine:3.22.8\nCMD [\"/bin/echo\",\"{value}\"]\n");
+    let manifest = WorkloadManifest {
+        sandboxfile_sha256: sha256_hex(recipe.as_bytes()),
+        startup: vec!["/bin/echo".to_string(), value.to_string()],
+        service_port: None,
+        guest: None,
+        worker: None,
+    };
+    let mut archive = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::fast()));
+    let encoded_manifest = serde_json::to_vec(&manifest).unwrap();
+    for (name, body) in [
+        ("Sandboxfile", recipe.as_bytes()),
+        ("manifest.json", encoded_manifest.as_slice()),
+    ] {
+        let mut header = tar::Header::new_ustar();
+        header.set_size(u64::try_from(body.len()).unwrap());
+        header.set_mode(0o600);
+        header.set_cksum();
+        archive.append_data(&mut header, name, body).unwrap();
+    }
+    let bytes = archive.into_inner().unwrap().finish().unwrap();
+    let begin = WorkloadBegin {
+        requirements: WorkloadRequirements {
+            name: "program-receipt".parse().unwrap(),
+            kind: WorkloadKind::Program {
+                arch: GuestArch::host(),
+            },
+            firecracker_launch: FirecrackerLaunch::HostDefault,
+            expected_id: None,
+            runtime: None,
+            preset: None,
+        },
+        manifest,
+        sha256: sha256_hex(&bytes),
+        length: u64::try_from(bytes.len()).unwrap(),
+    };
+    Box::pin(futures::stream::iter([
+        WorkloadUpload::Begin(begin),
+        WorkloadUpload::Chunk(bytes),
+    ]))
+}

@@ -284,6 +284,8 @@ The command-line procedure above uses `ewe_sandbox list` after a lost response.
 The [native receipt test](../../tests/serve/workload_staging.rs) uses a simulated guest driver.
 It checks repeated owner reads, foreign rejection, and a stopped workload after listener restart.
 It also checks recovery when the host saved the guest selection without a final receipt response.
+On macOS, the test also replaces one program with another in the same guest.
+The first receipt reports inactive. The second reports ready. Neither lookup runs a command.
 The [repository test](../../tests/native_storage/mod.rs) checks concurrent reservation and storage reopen.
 
 ## Replace a named workload

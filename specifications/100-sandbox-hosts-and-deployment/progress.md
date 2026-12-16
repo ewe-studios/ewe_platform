@@ -2849,3 +2849,4 @@ The local Worker test verifies one winner for concurrent reservations and reject
 The Kiri container test preserves the original deployment after a disconnect and after a caller deadline.
 The Worker rejects a second activation. Two status reads after Stop return the same inactive deployment.
 The tests use local resources. They do not deploy to a hosted Cloudflare account.
+The macOS program replacement test passes. Two programs use one sandbox. Only the current receipt reports ready. Repeated lookups run no commands.
