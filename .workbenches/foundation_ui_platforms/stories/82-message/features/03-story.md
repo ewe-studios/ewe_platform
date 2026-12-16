@@ -189,6 +189,13 @@ The separate reaction reads “👍 2”. Its help text reads “Like this respo
 | Multiple bubbles, response | Keep lifecycle state on the attachment, preserve the sender's alignment, and expose every action as an existing semantic Button. |
 | Group, draft | I attached the draft. |
 
+
+### Read the Support message as one group
+
+Kit `message_story.rs` uses a 32-pixel avatar named Support team.
+The heading reads “Support · 10:42 AM”. The secondary bubble reads “Your issue has been assigned to the team.”
+The footer “Read by 3 people” belongs to that bubble. Keep the avatar name separate from the visible sender.
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -1,5 +1,10 @@
 # Progress
 
+## Kit menus, chart names and live focus return
+
+The Mac preview reconnected. Field 11 returns to Field 10 without moving the outer form.
+The Diff and Button stories now include their full options. Shimmer lists its ten groups and exact text.
+
 ## Nested layout and time boundaries
 
 Issue #2611 corrects the Resizable height statement. The Mac divider moves past the printed limit.

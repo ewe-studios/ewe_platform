@@ -132,6 +132,12 @@ The two named actions are Retry and Open draft, in that order.
 | Links and buttons, link | Open the component documentation |
 | Links and buttons, draft | A saved draft is ready |
 
+
+### Separate the shimmer sample from the marker
+
+The muted line “Reusable shimmer without a Marker” follows “Custom color, width, and direction”.
+Keep this independent animated line before Shimmer settings. It has no marker symbol.
+
 <!-- kit-reference-end -->
 
 ## Context

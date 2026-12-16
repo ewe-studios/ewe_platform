@@ -133,6 +133,25 @@ Scenario: Start again after an impossible hour pair
 Start each row with a fresh page before setting the named field. A digit cannot set the period.
 Use a or p with the period selected. Keep the field outline and selected segment visually distinct.
 
+
+### Read simultaneous edits in the live Mac window
+
+At 953 × 1038 pixels, the Medium fields share a center near x 604.
+Their centers from top to bottom lie near y 272, 460, 613, 747 and 900.
+The report sits below Default near y 312. All five frames measure 32 pixels high.
+
+```gherkin
+Scenario: Keep separate edits while crossing noon
+  Given entering 29 in Default hours leaves 09:30 with minutes highlighted
+  And pressing Down on seconds changes With seconds to 09:30:59
+  And the 12-hour clock shows 11:30 AM with hours selected
+  When I press Up
+  Then the clock reads 12:30 PM with the hour highlighted
+  And the seconds row still reads 09:30:59
+  And Default still reports Value: 09:30:00
+  And Disabled stays muted and Invalid keeps its red edge
+```
+
 <!-- kit-reference-end -->
 
 ## Context

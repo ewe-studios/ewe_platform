@@ -317,6 +317,28 @@ Scenario: Distinguish the two Confirm examples
   And the last two controls show a check before Link and Text Button respectively
 ```
 
+
+### Use the full Options menu
+
+Kit `button_story.rs` lists Disabled, Loading, Selected, Compact and Shadow above the divider.
+Multiple selection sits alone below it. The first four options and Multiple selection start off.
+Shadow reads the current theme setting. Toggling Shadow changes the theme and leaves the four selection choices alone.
+
+```gherkin
+Scenario: Select two settings together
+  Given Multiple selection is on and Compact is selected in Selection group
+  When I choose Selected in that group
+  Then both Compact and Selected stay marked
+  And Options shows those same two settings checked
+  And Disabled and Loading stay clear
+
+Scenario: Replace the previous choice
+  Given Multiple selection is off and Compact alone is selected in Selection group
+  When I choose Selected in that group
+  Then Selected is the sole marked choice
+  And Compact clears in Options
+```
+
 <!-- kit-reference-end -->
 
 ## Context

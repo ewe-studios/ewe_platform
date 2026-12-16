@@ -580,6 +580,14 @@ Scenario: Distinguish the two Orders charts at the first two-column width
   And the diagonal gradient Orders card measures 576 pixels across alone
 ```
 
+
+### Distinguish chart titles from series names
+
+Kit `chart_story.rs` calls the Monthly Recurring Revenue series MRR.
+The note reads “$53K MRR in December, up from $39K in January”.
+Use the original monthly values of 39,206 in January and 53,464 in December from the [monthly table](../checks/04-acceptance/values.md#monthly-metrics).
+The Active Users area series reads “Active users” with a lowercase u. Its January value is 8,921.
+
 <!-- kit-reference-end -->
 
 ## Context

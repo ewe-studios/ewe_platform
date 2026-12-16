@@ -160,6 +160,13 @@ Scenario: Keep the empty list after a refresh
   And the empty list remains visible
 ```
 
+
+### Distinguish the single and grouped portraits
+
+Kit `empty_story.rs` uses Alex Morgan from portrait 5518 for Alex is offline.
+The Avatar group repeats Alex Morgan first, then Taylor Lee from 28998859 and Sam Chen from 20092316.
+Keep that order and the three identities when the portraits overlap.
+
 <!-- kit-reference-end -->
 
 ## Context

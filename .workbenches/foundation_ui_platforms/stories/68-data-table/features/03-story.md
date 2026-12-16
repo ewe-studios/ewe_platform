@@ -203,6 +203,21 @@ Scenario: Read the second cell shortcut
 Refresh Data considers only the first 2,000 rows every 33 milliseconds. The affected quotes vary with each update.
 Descending Symbol uses symbol order. Descending Chg and Chg% both use the raw change. Other directions restore identifier order.
 
+
+### Distinguish the row menu from the page controls
+
+Kit `data_table_story.rs` offers 48px, Large, Medium, Small and XSmall in the Size menu.
+Header Row Height offers Default, 40px and 48px.
+Rows offers 100, 500, 5,000, 10,000 and 1,000,000. The trigger shows the row count without grouping commas.
+
+```gherkin
+Scenario: Read the first row menu
+  Given the first data row is visible
+  When I open its secondary menu
+  Then Selected Row: 0 appears above a divider
+  And the remaining commands read Size 48px, Size Large, Size Medium, Size Small and Size XSmall
+```
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -154,6 +154,13 @@ Bold and Toggle favorite start off. Copy gives “Copy to clipboard”.
 | Toggle, pointer hint | Toggle bold |
 | Removed trigger, pointer hint | Clicking this button removes the trigger. |
 
+
+### Read the text trigger tooltip
+
+The plain Hover me text has its own tooltip in Kit `tooltip_story.rs`.
+Its exact sentence is “This is a default tooltip style by GPUI.”
+Show the Info action shortcut for Control+Shift+Delete beside the text using the current platform’s key symbols.
+
 <!-- kit-reference-end -->
 
 ## Context

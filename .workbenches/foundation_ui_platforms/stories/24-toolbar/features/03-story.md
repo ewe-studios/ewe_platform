@@ -120,6 +120,21 @@ The second toolbar starts with Search and All markets. An unnamed menu precedes 
 | --- | --- |
 | Default, empty font field | Font |
 
+
+### Read the toolbar size menu
+
+Kit `toolbar_story.rs` opens with Size: Medium. The menu lists XSmall, Small and Medium above one divider.
+Disabled appears alone below it. This example has no Large choice.
+
+```gherkin
+Scenario: Change the toolbar size without disabling its commands
+  Given Medium is checked and Disabled is clear
+  When I choose XSmall
+  Then the trigger reads Size: XSmall
+  And the size check moves from Medium to XSmall
+  And Disabled stays clear
+```
+
 <!-- kit-reference-end -->
 
 ## Context

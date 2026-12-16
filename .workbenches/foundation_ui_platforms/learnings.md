@@ -1,5 +1,10 @@
 # Findings
 
+## Kit menus, chart names and live focus return
+
+Menu entries, chart series and portrait names can differ from visible headings.
+Read nested menus and distinguish the visible sender from the avatar name.
+
 ## Nested layout and time boundaries
 
 Read the displayed label and measure the drag separately. Bottom grows to about 199 pixels in the recorded window.
