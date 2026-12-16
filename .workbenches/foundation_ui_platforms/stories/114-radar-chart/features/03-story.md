@@ -3,17 +3,18 @@
 <!-- shared-kit-start -->
 ## Kit reference for this shared example
 
-Use only the named chart examples in this story. Other charts can share the same image.
+Use [cards 6–9 in the Chart story](../../102-chart/features/03-story.md#read-all-38-chart-cards-in-order).
+Read Product Score and Alpha vs Beta above Review Grades and Beta Profile.
 
 [Related Kit page](../../102-chart/features/03-story.md) · [Page measurements](../../102-chart/checks/04-acceptance/visuals.md)
 
 [Kit source and scope](../research/01-source.md)
 
-![radar chart in the Kit gallery, 13-chart-page2 with light theme](../../../design/explorer-review/reference/light/13-chart-page2.jpg)
+![Plan Mix and Revenue by Region above the four radar cards](../../../design/explorer-review/reference/light/13-chart-page2.jpg)
 
-![radar chart in the Kit gallery, 13-chart-page3 with light theme](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+![Radar examples above Monthly Revenue and Revenue by Region](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
 
-![radar chart in the Kit gallery, 13-chart-page4 with light theme](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+![Monthly Revenue and regional bars above Visitors by Device and Signups](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
 <!-- shared-kit-end -->
 
 ## Context

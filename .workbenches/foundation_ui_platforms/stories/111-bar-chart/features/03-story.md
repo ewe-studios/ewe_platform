@@ -3,29 +3,30 @@
 <!-- shared-kit-start -->
 ## Kit reference for this shared example
 
-Use only the named chart examples in this story. Other charts can share the same image.
+Use [cards 10–24 in the Chart story](../../102-chart/features/03-story.md#read-all-38-chart-cards-in-order).
+Read the fifteen bars in eight rows at two columns. The second Orders example spans the final row.
 
 [Related Kit page](../../102-chart/features/03-story.md) · [Page measurements](../../102-chart/checks/04-acceptance/visuals.md)
 
 [Kit source and scope](../research/01-source.md)
 
-![bar chart in the Kit gallery, 13-chart-page3 with light theme](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+![Radar examples above Monthly Revenue and Revenue by Region](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
 
-![bar chart in the Kit gallery, 13-chart-page4 with light theme](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+![Monthly Revenue and regional bars above Visitors by Device and Signups](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
 
-![bar chart in the Kit gallery, 13-chart-page5 with light theme](../../../design/explorer-review/reference/light/13-chart-page5.jpg)
+![Device stacks and Signups above solid Orders and Refunds](../../../design/explorer-review/reference/light/13-chart-page5.jpg)
 
-![bar chart in the Kit gallery, 13-chart-page6 with light theme](../../../design/explorer-review/reference/light/13-chart-page6.jpg)
+![Solid Orders and Refunds above Top Products and Page Views](../../../design/explorer-review/reference/light/13-chart-page6.jpg)
 
-![bar chart in the Kit gallery, 13-chart-page7 with light theme](../../../design/explorer-review/reference/light/13-chart-page7.jpg)
+![Horizontal product and page bars above Net Cash Flow and Downloads](../../../design/explorer-review/reference/light/13-chart-page7.jpg)
 
-![bar chart in the Kit gallery, 13-chart-page8 with light theme](../../../design/explorer-review/reference/light/13-chart-page8.jpg)
+![Net Cash Flow and Downloads above shaded Refunds and Page Views](../../../design/explorer-review/reference/light/13-chart-page8.jpg)
 
-![bar chart in the Kit gallery, 13-chart-page9 with light theme](../../../design/explorer-review/reference/light/13-chart-page9.jpg)
+![Shaded Refunds and Page Views above Top Products and Sessions](../../../design/explorer-review/reference/light/13-chart-page9.jpg)
 
-![bar chart in the Kit gallery, 13-chart-page10 with light theme](../../../design/explorer-review/reference/light/13-chart-page10.jpg)
+![Shaded Top Products and Sessions above full-width Orders](../../../design/explorer-review/reference/light/13-chart-page10.jpg)
 
-![bar chart in the Kit gallery, 13-chart-page11 with light theme](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+![Full-width Orders above Monthly Recurring Revenue and Conversion Rate](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
 <!-- shared-kit-end -->
 
 ## Context

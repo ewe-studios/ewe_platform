@@ -4,6 +4,12 @@
 
 The owner approves this plan on 15 December 2026. Verification remains separate.
 
+## Original Kit layout
+
+Use [the four line cards](../../../design/explorer-review/reference/light/13-chart-page12.jpg) below the wide Orders example.
+Match [cards 25 through 28](../../102-chart/features/03-story.md#read-all-38-chart-cards-in-order).
+Use the monthly recurring revenue series for the first line. The monthly revenue bars use a different series.
+
 ## Acceptance tests first
 
 Use an independent fixture for each scenario in `tests/acceptance/`.
@@ -28,6 +34,6 @@ Keep fixtures in `tests/infra/fixtures/` under the corresponding package.
 
 Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
-This example shares `ChartStory`. Kit has no separate LineChart registration. Compare monthly revenue, straight conversion segments, stepped subscriptions and deployment dots.
+This example shares `ChartStory`. Kit has no separate LineChart registration. Compare Monthly Recurring Revenue, straight conversion segments, stepped subscriptions and deployment dots.
 
 [Kit visual references](../research/01-source.md#reference-images)

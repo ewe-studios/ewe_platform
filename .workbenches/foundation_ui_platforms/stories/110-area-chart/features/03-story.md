@@ -3,23 +3,22 @@
 <!-- shared-kit-start -->
 ## Kit reference for this shared example
 
-Use only the named chart examples in this story. Other charts can share the same image.
+Use [cards 1 and 29–32 in the Chart story](../../102-chart/features/03-story.md#read-all-38-chart-cards-in-order).
+Visitors opens the page. The later area group starts with Active Users and Sessions. Revenue vs Last Year and Intraday Price follow.
 
 [Related Kit page](../../102-chart/features/03-story.md) · [Page measurements](../../102-chart/checks/04-acceptance/visuals.md)
 
 [Kit source and scope](../research/01-source.md)
 
-![area chart in the Kit gallery, 13-chart with light theme](../../../design/explorer-review/reference/light/13-chart.jpg)
+![Visitors above Traffic Sources and Browser Share, with the next row below](../../../design/explorer-review/reference/dark/13-chart.jpg)
 
-![area chart in the Kit gallery, 13-chart-page13 with light theme](../../../design/explorer-review/reference/light/13-chart-page13.jpg)
+![End of the line group above the four area charts](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
 
-![area chart in the Kit gallery, 13-chart-page14 with light theme](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
+![Subscription steps and deployment dots above Active Users and Sessions](../../../design/explorer-review/reference/light/13-chart-page13.jpg)
 
-![area chart in the Kit gallery, 13-chart-page15 with light theme](../../../design/explorer-review/reference/light/13-chart-page15.jpg)
+![Revenue comparison and intraday area above the first two candle cards](../../../design/explorer-review/reference/light/13-chart-page15.jpg)
 
-![area chart in the Kit gallery, 13-chart-page16 with light theme](../../../design/explorer-review/reference/light/13-chart-page16.jpg)
-
-![area chart in the Kit gallery, 13-chart with dark theme](../../../design/explorer-review/reference/dark/13-chart.jpg)
+![All four candle examples below the area group](../../../design/explorer-review/reference/light/13-chart-page16.jpg)
 <!-- shared-kit-end -->
 
 ## Context

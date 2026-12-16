@@ -3,28 +3,50 @@
 <!-- shared-kit-start -->
 ## Kit reference for this shared example
 
-Use only the named chart examples in this story. Other charts can share the same image.
+Use [cards 25–28 in the Chart story](../../102-chart/features/03-story.md#read-all-38-chart-cards-in-order).
+Read Monthly Recurring Revenue and Conversion Rate above Active Subscriptions and Deploys. The wide Orders bars above them belong to the preceding group.
 
 [Related Kit page](../../102-chart/features/03-story.md) · [Page measurements](../../102-chart/checks/04-acceptance/visuals.md)
 
 [Kit source and scope](../research/01-source.md)
 
-![line chart in the Kit gallery, 13-chart-page3 with light theme](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+### Four line plots on page 12
 
-![line chart in the Kit gallery, 13-chart-page4 with light theme](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+In the 1141 × 1399 image, the left column spans x 271–689. The right column spans x 706–1124.
+The upper cards start at y 522. The lower pair starts at y 938.
+Keep the four plots clear below their strokes. The area examples start after this group.
 
-![line chart in the Kit gallery, 13-chart-page11 with light theme](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+| Position | Card | Distinct marks |
+| --- | --- | --- |
+| Upper left | Monthly Recurring Revenue | Smooth line. The money scale runs from $0 to $56K in $14K steps. Show Jan, May, Aug and Dec. |
+| Upper right | Conversion Rate | Straight segments connect twelve points. The December hover shows a blue dot with a halo and a box below it. |
+| Lower left | Active Subscriptions | Eleven vertical rises separate the level runs. Each change occurs at the next month. |
+| Lower right | Deploys | Twelve dark dots follow a smooth curve. May has the highest dot. |
 
-![line chart in the Kit gallery, 13-chart-page12 with light theme](../../../design/explorer-review/reference/light/13-chart-page12.jpg)
+Use [monthly values](../../102-chart/checks/04-acceptance/values.md#monthly-metrics).
+Monthly recurring revenue (MRR) uses the Mrr column. K means one thousand.
 
-![line chart in the Kit gallery, 13-chart-page13 with light theme](../../../design/explorer-review/reference/light/13-chart-page13.jpg)
+```gherkin
+Scenario: Read the last conversion point
+  Given I see the four line plots
+  When I point at December on Conversion Rate
+  Then the box shows Dec above Conversion % and 3.31
+  And the highlighted point stays on the last straight segment
+  And all twelve deployment dots remain visible on the lower right
+```
 
-![line chart in the Kit gallery, 13-chart-page14 with light theme](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
+![Four line charts below Orders, with December on Conversion Rate](../../../design/explorer-review/reference/light/13-chart-page12.jpg)
+
+![Full-width Orders above Monthly Recurring Revenue and Conversion Rate](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+
+![Subscription steps and deployment dots above Active Users and Sessions](../../../design/explorer-review/reference/light/13-chart-page13.jpg)
+
+![End of the line group above the four area charts](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
 <!-- shared-kit-end -->
 
 ## Context
 
-This example tracks the month and measured value. This example shares `ChartStory`. Kit has no separate LineChart registration. Compare monthly revenue, straight conversion segments, stepped subscriptions and deployment dots.
+This example tracks the month and measured value. This example shares `ChartStory`. Kit has no separate LineChart registration. Compare Monthly Recurring Revenue, straight conversion segments, stepped subscriptions and deployment dots.
 
 ## Scenarios
 

@@ -1,5 +1,10 @@
 # Findings
 
+## Correct the LineChart reference images
+
+Monthly Revenue uses bars. Monthly Recurring Revenue uses a line and a separate data series.
+Use the plot, title and measure together when selecting an image.
+
 ## Kit action results and initial values
 
 A stored value can exceed the number of visible cells. The custom code example supplies six digits and displays four.
