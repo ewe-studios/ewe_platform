@@ -52,10 +52,20 @@ Feature: Popover in the component gallery
     And the panel uses primary fill, primary foreground, half the theme radius and shadow_2xl
 
   Scenario: Enter Async Submenu
-    Given Async Menu shows Copy, a separator and Async Submenu in order
+    Given Async Menu has just opened with Copy, a separator and Async Submenu in order
     When I enter Async Submenu
     Then Loading... rejects activation until one second after the parent opens
-    And late entry after that second shows the three choices immediately
+
+  Scenario: Enter the submenu after the delay
+    Given Async Menu has been open for two seconds
+    When I enter Async Submenu
+    Then Loaded Item 1, Loaded Item 2 and Loaded Item 3 appear immediately in order
+    And no loading line appears
+
+  Scenario: Choose Copy in Async Menu
+    Given Async Menu shows Copy above a divider and Async Submenu below it
+    When I choose Copy
+    Then “You have clicked copy” appears below the trigger
 
   Scenario: Choose Open under With boundary
     Given the bounded trigger is near its pane edge
@@ -119,3 +129,27 @@ Feature: Popover in the component gallery
     Given Arrow is off
     When I choose TopCenter
     Then the panel reads “Popover content” without a pointer
+
+  Scenario: Keep the open panel inside the right pane
+    Given the window measures 728 by 881 points with the sidebar hidden
+    And the Boundary panes have equal widths and a 16 point gap
+    When I choose Open under With boundary
+    Then the panel appears below Open at about 372 points from the window left
+    And the first line reads “Opens leftward from the”
+    And the second line reads “trigger, wider than the room.”
+    And the panel stays inside the right pane
+
+  Scenario: Allow the left panel to cross the pane edge
+    Given the window measures 728 by 881 points with the sidebar hidden
+    When I choose Open under Without
+    Then the panel appears below Open about 7 points from the window left
+    And its left edge crosses the pane border
+    And the message wraps after “the” and remains fully visible
+
+  Scenario: Point up from below TopCenter
+    Given the window measures 728 by 881 points with the sidebar hidden
+    And Arrow is on
+    When I choose TopCenter
+    Then the panel shows “Popover content” below the button
+    And the panel measures about 146 points across
+    And the triangle points up at the button center about 364 points from the window left

@@ -10,8 +10,6 @@ Use the frames below for this example within a shared panel.
 - [light/13-chart-page12.jpg](../../../../design/explorer-review/reference/light/13-chart-page12.jpg)
 - [light/13-chart-page13.jpg](../../../../design/explorer-review/reference/light/13-chart-page13.jpg)
 - [light/13-chart-page14.jpg](../../../../design/explorer-review/reference/light/13-chart-page14.jpg)
-- [light/13-chart-page3.jpg](../../../../design/explorer-review/reference/light/13-chart-page3.jpg)
-- [light/13-chart-page4.jpg](../../../../design/explorer-review/reference/light/13-chart-page4.jpg)
 
 Compare the same example and theme. Record which visible details agree and which differ.
 

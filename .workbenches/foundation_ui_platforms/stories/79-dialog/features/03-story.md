@@ -239,6 +239,53 @@ Custom Dialog Style, Custom Width (400px) and TextView Dialog follow. The final 
 Use [Close](../../../design/kit-icons/close.svg) where the example includes a close button. Omit the icon and its target when the example hides that button.
 
 Kit source under `crates/component/src` — `dialog/dialog.rs`.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Empty name field | Your Name |
+| Focus return, instruction | Type here, then open and close any dialog. |
+| Focus return, pointer hint | Verify actions still dispatch after a dialog closes. |
+| Scrollable, title | Dialog with scrollbar |
+| Data table, title | Dialog with Table |
+| Data table, description | This is a dialog contains a table component. |
+| Padding, title | Custom Dialog Title |
+| Custom style, body | This is a custom dialog content. |
+| Custom content, body | This dialog has a custom width of 400px. |
+
+
+### Restart prompt results
+
+The footer places the outlined Later action before the primary Restart Now action.
+Restart Now shows “You have pressed restart.” Later shows “You have pressed later.”
+These notifications identify the choice. The example does not restart the computer.
+
+
+### Choose how a dialog opens
+
+Options starts with Overlay, Close on overlay click, Close button and Keyboard checked.
+Entrance offers Slide down, Fade, Fade and slide, then No animation.
+Kit `dialog/entrance.rs` starts with Slide down. The surface moves from the top of the window while becoming visible.
+
+```gherkin
+Scenario: Open immediately with motion available
+  Given I choose No animation under Entrance with motion enabled
+  When I open Basic Dialog
+  Then the first visible frame shows the full surface at its final position and opacity
+
+Scenario: Keep the final position throughout a fade
+  Given I choose Fade under Entrance with motion enabled
+  When I open Basic Dialog
+  Then the surface becomes visible at its final position without vertical travel
+
+Scenario: Use a short entrance
+  Given I choose Fade and slide under Entrance with motion enabled
+  When I open Basic Dialog
+  Then the surface starts just above its final position
+  And its travel stays within the available space above the dialog
+```
+
 <!-- kit-reference-end -->
 
 ## Context

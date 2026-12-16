@@ -16,8 +16,8 @@ Page description — “Dictate text through the system recognizer or your own.�
 
 | Heading | Description |
 | --- | --- |
-| With a custom recognizer | A recognizer defined in this story types a scripted sentence                         while it receives audio. |
-| System recognizer | Recognizes speech on macOS and Windows. Elsewhere, and in an app                         without the required usage descriptions, the button is disabled. |
+| With a custom recognizer | A recognizer defined in this story types a scripted sentence while it receives audio. |
+| System recognizer | Recognizes speech on macOS and Windows. Elsewhere, and in an app without the required usage descriptions, the button is disabled. |
 
 <details>
 <summary>Original drawings at a common scale</summary>
@@ -98,6 +98,38 @@ Kit source under `crates/component/src` — `speech/button.rs`, `speech/indicato
 
 Both fields show “Type or dictate”. The first offers Dictate. The second shows a disabled “Dictation unavailable” action.
 This observation covers the idle state. It does not establish audio capture.
+
+
+### Timeline for the scripted recognizer
+
+These expectations come from the Kit source. The resting screenshot shows neither microphone input nor motion.
+Open the [button](../../43-speech-button/features/03-story.md), [indicator](../../44-speech-indicator/features/03-story.md) and [waveform](../../45-speech-waveform/features/03-story.md) examples for their proportions.
+
+The custom recognizer advances one word per 4800 audio samples at 16000 samples per second.
+Use received audio time. A delayed delivery can advance several words together.
+The first phrase contains eight words. The second contains seven. A single space separates the phrases.
+
+| Audio time | Transcript |
+| --- | --- |
+| 300 milliseconds | Speech |
+| 900 milliseconds | Speech input turns |
+| 2400 milliseconds | Speech input turns what you say into text. |
+| 2700 milliseconds | Speech input turns what you say into text. Any |
+| 4500 milliseconds | Speech input turns what you say into text. Any recognizer plugs in through one trait. |
+
+The preview sits below the waveform in small muted text while the session remains active.
+Only a nonempty final result inserts text in the associated field. An error produces an error notification.
+On the web, the scripted recognizer receives generated sound every 100 milliseconds. The system example uses its own availability.
+
+```gherkin
+Scenario: Finish partway through the first phrase
+  Given the empty custom field has received 14400 samples
+  And the transcript reads "Speech input turns"
+  When I stop before another word arrives
+  Then the custom field contains "Speech input turns" once
+  And the system field retains its previous text
+  And both waveform displays disappear
+```
 
 <!-- kit-reference-end -->
 

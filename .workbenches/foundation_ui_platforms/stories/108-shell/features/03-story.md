@@ -171,6 +171,154 @@ Scenario: Watch the entire quote board
 
 The desktop sidebar places **Shell** at position 63, counting Introduction as the first page.
 Searching for `shell` leaves only **Shell**. Keep the heading and status name equal to the selected row.
+
+### Quote data and position rules
+
+Kit defines the opening data in `shell_story.rs`. The moving board usually shows later prices.
+Both halves use this order. Start with zero volume and no watched rows.
+
+| Symbol | Company | Opening price |
+| --- | --- | ---: |
+| AAPL.US | Apple | 214.29 |
+| NVDA.US | NVIDIA | 118.11 |
+| MSFT.US | Microsoft | 421.53 |
+| TSLA.US | Tesla | 249.83 |
+| AMZN.US | Amazon | 186.34 |
+| GOOGL.US | Alphabet | 165.27 |
+| META.US | Meta | 502.18 |
+| 700.HK | Tencent | 372.40 |
+| 9988.HK | Alibaba | 78.15 |
+| 0005.HK | HSBC | 62.05 |
+
+At the default 16-pixel text scale, use the following widths from `js/quotes/ui.js`.
+Keep eight pixels between columns and at each side. Give the company name the remaining width.
+
+| Heading | Width in pixels | Contents |
+| --- | ---: | --- |
+| Symbol | 78 | Left-aligned symbol |
+| No heading | Flexible | Muted company name |
+| Last | 68 | Right-aligned price with two decimal places |
+| Change | 66 | Signed percentage from the opening price, with two decimal places |
+| Volume | 82 | Right-aligned integer with commas between groups of three digits |
+| No heading | 6 | Round primary-color mark for a watched row. Reserve the space even when clear. |
+
+A gain above 0.0005 uses green. Use `#16a34a` in light mode and `#4ade80` in dark mode.
+A loss greater than 0.0005 uses the destructive color. Smaller changes and both exact boundaries use the foreground color.
+Use the unrounded difference to choose the color. Keep the price and percentage the same color.
+Each update changes the whole board. Individual prices can round to the previous value.
+A row takes a muted background under the pointer. Its action name starts with Watch and includes the company name.
+
+### Pause and summary actions
+
+The feed choices read “Off”, “Quotes · 50 ms”, “Quotes · 16 ms” and “Repaint only · 16 ms”.
+The label “ms” means milliseconds. Off stops updates. Repaint only leaves prices, volume and the tick count unchanged.
+Each board has its own outlined Pause button. It reads Resume while that board holds its values.
+Both boards can pause together. The feed continues independently. Resume refreshes the script board immediately.
+
+The script board gives Summary, Watch all and Clear in that order.
+Summary reads the changes at the time of the click. Kit waits 900 milliseconds before returning the result.
+During that interval, show “Reading the session…” and disable Summary. The quote feed continues.
+Show the leading symbol and percentage, the trailing symbol and percentage, then “avg” and the mean percentage.
+Separate these three parts with centered dots. Without a summary or watched rows, show “Nothing on the watchlist”.
+
+```gherkin
+Scenario: Keep one board still
+  Given both boards show live quotes
+  When I pause the script board
+  Then its button reads "Resume"
+  And its tick count and values stay fixed
+  And the Rust board continues to receive quotes
+
+Scenario: Stop price changes but keep drawing
+  Given both boards follow the feed
+  When I choose Repaint only · 16 ms
+  Then both boards retain their prices and volumes
+  And the frame count increases
+  And the script render rate reaches zero after a full quiet sample
+```
+
+### Motion positions and timing
+
+Kit `js/motion/main.js` defines a 176-pixel-high stage. Clip the contents to its rounded one-pixel border.
+Use the stage origin for the following coordinates. Labels OPEN and LIVE TICK start at (20,18) and (200,18).
+The horizontal line starts at (24,88) and measures 316 by 1 pixels.
+The eight-pixel circles start at (20,84) and (340,84). Keep these markers still.
+
+| Card property | Initial position | Active position |
+| --- | --- | --- |
+| Left edge | 20 pixels | 200 pixels |
+| Top edge | 48 pixels | 48 pixels |
+| Width | 132 pixels | 148 pixels |
+| Height | 80 pixels | 80 pixels |
+| Opacity | 72 percent | 100 percent |
+| Action | Run motion | Send back |
+
+Keep 12 pixels inside the card and eight pixels between rows.
+The card reads “AAPL”, “Live”, “$228.26” and “+1.84%”. Its values stay separate from the moving quotes.
+The caption starts at (20,144). Leave 20 pixels on the right for wrapping.
+It reads “Native frames interpolate the card; JavaScript only changes its target.”
+
+Transition starts checked. Append a check to the selected policy name. Changing the policy preserves the current target.
+A spring response describes the speed of movement. Damping controls how quickly the movement settles.
+
+| Property | Transition in milliseconds | Curve | Spring response in milliseconds | Damping |
+| --- | ---: | --- | ---: | ---: |
+| Left edge | 340 | Ease in and out | 360 | 0.72 |
+| Width | 260 | Ease out | 300 | 0.8 |
+| Opacity | 180 | Ease out | 220 | 1 |
+
+```gherkin
+Scenario: Move the card toward LIVE TICK
+  Given Transition has the check
+  And the card starts below OPEN
+  When I choose Run motion
+  Then the action reads "Send back"
+  And the card reaches full opacity before it reaches full width
+  And the left edge finishes last at 200 pixels
+  And the right edge stops at 348 pixels
+
+Scenario: Return with a spring
+  Given the card rests below LIVE TICK
+  And Spring has the check
+  When I choose Send back
+  Then the left edge settles at 20 pixels
+  And the width settles at 132 pixels
+  And opacity returns to 72 percent
+  And the action reads "Run motion"
+```
+
+
+### Live Kit observation on Mac
+
+The visual preview uses the pinned Kit revision at 953 by 1038 pixels.
+It omits the graphics library debug assertions because of [issue 2441](https://github.com/ewe-studios/ewe_platform/issues/2441).
+Use this observation for visible results only. It cannot establish accessibility behavior.
+
+The first board spans x=271–710. The second starts at x=727 and extends beyond the window at this width.
+The ten row centers start near y=289 and advance by 21 pixels. The first four text columns start with Symbol, Last, Change and Volume.
+The initial heading shows “0 / 10 watched”. Choosing Apple gives “1 / 10 watched”.
+Watch all changes the count to “10 / 10 watched”, disables Watch all and enables Clear.
+Pause on the Rust side changes its label to Resume. The script continues to refresh.
+One sample shows 19 script renders and 46 frames per second. Another shows 20 and 52. These rates depend on the machine.
+
+After scrolling to the end, the stage spans x=288–919 and y=572–747.
+The resting card starts at (309,621). Run motion moves it to (489,621) and changes the action to Send back.
+The price remains $228.26. The small Live label and percentage have very low contrast in Default Light.
+Selecting Spring and choosing Send back returns the card toward OPEN. Spring retains its check. The action reads Run motion again.
+The Rust pause message stays visible throughout. The timing table above gives the source values.
+
+```gherkin
+Scenario: Keep motion independent of the quote board
+  Given the Rust board shows Resume
+  And the motion card rests at LIVE TICK
+  And Spring has the check
+  When I choose Send back
+  Then the card returns to OPEN
+  And the button reads "Run motion"
+  And the Rust board remains paused
+  And the script board continues to receive quotes
+```
+
 <!-- kit-reference-end -->
 
 ## Context

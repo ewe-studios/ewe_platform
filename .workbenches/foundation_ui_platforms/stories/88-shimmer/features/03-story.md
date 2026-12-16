@@ -91,6 +91,64 @@ Searching for `shimmer` leaves only **Shimmer**. Keep the heading and status nam
 
 Replay is the only named action in the example area. Keep it distinct from the moving highlights.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Marker, loading text | Generating an answer… |
+
+
+### Follow each moving label in reading order
+
+Use these strings from Kit `shimmer_story.rs`. The centered dots and ellipses belong to the text.
+
+| Section | Lines from top to bottom |
+| --- | --- |
+| Default | Thinking…<br>Searching the current project… |
+| Color | Automatic theme-aware highlight<br>Primary highlight<br>Success highlight |
+| Duration | Quick sweep · 1 second<br>Default sweep · 2 seconds<br>Relaxed sweep · 4 seconds |
+| Spread | Narrow highlight · 0.12<br>Default highlight · 0.30<br>Wide highlight · 0.60<br>Fixed highlight · 48px |
+| Direction | Forward · left to right<br>Reverse · right to left |
+| Play once | A single sweep completes and then stops |
+| Reusable style | Analyzing source files…<br>Preparing a response… |
+| Typography and wrapping | Compact supporting status<br>Prominent status<br>Long loading messages remain readable as the surrounding region becomes narrower. |
+| Marker | Generating an answer… |
+| Attachment | meeting-transcript.pdf<br>Extracting key discussion points |
+
+```gherkin
+Scenario: Compare sweep counts over one slow cycle
+  Given all three Duration labels start together with motion enabled
+  When four seconds elapse without interruption
+  Then Quick completes four sweeps
+  And Default completes two sweeps
+  And Relaxed completes one sweep
+
+Scenario: Restart the stopped example
+  Given A single sweep completes and then stops has finished
+  When I choose Replay
+  Then only that example restarts for one sweep
+  And its text stays in place when the highlight stops
+```
+
+The two Reusable style lines share a three-second duration, primary highlight and spread of 0.42.
+
+
+### Compare the last four examples
+
+At 728 points wide, hide the sidebar. Read the two shared status lines in order.
+Center “Analyzing source files…” above “Preparing a response…”.
+The long message wraps after “the”. Its second line reads “surrounding region becomes narrower.”
+Keep “Generating an answer…” at the left. Center the attachment beneath its own heading.
+Place “Extracting key discussion points” below “meeting-transcript.pdf” inside the same tile.
+The Marker label and the file title use the same three-second sweep as the two shared labels.
+The description below the file title stays still. Replay controls only the Play once example.
+A still frame records placement only.
+
+![Replay sits below the single sweep and above the two shared labels.](../../../design/explorer-review/reference/states/65-shimmer-replay.jpg)
+
+![Typography, left aligned Marker and centered Attachment follow the shared labels.](../../../design/explorer-review/reference/states/65-shimmer-detail.jpg)
+
 <!-- kit-reference-end -->
 
 ## Context
@@ -137,7 +195,7 @@ Feature: Shimmer — Gallery acceptance
 | Section or state | Expected appearance |
 | --- | --- |
 | Default through Play once | The light image shows six frames. Replay sits below the label. |
-| Reusable style through Attachment | Use the source for these four sections. No image shows them. |
+| Reusable style through Attachment | Use the two local frames under Compare the last four examples. |
 
 ### Light · Default, Color, Duration, Spread, Direction, Play once
 

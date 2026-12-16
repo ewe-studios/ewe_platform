@@ -8,6 +8,29 @@ Use the editable Rust document in Editor. A single frame cannot establish undo a
 [Related Kit page](../../33-editor/features/03-story.md) · [Page measurements](../../33-editor/checks/04-acceptance/visuals.md)
 
 [Kit source and scope](../research/01-source.md)
+
+### Follow editor text through undo and redo
+
+Use the [Kit Editor](../../33-editor/features/03-story.md) with the Rust example focused.
+On Mac, Command+Z undoes and Command+Shift+Z redoes. Other desktops use Control+Z and Control+Y.
+An undo reverses the newest change first. A redo restores the oldest change in the group first.
+Moving the caret separates adjacent typing groups. A new edit after undo removes the previous redo choice.
+
+```gherkin
+Scenario: Undo a typed suffix after changing the editor font
+  Given the declaration reads "pub struct ProjectOverview {"
+  And I type Preview immediately after ProjectOverview in one continuous edit
+  And I change the font and return focus to the document
+  When I undo once
+  Then the declaration reads "pub struct ProjectOverview {"
+  And the chosen font remains active
+
+Scenario: Restore the same suffix
+  Given I undo the Preview suffix
+  When I redo once
+  Then the declaration reads "pub struct ProjectOverviewPreview {"
+```
+
 <!-- shared-kit-end -->
 
 ## Context

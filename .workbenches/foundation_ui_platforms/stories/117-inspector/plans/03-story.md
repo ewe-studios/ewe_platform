@@ -4,13 +4,19 @@
 
 The owner approves this plan on 15 December 2026. Verification remains separate.
 
+## Desktop window reference
+
+Use the [observed Inspector layout and edit sequence](../features/03-story.md#inspect-the-size-label).
+Keep invalid text in the lower editor separate from unknown methods in Rust Styles.
+The [ColorPicker image](../../../design/explorer-review/reference/light/17-colorpicker.jpg) identifies the source control before Inspector opens.
+
 ## Acceptance tests first
 
 Use an independent fixture for each scenario in `tests/acceptance/`.
 The scenario calls named steps. A driver supplies the input and returns the observation.
 
 - B4. Start with this condition. The desktop inspector is open. I switch selection between two named elements. Confirm that the inspector shows the second element and its style.
-- B5. Start with this condition. The second element is selected. I submit an invalid edit. Confirm that the diagnostic appears without changing either element.
+- B5. Start with this condition. The second element is selected. I submit invalid JavaScript Object Notation (JSON) text. Confirm that the diagnostic appears without changing either element.
 
 ## Implementation
 
@@ -28,6 +34,6 @@ Keep fixtures in `tests/infra/fixtures/` under the corresponding package.
 
 Repeat in Local and signed Server modes on supported hosts. Compare the selected element with the inspector entry.
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
-Inspector is a desktop window tool. It has no separate Kit gallery registration. Use the desktop inspector on two named controls. Compare a valid edit with an invalid edit on the second control.
+Inspector is a desktop window tool. It has no separate Kit gallery registration. Use the desktop inspector on two named controls. Compare a valid edit with invalid JavaScript Object Notation (JSON) text on the second control.
 
 [Kit visual references](../research/01-source.md#reference-images)

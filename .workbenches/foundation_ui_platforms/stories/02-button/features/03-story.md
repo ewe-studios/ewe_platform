@@ -189,7 +189,7 @@ The symbols use 16-pixel boxes. Keep the actual drawn strokes inside each box.
 | Large | 32 | 24 | 272 |
 
 Size changes apply to every position. Compact changes label padding on other buttons. It preserves these six square targets.
-The separate Custom size heart remains in a 24-pixel square with an 18-pixel symbol.
+The separate Custom size heart keeps a 24-pixel square. Its drawing follows the selected size.
 At rest all four selection controls show off. Info has no permanent loading state.
 Loading replaces positions 1 and 6 with LoaderCircle. The other four positions use the standard loader.
 Each spinner repeats one turn every 800 milliseconds with acceleration and deceleration. Loading and Disabled both suppress activation.
@@ -265,6 +265,112 @@ Scenario: Distinguish the two moving shapes
   Then only the first and last positions show rotating open rings
   And each intervening position shows eight rotating spokes
   And all six centers remain fixed
+```
+
+
+### Medium buttons in a 953 × 1038 light window
+
+At the bottom scroll position, the Icon-only frame spans x 271–936 and y 600–665.
+The six 32-pixel squares share y 633. Their centers are at x 484, 532, 580, 628, 676 and 724.
+Each adjacent pair has 16 pixels of clear space.
+
+Read left to right. White Search on black precedes dark Info on bordered white.
+A red Close without a circle sits on pale red.
+White Search on black repeats. Dark Search on outlined white precedes a bare ArrowLeft.
+The custom Heart centers at (604, 794).
+The purple row centers at y 936. It shows Custom Button, Outline Button and Icon Button with a leading Bell.
+
+At the bottom scroll limit, Loading keeps the row at y 633. At an intermediate scroll position it appeared at y 727.
+All six horizontal centers stay fixed. Open rings occupy the ends. Four spoke spinners fill the middle.
+The custom Heart also becomes a spoke spinner.
+
+
+### Button order within each section
+
+Read across a row before continuing on the next line. Preserve the order when the available width changes.
+
+| Section | Controls from first to last |
+| --- | --- |
+| Pressed style | Press me |
+| Variants | Default, Primary, Secondary, Danger, Warning, Success, Info, Ghost, Link, Text |
+| Icons | Confirm, Abort, Maximize, Custom Child, Confirm, Link, Text Button |
+| Progress | Four copies of Installing... with 25%, 35%, 68% and 85% progress |
+| Outline | Primary Button, Normal Button, Danger Button, Warning Button, Success Button, Info Button, Ghost Button, Link Button, Text Button |
+| Dropdown | Primary Button, Default Button, Secondary Button, Ghost Button, Link Button, Small Button |
+| Horizontal group | One, Two, Three from left to right |
+| Vertical group | One, Two, Three from top to bottom |
+| Selection group | Disabled, Loading, Selected, Compact |
+| Custom color | Custom Button, Outline Button, Icon Button |
+
+The first three Icons controls use Check, Close and Maximize respectively.
+Custom Child has a downward chevron after the text and an eye after the chevron.
+The last three controls use Check. The two Confirm examples remain separate.
+The first progress button has a primary background. The next three have normal backgrounds.
+The percentages describe the circular marks. All four captions read “Installing...”.
+
+```gherkin
+Scenario: Distinguish the two Confirm examples
+  Given I open Button with Loading off
+  When I read the Icons row
+  Then Confirm appears in positions one and five
+  And the fourth control shows Custom Child followed by a downward chevron and an eye
+  And the last two controls show a check before Link and Text Button respectively
+```
+
+
+### Use the full Options menu
+
+Kit `button_story.rs` lists Disabled, Loading, Selected, Compact and Shadow above the divider.
+Multiple selection sits alone below it. The first four options and Multiple selection start off.
+Shadow reads the current theme setting. Toggling Shadow changes the theme and leaves the four selection choices alone.
+
+```gherkin
+Scenario: Select two settings together
+  Given Multiple selection is on and Compact is selected in Selection group
+  When I choose Selected in that group
+  Then both Compact and Selected stay marked
+  And Options shows those same two settings checked
+  And Disabled and Loading stay clear
+
+Scenario: Replace the previous choice
+  Given Multiple selection is off and Compact alone is selected in Selection group
+  When I choose Selected in that group
+  Then Selected is the sole marked choice
+  And Compact clears in Options
+```
+
+
+### Measure all four sizes at the same scroll limit
+
+These live measurements use the 953 × 1038 light Mac window. Return to the bottom after each size change.
+The toolbar scrolls with the examples. The page heading stays in place.
+The symbol box is the area available for the drawing. The visible lines can occupy less space.
+
+| Size | Six horizontal centers | Center y | Heart center | Heart target | Heart symbol box |
+| --- | --- | ---: | --- | ---: | ---: |
+| XSmall | 514, 550, 586, 622, 658, 694 | 651 | (604, 806) | 24 | 12 |
+| Small | 504, 544, 584, 624, 664, 704 | 645 | (604, 802) | 24 | 14 |
+| Medium | 484, 532, 580, 628, 676, 724 | 633 | (604, 794) | 24 | 16 |
+| Large | 484, 532, 580, 628, 676, 724 | 633 | (604, 794) | 24 | 24 |
+
+The [Heart outline](../../../design/kit-icons/heart.svg) spans approximately 11, 13, 15 and 22 pixels across these four sizes.
+The frame around Custom size stays 58 pixels tall. The neighboring Custom color row changes height.
+The three purple labels keep their order. Only Icon Button has a Bell when Loading is off.
+
+```gherkin
+Scenario: Enlarge the drawings while keeping the target centers
+  Given Medium is active with Loading off
+  When I choose Large and return to the bottom
+  Then all six centers keep their Medium positions
+  And the Search, Info, Close, Search, Search and ArrowLeft boxes grow from 16 to 24 pixels
+  And the separate heart drawing grows inside its unchanged 24-pixel target
+
+Scenario: Restore the six symbols from the menu
+  Given Large shows two open rings around four spoke spinners
+  When I clear Loading in Options
+  Then the second button shows Info and the sixth shows ArrowLeft
+  And the heart replaces the separate spoke spinner
+  And the Selection group shows Loading off
 ```
 
 <!-- kit-reference-end -->

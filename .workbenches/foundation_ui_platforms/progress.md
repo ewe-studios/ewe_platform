@@ -1,5 +1,149 @@
 # Progress
 
+## Review forty gallery headings and the Editor tabs
+
+Three reviews cover 15 pages. Existing frames show 16 flagged headings. New frames show the other 24.
+The 22 new images include five Editor states. Issue #2623 tracks the vertical arrows.
+Live checks cover Calendar confirmation, the custom jump action, completion insertion and undo. Other interactions still need review.
+
+## Acceptance scenarios for three gallery pages
+
+Seven scenarios record the measured layouts and interaction results in the three gallery feature files.
+
+## Popover placement and two dismissal examples
+
+Ten Mac preview images record Popover, Tooltip and AlertDialog. The preview uses the graphics setting from issue #2441.
+
+## Open country list and lower gallery examples
+
+Nine local Kit frames cover Select, Input Group, Marker and Shimmer. The Mac preview disables debug assertions for issue #2441. Each point spans two image pixels.
+
+## Select size and keyboard observations
+
+Measured all four sizes. Recorded separate framework choices, short-menu wrapping, two empty results and the active phone selector under Disabled.
+
+## Combobox popup and keyboard observations
+
+Recorded the live grouped keyboard sequence, footer action, custom search results, selection limits, pinned checks and independent summaries.
+
+## Editor matching and read-only controls
+
+Checked both queries in all three completion modes. Recorded Find counts, keyboard wrapping, folding and a rejected replacement in the live Kit editor.
+
+## Kit chart captions and repeated data
+
+Recorded the remaining chart footers and legend spacing. Added the Jul 24 pointer example, horizontal bar pairs and both income statements.
+
+## Circular and radar chart details
+
+Recorded the eight card captions, summaries and notes. Added examples for Replay, region selection, radar scores and pointer exit.
+
+## Live Editor and Editor Diff interactions
+
+The original pane matches the 64-line Code sample. Four changed lines retain their markers when the gutters move.
+The Editor feature records all twelve decoration lines and different completion modes.
+
+## Live Kit readings for the chart families
+
+Story 102 now links six chart features with measured pointer results. The device guide, both income statements and candle values have live observations.
+
+## Button and Icon at the same window width
+
+Issue #2614 corrects the custom heart measurement. All four Button sizes now have live center positions.
+Icon records the three heart drawings and the separate counter at the same window width.
+
+## Observed right pane minimum
+
+Issue #2612 replaces the requested width with the measured width in the Resizable outcome.
+The story, plan, evidence and feature now distinguish the 80-pixel command from the 100-pixel minimum.
+
+## Menu alternatives and example values
+
+Dialog includes No animation. DatePicker covers fixed day offsets and Tabs covers all three closing commands.
+Chart now records the December comparison before and after rounding.
+
+## Kit menus, chart names and live focus return
+
+The Mac preview reconnected. Field 11 returns to Field 10 without moving the outer form.
+The Diff and Button stories now include their full options. Shimmer lists its ten groups and exact text.
+
+## Nested layout and time boundaries
+
+Issue #2611 corrects the Resizable height statement. The Mac divider moves past the printed limit.
+Dock, GridLayout, Reveal Tab Focus and TimeField now give group positions and transition examples.
+
+## Kit display details and shared settings
+
+Ten features now describe artwork, masks, corner marks, tag sizes, key hints, rules, animations and grouped values.
+
+## Live Calendar, Pagination, Radio and Rating examples
+
+Four features record measured Mac states. Calendar follows keyboard selection across a disabled day.
+Pagination records the 44 choices and the resulting row after choosing 10.
+
+## Kit data views and scrolling
+
+List, VirtualList, Table, Tree and DataTable now specify row contents, menu choices and navigation outcomes.
+
+## Chart rows at four panel widths
+
+Story 102 now maps all 38 cards to rows at two, three and four columns.
+The resize examples include the last bars and the next group.
+
+## Desktop Inspector, window layers and shared editing examples
+
+The Mac Inspector now has measured pick and invalid edit states. Root records the active dark dialog and nested layer.
+The shared stories also specify frame edges, navigation motion, editor history, syntax and touch geometry.
+
+## Color selection and shared control references
+
+The Button Group feature starts with the image that shows all three groups.
+ColorPicker and Color Select record the preview and committed colors. Text, Link, Scroll and Popup identify their own examples.
+
+## Shared controls and exact Command searches
+
+Issue #2608 covers the incomplete Search panel description. All three sample searches now have observed results.
+Six features restore exact descriptions. The shared control stories now cover independent group choices and speech display measurements.
+
+## Correct the LineChart reference images
+
+Issue #2606 covers the incorrect line chart images. The first LineChart image now shows all four line plots.
+Each of the eight shared chart features identifies its cards and describes the relevant rows in each image.
+
+## Kit action results and initial values
+
+Thirteen features now specify more action results, original field contents and dismissal behavior.
+Diff identifies the warning on modified line 21. Attachment separates Open from the preview surface.
+
+## Exact example text in 35 Kit features
+
+The features now identify labels, hints, messages and field prompts by example. Button and Bubble specify complete sequences.
+Input distinguishes initial values from prompts. Empty links each dialog message to its action.
+
+## Chart card order and pointer results
+
+The Chart feature links all 38 cards to Kit images and values. It distinguishes repeated titles and documents six pointer examples.
+Icon records the keyboard selection and the unchanged report after a heart press.
+
+## Live observations for all 84 Kit pages
+
+Input, Theme Colors and Shell now have live observations. The other 81 pages use the regular build.
+The three additional observations use a visual build that omits GPUI debug assertions. See issue #2441.
+They establish visible results only. Accessibility remains unverified for these observations.
+Button, Avatar and Breadcrumb also record positions in a 953 × 1038 window.
+The page count does not establish coverage of every interaction. Product changes remain paused.
+
+## Avatar groups, Bubble and Breadcrumb
+
+Avatar and AvatarGroup record all 11 accounts and the visible order.
+Bubble now specifies the reaction offsets and group gaps. Breadcrumb gives the link and separator spacing.
+
+## Shell motion and theme filtering
+
+The Shell feature lists ten opening prices and the response of each motion property.
+Theme Colors specifies search, value filtering and the preview layout.
+The visual build for the three remaining pages uses Rust 1.100.0.
+
 ## Nested artwork and interaction sequences
 
 The gallery references now include 87 local drawings. Each matches the Kit file byte for byte.

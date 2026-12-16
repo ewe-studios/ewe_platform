@@ -67,6 +67,14 @@ Feature: Shimmer in the component gallery
     Then Analyzing source files… and Preparing a response… share a primary sweep every three seconds
     And each half-width equals 42 percent of its label width
 
+  Scenario: Distinguish the loading title from its description
+    Given Reduce Motion is off
+    And Marker and Attachment are visible
+    When I observe one three-second sweep
+    Then “Generating an answer…” shows the moving highlight at the left without a spinner
+    And the centered tile highlights “meeting-transcript.pdf”
+    And “Extracting key discussion points” stays still below the title
+
   Scenario: Choose Replay below the single label
     Given Play once has stopped
     And Reduce Motion is off

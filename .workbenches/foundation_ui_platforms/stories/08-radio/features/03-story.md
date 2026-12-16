@@ -112,6 +112,27 @@ Scenario: Change delivery without changing billing
   And Yearly still shows the only billing check
 ```
 
+
+### Compare the circles and descriptions after selection
+
+The live Medium example uses a 953 × 1038 light window.
+The Delivery frame spans x 271–936 and y 239–404. Circle centers sit at x 452 and y 265, 313 and 361.
+Each circle measures 16 pixels across. Align both lines of each option at x 468.
+The Billing cycle frame spans x 271–936 and y 492–542. Its centers are (452, 518), (580, 518) and (696, 518).
+
+```gherkin
+Scenario: Read the mark after choosing the next business day
+  Given Standard delivery and Yearly have dark circles with light check marks
+  When I choose Express delivery
+  Then the second circle contains a light check mark on a dark fill
+  And the first circle becomes an empty outline
+  And “Arrives the next business day.” remains directly below Express delivery
+  And Store pickup and “Unavailable for this order.” remain muted
+  And Yearly retains its check mark between Monthly and Lifetime
+```
+
+The Mac reports six radio buttons. Store pickup is disabled. Only the two selected choices report selection.
+
 <!-- kit-reference-end -->
 
 ## Context

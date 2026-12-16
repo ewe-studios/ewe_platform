@@ -149,6 +149,31 @@ Platform starts with Playground selected and expanded. Its children read History
 Models, Documentation and another Settings follow as separate branches.
 Projects offers New Project before Design Engineering and Sales and Marketing.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Sidebar label | This is a label |
+| Content trail | Breadcrumb |
+
+
+### Distinguish the sidebar menus
+
+Kit `sidebar_story.rs` starts expanded on the left in Icon mode with Playground active.
+Options lists Icon mode, Offcanvas mode and Fixed mode before a divider.
+Right Side, Click to Open and Dynamic Children follow the divider. All three start clear.
+
+```gherkin
+Scenario: Read the company choices
+  Given the sidebar shows the company control with paired up and down chevrons
+  When I open that control
+  Then the entries read Twitter Inc., Meta Platforms and Google Inc. in order
+  And the six sidebar configuration choices stay outside this menu
+```
+
+About belongs to the Platform group. New Project belongs to Projects.
+
 <!-- kit-reference-end -->
 
 ## Context

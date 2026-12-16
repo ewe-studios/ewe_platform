@@ -135,6 +135,19 @@ Its pagination controls read Go to slide 1, Go to slide 2 and Go to slide 3.
 The default horizontal controls use [ChevronLeft](../../../design/kit-icons/chevron-left.svg) for previous and [ChevronRight](../../../design/kit-icons/chevron-right.svg) for next. Vertical controls use [ChevronUp](../../../design/kit-icons/chevron-up.svg) and [ChevronDown](../../../design/kit-icons/chevron-down.svg) respectively.
 
 Kit source under `crates/component/src` — `carousel/carousel.rs`.
+### Vertical controls at the default text size
+
+The three slides occupy two visible positions. The visible area is 192 pixels high and at most 256 pixels wide.
+The source puts centered circular controls 16 pixels outside the slide area.
+The 1600 × 1200 frame shows cards 1 and 2 at y 436–523 and y 540–627.
+Neither vertical arrow appears in this frame. Verify pointer access separately before requiring a visible arrow.
+
+### Kit window at 1600 × 1200
+
+Track pointer access in [issue 2623](https://github.com/ewe-studios/ewe_platform/issues/2623).
+
+![Vertical shows two stacked cards. The frame does not show either arrow.](../../../design/explorer-review/reference/states/kit-carousel-vertical.png)
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -29,5 +29,9 @@ The [button](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d061155
 The right pane sets no explicit range. Its [default minimum](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/resizable/panel.rs#L266) is
 [100 pixels](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/resizable/mod.rs#L14).
 The [transfer calculation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/resizable/mod.rs#L492-L517) limits the amount a pane can give.
-A 200-pixel pane can give only 100 under this rule. The agreed check still requires 80.
-Confirm the actual Kit result and resolve the difference with the owner before changing the check.
+A 200-pixel pane can give only 100 under this rule.
+
+In the live Mac example at 953 × 1038 pixels, the right frame edge remains at x 919.
+Compact right → 80 moves the divider from x 719 to x 819. The right pane measures 100 pixels.
+Reset right → 200 returns the divider to x 719. The left divider stays at x 489.
+The measured result agrees with the minimum. Keep 80 in the command label and 100 in the resulting width.

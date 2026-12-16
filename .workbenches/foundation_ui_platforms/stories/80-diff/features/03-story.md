@@ -99,6 +99,63 @@ Scenario: Choose Diff among matching titles
 
 The toolbar order is Unified, Split, Previous change, Next change, Find in the diff and Options.
 The default view identifies four files. The first file exposes Collapse src/retry.rs and separate line selection controls for each side.
+
+### Warning on the modified line
+
+```gherkin
+Scenario: Inspect the retry warning
+  Given the first comparison shows src/retry.rs
+  And the modified line 21 has a triangular warning in its margin
+  And pointing to the warning shows "Possible overflow"
+  When I press the warning
+  Then a notification reads "2_u32.pow(attempt) overflows for attempts above 31"
+```
+
+The marker belongs to the modified side. Changing to a different example removes this example-specific warning.
+
+
+### Read the Diff menus and all eleven examples
+
+In the 953 × 1038 light Mac window, Options opens at x 755–937 and y 179–418.
+The first five rows have submenu arrows. The Context menu opens to the left at x 584–752 and y 207–334.
+The first choice in each submenu starts checked. These labels follow Kit `diff_story.rs`.
+
+| Menu in order | Choices in order |
+| --- | --- |
+| Example | Pull request, Added file, Deleted file, Unicode, Long lines, Large file, Renamed file, Missing final newline, File mode, Merge conflict, Source file |
+| Context | Three context lines, All supplied context, divider, Expand all, Collapse all |
+| Inline changes | Words, Characters, Whole lines |
+| Hunk separator | Hunk header, Hidden line count, Divider |
+| Change indicator | Signs, Bars, None |
+
+A rule follows Change indicator. Tint changed lines starts checked. Highlight hovered line and Wrap long lines start clear.
+In Unified, the initial file header reads src/retry.rs with +3 and −3 at the right.
+At line 12 the red 3 becomes a green 5. The base delay remains 100 milliseconds.
+At line 21 the multiplier changes from `attempt` to `2_u32.pow(attempt.min(6))`.
+The warning triangle precedes the plus sign. Alex’s review question appears between modified line 21 and line 22.
+
+```gherkin
+Scenario: Compare the distant changes in Large file
+  Given I open the Example menu in Diff
+  When I choose Large file
+  Then config/features.conf has 5,000 numbered entries
+  And entry_0040 and entry_4960 change from enabled to disabled
+  And entry_2500 changes from enabled to pending
+  And the surrounding entries remain enabled
+
+Scenario: Inspect both alternatives in Merge conflict
+  Given the Example menu is open
+  When I choose Merge conflict
+  Then src/retry.rs shows the HEAD choice with 5 attempts and 100 milliseconds
+  And retry-backoff offers 3 attempts and 250 milliseconds
+
+Scenario: Wrap the long endpoint
+  Given Long lines shows the endpoint with 24 repetitions of scope=repository&
+  When I enable Wrap long lines
+  Then each version continues within its available width
+  And the old limit ends in 20 and the new limit ends in 100
+```
+
 <!-- kit-reference-end -->
 
 ## Context

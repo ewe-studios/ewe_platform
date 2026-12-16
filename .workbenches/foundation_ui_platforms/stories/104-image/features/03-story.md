@@ -70,6 +70,24 @@ Searching for `image` leaves only **Image**. Keep the heading and status name eq
 ### Live Kit observation on Mac
 
 The sidebar filter Image selects this page alone. The image has no separate activation control.
+
+### Identify the entire drawing at the narrower width
+
+In the 953 × 1038 light Mac window the outer section spans x 271–936 and y 203–416.
+The inner rounded frame spans x 364–843 and y 220–399. The artwork centers near (604, 310).
+The blue Python panel covers approximately x 542–611 and y 273–345.
+The yellow Rust circle overlaps the panel edge and ends near x 670. Both interior symbols are white.
+
+```gherkin
+Scenario: Read the marks around the two symbols
+  Given the remote picture has loaded in the light theme
+  When I inspect the drawing at its displayed size
+  Then faint diagonal hatching appears to the left of the blue panel
+  And construction lines extend above and below the colored shapes
+  And a black vertical measurement line appears at the right edge of the yellow circle
+  And the inner frame leaves equal space above and below the complete artwork
+```
+
 <!-- kit-reference-end -->
 
 ## Context

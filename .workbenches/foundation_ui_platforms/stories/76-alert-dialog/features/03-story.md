@@ -163,6 +163,94 @@ Ten launch actions appear in this order.
 Use [Close](../../../design/kit-icons/close.svg) where the example includes a close button. Omit the icon and its target when the example hides that button.
 
 Kit source under `crates/component/src` — `dialog/dialog.rs`.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Without title, body | Continue with this action? |
+| Custom content, heading | Update Available |
+| Keyboard, title | Important Notice |
+| Confirm mode, title | Are you sure? |
+| Prevent close, description | Your changes are still syncing. The dialog remains open until syncing finishes. |
+
+The first prompt has no title. Important Notice blocks keyboard dismissal.
+The sync message appears under “Sync in progress”. A close attempt keeps that dialog visible while syncing.
+
+
+### Close During Sync
+
+```gherkin
+Scenario Outline: Keep the sync warning open
+  Given I open Close During Sync
+  And the heading reads "Sync in progress"
+  When I choose "<action>"
+  Then a notification reads "<message>"
+  And the dialog stays open with both actions available
+
+  Examples:
+    | action | message                              |
+    | Close  | Cannot close: Process still running |
+    | Wait   | Waiting...                          |
+```
+
+
+### Results of dialog choices
+
+| Dialog | Choice | Notification or result |
+| --- | --- | --- |
+| Delete File | Delete | File deleted |
+| Network Permission Required | Allow | Thank you for allowing network access |
+| Network Permission Required | Deny | Dismiss the request without the Allow result. |
+| Delete Account | Delete | Your account has been deleted |
+| Session Expired | Sign in | Redirecting to login... |
+| Update Available | Later | Update postponed |
+| Update Available | Update | Starting update... |
+| Important Notice | Got It | Dismiss the notice. |
+
+The permission request centers a warning triangle above the title.
+Show Allow above Deny. Both actions span the footer width.
+The account warning places Cancel beside Delete. The session footer offers only Sign in.
+These are demonstration messages. The gallery does not change a real account or system permission.
+
+
+### Distinguish the two final prompts
+
+Open Confirmation shows “Are you sure?” above “Continue with this action?”.
+Its footer shows Cancel before OK. Either choice closes this prompt.
+Close During Sync opens a separate warning. Its footer shows Wait before Close.
+
+### Keep the sync warning open
+
+Center Review Notice, Open Confirmation and Close During Sync in separate rows.
+At 728 points wide, the white dialog spans about 448 points. Its left edge sits near point 140.
+The message wraps before “syncing finishes.” Keep the cross at the upper right.
+Align the outlined Wait button and dark Close button at the lower right.
+Show each notification above the dimmed page near the upper right. Keep the same dialog underneath.
+
+```gherkin
+Scenario Outline: Reject dismissal during sync
+  Given I open Close During Sync
+  When I <action>
+  Then “Sync in progress” stays visible
+  And Wait and Close remain available
+
+  Examples:
+    | action                         |
+    | press Escape                   |
+    | choose the dialog corner cross |
+```
+
+The Kit example has no automatic completion event. Do not expect a timeout to release the warning.
+
+![Four lower examples have separate centered actions.](../../../design/explorer-review/reference/states/04-alertdialog-end.jpg)
+
+![The warning opens above the page.](../../../design/explorer-review/reference/states/04-alertdialog-sync.jpg)
+
+![Wait shows Waiting... while the warning stays open.](../../../design/explorer-review/reference/states/04-alertdialog-wait.jpg)
+
+![Close shows Cannot close: Process still running above the warning.](../../../design/explorer-review/reference/states/04-alertdialog-close.jpg)
+
 <!-- kit-reference-end -->
 
 ## Context
@@ -211,7 +299,7 @@ Feature: AlertDialog — Gallery acceptance
 | Imperative API | Delete File opens a dialog with danger-colored Info. |
 | Icon | A warning triangle appears above Network Permission Required. Allow sits above Deny. |
 
-The image stops at the Keyboard description. Use the Kit source for the dialogs and lower controls.
+The first image ends at Keyboard. The lower controls and sync dialog appear in the local frames above.
 
 ### Light · Default, Imperative API, Icon, Destructive, Without title, Custom footer, Custom content, Keyboard heading and description
 
@@ -251,7 +339,7 @@ Keep a capture for each layout. The source links identify examples only.
 [Section measurements and open states](../checks/04-acceptance/visuals.md) · [Local Kit image](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
 
 Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 40 tests.
-The light image shows seven full groups and part of Keyboard. Use source evidence for the remaining states.
+The light image shows seven full groups and part of Keyboard. Use the lower frames for the last three groups and the sync warning.
 
 The [case mapping](../checks/04-acceptance/check.md#case-mapping) separates the page description from the ten section descriptions.
 Run all 40 tests per mode, even when the page description differs.

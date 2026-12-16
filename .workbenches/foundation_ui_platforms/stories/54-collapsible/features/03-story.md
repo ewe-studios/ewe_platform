@@ -116,6 +116,46 @@ Searching for `collapsible` leaves only **Collapsible**. Keep the heading and st
 ### Live Kit observation on Mac
 
 The initial open settings show Push notifications on. Email notifications and SMS notifications start off. The progress indicator reports 90 percent.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Basic, pointer hint | Toggle details |
+| Basic, status | Shipped |
+| Bottom trigger, cost | $18.08 / $20 |
+| Bottom trigger, amount | $200 |
+
+
+### Identify the account portrait
+
+Kit `collapsible_story.rs` pairs the extra-small Jason Lee avatar with @huacnlee.
+The adjacent handle uses medium weight and small text. The name identifies the avatar and does not replace the handle.
+
+
+### Read the usage breakdown and environment rows
+
+The expanded usage list in Kit `collapsible_story.rs` spaces the four rows eight pixels apart.
+Read Requests $210.84, Active CPU $21.95, Events $21.20 and Storage $20.45 in order.
+CPU means central processing unit. Keep the separate $18.08 / $20 and $200 figures above this list.
+
+API Keys starts open. API means application programming interface. The Plus button has the tooltip Add key.
+Read Production, Development and Staging in order. Each name occupies 80 pixels beside a 20-pixel marker.
+The marker contains Asterisk. The sample value follows the name and Ellipsis sits at the row end.
+Closing this section hides the three rows together.
+
+### Nested and Profile at 1600 × 1200
+
+Both outlines span x 747–1106. Inside Nested, components starts open with a downward chevron and an open folder.
+The closed ui folder and login_form.rs share one indentation level. Align main.rs with the outer folder.
+Profile starts open. Its small avatar and @huacnlee stay on the left. The downward chevron sits at the right edge.
+Place the three muted symbols before their labels. Each darker value follows its own label with an eight-pixel gap.
+Keep the values beside their labels even when the labels differ in width.
+
+### Kit window at 1600 × 1200
+
+![Nested shows the open components folder. Profile shows three details.](../../../design/explorer-review/reference/states/kit-collapsible.png)
+
 <!-- kit-reference-end -->
 
 ## Context

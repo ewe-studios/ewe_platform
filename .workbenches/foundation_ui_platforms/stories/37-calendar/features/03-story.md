@@ -126,6 +126,35 @@ January has six rows. Its first row sits at y=702. The two five-row neighbors st
 Center the shorter months vertically. Keep the weekday columns 32 pixels apart.
 The disabled example dims Sunday, Wednesday and Saturday. The current Wednesday keeps its pale background.
 
+
+### Move through an unavailable weekday
+
+The live light Mac window measures 953 × 1038 pixels on 16 December 2026.
+At the bottom of the page, Disabled dates occupies x 480–727 and y 700–951.
+The seven day centers run from x 509 to 701 in 32-pixel steps. The five date rows start at center y 795.
+Sundays, Wednesdays and Saturdays use muted numerals. The pale mark for today can appear on a disabled date.
+
+```gherkin
+Scenario: Keep Tuesday selected across an unavailable Wednesday
+  Given I select Tuesday 15 December in Disabled dates
+  And I move right once to Wednesday 16 December
+  When I press Enter
+  Then Tuesday retains its dark rounded square and light numeral
+  And Wednesday remains unavailable
+  And the December grid above keeps its own pale mark on 16
+
+Scenario: Continue from the unavailable date
+  Given Wednesday 16 December has keyboard focus and Tuesday 15 December remains selected
+  And I move right once
+  When I press Space
+  Then Thursday 17 December has the dark square centered at (637, 859)
+  And Tuesday loses its selection
+```
+
+In Multiple months, December 2026, January 2027 and February 2027 have five, six and five week rows respectively.
+January starts its weekday labels 16 pixels higher than December. Keep 32 pixels between date centers.
+The narrow window clips the right side of February. Use the wider reference to read the complete third month.
+
 <!-- kit-reference-end -->
 
 ## Context

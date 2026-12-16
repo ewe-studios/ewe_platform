@@ -16,11 +16,11 @@ Page description — “Composable file and media attachments with lifecycle sta
 
 | Heading | Description |
 | --- | --- |
-| Composer | Image tiles and file chips in a scrolling row, with the built-in remove,                          retry, progress and tooltip controls. Hover a card for its remove control. |
-| Lifecycle | The states the composer row does not show: pending, an upload without a                          known percentage, processing with a custom shimmer, and a completed file. |
-| Preview card | A vertical card puts the preview above the metadata; actions sit over its                          upper trailing corner and stay clickable above the whole-card click. |
+| Composer | Image tiles and file chips in a scrolling row, with the built-in remove, retry, progress and tooltip controls. Hover a card for its remove control. |
+| Lifecycle | The states the composer row does not show: pending, an upload without a known percentage, processing with a custom shimmer, and a completed file. |
+| Preview card | A vertical card puts the preview above the metadata; actions sit over its upper trailing corner and stay clickable above the whole-card click. |
 | Sizes | One geometry scale per named size: card, media box and type move together. |
-| Custom style | Every public part takes style refinements, and an overlay is painted above                          the preview and any status scrim. |
+| Custom style | Every public part takes style refinements, and an overlay is painted above the preview and any status scrim. |
 
 ### Local Kit artwork
 
@@ -171,6 +171,31 @@ The two transferring examples each report 62 percent. The failed document expose
 Use [Close](../../../design/kit-icons/close.svg) for Remove and [RefreshCw](../../../design/kit-icons/refresh-cw.svg) for Retry. The default unavailable attachment mark is [Ban](../../../design/kit-icons/ban.svg). Keep the retry and removal targets separate.
 
 Kit source under `crates/component/src` — `attachment.rs`.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Composer, oversized file hint | Max file size is 20 MB · Remove to send |
+
+
+### Preview card and child action
+
+Scalable Vector Graphics (SVG) identifies the preview format. The caption reads “SVG · 1280 × 720”.
+
+```gherkin
+Scenario: Activate the preview surface
+  Given the preview shows sdk-preview.svg
+  When I press the picture away from Open
+  Then the notification reads "Opening sdk-preview.svg…"
+
+Scenario: Use the action over the picture
+  Given the same preview has Open at its upper trailing corner
+  When I press Open
+  Then the notification reads "Opened sdk-preview.svg"
+  And the surface does not issue a second notification
+```
+
 <!-- kit-reference-end -->
 
 ## Context

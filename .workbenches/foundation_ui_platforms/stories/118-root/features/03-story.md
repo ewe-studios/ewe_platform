@@ -12,6 +12,32 @@ Use the open Dialog image for the overlay, foreground panel and dimmed backgroun
 ![root in the Kit gallery, 23-dialog-page2 with light theme](../../../design/explorer-review/reference/light/23-dialog-page2.jpg)
 
 ![root in the Kit gallery, 23-dialog-open with dark theme](../../../design/explorer-review/reference/dark/23-dialog-open.jpg)
+
+### Window alignment and nested dialogs
+
+Use the [open dark example](../../../design/explorer-review/reference/dark/23-dialog-open.jpg) for the active layer.
+The 1141 × 1399 image places Basic Dialog at x 347–794 and y 140–462.
+Its horizontal center follows the whole window, including the sidebar.
+The gallery behind it dims. The close cross centers near (774, 161).
+The name field has the initial focus ring. Please select follows it. Date of Birth comes last.
+Each control spans x 364–777. The rows start at y 262, 306 and 350.
+The muted footer starts at y 398. Open Other Dialog sits at the left.
+Cancel and the primary Confirm button share the right edge with an eight-pixel gap.
+
+```gherkin
+Scenario: Keep the first dialog under the second
+  Given Basic Dialog contains a name I entered
+  When I choose Open Other Dialog
+  Then Other Dialog appears above Basic Dialog
+  And its body reads "This is another dialog."
+
+Scenario: Return to the first dialog
+  Given Other Dialog covers Basic Dialog
+  When I dismiss the upper dialog
+  Then Basic Dialog still shows the entered name
+  And the gallery remains behind the dim layer
+```
+
 <!-- shared-kit-end -->
 
 ## Context

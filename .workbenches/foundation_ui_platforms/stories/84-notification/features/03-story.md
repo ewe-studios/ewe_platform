@@ -24,7 +24,7 @@ Page description — “Show transient feedback without interrupting the current
 | Action | Add an inline action to the notification. |
 | Lifecycle | Handle body clicks and close events independently. |
 | Placement per notification | Override the global placement for a single notification. |
-| System notification | Deliver to the OS notification center; click the system                         notification to refocus the app. macOS shows them only when                         running from a bundled .app; Windows requires                         cx.set_app_identity(). |
+| System notification | Deliver to the OS notification center; click the system notification to refocus the app. macOS shows them only when running from a bundled .app; Windows requires cx.set_app_identity(). |
 | Custom content | Render application-owned notification content. |
 | Manual close | Keep a notification visible until it is dismissed. |
 
@@ -183,6 +183,41 @@ Kit source under `crates/component/src` — `notification.rs`.
 
 Placement starts at TopRight. Max items starts at 10. Show Notification precedes two separate sets of Info, Success, Warning and Error.
 The next actions read Unique Notification, A Notification, B Notification, Notification with Title and Click vs Close.
+
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Title and description, first | All changes saved |
+| Title and description, second | Payment received |
+| Title and description, third | Connection unstable |
+| Title and description, fourth | Request failed |
+| Action, heading | Uh oh! Something went wrong. |
+| Action, message | There was a problem with your request. |
+| Lifecycle, heading | on_click vs on_close |
+| System notification, heading | Build finished |
+
+
+### Compare notification destinations
+
+Kit `notification_story.rs` uses the title Build finished for both commands.
+Use a desktop that permits system notifications. The operating system controls the appearance of its notification center.
+
+```gherkin
+Scenario: Deliver to the system alone
+  Given the notification center accepts deliveries
+  When I choose System only
+  Then Build finished says “Delivered straight to the notification center.”
+  And no in-app toast appears
+
+Scenario: Deliver to both surfaces
+  Given the notification center accepts deliveries
+  When I choose In-app and system
+  Then both surfaces show Build finished
+  And both read “Shown as a toast and in the notification center.”
+  And the in-app toast stays visible until dismissed
+```
 
 <!-- kit-reference-end -->
 

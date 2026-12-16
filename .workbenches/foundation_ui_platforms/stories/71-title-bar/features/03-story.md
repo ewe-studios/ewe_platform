@@ -21,6 +21,28 @@ The drawings below use a common preview size. The Kit image gives the final prop
 | <img src="../../../design/kit-icons/github.svg" width="24" height="24" alt="github"> | The repository link uses the solid Github silhouette. |
 | <img src="../../../design/kit-icons/bell.svg" width="24" height="24" alt="bell"> | The notification action uses the bell at the right edge. |
 
+
+### Window controls and settings
+
+The title strip stands 34 pixels high. The Mac reference shows GPUI Component beside the three window controls.
+The settings, repository and bell centers sit near x 1057, 1089 and 1121 in the 1141-pixel image.
+The right group has eight-pixel gaps. Pressing these controls does not begin a window drag.
+The repository action targets `https://github.com/longbridge/gpui-kit`.
+The bell carries the current notification count with a maximum of 99 before overflow.
+
+The settings menu places checks at the right. Read these submenus in order.
+The labels use px for pixels. The frames per second (FPS) monitor displays drawing speed.
+
+| Submenu | Choices |
+| --- | --- |
+| Font Size | Large, Medium (default), Small for 18, 16 and 14 pixels |
+| Border Radius | 8px, 6px (default), 4px, 0px |
+| Scrollbar | Scrolling to show, Hover to show, Always show |
+
+After a separator, show List Active Highlight, FPS Monitor, App Menu Bar and Right to Left.
+Enabling App Menu Bar replaces the left title with the application menus.
+The bell represents notifications. The title bar example assigns no independent action to it.
+
 <!-- shared-kit-end -->
 
 ## Context

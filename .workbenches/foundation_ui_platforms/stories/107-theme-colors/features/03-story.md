@@ -179,6 +179,115 @@ The drawings below use a common preview size. The Kit image gives the final prop
 | <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="search"> | Place the lens before the category filter inside the 300-pixel sidebar. |
 | <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="check"> | Reserve a 16-pixel square before every theme name. Only the active theme shows a check in the primary color. |
 
+
+### Theme preview, category search and value filters
+
+Kit defines these rules in `theme_story/color_theme_story.rs` and `theme_story/checkerboard.rs`.
+The 300-pixel selector lists theme names alphabetically without regard to letter case.
+The check marks the active application theme. Selecting another theme previews it in the right panel.
+Set Theme applies the preview to the application and moves the check.
+Selecting another theme clears a value filter. Preserve the text in Search...
+
+The left sidebar measures 300 pixels across. Leave 16 pixels between panels.
+Only the first category starts open. A category click switches its open state.
+Its context menu offers Expand All followed by Collapse All.
+Options offers Inherited Colors and Expand All with separate checks. Both start clear.
+Inherited colors have a six-pixel dot. Each sidebar entry ends with a 16-pixel sample and a one-pixel border.
+
+The preview has a one-pixel border and 16 pixels of horizontal padding.
+The checkerboard uses 12-pixel squares. Light mode alternates white and 95 percent lightness.
+Dark mode alternates 10 and 13 percent lightness.
+Each group starts with a semibold heading above a horizontal rule. Leave 12 pixels before the samples.
+Each item uses 220 pixels across. Leave 16 pixels between items. Wrap the row before an item crosses the panel edge.
+The sample square measures 64 pixels. Leave 12 pixels before the name and color value.
+Use muted names for inherited colors. Put the value below the name.
+Hover over the group to reveal Copy. Copy includes the leading number sign.
+The notification reads “Copied” followed by the value and “to clipboard”, with spaces between parts.
+
+| Input or action | Expected result |
+| --- | --- |
+| Text with outer spaces | Remove the outer spaces before matching. Ignore letter case. |
+| Part of a category name | Keep all available entries in the matching category. |
+| Part of a color name | Keep matching entries and their category headings. |
+| Start of a hexadecimal color | Accept the prefix with or without a leading number sign. Match from the first digit. |
+| No matches | Hide every empty category. |
+| Filter By Value on a sidebar color | Compare the red, green, blue and opacity values rounded to eight bits each. Include inherited matches. |
+| Show All Values | Clear the color restriction. Apply the current inherited option and text search. |
+
+Display lowercase hexadecimal digits. Use six digits for an opaque color. Add two opacity digits for a transparent or translucent color.
+The displayed digits omit fractional parts after multiplication by 255. Value matching rounds each channel instead.
+
+```gherkin
+Scenario: Preview a different theme
+  Given the selector marks the active light theme
+  When I select a dark theme for preview
+  Then the right panel uses the dark colors and dark checkerboard
+  And the application still uses the light theme
+
+Scenario: Combine text and value restrictions
+  Given I choose Filter By Value on a color
+  When I enter part of a color name
+  Then the remaining entries match both restrictions
+  And no empty category remains
+
+Scenario: Apply the preview
+  Given a different theme appears in the right panel
+  When I click Set Theme
+  Then the application uses that theme
+  And the selector marks its name with a check
+```
+
+
+### Live Kit observation on Mac
+
+The visual preview uses the pinned Kit revision at 953 by 1038 pixels.
+It omits the graphics library debug assertions because of [issue 2441](https://github.com/ewe-studios/ewe_platform/issues/2441).
+Use this observation for visible results only. It cannot establish accessibility behavior.
+
+The Default Light selector spans x=271–570. Set Theme follows at x=579.
+At this width, Options sits on the next line at the right. Both panels start at y=236.
+The category search spans x=283–558. The checkerboard occupies x=587–936.
+The first six samples start at x=604. Their names start at x=680.
+Their top edges start near y=300 and advance by 80 pixels.
+
+| Global color in order | Displayed value |
+| --- | --- |
+| Background | `#ffffff` |
+| Border | `#e5e5e5` |
+| Foreground | `#0a0a0a` |
+| Link | `#0a0a0a` |
+| Overlay | `#0000000d` |
+| Ring | `#a3a3a3` |
+
+The sidebar starts with Global, Primary, Secondary, Accent, Base, Chart, Danger, Info, Input and List.
+The remaining groups are Muted, Sidebar, Skeleton, Slider, Success, Switch, Tab, Tab Bar, Table and Warning.
+
+```gherkin
+Scenario Outline: Identify four samples with one value
+  Given the preview shows Default Light with inherited colors hidden
+  When I enter "<query>" in the category search
+  Then Global shows Foreground followed by Link
+  And Primary shows only Active Background
+  And Input shows only Caret
+  And all four values read "#0a0a0a"
+  And no other category remains
+
+  Examples:
+    | query   |
+    | #0A0A0A |
+    | 0a0a0a  |
+
+Scenario: Search a complete category
+  Given the preview shows Default Light
+  When I enter "gLoBaL" in the category search
+  Then only Global remains with its six colors in the order above
+
+Scenario: Remove all matching colors
+  Given the preview shows Default Light
+  When I enter "no-match-987" in the category search
+  Then no category and no color copy action remain
+```
+
 <!-- kit-reference-end -->
 
 ## Context

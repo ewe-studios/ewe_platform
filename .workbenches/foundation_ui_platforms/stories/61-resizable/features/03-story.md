@@ -60,7 +60,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 ### Constrain both directions of a nested split
 
-In Nested Panels, Left accepts 120 to 300 pixels of width. Bottom accepts 80 to 150 pixels of height. Keep Center and Right beside Left.
+In Nested Panels, Left accepts 120 to 300 pixels of width. Bottom starts at 80 pixels and can grow past the printed 150 pixels. Keep Center and Right beside Left.
 
 ```gherkin
 Scenario: Constrain both directions of a nested split
@@ -81,6 +81,61 @@ Searching for `resizable` leaves only **Resizable**. Keep the heading and status
 
 Hide Left and Use flex_none: ON precede the width controls.
 Compact left → 100 and Reset left → 200 precede Compact right → 80 and Reset right → 200.
+
+
+### Drag past the printed height
+
+The live Mac window measures 953 × 1038 pixels. Nested Panels spans x 288–919 and y 220–819.
+The top row has vertical rules at x 439 and 619. The two horizontal rules start at y 480 and 739.
+Kit `resizable_story.rs` sets an 80-pixel minimum for Bottom. Remaining space limits its growth.
+
+```gherkin
+Scenario: Grow Bottom beyond the label
+  Given the lower divider starts at (590, 739)
+  When I drag it up to (590, 620)
+  Then Bottom occupies approximately 199 pixels below the divider
+  And the label still reads “Bottom (80px .. 150px)”
+  And the middle Center panel loses 119 pixels of height
+  And the divider at y 480 and both vertical rules stay in place
+```
+
+Growing Panel is 400 pixels tall. Left 2 starts at 200 pixels and grows to 400. Right (Grow) takes the remainder.
+Both remaining examples stand 200 pixels tall. Flex Behavior starts with Left visible and Use flex_none: ON.
+Left starts at 200 and accepts 150–400 pixels. Right starts at 280 and accepts 200–400 pixels.
+Hiding Left with fixed sides gives Center the released space. With growing sides, Right can take a share up to its limit.
+Programmatic Resize offers 100 and 200 pixels for Left and 80 and 200 for Right. Center (grow) fills the remaining space.
+
+
+### Keep the complete left label when it wraps
+
+At 953 × 1038 pixels the upper left pane reads “Left (120px .. 300px)”.
+The first line ends after the two periods. The second line reads “300px)”.
+Both lines start near x 305. Keep the separate Center and Right labels aligned with the first line.
+
+
+### Compare the requested and resulting right widths
+
+The button reads “Compact right → 80”. The [live Kit measurements](../research/01-source.md#right-pane-minimum) show the 100-pixel minimum.
+In the 953 × 1038 window, the frame spans x 288–919 and y 752–951.
+The left divider stays at x 489. The right divider moves as follows.
+
+| State | Divider x | Right width | Center width between dividers |
+| --- | ---: | ---: | ---: |
+| Initial | 719 | 200 | 230 |
+| Compact right → 80 | 819 | 100 | 330 |
+| Reset right → 200 | 719 | 200 | 230 |
+
+### Lower panels at 1600 × 1200
+
+Both frames run from x 288 to 1566. Each frame is 200 pixels high.
+Align both control rows to the right above their frames.
+In Flex Behavior, Hide Left precedes Use flex_none: ON. The initial dividers sit at x 489 and 1286.
+In Programmatic Resize, the initial dividers sit at x 489 and 1366.
+Keep Center in the upper frame and Center (grow) in the lower frame.
+
+### Kit window at 1600 × 1200
+
+![Flex Behavior and Programmatic Resize use different right pane widths.](../../../design/explorer-review/reference/states/kit-resizable-end.png)
 
 <!-- kit-reference-end -->
 
@@ -104,7 +159,7 @@ Run all 20 [gallery scenarios](../checks/04-acceptance/gallery.feature) in order
 ## Laws
 
 - Reset restores either outer pane to 200 pixels. Center absorbs the change.
-- Keep the 80-pixel target pending resolution of the [Kit minimum](../research/01-source.md#right-pane-minimum).
+- Keep the 80-pixel request and apply the 100-pixel [Kit minimum](../research/01-source.md#right-pane-minimum).
 
 ## Invariants
 
@@ -122,12 +177,13 @@ Rule: The left pane returns to 200 pixels
 ```
 
 ```gherkin
-Rule: The right pane measures 80 pixels
+Rule: The right pane measures 100 pixels
 
-  Scenario: The right pane measures 80 pixels
+  Scenario: The right pane measures 100 pixels
     Given The Programmatic Resize example starts with a 200 pixel right pane
     When I choose “Compact right → 80”
-    Then The right pane measures 80 pixels
+    Then the right pane measures 100 pixels
+    And Center gains 100 pixels while Left stays at 200 pixels
 ```
 
 ## Gallery acceptance checks

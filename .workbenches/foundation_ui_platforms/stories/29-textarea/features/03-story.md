@@ -277,6 +277,75 @@ Scenario: Restore named references and their copied text
   And Status reads "Draft restored"
 ```
 
+
+### Editor, chat and pasted images
+
+Kit `textarea_story.rs` uses a 560-pixel section width for the main field and chat.
+The first editor measures 320 pixels high. Eight pixels separate it from the action row.
+Two extra-small outlined buttons read Insert Text and Replace Text. The line and character position appears at the opposite edge.
+Both actions use “Hello 你好”. Insert Text adds it at the caret. Replace Text replaces the current selection.
+The caret finishes after the added text. No Wrap uses a 200-pixel height and horizontal scrolling for long lines.
+Auto Grow and Auto Grow with No Wrap start at one line and stop growing at five.
+Spell Check grows from two lines to five. Its first word is “Teh”. Preserve that spelling for the example.
+
+The chat field grows from one line to five. Shift with Enter starts a new line.
+Enter removes outer white space before sending. A blank value adds no message.
+Show messages above the field in muted rounded rows. Leave four pixels between messages and eight pixels before the field.
+Use eight pixels of horizontal padding and four pixels of vertical padding in each message.
+
+The composer also grows from one line to five. Each pasted image adds a separate attachment above the field.
+Start at “pasted-image-0.png”. Increase the number for each image, including several images in one paste.
+Use the small FileText drawing and a ghost Close action. Show the image format, a spaced hyphen, the byte count and “bytes”.
+Hover repeats the format and size. A paste without images follows ordinary text editing.
+
+```gherkin
+Scenario: Keep a line break inside a chat message
+  Given I enter "first", Shift with Enter and "second" in chat
+  When I press Enter
+  Then one message contains both lines in order
+  And the chat field clears
+
+Scenario: Preserve the remaining attachment name
+  Given the composer contains pasted-image-0.png and pasted-image-1.png
+  When I close pasted-image-0.png
+  Then only pasted-image-1.png remains above the field
+
+Scenario: Keep increasing the attachment number
+  Given I remove the first two pasted images
+  When I paste another image
+  Then the attachment reads "pasted-image-2.png"
+```
+
+
+### Original editing samples
+
+The No Wrap example has six rows in a 200-pixel frame.
+The following three lines each occupy one logical line. A final line break follows the third line.
+Use horizontal scrolling to reach their ends.
+
+```text
+This is a very long line of text to test if the horizontal scrolling function is working properly, and it should not wrap automatically but display a horizontal scrollbar.
+The second line is also very long text, used to test the horizontal scrolling effect under multiple lines, and you can input more content to test.
+The third line: Here you can input other long text content that requires horizontal scrolling.
+```
+
+Auto Grow starts with the following text. It grows from one to five rows and permits wrapping.
+
+```text
+Hello 世界 this is a very long line of text to test if the horizontal scrolling function is working properly, and it should not wrap automatically but display a horizontal scrollbar.
+The second line is also very long text, used to test the horizontal scrolling effect under multiple lines, and you can input more content to test.
+The third line: Here you can input other long text content that requires horizontal scrolling.
+```
+
+Auto Grow with No Wrap starts with “Hello 世界，this is GPUI component.”
+It has the same row limits. A long line scrolls horizontally.
+
+Spell Check starts with this deliberate misspelling.
+
+> Teh words this spell checker does not know are underlined; right-click one for what it guesses.
+
+Use the secondary pointer button on an underlined word to inspect suggestions. Keep the original text until a replacement applies.
+
 <!-- kit-reference-end -->
 
 ## Context

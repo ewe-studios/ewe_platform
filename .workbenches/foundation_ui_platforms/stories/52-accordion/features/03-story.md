@@ -128,6 +128,13 @@ Kit sources under `crates` — `component/src/accordion.rs`, `component/src/them
 ### Live Kit observation on Mac
 
 The toolbar exposes Size: Medium and Options. Four headings precede the three custom headings. The disabled heading has no active button.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Default, disabled item content | This item cannot be expanded. |
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -1,5 +1,148 @@
 # Findings
 
+## Review forty gallery headings and the Editor tabs
+
+The first scan ignores state images and separate example files. Input Group alone has twelve more sections in examples.rs.
+A heading match cannot prove a user action. Reveal jump button exposes Latest. Only Latest returns to message 18.
+
+## Acceptance scenarios for three gallery pages
+
+A panel can point up while it sits below a button. Record the panel and pointer positions separately.
+
+## Popover placement and two dismissal examples
+
+The Popover message describes a preferred direction. The measured pane edges determine the visible result. Restore button also restores the original help text.
+
+## Open country list and lower gallery examples
+
+The Select menu omits country codes. The field retains the code. Scrolling reveals four Shimmer examples below Play once. Still images cannot establish timing.
+
+## Select size and keyboard observations
+
+The first framework supplies the reported value. The phone prefix can change independently while the regular fields stay disabled.
+
+## Combobox popup and keyboard observations
+
+A disabled choice can have a keyboard highlight. The pinned list can show three checks and one chosen name. Read the trigger and checks separately.
+
+## Editor matching and read-only controls
+
+Whole Word keeps both arrows visible at zero matches. The accessibility tree omits those buttons. Use the image for their dimmed appearance.
+
+## Kit chart captions and repeated data
+
+Kit uses Automotive for both statement footers. The annual revenue comparison uses all months. Its December tooltip uses one month.
+
+## Circular and radar chart details
+
+The first Chart image shows an unfinished sweep. Only Plan Mix keeps deliberate gaps. Review Grades keeps six dots after hover ends.
+
+## Live Editor and Editor Diff interactions
+
+Find changes the available height in one pane. Vertical scrolling still follows the same source line in both panes.
+Closing Find returns the two change marks to the same height.
+
+## Live Kit readings for the chart families
+
+A hidden axis label does not remove its candle. The June 6 candle remains readable between printed dates.
+Some tooltips use exact counts while their bar labels use rounded thousands.
+
+## Button and Icon at the same window width
+
+The custom button fixes the target width. The toolbar still determines the heart drawing size.
+A 24-pixel target alone gives no evidence of an 18-pixel drawing.
+
+## Observed right pane minimum
+
+Compact right moves the divider 100 pixels in the live Mac window. Reset restores the starting position.
+The Icons combobox uses single selection even though its renderer can describe a count.
+
+## Menu alternatives and example values
+
+A single menu can mix options, separators and commands. Read all alternatives in source order.
+Chart uses the unrounded monthly values to calculate the percentage.
+
+## Kit menus, chart names and live focus return
+
+Menu entries, chart series and portrait names can differ from visible headings.
+Read nested menus and distinguish the visible sender from the avatar name.
+
+## Nested layout and time boundaries
+
+Read the displayed label and measure the drag separately. Bottom grows to about 199 pixels in the recorded window.
+The focus walkthrough lost its desktop connection. The initial viewport is measured and later focus steps follow source order.
+
+## Kit display details and shared settings
+
+The Label mask hides three values together. The search text stays visible.
+Two privacy switches share the same wording but keep separate values.
+
+## Live Calendar, Pagination, Radio and Rating examples
+
+An unavailable date can hold the keyboard position while a different date stays selected.
+A star can change color on hover while its reported value stays off.
+
+## Kit data views and scrolling
+
+The visible range can include clipped rows. Record the range and a legible row together.
+The two invoice tables differ in both column count and row count.
+
+## Chart rows at four panel widths
+
+Each group starts on a new row. Count the six separators separately.
+At 608 pixels, the two Orders cards have different widths.
+
+## Desktop Inspector, window layers and shared editing examples
+
+Malformed JSON preserves the selected style. An unknown Rust method can coexist with valid changes.
+Issue #2610 tracks the stale Inspector diagnostic after Reset. Touch measurements come from Kit source only.
+
+## Color selection and shared control references
+
+The empty color field adds its hexadecimal preview after a color becomes available. This changes the panel height.
+A blue preview can coexist with a red selection until the user accepts a new color.
+
+## Shared controls and exact Command searches
+
+The stock query “a” returns nine matches. The initial visible rows omit the final two until scrolling.
+The speech button, compact level strip and full-width wave use separate scales. The active speech details come from source only.
+
+## Correct the LineChart reference images
+
+Monthly Revenue uses bars. Monthly Recurring Revenue uses a line and a separate data series.
+Use the plot, title and measure together when selecting an image.
+
+## Kit action results and initial values
+
+A stored value can exceed the number of visible cells. The custom code example supplies six digits and displays four.
+A message handler alone does not establish a visible menu choice. The delayed submenu exposes three numbered items.
+
+## Exact example text in 35 Kit features
+
+A screenshot of a populated field does not show its empty prompt. A custom command row can display a different label from its search key.
+The Kit story supplies both distinctions.
+
+## Chart card order and pointer results
+
+A repeated title can identify different plots. Page Views reverses direction between cards 17 and 21.
+The Visitors tooltip gives each series separately. The upper boundary shows their sum.
+
+## Live observations for all 84 Kit pages
+
+Scrolling changes screen coordinates. Compare centers within each row and record the window size and scroll position.
+On Button, the six horizontal centers stay fixed during loading. Only the two end controls use open rings.
+Avatar changes the distance between face centers when the size changes. Fixed examples retain their size.
+
+## Avatar groups, Bubble and Breadcrumb
+
+The upper portrait group takes six entries and displays three. The lower group takes eleven and displays five before the marker.
+The two groups have different total widths. Center each group separately.
+
+## Shell motion and theme filtering
+
+Kit uses different rules for displayed color digits and equality. Compare all four rounded channels for value filtering.
+The Shell motion card has a fixed example price. The two quote boards share changing prices.
+
 ## Nested artwork and interaction sequences
 
 Some examples use additional files for their symbols. Read the shared composer and the nested examples before counting the drawings.

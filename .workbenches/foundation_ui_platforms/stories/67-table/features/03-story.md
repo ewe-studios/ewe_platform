@@ -126,6 +126,43 @@ Searching Table first selects DataTable. Choose the second result, Table. Size: 
 The first table exposes seven data rows with five cells each. A two-cell summary follows.
 The next table starts with four cells per data row. Keep the tables separate.
 
+
+### Read the two invoice tables together
+
+Kit `table_story.rs` gives these values in display order. The fourth method uses two lines in one cell.
+
+| Invoice | Status | Method | Amount | Date |
+| --- | --- | --- | ---: | ---: |
+| INV001 | Paid | Credit Card | $250.00 | 2024-01-15 |
+| INV002 | Pending | PayPal | $150.00 | 2024-02-01 |
+| INV003 | Unpaid | Bank Transfer | $350.00 | 2024-02-15 |
+| INV004 | Paid | Credit Card<br>Master Card / Visa | $450.00 | 2024-03-01 |
+| INV005 | Paid | PayPal | $550.00 | 2024-03-15 |
+| INV006 | Pending | Bank Transfer | $200.00 | 2024-04-01 |
+| INV007 | Unpaid | Credit Card | $300.00 | 2024-04-15 |
+
+Default gives Invoice 150 pixels. Status spans the status and method cells.
+Use extra-small outlined tags with success, warning and danger colors for Paid, Pending and Unpaid respectively.
+Align Amount and Date to the right in both tables. Each row takes the hover color under the pointer.
+
+```gherkin
+Scenario: Read the complete invoice summary
+  Given Default shows all seven invoices
+  When I read below INV007
+  Then Total spans the first three columns
+  And $2,250.00 aligns right across the last two columns
+  And the caption reads “A list of your recent invoices.”
+
+Scenario: Read the shorter set
+  Given the Default table ends with its caption
+  When I continue to Bordered
+  Then the rounded one-pixel frame contains INV001 through INV006
+  And the headers read Invoice, Method, Amount and Date
+  And Invoice occupies 100 pixels
+  And rows two, four and six have the alternate background
+  And the table ends after INV006 without a summary or caption
+```
+
 <!-- kit-reference-end -->
 
 ## Context

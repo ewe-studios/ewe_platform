@@ -3,13 +3,66 @@
 <!-- shared-kit-start -->
 ## Kit reference for this shared example
 
-Use only the named chart examples in this story. Other charts can share the same image.
+Use [cards 37 and 38 in the Chart story](../../102-chart/features/03-story.md#read-all-38-chart-cards-in-order).
+The final pair shows fiscal year 2025 on the left and 2024 on the right. Only the first graph includes signed growth.
 
 [Related Kit page](../../102-chart/features/03-story.md) · [Page measurements](../../102-chart/checks/04-acceptance/visuals.md)
 
 [Kit source and scope](../research/01-source.md)
 
-![sankey chart in the Kit gallery, 13-chart-page17 with light theme](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+![Final candles above both annual income statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+
+### Read the same node in both years
+
+At the bottom of the 953 × 1038 light Kit window, the left and right cards start at x 271 and 612.
+The blue Automotive nodes sit near (351, 778) and (692, 770). B means billions of dollars.
+
+```gherkin
+Scenario: Inspect the first Automotive node
+  Given both income statements are visible
+  When I point to Automotive in fiscal year 2025
+  Then one row contains a blue swatch, Automotive and $82.06B
+  And the red percentage beside the node stays outside the tooltip
+
+Scenario: Switch periods
+  Given the single-row Automotive tooltip is visible
+  When I point to Automotive in fiscal year 2024
+  Then the previous tooltip disappears
+  And the new box has Automotive as its bold first line
+  And the second line contains a blue swatch and $87.60B
+  And the box contains no percentage
+```
+
+The narrow view abbreviates some node captions. Keep the full name in the tooltip.
+The two card summaries stay in place when moving between years.
+
+
+### Distinguish the footer from Total Revenue
+
+Use the [last two cards](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Kit `chart_story.rs` takes the footer from the first node, Automotive.
+The printed M means millions of dollars. The diagram uses billions.
+Both captions read “How revenue flows into profit and expenses”.
+Place a source without an incoming band one column before its earliest destination. Allow 40 pixels between nodes.
+Use ten-pixel node widths. Keep even the smallest node and band at least one pixel thick.
+Place the first column labels on the left and the last column labels on the right. Center intermediate labels above their nodes.
+Scale the bands by the square root of their values so that small flows stay visible.
+
+```gherkin
+Scenario Outline: Read the footer beneath the correct statement
+  Given I can see TSLA Income Statement for <period>
+  When I follow the Automotive band into Total Revenue
+  Then Automotive shows <automotive>
+  And Total Revenue shows <total>
+  And the bold footer reads <summary>
+  And the footer has no trend icon
+
+  Examples:
+    | period  | automotive | total   | summary                                           |
+    | FY 2025 | $82.06B    | $94.83B | $82056.0M of revenue, down 6.3% year over year |
+    | FY 2024 | $87.60B    | $97.69B | $87604.0M of revenue, down 3.5% year over year |
+```
+
 <!-- shared-kit-end -->
 
 ## Context

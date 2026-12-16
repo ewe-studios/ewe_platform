@@ -232,6 +232,41 @@ Scenario: Search settings without changing the gallery page
   And the gallery still selects Settings
 ```
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Font, size | Adjust the font size for better readability between 8 and 72. |
+| Font, line height | Adjust the line height for better readability between 8 and 32. |
+| Other, custom field | A custom element field with reset support via `on_reset`. |
+| Update group | Updates |
+| Update notifications | Receive notifications about updates and news. |
+| Automatic updates | Automatically download and install updates. |
+| Application name | GPUI Component |
+| Links group | Links |
+| Repository link | Open the GitHub repository in your default browser. |
+| Website action | Website... |
+| Website description | Official website and documentation for the GPUI Component. |
+| Font shortcut | Open General › Font |
+| Search shortcut | Search "update" |
+
+Open General › Font navigates to the Font group. Search "update" puts update in the query field.
+Keep the search result separate from the Font shortcut.
+
+
+### Read all three destinations under Links
+
+The table reproduces the choices in Kit `settings_story.rs`. The button labels end with three periods.
+
+| Setting | Button | Description | Destination |
+| --- | --- | --- | --- |
+| GitHub Repository | Repository... | Open the GitHub repository in your default browser. | `https://github.com/longbridge/gpui-kit` |
+| Documentation | Rust Docs... | Rust doc for the `gpui-component` crate. | `https://docs.rs/gpui-component` |
+| Website | Website... | Official website and documentation for the GPUI Component. | `https://gpui-kit.com/` |
+
+The Website button uses an outline. Each button opens only the destination on its own row.
+
 <!-- kit-reference-end -->
 
 ## Context

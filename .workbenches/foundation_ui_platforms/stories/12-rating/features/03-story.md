@@ -93,6 +93,27 @@ Kit source under `crates/component/src` — `rating.rs`.
 Size starts at Medium. The first five ratings report on, on, on, off and off.
 Each name includes its position and the total, from “Rate 1 out of 5” through “Rate 5 out of 5”. The disabled row follows.
 
+
+### Read star states when the value reaches zero
+
+In the live 953 × 1038 light window, the Medium star centers sit at x 564, 584, 604, 624 and 644.
+Default, Disabled and Color use y 266, 388 and 510. Their frames each measure 666 × 54 pixels.
+Each star has a separate name from “Rate 1 out of 5” through “Rate 5 out of 5”.
+The on state follows the filled shape. A temporary hover color alone leaves the state off.
+
+```gherkin
+Scenario: Clear the first active star and read the other rows
+  Given Default and Color each start at three and Disabled starts at two
+  When I activate Rate 1 out of 5 in Default
+  Then all ten stars in Default and Color have outline shapes and report off
+  And only the first two stars in Disabled report on
+  And those two stars remain solid green
+  And all five buttons in Disabled remain unavailable
+```
+
+Kit `rating.rs` gives the focused enabled star a two-pixel ring without blur or offset.
+Enter and Space activate the focused star. Activating a filled star leaves only earlier stars filled.
+
 <!-- kit-reference-end -->
 
 ## Context

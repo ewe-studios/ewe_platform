@@ -189,6 +189,49 @@ Scenario: Preserve the two rotated copies
   And only the middle heart has a diagonal slash
 ```
 
+
+### Actions in a 953 × 1038 light window
+
+The two lenses center at x 423 and 458. Search, Searching and Actions center at x 531, 648 and 755.
+All five centers share y 236. The message starts at x 416 under the first lens.
+The menu spans approximately x 719–848 and y 255–290. It aligns with the left edge of Actions.
+The only item has a small lens before Search.
+The right arrows center at x 584 and 682. The seven symbols run from x 502 to 706.
+The three heart centers sit at x 556, 604 and 652 on y 903.
+
+```gherkin
+Scenario: Keep the menu report after pressing the crossed heart
+  Given I press Search and open Actions
+  And the button report remains visible under the lenses
+  And I select Search with Down and Return
+  When I press the red crossed heart
+  Then the report still reads "Search selected from the menu."
+  And the red slash stays on the middle heart
+```
+
+
+### Compare the three heart buttons with the standalone symbols
+
+The following centers use the live 953 × 1038 light Mac window at the top of Icon.
+Both right arrows sit at y 433. Clone precedes the arrow at x 584 and Entity precedes the arrow at x 682.
+The seven unboxed symbols share y 588. Their centers are x 502, 536, 570, 604, 638, 672 and 706.
+Green Maximize and red Minimize sit at (584, 742) and (624, 742).
+
+```gherkin
+Scenario: Compare the three ghost buttons
+  Given the Icon Buttons section is visible at the top scroll position
+  When I inspect the symbols at y 903
+  Then the gray outline heart centers at x 556
+  And the red crossed heart centers at x 604
+  And the green outline heart centers at x 652
+  And all three outlines occupy about 15 pixels across inside their 32-pixel buttons
+  And the middle heart alone has a diagonal slash
+```
+
+At the bottom scroll limit the three centers move to y 783.
+Custom Size shows 10 in a single 20-pixel outlined square at (604, 942). The square contains no heart.
+The top section keeps its latest search response above Cloning and views.
+
 <!-- kit-reference-end -->
 
 ## Context

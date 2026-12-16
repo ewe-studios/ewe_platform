@@ -24,7 +24,7 @@ Two named elements have different styles.
 - B2. I submit an invalid width. The previous width stays in effect.
 - B3. I inspect an invalid style entry. A diagnostic appears beside the edit and the selected element keeps its size.
 - B4. I switch selection between two named elements. The inspector shows the second element and its style.
-- B5. I submit an invalid edit. The diagnostic appears without changing either element.
+- B5. I submit invalid JavaScript Object Notation (JSON) text. The diagnostic appears without changing either element.
 
 ## Examples
 

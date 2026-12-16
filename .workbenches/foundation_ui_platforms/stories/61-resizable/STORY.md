@@ -35,7 +35,7 @@ Choose “Compact left → 100” to prepare the reset example.
 ### Activities
 
 - Drag Bottom above 150 pixels. Compare hiding Left with fixed and growing sides.
-- Compact and reset each outer pane. Check the [right pane discrepancy](research/01-source.md#right-pane-minimum).
+- Compact and reset each outer pane. Check the [observed right pane minimum](research/01-source.md#right-pane-minimum).
 - Check that resizing the left pane preserves all three pane names.
 
 ## Entities and aggregates

@@ -94,6 +94,31 @@ Scenario: Choose GroupBox among matching titles
 ### Live Kit observation on Mac
 
 All activity, Product updates and Account activity start clear above Save preferences. In the next group the first switch starts on and the second starts off.
+
+### Change a single setting in each box
+
+Kit `group_box_story.rs` starts all three notification boxes clear. The Filled switches start on and off respectively.
+Without Title starts on. Appearance starts at System. The two Save buttons have no persistence action in this example.
+
+```gherkin
+Scenario: Select only All activity
+  Given no notifications are selected
+  When I check All activity
+  Then Product updates and Account activity remain unchecked
+  And Save preferences stays below the three choices
+
+Scenario: Distinguish two identically worded privacy switches
+  Given both switches named Make profile private and hide activity are on
+  When I turn off the switch in Without Title
+  Then the same wording in Filled still has its switch on
+  And Include private contributions on my profile remains off
+  And System remains selected in Appearance
+```
+
+Custom Style uses a semibold title with a single text-height line and 12 pixels of horizontal padding.
+The rounded content has a two-pixel border and 16 pixels of horizontal and 12 pixels of vertical padding.
+Display title_style and GroupBox as inline code in the explanation.
+
 <!-- kit-reference-end -->
 
 ## Context

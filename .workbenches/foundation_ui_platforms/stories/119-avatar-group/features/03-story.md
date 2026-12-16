@@ -10,6 +10,23 @@ In Group, show three overlapping portraits above five portraits and a separate e
 [Kit source and scope](../research/01-source.md)
 
 ![avatar group in the Kit gallery, 06-avatar with light theme](../../../design/explorer-review/reference/light/06-avatar.jpg)
+
+### Both rows in the Avatar example
+
+Use the [account order and exact group widths](../../99-avatar/features/03-story.md#portrait-order-and-fallback-details).
+Keep the two rows on the same center line. The upper row hides three accounts without a marker.
+The lower row hides six accounts behind one separate ellipsis.
+
+```gherkin
+Scenario: Keep the fifth portrait before the marker
+  Given both groups use Medium
+  When I choose Small
+  Then the upper group spans approximately 58 pixels
+  And the lower group spans approximately 119 pixels
+  And account 150917089 remains the fifth visible portrait
+  And four pixels separate its edge from the ellipsis
+```
+
 <!-- shared-kit-end -->
 
 ## Context

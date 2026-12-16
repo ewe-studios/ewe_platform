@@ -4,6 +4,19 @@
 
 The previous plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
 
+## Chart reference and scope
+
+Use the [38 cards and their original images](../features/03-story.md#read-all-38-chart-cards-in-order).
+Keep the [data tables](../checks/04-acceptance/values.md) in source order.
+Use the [pointer examples](../features/03-story.md#read-values-with-the-pointer) for guides, amounts and dismissal.
+
+1. Keep all eight groups in order. Start each group on a new row.
+2. Match each card by group, position and variant. Several cards share a title.
+3. Preserve the [first row](../../../design/explorer-review/reference/light/13-chart.jpg) and [last row](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+4. Apply the same layout rules to all intermediate rows.
+5. Keep Replay above the scrolling cards. Repeat the entrance at the current position.
+6. Preserve values when the number of columns changes.
+
 ## Acceptance tests first
 
 Use an independent fixture for each scenario in `tests/acceptance/`.

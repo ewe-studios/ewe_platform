@@ -113,6 +113,46 @@ Searching for `marker` leaves only **Marker**. Keep the heading and status name 
 
 The two named actions are Retry and Open draft, in that order.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Alignment, short notice | Messages are end-to-end encrypted |
+| Alignment, long notice | The answer was stopped before it finished. Edit the question or ask again, and a long notice wraps around its center. |
+| Alignment, failure | The message could not be sent. |
+| Status, delivery failure | Message could not be delivered |
+| Loading styles | shadcn/ui · Loading messages… |
+| Loading styles | ChatGPT · Thinking |
+| Shimmer settings, direction | Right-to-left sweep |
+| Shimmer settings, color | Semantic primary highlight |
+| Shimmer settings, single pass | Play the highlight once |
+| Shimmer settings, off | Loading is disabled |
+| Border | New replies since your last visit |
+| Links and buttons, link | Open the component documentation |
+| Links and buttons, draft | A saved draft is ready |
+
+
+### Separate the shimmer sample from the marker
+
+The muted line “Reusable shimmer without a Marker” follows “Custom color, width, and direction”.
+Keep this independent animated line before Shimmer settings. It has no marker symbol.
+
+
+### Follow the lower Marker examples
+
+Read six separate settings from “Faster highlight sweep” through “Loading is disabled”.
+Today divides two rules. The next divider adds a star before Pinned messages.
+The unread count and reply line have separate bottom edges.
+An information circle precedes the underlined documentation link.
+An outline star precedes “A saved draft is ready”. Open draft sits to its right.
+The last strip shows an outline star and “Pinned message” on a rounded accent surface.
+Only the divider uses the plural “Pinned messages”.
+
+![Six settings precede the two dividers.](../../../design/explorer-review/reference/states/44-marker-settings.jpg)
+
+![Border, Links and buttons, and Custom style follow the dividers.](../../../design/explorer-review/reference/states/44-marker-end.jpg)
+
 <!-- kit-reference-end -->
 
 ## Context

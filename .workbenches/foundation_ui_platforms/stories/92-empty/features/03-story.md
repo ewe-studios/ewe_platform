@@ -114,6 +114,75 @@ Searching for `empty` leaves only **Empty**. Keep the heading and status name eq
 ### Live Kit observation on Mac
 
 The search field for projects initially contains Archive. It exposes Clear and Clear search. The separate page search starts empty. The last button reads 添加文件….
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Custom content, empty page query | Search pages… |
+| Default, description | You haven't created any projects yet. Get started by creating your first project. |
+| Outline, description | Upload files to your cloud storage to access them anywhere. |
+| Outline, action | Upload files… |
+| Upload files dialog | Connect your file picker to this action to choose files for upload. |
+| Avatar, heading | Alex is offline |
+| Avatar, description | You can leave a message for Alex to read when they're back. |
+| Avatar, action | Leave a message… |
+| Message Alex dialog | Your message composer can open here while the empty state stays in the background. |
+| Avatar group, heading | No team members |
+| Avatar group, description | Invite your team to collaborate on this project. |
+| Avatar group, action | Invite members… |
+| Invite members dialog | Your invitation form can compose the existing Input and Button components here. |
+| Search, no result | No projects found |
+| Search, recovery | Try a different search or clear the query to see all projects. |
+| Custom content, heading | Looking for a project? |
+| Custom content, description | The page you're looking for doesn't exist. Try searching for another page. |
+| Custom content, help | Need help? |
+| Custom content, link | Read the documentation |
+| Constrained layout, heading | 还没有共享文件 |
+| Constrained layout, description | 将文件添加到此项目后，团队成员就能在这里查看、讨论和继续编辑。较长的说明也应该完整显示。 |
+| 添加文件 dialog | 选择要与团队共享的文件。 |
+| Minimal, heading | No recent activity |
+| Minimal, description | New activity will appear here. |
+
+The action in Outline opens Upload files. The individual avatar opens Message Alex through Leave a message….
+The group opens Invite members through Invite members…. Keep each dialog message with its own action.
+Keep the entire Chinese description visible in the constrained example. Let it wrap within the frame.
+
+
+### Refresh the empty notification list
+
+```gherkin
+Scenario: Keep the empty list after a refresh
+  Given Background shows "No notifications"
+  And the description reads "You're all caught up. New notifications will appear here."
+  When I activate Refresh with the clockwise arrow
+  Then the notification reads "No new notifications"
+  And the empty list remains visible
+```
+
+
+### Distinguish the single and grouped portraits
+
+Kit `empty_story.rs` uses Alex Morgan from portrait 5518 for Alex is offline.
+The Avatar group repeats Alex Morgan first, then Taylor Lee from 28998859 and Sam Chen from 20092316.
+Keep that order and the three identities when the portraits overlap.
+
+### Compare the lower examples at 1600 × 1200
+
+Center three overlapping circular portraits above No team members. Keep the invitation action below the description.
+The Archive field spans x 288–1566. Put the search symbol on the left and the clear symbol on the right.
+Center No projects found, the explanation and Clear search below that field.
+In Custom content, center the narrower Search pages… field at x 735–1118.
+Place Need help? beside the underlined Read the documentation link below it.
+The constrained card centers on the page. Align its Inbox symbol, Chinese text and button to the left inside the card.
+Minimal centers two lines without any symbol or action.
+
+### Kit window at 1600 × 1200
+
+![Avatar group precedes the Search example with Archive in its field.](../../../design/explorer-review/reference/states/kit-empty-mid.png)
+
+![Custom content, Constrained layout and Minimal end the page.](../../../design/explorer-review/reference/states/kit-empty-end.png)
+
 <!-- kit-reference-end -->
 
 ## Context

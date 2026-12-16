@@ -3,17 +3,58 @@
 <!-- shared-kit-start -->
 ## Kit reference for this shared example
 
-Use only the named chart examples in this story. Other charts can share the same image.
+Use [cards 33–36 in the Chart story](../../102-chart/features/03-story.md#read-all-38-chart-cards-in-order).
+The Daily and Narrow bodies examples precede Wide bodies and Every tenth label. All four show the same 40 sessions.
 
 [Related Kit page](../../102-chart/features/03-story.md) · [Page measurements](../../102-chart/checks/04-acceptance/visuals.md)
 
 [Kit source and scope](../research/01-source.md)
 
-![candlestick chart in the Kit gallery, 13-chart-page15 with light theme](../../../design/explorer-review/reference/light/13-chart-page15.jpg)
+![All four candle examples below the area group](../../../design/explorer-review/reference/light/13-chart-page16.jpg)
 
-![candlestick chart in the Kit gallery, 13-chart-page16 with light theme](../../../design/explorer-review/reference/light/13-chart-page16.jpg)
+![Revenue comparison and intraday area above the first two candle cards](../../../design/explorer-review/reference/light/13-chart-page15.jpg)
 
-![candlestick chart in the Kit gallery, 13-chart-page17 with light theme](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+![Final candles above both annual income statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+
+### Inspect a day between axis labels
+
+These live readings use the 953 × 1038 light Mac window.
+Read Open, High, Low and Close in that order under the date. Align amounts at the right.
+All four swatches follow the direction of the session. A vertical band marks the session.
+
+| Card | Date | Open | High | Low | Close | Swatches |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Daily | Jul 25 | $187.45 | $188.32 | $185.14 | $185.97 | Red |
+| Every tenth label | Jun 6 | $189.83 | $190.63 | $188.50 | $190.42 | Green |
+
+```gherkin
+Scenario: Inspect the fifth session with sparse labels
+  Given Every tenth label prints Jun 13, Jun 27, Jul 11 and Jul 25
+  When I point to the fifth candle
+  Then the box shows Jun 6 and the four green values above
+  And the time axis retains its original four labels
+```
+
+On Daily, the Jul 25 box opens to the left of the final candle. Its closing value matches the footnote.
+
+
+### Locate the penultimate session
+
+The [last full candle row](../../../design/explorer-review/reference/light/13-chart-page17.jpg) shows the pointer on Jul 24.
+All four subtitles begin “Jun 2 – Jul 25 2025 · ”. Append Daily, Narrow bodies, Wide bodies or Every tenth label.
+The first three axes show Jun 6, Jun 13, Jun 20, Jun 27, Jul 4, Jul 11, Jul 18 and Jul 25.
+The last shows Jun 13, Jun 27, Jul 11 and Jul 25.
+
+```gherkin
+Scenario: Inspect the candle immediately before Jul 25
+  Given the Every tenth label card shows four date labels
+  When I point to the second candle from the right
+  Then the vertical guide crosses Jul 24
+  And the box opens to its left above the axis
+  And four green markers precede Open $188.19, High $189.71, Low $186.16 and Close $188.27
+  And the final red candle remains visible on the right
+```
+
 <!-- shared-kit-end -->
 
 ## Context

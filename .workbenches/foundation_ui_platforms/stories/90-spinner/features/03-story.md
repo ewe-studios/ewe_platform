@@ -105,6 +105,27 @@ At Medium the dark spoke symbol centers at (698,264). Blue and green spokes sit 
 The large dark example centers at (698,562). The two open rings sit at x=686 and 710 at y=723.
 The first ring is dark and the second is blue-green. The final three spoke symbols center at x=674, 698 and 722 at y=860.
 
+
+### Compare direction within the Easing row
+
+Kit `spinner_story.rs` uses Loader for all three timing examples.
+The period is 800 milliseconds. Read these positions relative to the start of each symbol.
+The middle symbol travels one turn forward and then retraces that turn within the same period.
+The last symbol covers almost all its rotation early. Its remaining fraction equals the fifth power of the remaining time fraction.
+
+```gherkin
+Scenario: Distinguish three rotations at the midpoint
+  Given motion is enabled and the three Easing symbols start together
+  When 400 milliseconds elapse
+  Then the left symbol has turned halfway
+  And the middle symbol reaches its original orientation and reverses
+  And the right symbol has completed 31 of 32 equal parts of a turn
+  And the centers remain fixed
+```
+
+At 600 milliseconds the left symbol reaches three quarters of a turn.
+The middle symbol passes halfway on its return. The right symbol has only one part in 1024 left.
+
 <!-- kit-reference-end -->
 
 ## Context

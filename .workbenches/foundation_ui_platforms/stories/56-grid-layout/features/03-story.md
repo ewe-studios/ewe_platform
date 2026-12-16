@@ -16,8 +16,8 @@ Page description — “A grid whose items can be dragged and resized into place
 
 | Heading | Description |
 | --- | --- |
-| Dashboard | Drag a tile to move it and drag its corner to resize it. Click a tile,                          then use the arrow keys to move it and Shift with the arrow keys to                          resize it. |
-| Drag Handle | Tiles move only by their header, leaving the body free for its own                          pointer interaction. |
+| Dashboard | Drag a tile to move it and drag its corner to resize it. Click a tile, then use the arrow keys to move it and Shift with the arrow keys to resize it. |
+| Drag Handle | Tiles move only by their header, leaving the body free for its own pointer interaction. |
 
 ### Original Kit image measurements
 
@@ -115,6 +115,45 @@ Searching for `gridlayout` leaves only **GridLayout**. Keep the heading and stat
 ### Live Kit observation on Mac
 
 Vertical starts selected. Horizontal and Free start clear. Prevent collision and One column both start off.
+
+### Read the two grids by position
+
+Kit `grid_layout_story.rs` counts columns and rows from zero. Each start gives column then row.
+Each span gives width then height in cells. Dashboard uses twelve columns.
+
+| Tile | Start | Span | Value | Detail |
+| --- | --- | --- | --- | --- |
+| Revenue | 0, 0 | 6 × 4 | $48,210 | Up 12% from last week |
+| Orders | 6, 0 | 3 × 2 | 1,284 | 312 awaiting shipment |
+| Visitors | 9, 0 | 3 × 2 | 23,906 | Peak at 14:00 |
+| Conversion | 6, 2 | 6 × 2 | 5.4% | Target 6% |
+| Refunds | 0, 4 | 4 × 3 | 18 | Two need review |
+| Inventory | 4, 4 | 4 × 3 | 92% | Three products low |
+| Notes | 8, 4 | 4 × 3 | Pinned | Locked in place: other tiles flow around it |
+
+Revenue has a minimum span of 3 × 2. Conversion has a maximum span of 8 × 4.
+Editable controls both dragging and resizing. One column changes presentation without replacing the saved grid.
+Arrow keys move the selected tile. Hold Shift with an arrow to resize it.
+
+```gherkin
+Scenario: Read the first selection before moving a tile
+  Given Dashboard says “Rearrange a tile to see the saved layout.”
+  When I click Revenue
+  Then the small muted line reads “Selected: revenue”
+  And the seven tiles keep their positions
+
+Scenario: Keep the last change visible
+  Given I change the Dashboard layout
+  When I select another tile without moving it
+  Then the line still lists the latest positions and spans separated by centered dots
+  And the pinned tile entry reads “notes (8, 4) 4×3”
+```
+
+Drag Handle has six columns. Revenue and Orders take three columns each across the first three rows.
+Visitors and Conversion take two and four columns across the next two rows.
+Drag from the muted header above the one-pixel rule. Body interaction leaves the tile in place.
+The header has 16 pixels of horizontal padding and eight vertically. The body has 16 pixels on each side.
+
 <!-- kit-reference-end -->
 
 ## Context

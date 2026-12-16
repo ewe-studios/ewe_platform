@@ -128,6 +128,18 @@ Kit source under `crates/component/src` — `input/number_input.rs`.
 Normal Integer starts at 1 with both directions available. Disabled shows 100 with both directions disabled.
 Unsized Integer starts empty with Decrement disabled. Range starts at 10 with Increment disabled and Decrement available.
 
+
+### Empty field prompts
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Number with separators, empty field | Mask pattern |
+| Variable step, empty field | Styling |
+
+The first example starts at 1234.56, displays a thousands separator and changes by 100.
+The second starts at 0.9. One increase reaches 1.0. The next reaches 1.5.
+A decrease from 1.0 returns to 0.9.
+
 <!-- kit-reference-end -->
 
 ## Context

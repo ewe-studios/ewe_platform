@@ -96,6 +96,35 @@ Scenario: Choose DropdownButton among matching titles
 ### Live Kit observation on Mac
 
 Each of Export, Save and Open latest has its own More options button. Save has the help text “Save the current document”.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Toolbar menu | Options |
+| Result prefix | Last action: |
+
+The result starts at “Last action: Nothing yet”. Options lists Disabled, Loading, Selected, Compact and Shadow in that order.
+The three main actions report “Exported current view”, “Saved document” and “Opened latest file”.
+The menu choices report their own results. Opening Options alone preserves the current result.
+
+
+### Results from the split menus
+
+The export formats are comma-separated values (CSV) and Portable Document Format (PDF).
+Each choice replaces the text after “Last action:”. Opening a menu by itself keeps the previous result.
+
+| Main control | Menu choice | New result |
+| --- | --- | --- |
+| Export | Export all rows (.csv) | Exported as CSV |
+| Export | Download report (.pdf) | Exported as PDF |
+| Save | Save as new file… | Saved as a new file |
+| Save | Save as template… | Saved as a template |
+| Open latest | Quarterly Report.gpui | Opened Quarterly Report.gpui |
+| Open latest | Watchlist Layout.gpui | Opened Watchlist Layout.gpui |
+
+Pointing at Save shows “Save the current document”. The main Save action reports “Saved document”.
+
 <!-- kit-reference-end -->
 
 ## Context

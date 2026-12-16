@@ -114,3 +114,22 @@ Feature: Empty in the component gallery
     Given the 添加文件 dialog is open
     When I dismiss 添加文件
     Then the example still says 还没有共享文件
+
+  Scenario: Inspect the invitation group
+    Given Avatar group follows the single avatar
+    When I scroll the group into view
+    Then Alex Morgan, Taylor Lee and Sam Chen appear together in that order
+    And “No team members” appears above “Invite your team to collaborate on this project.”
+    And the small Invite members… button has a leading plus
+
+  Scenario: Keep the trailing space in the project query
+    Given wEb shows only Website and Search pages… contains guide
+    When I type one space after wEb
+    Then No projects found replaces Website and Clear search appears
+    And Search pages… still contains guide
+
+  Scenario: Read Minimal
+    Given Constrained layout is visible
+    When I scroll to Minimal
+    Then “No recent activity” appears above “New activity will appear here.”
+    And this example has no media, input, link or button

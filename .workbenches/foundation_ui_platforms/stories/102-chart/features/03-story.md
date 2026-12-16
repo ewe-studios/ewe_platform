@@ -408,7 +408,7 @@ Searching for `chart` leaves only **Chart**. Keep the heading and status name eq
 ### Follow the first chart drawing
 
 For charts with the standard entrance, the data draws over one second on first display.
-The drawing advances quickly at the start and slows near the final shape. Keep labels, axes and bounds stable during the reveal.
+The drawing advances quickly at the start and slows near the final shape. Keep axes and card bounds stable. Some labels fade in as the marks appear.
 
 Kit sources under `crates` — `component/src/theme/mod.rs`, `base/src/plot/appear.rs`.
 
@@ -425,6 +425,317 @@ The drawings below use a common preview size. The Kit image gives the final prop
 | <img src="../../../design/kit-icons/rotate-cw.svg" width="24" height="24" alt="rotate-cw"> | Replay uses the clockwise arrow. |
 | <img src="../../../design/kit-icons/trending-up.svg" width="24" height="24" alt="trending-up"> | Show an upward trend in the success color for zero and positive changes. |
 | <img src="../../../design/kit-icons/trending-down.svg" width="24" height="24" alt="trending-down"> | Show a downward trend in the danger color for negative changes. |
+
+
+### Read all 38 Chart cards in order
+
+Use the [original values](../checks/04-acceptance/values.md) and the [captions and periods](../checks/04-acceptance/visuals.md).
+Each card number gives reading order. The gallery does not print these numbers.
+Each image link shows the card in its Kit group. Each data link opens the corresponding table.
+ACME is the sample stock name. TSLA identifies Tesla shares. Both titles reproduce the Kit labels.
+The five numbered blues run from light to dark in the default light theme.
+For category colors, use blue 3 at 100%, 86%, 72%, 58% and 44% opacity in legend order.
+Area gradients start at 45% opacity and end at zero. Bar shading runs across the short dimension from 100% to 70%.
+
+Read one group at a time. Each group starts a new row.
+Visitors and the circular charts have a normal 16-pixel gap. Each later group starts after a horizontal rule.
+Each card stands 400 pixels tall. Use 16 pixels at each outer edge and between cards.
+Measure the list width without the sidebar. Two columns start at 608 pixels, three at 904 and four at 1200.
+Divide the remaining width equally among the cards present in that row.
+At two columns, Visitors and the second Orders card each fill a row alone.
+
+| Order | Card and Kit image | Values | Distinguishing details |
+| ---: | --- | --- | --- |
+| 1 | [Visitors](../../../design/explorer-review/reference/light/13-chart.jpg) | [daily devices](../checks/04-acceptance/values.md#daily-devices) | Stack Desktop above Mobile. Use blue 2 above blue 4. Label every eighth day. Fade both fills to the baseline. |
+| 2 | [Traffic Sources](../../../design/explorer-review/reference/light/13-chart.jpg) | [traffic sources](../checks/04-acceptance/values.md#traffic-sources) | Draw a solid pie of radius 90. Begin at noon. Follow the five legend categories clockwise. |
+| 3 | [Browser Share](../../../design/explorer-review/reference/light/13-chart.jpg) | [browsers](../checks/04-acceptance/values.md#browsers) | Draw a ring with radii 58 and 90. Center 63% over Chrome. Keep the central text separate from the legend. |
+| 4 | [Plan Mix](../../../design/explorer-review/reference/light/13-chart-page2.jpg) | [plans](../checks/04-acceptance/values.md#plans) | Draw a ring with radii 56 and 90. Separate adjacent sectors by 0.04 radians. Leave the center empty. |
+| 5 | [Revenue by Region](../../../design/explorer-review/reference/light/13-chart-page2.jpg) | [regions](../checks/04-acceptance/values.md#regions) | Draw a ring with radii 48 and 76. Connect five outer names with bent lines. Use the region name on hover. |
+| 6 | [Product Score](../../../design/explorer-review/reference/light/13-chart-page2.jpg) | [product scores](../checks/04-acceptance/values.md#product-scores) | Draw Alpha in blue 2 at 30% fill opacity. Show each score out of 100. |
+| 7 | [Alpha vs Beta](../../../design/explorer-review/reference/light/13-chart-page2.jpg) | [product scores](../checks/04-acceptance/values.md#product-scores) | Overlay Alpha and Beta in blues 2 and 4. Both use 25% fill opacity. Show both legend entries. |
+| 8 | [Review Grades](../../../design/explorer-review/reference/light/13-chart-page2.jpg) | [product scores](../checks/04-acceptance/values.md#product-scores) | Use a 64-pixel radius. Place dots on the Alpha outline. Put a grade badge under each dimension name. |
+| 9 | [Beta Profile](../../../design/explorer-review/reference/light/13-chart-page2.jpg) | [product scores](../checks/04-acceptance/values.md#product-scores) | Use five grid rings. Leave the blue 4 Beta outline empty inside. |
+| 10 | [Monthly Revenue](../../../design/explorer-review/reference/light/13-chart-page3.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Use solid guides, a money scale and blue 2 bars. Round only the top corners by 6 pixels. Target six month labels and three value ticks. |
+| 11 | [Revenue by Region](../../../design/explorer-review/reference/light/13-chart-page3.jpg) | [regions](../checks/04-acceptance/values.md#regions) | Use five vertical bars with 6-pixel top corners. Repeat the ring colors in its legend. Put dollar amounts above bars. |
+| 12 | [Visitors by Device](../../../design/explorer-review/reference/light/13-chart-page4.jpg) | [daily devices](../checks/04-acceptance/values.md#daily-devices) | Stack Desktop, Mobile, Tablet and Watch in blues 4 to 1. Use April 1 through 8 only. Limit bar width to 30 pixels. |
+| 13 | [Signups](../../../design/explorer-review/reference/light/13-chart-page4.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Use blue 2 with 8-pixel corners at both ends. Label all twelve values. |
+| 14 | [Orders](../../../design/explorer-review/reference/light/13-chart-page5.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Grow solid blue 2 bars upward. Keep all twelve month labels in calendar order. |
+| 15 | [Refunds](../../../design/explorer-review/reference/light/13-chart-page5.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Hang solid blue 3 bars from the top. Put values at the lower ends. |
+| 16 | [Top Products](../../../design/explorer-review/reference/light/13-chart-page6.jpg) | [products](../checks/04-acceptance/values.md#products) | Extend solid blue 2 bars right from the left edge. Show units beside bars. |
+| 17 | [Page Views](../../../design/explorer-review/reference/light/13-chart-page6.jpg) | [pages](../checks/04-acceptance/values.md#pages) | Extend solid blue 4 bars left from the right edge. Keep the page paths in source order. |
+| 18 | [Net Cash Flow](../../../design/explorer-review/reference/light/13-chart-page7.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Subtract expenses from revenue. Split at zero. Match the sign color on bars, labels and hover amounts. |
+| 19 | [Downloads](../../../design/explorer-review/reference/light/13-chart-page7.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Grow upward. Shade blue 2 across each bar. Target four month ticks. Retain twelve values. |
+| 20 | [Refunds](../../../design/explorer-review/reference/light/13-chart-page8.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Hang shaded blue 4 bars from the top. Repeat card 15 values. |
+| 21 | [Page Views](../../../design/explorer-review/reference/light/13-chart-page8.jpg) | [pages](../checks/04-acceptance/values.md#pages) | Grow right in blue 2 with vertical shading. Reverse the direction from card 17. |
+| 22 | [Top Products](../../../design/explorer-review/reference/light/13-chart-page9.jpg) | [products](../checks/04-acceptance/values.md#products) | Grow left in blue 4 with vertical shading. Reverse the direction from card 16. |
+| 23 | [Sessions](../../../design/explorer-review/reference/light/13-chart-page9.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Shade each blue 3 bar separately. Round all corners by 6 pixels. |
+| 24 | [Orders](../../../design/explorer-review/reference/light/13-chart-page10.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Apply one 45-degree blend from blue 1 to blue 5 across the plot. Preserve card 14 values. |
+| 25 | [Monthly Recurring Revenue](../../../design/explorer-review/reference/light/13-chart-page11.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Draw a smooth blue 2 line. Format the vertical scale and hover amounts as money. Target four month ticks. |
+| 26 | [Conversion Rate](../../../design/explorer-review/reference/light/13-chart-page11.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Connect monthly percentages with straight blue 4 segments. Show Conversion % in the hover box. |
+| 27 | [Active Subscriptions](../../../design/explorer-review/reference/light/13-chart-page12.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Keep the blue 2 line level until the next month. Then change height in one step. |
+| 28 | [Deploys](../../../design/explorer-review/reference/light/13-chart-page12.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Mark all twelve points on a smooth blue 5 line. Leave the area underneath clear. |
+| 29 | [Active Users](../../../design/explorer-review/reference/light/13-chart-page13.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Use a smooth blue 2 curve. Fill below it at uniform 30% opacity. |
+| 30 | [Sessions](../../../design/explorer-review/reference/light/13-chart-page13.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Join points with straight blue 4 segments over 30% fill. Reuse card 23 counts. |
+| 31 | [Revenue vs Last Year](../../../design/explorer-review/reference/light/13-chart-page14.jpg) | [monthly metrics](../checks/04-acceptance/values.md#monthly-metrics) | Layer 2025 in blue 2 over 2024 in blue 1. Fade each fill. Show both amounts and their percentage change. |
+| 32 | [Intraday Price](../../../design/explorer-review/reference/light/13-chart-page14.jpg) | [intraday prices](../checks/04-acceptance/values.md#intraday-prices) | Connect 312 minutes with straight segments. Reserve 391 slots. Extend the lower bound by one quarter of the observed range. |
+| 33 | [ACME Daily](../../../design/explorer-review/reference/light/13-chart-page15.jpg) | [stock prices](../checks/04-acceptance/values.md#stock-prices) | Daily. Use 80% of the slot width. Label every fifth session. |
+| 34 | [ACME Daily](../../../design/explorer-review/reference/light/13-chart-page15.jpg) | [stock prices](../checks/04-acceptance/values.md#stock-prices) | Narrow bodies. Use 50% of the slot width. Label every fifth session. |
+| 35 | [ACME Daily](../../../design/explorer-review/reference/light/13-chart-page16.jpg) | [stock prices](../checks/04-acceptance/values.md#stock-prices) | Wide bodies. Use 100% of the slot width. Label every fifth session. |
+| 36 | [ACME Daily](../../../design/explorer-review/reference/light/13-chart-page16.jpg) | [stock prices](../checks/04-acceptance/values.md#stock-prices) | Every tenth label. Restore 80% width. Keep all 40 bodies and wicks. |
+| 37 | [TSLA Income Statement](../../../design/explorer-review/reference/light/13-chart-page17.jpg) | [tsla income statement](../checks/04-acceptance/values.md#tsla-income-statement) | Fiscal year 2025. Put signed growth between amount and name when available. Use green upward and red downward triangles. |
+| 38 | [TSLA Income Statement](../../../design/explorer-review/reference/light/13-chart-page17.jpg) | [tsla income statement](../checks/04-acceptance/values.md#tsla-income-statement) | Fiscal year 2024. Keep the amount and name only. Use this year's values for every band. |
+
+### Read values with the pointer
+
+In a 953 × 1038 light window, Replay occupies x 857–936 and y 152–175.
+Visitors spans x 271–936 and y 192–591. The next pair starts at y 608.
+The two circles have centers near (434, 839) and (775, 839).
+Traffic Sources wraps Referral and Email onto a second legend line. Browser Share wraps only Other.
+The first ring starts empty during the entrance. Wait for the final sector before comparing angles.
+
+```gherkin
+Scenario: Read a day without adding the stacked values twice
+  Given Visitors shows the complete April to June period
+  When I point to May 16
+  Then two dots mark the boundaries at the same horizontal position
+  And the box shows May 16 above Desktop 338 and Mobile 169
+  And the upper dot marks 507 visitors
+
+Scenario: Follow the pointer between plots
+  Given the May 16 box appears
+  When I point inside Organic Search in Traffic Sources
+  Then the May 16 box disappears
+  And the sector extends beyond its neighbors
+  And the other sectors fade
+  And the box shows Visitors 6930 (42.2%)
+
+Scenario: Read a plan without changing its count
+  Given Plan Mix shows four separated sectors
+  When I point inside Free
+  Then the box shows Accounts 6420 (69.0%)
+  And the center stays empty
+
+Scenario: Read the product score
+  Given Product Score shows Performance at the top
+  When I point to Reliability on the upper right
+  Then a dot marks the Alpha vertex
+  And the box shows Reliability and Alpha 81 / 100
+
+Scenario: Read one complete device stack
+  Given Visitors by Device shows eight days
+  When I point inside the first band
+  Then the guide centers on Apr 1
+  And the rows show desktop 222, mobile 111, tablet 67 and watch 28
+  And the last row shows total 428
+
+Scenario: Leave the device plot
+  Given the Apr 1 guide appears
+  When I move into the date label strip
+  Then the guide and the value box disappear
+```
+
+All six examples use live Kit observations. The first device band shows the total for all four colors.
+
+
+### Follow every chart row as the panel changes width
+
+Use the [card numbers and local images](#read-all-38-chart-cards-in-order). A slash starts another row.
+These layouts follow the section order and width rules in Kit `chart_story.rs`.
+The saved light images show the two-column layout. The wider layouts follow the source.
+
+| Group | Two columns | Three columns | Four columns |
+| --- | --- | --- | --- |
+| Stacked visitors | 1 | 1 | 1 |
+| Circular | 2–3 / 4–5 | 2–4 / 5 | 2–5 |
+| Radar | 6–7 / 8–9 | 6–8 / 9 | 6–9 |
+| Bar | 10–11 / 12–13 / 14–15 / 16–17 / 18–19 / 20–21 / 22–23 / 24 | 10–12 / 13–15 / 16–18 / 19–21 / 22–24 | 10–13 / 14–17 / 18–21 / 22–24 |
+| Line | 25–26 / 27–28 | 25–27 / 28 | 25–28 |
+| Area | 29–30 / 31–32 | 29–31 / 32 | 29–32 |
+| Candlestick | 33–34 / 35–36 | 33–35 / 36 | 33–36 |
+| Income statements | 37–38 | 37–38 | 37–38 |
+
+Count only rows with charts. Six separate rules appear before groups three through eight.
+At one column, all 38 cards occupy separate rows. The number of columns can exceed four on wider screens.
+
+```gherkin
+Scenario Outline: Keep the final bars separate from the first line
+  Given I open Chart with all eight groups
+  When I set the panel width to <width> pixels
+  Then I can scroll through <rows> rows of charts
+  And the last bar row contains <bars> from left to right
+  And a rule separates that row from Monthly Recurring Revenue
+  And the last group shows the 2025 statement before the 2024 statement
+
+  Examples:
+    | width | rows | bars                        |
+    | 607   | 38   | Orders                      |
+    | 608   | 20   | Orders                      |
+    | 904   | 17   | Top Products, Sessions, Orders |
+    | 1200  | 11   | Top Products, Sessions, Orders |
+
+Scenario: Distinguish the two Orders charts at the first two-column width
+  Given the Chart panel measures 608 pixels across
+  When I scroll through the bars
+  Then the first Orders card measures 280 pixels across beside Refunds
+  And the diagonal gradient Orders card measures 576 pixels across alone
+```
+
+
+### Distinguish chart titles from series names
+
+Kit `chart_story.rs` calls the Monthly Recurring Revenue series MRR.
+The note reads “$53K MRR in December, up from $39K in January”.
+Use the original monthly values of 39,206 in January and 53,464 in December from the [monthly table](../checks/04-acceptance/values.md#monthly-metrics).
+The Active Users area series reads “Active users” with a lowercase u. Its January value is 8,921.
+
+
+### Read the two-year comparison
+
+The Revenue vs Last Year tooltip uses a semibold month above three rows.
+Kit `chart_story.rs` puts 2025 first even though the lighter 2024 area draws first.
+Leave four pixels vertically between rows and 16 pixels between each muted label and its value.
+
+```gherkin
+Scenario: Compare December revenue before rounding
+  Given Revenue vs Last Year shows 2025 and 2024
+  When I point to Dec
+  Then the box starts with Dec
+  And the 2025 row shows $62K
+  And the 2024 row shows $41K
+  And Change shows +50.0% in the positive chart color
+```
+
+Use 61,500 and 41,000 to calculate the percentage. Rounding the amounts first changes the result.
+
+
+### Compare the live chart tooltips at a narrow width
+
+The light Mac window measures 953 × 1038 pixels. Plot coordinates change with scrolling.
+Use the named card and datum to identify each target. Each linked feature gives the content and placement.
+
+| Card | Pointer target | Result |
+| --- | --- | --- |
+| 12 | [First device stack](../../109-plot/features/03-story.md#read-the-first-device-guide) | Four colors and total 428 |
+| 18 | [June cash flow](../../111-bar-chart/features/03-story.md#compare-the-bar-label-with-the-pointer-value) | Red Net -$900 |
+| 19 and 23 | [February](../../111-bar-chart/features/03-story.md#compare-the-bar-label-with-the-pointer-value) | Downloads 1819 or Sessions 37784 |
+| 25 | [December recurring revenue](../../112-line-chart/features/03-story.md#read-the-end-of-the-revenue-curve) | MRR $53K |
+| 31 and 32 | [December comparison and morning price](../../110-area-chart/features/03-story.md#compare-the-two-bottom-area-plots) | Change +50.0% and Price 147.65 |
+| 33 and 36 | [Falling and rising candles](../../115-candlestick-chart/features/03-story.md#inspect-a-day-between-axis-labels) | Four red or four green markers |
+| 37 and 38 | [Automotive](../../116-sankey-chart/features/03-story.md#read-the-same-node-in-both-years) | One line in 2025 and two in 2024 |
+
+At the bottom scroll limit the final pair spans y 593–992. Replay stays at the top right.
+During replay the candle series draws again from the left. The statements remain below it.
+After the entrance all forty sessions return. The card positions and toolbar stay fixed.
+
+
+### Inspect the circular and radar groups
+
+Follow [cards 2–5 through Replay](../../113-pie-chart/features/03-story.md#separate-the-opening-sweep-from-slice-spacing).
+Compare [cards 6–9 by spoke, grade and pointer position](../../114-radar-chart/features/03-story.md#read-each-spoke-and-grade).
+The opening frame shows a temporary gap. Use the settled charts for slice spacing.
+
+
+### Match each card footer and legend
+
+Use the [numbered images](#read-all-38-chart-cards-in-order) and [original values](../checks/04-acceptance/values.md).
+These are the printed results of Kit `chart_story.rs` at the default text size.
+Keep a one-pixel border and 16 pixels of inner space. Leave 16 pixels above and below the plot.
+Place the semibold summary over the muted note. Align both with the title.
+Center cards 2–9. Put their legends eight pixels below the heading.
+For other cards, keep the heading at the left and wrap the legend at the right.
+Leave 12 pixels between legend entries. Keep each eight-pixel rounded square six pixels from its label.
+
+For each trend below, print “Trending” followed by the direction, “by”, the percentage and the period.
+Use “this month” unless the table specifies a different period.
+Place a 16-pixel [rising](../../../design/kit-icons/trending-up.svg) or [falling](../../../design/kit-icons/trending-down.svg) icon six pixels after the text.
+Use the success color for rising and the danger color for falling. Plain summaries have no trend icon.
+The artwork table shows the original drawing size.
+
+| Card | Direction and amount or plain summary | Note |
+| --- | --- | --- |
+| 1 | down 19.4% this week | 37K visitors over the last three months |
+| 10 | up 6.6% | $582K recognized this year |
+| 11 | N. America ahead of Europe by $32K | One shade per region |
+| 12 | 4.0K visitors in eight days | Stacked by device, a custom Plot |
+| 13 | down 15.5% | 5.3K new accounts this year; fully rounded bars |
+| 14 | down 11.3% | Bottom aligned: bars grow up from the axis |
+| 15 | down 41.1% | Top aligned: bars hang from the axis |
+| 16 | Pro plan outsells the next product by 830 | Left aligned: labels beside horizontal bars |
+| 17 | /pricing is the most visited page | Right aligned: bars grow leftward |
+| 18 | $88K net for the year | Revenue less expenses; the axis sits at zero |
+| 19 | up 13.2% | Shaded across the width, not along the length |
+| 20 | down 41.1% | The shading stays with the bar as it hangs |
+| 21 | 52K views across the top five pages | Horizontal bars shade top to bottom |
+| 22 | 9.7K units across the catalogue | The same shading on right-aligned bars |
+| 23 | down 6.3% | Fully rounded bars keep their shading |
+| 24 | down 11.3% | One diagonal gradient across all bars |
+| 25 | up 3.7% | $53K MRR in December, up from $39K in January |
+| 26 | down 3.2% | Visitors who signed up; straight segments |
+| 27 | up 1.7% | Counts change on renewal day; step after |
+| 28 | up 16.7% | 360 production deploys this year |
+| 29 | up 1.3% | Monthly active users; a flat fill |
+| 30 | down 6.3% | Straight segments between months |
+| 31 | up 37.2% year over year | Gradient fills fade to the baseline |
+| 32 | up 1.1% since the open | A pinned y axis, and room for the minutes still to come |
+| 33–36 | up 2.5% over 40 sessions | Closed at $185.97; ranged $180.87 – $206.92 |
+
+See the [four circular footers](../../113-pie-chart/features/03-story.md#separate-the-opening-sweep-from-slice-spacing), [four radar footers](../../114-radar-chart/features/03-story.md#read-each-spoke-and-grade) and [two statement footers](../../116-sankey-chart/features/03-story.md#distinguish-the-footer-from-total-revenue).
+
+```gherkin
+Scenario: Compare the full year and a single month
+  Given Revenue vs Last Year shows Trending up by 37.2% year over year
+  When I point to December
+  Then the tooltip shows Change +50.0%
+  And the footer retains 37.2% and its green rising icon
+
+Scenario: Wrap the device legend
+  Given Visitors by Device has Desktop, Mobile, Tablet and Watch in one row
+  When I narrow the card until the legend wraps
+  Then each color stays beside its device name
+  And the four entries retain their reading order
+  And the heading retains its width
+```
+
+
+### Follow Replay across chart families
+
+Kit sets the default timing in `component/src/theme/mod.rs` and `component/src/theme/motion.rs`.
+At 250 milliseconds the standard drawing has advanced 68.36%. At 500 milliseconds it has advanced 93.75%.
+Each chart uses its own first visible frame. Reduced motion shows the finished result immediately.
+The default pointer follows a spring without overshoot. Its timing and the hover fades use the 120-millisecond setting.
+
+| Cards | What moves |
+| --- | --- |
+| 1 and 25–32 | Reveal the line and any fill from left to right. Preserve the empty future portion of Intraday Price. |
+| 2–5 | Sweep clockwise. Start the outer label fade at 70% of drawing progress. |
+| 6–9 | Expand the profile vertices from the center along the spokes. Keep the grid fixed. |
+| 10–11 and 13–24 | Grow all bars together from zero. Fade in their value labels. |
+| 12 | Show all four parts of each device stack immediately. This custom plot has no entrance transition. |
+| 33–36 | Reveal bodies and wicks together from the left. Preserve all forty date slots. |
+| 37–38 | Reveal nodes and ribbons from the left. Fade in the labels. |
+
+```gherkin
+Scenario: Replay the positive and negative bars
+  Given Net Cash Flow shows June and August below zero
+  When I activate Replay
+  Then the June and August bars extend down as the other ten extend up
+  And their labels finish at -$900 and -$600
+  And the yearly net stays $88K
+
+Scenario: Move the emphasis between bars
+  Given the pointer highlights January in Downloads
+  When I move to February
+  Then the guide moves to February
+  And February returns to full strength
+  And the other bars settle at 55% of their original opacity
+
+Scenario: Trace the Automotive contribution
+  Given the income statement bands show at 30% opacity
+  When I point to Automotive
+  Then its connected band retains 30% opacity
+  And unrelated bands fade to 9% opacity
+  And all nodes keep their previous positions
+```
 
 <!-- kit-reference-end -->
 

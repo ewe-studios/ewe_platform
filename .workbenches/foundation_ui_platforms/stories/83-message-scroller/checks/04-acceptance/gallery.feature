@@ -64,11 +64,6 @@ Feature: MessageScroller in the component gallery
     When I choose Load five earlier
     Then exactly five older messages precede the previous first message and the anchor stays still
 
-  Scenario: Choose Scroll to oldest
-    Given older messages have loaded
-    When I choose Scroll to oldest
-    Then the earliest saved message appears at the top
-
   Scenario: Choose Message 9
     Given I load five earlier rows in Loading earlier messages and choose First message in Jumping to messages
     When I choose Message 9
@@ -93,17 +88,6 @@ Feature: MessageScroller in the component gallery
     Given the first message is visible
     When I choose Clear conversation
     Then both empty-state lines and Add first message return
-
-  Scenario: Choose Reveal jump button
-    Given the custom example follows the tail
-    When I choose Reveal jump button
-    Then Hidden changes to Visible and the small outlined Latest action appears with ArrowDown
-    And Latest returns to Conversation message 18 and restores Hidden
-
-  Scenario: Choose Jump to latest
-    Given the application controls show the first message
-    When I choose Jump to latest
-    Then the last message appears without moving the other examples
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -134,3 +118,32 @@ Feature: MessageScroller in the component gallery
     Given Application-owned controls is visible
     When I choose Scroll to first
     Then the earliest entry appears and Jump to latest becomes available without a built-in arrow or scrollbar
+
+  Scenario: Show the custom jump control
+    Given Custom jump button reads Hidden at Conversation message 18
+    When I choose Reveal jump button
+    Then the first message comes into view and Hidden changes to Visible
+    And a small outlined Latest button shows a downward arrow
+
+  Scenario: Inspect the custom tooltip
+    Given Custom jump button reads Visible
+    When I hover over its Latest button
+    Then the tooltip reads “Return to the latest message”
+
+  Scenario: Return only the custom list
+    Given Custom jump button reads Visible and Application-owned controls shows its first message
+    When I choose Latest in Custom jump button
+    Then Conversation message 18 appears and Visible changes to Hidden
+    And Application-owned controls stays at the first message
+
+  Scenario: Restore the application list
+    Given Jump to latest is available beside Scroll to first
+    When I choose Jump to latest
+    Then Conversation message 18 appears and Jump to latest becomes unavailable
+    And the list has no internal jump button or scrollbar
+
+  Scenario: Identify the new oldest message
+    Given I loaded five earlier messages once
+    When I choose Scroll to oldest
+    Then Earlier saved message 1 appears at the top
+    And Earlier saved messages 2 through 5 follow in order before the original first message

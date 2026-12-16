@@ -203,6 +203,178 @@ Kit sources — `crates/story/src/stories/combobox_story.rs` and `crates/compone
 Show [Check](../../../design/kit-icons/check.svg) for a selected option. The default empty list uses [Inbox](../../../design/kit-icons/inbox.svg). Preserve custom empty content where the example supplies it.
 
 Kit source under `crates/component/src` — `searchable_list/item.rs`, `select.rs`, `combobox.rs`.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Featured option | Featured |
+| Multiple, description | Select more than one option. |
+| Check icon, description | Replace the default selection mark. |
+| Footer, description | Add an action below the option list. |
+| Footer, empty field | Select university |
+| Count, description | Summarize selections as a count. |
+
+
+### Pair the five industry names with their drawings
+
+Icons starts with Select industry category. The open list offers Search… and these choices in order.
+
+| Choice | Original Kit symbol |
+| --- | --- |
+| Information Technology | [Cpu](../../../design/kit-icons/cpu.svg) |
+| Healthcare | [Heart](../../../design/kit-icons/heart.svg) |
+| Finance | [Globe](../../../design/kit-icons/globe.svg) |
+| Education | [BookOpen](../../../design/kit-icons/book-open.svg) |
+| Entertainment | [Star](../../../design/kit-icons/star.svg) |
+
+```gherkin
+Scenario: Carry a matching industry icon into the closed field
+  Given I search for Education in Icons
+  When I choose Education as the only value
+  Then the trigger shows a small muted open book before Education
+  And eight pixels separate the symbol from its text
+  And the trigger no longer shows Select industry category
+```
+
+Icons accepts one industry at a time. Choosing another industry replaces both the symbol and the name.
+
+
+### Read the open rows in each example
+
+These observations use the live Kit window at 953 × 1038. Use the first image for the initial upper controls.
+The second image shows the lower controls before interaction. The open measurements below use the narrower window.
+Each trigger measures 280 × 32 pixels. The list follows the trigger width. The row centers are 31 pixels apart.
+The search row has a magnifier on the left. A nonempty query adds a cross on the right.
+
+| Examples | Rows in original order |
+| --- | --- |
+| Default, Multiple, Check icon, Custom trigger, Pinned items, Rich items | Next.js, SvelteKit, Nuxt.js, Remix, Astro |
+| Badges, Maximum selections, Overflow, Count | React, Nextjs, Angular, VueJS, Django, Astro, Remix, Svelte, SolidJS, Qwik |
+| Disabled items | Apples, Bananas, Cherries, Carrots, Broccoli |
+| Groups | Fruits above Apples, Bananas, Cherries. Vegetables above Carrots, Broccoli, Spinach. Beverages above Tea, Coffee, Juice. |
+| Footer | Harvard University, MIT, Stanford, Cambridge |
+
+Keep the two spellings Next.js and Nextjs. The lists use different names.
+At the bottom scroll limit, Overflow opens below y 542. Count opens above its trigger from y 309 to 662.
+Both lists keep Search… first and Qwik last.
+
+```gherkin
+Scenario: Highlight a disabled vegetable
+  Given Groups shows Apples and the query Vegetables highlights Carrots
+  When I press Down once
+  Then the pale highlight moves to Broccoli
+  And Broccoli keeps its muted text
+  And Apples stays in the trigger
+
+Scenario: Reject the highlighted vegetable
+  Given Broccoli has the keyboard highlight under Vegetables
+  When I press Return
+  Then the popup stays open with the query Vegetables
+  And Apples stays selected
+
+Scenario: Confirm the next available vegetable
+  Given I move down from Broccoli to Spinach
+  When I press Return
+  Then the popup closes with a focus ring around Spinach
+  And Values shows grouped: ["Spinach"]
+
+Scenario: Add a new result without choosing it
+  Given Footer starts at Harvard University
+  And North Campus in Search shows a centered gray inbox above the plus action
+  When I click New university
+  Then the inbox gives way to one unchecked North Campus row
+  And the trigger reads Select university
+  And the search retains North Campus
+  And the plus action remains below the result
+
+Scenario: Use the palette trigger
+  Given the Custom trigger query nuxt leaves only Nuxt.js
+  When I press Return
+  Then the palette remains before a dark rounded pill with white Nuxt.js text
+  And a down chevron stays at the right
+
+Scenario Outline: Keep the original choices in the three custom lists
+  Given I open <example> with an empty query
+  When I enter <query>
+  Then the search field shows <query> and a clear cross
+  And all <count> rows stay visible from <first> through <last> in their original order
+
+  Examples:
+    | example            | query | count | first   | last  |
+    | Maximum selections | Qwik  | 10    | React   | Qwik  |
+    | Pinned items       | Remix | 5     | Next.js | Astro |
+    | Rich items         | astro | 5     | Next.js | Astro |
+```
+
+### Distinguish checks, limits and selection reports
+
+Kit `combobox_story.rs` uses separate selections for these controls.
+The live panel keeps the trigger at x 464–743. The standard check sits near x 727.
+In Rich items the selected Next.js row has its check near x 589 and a dark Featured badge at x 658–716.
+The other four rows have no badge.
+
+```gherkin
+Scenario: Reach the two-choice limit
+  Given React is checked in Maximum selections
+  When I choose Nextjs
+  Then the trigger reads React, Nextjs
+  And both rows stay checked in the open list
+  And the other eight choices become muted
+
+Scenario: Replace one of the two choices
+  Given I remove React from React, Nextjs
+  When I choose Angular
+  Then Nextjs and Angular have checks
+  And the trigger reads Nextjs, Angular
+  And React becomes muted
+
+Scenario: Separate fixed checks from the chosen name
+  Given Next.js and SvelteKit start checked and muted in Pinned items
+  And the trigger still reads Select framework...
+  When I choose Nuxt.js
+  Then the popup closes with only Nuxt.js in the trigger
+
+Scenario: Reopen the pinned selection
+  Given Pinned items shows Nuxt.js
+  When I open the list
+  Then the first three choices have checkmarks
+  And only the first two are muted
+  And Remix and Astro remain unchecked
+
+Scenario: Show the featured row inside the popup
+  Given I select Next.js in Rich items
+  When I reopen the list
+  Then the first row shows Next.js, a muted check and Featured from left to right
+  And the trigger shows only Next.js and the chevron
+
+Scenario: Remove a badge without opening the menu
+  Given Badges shows React with a cross followed by +1
+  When I click the cross
+  Then the trigger shows one removable Angular badge
+  And the +1 disappears
+  And Values shows multi_badges: ["Angular"]
+
+Scenario: Promote the next hidden selection
+  Given Overflow has React, Angular, Astro, SolidJS and Qwik checked
+  And the trigger shows React, Angular and +3 more
+  When I uncheck React
+  Then the trigger shows Angular, Astro and +2 more
+  And the Count selection stays unchanged
+
+Scenario: Update the count independently
+  Given Count shows 6 frameworks selected
+  When I uncheck Angular in Count
+  Then the white number in the red circle becomes 5
+  And the text remains frameworks selected
+  And Values shows multi_count: ["React", "Nextjs", "VueJS", "Django", "Astro"]
+```
+
+Use a 16-pixel red circle with a 10-pixel white digit. Leave six pixels before “frameworks selected”.
+With no choices, show “Select frameworks”. Overflow and Count have no trailing chevron.
+Values centers one left-aligned block. Read basic, grouped, multi_badges and multi_count from top to bottom.
+After the changes above, basic remains []. The shorter last row moves the whole block from x 351 to x 389.
+
 <!-- kit-reference-end -->
 
 ## Context

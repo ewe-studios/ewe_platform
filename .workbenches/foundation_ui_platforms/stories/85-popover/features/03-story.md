@@ -122,6 +122,92 @@ Searching for `popover` leaves only **Popover**. Keep the heading and status nam
 Popover, Default Open, Popup Form, Popup List, Right Click Popover, Style Popover and Async Menu precede two separate Open buttons.
 Arrow starts off. The eight positions read TopLeft, TopCenter, TopRight, LeftCenter, RightCenter, BottomLeft, BottomCenter and BottomRight.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Form, description | This is a form container. |
+| Form, instruction | Click submit to dismiss the popover. |
+| Form, dismissal | Submit |
+| Default, body | Hello, this is a Popover. |
+| Right click, body | Hello, this is a Popover on the Bottom Right. |
+| Custom style, body | A styled Popover with custom background and text color. |
+| Boundary, body | Opens leftward from the trigger, wider than the room. |
+| Anchor, body | Popover content |
+
+Submit dismisses the form. Use the secondary mouse button for the Right click example.
+The text describes the preferred direction. Available space determines the final position. See the two open panes below.
+
+
+### Delayed menu and right-click results
+
+Async Menu contains Copy, a separator and Async Submenu. The submenu starts with “Loading...”.
+The one-second delay starts when Async Menu opens. Entering the submenu does not restart it.
+After that delay, three choices replace the loading line. Copy stays above the divider in the parent menu.
+
+| Choice | Message under the example |
+| --- | --- |
+| Copy | You have clicked copy |
+| Loaded Item 1 | You have clicked info: 1 |
+| Loaded Item 2 | You have clicked info: 2 |
+| Loaded Item 3 | You have clicked info: 3 |
+
+Open Right Click Popover with the secondary mouse button.
+An 80-pixel primary Dismiss button sits below a separator.
+Pressing it closes the popover and shows “You have clicked dismiss via DismissEvent.”
+
+
+### Results when the Popover story receives a shortcut
+
+The shortcut must reach the story. An editing field can consume a shortcut first.
+Read the result below Async Menu. The submenu itself contains only the three loaded choices.
+
+| Mac | Other desktops | Message |
+| --- | --- | --- |
+| Command+C | Control+C | You have clicked copy |
+| Command+X | Control+X | You have clicked cut |
+| Command+V | Control+V | You have clicked paste |
+| Command+Shift+F | Control+Shift+F | You have clicked search all |
+
+
+### Compare the two pane edges and the top arrow
+
+Use a 728 by 881 point window with the sidebar hidden. Each point spans two pixels.
+The equal panes have a 16 point gap. Each Open button sits below its own label.
+The message wraps after “the” in both panels. The second line reads “trigger, wider than the room.”
+
+```gherkin
+Scenario Outline: Place the wide panel below Open
+  Given I see the two Boundary panes at 728 points
+  When I choose Open in "<pane>"
+  Then the panel starts below the button
+  And its left edge is near point <x> from the window left
+  And the panel <result>
+
+  Examples:
+    | pane          | x   | result                       |
+    | Without       | 7   | extends beyond its left pane |
+    | With boundary | 372 | stays inside its right pane  |
+
+Scenario: Show the upper pointer
+  Given I select Arrow in Anchor
+  When I choose TopCenter
+  Then “Popover content” appears below TopCenter
+  And a triangle points up at the center of the button
+```
+
+Keep three buttons in each outer row. Leave the middle space between LeftCenter and RightCenter empty.
+The TopCenter panel measures about 146 points across. Its center lies at point 364.
+
+![Arrow starts clear above eight positions.](../../../design/explorer-review/reference/states/52-popover-end.jpg)
+
+![The panel crosses the left pane edge.](../../../design/explorer-review/reference/states/52-popover-without.jpg)
+
+![The panel starts against the right pane edge.](../../../design/explorer-review/reference/states/52-popover-with.jpg)
+
+![The upper pointer connects the centered panel to TopCenter.](../../../design/explorer-review/reference/states/52-popover-top.jpg)
+
 <!-- kit-reference-end -->
 
 ## Context

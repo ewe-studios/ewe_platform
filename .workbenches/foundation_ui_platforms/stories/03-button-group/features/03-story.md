@@ -9,11 +9,42 @@ Use the joined buttons. Keep the outer corners and the shared inner edges distin
 
 [Kit source and scope](../research/01-source.md)
 
-![button group in the Kit gallery, 10-button with light theme](../../../design/explorer-review/reference/light/10-button.jpg)
+![Horizontal, vertical and selection groups in the second Button image](../../../design/explorer-review/reference/light/10-button-page2.jpg)
 
-![button group in the Kit gallery, 10-button-page2 with light theme](../../../design/explorer-review/reference/light/10-button-page2.jpg)
+The first light and dark images show only the Horizontal group heading. Use them for the preceding sections.
 
-![button group in the Kit gallery, 10-button with dark theme](../../../design/explorer-review/reference/dark/10-button.jpg)
+![Button page above the joined controls, 10-button with light theme](../../../design/explorer-review/reference/light/10-button.jpg)
+
+![Button page above the joined controls, 10-button with dark theme](../../../design/explorer-review/reference/dark/10-button.jpg)
+
+### Joined controls on the second Button image
+
+| Section | Frame rows | Order |
+| --- | --- | --- |
+| Horizontal group | 421–486 | One, Two, Three from left to right |
+| Vertical group | 567–696 | One, Two, Three from top to bottom |
+| Selection group | 796–861 | Disabled, Loading, Selected, Compact from left to right |
+
+The first two groups share the Disabled and Selected settings. Loading leaves both groups available.
+The last group controls the same four settings as Options. It starts with all four clear.
+Shadow affects the theme. Multiple selection changes how many choices the last group can retain.
+
+```gherkin
+Scenario: Replace the previous choice
+  Given Multiple selection is off
+  And Compact is active in Selection group
+  When I activate Selected
+  Then only Selected stays active in the group
+  And Options shows Selected checked and Compact clear
+
+Scenario: Keep two choices
+  Given Selected is active
+  And Multiple selection is on
+  When I activate Compact
+  Then the group and Options both show Selected and Compact active
+  And Disabled and Loading stay clear
+```
+
 <!-- shared-kit-end -->
 
 ## Context

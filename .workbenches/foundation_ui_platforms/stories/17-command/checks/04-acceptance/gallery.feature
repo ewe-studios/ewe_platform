@@ -16,7 +16,11 @@ Feature: Command in the component gallery
     Given Inline has focus
     When I search for smile
     Then Search Emoji remains available through its alternate name
-    And Enter reports section 0, row 1
+
+  Scenario: Confirm the alternate name
+    Given Inline highlights Search Emoji for smile
+    When I press Enter
+    Then Last confirmed reads section 0, row 1
 
   Scenario: Choose Open Menu
     Given the dialog is closed
@@ -40,10 +44,16 @@ Feature: Command in the component gallery
     Then the previous confirmation stays unchanged
 
   Scenario: Press Down
-    Given Quick actions has focus
+    Given Quick actions has focus and Last confirmed reads section 0, row 0
     When I press Down
     Then the current action changes from New File to Duplicate without a search field
-    And Enter reports section 0, row 1
+    And Last confirmed still reads section 0, row 0
+
+  Scenario: Replace the earlier confirmation
+    Given Duplicate has focus in Quick actions
+    When I press Enter
+    Then one Last confirmed section follows Search panel
+    And it reads "section 0, row 1"
 
   Scenario: Move down past the visible commands
     Given the first scrollable command is visible

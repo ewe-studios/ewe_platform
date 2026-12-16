@@ -100,6 +100,58 @@ Searching for `timefield` leaves only **TimeField**. Keep the heading and status
 At Medium the five time values read “09:30”, “09:30:00”, “09:30 AM”, “09:30” and “09:30”.
 Only the fourth field reports disabled. The fifth retains its value despite the error appearance.
 
+
+### Edit through clock boundaries
+
+These examples follow Kit `time_field.rs` and `time_field_story.rs`.
+Only Default updates the report below the field. At opening it reads “Value: 09:30:00”.
+Left and Right stop at the ends. A change of segment discards an unfinished digit pair.
+Minutes and seconds wrap independently. The 12-hour clock changes period when the hour crosses noon or midnight.
+
+```gherkin
+Scenario Outline: Step only the selected time segment
+  Given <field> shows <before> with <segment> selected
+  When I press <key>
+  Then that field shows <after>
+  And the report under Default reads <report>
+
+  Examples:
+    | field         | before   | segment | key  | after    | report          |
+    | Default       | 09:59    | minutes | Up   | 09:00    | Value: 09:00:00 |
+    | Default       | 00:30    | hours   | Down | 23:30    | Value: 23:30:00 |
+    | With seconds  | 09:30:00 | seconds | Down | 09:30:59 | Value: 09:30:00 |
+    | 12-hour clock | 11:30 AM | hours   | Up   | 12:30 PM | Value: 09:30:00 |
+    | 12-hour clock | 11:30 PM | hours   | Up   | 12:30 AM | Value: 09:30:00 |
+
+Scenario: Start again after an impossible hour pair
+  Given I type 2 in the Default hour segment
+  When I type 9
+  Then the hour shows 09 because 29 falls outside the hour range
+  And the selection advances to minutes
+```
+
+Start each row with a fresh page before setting the named field. A digit cannot set the period.
+Use a or p with the period selected. Keep the field outline and selected segment visually distinct.
+
+
+### Read simultaneous edits in the live Mac window
+
+At 953 × 1038 pixels, the Medium fields share a center near x 604.
+Their centers from top to bottom lie near y 272, 460, 613, 747 and 900.
+The report sits below Default near y 312. All five frames measure 32 pixels high.
+
+```gherkin
+Scenario: Keep separate edits while crossing noon
+  Given entering 29 in Default hours leaves 09:30 with minutes highlighted
+  And pressing Down on seconds changes With seconds to 09:30:59
+  And the 12-hour clock shows 11:30 AM with hours selected
+  When I press Up
+  Then the clock reads 12:30 PM with the hour highlighted
+  And the seconds row still reads 09:30:59
+  And Default still reports Value: 09:30:00
+  And Disabled stays muted and Invalid keeps its red edge
+```
+
 <!-- kit-reference-end -->
 
 ## Context

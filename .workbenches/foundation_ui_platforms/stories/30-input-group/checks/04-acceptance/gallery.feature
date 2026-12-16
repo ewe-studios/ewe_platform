@@ -20,7 +20,8 @@ Feature: InputGroup in the component gallery
   Scenario: Choose Copy URL
     Given the documentation address reads https://gpui-kit.com
     When I choose Copy URL
-    Then pasting gives the exact address without the action label
+    Then the clipboard contains only https://gpui-kit.com
+    And Check replaces Copy before Select all
 
   Scenario: Choose Select all
     Given the documentation field is visible
@@ -31,7 +32,18 @@ Feature: InputGroup in the component gallery
     Given the password contains a secret
     When I toggle password visibility
     Then the same secret becomes readable and Eye changes to EyeOff
-    And a second toggle restores masking and Eye
+    And the Alignment password stays masked with its crossed eye
+
+  Scenario: Hide the password again
+    Given the Buttons password shows its text and EyeOff
+    When I toggle password visibility
+    Then the same password becomes masked and Eye returns
+
+  Scenario: Compare the two search states
+    Given both search fields have empty values
+    When I read Keyboard shortcut and loading
+    Then Search… sits between a magnifier and the Enter key
+    And a small spinner precedes Searching… with Please wait… on the right
 
   Scenario: Press Enter
     Given the Keyboard shortcut and loading search field contains Calendar
@@ -108,6 +120,18 @@ Feature: InputGroup in the component gallery
     Given the contact group is visible
     When I read Contact details
     Then Display name and Email precede Save contact and Email has the description Shown in this example only.
+
+  Scenario: Save edited contact details
+    Given Display name contains Ada and Email contains ada@example.com
+    When I choose Save contact
+    Then the line below Contact details reads "Saved: Ada — ada@example.com"
+
+  Scenario: Check the order of the lower examples
+    Given I can see Textarea toolbars
+    When I read the following examples in order
+    Then Comment composer precedes Auto-growing textarea
+    And Form composition follows with Save contact on the right
+    And Chat textarea precedes the four Sizes fields
 
   Scenario: Enter only spaces in Chat textarea
     Given Chat textarea is empty

@@ -102,6 +102,39 @@ Searching for `breadcrumb` leaves only **Breadcrumb**. Keep the heading and stat
 ### Live Kit observation on Mac
 
 The upper trail exposes three text containers. The lower Home is also text. Only Documents, Projects and Current in the lower trail expose links.
+
+### Path spacing and link targets
+
+In the 1141 by 1399 pixel image, both paths center on x=698.
+The visible upper text extends approximately from x=586 to 810. The lower text extends from x=547 to 848.
+Each separator occupies a 14-pixel square. Keep six pixels on each side between the square and the adjacent text.
+These spaces give each separator 26 pixels along the path. Leave both ends free of chevrons.
+Kit `breadcrumb.rs` gives each path a separate navigation region.
+Only a link gives the hand pointer. The final item uses the foreground color even when it has an action.
+
+```gherkin
+Scenario Outline: Replace one report without moving the current location
+  Given Interactive reports "Selected: <previous>"
+  When I choose <link> in Interactive
+  Then the only report reads "Selected: <link>"
+  And Current keeps the strongest contrast in Interactive
+  And Projects keeps the strongest contrast in Default
+
+  Examples:
+    | previous  | link      |
+    | Current   | Documents |
+    | Documents | Projects  |
+    | Projects  | Current   |
+```
+
+
+### Projects in a 953 × 1038 light window
+
+Select Projects in the lower trail. The upper frame spans x 271–936 and y 203–259.
+Its trail centers at (604, 232). Projects stays dark there.
+The lower frame spans y 359–457. Its trail centers at (604, 388).
+Projects stays muted there and Current stays dark. The line `Selected: Projects` centers at (604, 428).
+
 <!-- kit-reference-end -->
 
 ## Context

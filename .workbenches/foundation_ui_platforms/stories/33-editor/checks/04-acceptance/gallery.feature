@@ -430,3 +430,17 @@ Feature: Editor in the component gallery
     Given the query flzzz has no match
     When I press Enter without a highlighted suggestion
     Then no completion replaces flzzz
+
+  Scenario: Undo a completion without losing the query
+    Given I accept flag for fl with Return in Completions
+    When I press Command+Z on Mac
+    Then the line reads fl
+    And the suggestion list stays closed
+
+  Scenario: Open Options above the completion document
+    Given Completions shows fl at the default settings in a 1600 by 1200 window
+    When I choose Options
+    Then the menu opens directly below the button with their right edges aligned
+    And Theme default, 13px and Prefix have check marks
+    And Readonly has no check mark
+    And the instruction and fl stay in place

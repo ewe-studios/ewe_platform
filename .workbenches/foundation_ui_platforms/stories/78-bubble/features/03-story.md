@@ -147,6 +147,99 @@ Scenario: Close error details without folding the review
   And Show less still appears below the expanded details
   And the thumbs-up count stays at two
 ```
+
+### Bubble shapes, group spacing and reaction positions
+
+Kit `bubble.rs` limits ordinary bubbles to 80 percent of their available row.
+At the default scale, allow 12 pixels on each horizontal side and eight on each vertical side inside a one-pixel border.
+Line height equals 1.625 times the text size. Ghost uses the full width without padding, rounding, border or fill.
+The first seven samples use these treatments in order.
+
+| Sample | Fill | Text or edge |
+| --- | --- | --- |
+| Filled | Primary | Primary foreground |
+| Secondary | Muted | Secondary foreground |
+| Muted | Muted | Foreground |
+| Tinted | Primary mixed with the background | Foreground |
+| Outline | Background | Visible border and foreground |
+| Destructive | Destructive at 10 percent opacity in light mode and 20 percent in dark mode | Destructive text |
+| Ghost | Transparent | Foreground |
+
+In the Group section, keep eight pixels between messages from one side. Leave 20 pixels between the two groups.
+“Can you tell me what changed?” and “The registry route was stale.” align to the start.
+“I removed the stale route.” and “The updated registry is ready to review.” align to the end.
+
+Each reaction has a muted pill and a three-pixel rim in the page background color.
+The lower edge of the thumbs-up pill extends 20 pixels below the first bubble. Its right inset is 12 pixels.
+The sparkle pill extends 20 pixels above the second bubble. Its left inset is 12 pixels.
+The sparkle has six pixels of horizontal padding and two pixels of vertical padding per side.
+The integrated thumbs-up button uses its own padding. The information button has no outer padding.
+The error panel measures 256 pixels across. Keep eight pixels between its title and reason.
+
+On the [second image](../../../design/explorer-review/reference/light/09-bubble-page2.jpg), the guide starts near (368,157).
+Its link starts near (368,189) and leads to `https://gpui-kit.com/`.
+The report action follows its sentence on the same line. The disclosure sits below its opening sentence.
+The file example starts with a 40-pixel square at 18 percent foreground opacity.
+Leave 12 pixels before “design-notes.pdf”. Place “2.4 MB · PDF” below it at 75 percent opacity.
+The long message wraps after “width,” and “leading”. Only “alignment.” occupies the last line at the reference width.
+The final custom bubble uses the success color for text, 15 percent opacity for fill and 35 percent for its border.
+
+```gherkin
+Scenario: Dismiss the error without collapsing the review
+  Given the review shows both extra sentences and Show less
+  And the error panel shows "Build command failed"
+  When I press Escape
+  Then the failure panel closes
+  And both extra sentences remain visible
+  And Show less stays available
+  And the reactions still read “👍 2” and “✨ 1”
+```
+
+
+### Messages in reading order
+
+| Variants, top to bottom | Exact Kit text |
+| --- | --- |
+| Primary | A strong primary bubble. |
+| Secondary | The neutral secondary bubble. |
+| Muted | A lower-emphasis muted bubble. |
+| Tinted | A softly tinted primary bubble. |
+| Outline | A bordered bubble for rich content. |
+| Destructive | A failed action with its reason in text. |
+| Ghost | Ghost content is unframed and can use the full row width. |
+
+Alignment places “Incoming message” at the start and “Outgoing message” at the end of the next row.
+The outlined reaction example reads “This bubble has reaction feedback.” Its small button reads “👍 2”.
+The opposite bubble reads “Reactions can attach to any edge.” Place “✨ 1” above its leading edge.
+The outlined guide bubble places its underlined link below the sentence.
+The muted report bubble shares the same left edge and sits 12 points below the guide at the default scale.
+“The generated report is ready.” and Open report share one row inside the muted bubble.
+The read receipt belongs to “The updated registry route is live.”
+
+In Rich content, preserve the entire paragraph below. Let the available width determine line breaks.
+
+> A longer message wraps naturally within the bubble's available width, preserving the shared text scale, comfortable reading rhythm, and leading alignment.
+
+```gherkin
+Scenario: Reveal the two focus recommendations in place
+  Given the muted bubble reads "The accessibility review found two focus states that need more contrast."
+  When I choose Show more
+  Then the first detail reads "Dialog and sheet controls already keep their focus rings visible."
+  And the second reads "Update the menu focus token separately from its pointer hover state."
+  And Show less follows both lines with the paired chevrons
+
+Scenario: Collapse the same response
+  Given both focus recommendations appear
+  When I choose Show less
+  Then the opening sentence remains
+  And both recommendations disappear
+  And the control reads Show more
+```
+
+### Kit window at 1600 × 1200
+
+![Group precedes Links and buttons. The link and report action occupy separate bubbles.](../../../design/explorer-review/reference/states/kit-bubble.png)
+
 <!-- kit-reference-end -->
 
 ## Context
