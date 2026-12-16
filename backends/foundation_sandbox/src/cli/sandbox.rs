@@ -562,8 +562,8 @@ pub struct ImageCreateArgs {
     /// The directory containing the files to copy into the image.
     #[arg(long)]
     pub from_dir: PathBuf,
-    /// The size of the image in mebibytes.
-    #[arg(long, default_value_t = 0)]
+    /// The guest disk capacity in mebibytes. Omit to size it from the input.
+    #[arg(long = "guest-disk-size-mib", alias = "size-mib", default_value_t = 0)]
     pub size_mib: u32,
     /// The optional image tag.
     #[arg(long)]
@@ -580,8 +580,8 @@ pub struct ImageImportArgs {
     /// The tag that the image gets.
     #[arg(long)]
     pub tag: Option<String>,
-    /// The size of the image in mebibytes.
-    #[arg(long = "size-mib")]
+    /// The guest disk capacity in mebibytes. Omit to size it from the input.
+    #[arg(long = "guest-disk-size-mib", alias = "size-mib")]
     pub size_mib: Option<u32>,
     /// A start command, as a JSON array of strings.
     #[arg(long)]
@@ -625,8 +625,8 @@ pub struct ImageBuildArgs {
     /// The tag that the image gets.
     #[arg(long)]
     pub tag: Option<String>,
-    /// The size of each work image in mebibytes.
-    #[arg(long = "size-mib")]
+    /// The guest disk capacity in mebibytes. Omit to size a fresh base from its input.
+    #[arg(long = "guest-disk-size-mib", alias = "size-mib")]
     pub size_mib: Option<u32>,
     /// Run every step after FROM, ignoring the cache.
     #[arg(long = "no-cache")]
@@ -2856,9 +2856,7 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
         .unwrap_or_else(|| args.context.join("Sandboxfile"));
     let options = BuildOptions {
         tag: args.tag.clone(),
-        size_mib: args
-            .size_mib
-            .unwrap_or_else(|| BuildOptions::default().size_mib),
+        size_mib: args.size_mib.unwrap_or_default(),
         no_cache: args.no_cache,
         release_recipe: args.release_recipe,
         firecracker_launch: if args.unjailed {

@@ -424,11 +424,15 @@ pub struct ImageLimits {
     /// The default is 2,048 bytes.
     #[serde(default = "image_verification_receipt_max_bytes")]
     pub verification_receipt_max_bytes: usize,
-    /// The size of a blank work image in mebibytes.
+    /// The size of a blank work image and the automatic capacity limit in mebibytes.
     ///
     /// Default 4096. The file is sparse, so its disk use is its content; a
     /// guest that fills it gets `ENOSPC` and the error names this limit.
     pub default_size_mib: u32,
+    /// Free filesystem bytes to leave in an automatically sized guest disk.
+    /// The default is 8 mebibytes, as in the disk image builder example.
+    #[serde(default = "image_auto_reserve_bytes")]
+    pub auto_reserve_bytes: u64,
     /// The longest time to format and populate one local image.
     /// Default 5 minutes, the containerd container runtime's default image pull window.
     #[serde(default = "image_format_timeout", with = "duration_millis")]
@@ -469,6 +473,10 @@ pub struct ImageLimits {
     pub blob_cache_min_age: Duration,
 }
 
+fn image_auto_reserve_bytes() -> u64 {
+    8 * 1024 * 1024
+}
+
 fn image_format_timeout() -> Duration {
     Duration::from_mins(5)
 }
@@ -483,6 +491,7 @@ impl Default for ImageLimits {
             verification: ImageVerification::default(),
             verification_receipt_max_bytes: image_verification_receipt_max_bytes(),
             default_size_mib: 4096,
+            auto_reserve_bytes: image_auto_reserve_bytes(),
             format_timeout: image_format_timeout(),
             work_max_age: Duration::from_hours(24),
             pull_timeout: Duration::from_mins(10),
@@ -512,6 +521,13 @@ impl ImageLimits {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Sets the free space for automatically sized disks.
+    #[must_use]
+    pub fn with_auto_reserve_bytes(mut self, value: u64) -> Self {
+        self.auto_reserve_bytes = value;
+        self
     }
 
     /// Replaces [`Self::default_size_mib`].

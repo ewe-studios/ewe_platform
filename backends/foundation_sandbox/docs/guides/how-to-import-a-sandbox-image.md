@@ -3,6 +3,7 @@
 ## Prerequisites
 
 - A signed `ewe_sandbox` preview package with image import support.
+- Use a build that includes [the disk sizing change](https://github.com/ewe-studios/ewe_platform/issues/2544) for `--guest-disk-size-mib`.
 - A plain or gzip-compressed Linux root file system archive, or a supported Docker image.
 - Enough free disk space for the compressed source, private build files, and final image.
 - A Linux or Apple Silicon host to boot the image after import.
@@ -15,7 +16,7 @@ Image import runs on the host. It writes a private fourth extended filesystem (e
 Run these commands on the Mac. Choose a size that fits the files and metadata.
 
 ```sh
-ewe_sandbox image import tar:./rootfs.tar --size-mib 256 --tag imported-root
+ewe_sandbox image import tar:./rootfs.tar --guest-disk-size-mib 256 --tag imported-root
 ewe_sandbox image list
 ewe_sandbox image verify imported-root
 ```
@@ -26,6 +27,46 @@ The import preserves valid fractional modification times before 1970 and past th
 An invalid timestamp prevents image publication.
 
 The same command accepts a gzip-compressed tar archive. It also accepts a Docker image when the local Docker Engine has that image.
+
+## Choose guest disk capacity
+
+Run these commands on the operator host. Omit the size to calculate capacity from the imported files or directory.
+Install `mkfs.ext4` on the operator host before using `image create --from-dir`.
+
+```sh
+ewe_sandbox image import tar:./rootfs.tar --tag imported-auto
+ewe_sandbox image create --from-dir ./rootfs --tag directory-auto
+```
+
+Automatic sizing budgets for file data, filesystem metadata, and free space.
+The default reserve is 8 mebibytes (MiB). The default automatic capacity ceiling is 4,096 MiB.
+A directory image is published only when the formatted filesystem has the required free space and a free inode.
+A directory scan counts a symbolic link as a link and leaves its target outside the capacity calculation.
+
+Use an explicit capacity when you expect later commands to write more data than the reserve can hold.
+The older `--size-mib` option remains an alias.
+
+```sh
+ewe_sandbox image import tar:./rootfs.tar --guest-disk-size-mib 256 --tag imported-256
+ewe_sandbox image build --guest-disk-size-mib 512 --tag app .
+```
+
+A build from a stored image keeps that disk's existing capacity. Import the base with enough room before building it.
+Automatic sizing accounts for files available when the disk is created. It cannot predict files added by later build commands.
+
+The [command tests](../../tests/cli/mod.rs) cover the option and its alias.
+The [import checks](../../tests/images/import.rs) cover the reserve, capacity ceiling, and cache identity.
+The [directory checks](../../tests/images/directory.rs) read the formatted disk and check free blocks, free inodes, and symbolic links.
+On Dark Tower Linux AMD64, the test leaves 35,696,640 free bytes and 10,722 free inodes with a 16 MiB reserve.
+
+Remove the test image tags when you finish.
+
+```sh
+ewe_sandbox image rm imported-auto
+ewe_sandbox image rm directory-auto
+ewe_sandbox image rm imported-256
+ewe_sandbox image rm app
+```
 
 ## Verify a stored image
 

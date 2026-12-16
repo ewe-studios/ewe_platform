@@ -2701,3 +2701,15 @@ Three unchanged lookups reuse the record without a full read or rewrite.
 The explicit command detects same-length damage and exits with status 125.
 A failed staged export preserves all previous files and removes the temporary copy.
 The offline macOS Cloudflare suite passes 133 tests. This run excludes hosted tests.
+
+## Automatic guest disk capacity on 16 December 2026
+
+The [image guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#choose-guest-disk-capacity) describes automatic and exact capacity.
+A fresh import or directory image uses its input, filesystem overhead and a configurable free space reserve.
+A stored base retains its capacity. The operator cannot predict extra writes in later build steps.
+The new option is `--guest-disk-size-mib`. The existing `--size-mib` alias works for create, import and build.
+
+Dark Tower Linux passes 44 checks and strict Clippy for the reduced configuration.
+All 24 import checks pass on macOS. The Linux run also verifies the corrected concurrent build test.
+The directory fixture contains 1,024 small files and a larger file. Its disk has 35,696,640 free bytes and 10,722 free file identifiers.
+The startup log fixture now uses a private runtime directory. The isolated macOS check passes.

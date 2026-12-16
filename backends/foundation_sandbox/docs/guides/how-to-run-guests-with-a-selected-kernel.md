@@ -79,15 +79,17 @@ Run in a new directory on the host. This build can run on an Apple Silicon Mac w
 ```sh
 mkdir rootfs
 printf 'sandbox\n' > rootfs/hello.txt
-ewe_sandbox image create --from-dir rootfs --size-mib 16 --tag local-base
+ewe_sandbox image create --from-dir rootfs --guest-disk-size-mib 16 --tag local-base
 cat > Sandboxfile <<'EOF'
 FROM image:local-base
 KERNEL packet-capture
 EOF
-ewe_sandbox image build --size-mib 16 --tag local-meta .
+ewe_sandbox image build --guest-disk-size-mib 16 --tag local-meta .
 ewe_sandbox image list
 ```
 
+`--guest-disk-size-mib` sets the capacity in mebibytes. The older `--size-mib` spelling still works.
+Omit the option to size a fresh image from its input. A build from a stored image keeps that disk's capacity.
 The build prints `local-meta`. The list shows the new image key and its Sandboxfile source.
 The `builds` directory contains `guest.ext4`, `guest.json`, and `guest.sha256`.
 The manifest names `packet-capture`. Install that kernel before booting an image that uses it.
@@ -101,6 +103,7 @@ ewe_sandbox image list
 The list omits both images. Remove the example directory when you finish with the exported files.
 On an Apple M5, the preview build passes this sequence with no registered driver.
 The check verifies the checksum, file contents, file system, and image cleanup. [Worker check record](../../../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-metadata-and-error-messages)
+On Dark Tower Linux, a separate offline build checks both automatic sizing and an exact 32 MiB override. [Build capacity check](../../tests/cli/mod.rs)
 
 ## Build a sandbox image from a local Docker image
 

@@ -208,14 +208,18 @@ impl ControlService {
         )
     }
 
-    fn exec_caller(&self, ctx: &RpcCtx) -> Option<super::BackgroundExecCaller> {
+    fn exec_caller(
+        ctx: &RpcCtx,
+        #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+        workload_caller: Option<&crate::native::workload_receive::WorkloadCaller>,
+    ) -> Option<super::BackgroundExecCaller> {
         if let Some(caller) = super::BackgroundExecCaller::from_rpc(ctx) {
             return Some(caller);
         }
         #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
         {
             use crate::native::workload_receive::WorkloadCaller;
-            let caller = WorkloadCaller::from_call(ctx, self.workload_caller.as_ref()).ok()?;
+            let caller = WorkloadCaller::from_call(ctx, workload_caller).ok()?;
             serde_json::to_string(&caller)
                 .ok()
                 .map(super::BackgroundExecCaller::verified)
@@ -1021,9 +1025,12 @@ impl SandboxService for ControlService {
         let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
         let calls = sandbox.calls();
         let stream = if request.msg.inner.background {
-            let owner = self
-                .exec_caller(&ctx)
-                .ok_or_else(|| self.connect_error(&SandboxError::Unauthorized.into()))?;
+            let owner = Self::exec_caller(
+                &ctx,
+                #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+                self.workload_caller.as_ref(),
+            )
+            .ok_or_else(|| self.connect_error(&SandboxError::Unauthorized.into()))?;
             calls.exec_owned(request.msg.inner, owner).await
         } else {
             calls.exec(request.msg.inner).await
@@ -1051,9 +1058,12 @@ impl SandboxService for ControlService {
             >,
         >,
     > {
-        let owner = self
-            .exec_caller(&ctx)
-            .ok_or_else(|| self.connect_error(&SandboxError::Unauthorized.into()))?;
+        let owner = Self::exec_caller(
+            &ctx,
+            #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+            self.workload_caller.as_ref(),
+        )
+        .ok_or_else(|| self.connect_error(&SandboxError::Unauthorized.into()))?;
         let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
         let stream = sandbox
             .calls()
@@ -1075,7 +1085,11 @@ impl SandboxService for ControlService {
     ) -> ConnectResult<Response<ExecInputResponse>> {
         let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
         let calls = sandbox.calls();
-        let answer = match self.exec_caller(&ctx) {
+        let answer = match Self::exec_caller(
+            &ctx,
+            #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+            self.workload_caller.as_ref(),
+        ) {
             Some(owner) => calls.exec_input_owned(request.msg.inner, owner).await,
             None => calls.exec_input(request.msg.inner).await,
         }
@@ -1090,7 +1104,11 @@ impl SandboxService for ControlService {
     ) -> ConnectResult<Response<Empty>> {
         let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
         let calls = sandbox.calls();
-        match self.exec_caller(&ctx) {
+        match Self::exec_caller(
+            &ctx,
+            #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+            self.workload_caller.as_ref(),
+        ) {
             Some(owner) => calls.exec_signal_owned(request.msg.inner, owner).await,
             None => calls.exec_signal(request.msg.inner).await,
         }

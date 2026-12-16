@@ -3502,3 +3502,10 @@ Verify the signed catalog and installed behavior separately.
 A successful lookup cannot show whether the operator reads the full disk.
 Count full reads and check the saved record after each repeated lookup.
 Use the explicit verification command to detect damage in manual mode.
+
+## Automatic capacity and isolated operator tests
+
+Automatic capacity and exact capacity need different cache keys. Include the reserve and ceiling in the automatic key.
+The concurrent build fixture must derive its expected key from the options it supplies.
+The operator checks the formatted disk before it publishes a directory image.
+A private home directory alone does not isolate a startup test. The operator also checks the runtime directory for existing installations.

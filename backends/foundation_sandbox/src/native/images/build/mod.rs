@@ -57,7 +57,7 @@ impl BuildMetadata {
 pub struct BuildOptions {
     /// The tag that the image gets, when the caller wants one.
     pub tag: Option<String>,
-    /// The size of each work image in mebibytes.
+    /// The capacity in mebibytes. Zero sizes fresh bases from their contents.
     pub size_mib: u32,
     /// The virtual CPUs of each build sandbox.
     pub vcpus: u8,
@@ -78,7 +78,7 @@ impl Default for BuildOptions {
     fn default() -> Self {
         Self {
             tag: None,
-            size_mib: 4096,
+            size_mib: 0,
             vcpus: 2,
             memory_mib: 2048,
             no_cache: false,

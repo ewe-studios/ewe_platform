@@ -40,7 +40,6 @@ use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
 use crate::shared::images::{IMAGE_SCHEMA, ImageManifest};
-use crate::shared::limits::ImageLimits;
 use crate::shared::spec::{GuestArch, ImageRef};
 use crate::shared::unpack::UnpackOptions;
 
@@ -126,8 +125,7 @@ impl ImageSource {
 pub struct ImportOptions {
     /// The tag that the image gets, when the caller wants one.
     pub tag: Option<String>,
-    /// The size of the work image in mebibytes. `0` uses
-    /// [`ImageLimits::default_size_mib`].
+    /// The exact disk capacity in mebibytes. Use zero for automatic capacity.
     pub size_mib: u32,
     /// A start command that replaces the source's command.
     ///
@@ -143,7 +141,7 @@ impl Default for ImportOptions {
     fn default() -> Self {
         Self {
             tag: None,
-            size_mib: ImageLimits::default().default_size_mib,
+            size_mib: 0,
             cmd: None,
             env: Vec::new(),
             pull: true,
@@ -391,8 +389,19 @@ impl ImageImporter {
                 .await??
         };
 
-        let size_mib = self.size_mib(&options);
-        let key = image_key(&identified.identity, identified.arch, size_mib);
+        let image_limits = &self.host.config.image_limits;
+        let key = if options.size_mib == 0 {
+            key_with_capacity(
+                &identified.identity,
+                identified.arch,
+                &format!(
+                    "auto:{}:{}",
+                    image_limits.default_size_mib, image_limits.auto_reserve_bytes
+                ),
+            )
+        } else {
+            image_key(&identified.identity, identified.arch, options.size_mib)
+        };
 
         // Step 2: the cache. A hit sets the tag and starts nothing.
         if let Some(manifest) = self.store.manifest_of(&key).await {
@@ -413,7 +422,7 @@ impl ImageImporter {
         // so a failure in a later step still removes it.
         let mut fill = Fill::new();
         let outcome = self
-            .run_fill(&identified, &options, size_mib, &key, &mut fill, &progress)
+            .run_fill(&identified, &options, &key, &mut fill, &progress)
             .await;
 
         // Step 6: remove the temporary container on every path.
@@ -431,18 +440,17 @@ impl ImageImporter {
         &self,
         identified: &Identified,
         options: &ImportOptions,
-        size_mib: u32,
         key: &str,
         fill: &mut Fill,
         progress: &ProgressSink,
     ) -> SandboxResult<ImportReport> {
         if let SourcePlan::Oci(plan) = &identified.plan {
             return self
-                .fill_oci(identified, plan, size_mib, key, fill, progress, options)
+                .fill_oci(identified, plan, key, fill, progress, options)
                 .await;
         }
         let layers = self.open_layers(identified, fill, progress).await?;
-        self.build_and_commit(layers, identified, options, size_mib, key, fill, progress)
+        self.build_and_commit(layers, identified, options, key, fill, progress)
             .await
     }
 
@@ -456,7 +464,6 @@ impl ImageImporter {
         &self,
         identified: &Identified,
         plan: &OciPlan,
-        size_mib: u32,
         key: &str,
         fill: &mut Fill,
         progress: &ProgressSink,
@@ -504,7 +511,7 @@ impl ImageImporter {
                 compression,
             ));
         }
-        self.build_and_commit(layers, identified, options, size_mib, key, fill, progress)
+        self.build_and_commit(layers, identified, options, key, fill, progress)
             .await
     }
 
@@ -579,7 +586,6 @@ impl ImageImporter {
         layers: Vec<Layer>,
         identified: &Identified,
         options: &ImportOptions,
-        size_mib: u32,
         key: &str,
         fill: &mut Fill,
         progress: &ProgressSink,
@@ -588,15 +594,21 @@ impl ImageImporter {
         let (output, stage) = self.store.create_builder_output().await?;
         fill.stages.push(stage);
         fill.work = Some(output.clone());
-        let capacity_bytes = u64::from(size_mib)
-            .checked_mul(1024 * 1024)
-            .ok_or_else(|| SandboxError::InvalidSpec {
-                field: "size_mib".into(),
-                reason: "the requested image capacity overflows bytes".into(),
-            })?;
+        let image_limits = &self.host.config.image_limits;
+        let (capacity, capacity_bytes) = if options.size_mib == 0 {
+            (
+                Capacity::Automatic {
+                    reserve_bytes: image_limits.auto_reserve_bytes,
+                },
+                u64::from(image_limits.default_size_mib) * 1024 * 1024,
+            )
+        } else {
+            let bytes = u64::from(options.size_mib) * 1024 * 1024;
+            (Capacity::Exact { bytes }, bytes)
+        };
         let limits = Limits::default()
             .with_capacity_bytes(capacity_bytes)
-            .with_expanded_bytes(self.host.config.image_limits.max_archive_bytes);
+            .with_expanded_bytes(image_limits.max_archive_bytes);
         let cancellation = DiskCancellation::default();
         let verify_cancelled = Arc::new(AtomicBool::new(false));
         let verifier_cancelled = Arc::clone(&verify_cancelled);
@@ -607,9 +619,7 @@ impl ImageImporter {
             BuildRequest {
                 layers,
                 output: output.clone(),
-                capacity: Capacity::Exact {
-                    bytes: capacity_bytes,
-                },
+                capacity,
                 limits: limits.clone(),
                 cancellation: cancellation.clone(),
             },
@@ -629,8 +639,9 @@ impl ImageImporter {
         result.map_err(|error| {
             map_diskimage_error(
                 error,
-                size_mib,
-                self.host.config.image_limits.max_archive_bytes,
+                options.size_mib,
+                capacity_bytes,
+                image_limits.max_archive_bytes,
             )
         })?;
         progress.progress(ImportProgress::Committing);
@@ -921,15 +932,6 @@ impl ImageImporter {
         })
     }
 
-    /// The resolved image size in mebibytes.
-    fn size_mib(&self, options: &ImportOptions) -> u32 {
-        if options.size_mib == 0 {
-            self.host.config.image_limits.default_size_mib
-        } else {
-            options.size_mib
-        }
-    }
-
     /// A fresh random name for one temporary container.
     fn random_name(&self) -> SandboxResult<String> {
         let rng = self.ctx.rng();
@@ -1149,6 +1151,7 @@ fn import_cancelled() -> ErrorTrace<SandboxError> {
 fn map_diskimage_error(
     error: foundation_diskimage::BuildError,
     size_mib: u32,
+    capacity_bytes: u64,
     max_archive_bytes: u64,
 ) -> ErrorTrace<SandboxError> {
     match error {
@@ -1170,8 +1173,12 @@ fn map_diskimage_error(
             .into()
         }
         foundation_diskimage::BuildError::Space => SandboxError::ArtifactTooLarge {
-            limit: u64::from(size_mib) * 1024 * 1024,
-            message: format!("the image needs more than size_mib = {size_mib}; pass a larger size"),
+            limit: capacity_bytes,
+            message: if size_mib == 0 {
+                format!("the automatically sized image exceeds the configured limit of {capacity_bytes} bytes")
+            } else {
+                format!("the image needs more than size_mib = {size_mib}; pass a larger size")
+            },
         }
         .into(),
         foundation_diskimage::BuildError::Cancelled => import_cancelled(),
@@ -1369,6 +1376,10 @@ async fn spool_docker_export(
 /// first 32 hexadecimal characters.
 #[must_use]
 pub fn image_key(identity: &str, arch: GuestArch, size_mib: u32) -> String {
+    key_with_capacity(identity, arch, &size_mib.to_string())
+}
+
+fn key_with_capacity(identity: &str, arch: GuestArch, capacity: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(KEY_PREFIX.as_bytes());
     hasher.update(b"\n");
@@ -1376,7 +1387,7 @@ pub fn image_key(identity: &str, arch: GuestArch, size_mib: u32) -> String {
     hasher.update(b"\n");
     hasher.update(arch.as_str().as_bytes());
     hasher.update(b"\n");
-    hasher.update(size_mib.to_string().as_bytes());
+    hasher.update(capacity.as_bytes());
     hex_lower(&hasher.finalize())[..32].to_string()
 }
 

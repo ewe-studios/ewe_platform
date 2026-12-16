@@ -302,12 +302,15 @@ impl ImageBuilder {
         &self,
         file: Sandboxfile,
         context: PathBuf,
-        options: BuildOptions,
+        mut options: BuildOptions,
         output_dir: Option<PathBuf>,
         progress: ProgressSink,
         cancel: BuildCancellation,
     ) -> SandboxResult<ImageRef> {
         check_build_cancelled(&cancel)?;
+        if options.release_recipe && options.size_mib == 0 {
+            options.size_mib = crate::shared::limits::ImageLimits::default().default_size_mib;
+        }
         let first = file
             .steps
             .first()
@@ -639,7 +642,16 @@ impl ImageBuilder {
     ) -> SandboxResult<ImageRef> {
         let arch = GuestArch::host();
         let source = manifest::alpine_minirootfs(arch);
-        let mut key = keys::base_key(source.sha256, arch, options.size_mib);
+        let mut key = if options.size_mib == 0 {
+            let limits = &self.host.config.image_limits;
+            let source = format!(
+                "{}/auto/{}/{}",
+                source.sha256, limits.default_size_mib, limits.auto_reserve_bytes,
+            );
+            keys::base_key(&source, arch, 0)
+        } else {
+            keys::base_key(source.sha256, arch, options.size_mib)
+        };
         let mut metadata = BuildMetadata::default();
         for (step, line) in file.steps[1..].iter().zip(&file.lines()[1..]) {
             apply_metadata(&mut metadata, &step.kind)?;
