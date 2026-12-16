@@ -1,5 +1,10 @@
 # Findings
 
+## Desktop Inspector, window layers and shared editing examples
+
+Malformed JSON preserves the selected style. An unknown Rust method can coexist with valid changes.
+Issue #2610 tracks the stale Inspector diagnostic after Reset. Touch measurements come from Kit source only.
+
 ## Color selection and shared control references
 
 The empty color field adds its hexadecimal preview after a color becomes available. This changes the panel height.

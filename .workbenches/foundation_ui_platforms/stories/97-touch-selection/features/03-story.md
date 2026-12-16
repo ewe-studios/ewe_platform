@@ -8,6 +8,28 @@ Touch selection requires a touch surface. No desktop gallery capture establishes
 [Related Kit page](../../28-input/features/03-story.md) · [Page measurements](../../28-input/checks/04-acceptance/visuals.md)
 
 [Kit source and scope](../research/01-source.md)
+
+### Touch targets and edit menu
+
+The Kit source defines these touch measurements. Desktop pointer images do not demonstrate a touch gesture.
+Each visible end uses a two-pixel vertical bar as tall as the text line.
+A ten-pixel round knob sits immediately above the start or below the end.
+The touch target spans 44 pixels across the bar. It extends 12 pixels beyond the line toward the knob.
+The invisible target must remain wider than the painted knob.
+
+The edit menu prefers the space above the selection. Allow eight pixels beyond the reserved handle space.
+Its single row stands 32 pixels high. Give each command 12 pixels of horizontal padding on each side.
+Full-height vertical lines separate neighbors. Only the outer ends have rounded corners.
+If no command applies, omit the menu. A hidden offscreen knob does not remove selected text.
+
+```gherkin
+Scenario: Keep the selection while one end leaves the screen
+  Given I select two words with both handles visible
+  When I scroll until the start handle leaves the visible area
+  Then only the end handle remains visible
+  And copying the selection still gives both words
+```
+
 <!-- shared-kit-end -->
 
 ## Context
