@@ -208,6 +208,22 @@ A nonempty email needs both an at sign and a period to clear the warning.
 The message limit includes spaces. A blank draft cannot send.
 At 280 nonblank characters Send remains available. At 281 the frame shows an error and Send becomes unavailable.
 
+
+### Names and values for composed fields
+
+| Example | Name for assistive tools | Initial content or state |
+| --- | --- | --- |
+| Text | Website | gpui-kit.com |
+| Buttons | Documentation URL | https://gpui-kit.com, read only |
+| Keyboard shortcut and loading | Search in progress | Empty search with a busy indicator |
+| Validation and disabled | Email address | Empty |
+| Validation and disabled | Disabled input | Unavailable |
+| Validation and disabled | Disabled invalid input | Invalid saved value |
+| Textarea toolbars | Script text | `console.log('Hello, GPUI Kit!');` |
+
+The Uniform Resource Locator (URL) identifies the documentation address.
+The copy controls use different values. Copy script uses the editor contents. Copying the documentation address includes the scheme.
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -99,6 +99,20 @@ Scenario: Choose Diff among matching titles
 
 The toolbar order is Unified, Split, Previous change, Next change, Find in the diff and Options.
 The default view identifies four files. The first file exposes Collapse src/retry.rs and separate line selection controls for each side.
+
+### Warning on the modified line
+
+```gherkin
+Scenario: Inspect the retry warning
+  Given the first comparison shows src/retry.rs
+  And the modified line 21 has a triangular warning in its margin
+  And pointing to the warning shows "Possible overflow"
+  When I press the warning
+  Then a notification reads "2_u32.pow(attempt) overflows for attempts above 31"
+```
+
+The marker belongs to the modified side. Changing to a different example removes this example-specific warning.
+
 <!-- kit-reference-end -->
 
 ## Context

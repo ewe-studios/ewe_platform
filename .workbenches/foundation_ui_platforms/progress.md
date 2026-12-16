@@ -1,5 +1,10 @@
 # Progress
 
+## Kit action results and initial values
+
+Thirteen features now specify more action results, original field contents and dismissal behavior.
+Diff identifies the warning on modified line 21. Attachment separates Open from the preview surface.
+
 ## Exact example text in 35 Kit features
 
 The features now identify labels, hints, messages and field prompts by example. Button and Bubble specify complete sequences.

@@ -1,5 +1,10 @@
 # Findings
 
+## Kit action results and initial values
+
+A stored value can exceed the number of visible cells. The custom code example supplies six digits and displays four.
+A message handler alone does not establish a visible menu choice. The delayed submenu exposes three numbered items.
+
 ## Exact example text in 35 Kit features
 
 A screenshot of a populated field does not show its empty prompt. A custom command row can display a different label from its search key.

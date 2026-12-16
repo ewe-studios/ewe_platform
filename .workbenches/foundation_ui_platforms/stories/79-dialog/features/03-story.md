@@ -254,6 +254,13 @@ Kit source under `crates/component/src` — `dialog/dialog.rs`.
 | Custom style, body | This is a custom dialog content. |
 | Custom content, body | This dialog has a custom width of 400px. |
 
+
+### Restart prompt results
+
+The footer places the outlined Later action before the primary Restart Now action.
+Restart Now shows “You have pressed restart.” Later shows “You have pressed later.”
+These notifications identify the choice. The example does not restart the computer.
+
 <!-- kit-reference-end -->
 
 ## Context

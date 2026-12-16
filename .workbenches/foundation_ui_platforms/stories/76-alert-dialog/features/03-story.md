@@ -194,6 +194,25 @@ Scenario Outline: Keep the sync warning open
     | Wait   | Waiting...                          |
 ```
 
+
+### Results of dialog choices
+
+| Dialog | Choice | Notification or result |
+| --- | --- | --- |
+| Delete File | Delete | File deleted |
+| Network Permission Required | Allow | Thank you for allowing network access |
+| Network Permission Required | Deny | Dismiss the request without the Allow result. |
+| Delete Account | Delete | Your account has been deleted |
+| Session Expired | Sign in | Redirecting to login... |
+| Update Available | Later | Update postponed |
+| Update Available | Update | Starting update... |
+| Important Notice | Got It | Dismiss the notice. |
+
+The permission request centers a warning triangle above the title.
+Show Allow above Deny. Both actions span the footer width.
+The account warning places Cancel beside Delete. The session footer offers only Sign in.
+These are demonstration messages. The gallery does not change a real account or system permission.
+
 <!-- kit-reference-end -->
 
 ## Context

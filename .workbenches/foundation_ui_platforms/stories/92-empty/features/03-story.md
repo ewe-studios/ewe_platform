@@ -148,6 +148,18 @@ The action in Outline opens Upload files. The individual avatar opens Message Al
 The group opens Invite members through Invite members…. Keep each dialog message with its own action.
 Keep the entire Chinese description visible in the constrained example. Let it wrap within the frame.
 
+
+### Refresh the empty notification list
+
+```gherkin
+Scenario: Keep the empty list after a refresh
+  Given Background shows "No notifications"
+  And the description reads "You're all caught up. New notifications will appear here."
+  When I activate Refresh with the clockwise arrow
+  Then the notification reads "No new notifications"
+  And the empty list remains visible
+```
+
 <!-- kit-reference-end -->
 
 ## Context
