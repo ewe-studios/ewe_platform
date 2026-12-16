@@ -34,6 +34,9 @@ sequenceDiagram
 The host verifies the upload before it issues a receipt. Activation uses a separate response stream.
 
 - Issue a short-lived, opaque receipt after the host verifies the upload. Claim it once, atomically, before activation.
+- A receipt can identify an existing deployment for a read-only status check by its authenticated owner.
+- A status check must never start, retry or replace a deployment. Reject a second activation with the same receipt.
+- After acceptance, the host continues deployment if the caller stops waiting. Keep the host execution and stall limits in force.
 - Bind the receipt to the authenticated client credential and staged content. Require the same credential on both calls, including after reconnect.
 - Managed mutual Transport Layer Security (mTLS) exposes the trusted certificate fingerprint in the per-call principal. Display names can repeat.
 - Use a server-assigned identity for the validated bearer credential. Clients with the same configured token share that identity.

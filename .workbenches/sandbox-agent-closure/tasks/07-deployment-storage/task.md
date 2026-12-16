@@ -245,3 +245,10 @@ Exercise the same provider through native image selection and workload recovery.
 The owner approves the [enrollment migration](../../../../specifications/100-sandbox-hosts-and-deployment/deployment-storage.md#preserve-enrolled-clients-during-native-migration).
 Verify the registry-only, enrollment-only, matching and distinct identity cases.
 Keep the existing authenticated client working after the upgrade.
+
+### Personal Agent session recovery on 16 December 2026
+
+The [personal Agent restart check](../../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-an-agent-session-after-a-restart) uses the current control plane key.
+The owner recovers the original session after pairing and restart. A foreign binding fails at the original object.
+The production Agent opens the file store. Only adapter checks exercise its file operations.
+The Sandbox Worker uses its own paired file store for workload parts.

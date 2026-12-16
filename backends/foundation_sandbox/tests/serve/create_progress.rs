@@ -263,13 +263,23 @@ fn workload_activation_enforces_idle_and_total_deadlines() {
     let _serial = crate::control::support::serial();
     super::with_watchdog(|| {
         for work in [Work::Advancing, Work::Repeated, Work::Deadline] {
-            check_workload_activation(work);
+            check_workload_activation(work, None);
         }
     });
 }
 
 #[cfg(feature = "workload-delivery")]
-fn check_workload_activation(work: Work) {
+#[test]
+fn workload_activation_outlives_a_disconnected_or_timed_out_caller() {
+    let _serial = crate::control::support::serial();
+    super::with_watchdog(|| {
+        check_workload_activation(Work::Advancing, Some(false));
+        check_workload_activation(Work::Advancing, Some(true));
+    });
+}
+
+#[cfg(feature = "workload-delivery")]
+fn check_workload_activation(work: Work, caller_times_out: Option<bool>) {
     use foundation_sandbox::native::{
         host::native_host_file_system, serve::start_bound, workload_receive::NativeWorkloads,
     };
@@ -325,14 +335,125 @@ fn check_workload_activation(work: Work) {
         limits.clone(),
     )
     .unwrap();
-    let done = start_bound(ctx, control, bound, None, limits).unwrap();
+    // Keep the host budget separate from the original 330 ms caller deadline.
+    let host_limits = if matches!(work, Work::Deadline) {
+        limits.with_create_timeout(Duration::from_millis(250))
+    } else {
+        limits.with_create_timeout(Duration::from_secs(3))
+    };
+    let done = start_bound(ctx.clone(), control, bound, None, host_limits).unwrap();
     crate::pool::block_on(async move {
-        check_activation_events(&client, work, &finished).await;
-        assert!(client.list().await.unwrap().is_empty());
-        drop(client);
+        if let Some(times_out) = caller_times_out {
+            check_activation_reconnect(client, ctx, &socket, &finished, times_out).await;
+        } else {
+            check_activation_events(&client, work, &finished).await;
+            assert!(client.list().await.unwrap().is_empty());
+        }
         shutdown.turn_on();
         done.await.unwrap();
     });
+}
+
+#[cfg(feature = "workload-delivery")]
+async fn check_activation_reconnect(
+    client: SandboxRpcClient,
+    ctx: Ctx,
+    socket: &SocketPath,
+    finished: &AtomicBool,
+    times_out: bool,
+) {
+    use foundation_sandbox::shared::guest_deploy::{WorkloadActivationEvent, WorkloadUpload};
+    use futures::{stream, StreamExt as _};
+
+    let mut upload = crate::workload_receive::guest_upload();
+    let Some(WorkloadUpload::Begin(begin)) = upload.next().await else {
+        panic!("workload fixture must send a header first");
+    };
+    let name = begin.requirements.name.clone();
+    let digest = begin.sha256.clone();
+    let upload = stream::once(async move { WorkloadUpload::Begin(begin) }).chain(upload);
+    let receipt = client.workload_stage(Box::pin(upload), None).await.unwrap();
+    let deadline = times_out.then(|| Duration::from_millis(260));
+    let mut events = client
+        .workload_activate(receipt.clone(), deadline)
+        .await
+        .unwrap();
+    loop {
+        match events.next().await.unwrap().unwrap() {
+            WorkloadActivationEvent::Progress(CreateProgress::Artifact { .. }) => break,
+            WorkloadActivationEvent::Progress(_) => {}
+            WorkloadActivationEvent::Ready(_) => panic!("activation finished before its progress"),
+        }
+    }
+    if times_out {
+        loop {
+            match events
+                .next()
+                .await
+                .expect("the caller deadline ends the response")
+            {
+                Ok(WorkloadActivationEvent::Progress(_)) => {}
+                Ok(WorkloadActivationEvent::Ready(_)) => {
+                    panic!("caller deadline must arrive first")
+                }
+                Err(error) => {
+                    assert!(
+                        matches!(error.current_context(), SandboxError::Rpc { code, .. }
+                        if code == "deadline_exceeded"),
+                        "{error:?}"
+                    );
+                    break;
+                }
+            }
+        }
+    }
+    assert!(
+        !finished.load(Ordering::SeqCst),
+        "host work is still pending"
+    );
+    drop(events);
+    drop(client);
+
+    let reopened = SandboxRpcClient::connect(
+        ctx.clone(),
+        ConnectAddr::Unix(socket.0.clone()),
+        super::client_limits(),
+    )
+    .unwrap();
+    let until = ctx.clock().now() + Duration::from_secs(3);
+    let id = loop {
+        let records = reopened.list().await.unwrap();
+        if let [record] = records.as_slice() {
+            if record.state == foundation_sandbox::shared::control::SandboxState::Ready
+                && record.name().unwrap().as_ref() == Some(&name)
+            {
+                assert_eq!(record.labels.get("ewe.workload.sha256"), Some(&digest));
+                break record.id.parse().unwrap();
+            }
+        }
+        assert!(
+            ctx.clock().now() < until,
+            "accepted activation must publish one workload"
+        );
+        ctx.timer()
+            .sleep_until(ctx.clone(), ctx.clock().now() + Duration::from_millis(20))
+            .await;
+    };
+    assert!(finished.load(Ordering::SeqCst));
+    let rejection = match reopened.workload_activate(receipt, None).await {
+        Ok(mut events) => events
+            .next()
+            .await
+            .expect("the stream reports the receipt rejection")
+            .expect_err("replaying the receipt must not activate again"),
+        Err(error) => error,
+    };
+    assert!(matches!(
+        rejection.current_context(),
+        SandboxError::Unauthorized
+    ));
+    reopened.stop(id).await.unwrap();
+    assert!(reopened.list().await.unwrap().is_empty());
 }
 
 #[cfg(feature = "workload-delivery")]

@@ -886,6 +886,16 @@ impl SandboxService for ControlService {
         let arch = self
             .guest_arch
             .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+        if ctx.remaining_timeout().is_some_and(|time| time.is_zero()) {
+            return Err(ConnectError::deadline_exceeded(
+                "workload activation request deadline elapsed",
+            )
+            .into());
+        }
+        if ctx.is_canceled() {
+            return Err(ConnectError::canceled("workload activation request cancelled").into());
+        }
+
         let (begin, stage) = self
             .pending_workloads
             .claim(&host_ctx, &owner, &request.msg)
@@ -893,10 +903,12 @@ impl SandboxService for ControlService {
         let control = Arc::clone(&self.control);
         let limits = self.limits.clone();
         let service = self.clone();
-
-        let deadline = ctx.request.deadline;
         let monitor = host_ctx.clone();
+        let deadline = limits
+            .create_timeout()
+            .map(|duration| monitor.clock().now() + duration);
         let (send, progress) = mpsc::channel(0);
+        let activation_limits = limits.clone();
         let activate = async move {
             storage
                 .activate_verified(
@@ -905,22 +917,19 @@ impl SandboxService for ControlService {
                     arch,
                     begin,
                     stage,
-                    &limits,
+                    &activation_limits,
                     Some(send),
                 )
                 .await
                 .map(WorkloadActivationEvent::Ready)
                 .map_err(|error| service.connect_error(&error))
         };
-        Ok(Box::pin(
-            crate::native::workload_receive::activation_events(
-                monitor,
-                &self.limits,
-                deadline,
-                progress,
-                activate,
-            ),
-        ))
+        let events = crate::native::workload_receive::activation_events(
+            monitor, &limits, deadline, progress, activate,
+        );
+        let observation = crate::native::workload_receive::observe_activation(events)
+            .map_err(|error| self.connect_error(&error))?;
+        Ok(Box::pin(observation))
     }
 
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]

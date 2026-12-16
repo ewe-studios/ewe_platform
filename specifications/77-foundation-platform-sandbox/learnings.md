@@ -3530,3 +3530,6 @@ Check the job result and the archive together.
 
 A successful service lookup does not prove that the owner can fetch a reply through a specific port.
 Check the named service and the container port separately. Verify the response bytes on both paths.
+
+Use the catalog, guest disks, kernel and preset disk from one production run.
+The earlier version 3 staging check cannot verify the agent preset in the version 6 cache.

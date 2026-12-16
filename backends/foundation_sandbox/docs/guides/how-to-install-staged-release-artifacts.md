@@ -113,6 +113,23 @@ These commands use staged guest and kernel archives. They do not verify installa
 
 [Tagged package run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875) · [Rehearsal catalog run](https://github.com/ewe-studios/ewe_platform/actions/runs/49611141049)
 
+### Staged macOS install with the version 6 catalog
+
+Use the tagged Arm64 operator and the version 6 catalog from the same production run.
+Keep the catalog checksum beside the catalog. Also stage both Arm64 guest archives, the libkrun kernel, and the libkrun agent preset disk.
+
+```sh
+catalog=/path/to/staged/sandbox-release-catalog.json
+./bin/ewe_sandbox install --driver libkrun --release-catalog "$catalog"
+./bin/ewe_sandbox doctor --driver libkrun
+```
+
+On Apple M5 with macOS 27.2.1, install succeeds from a fresh private profile and doctor reports `libkrun: ok`.
+The cached catalog matches the production catalog byte for byte.
+The cached Alpine and Python disks, agent preset disk, and libkrun kernel match their verified inputs.
+The embedded guest executable and private firmware also match the tagged package.
+The test removes the profile and staged copies after the check. [Production release run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875)
+
 ## Windows client
 
 Use the staged Windows x86-64 archive on the client.

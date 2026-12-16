@@ -9,7 +9,10 @@ use std::task::Poll;
 use foundation_compact::{rng::Rng, Instant};
 use foundation_connectrpc::{Code, ConnectError, ConnectResult, RpcCtx};
 use foundation_context::Ctx;
-use futures::{channel::mpsc, Stream};
+use futures::{
+    channel::{mpsc, oneshot},
+    Stream, StreamExt,
+};
 
 use crate::shared::control::{spawn_detached, wait_until};
 use crate::shared::driver::{CreateArtifactStage, CreatePhase, CreateProgress};
@@ -156,7 +159,53 @@ impl PendingWorkloads {
 
 type ActivationResult = ConnectResult<WorkloadActivationEvent>;
 
-/// Drive activation only while its response stream remains open.
+/// Run accepted activation independently of its observer.
+pub(crate) fn observe_activation(
+    events: impl Stream<Item = ActivationResult> + Send + 'static,
+) -> SandboxResult<impl Stream<Item = ActivationResult> + Send + 'static> {
+    let (mut send_progress, progress) = mpsc::channel(0);
+    let (send_result, result) = oneshot::channel();
+    let work = async move {
+        let mut events = std::pin::pin!(events);
+        let result = loop {
+            match events.next().await {
+                Some(Ok(step @ WorkloadActivationEvent::Progress(_))) => {
+                    if let Err(error) = send_progress.try_send(step) {
+                        // Full means the observer still has an unread update.
+                        // Closed means it no longer wants progress. Both are best effort.
+                        if error.is_disconnected() {
+                            send_progress.close_channel();
+                        }
+                    }
+                }
+                Some(result) => break result,
+                None => {
+                    break Err(ConnectError::new(
+                        Code::Unavailable,
+                        "the workload activation task ended without a result",
+                    )
+                    .into())
+                }
+            }
+        };
+        if let Err(Err(error)) = send_result.send(result) {
+            tracing::warn!(
+                code = ?error.current_context().code(),
+                "native workload activation failed after the client stopped observing"
+            );
+        }
+    };
+    foundation_core::valtron::send(foundation_core::valtron::from_future(work))
+        .map_err(|error| io("schedule workload activation", &error))?;
+
+    Ok(progress.map(Ok).chain(futures::stream::once(async move {
+        result.await.unwrap_or_else(|_| {
+            Err(ConnectError::new(Code::Unavailable, "the workload activation task stopped").into())
+        })
+    })))
+}
+
+/// Drive activation under the host execution and artifact idle limits.
 pub(crate) fn activation_events(
     ctx: Ctx,
     limits: &SandboxLimits,

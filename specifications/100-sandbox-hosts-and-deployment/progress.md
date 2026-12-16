@@ -2702,3 +2702,18 @@ The Mac also passes four workload checks for paired transfer, rejection, corrupt
 The [provider tests](../../backends/foundation_sandbox/tests/native_storage/mod.rs) now compile as part of the shared test target.
 All eight pass on Dark Tower Linux with the hosted feature set and automatic target discovery.
 [Issue 2539](https://github.com/ewe-studios/ewe_platform/issues/2539) records the duplicate target.
+
+## Accepted activation on 16 December 2026
+
+[Issue 2572](https://github.com/ewe-studios/ewe_platform/issues/2572) tracks the activation lifetime after a caller disconnects.
+The [deployment plan](features/04-project-deployment/plan.md#staged-activation-with-progress) separates status checks from activation.
+The native and Worker paths need separate verification. A second activation must never deploy the workload again.
+
+Both [native activation checks](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass on macOS.
+The client disconnects or reaches its own deadline before the host finishes.
+A new connection finds exactly one ready deployment with the original name and content digest.
+The host rejects a duplicate activation. The test stops the workload and verifies an empty list.
+The separate host timeout test preserves the 330 millisecond client deadline and sets a 250 millisecond host limit.
+
+Dark Tower Linux passes both activation tests and the one-use certificate test.
+The full operator passes strict Clippy. The compiler cache reports 862 hits and no errors.

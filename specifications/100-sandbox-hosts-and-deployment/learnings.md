@@ -1797,3 +1797,12 @@ The staging task keeps responsibility for cleanup when a caller cancels the requ
 Cargo also compiles a top-level test source as an independent target.
 The shared test pool only exists inside the registered target.
 Moving the source into a module directory preserves the tests and removes the extra target.
+
+## Deployment receipts and status
+
+A deployment receipt authorizes one activation. The owner permits read-only status checks with the same receipt.
+The native interface currently accepts the receipt only for activation. Use the deployment list for recovery.
+
+The caller's response stream previously drove native activation. Dropping that stream also dropped the activation future.
+The host now runs the activation independently. A slow client can miss progress updates without blocking the final result.
+The host logs the error code if execution fails after the client leaves.

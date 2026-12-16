@@ -777,3 +777,10 @@ The [Worker test guide](../../backends/foundation_ai_agentrpc/examples/cf-agent-
 [Model continuation issue #2547](https://github.com/ewe-studios/ewe_platform/issues/2547)
 and [session teardown issue #2549](https://github.com/ewe-studios/ewe_platform/issues/2549) track the changes.
 [Agent service guide](../../backends/foundation_ai_agentrpc/README.md#continue-a-model-turn-after-disconnect)
+
+## Personal Agent storage on 16 December 2026
+
+Both [migration checks](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-an-agent-session-after-a-restart) pass on Apple Silicon with Wrangler 4.170.0.
+The test removes the pair metadata from a disposable current session. The original session survives pairing and restart.
+A changed owner at the same object receives status 503. Restoring the owner restores access to the same session.
+This test checks the session and the file table. The service has no deployment file command.

@@ -903,3 +903,10 @@ The current [local Worker checks](../../specifications/77-foundation-platform-sa
 
 [Feature 08 name verification](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-08-name-verification-on-16-december-2026) confirms the new crate and executable names.
 Scenario B6 again checks for the obsolete name from the original plan.
+
+The [native activation checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#accepted-activation-on-16-december-2026) pass on macOS.
+Seven transport cancellation tests pass. A pending information request stops when the caller leaves.
+
+Dark Tower Linux passes the activation and receipt checks.
+The [personal Agent](../../specifications/83-agent-rpc-serving-system/progress.md#personal-agent-storage-on-16-december-2026) recovers the same session across restart.
+The [staged version 6 installation](../../specifications/77-foundation-platform-sandbox/progress.md#staged-version-6-installation-on-16-december-2026) passes on Apple M5.

@@ -2785,3 +2785,11 @@ The check uses signed test identities. Hosted checks still need the approved Clo
 Each owner receives the expected reply through the named service and explicit port.
 A valid owner who supplies the other sandbox identifier receives one error and no service bytes on either path.
 The Worker rejects anonymous requests and requests from other owners. Both stop requests succeed.
+
+## Staged version 6 installation on 16 December 2026
+
+All seven catalog entries match the production preset inputs. All 12 installation archives match their checksums.
+The [Mac installation](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#staged-macos-install-with-the-version-6-catalog) passes on Apple M5.
+The cached catalog and checksum match the production artifacts byte for byte.
+The guest disks, preset disk, kernel, configuration, firmware and embedded guest match their source files.
+The libkrun diagnostic passes. This check does not boot the version 6 guest.

@@ -1724,3 +1724,6 @@ Destroying an instance requests an abort and then flushes the session history.
 The flush also reset the running turn's abort before the parked model could observe it.
 Session teardown now resets shared steering. The active turn keeps its own abort until it exits.
 See [issue #2549](https://github.com/ewe-studios/ewe_platform/issues/2549).
+
+The legacy migration fixture has no personal plane binding. It cannot verify the personal Agent storage pair.
+Keep the object name fixed during a binding change. Otherwise a different object can hide an ownership error.
