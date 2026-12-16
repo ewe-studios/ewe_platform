@@ -251,6 +251,43 @@ On 16 December 2026, Dark Tower ran the command with a temporary Docker tag for 
 The guest printed `1`. Cleanup removed the private store, temporary tag, import container, jail and control group.
 The separate operator test verifies `image rm`.
 
+## Check archive size and file ownership on Linux
+
+Use the Linux host and kernel from the Python check. Choose unused sandbox tags.
+Use a tar archive with a 64 MiB file for the size check. Allow network access for the Alpine download.
+
+```sh
+ewe_sandbox image import tar:./large.tar --tag e2e-too-large --size-mib 32
+ewe_sandbox image list
+```
+
+The signed 0.0.10 operator exits with status 125. The message identifies the 32 MiB limit.
+The list contains no `e2e-too-large` image. No partial image needs removal.
+
+```sh
+ewe_sandbox image import alpine:3.22 --tag e2e-alpine
+ewe_sandbox run --driver firecracker --kernel "$KERNEL" --image e2e-alpine -- /bin/sh -c 'echo ok' < /dev/null
+ewe_sandbox image rm e2e-alpine
+```
+
+The guest prints `ok`. The last command removes the imported tag.
+
+For the ownership check, set `SOURCE` to your local Docker image name and tag.
+Use an image with the following files and the `stat` command.
+The file `/data/f` has mode 0640. Its user and group numbers are both 1000.
+The file `/bin/suidtool` has mode 4755. The leading 4 sets the user identity bit.
+
+```sh
+ewe_sandbox image import "docker:$SOURCE" --no-pull --tag e2e-owners
+ewe_sandbox run --driver firecracker --kernel "$KERNEL" --image e2e-owners -- stat -c '%a %u %g' /data/f < /dev/null
+ewe_sandbox run --driver firecracker --kernel "$KERNEL" --image e2e-owners -- stat -c '%a' /bin/suidtool < /dev/null
+ewe_sandbox image rm e2e-owners
+```
+
+The guests print `640 1000 1000` and `4755`. The Docker source remains available.
+On 16 December 2026, all three checks passed on Dark Tower Linux with the signed 0.0.10 operator.
+The test removed its temporary Docker tag and preserved the existing images.
+
 ## Verification
 
 On Apple Silicon, the operator image flow test checks import, list, local run, and removal.

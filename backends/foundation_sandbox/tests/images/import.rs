@@ -35,7 +35,9 @@ use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
 use serde_json::json;
 
-use crate::docker::support::{Call, ExportBody, ExportGate, Failure, FakeDockerApi, Op};
+use crate::docker::support::{
+    Call, CountedTar, ExportBody, ExportGate, Failure, FakeDockerApi, Op,
+};
 
 /// The image that the fake daemon has.
 const IMAGE: &str = "python:3.12-slim";
@@ -544,6 +546,70 @@ fn import_arch_mismatch() {
     assert!(matches!(error, SandboxError::ImageArchMismatch { .. }));
     assert_eq!(harness.create_calls(), 0, "no container is made");
     assert_eq!(harness.export_calls(), 0, "nothing is exported");
+}
+
+/// See [Import a sandbox image](../../docs/guides/how-to-import-a-sandbox-image.md).
+#[test]
+fn import_streams() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new(305);
+    let archive_size = 200 * 1024 * 1024;
+    let payload_size = archive_size - 3 * 512;
+    let work = harness.directory.path().join("cache/images/work");
+    let mut header = tar::Header::new_gnu();
+    header.set_path("large.bin").expect("a valid file name");
+    header.set_mode(0o644);
+    header.set_uid(0);
+    header.set_gid(0);
+    header.set_mtime(0);
+    header.set_size(payload_size as u64);
+    header.set_cksum();
+    let export = Arc::new(CountedTar::new(
+        work.clone(),
+        *header.as_bytes(),
+        archive_size,
+    ));
+    harness.docker.add_image(IMAGE);
+    harness
+        .docker
+        .set_export(ExportBody::CountedTar(Arc::clone(&export)));
+
+    let report = crate::pool::block_on(harness.importer.import(
+        ImageSource::Docker(IMAGE.to_string()),
+        ImportOptions {
+            size_mib: 256,
+            ..Harness::options()
+        },
+    ))
+    .expect("the full Docker export is imported");
+    let (emitted, persisted, peak) = export.counts();
+    assert_eq!(emitted, archive_size);
+    assert_eq!(persisted, archive_size);
+    assert!(
+        peak > 0 && peak < 1024 * 1024,
+        "{peak} bytes await spooling"
+    );
+    println!("Exported {emitted} bytes with at most {peak} bytes awaiting spooling");
+    let (rootfs, _) = crate::pool::block_on(harness.store.resolve(&report.image))
+        .expect("the committed image resolves");
+    let disk = ext4_view::Ext4::load_from_path(&rootfs).expect("the committed disk opens");
+    let file = disk
+        .metadata("/large.bin")
+        .expect("the exported file exists");
+    assert_eq!(file.len(), payload_size as u64);
+    assert_eq!(harness.export_calls(), 1);
+    assert_eq!(
+        harness
+            .docker
+            .count(|call| matches!(call, Call::Remove(_, true))),
+        1
+    );
+    assert!(
+        std::fs::read_dir(&work)
+            .expect("the work directory exists")
+            .next()
+            .is_none()
+    );
 }
 
 #[test]

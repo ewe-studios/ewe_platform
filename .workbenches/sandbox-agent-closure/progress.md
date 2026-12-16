@@ -1048,3 +1048,8 @@ The same 23 native R2 contract tests now pass on macOS, Linux and Windows.
 
 The [Python image workflow](../../specifications/77-foundation-platform-sandbox/progress.md#python-image-import-on-16-december-2026) also passes on a real Linux guest.
 The 13 Worker workload tests pass again on macOS with the stable compiler.
+
+## Full Docker export on 16 December 2026
+
+All 21 Linux import tests pass. The [200 MiB export](../../specifications/77-foundation-platform-sandbox/features/13-container-image-source/feature.md#export-and-archive-verification-on-16-december-2026) has at most 65,536 bytes awaiting a write.
+All four signed operator checks pass on Dark Tower. Issue #2594 tracks the separate automated harness.

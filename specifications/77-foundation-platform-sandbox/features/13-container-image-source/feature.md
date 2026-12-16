@@ -370,3 +370,12 @@ The [Python check](../../../../backends/foundation_sandbox/docs/guides/how-to-im
 Docker supplies a local alias of `python:3.12-slim` with image digest `sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`.
 The operator imports and lists the image. The jailed Firecracker guest prints `1` and exits successfully.
 Cleanup removes the temporary resources and retains the source image. The separate command test covers tag removal.
+
+## Export and archive verification on 16 December 2026
+
+The [counting stream](../../../../backends/foundation_sandbox/tests/images/import.rs) supplies a 200 MiB archive.
+At each delivery, it subtracts the staging file length from the bytes supplied.
+At most 65,536 bytes await a write. The limit is less than 1 MiB.
+The test verifies the published file size, one container removal and an empty staging directory.
+The count excludes copies inside the disk builder and other process allocations.
+The [Linux checks](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) verify the disk limit, Alpine boot and file ownership.

@@ -3614,3 +3614,13 @@ The separate importer test verifies Docker cleanup. A physical guest boot requir
 A Docker ancestor filter includes unrelated containers from the same image.
 Check the exact container identifier and the unique source alias before cleanup.
 A guest command can consume input from the script that runs it. Redirect empty input for a noninteractive check.
+
+## Image test isolation on 16 December 2026
+
+The image test can return early when it cannot find an external Firecracker executable.
+A successful test process alone cannot prove that the linked operator ran a jailed guest.
+Use a unique Docker source tag. The fixed ownership tag already exists on Dark Tower.
+
+The first generated archive lacked numeric ownership fields. The disk builder rejected it.
+Set the user number, group number and timestamp before computing the header checksum.
+The counting stream measures outstanding input bytes. It cannot measure total heap use.

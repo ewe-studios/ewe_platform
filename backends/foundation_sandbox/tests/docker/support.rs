@@ -6,6 +6,8 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 #[cfg(feature = "images")]
+use std::path::PathBuf;
+#[cfg(feature = "images")]
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -158,6 +160,9 @@ pub enum ExportBody {
         /// The bytes in each chunk.
         size: usize,
     },
+    /// Stream a tar archive and count the bytes that have yet to reach the spool.
+    #[cfg(feature = "images")]
+    CountedTar(Arc<CountedTar>),
     /// A body that stays pending until the image-import test cancels it.
     #[cfg(feature = "images")]
     Stalled(Arc<AtomicUsize>),
@@ -807,6 +812,13 @@ fn export_body(export: &ExportBody) -> ByteBody {
             })),
         ))),
         #[cfg(feature = "images")]
+        ExportBody::CountedTar(export) => ByteBody::new(ByteStream::new(SendSafeBody::Stream(
+            Some(Box::new(CountedTarIterator {
+                export: Arc::clone(export),
+                spool: None,
+            })),
+        ))),
+        #[cfg(feature = "images")]
         ExportBody::Stalled(polls) => ByteBody::new(ByteStream::new(SendSafeBody::Stream(Some(
             Box::new(StalledIterator(Arc::clone(polls))),
         )))),
@@ -901,6 +913,86 @@ impl Iterator for ChunkIterator {
         }
         self.remaining -= 1;
         Some(Ok(Data::Bytes(vec![0_u8; self.size])))
+    }
+}
+
+/// Measurements from a generated, single-file Docker export.
+#[cfg(feature = "images")]
+#[derive(Debug)]
+pub struct CountedTar {
+    work: PathBuf,
+    header: [u8; 512],
+    archive_size: usize,
+    emitted: AtomicUsize,
+    persisted_at_end: AtomicUsize,
+    peak_unspooled: AtomicUsize,
+}
+
+#[cfg(feature = "images")]
+impl CountedTar {
+    pub fn new(work: PathBuf, header: [u8; 512], archive_size: usize) -> Self {
+        Self {
+            work,
+            header,
+            archive_size,
+            emitted: AtomicUsize::new(0),
+            persisted_at_end: AtomicUsize::new(0),
+            peak_unspooled: AtomicUsize::new(0),
+        }
+    }
+
+    pub fn counts(&self) -> (usize, usize, usize) {
+        (
+            self.emitted.load(Ordering::Relaxed),
+            self.persisted_at_end.load(Ordering::Relaxed),
+            self.peak_unspooled.load(Ordering::Relaxed),
+        )
+    }
+}
+
+#[cfg(feature = "images")]
+struct CountedTarIterator {
+    export: Arc<CountedTar>,
+    spool: Option<PathBuf>,
+}
+
+#[cfg(feature = "images")]
+impl Iterator for CountedTarIterator {
+    type Item = Result<Data, BoxedError>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let export = &self.export;
+        if self.spool.is_none() {
+            self.spool = std::fs::read_dir(&export.work)
+                .expect("the import work directory exists")
+                .map(|entry| {
+                    entry
+                        .expect("read the staging entry")
+                        .path()
+                        .join("layer.tar")
+                })
+                .find(|path| path.is_file());
+        }
+        let persisted = self.spool.as_ref().map_or(0, |path| {
+            path.metadata().expect("stat the live spool").len() as usize
+        });
+        let emitted = export.emitted.load(Ordering::Relaxed);
+        assert!(persisted <= emitted);
+        if emitted == export.archive_size {
+            export.persisted_at_end.store(persisted, Ordering::Relaxed);
+            return None;
+        }
+
+        let next = (emitted + 64 * 1024).min(export.archive_size);
+        export.emitted.store(next, Ordering::Relaxed);
+        export
+            .peak_unspooled
+            .fetch_max(next - persisted, Ordering::Relaxed);
+        let mut bytes = vec![0; next - emitted];
+        if emitted == 0 {
+            bytes[..export.header.len()].copy_from_slice(&export.header);
+        }
+        Some(Ok(Data::Bytes(bytes)))
     }
 }
 

@@ -2921,3 +2921,12 @@ The [test on master](https://github.com/ewe-studios/ewe_platform/commit/b22af4aa
 The signed Linux operator passes the [Python import and boot check](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#run-python-on-linux) on Dark Tower.
 The guest prints `1` with exit status zero. The import container and temporary jail are absent after cleanup.
 The full export buffer measurement and separate ownership, size and tar cases still need verification.
+
+## Archive and ownership checks on 16 December 2026
+
+The signed 0.0.10 operator passes [three more Linux checks](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux).
+The 32 MiB disk rejects a 64 MiB file. No image or staging file remains.
+The Alpine guest prints `ok`. The other guests report `640 1000 1000` and `4755`.
+These runs use the linked operator directly. [Issue #2594](https://github.com/ewe-studios/ewe_platform/issues/2594) tracks the automated harness.
+
+All 21 image import tests pass on Dark Tower Linux. The [complete export](features/13-container-image-source/feature.md#export-and-archive-verification-on-16-december-2026) peaks at 65,536 bytes awaiting a write.
