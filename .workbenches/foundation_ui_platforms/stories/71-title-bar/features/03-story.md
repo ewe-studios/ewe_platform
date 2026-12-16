@@ -10,6 +10,17 @@ Use the title strip above the gallery. The Introduction content below the strip 
 [Kit source and scope](../research/01-source.md)
 
 ![title bar in the Kit gallery, 01-introduction with light theme](../../../design/explorer-review/reference/light/01-introduction.jpg)
+
+### Symbols in the example
+
+The drawings below use a common preview size. The Kit image gives the final proportions.
+
+| Symbol | Placement and state |
+| --- | --- |
+| <img src="../../../design/kit-icons/settings-2.svg" width="24" height="24" alt="settings-2"> | The settings menu uses two horizontal sliders. |
+| <img src="../../../design/kit-icons/github.svg" width="24" height="24" alt="github"> | The repository link uses the solid Github silhouette. |
+| <img src="../../../design/kit-icons/bell.svg" width="24" height="24" alt="bell"> | The notification action uses the bell at the right edge. |
+
 <!-- shared-kit-end -->
 
 ## Context

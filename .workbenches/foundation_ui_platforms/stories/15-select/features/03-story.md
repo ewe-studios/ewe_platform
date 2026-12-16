@@ -450,6 +450,26 @@ At Medium, Argentina has a separate Clear action. Two controls read “Please se
 Two successive controls read “UI: GPUI”. Programming language has the value “Language”.
 Another “Please select” precedes the country code CN, the empty “Your phone number” field and Send.
 
+
+### Two distinct Clear actions
+
+```gherkin
+Scenario: Clear a country without leaving Select
+  Given the gallery search contains "Select"
+  And the first country shows Argentina
+  When I click Clear beside Argentina
+  Then the first country shows "Please select"
+  And the country Clear action disappears
+  And the phone prefix remains CN
+  And the gallery search still contains "Select"
+
+Scenario: Clear the gallery filter
+  Given the gallery search contains "Select"
+  When I click Clear in the gallery search
+  Then Introduction becomes the selected page
+  And the complete list of pages returns
+```
+
 <!-- kit-reference-end -->
 
 ## Context

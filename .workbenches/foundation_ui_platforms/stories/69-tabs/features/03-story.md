@@ -179,6 +179,40 @@ The controls read Size: Medium, Max width: Unlimited and Options.
 The first two strips show Account, Profile, Documents, Mail, Appearance, Settings, About and License.
 Account starts selected in both. Profile is disabled in the first strip and available in the second.
 
+
+### Shared positions across tab strips
+
+The Mac shows eight separate strips. A choice updates the position across seven strips.
+Dynamic Tabs keeps its own position. The same position can have a different name in another strip.
+
+| Strip | After Mail in Tabs | After Profile in Underline Tabs |
+| --- | --- | --- |
+| Tabs | Mail | Profile, still disabled |
+| Underline Tabs | Mail | Profile |
+| Pill Tabs | Mail | Profile, still disabled |
+| Outline Tabs | Mail | Profile, still disabled |
+| Segmented Tabs | Appearance | Calendar symbol |
+| Folder Tabs | Mail | Profile |
+| Dynamic Tabs | Tab 0 | Tab 0 |
+| Filling Space | Neither tab | Profile |
+
+```gherkin
+Scenario: Select the fourth position across strips of different lengths
+  Given Dynamic Tabs shows Tab 0
+  When I select Mail in Tabs
+  Then Segmented Tabs selects Appearance after Bot, Calendar and Map
+  And Filling Space selects neither About nor Profile
+  And Dynamic Tabs still selects Tab 0
+
+Scenario: Select the second position through an enabled tab
+  Given Mail is active in Tabs
+  When I choose Profile in Underline Tabs
+  Then the disabled Profile in Tabs also shows selection
+  And the Calendar symbol shows selection in Segmented Tabs
+  And Filling Space selects Profile
+  And Dynamic Tabs still selects Tab 0
+```
+
 <!-- kit-reference-end -->
 
 ## Context

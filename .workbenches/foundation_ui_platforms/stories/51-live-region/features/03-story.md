@@ -76,6 +76,24 @@ Searching for `liveregion` leaves only **LiveRegion**. Keep the heading and stat
 
 Save precedes the initial status “Not saved”. Fail Save follows it. Preserve that order when the status changes.
 
+
+### Success count and failure message
+
+```gherkin
+Scenario: Retain the success count after a failure
+  Given the status reads "Saved 1 time"
+  When I choose Fail Save
+  Then the status remains "Saved 1 time"
+  And "Could not save: disk full" appears after Fail Save
+
+Scenario: Remove the failure on the next success
+  Given the status reads "Saved 1 time"
+  And "Could not save: disk full" is visible
+  When I choose Save
+  Then the status reads "Saved 2 times"
+  And the failure message disappears
+```
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -103,6 +103,26 @@ At Medium, Preview starts on. Its adjacent symbol and both three-symbol groups s
 Bold, Italic and Code start off. Week alone starts on between Day and Month.
 Compact, Comfortable and Spacious all start off.
 
+
+### Clear one choice and combine formatting
+
+```gherkin
+Scenario: Clear the current week
+  Given Preview and Week are on
+  When I click Week
+  Then Day, Week and Month are all off
+  And Preview remains on
+
+Scenario: Retain two formatting choices
+  Given Preview and Bold are on
+  And the calendar group has no selection
+  When I click Code
+  Then Bold and Code are on together
+  And Italic stays off
+  And Preview remains on
+  And the calendar group stays clear
+```
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -1,5 +1,11 @@
 # Progress
 
+## Nested artwork and interaction sequences
+
+The gallery references now include 87 local drawings. Each matches the Kit file byte for byte.
+Tabs, Toggle, LiveRegion, Select and MessageScroller include live state changes.
+Input and Textarea specify the controls for references inside text. Input also specifies variable completion and metric suggestions.
+
 ## Gallery controls and drawn examples
 
 The live review now covers the initial state or controls on 81 pages.

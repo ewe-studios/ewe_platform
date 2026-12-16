@@ -125,6 +125,23 @@ The next password controls provide Toggle password visibility and Password help.
 Password help reads “Use at least 8 characters.” Email help reads “Used for notifications about this workspace.”
 File name starts at “notes.txt” with More. Scoped search shows “Enter search query” with Documentation.
 
+
+### Symbols in the example
+
+The drawings below use a common preview size. The Kit image gives the final proportions.
+
+| Symbol | Placement and state |
+| --- | --- |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="search"> | Place the magnifier before the leading search field. |
+| <img src="../../../design/kit-icons/eye-off.svg" width="24" height="24" alt="eye-off"> | Place the crossed eye after the concealed password. |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="inbox"> | Use the tray before the email address and profile email. |
+| <img src="../../../design/kit-icons/user.svg" width="24" height="24" alt="user"> | Place the person before the verified username. |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="check"> | Put the check after the verified username. |
+| <img src="../../../design/kit-icons/star.svg" width="24" height="24" alt="star"> | Show the star before Info in the two-symbol website group. |
+| <img src="../../../design/kit-icons/info.svg" width="24" height="24" alt="info"> | Use the circle with a dot and stem for field help and address details. |
+| <img src="../../../design/kit-icons/copy.svg" width="24" height="24" alt="copy"> | Use two overlapping sheets for the address copy action. |
+| <img src="../../../design/kit-icons/arrow-up.svg" width="24" height="24" alt="arrow-up"> | Place the upward arrow on Submit opposite Plain text. Disable Submit when only white space remains. |
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -1,5 +1,10 @@
 # Findings
 
+## Nested artwork and interaction sequences
+
+Some examples use additional files for their symbols. Read the shared composer and the nested examples before counting the drawings.
+A position shared by several tab strips can select different labels. Dynamic Tabs keeps a separate selection.
+
 ## Gallery controls and drawn examples
 
 Radio exposes six controls. The earlier reading lost the controls after a secondary action.
