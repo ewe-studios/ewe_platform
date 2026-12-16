@@ -659,3 +659,9 @@ This avoids the relative template error without changing the shared registry lin
 The old table reader returns zero keys after the move to numbered stories.
 The Gallery table gives membership. The earlier Explorer table gives display order.
 Seven controlled changes fail the relevant checks. See [issue 2564](https://github.com/ewe-studios/ewe_platform/issues/2564).
+
+## Apple catalog layout
+
+The initial stack measures every interactive preview before it shows the catalog.
+The native Apple list places each of the 84 cards in its own row.
+One viewport handles scrolling. Search replaces the named list and keeps the field active.

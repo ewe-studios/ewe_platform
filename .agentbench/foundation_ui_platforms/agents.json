@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 444,
+  "revision": 445,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -3253,9 +3253,9 @@
       "record": "workers/desktop_full_run.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Mac. Run 3480 desktop tests and record results for 2519. While waiting, split browser catalog workflows for 2510 under the approved Explorer plan.",
+      "assignment": "Mac. Investigate the reported Explorer crash on actual desktop builds first. Monitor 3480 desktop tests for 2519. Split browser Catalog workflows for 2510.",
       "status": "active",
-      "revision": 1,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [

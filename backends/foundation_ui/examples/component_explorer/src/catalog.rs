@@ -159,6 +159,13 @@ fn components_view<const SERVER: bool>(state: &Document, ctx: &Context, interact
     let search = interactive.then(|| search_field::<SERVER>(Section::Components, state, render));
     let category = category_control::<SERVER>(state, render, Section::Components);
     let results = component_results::<SERVER>(state, ctx, interactive);
+    let results = if native_ios(ctx) {
+        results
+    } else {
+        foundation_ui_runtime::html! {
+            <Scroll id="component-results-scroll" class="explorer-results preserve-viewport">{results}</Scroll>
+        }
+    };
     let detail = panel_region::<SERVER>(state, ctx);
     foundation_ui_runtime::html! {
         <Stack id="component-layout" class="explorer-panels" align="start">
@@ -166,7 +173,7 @@ fn components_view<const SERVER: bool>(state: &Document, ctx: &Context, interact
                 <Stack id="catalog-controls" class="explorer-controls" axis="horizontal" spacing="16">
                     {search}{category}
                 </Stack>
-                <Scroll id="component-results-scroll" class="explorer-results preserve-viewport">{results}</Scroll>
+                {results}
             </Stack>
             {detail}
         </Stack>
@@ -376,10 +383,18 @@ fn component_results<const SERVER: bool>(
             <Text id="no-matching-components">No matching components</Text>
         }
     });
-    foundation_ui_runtime::html! {
-        <Stack id="catalog-content" class="explorer-gallery" align="start" spacing="22">
-            {cards}{no_match}
-        </Stack>
+    if native_ios(ctx) {
+        foundation_ui_runtime::html! {
+            <List id="catalog-content" class="explorer-gallery explorer-results preserve-viewport" align="start" spacing="22">
+                {cards}{no_match}
+            </List>
+        }
+    } else {
+        foundation_ui_runtime::html! {
+            <Stack id="catalog-content" class="explorer-gallery" align="start" spacing="22">
+                {cards}{no_match}
+            </Stack>
+        }
     }
 }
 
@@ -583,6 +598,10 @@ fn panel_region<const SERVER: bool>(state: &Document, render: &Context) -> Html 
 
 fn native_desktop(render: &Context) -> bool {
     render.surface() == MountSurface::Native && render.platform() == Platform::Desktop
+}
+
+fn native_ios(render: &Context) -> bool {
+    render.surface() == MountSurface::Native && render.platform() == Platform::Ios
 }
 
 fn panel_list<const SERVER: bool>(state: &Document, render: &Context) -> Html {

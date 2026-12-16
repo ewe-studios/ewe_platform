@@ -27,6 +27,7 @@ A standalone run of the same assertions passes the clean case and rejects seven 
 
 Run this command from the `foundation_ui` worktree on the Mac.
 The first full run passes 48 checks. The old Gallery assertion is the one failure.
+The corrected run passes all 49 checks in 552.92 seconds.
 
 ```sh
 CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache \

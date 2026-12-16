@@ -6,6 +6,78 @@ use foundation_ui_wire::reference::RefStore;
 
 use super::{named, tap};
 
+#[valtron_test]
+async fn ios_catalog_keeps_one_lazy_viewport_during_search() {
+    let ctx = foundation_core::env::host();
+    component_explorer::install(&ctx);
+    let registry = component_explorer::registry::<false>().unwrap();
+    let core = NativeCore::builder(NativePlatform::Ios, ctx, registry).build();
+    let mut store = RefStore::new();
+    let full = core
+        .trigger(
+            "host:component_catalog".into(),
+            EventInput::receiving_view(),
+        )
+        .await
+        .unwrap()
+        .expect("Receive the catalog");
+    assert!(store.receive(&full));
+
+    let gallery = named(&store, "catalog-content");
+    assert_eq!(gallery["kind"], "LIST", "The iOS gallery loads rows lazily");
+    let sidebar = named(&store, "component-sidebar");
+    assert_eq!(
+        sidebar["children"].as_array().unwrap().last(),
+        Some(&gallery["id"])
+    );
+    let all_cards = active_component_cards(&store);
+    assert_eq!(all_cards.len(), component_explorer::REFERENCE_PANELS.len());
+    assert_eq!(
+        gallery["children"].as_array().unwrap().len(),
+        all_cards.len()
+    );
+    assert_eq!(
+        named(&store, "catalog-components")["props"]["CHECKED"],
+        "true"
+    );
+
+    let search = named(&store, "component-search");
+    let action = search["actions"]["CHANGE"].as_str().unwrap();
+    let mut input = EventInput::receiving_view();
+    input.node_id = u32::try_from(search["id"].as_u64().unwrap()).unwrap();
+    input.event_name = "change".into();
+    for (query, expected) in [("Avatar", &[String::from("Avatar")][..]), ("", &all_cards)] {
+        input.value = query.into();
+        let reply = core
+            .trigger(action.into(), input.clone())
+            .await
+            .unwrap()
+            .expect("Receive the filtered catalog");
+        assert!(store.receive(&reply));
+        let gallery = named(&store, "catalog-content");
+        assert_eq!(gallery["kind"], "LIST");
+        assert_eq!(
+            named(&store, "component-sidebar")["children"]
+                .as_array()
+                .unwrap()
+                .last(),
+            Some(&gallery["id"])
+        );
+        assert_eq!(
+            gallery["children"].as_array().unwrap().len(),
+            expected.len()
+        );
+        let mut cards = active_component_cards(&store);
+        cards.sort();
+        let mut expected = expected.to_vec();
+        expected.sort();
+        assert_eq!(cards, expected);
+        let field = named(&store, "component-search");
+        assert_eq!(field["id"], search["id"]);
+        assert_eq!(field["props"]["VALUE"], query);
+    }
+}
+
 // Why: A person can browse demonstrations without losing access to workflow cases.
 // What: The two named selectors open their respective catalog sections.
 #[valtron_test]

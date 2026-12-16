@@ -828,3 +828,9 @@ Both [Gallery checks](checks/explorer-test-migration/gallery-registration.md) pa
 The source map and the active frame contain the same 84 distinct keys.
 The separate order check uses the approved Explorer order from `9ecf7dddb`.
 The complete integration run continues.
+
+## Apple catalog startup
+
+The [simulator check](checks/explorer-test-migration/apple-return.md) verifies Local startup, paced search, clear, Checkbox, return and story selection.
+The rebuilt signed Server passes all seven language examples. All 49 Mac integration checks pass.
+Rapid typing and the Local language cases require separate checks.
