@@ -2753,3 +2753,11 @@ All 11 [offline Cloudflare workload tests](../../backends/foundation_sandbox/tes
 A fresh handler rejects a second claim during activation and after the first handler cancels the operation.
 After completion, only the original caller in the original project receives the saved result.
 The [guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-activation-after-the-client-disconnects) distinguishes these checks from hosted verification.
+
+## Native receipt restart on 16 December 2026
+
+All eight [activation checks](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-an-activation-after-the-client-stops-waiting) pass on macOS and Dark Tower Linux.
+The parent test runs the child helper twice. The normal test list skips this helper.
+Both processes use the same host identity, socket and storage directories.
+The second process rejects the old receipt before another upload. Its new receipt starts the workload.
+The check uses normal random numbers. It does not force the collision in [#2578](https://github.com/ewe-studios/ewe_platform/issues/2578).

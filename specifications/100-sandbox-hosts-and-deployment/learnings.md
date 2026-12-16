@@ -1831,3 +1831,9 @@ The container path now holds the activation lock through the control response fo
 The offline test gives each handler a separate lock and alarm.
 Only the simulated storage stays the same.
 The second handler reads the active claim from storage before it can start another activation.
+
+## Native receipt restart on 16 December 2026
+
+Reconnecting a client leaves the original host process alive.
+The new test waits for that process to exit before it starts a second listener.
+A successful upload after rejection shows that the second listener can still deploy a workload.

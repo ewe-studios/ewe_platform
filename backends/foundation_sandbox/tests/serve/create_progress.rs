@@ -987,4 +987,196 @@ mod receipt_replay {
             SandboxError::Unauthorized
         ));
     }
+
+    mod restart {
+        use super::*;
+        use foundation_sandbox::host_client::HostIdentity;
+        use foundation_sandbox::native::storage::NativeDeploymentStore;
+        use std::io::{BufRead as _, BufReader, Write as _};
+        use std::path::Path;
+        use std::process::{Child, ChildStdout, Command, Stdio};
+
+        const ROOT: &str = "EWE_TEST_ACTIVATION_RESTART_ROOT";
+        const SOCKET: &str = "EWE_TEST_ACTIVATION_RESTART_SOCKET";
+        const READY: &str = "ewe-activation-listener-ready ";
+
+        struct HostProcess {
+            child: Child,
+            output: BufReader<ChildStdout>,
+        }
+
+        impl HostProcess {
+            fn start(root: &Path, socket: &SocketPath) -> (Self, HostIdentity) {
+                let mut child = Command::new(std::env::current_exe().expect("the test executable"))
+                    .args([
+                        "--exact",
+                        "serve::create_progress::receipt_replay::restart::workload_restart_child",
+                        "--ignored",
+                        "--nocapture",
+                        "--test-threads=1",
+                    ])
+                    .env(ROOT, root)
+                    .env(SOCKET, &socket.0)
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::piped())
+                    .spawn()
+                    .expect("start the host process");
+                let output = BufReader::new(child.stdout.take().unwrap());
+                let mut host = Self { child, output };
+                let identity = loop {
+                    let mut line = String::new();
+                    assert_ne!(
+                        host.output.read_line(&mut line).unwrap(),
+                        0,
+                        "host readiness"
+                    );
+                    if let Some((_, identity)) = line.split_once(READY) {
+                        break identity.trim().parse().expect("verified host identity");
+                    }
+                };
+                (host, identity)
+            }
+
+            fn shutdown(mut self) {
+                drop(self.child.stdin.take());
+                assert!(self.child.wait().expect("reap the host").success());
+            }
+        }
+
+        impl Drop for HostProcess {
+            fn drop(&mut self) {
+                drop(self.child.stdin.take());
+                if matches!(self.child.try_wait(), Ok(None)) {
+                    let _ = self.child.kill();
+                    let _ = self.child.wait();
+                }
+            }
+        }
+
+        #[test]
+        fn completed_receipt_is_denied_after_restart_before_the_next_upload() {
+            let _serial = crate::control::support::serial();
+            crate::serve::with_watchdog(|| {
+                let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+                let socket = SocketPath::new("activation-restart");
+                let ctx = crate::serve::ctx(1755);
+                let connect = || {
+                    SandboxRpcClient::connect(
+                        ctx.clone(),
+                        ConnectAddr::Unix(socket.0.clone()),
+                        crate::serve::client_limits(),
+                    )
+                    .unwrap()
+                };
+
+                let (first, identity) = HostProcess::start(root.path(), &socket);
+                let first_pid = first.child.id();
+                let spent = crate::pool::block_on(activate_and_stop(connect()));
+                first.shutdown();
+
+                let (second, reopened_identity) = HostProcess::start(root.path(), &socket);
+                assert_ne!(second.child.id(), first_pid);
+                assert_eq!(reopened_identity, identity);
+                crate::pool::block_on(async {
+                    let reopened = connect();
+                    assert!(reopened.list().await.unwrap().is_empty());
+                    assert_rejected(&reopened, spent.clone()).await;
+                    assert!(reopened.list().await.unwrap().is_empty());
+
+                    // A fresh receipt proves the restarted listener still accepts deployments.
+                    let fresh = activate_and_stop(reopened).await;
+                    assert_ne!(
+                        fresh.id, spent.id,
+                        "ordinary host restart reused an issued receipt (#2578)"
+                    );
+                });
+                second.shutdown();
+            });
+        }
+
+        async fn activate_and_stop(client: SandboxRpcClient) -> WorkloadReceipt {
+            let receipt = client
+                .workload_stage(crate::workload_receive::guest_upload(), None)
+                .await
+                .unwrap();
+            let mut events = client
+                .workload_activate(receipt.clone(), None)
+                .await
+                .unwrap();
+            let selected = loop {
+                match events
+                    .next()
+                    .await
+                    .expect("activation reports its result")
+                    .unwrap()
+                {
+                    WorkloadActivationEvent::Progress(_) => {}
+                    WorkloadActivationEvent::Ready(result) => break result.id,
+                }
+            };
+            let records = client.list().await.unwrap();
+            assert_eq!(records.len(), 1);
+            assert_eq!(records[0].id, selected.as_str());
+            client.stop(selected).await.unwrap();
+            assert!(client.list().await.unwrap().is_empty());
+            receipt
+        }
+
+        #[test]
+        #[ignore = "run by the workload restart test"]
+        fn workload_restart_child() {
+            let Some(root) = std::env::var_os(ROOT).map(std::path::PathBuf::from) else {
+                return;
+            };
+            let socket = std::env::var_os(SOCKET).expect("the parent supplies a socket");
+            let ctx = crate::serve::ctx(1756);
+            ctx.store(SandboxHost::native(HostConfig {
+                state_dir: root.join("state"),
+                cache_dir: root.join("cache"),
+                registry_dir: root.join("registry"),
+                ..HostConfig::default()
+            }));
+            ctx.store(native_host_file_system().unwrap());
+            crate::pool::block_on(crate::native_storage::bind_fixture(&ctx));
+            let pair = NativeDeploymentStore::from_ctx(&ctx).unwrap();
+            ctx.store(
+                NativeWorkloads::open(pair.cache_files().root(), ArtifactLimits::default())
+                    .unwrap(),
+            );
+
+            let driver = SimDriver::new(DriverId::Firecracker);
+            let slave = Arc::new(ScriptedSlave::new());
+            slave.with_shutdown_exit(driver.substrate());
+            let manager = SandboxManager::new(
+                ctx.clone(),
+                vec![Arc::new(driver)],
+                in_memory_connector(slave),
+                Arc::new(MemoryRecordStore::default()),
+                ManagerConfig::default(),
+            );
+            let shutdown = Arc::new(ShutdownSignal::new());
+            let bound = bind_control(
+                &ListenAddress::Unix {
+                    path: socket.into(),
+                },
+                Arc::clone(&shutdown),
+                &ServeConfig::default(),
+            )
+            .unwrap();
+            let done = start_bound(
+                ctx,
+                Arc::new(manager),
+                bound,
+                None,
+                crate::serve::client_limits(),
+            )
+            .expect("serve control");
+            println!("{READY}{}", pair.managed_identity());
+            std::io::stdout().flush().unwrap();
+            // The parent closes this pipe to stop the child, including if the parent exits early.
+            std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink()).unwrap();
+            shutdown.turn_on();
+            crate::pool::block_on(done).unwrap();
+        }
+    }
 }

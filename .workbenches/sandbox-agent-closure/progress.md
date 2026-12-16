@@ -941,3 +941,5 @@ The [native receipt tests](../../specifications/100-sandbox-hosts-and-deployment
 On the local Worker, both termination commands now wait for accepted container activation. The name stays free after termination.
 
 The [receipt storage checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#receipt-storage-checks-on-16-december-2026) pass 11 offline Cloudflare cases.
+
+The [native process restart checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-receipt-restart-on-16-december-2026) pass all eight cases on macOS and Linux.

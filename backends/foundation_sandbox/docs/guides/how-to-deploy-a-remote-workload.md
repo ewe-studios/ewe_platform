@@ -264,6 +264,11 @@ The fresh client verifies the name, sandbox identifier, and deployment digest in
 A second client cannot reuse the receipt during startup or after activation fails.
 Each test counts one attempt. After failure, start a new upload to try again.
 
+The restart check runs on macOS and Linux with a simulated guest driver.
+It starts a second host process with the same identity and storage directories.
+The second process rejects the original receipt before the next upload.
+A new upload receives a different receipt and starts successfully.
+
 ## Replace a named workload
 
 Run the same command with the same name and the new input.
