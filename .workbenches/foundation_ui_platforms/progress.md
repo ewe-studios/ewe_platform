@@ -1,5 +1,9 @@
 # Progress
 
+## Select size and keyboard observations
+
+Measured all four sizes. Recorded separate framework choices, short-menu wrapping, two empty results and the active phone selector under Disabled.
+
 ## Combobox popup and keyboard observations
 
 Recorded the live grouped keyboard sequence, footer action, custom search results, selection limits, pinned checks and independent summaries.
