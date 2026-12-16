@@ -1,5 +1,10 @@
 # Findings
 
+## Chart card order and pointer results
+
+A repeated title can identify different plots. Page Views reverses direction between cards 17 and 21.
+The Visitors tooltip gives each series separately. The upper boundary shows their sum.
+
 ## Live observations for all 84 Kit pages
 
 Scrolling changes screen coordinates. Compare centers within each row and record the window size and scroll position.

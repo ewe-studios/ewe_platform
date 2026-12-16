@@ -5,6 +5,14 @@
 Kit registers `ChartStory` for this panel.
 I compare 38 cards in eight groups. I can replay the visible charts without losing my place.
 
+[Read all 38 cards in gallery order](features/03-story.md#read-all-38-chart-cards-in-order).
+Each entry links to the original Kit image and its values.
+
+I can distinguish two charts with the same title.
+For example, Revenue by Region first shows a ring with five outer labels.
+The later card shows five bars with matching colors and amounts.
+I can [read individual values](features/03-story.md#read-values-with-the-pointer) without changing the data.
+
 ## Product goals
 
 I can read values across chart families in local and server views.
