@@ -125,6 +125,18 @@ The left divider stays at x 489. The right divider moves as follows.
 | Compact right → 80 | 819 | 100 | 330 |
 | Reset right → 200 | 719 | 200 | 230 |
 
+### Lower panels at 1600 × 1200
+
+Both frames run from x 288 to 1566. Each frame is 200 pixels high.
+Align both control rows to the right above their frames.
+In Flex Behavior, Hide Left precedes Use flex_none: ON. The initial dividers sit at x 489 and 1286.
+In Programmatic Resize, the initial dividers sit at x 489 and 1366.
+Keep Center in the upper frame and Center (grow) in the lower frame.
+
+### Kit window at 1600 × 1200
+
+![Flex Behavior and Programmatic Resize use different right pane widths.](../../../design/explorer-review/reference/states/kit-resizable-end.png)
+
 <!-- kit-reference-end -->
 
 ## Context

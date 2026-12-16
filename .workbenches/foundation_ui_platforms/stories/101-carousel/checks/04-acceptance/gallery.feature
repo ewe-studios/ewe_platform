@@ -164,3 +164,10 @@ Feature: Carousel in the component gallery
       | XSmall | Small  | 24     |
       | Small  | Large  | 32     |
       | Large  | Medium | 32     |
+
+  Scenario: Keep horizontal slides independent of Vertical
+    Given Vertical has focus with 1 above 2 and Basic shows 1
+    When I press End
+    Then 2 appears above 3
+    And Multiple items still shows 1, 2 and 3
+    And Basic stays on 1

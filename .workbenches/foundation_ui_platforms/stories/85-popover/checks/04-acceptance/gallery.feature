@@ -52,10 +52,20 @@ Feature: Popover in the component gallery
     And the panel uses primary fill, primary foreground, half the theme radius and shadow_2xl
 
   Scenario: Enter Async Submenu
-    Given Async Menu shows Copy, a separator and Async Submenu in order
+    Given Async Menu has just opened with Copy, a separator and Async Submenu in order
     When I enter Async Submenu
     Then Loading... rejects activation until one second after the parent opens
-    And late entry after that second shows the three choices immediately
+
+  Scenario: Enter the submenu after the delay
+    Given Async Menu has been open for two seconds
+    When I enter Async Submenu
+    Then Loaded Item 1, Loaded Item 2 and Loaded Item 3 appear immediately in order
+    And no loading line appears
+
+  Scenario: Choose Copy in Async Menu
+    Given Async Menu shows Copy above a divider and Async Submenu below it
+    When I choose Copy
+    Then “You have clicked copy” appears below the trigger
 
   Scenario: Choose Open under With boundary
     Given the bounded trigger is near its pane edge

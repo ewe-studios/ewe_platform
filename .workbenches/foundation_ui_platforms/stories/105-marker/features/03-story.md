@@ -144,8 +144,10 @@ Keep this independent animated line before Shimmer settings. It has no marker sy
 Read six separate settings from “Faster highlight sweep” through “Loading is disabled”.
 Today divides two rules. The next divider adds a star before Pinned messages.
 The unread count and reply line have separate bottom edges.
-Underline the documentation link. Keep Open draft beside the saved draft message.
-The last star and Pinned messages sit together on a filled strip without divider lines.
+An information circle precedes the underlined documentation link.
+An outline star precedes “A saved draft is ready”. Open draft sits to its right.
+The last strip shows an outline star and “Pinned message” on a rounded accent surface.
+Only the divider uses the plural “Pinned messages”.
 
 ![Six settings precede the two dividers.](../../../design/explorer-review/reference/states/44-marker-settings.jpg)
 

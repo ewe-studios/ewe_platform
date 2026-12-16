@@ -62,8 +62,24 @@ Feature: Marker in the component gallery
     Given the final examples are visible
     When I read Links and buttons
     Then the documentation link targets https://gpui-kit.com/ and Open draft belongs to A saved draft is ready
-    And neither Retry nor Open draft requests an external address
-    And Star precedes Pinned message on a rounded accent surface
+    And an information circle precedes the underlined link
+    And an outline star precedes “A saved draft is ready” on the next row
+
+  Scenario: Retry a failed send
+    Given Alignment shows “The message could not be sent.” beside Retry
+    When I choose Retry
+    Then the failed send stays visible without opening an external address
+
+  Scenario: Choose Open draft
+    Given “A saved draft is ready” appears beside Open draft
+    When I choose Open draft
+    Then the draft row stays visible without opening an external address
+
+  Scenario: Read the last strip
+    Given Custom style follows Links and buttons
+    When I inspect the accent strip
+    Then an outline star precedes “Pinned message” at the left
+    And the rounded strip has no divider lines
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

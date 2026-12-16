@@ -211,7 +211,9 @@ Scenario: Dismiss the error without collapsing the review
 Alignment places “Incoming message” at the start and “Outgoing message” at the end of the next row.
 The outlined reaction example reads “This bubble has reaction feedback.” Its small button reads “👍 2”.
 The opposite bubble reads “Reactions can attach to any edge.” Place “✨ 1” above its leading edge.
-The report bubble reads “The generated report is ready.” Keep Open report inside it.
+The outlined guide bubble places its underlined link below the sentence.
+The muted report bubble shares the same left edge and sits 12 points below the guide at the default scale.
+“The generated report is ready.” and Open report share one row inside the muted bubble.
 The read receipt belongs to “The updated registry route is live.”
 
 In Rich content, preserve the entire paragraph below. Let the available width determine line breaks.
@@ -233,6 +235,10 @@ Scenario: Collapse the same response
   And both recommendations disappear
   And the control reads Show more
 ```
+
+### Kit window at 1600 × 1200
+
+![Group precedes Links and buttons. The link and report action occupy separate bubbles.](../../../design/explorer-review/reference/states/kit-bubble.png)
 
 <!-- kit-reference-end -->
 

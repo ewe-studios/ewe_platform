@@ -246,6 +246,10 @@ Scenario: Confirm the sole result
   And the last command identifies TSLA.US
 ```
 
+### Kit window at 1600 × 1200
+
+![Calendar confirms section 0, row 0 below Search panel.](../../../design/explorer-review/reference/states/kit-command.png)
+
 <!-- kit-reference-end -->
 
 ## Context

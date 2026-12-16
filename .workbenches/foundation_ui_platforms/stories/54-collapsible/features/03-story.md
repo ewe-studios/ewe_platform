@@ -144,6 +144,18 @@ Read Production, Development and Staging in order. Each name occupies 80 pixels 
 The marker contains Asterisk. The sample value follows the name and Ellipsis sits at the row end.
 Closing this section hides the three rows together.
 
+### Nested and Profile at 1600 × 1200
+
+Both outlines span x 747–1106. Inside Nested, components starts open with a downward chevron and an open folder.
+The closed ui folder and login_form.rs share one indentation level. Align main.rs with the outer folder.
+Profile starts open. Its small avatar and @huacnlee stay on the left. The downward chevron sits at the right edge.
+Place the three muted symbols before their labels. Each darker value follows its own label with an eight-pixel gap.
+Keep the values beside their labels even when the labels differ in width.
+
+### Kit window at 1600 × 1200
+
+![Nested shows the open components folder. Profile shows three details.](../../../design/explorer-review/reference/states/kit-collapsible.png)
+
 <!-- kit-reference-end -->
 
 ## Context

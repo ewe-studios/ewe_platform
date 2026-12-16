@@ -61,8 +61,12 @@ Feature: Message in the component gallery
   Scenario: Read the two messages
     Given the attachment example is visible
     When I read the two messages
-    Then the cover question includes an image and the reply contains sales-dashboard.pdf, PDF · 2.4 MB and Open
-    And FileText precedes the title and Open follows the document details
+    Then the image sits above “Can you use this image on the cover?” on the right
+    And the left reply reads “Done. Here is the updated report.”
+    And Alice’s avatar shows AL beside the file row
+    And a document icon precedes the sales-dashboard.pdf title above “PDF · 2.4 MB”
+    And the 1141 by 1399 light view shortens the title after “sales-dashboa” with an ellipsis
+    And Open follows the file details without covering them
 
   Scenario: Press Enter on Open
     Given Open has focus beside sales-dashboard.pdf in the Attachment reply
