@@ -1,5 +1,10 @@
 # Progress
 
+## Chart card order and pointer results
+
+The Chart feature links all 38 cards to Kit images and values. It distinguishes repeated titles and documents six pointer examples.
+Icon records the keyboard selection and the unchanged report after a heart press.
+
 ## Live observations for all 84 Kit pages
 
 Input, Theme Colors and Shell now have live observations. The other 81 pages use the regular build.

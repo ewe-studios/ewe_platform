@@ -189,6 +189,26 @@ Scenario: Preserve the two rotated copies
   And only the middle heart has a diagonal slash
 ```
 
+
+### Actions in a 953 × 1038 light window
+
+The two lenses center at x 423 and 458. Search, Searching and Actions center at x 531, 648 and 755.
+All five centers share y 236. The message starts at x 416 under the first lens.
+The menu spans approximately x 719–848 and y 255–290. It aligns with the left edge of Actions.
+The only item has a small lens before Search.
+The right arrows center at x 584 and 682. The seven symbols run from x 502 to 706.
+The three heart centers sit at x 556, 604 and 652 on y 903.
+
+```gherkin
+Scenario: Keep the menu report after pressing the crossed heart
+  Given I press Search and open Actions
+  And the button report remains visible under the lenses
+  And I select Search with Down and Return
+  When I press the red crossed heart
+  Then the report still reads "Search selected from the menu."
+  And the red slash stays on the middle heart
+```
+
 <!-- kit-reference-end -->
 
 ## Context
