@@ -1,5 +1,10 @@
 # Progress
 
+## Correct the LineChart reference images
+
+Issue #2606 covers the incorrect line chart images. The first LineChart image now shows all four line plots.
+Each of the eight shared chart features identifies its cards and describes the relevant rows in each image.
+
 ## Kit action results and initial values
 
 Thirteen features now specify more action results, original field contents and dismissal behavior.

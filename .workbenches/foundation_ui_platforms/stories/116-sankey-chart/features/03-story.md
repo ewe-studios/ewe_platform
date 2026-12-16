@@ -3,13 +3,14 @@
 <!-- shared-kit-start -->
 ## Kit reference for this shared example
 
-Use only the named chart examples in this story. Other charts can share the same image.
+Use [cards 37 and 38 in the Chart story](../../102-chart/features/03-story.md#read-all-38-chart-cards-in-order).
+The final pair shows fiscal year 2025 on the left and 2024 on the right. Only the first graph includes signed growth.
 
 [Related Kit page](../../102-chart/features/03-story.md) · [Page measurements](../../102-chart/checks/04-acceptance/visuals.md)
 
 [Kit source and scope](../research/01-source.md)
 
-![sankey chart in the Kit gallery, 13-chart-page17 with light theme](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+![Final candles above both annual income statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
 <!-- shared-kit-end -->
 
 ## Context
