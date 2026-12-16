@@ -1,5 +1,83 @@
 # Skeleton — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Skeleton
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/skeleton_story.rs`.
+
+Page title — **Skeleton**
+
+Page description — “Use to show a placeholder while content is loading.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Text | Represents an avatar and text while profile content loads. |
+| Card | Combines media and text placeholders in a content card. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/67-skeleton.jpg](../../../design/explorer-review/reference/light/67-skeleton.jpg) | 1141 × 1399 | 203, 284, 384, 645 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 67-skeleton](../../../design/explorer-review/reference/light/67-skeleton.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Skeleton | 272 | 61 | 93 | 18 |
+| Use to show a placeholder while content is loading. | 272 | 100 | 368 | 15 |
+| Text | 272 | 156 | 29 | 12 |
+| Represents an avatar and text while profile content loads. | 272 | 179 | 319 | 11 |
+| Card | 272 | 337 | 33 | 12 |
+
+</details>
+
+### Pulse without resizing the placeholders
+
+Both examples use a 360-pixel section. A 48-pixel circular placeholder sits beside two 16-pixel lines. The lower line spans two thirds of the text area.
+The card reserves 180 pixels for media. Its lower text line spans 200 pixels.
+
+```gherkin
+Scenario: Pulse without resizing the placeholders
+  Given the profile and card placeholders are visible
+  When I observe a full two-second cycle
+  Then opacity falls to half its starting level and returns smoothly
+  And the circle, lines and card keep their bounds
+```
+
+### Open Skeleton from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/67-skeleton.jpg)
+
+The desktop sidebar places **Skeleton** at position 67, counting Introduction as the first page.
+Searching for `skeleton` leaves only **Skeleton**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Text contains a 48-pixel circle centered at (542,244). Leave 12 pixels before the two bars at x=578.
+The upper bar spans 300 pixels at y=224. The lower bar spans 200 pixels at y=248. Both are 16 pixels high.
+Card contains a 200 by 180 pixel block at (598,401). Two 200 by 16 pixel bars start at y=589 and 613.
+All three share the left edge at x=598. Keep an eight-pixel gap between adjacent blocks.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `SkeletonStory` for this example. See the [source record](../research/01-source.md).

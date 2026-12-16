@@ -1,5 +1,106 @@
 # Speech · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for Speech
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/speech_story.rs`.
+
+Page title — **Speech**
+
+Page description — “Dictate text through the system recognizer or your own.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| With a custom recognizer | A recognizer defined in this story types a scripted sentence                         while it receives audio. |
+| System recognizer | Recognizes speech on macOS and Windows. Elsewhere, and in an app                         without the required usage descriptions, the button is disabled. |
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/mic.svg" width="24" height="24" alt="Mic"> | Mic | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/square.svg" width="24" height="24" alt="Square"> | Square | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/69-speech.jpg](../../../design/explorer-review/reference/light/69-speech.jpg) | 1141 × 1399 | 203, 268, 356, 421 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 69-speech](../../../design/explorer-review/reference/light/69-speech.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Speech | 272 | 61 | 81 | 22 |
+| Dictate text through the system recognizer or your own. | 272 | 100 | 401 | 15 |
+| With a custom recognizer | 272 | 156 | 184 | 15 |
+| System recognizer | 272 | 309 | 134 | 15 |
+
+</details>
+
+### Extend a single partial phrase
+
+The custom recognizer uses the script “Speech input turns what you say into text.” then “Any recognizer plugs in through one trait.”
+The system recognizer depends on device support. The script applies only to the custom example.
+
+```gherkin
+Scenario: Extend a single partial phrase
+  Given the custom recognizer shows a partial first sentence
+  When the next word arrives
+  Then the partial sentence grows by one word
+  And earlier words appear only once
+```
+
+### Open Speech from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/69-speech.jpg)
+
+The desktop sidebar places **Speech** at position 69, counting Introduction as the first page.
+Searching for `speech` leaves only **Speech**. Keep the heading and status name equal to the selected row.
+
+### Separate audio levels from text results
+
+The level display uses one value for each 80 milliseconds of audio. Partial intervals carry over to the next audio delivery.
+A burst of audio advances the display at an even rate. Word recognition can change at a different rate.
+Stopping allows up to three seconds for a final recognizer response by default.
+
+Kit sources under `crates` — `component/src/speech/level.rs`, `component/src/speech/state.rs`.
+
+### Symbols by state
+
+The idle microphone uses [Mic](../../../design/kit-icons/mic.svg). Capture offers a square stop mark [Square](../../../design/kit-icons/square.svg). The stopping state uses loading feedback.
+
+Kit source under `crates/component/src` — `speech/button.rs`, `speech/indicator.rs`.
+
+### Live Kit observation on Mac
+
+Both fields show “Type or dictate”. The first offers Dictate. The second shows a disabled “Dictation unavailable” action.
+This observation covers the idle state. It does not establish audio capture.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [SpeechStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L136) for Speech. The [source record](../research/01-source.md) lists the example and its visual references.

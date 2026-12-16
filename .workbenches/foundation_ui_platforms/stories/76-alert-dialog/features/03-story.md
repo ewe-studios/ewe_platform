@@ -1,5 +1,170 @@
 # AlertDialog — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for AlertDialog
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/alert_dialog_story.rs`.
+
+Page title — **AlertDialog**
+
+Page description — “Require a response before the user can continue.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Compose the header, message, and footer actions. |
+| Imperative API | Open an alert directly from the window. |
+| Icon | Add a visual cue above the title. |
+| Destructive | Use a destructive action for irreversible choices. |
+| Without title | Render content without a heading. |
+| Custom footer | Replace the default action row. |
+| Custom content | Style header and footer regions independently. |
+| Keyboard | Disable keyboard dismissal when required. |
+| Confirm mode | Provide standard OK and Cancel actions. |
+| Prevent close | Callbacks can keep the dialog open. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Info](../../../design/kit-icons/info.svg) · [TriangleAlert](../../../design/kit-icons/triangle-alert.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/info.svg" width="24" height="24" alt="Info"> | Info | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/triangle-alert.svg" width="24" height="24" alt="TriangleAlert"> | TriangleAlert | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/close.svg" width="24" height="24" alt="Close"> | Close | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/04-alertdialog.jpg](../../../design/explorer-review/reference/light/04-alertdialog.jpg) | 1141 × 1399 | 203, 268, 368, 433, 533, 598, 698, 763, 863, 928, 1028, 1093, 1193, 1258, 1358 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 04-alertdialog](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| AlertDialog | 271 | 61 | 121 | 23 |
+| Require a response before the user can continue. | 272 | 99 | 353 | 16 |
+| Default | 272 | 156 | 51 | 12 |
+| Compose the header, message, and footer actions. | 272 | 179 | 283 | 11 |
+| Discard Draft | 656 | 230 | 84 | 11 |
+| Imperative API | 272 | 321 | 103 | 15 |
+| Open an alert directly from the window. | 272 | 344 | 218 | 11 |
+| Delete File | 665 | 395 | 67 | 11 |
+| Icon | 272 | 486 | 29 | 12 |
+| Request Permission | 635 | 560 | 126 | 14 |
+| Destructive | 272 | 650 | 82 | 13 |
+| Use a destructive action for irreversible choices. | 272 | 674 | 268 | 9 |
+| Without title | 272 | 816 | 87 | 12 |
+| Render content without a heading. | 272 | 839 | 189 | 11 |
+| Continue without Title | 628 | 890 | 140 | 11 |
+| Custom footer | 272 | 981 | 103 | 12 |
+| Replace the default action row. | 272 | 1004 | 170 | 11 |
+| Show Session Expiry | 632 | 1055 | 132 | 14 |
+| Custom content | 272 | 1146 | 115 | 12 |
+| Style header and footer regions independently. | 272 | 1169 | 261 | 11 |
+| Install Update | 654 | 1220 | 88 | 14 |
+| Keyboard | 272 | 1311 | 67 | 15 |
+| Disable keyboard dismissal when required. | 272 | 1334 | 235 | 11 |
+
+</details>
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `escape` | Cancel | Shared | `base/src/dialog.rs#L96` |
+| `enter` | Confirm | Shared | `base/src/dialog.rs#L97` |
+
+### Keep editing after a discard request
+
+Discard Draft opens “Discard unsaved changes?” above “Your edits since the last save will be permanently lost.”
+Place the outlined Cancel action beside the destructive Discard action. Discard reports “Draft discarded”.
+
+```gherkin
+Scenario: Keep editing after a discard request
+  Given I open Discard Draft
+  When I choose Cancel
+  Then the prompt closes
+  And I see "Continuing to edit"
+```
+
+### Open AlertDialog from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+The desktop sidebar places **AlertDialog** at position 4, counting Introduction as the first page.
+The filter `dialog` returns AlertDialog, Dialog in that order. Initially it opens AlertDialog.
+
+```gherkin
+Scenario: Choose AlertDialog among matching titles
+  Given the sidebar search contains "dialog"
+  When I choose the row named "AlertDialog"
+  Then the highlighted row, heading and status name all read "AlertDialog"
+  And the sidebar search still contains "dialog"
+  And the body shows the AlertDialog example
+```
+
+### Open and dismiss the dialog
+
+The default dialog slides down as the surface becomes opaque. Allow 250 milliseconds in either direction.
+The default top offset is one tenth of the viewport height unless the example supplies another position.
+Reversing the transition keeps the same movement curve. Reduced motion removes the transition.
+An explicit entrance of None has no movement. Other animated entrances use the normal 180-millisecond theme duration.
+
+Kit sources under `crates` — `component/src/dialog/dialog.rs`, `component/src/root.rs`.
+
+### Live Kit observation on Mac
+
+Ten launch actions appear in this order.
+
+1. Discard Draft
+2. Delete File
+3. Request Permission
+4. Delete Account
+5. Continue without Title
+6. Show Session Expiry
+7. Install Update
+8. Review Notice
+9. Open Confirmation
+10. Close During Sync
+
+### Symbols by state
+
+Use [Close](../../../design/kit-icons/close.svg) where the example includes a close button. Omit the icon and its target when the example hides that button.
+
+Kit source under `crates/component/src` — `dialog/dialog.rs`.
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `AlertDialogStory` for this component. Compare all ten sections in order. These scenarios describe proposed Foundation outcomes.

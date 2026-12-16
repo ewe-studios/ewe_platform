@@ -1,5 +1,156 @@
 # Sidebar — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Sidebar
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/sidebar_story.rs`.
+
+Page title — **Sidebar**
+
+Page description — “A composable, themeable and customizable sidebar component.”
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[CircleCheck](../../../design/kit-icons/circle-check.svg) · [File](../../../design/kit-icons/file.svg) · [CircleUser](../../../design/kit-icons/circle-user.svg) · [SquareTerminal](../../../design/kit-icons/square-terminal.svg) · [Bot](../../../design/kit-icons/bot.svg) · [BookOpen](../../../design/kit-icons/book-open.svg) · [Settings2](../../../design/kit-icons/settings-2.svg) · [Frame](../../../design/kit-icons/frame.svg) · [ChartPie](../../../design/kit-icons/chart-pie.svg) · [Map](../../../design/kit-icons/map.svg) · [GalleryVerticalEnd](../../../design/kit-icons/gallery-vertical-end.svg) · [ChevronsUpDown](../../../design/kit-icons/chevrons-up-down.svg) · [Plus](../../../design/kit-icons/plus.svg) · [Bell](../../../design/kit-icons/bell.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/circle-check.svg" width="24" height="24" alt="CircleCheck"> | CircleCheck | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/file.svg" width="24" height="24" alt="File"> | File | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/circle-user.svg" width="24" height="24" alt="CircleUser"> | CircleUser | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/square-terminal.svg" width="24" height="24" alt="SquareTerminal"> | SquareTerminal | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bot.svg" width="24" height="24" alt="Bot"> | Bot | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/book-open.svg" width="24" height="24" alt="BookOpen"> | BookOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/settings-2.svg" width="24" height="24" alt="Settings2"> | Settings2 | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/frame.svg" width="24" height="24" alt="Frame"> | Frame | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chart-pie.svg" width="24" height="24" alt="ChartPie"> | ChartPie | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/map.svg" width="24" height="24" alt="Map"> | Map | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/gallery-vertical-end.svg" width="24" height="24" alt="GalleryVerticalEnd"> | GalleryVerticalEnd | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevrons-up-down.svg" width="24" height="24" alt="ChevronsUpDown"> | ChevronsUpDown | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/plus.svg" width="24" height="24" alt="Plus"> | Plus | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bell.svg" width="24" height="24" alt="Bell"> | Bell | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-left-open.svg" width="24" height="24" alt="PanelLeftOpen"> | PanelLeftOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-left-close.svg" width="24" height="24" alt="PanelLeftClose"> | PanelLeftClose | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-right-open.svg" width="24" height="24" alt="PanelRightOpen"> | PanelRightOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-right-close.svg" width="24" height="24" alt="PanelRightClose"> | PanelRightClose | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-right.svg" width="24" height="24" alt="ChevronRight"> | ChevronRight | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-left.svg" width="24" height="24" alt="ChevronLeft"> | ChevronLeft | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/66-sidebar.jpg](../../../design/explorer-review/reference/light/66-sidebar.jpg) | 1141 × 1399 | 152, 1353 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 66-sidebar](../../../design/explorer-review/reference/light/66-sidebar.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Sidebar | 272 | 61 | 83 | 18 |
+| A composable, themeable and customizable sidebar component. | 272 | 100 | 467 | 15 |
+| Enterprise | 333 | 193 | 56 | 11 |
+| Options | 1049 | 215 | 49 | 14 |
+| Playground | 509 | 220 | 121 | 23 |
+| Platform | 293 | 236 | 46 | 9 |
+| A quick view of your workspace activity. | 509 | 258 | 255 | 13 |
+| History | 318 | 296 | 45 | 13 |
+| Active projects | 526 | 315 | 95 | 12 |
+| Team members | 730 | 315 | 97 | 10 |
+| Tasks completed | 934 | 315 | 107 | 12 |
+| Starred | 318 | 327 | 46 | 11 |
+| Settings | 318 | 359 | 52 | 14 |
+| +2 this week | 526 | 391 | 70 | 9 |
+| 4 online | 730 | 391 | 43 | 9 |
+| +6% this month | 934 | 391 | 88 | 9 |
+| Recent activity | 526 | 461 | 106 | 16 |
+| Today | 1058 | 463 | 32 | 11 |
+| Projects | 293 | 500 | 45 | 11 |
+| Design review completed | 570 | 507 | 161 | 14 |
+| 12 minutes ago | 570 | 531 | 84 | 11 |
+| Project brief updated | 570 | 575 | 135 | 14 |
+| 3 hours ago | 570 | 667 | 65 | 11 |
+
+</details>
+
+### Move navigation without changing the dashboard
+
+Options offers Icon mode, Offcanvas mode, Fixed mode and Right Side. The summary shows 12 active projects, 28 team members and 84% completion.
+
+```gherkin
+Scenario: Move navigation without changing the dashboard
+  Given the sidebar is visible on the left
+  When I enable Right Side
+  Then navigation appears at the right edge
+  And the three cards still read 12, 28 and 84%
+```
+
+### Pointer and keyboard behavior
+
+Up and Down move through the menu. Home and End reach its ends. In left-to-right layouts Right opens and Left closes a branch. Reverse those two keys for right-to-left layouts.
+
+### Open Sidebar from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/66-sidebar.jpg)
+
+The desktop sidebar places **Sidebar** at position 66, counting Introduction as the first page.
+The filter `bar` returns Scrollbar, Sidebar, StatusBar, Toolbar in that order. Initially it opens Scrollbar.
+
+```gherkin
+Scenario: Choose Sidebar among matching titles
+  Given the sidebar search contains "bar"
+  When I choose the row named "Sidebar"
+  Then the highlighted row, heading and status name all read "Sidebar"
+  And the sidebar search still contains "bar"
+  And the body shows the Sidebar example
+```
+
+### Follow the sidebar edge
+
+The default transition takes 200 milliseconds. It starts and ends slowly.
+In Icon mode the compact rail remains visible. In Offcanvas mode the whole sidebar leaves the content area.
+Right Side moves the transition to the opposite edge. Fixed mode retains the full sidebar.
+
+Kit sources under `crates` — `component/src/sidebar/mod.rs`.
+
+### Symbols by state
+
+The left toggle uses [PanelLeftOpen](../../../design/kit-icons/panel-left-open.svg) or [PanelLeftClose](../../../design/kit-icons/panel-left-close.svg). The right toggle uses [PanelRightOpen](../../../design/kit-icons/panel-right-open.svg) or [PanelRightClose](../../../design/kit-icons/panel-right-close.svg).
+Menu branches use [ChevronRight](../../../design/kit-icons/chevron-right.svg) or [ChevronLeft](../../../design/kit-icons/chevron-left.svg) according to the reading direction.
+
+Kit source under `crates/component/src` — `sidebar/mod.rs`, `sidebar/menu.rs`.
+
+### Live Kit observation on Mac
+
+Platform starts with Playground selected and expanded. Its children read History, Starred and Settings. The switch beside History starts off.
+Models, Documentation and another Settings follow as separate branches.
+Projects offers New Project before Design Engineering and Sales and Marketing.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

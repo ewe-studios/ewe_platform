@@ -1,5 +1,106 @@
 # Diff — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Diff
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/diff_story.rs`.
+
+Page title — **Diff**
+
+Page description — “Readonly unified and Git patches, merge conflicts and source files, with review comments.”
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[ArrowUp](../../../design/kit-icons/arrow-up.svg) · [ArrowDown](../../../design/kit-icons/arrow-down.svg) · [TriangleAlert](../../../design/kit-icons/triangle-alert.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/arrow-up.svg" width="24" height="24" alt="ArrowUp"> | ArrowUp | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/arrow-down.svg" width="24" height="24" alt="ArrowDown"> | ArrowDown | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/triangle-alert.svg" width="24" height="24" alt="TriangleAlert"> | TriangleAlert | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/24-diff.jpg](../../../design/explorer-review/reference/light/24-diff.jpg) | 1141 × 1399 | 222, 254, 655, 733 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 24-diff](../../../design/explorer-review/reference/light/24-diff.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Diff | 272 | 61 | 38 | 18 |
+| Readonly unified and Git patches, merge conflicts and source files, with review comments. | 272 | 99 | 651 | 16 |
+| Find in the diff | 834 | 158 | 91 | 11 |
+| Options | 1066 | 158 | 49 | 14 |
+| Pull request | 272 | 194 | 85 | 16 |
+| max_attempts: 5, | 479 | 368 | 122 | 15 |
+| /// Returns the delay before the next attempt. | 417 | 497 | 357 | 13 |
+| Resolve | 1064 | 595 | 43 | 10 |
+| /// Whether another request may be attempted. | 417 | 703 | 349 | 13 |
+
+</details>
+
+### Resolve the review on the modified line
+
+The Pull request example compares src/retry.rs. The patch changes the attempt limit from 3 to 5, adds capped exponential delay and revises the description.
+Keep the comment on modified line 21 in Unified and Split. Its text reads “Should callers be able to configure the 6.4-second delay cap?”.
+
+```gherkin
+Scenario: Resolve the review on the modified line
+  Given I open the comment on modified line 21
+  When I choose Resolve
+  Then the comment shows Resolved
+  And Reopen replaces Resolve
+  And the source change stays in place
+```
+
+### Open Diff from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/24-diff.jpg)
+
+The desktop sidebar places **Diff** at position 24, counting Introduction as the first page.
+The filter `diff` returns Diff, Editor Diff in that order. Initially it opens Diff.
+
+```gherkin
+Scenario: Choose Diff among matching titles
+  Given the sidebar search contains "diff"
+  When I choose the row named "Diff"
+  Then the highlighted row, heading and status name all read "Diff"
+  And the sidebar search still contains "diff"
+  And the body shows the Diff example
+```
+
+### Live Kit observation on Mac
+
+The toolbar order is Unified, Split, Previous change, Next change, Find in the diff and Options.
+The default view identifies four files. The first file exposes Collapse src/retry.rs and separate line selection controls for each side.
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers DiffStory. Run all 84 gallery scenarios in Local and signed Server modes. Reset the example before each scenario.

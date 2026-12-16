@@ -1,5 +1,98 @@
 # Shimmer — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Shimmer
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/shimmer_story.rs`.
+
+Page title — **Shimmer**
+
+Page description — “Reusable, theme-aware text loading effects with composable timing and appearance.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | A readable, theme-aware highlight crosses the existing text. |
+| Color | Highlight colors come from semantic theme roles. |
+| Duration | Each duration controls one complete sweep. |
+| Spread | Spread is a relative or absolute highlight half-width. |
+| Direction | Reverse changes movement without replacing text or layout. |
+| Play once | A stable explicit identity controls one-shot playback and replay. |
+| Reusable style | One ShimmerStyle can be shared by independent status labels. |
+| Typography and wrapping | Text inherits typography, color, and the surrounding layout. |
+| Marker | Marker applies the same reusable style to its text content. |
+| Attachment | An uploading or processing title can share its loading style. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/65-shimmer.jpg](../../../design/explorer-review/reference/light/65-shimmer.jpg) | 1141 × 1399 | 203, 296, 388, 515, 607, 734, 826, 987, 1079, 1172, 1264, 1367 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 65-shimmer](../../../design/explorer-review/reference/light/65-shimmer.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Shimmer | 272 | 61 | 97 | 18 |
+| Default | 272 | 156 | 51 | 12 |
+| Thinking... | 660 | 226 | 74 | 16 |
+| Color | 272 | 341 | 38 | 12 |
+| Highlight colors come from semantic theme roles. | 272 | 364 | 276 | 11 |
+| Primary highlight | 637 | 445 | 121 | 16 |
+| Success highlight | 635 | 479 | 127 | 16 |
+| Duration | 272 | 560 | 60 | 12 |
+| Each duration controls one complete sweep. | 272 | 583 | 249 | 11 |
+| Spread | 272 | 779 | 50 | 15 |
+| Direction | 272 | 1031 | 64 | 13 |
+| Reverse changes movement without replacing text or layout. | 272 | 1055 | 336 | 11 |
+| Play once | 272 | 1217 | 69 | 15 |
+| A stable explicit identity controls one-shot playback and replay. | 271 | 1240 | 355 | 11 |
+| A single sweep completes and then stops | 547 | 1287 | 300 | 16 |
+| Replay | 677 | 1329 | 42 | 14 |
+
+</details>
+
+### Keep text fixed while highlights move
+
+Relative half-widths are 0.12, 0.30 and 0.60. The fixed band uses 48 pixels. The custom style combines a three-second sweep with 0.42.
+
+```gherkin
+Scenario: Keep text fixed while highlights move
+  Given Quick, Default and Relaxed start a sweep together
+  When four seconds elapse
+  Then Quick completes four sweeps, Default completes two and Relaxed completes one
+  And the letters keep the same positions and remain legible
+```
+
+### Open Shimmer from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/65-shimmer.jpg)
+
+The desktop sidebar places **Shimmer** at position 65, counting Introduction as the first page.
+Searching for `shimmer` leaves only **Shimmer**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Replay is the only named action in the example area. Keep it distinct from the moving highlights.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `ShimmerStory` for this component. Use Play once and Typography and wrapping as the visual reference. These scenarios describe proposed Foundation outcomes.

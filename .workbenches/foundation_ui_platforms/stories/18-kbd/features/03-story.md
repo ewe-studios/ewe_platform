@@ -1,5 +1,85 @@
 # Kbd gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Kbd
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/kbd_story.rs`.
+
+Page title — **Kbd**
+
+Page description — “A tag style to display keyboard shortcuts”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Displays single keys and multi-key shortcuts. |
+| Outlined | An outlined treatment adds emphasis on dense surfaces. |
+| Label | Shows text that is not a single keystroke, such as a range or a choice of keys. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/38-kbd.jpg](../../../design/explorer-review/reference/light/38-kbd.jpg) | 1141 × 1399 | 203, 252, 352, 403, 503, 554 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 38-kbd](../../../design/explorer-review/reference/light/38-kbd.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Kbd | 272 | 61 | 42 | 18 |
+| Default | 272 | 156 | 51 | 12 |
+| Outlined | 272 | 305 | 59 | 12 |
+| Label | 272 | 456 | 38 | 12 |
+| Shows text that is not a single keystroke, such as a range or a choice of keys. | 272 | 479 | 431 | 11 |
+
+</details>
+
+### Keep literal key labels intact
+
+The default row includes the minus and plus shortcuts, Escape, Backspace, slash and Enter. Preserve the outlined treatment in the second section.
+
+```gherkin
+Scenario: Keep literal key labels intact
+  Given the Label row is visible
+  When I read the keycaps in order
+  Then I see “Esc”, “⌘1–9”, “↑↓” and “Enter / Tab”
+  And the range and the choice each occupy a single keycap
+```
+
+### Open Kbd from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/38-kbd.jpg)
+
+The desktop sidebar places **Kbd** at position 38, counting Introduction as the first page.
+Searching for `kbd` leaves only **Kbd**. Keep the heading and status name equal to the selected row.
+
+
+### Live Kit observation on Mac
+
+The three groups display 8, 3 and 4 key labels. Their vertical centers sit at y=228, 378 and 529.
+Default uses pale filled labels. The order is ⇧⌘P, ⌃⌘T, ⌘-, ⌘+, Escape, Backspace, slash and Return.
+Show the key symbols for Escape, Backspace and Return. Outlined repeats ⇧⌘P, ⌃⌘T and Return with thin borders.
+Label shows “Esc”, “⌘1–9”, “↑↓” and “Enter / Tab”. Only the last label has an outline.
+The Mac exposes no separate action for these labels.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [KbdStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L104) as the dedicated panel.

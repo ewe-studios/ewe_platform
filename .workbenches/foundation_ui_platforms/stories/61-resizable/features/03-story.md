@@ -1,5 +1,89 @@
 # Resizable — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Resizable
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/resizable_story.rs`.
+
+Page title — **Resizable**
+
+Page description — “The resizable panels.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Nested Panels | Combines horizontal and vertical splits with constrained panel sizes. |
+| Growing Panel | A flexible panel absorbs the space left by a constrained neighbor. |
+| Flex Behavior | Compare fixed and growing panels while toggling visibility. |
+| Programmatic Resize | Panel sizes can be changed by actions as well as dragging. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/57-resizable.jpg](../../../design/explorer-review/reference/light/57-resizable.jpg) | 1141 × 1399 | 203, 220, 480, 739, 819, 836, 936, 953, 1352 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 57-resizable](../../../design/explorer-review/reference/light/57-resizable.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Resizable | 272 | 61 | 103 | 18 |
+| The resizable panels. | 272 | 100 | 151 | 15 |
+| Nested Panels | 272 | 156 | 103 | 12 |
+| Combines horizontal and vertical splits with constrained panel sizes. | 272 | 179 | 381 | 11 |
+| Left (120px .. | 306 | 243 | 93 | 16 |
+| Right | 824 | 243 | 37 | 16 |
+| Center | 456 | 244 | 48 | 12 |
+| 300px) | 306 | 270 | 50 | 15 |
+| Center | 306 | 503 | 48 | 12 |
+| Growing Panel | 272 | 889 | 102 | 15 |
+| Left 2 | 306 | 976 | 40 | 13 |
+| Right (Grow) | 506 | 976 | 89 | 16 |
+
+</details>
+
+### Constrain both directions of a nested split
+
+In Nested Panels, Left accepts 120 to 300 pixels of width. Bottom accepts 80 to 150 pixels of height. Keep Center and Right beside Left.
+
+```gherkin
+Scenario: Constrain both directions of a nested split
+  Given the nested group has room for all panels
+  When I drag the left divider beyond 300 pixels
+  Then Left stops growing at 300 pixels
+  And Bottom keeps its height
+```
+
+### Open Resizable from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/57-resizable.jpg)
+
+The desktop sidebar places **Resizable** at position 57, counting Introduction as the first page.
+Searching for `resizable` leaves only **Resizable**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Hide Left and Use flex_none: ON precede the width controls.
+Compact left → 100 and Reset left → 200 precede Compact right → 80 and Reset right → 200.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

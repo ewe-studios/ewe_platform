@@ -1,5 +1,178 @@
 # Feature: Shell — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Shell
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/shell_story.rs`.
+
+Page title — **Shell**
+
+Page description — “Run a ticking JavaScript quote board beside a Rust one, sharing state through a native module.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Rust | — |
+| JavaScript · gpui-shell | — |
+| Render frequency | A script render and a GPUI frame are not the same event. Change the feed and watch the two counters come apart. |
+| Native motion · gpui-shell | A separate ScriptView with pixel targets. Clicking a control retargets transition or spring tracks; GPUI owns every in-between frame. |
+| Where the boundary is | The script holds no host object. Market data crosses the one native module this story registered; appearance comes from gpui-shell's call-scoped context. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/63-shell-visual-only.jpg](../../../design/explorer-review/reference/light/63-shell-visual-only.jpg) | 1141 × 1399 | 184, 548, 651, 826, 914, 1229, 1332 |
+| [light/63-shell-visual-only-page2.jpg](../../../design/explorer-review/reference/light/63-shell-visual-only-page2.jpg) | 1141 × 1399 | 444, 547, 722, 810, 1125, 1228, 1329 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 63-shell-visual-only](../../../design/explorer-review/reference/light/63-shell-visual-only.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Shell | 272 | 61 | 52 | 19 |
+| Rust | 272 | 156 | 31 | 12 |
+| Pause | 672 | 157 | 33 | 9 |
+| Live quotes | 745 | 204 | 71 | 13 |
+| Last | 487 | 251 | 21 | 8 |
+| Volume | 634 | 251 | 38 | 8 |
+| Last | 943 | 251 | 21 | 8 |
+| Volume | 1090 | 251 | 38 | 8 |
+| Apple | 382 | 285 | 30 | 10 |
+| AAPL.US | 752 | 285 | 46 | 8 |
+| Apple | 838 | 285 | 30 | 10 |
+| NVIDIA | 383 | 306 | 36 | 8 |
+| NVIDIA | 839 | 306 | 36 | 8 |
+| MSFT.US | 297 | 327 | 46 | 8 |
+| Microsoft | 383 | 327 | 48 | 8 |
+| MSFT.US | 753 | 327 | 46 | 8 |
+| Microsoft | 839 | 327 | 48 | 8 |
+| Tesla | 382 | 348 | 26 | 8 |
+| Tesla | 838 | 348 | 26 | 8 |
+| Alphabet | 382 | 390 | 47 | 10 |
+| Alphabet | 838 | 390 | 47 | 10 |
+| Meta | 383 | 411 | 24 | 8 |
+| Meta | 839 | 411 | 24 | 8 |
+| 700.HK | 296 | 432 | 38 | 8 |
+| Tencent | 382 | 432 | 41 | 8 |
+| 700.HK | 752 | 432 | 38 | 8 |
+| Tencent | 838 | 432 | 41 | 8 |
+| 9988.HK | 296 | 453 | 46 | 8 |
+| Alibaba | 382 | 453 | 38 | 8 |
+| 9988.HK | 752 | 453 | 46 | 8 |
+| Alibaba | 838 | 453 | 38 | 8 |
+| 0005.HK | 296 | 474 | 46 | 8 |
+| 0005.HK | 752 | 474 | 46 | 8 |
+| Watch all | 593 | 517 | 51 | 9 |
+| Watch all | 1042 | 517 | 47 | 9 |
+| Nothing on the watchlist | 289 | 518 | 126 | 10 |
+| Nothing on the watchlist | 745 | 518 | 126 | 10 |
+| Summary | 971 | 518 | 48 | 10 |
+| Render frequency | 272 | 579 | 128 | 32 |
+| feed and watch the two counters come apart. | 271 | 627 | 252 | 11 |
+| Script renders | 289 | 674 | 79 | 11 |
+| Frames drawn | 546 | 674 | 78 | 9 |
+| Feed | 650 | 674 | 26 | 9 |
+| Reload motion | 1040 | 868 | 79 | 9 |
+| Native motion | 289 | 937 | 92 | 11 |
+| OPEN | 309 | 1060 | 25 | 7 |
+| Where the boundary is | 272 | 1269 | 163 | 16 |
+| context. | 272 | 1308 | 41 | 9 |
+
+[Light · 63-shell-visual-only-page2](../../../design/explorer-review/reference/light/63-shell-visual-only-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Shell | 272 | 61 | 52 | 19 |
+| Last | 487 | 147 | 21 | 8 |
+| Change | 542 | 147 | 40 | 10 |
+| Volume | 634 | 147 | 38 | 8 |
+| Last | 943 | 147 | 21 | 8 |
+| Change | 998 | 147 | 40 | 10 |
+| Volume | 1090 | 147 | 38 | 8 |
+| Apple | 382 | 181 | 30 | 10 |
+| AAPL.US | 752 | 181 | 46 | 8 |
+| Apple | 838 | 181 | 30 | 10 |
+| NVIDIA | 383 | 202 | 36 | 8 |
+| NVIDIA | 839 | 202 | 36 | 8 |
+| MSFT.US | 297 | 223 | 46 | 8 |
+| Microsoft | 383 | 223 | 48 | 8 |
+| MSFT.US | 753 | 223 | 46 | 8 |
+| Microsoft | 839 | 223 | 48 | 8 |
+| Tesla | 382 | 244 | 26 | 8 |
+| Tesla | 838 | 244 | 26 | 8 |
+| Alphabet | 382 | 286 | 47 | 10 |
+| Alphabet | 838 | 286 | 47 | 10 |
+| Meta | 383 | 307 | 24 | 8 |
+| Meta | 839 | 307 | 24 | 8 |
+| 700.HK | 296 | 328 | 38 | 8 |
+| Tencent | 382 | 328 | 41 | 8 |
+| 700.HK | 752 | 328 | 38 | 8 |
+| Tencent | 838 | 328 | 41 | 8 |
+| 9988.HK | 296 | 349 | 46 | 8 |
+| Alibaba | 382 | 349 | 38 | 8 |
+| 9988.HK | 752 | 349 | 46 | 8 |
+| Alibaba | 838 | 349 | 38 | 8 |
+| 0005.HK | 296 | 370 | 46 | 8 |
+| 0005.HK | 752 | 370 | 46 | 8 |
+| Watch all | 593 | 412 | 51 | 10 |
+| Watch all | 1042 | 413 | 47 | 9 |
+| Nothing on the watchlist | 289 | 414 | 126 | 10 |
+| Nothing on the watchlist | 745 | 414 | 126 | 10 |
+| Summary | 971 | 414 | 48 | 10 |
+| Render frequency | 272 | 475 | 132 | 32 |
+| feed and watch the two counters come apart. | 271 | 523 | 252 | 11 |
+| Script renders | 289 | 570 | 79 | 11 |
+| Frames drawn | 546 | 570 | 78 | 9 |
+| Feed | 650 | 570 | 26 | 9 |
+| Reload motion | 1040 | 764 | 79 | 9 |
+| Native motion | 289 | 833 | 92 | 11 |
+| OPEN | 309 | 956 | 25 | 7 |
+| Where the boundary is | 272 | 1165 | 163 | 16 |
+| context. | 272 | 1204 | 41 | 9 |
+| read-only semantic colors, spacing, radius and mode | 493 | 1275 | 298 | 11 |
+| Editing main.js | 289 | 1298 | 81 | 12 |
+| needs no rebuild: press Reload script above | 493 | 1299 | 246 | 11 |
+
+</details>
+
+### Watch the entire quote board
+
+The board contains ten symbols. The initial feed moves prices every 50 milliseconds. Quotes also offers 16 milliseconds.
+Repaint only redraws every 16 milliseconds without moving prices. Off stops the feed. The sampling interval is one second.
+
+```gherkin
+Scenario: Watch the entire quote board
+  Given no symbols are watched and Clear is disabled
+  When I choose Watch all
+  Then all ten symbols become watched
+  And Watch all becomes unavailable
+  And Clear becomes available
+```
+
+### Open Shell from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/63-shell-visual-only.jpg)
+
+The desktop sidebar places **Shell** at position 63, counting Introduction as the first page.
+Searching for `shell` leaves only **Shell**. Keep the heading and status name equal to the selected row.
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the feed and board snapshots. Kit registers `ShellStory` for this panel. Use the desktop gallery only. Compare Off, both quote rates and repaint alone. Repainting alone must not change prices. Compare the Rust and JavaScript boards.

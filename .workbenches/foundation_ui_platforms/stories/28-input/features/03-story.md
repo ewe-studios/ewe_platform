@@ -1,5 +1,396 @@
 # Input · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for Input
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/input_story.rs`.
+
+Page title — **Input**
+
+Page description — “Capture and validate short-form text, credentials, identifiers, and formatted values.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Text, email, and clearable inputs. |
+| States | Disabled, read-only and revealable password inputs. |
+| Content type | Content types adapt input behavior. |
+| Alignment | Align text to the center or end. |
+| Prefix and suffix | Add icons or actions inside the field. |
+| Composed states | Composed inputs support disabled state. |
+| Currency | Format currency while retaining its value. |
+| Phone mask | Expose formatted and raw phone values. |
+| Mask pattern | Combine letter and number placeholders. |
+| Validation | Validate values while the user types. |
+| Clear on Escape | Clear a value with its action or Escape. |
+| Focused value | Read the value of the focused input. |
+| Custom appearance | Remove the default field appearance. |
+| Context menu | Add actions to the editing menu. |
+| Text color | Apply a semantic text color. |
+| Atomic inline tokens | References keep their identity through selection, deletion and undo. Copy returns the underlying text. |
+| List | A list under the field helps type a value without limiting it: any                          text is accepted. The list searches as you type, here with a simulated                          remote search. Down and Up highlight a row, Enter accepts it, and                          Enter with none highlighted submits the text. |
+| Completion | The application owns the candidates, the menu and the keys it captures; type $ to complete a variable. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Search](../../../design/kit-icons/search.svg) · [Info](../../../design/kit-icons/info.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="Search"> | Search | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/info.svg" width="24" height="24" alt="Info"> | Info | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/36-input-visual-only.jpg](../../../design/explorer-review/reference/light/36-input-visual-only.jpg) | 1141 × 1399 | 239, 352, 440, 601, 689, 1282 |
+| [light/36-input-visual-only-page2.jpg](../../../design/explorer-review/reference/light/36-input-visual-only-page2.jpg) | 1141 × 1399 | 285, 373, 486, 574, 681, 769, 902, 990, 1123, 1211, 1276, 1364 |
+| [light/36-input-visual-only-page3.jpg](../../../design/explorer-review/reference/light/36-input-visual-only-page3.jpg) | 1141 × 1399 | 147, 206, 294, 385, 473, 538, 626, 691, 779, 796, 977, 1080, 1145, 1233, 1329 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 36-input-visual-only](../../../design/explorer-review/reference/light/36-input-visual-only.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Input | 272 | 62 | 55 | 21 |
+| Capture and validate short-form text, credentials, identifiers, and formatted values. | 272 | 100 | 597 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| Text, email, and clearable inputs. | 271 | 215 | 181 | 11 |
+| Enter text here... | 454 | 315 | 105 | 10 |
+| States | 272 | 393 | 45 | 12 |
+| Disabled, read-only and revealable password inputs. | 272 | 416 | 294 | 11 |
+| This is disabled input | 454 | 468 | 135 | 12 |
+| This is read-only input | 453 | 515 | 144 | 14 |
+| Content type | 272 | 642 | 93 | 15 |
+| Content types adapt input behavior. | 272 | 665 | 199 | 11 |
+| Name | 443 | 717 | 36 | 10 |
+| Jane Doe | 658 | 717 | 59 | 10 |
+| jane.doe | 657 | 764 | 54 | 14 |
+| Username | 443 | 765 | 65 | 10 |
+| Password | 443 | 812 | 60 | 11 |
+| New password | 443 | 860 | 93 | 14 |
+| One-time code | 443 | 908 | 95 | 11 |
+| Email | 443 | 956 | 33 | 11 |
+| jane.doe@example.com | 657 | 956 | 153 | 14 |
+| Telephone | 442 | 1004 | 66 | 14 |
+| https://example.com | 658 | 1052 | 130 | 14 |
+| URL | 443 | 1053 | 26 | 10 |
+| Credit card number | 443 | 1100 | 124 | 11 |
+| Credit card expiration | 443 | 1148 | 138 | 14 |
+| Credit card security code | 443 | 1196 | 162 | 14 |
+| Postal code | 443 | 1244 | 74 | 11 |
+| Alignment | 272 | 1323 | 72 | 15 |
+| Align text to the center or end. | 271 | 1346 | 168 | 11 |
+
+[Light · 36-input-visual-only-page2](../../../design/explorer-review/reference/light/36-input-visual-only-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Input | 272 | 62 | 55 | 21 |
+| Capture and validate short-form text, credentials, identifiers, and formatted values. | 272 | 99 | 597 | 16 |
+| Composed states | 272 | 326 | 126 | 15 |
+| Composed inputs support disabled state. | 272 | 349 | 228 | 11 |
+| Currency | 272 | 527 | 65 | 15 |
+| Format currency while retaining its value. | 272 | 550 | 227 | 11 |
+| Phone mask | 272 | 722 | 88 | 12 |
+| Expose formatted and raw phone values. | 272 | 745 | 225 | 11 |
+| Mask pattern | 272 | 943 | 94 | 15 |
+| Combine letter and number placeholders. | 272 | 966 | 229 | 11 |
+| Validation | 272 | 1164 | 69 | 12 |
+| Validate values while the user types. | 271 | 1187 | 201 | 11 |
+| validate to limit float number. | 453 | 1238 | 186 | 11 |
+| Clear on Escape | 272 | 1317 | 116 | 15 |
+| Clear a value with its action or Escape. | 272 | 1340 | 213 | 11 |
+
+[Light · 36-input-visual-only-page3](../../../design/explorer-review/reference/light/36-input-visual-only-page3.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Input | 272 | 62 | 55 | 21 |
+| Capture and validate short-form text, credentials, identifiers, and formatted values. | 272 | 99 | 593 | 16 |
+| Custom appearance | 272 | 247 | 145 | 15 |
+| Remove the default field appearance. | 272 | 270 | 206 | 11 |
+| Custom Input use monospace, 0123456789. | 477 | 333 | 325 | 14 |
+| Context menu | 272 | 426 | 100 | 12 |
+| Text color | 272 | 579 | 70 | 12 |
+| Apply a semantic text color. | 271 | 602 | 156 | 11 |
+| Custom text color input | 454 | 645 | 150 | 29 |
+| Atomic inline tokens | 272 | 731 | 144 | 13 |
+| References keep their identity through selection, deletion and undo. Copy returns the underlying text. | 272 | 755 | 568 | 11 |
+| Text | 288 | 891 | 27 | 10 |
+| References | 289 | 917 | 71 | 11 |
+| List | 272 | 1017 | 25 | 13 |
+| Down and Up highlight a row, Enter accepts it, and Enter with none highlighted submits the text. | 272 | 1056 | 536 | 11 |
+| Metric, such as cpu.load | 454 | 1107 | 156 | 13 |
+| Completion | 272 | 1185 | 82 | 16 |
+
+</details>
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `backspace` | Backspace | Shared | `base/src/input/base/state.rs#L175` |
+| `shift-backspace` | Backspace | Shared | `base/src/input/base/state.rs#L176` |
+| `ctrl-h` | Backspace | macOS | `base/src/input/base/state.rs#L178` |
+| `ctrl-backspace` | Backspace | macOS | `base/src/input/base/state.rs#L180` |
+| `delete` | Delete | Shared | `base/src/input/base/state.rs#L181` |
+| `shift-delete` | Delete | Shared | `base/src/input/base/state.rs#L182` |
+| `cmd-backspace` | Delete To Beginning Of Line | macOS | `base/src/input/base/state.rs#L184` |
+| `ctrl-k` | Delete To End Of Line | macOS | `base/src/input/base/state.rs#L186` |
+| `cmd-delete` | Delete To End Of Line | macOS | `base/src/input/base/state.rs#L188` |
+| `alt-backspace` | Delete To Previous Word Start | macOS | `base/src/input/base/state.rs#L190` |
+| `ctrl-backspace` | Delete To Previous Word Start | Other desktops | `base/src/input/base/state.rs#L192` |
+| `alt-delete` | Delete To Next Word End | macOS | `base/src/input/base/state.rs#L194` |
+| `ctrl-delete` | Delete To Next Word End | Other desktops | `base/src/input/base/state.rs#L196` |
+| `enter` | Enter | Shared | `base/src/input/base/state.rs#L197` |
+| `shift-enter` | Enter | Shared | `base/src/input/base/state.rs#L205` |
+| `escape` | Escape | Shared | `base/src/input/base/state.rs#L225` |
+| `up` | Move Up | Shared | `base/src/input/base/state.rs#L226` |
+| `down` | Move Down | Shared | `base/src/input/base/state.rs#L227` |
+| `ctrl-b` | Move Left | macOS | `base/src/input/base/state.rs#L229` |
+| `left` | Move Left | Shared | `base/src/input/base/state.rs#L230` |
+| `ctrl-f` | Move Right | macOS | `base/src/input/base/state.rs#L232` |
+| `right` | Move Right | Shared | `base/src/input/base/state.rs#L233` |
+| `pageup` | Move Page Up | Shared | `base/src/input/base/state.rs#L234` |
+| `pagedown` | Move Page Down | Shared | `base/src/input/base/state.rs#L235` |
+| `tab` | Indent Inline | Shared | `base/src/input/base/state.rs#L236` |
+| `shift-tab` | Outdent Inline | Shared | `base/src/input/base/state.rs#L237` |
+| `cmd-]` | Indent | macOS | `base/src/input/base/state.rs#L239` |
+| `ctrl-]` | Indent | Other desktops | `base/src/input/base/state.rs#L241` |
+| `cmd-[` | Outdent | macOS | `base/src/input/base/state.rs#L243` |
+| `ctrl-[` | Outdent | Other desktops | `base/src/input/base/state.rs#L245` |
+| `shift-left` | Select Left | Shared | `base/src/input/base/state.rs#L246` |
+| `shift-right` | Select Right | Shared | `base/src/input/base/state.rs#L247` |
+| `shift-up` | Select Up | Shared | `base/src/input/base/state.rs#L248` |
+| `shift-down` | Select Down | Shared | `base/src/input/base/state.rs#L249` |
+| `shift-alt-left` | Select Left | Shared | `base/src/input/base/state.rs#L251` |
+| `shift-alt-right` | Select Right | Shared | `base/src/input/base/state.rs#L253` |
+| `cmd-alt-up` | Add Cursor Above | macOS | `base/src/input/base/state.rs#L256` |
+| `cmd-alt-down` | Add Cursor Below | macOS | `base/src/input/base/state.rs#L258` |
+| `ctrl-alt-up` | Add Cursor Above | Shared | `base/src/input/base/state.rs#L260` |
+| `shift-alt-up` | Add Cursor Above | Shared | `base/src/input/base/state.rs#L262` |
+| `ctrl-alt-down` | Add Cursor Below | Shared | `base/src/input/base/state.rs#L264` |
+| `shift-alt-down` | Add Cursor Below | Shared | `base/src/input/base/state.rs#L266` |
+| `home` | Move Home | Shared | `base/src/input/base/state.rs#L267` |
+| `end` | Move End | Shared | `base/src/input/base/state.rs#L268` |
+| `ctrl-home` | Move To Start | Other desktops | `base/src/input/base/state.rs#L270` |
+| `ctrl-end` | Move To End | Other desktops | `base/src/input/base/state.rs#L272` |
+| `ctrl-shift-home` | Select To Start | Other desktops | `base/src/input/base/state.rs#L274` |
+| `ctrl-shift-end` | Select To End | Other desktops | `base/src/input/base/state.rs#L276` |
+| `shift-home` | Select To Start Of Line | Shared | `base/src/input/base/state.rs#L277` |
+| `shift-end` | Select To End Of Line | Shared | `base/src/input/base/state.rs#L278` |
+| `ctrl-shift-a` | Select To Start Of Line | macOS | `base/src/input/base/state.rs#L280` |
+| `ctrl-shift-e` | Select To End Of Line | macOS | `base/src/input/base/state.rs#L282` |
+| `shift-cmd-left` | Select To Start Of Line | macOS | `base/src/input/base/state.rs#L284` |
+| `shift-cmd-right` | Select To End Of Line | macOS | `base/src/input/base/state.rs#L286` |
+| `alt-shift-left` | Select To Previous Word Start | Shared | `base/src/input/base/state.rs#L288` |
+| `ctrl-shift-left` | Select To Previous Word Start | Other desktops | `base/src/input/base/state.rs#L290` |
+| `alt-shift-right` | Select To Next Word End | Shared | `base/src/input/base/state.rs#L292` |
+| `ctrl-shift-right` | Select To Next Word End | Other desktops | `base/src/input/base/state.rs#L294` |
+| `ctrl-cmd-space` | Show Character Palette | macOS | `base/src/input/base/state.rs#L296` |
+| `cmd-a` | Select All | macOS | `base/src/input/base/state.rs#L298` |
+| `ctrl-a` | Select All | Other desktops | `base/src/input/base/state.rs#L300` |
+| `cmd-c` | Copy | macOS | `base/src/input/base/state.rs#L302` |
+| `ctrl-c` | Copy | Other desktops | `base/src/input/base/state.rs#L304` |
+| `cmd-x` | Cut | macOS | `base/src/input/base/state.rs#L306` |
+| `ctrl-x` | Cut | Other desktops | `base/src/input/base/state.rs#L308` |
+| `cmd-v` | Paste | macOS | `base/src/input/base/state.rs#L310` |
+| `ctrl-v` | Paste | Other desktops | `base/src/input/base/state.rs#L312` |
+| `ctrl-a` | Move Home | macOS | `base/src/input/base/state.rs#L314` |
+| `cmd-left` | Move Home | macOS | `base/src/input/base/state.rs#L316` |
+| `ctrl-e` | Move End | macOS | `base/src/input/base/state.rs#L318` |
+| `cmd-right` | Move End | macOS | `base/src/input/base/state.rs#L320` |
+| `cmd-z` | Undo | macOS | `base/src/input/base/state.rs#L322` |
+| `cmd-shift-z` | Redo | macOS | `base/src/input/base/state.rs#L324` |
+| `cmd-up` | Move To Start | macOS | `base/src/input/base/state.rs#L326` |
+| `cmd-down` | Move To End | macOS | `base/src/input/base/state.rs#L328` |
+| `alt-left` | Move To Previous Word | macOS | `base/src/input/base/state.rs#L330` |
+| `alt-right` | Move To Next Word | macOS | `base/src/input/base/state.rs#L332` |
+| `ctrl-left` | Move To Previous Word | Other desktops | `base/src/input/base/state.rs#L334` |
+| `ctrl-right` | Move To Next Word | Other desktops | `base/src/input/base/state.rs#L336` |
+| `cmd-shift-up` | Select To Start | macOS | `base/src/input/base/state.rs#L338` |
+| `cmd-shift-down` | Select To End | macOS | `base/src/input/base/state.rs#L340` |
+| `ctrl-z` | Undo | Other desktops | `base/src/input/base/state.rs#L342` |
+| `ctrl-y` | Redo | Other desktops | `base/src/input/base/state.rs#L344` |
+| `cmd-.` | Toggle Code Actions | macOS | `base/src/input/base/state.rs#L346` |
+| `ctrl-.` | Toggle Code Actions | Other desktops | `base/src/input/base/state.rs#L348` |
+| `cmd-f` | Search | macOS | `base/src/input/base/state.rs#L350` |
+| `ctrl-f` | Search | Other desktops | `base/src/input/base/state.rs#L352` |
+| `cmd-shift-f` | Replace | macOS | `base/src/input/base/state.rs#L354` |
+| `ctrl-h` | Replace | Other desktops | `base/src/input/base/state.rs#L356` |
+
+### Replace pending metric suggestions
+
+Allow 150 milliseconds after the latest query. Match a substring without regard to case. Omit the exact completed metric.
+The other four available names are disk.read_bytes, memory.available, memory.used and network.received_bytes.
+
+```gherkin
+Scenario: Replace pending metric suggestions
+  Given I type memory in the metric input
+  When I replace it with CPU before the suggestions appear
+  Then the suggestions read cpu.load, cpu.temperature and disk.cpu_wait in order
+  And the older memory results never replace those suggestions
+```
+
+### Open Input from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/36-input-visual-only.jpg)
+
+The desktop sidebar places **Input** at position 36, counting Introduction as the first page.
+The filter `input` returns Input, Input Group, NumberInput, OtpInput in that order. Initially it opens Input.
+
+```gherkin
+Scenario: Choose Input among matching titles
+  Given the sidebar search contains "input"
+  When I choose the row named "Input"
+  Then the highlighted row, heading and status name all read "Input"
+  And the sidebar search still contains "input"
+  And the body shows the Input example
+```
+
+### Follow the insertion point
+
+With the default blink setting, the focused insertion point is one pixel wide. It alternates visible and hidden phases every 500 milliseconds.
+The default setting has no idle cutoff. With steady display, the focused insertion point stays visible.
+
+Kit sources under `crates` — `base/src/input/base/blink_cursor.rs`.
+
+### Metric search and linked fields
+
+Kit `input_story.rs` defines seven metric names. Match any part of the name without regard to letter case.
+Wait 150 milliseconds for the latest query. Exclude a name that exactly matches the query.
+The following results keep their original order.
+
+| Query | Suggestions |
+| --- | --- |
+| CPU | cpu.load, cpu.temperature, disk.cpu_wait |
+| cpu.load | None |
+| disk | disk.cpu_wait, disk.read_bytes |
+| memory | memory.available, memory.used |
+| bytes | disk.read_bytes, network.received_bytes |
+| network | network.received_bytes |
+
+```gherkin
+Scenario: Replace a partial metric
+  Given the query is "CPU"
+  And the selected suggestion is "disk.cpu_wait"
+  When I confirm the suggestion
+  Then the entire field reads "disk.cpu_wait"
+
+Scenario: Keep the latest suggestions
+  Given I enter "disk" in metric search
+  When I replace it with "memory" before 150 milliseconds pass
+  Then only "memory.available" and "memory.used" appear after the search delay
+
+Scenario: Mirror the second Default field
+  Given the States section shows a disabled field
+  When I enter "name@example.com" in the second Default field
+  Then the disabled field shows "name@example.com"
+  And the disabled field remains unavailable for editing
+```
+
+
+### Inline references and draft actions
+
+The single line starts with “Ask @alice to review [Image 1] 🙂”. The four controls and Send follow the text on the same line.
+
+Kit `input_tokens.rs` defines the four choices. Each tooltip uses the action name.
+
+| Drawing | Action | Display | Copied text | Status after a click on the reference |
+| --- | --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/square-terminal.svg" width="24" height="24" alt="square-terminal"> | Insert command | /commit-pr | /commit-pr | Would run /commit-pr |
+| <img src="../../../design/kit-icons/image.svg" width="24" height="24" alt="image"> | Attach image | Image 1 | [Image 1] | Would preview Image 1 |
+| <img src="../../../design/kit-icons/sparkles.svg" width="24" height="24" alt="sparkles"> | Insert skill | gpui-kit | $gpui-kit | Would open the gpui-kit skill |
+| <img src="../../../design/kit-icons/at-sign.svg" width="24" height="24" alt="at-sign"> | Mention someone | Alice | @alice | Would open Alice's profile |
+
+Insert a space before the reference if the preceding character is not white space. Always insert one space after it.
+The readout starts with Text and References. Show Tokens only when references exist. Show Status only after an action supplies a message.
+Send reports the text without outer spaces in quotes and the number of references. Keep duplicate occurrences in the count.
+Save draft reports “Draft saved”. Readonly and Disabled each prevent Restore draft.
+
+```gherkin
+Scenario: Restore named references and their copied text
+  Given I save a draft with Alice and Image 1
+  And I delete both references
+  When I choose Restore draft
+  Then Alice and Image 1 return in their saved positions
+  And the Text row contains "@alice" and "[Image 1]"
+  And Status reads "Draft restored"
+```
+
+
+### Variable completion
+
+The empty hint reads “Type $ to complete a variable”. The initial status reads “Enter submits when no menu is open.”
+Kit `input_completion.rs` places the menu below the left edge of the field. The description follows each name in muted text.
+
+| Name | Description |
+| --- | --- |
+| EDITOR | default editor |
+| HOME | user home directory |
+| LANG | locale identifier |
+| PATH | executable search path |
+| PWD | working directory |
+| SHELL | login shell |
+| TERM | terminal type |
+| USER | current user name |
+
+A dollar sign starts completion at the beginning of the field or after white space.
+Letters, digits and underscores can follow it. Ignore letter case. List prefix matches first, then other matches. Sort each group alphabetically.
+Hide the list if no names match. Up and Down stop at the first and last rows.
+When the list shrinks, keep the same position or use the last available row.
+Enter, Tab or a click accepts the highlighted choice. Replace only the text from the dollar sign to the caret.
+Add a trailing space and retain focus. Without an active choice, Enter reports the submitted text in quotes.
+The custom editing menu has Custom Action, a divider, Copy and Paste. Custom Action selects all text.
+
+```gherkin
+Scenario: Prefer a prefix over a later match
+  Given the variable field is empty
+  When I type "$e"
+  Then EDITOR comes first
+  And HOME, SHELL, TERM and USER follow in that order
+
+Scenario: Preserve the surrounding words
+  Given the field contains "echo $ho"
+  And HOME has the highlight
+  When I press Tab
+  Then the field reads "echo $HOME "
+  And the status reads "Completed $HOME"
+  And the field keeps focus
+```
+
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [InputStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L102) for Input. The [source record](../research/01-source.md) lists the example and its visual references.

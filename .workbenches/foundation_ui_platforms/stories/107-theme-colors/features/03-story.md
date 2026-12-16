@@ -1,5 +1,186 @@
 # Feature: ThemeColors — Story
 
+<!-- kit-reference-start -->
+## Kit reference for ThemeColors
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/theme_story/color_theme_story.rs`.
+
+Page title — **Theme Colors**
+
+Page description — “A color theme viewer to explore colors organized by categories.”
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Check](../../../design/kit-icons/check.svg) · [Search](../../../design/kit-icons/search.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="Check"> | Check | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="Search"> | Search | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/78-theme-colors-visual-only.jpg](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg) | 1141 × 1399 | No continuous line in the measured area |
+| [light/78-theme-colors-visual-only-page2.jpg](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page2.jpg) | 1141 × 1399 | No continuous line in the measured area |
+| [light/78-theme-colors-visual-only-page3.jpg](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page3.jpg) | 1141 × 1399 | No continuous line in the measured area |
+| [light/78-theme-colors-visual-only-page4.jpg](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page4.jpg) | 1141 × 1399 | No continuous line in the measured area |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 78-theme-colors-visual-only](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Theme Colors | 271 | 61 | 151 | 18 |
+| A color theme viewer to explore colors organized by categories. | 272 | 100 | 458 | 15 |
+| Options | 1066 | 202 | 49 | 14 |
+| Global | 605 | 260 | 47 | 12 |
+| Global | 292 | 300 | 39 | 11 |
+| Background | 681 | 313 | 76 | 14 |
+| Background | 317 | 330 | 76 | 14 |
+| Foreground | 681 | 393 | 73 | 14 |
+| Foreground | 317 | 395 | 73 | 13 |
+| Primary | 605 | 546 | 58 | 16 |
+| Background | 917 | 600 | 76 | 14 |
+| Base | 292 | 637 | 30 | 10 |
+| Foreground | 681 | 680 | 73 | 14 |
+| Secondary | 605 | 754 | 80 | 15 |
+| Input | 292 | 781 | 32 | 13 |
+| Background | 917 | 807 | 76 | 14 |
+| List | 292 | 817 | 22 | 10 |
+| Foreground | 681 | 888 | 73 | 13 |
+| Accent | 604 | 961 | 53 | 12 |
+| Background | 681 | 1014 | 76 | 14 |
+| Foreground | 917 | 1015 | 73 | 13 |
+| Base | 605 | 1088 | 36 | 12 |
+
+[Light · 78-theme-colors-visual-only-page2](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Theme Colors | 271 | 61 | 151 | 18 |
+| A color theme viewer to explore colors organized by categories. | 272 | 100 | 458 | 15 |
+| Options | 1066 | 202 | 49 | 14 |
+| Global | 292 | 300 | 39 | 11 |
+| Background | 317 | 330 | 76 | 14 |
+| Foreground | 317 | 394 | 73 | 14 |
+| Base | 292 | 637 | 30 | 10 |
+| Input | 292 | 781 | 32 | 13 |
+| List | 292 | 817 | 22 | 10 |
+| Background | 681 | 968 | 76 | 14 |
+| Foreground | 917 | 968 | 73 | 14 |
+| Background | 681 | 1095 | 76 | 14 |
+| Foreground | 917 | 1095 | 73 | 14 |
+| Input | 605 | 1169 | 38 | 15 |
+
+[Light · 78-theme-colors-visual-only-page3](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page3.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Theme Colors | 271 | 61 | 151 | 18 |
+| A color theme viewer to explore colors organized by categories. | 272 | 100 | 458 | 15 |
+| Options | 1066 | 202 | 49 | 14 |
+| List | 605 | 261 | 26 | 12 |
+| Global | 292 | 300 | 39 | 11 |
+| Background | 317 | 330 | 76 | 14 |
+| Background | 681 | 394 | 76 | 14 |
+| Foreground | 317 | 395 | 73 | 13 |
+| Base | 292 | 637 | 30 | 10 |
+| Background | 681 | 681 | 76 | 14 |
+| Foreground | 917 | 681 | 73 | 14 |
+| Sidebar | 605 | 754 | 57 | 13 |
+| Input | 292 | 781 | 32 | 13 |
+| List | 292 | 817 | 22 | 10 |
+| Background | 681 | 888 | 76 | 14 |
+| Foreground | 681 | 969 | 73 | 13 |
+| Background | 681 | 1175 | 76 | 14 |
+
+[Light · 78-theme-colors-visual-only-page4](../../../design/explorer-review/reference/light/78-theme-colors-visual-only-page4.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Theme Colors | 271 | 61 | 151 | 18 |
+| A color theme viewer to explore colors organized by categories. | 272 | 100 | 458 | 15 |
+| Options | 1066 | 202 | 49 | 14 |
+| Global | 292 | 300 | 39 | 11 |
+| Background | 317 | 330 | 76 | 14 |
+| Background | 681 | 331 | 76 | 14 |
+| Foreground | 917 | 331 | 73 | 14 |
+| Foreground | 317 | 395 | 73 | 13 |
+| Background | 681 | 458 | 76 | 14 |
+| Base | 292 | 637 | 30 | 10 |
+| Background | 681 | 665 | 76 | 14 |
+| Foreground | 917 | 665 | 73 | 14 |
+| Input | 292 | 781 | 32 | 13 |
+| Background | 681 | 792 | 76 | 14 |
+| List | 292 | 817 | 22 | 10 |
+| Background | 681 | 999 | 76 | 14 |
+| Background | 681 | 1286 | 76 | 14 |
+| Foreground | 917 | 1286 | 73 | 14 |
+
+</details>
+
+### Search a color by its hexadecimal prefix
+
+Trim the query and ignore case. Match any part of a category or entry name. A category match keeps all entries in that category.
+For a hexadecimal value, ignore a leading # and match from the start of the digits.
+
+```gherkin
+Scenario: Search a color by its hexadecimal prefix
+  Given a swatch shows a six-digit hexadecimal color
+  When I enter # followed by its first four digits in Search
+  Then the swatch remains in the results
+  And swatches with the same prefix also remain
+```
+
+### Open Theme Colors from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)
+
+The desktop sidebar places **Theme Colors** at position 78, counting Introduction as the first page.
+Searching for `theme colors` leaves only **Theme Colors**. Keep the heading and status name equal to the selected row.
+
+### Distinguish the two search fields
+
+[Search themes...](../../98-welcome/features/03-story.md#preview-and-restore-a-gallery-theme) opens in a separate window overlay.
+The page field says “Search...”. It filters swatches within Theme Colors.
+Typing a color prefix in the page field keeps the active theme unchanged.
+
+### Symbols in the example
+
+The drawings below use a common preview size. The Kit image gives the final proportions.
+
+| Symbol | Placement and state |
+| --- | --- |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="search"> | Place the lens before the category filter inside the 300-pixel sidebar. |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="check"> | Reserve a 16-pixel square before every theme name. Only the active theme shows a check in the primary color. |
+
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the preview and active theme. Kit registers `ThemeColorsStory` for this panel. Compare the preview with the active theme before and after Set Theme. Inspect the active Check in the theme selector. Options controls inheritance and expansion.

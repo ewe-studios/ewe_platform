@@ -1,5 +1,142 @@
 # Feature: Carousel — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Carousel
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/carousel_story.rs`.
+
+Page title — **Carousel**
+
+Page description — “A carousel for browsing a set of related items with keyboard and pointer navigation.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Basic | Browse one full-width item at a time with Left and Right. |
+| Custom controls | Replace control content and accessibility labels while retaining navigation behavior. |
+| Multiple items | A fractional flex basis shows several items at once. Pair the content's negative margin with matching item padding to tune the gap between them. |
+| Vertical | Use Up and Down to navigate a vertical carousel. |
+| Looping | Looping navigation wraps from the last slide to the first. |
+| Controlled | The selected index is owned by application state and can be changed programmatically. |
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/chevron-left.svg" width="24" height="24" alt="ChevronLeft"> | ChevronLeft | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-right.svg" width="24" height="24" alt="ChevronRight"> | ChevronRight | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-up.svg" width="24" height="24" alt="ChevronUp"> | ChevronUp | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-down.svg" width="24" height="24" alt="ChevronDown"> | ChevronDown | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/12-carousel.jpg](../../../design/explorer-review/reference/light/12-carousel.jpg) | 1141 × 1399 | 243, 708, 800, 1217, 1309 |
+| [light/12-carousel-page2.jpg](../../../design/explorer-review/reference/light/12-carousel-page2.jpg) | 1141 × 1399 | 160, 385, 477, 894, 986 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 12-carousel](../../../design/explorer-review/reference/light/12-carousel.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Carousel | 272 | 61 | 95 | 18 |
+| A carousel for browsing a set of related items with keyboard and pointer navigation. | 272 | 100 | 600 | 15 |
+| Basic | 272 | 196 | 38 | 12 |
+| Browse one full-width item at a time with Left and Right. | 272 | 219 | 312 | 11 |
+| Custom controls | 272 | 753 | 118 | 12 |
+| Replace control content and accessibility labels while retaining navigation behavior. | 272 | 776 | 467 | 11 |
+| Forward | 918 | 1003 | 51 | 11 |
+| Multiple items | 272 | 1262 | 100 | 15 |
+
+[Light · 12-carousel-page2](../../../design/explorer-review/reference/light/12-carousel-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Carousel | 272 | 61 | 95 | 18 |
+| Looping | 272 | 430 | 56 | 15 |
+| Looping navigation wraps from the last slide to the first. | 272 | 453 | 310 | 11 |
+| Controlled | 272 | 939 | 73 | 12 |
+
+</details>
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `left` | Select Left | Shared | `component/src/carousel/mod.rs#L19` |
+| `right` | Select Right | Shared | `component/src/carousel/mod.rs#L20` |
+| `up` | Select Up | Shared | `component/src/carousel/mod.rs#L21` |
+| `down` | Select Down | Shared | `component/src/carousel/mod.rs#L22` |
+| `home` | Select First | Shared | `component/src/carousel/mod.rs#L23` |
+| `end` | Select Last | Shared | `component/src/carousel/mod.rs#L24` |
+
+### Wrap only the looping slides
+
+Use Left and Right in the horizontal example. Use Up and Down in the vertical example.
+Back and Forward have the accessible names Previous project and Next project. Keep Go to first and Go to last in Controlled.
+
+```gherkin
+Scenario: Wrap only the looping slides
+  Given the last slide in Looping has focus
+  When I advance one slide
+  Then the first slide returns
+  And the selected slide in Controlled stays unchanged
+```
+
+### Open Carousel from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/12-carousel.jpg)
+
+The desktop sidebar places **Carousel** at position 12, counting Introduction as the first page.
+Searching for `carousel` leaves only **Carousel**. Keep the heading and status name equal to the selected row.
+
+### Release a horizontal drag
+
+Press the primary button and drag. Movement of two pixels or less does not lock an axis.
+If vertical movement dominates initially, leave vertical scrolling to the surrounding page. Otherwise follow the horizontal drag.
+In Looping, pull outward from the first slide by at least one quarter of the viewport width to wrap to the last.
+Release from the current offset. The slide settles at its destination without jumping back to the start.
+The default spring response is 280 milliseconds. The final fraction of the movement can continue past that time.
+
+Kit sources under `crates` — `component/src/carousel/carousel.rs`, `component/src/carousel/state.rs`, `component/src/theme/motion.rs`, `base/src/motion.rs`.
+
+### Live Kit observation on Mac
+
+The first carousel exposes three slides. Previous slide starts disabled and Next slide starts enabled.
+Its pagination controls read Go to slide 1, Go to slide 2 and Go to slide 3.
+
+### Symbols by state
+
+The default horizontal controls use [ChevronLeft](../../../design/kit-icons/chevron-left.svg) for previous and [ChevronRight](../../../design/kit-icons/chevron-right.svg) for next. Vertical controls use [ChevronUp](../../../design/kit-icons/chevron-up.svg) and [ChevronDown](../../../design/kit-icons/chevron-down.svg) respectively.
+
+Kit source under `crates/component/src` — `carousel/carousel.rs`.
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the ordered items and current position. Kit registers `CarouselStory` for this panel. Compare basic, custom, multiple-item and vertical controls. Test wrapping separately. Use Go to first and Go to last in Controlled.

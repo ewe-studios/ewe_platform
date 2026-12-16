@@ -1,5 +1,15 @@
 # History — Gallery acceptance
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Use the editable Rust document in Editor. A single frame cannot establish undo and redo order.
+
+[Related Kit page](../../33-editor/features/03-story.md) · [Page measurements](../../33-editor/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+<!-- shared-kit-end -->
+
 ## Context
 
 This example shares `EditorStory`. Kit has no dedicated `HistoryStory` registration. Use the editor surface as the visual reference. These scenarios describe proposed Foundation outcomes.

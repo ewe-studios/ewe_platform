@@ -1,5 +1,101 @@
 # GroupBox — Story
 
+<!-- kit-reference-start -->
+## Kit reference for GroupBox
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/group_box_story.rs`.
+
+Page title — **GroupBox**
+
+Page description — “A styled container element that with an optional title         to groups related content together.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | — |
+| Filled | — |
+| Outlined | — |
+| Without Title | — |
+| Custom Style | — |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/32-groupbox.jpg](../../../design/explorer-review/reference/light/32-groupbox.jpg) | 1141 × 1399 | 184, 384, 465, 709, 790, 964, 1045, 1138, 1219 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 32-groupbox](../../../design/explorer-review/reference/light/32-groupbox.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| GroupBox | 272 | 61 | 107 | 22 |
+| A styled container element that with an optional title to groups related content together. | 272 | 100 | 629 | 15 |
+| Default | 272 | 156 | 51 | 12 |
+| Email notifications | 443 | 205 | 130 | 12 |
+| Filled | 272 | 437 | 36 | 12 |
+| Contributions &amp; activity | 443 | 486 | 168 | 15 |
+| Make profile private and hide activity | 459 | 536 | 265 | 16 |
+| Include private contributions on my profile | 459 | 578 | 303 | 16 |
+| Private contributions never reveal repository names. | 443 | 677 | 330 | 12 |
+| Outlined | 272 | 762 | 59 | 12 |
+| Appearance | 443 | 811 | 86 | 15 |
+| Without Title | 272 | 1017 | 91 | 12 |
+| Make profile private and hide activity | 460 | 1085 | 265 | 16 |
+| Custom Style | 272 | 1191 | 95 | 15 |
+| This is a custom style | 475 | 1258 | 161 | 15 |
+| container. | 481 | 1356 | 69 | 13 |
+
+</details>
+
+### Change only the appearance choice
+
+Keep All activity, Product updates and Account activity inside Email notifications. Place Save preferences below those options.
+
+```gherkin
+Scenario: Change only the appearance choice
+  Given I select Light in the outlined group
+  When I choose Dark
+  Then Dark alone is selected among Light, Dark and System
+  And the notification choices stay unchanged
+```
+
+### Open GroupBox from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/32-groupbox.jpg)
+
+The desktop sidebar places **GroupBox** at position 32, counting Introduction as the first page.
+The filter `group` returns GroupBox, Input Group in that order. Initially it opens GroupBox.
+
+```gherkin
+Scenario: Choose GroupBox among matching titles
+  Given the sidebar search contains "group"
+  When I choose the row named "GroupBox"
+  Then the highlighted row, heading and status name all read "GroupBox"
+  And the sidebar search still contains "group"
+  And the body shows the GroupBox example
+```
+
+### Live Kit observation on Mac
+
+All activity, Product updates and Account activity start clear above Save preferences. In the next group the first switch starts on and the second starts off.
+<!-- kit-reference-end -->
+
 ## Context
 
 The gallery registers [GroupBoxStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L98). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/group_box_story.rs#L67).

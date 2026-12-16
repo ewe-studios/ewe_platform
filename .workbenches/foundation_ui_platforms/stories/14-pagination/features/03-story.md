@@ -1,5 +1,104 @@
 # Pagination gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Pagination
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/pagination_story.rs`.
+
+Page title — **Pagination**
+
+Page description — “Pagination with page navigation, next and previous links.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | — |
+| Visible Pages | Control how many page links remain visible in a larger result set. |
+| Compact Style | — |
+| Disabled | — |
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/chevron-left.svg" width="24" height="24" alt="ChevronLeft"> | ChevronLeft | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-right.svg" width="24" height="24" alt="ChevronRight"> | ChevronRight | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/ellipsis.svg" width="24" height="24" alt="Ellipsis"> | Ellipsis | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/51-pagination.jpg](../../../design/explorer-review/reference/light/51-pagination.jpg) | 1141 × 1399 | 232, 313, 413, 494, 575, 656, 737, 818 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 51-pagination](../../../design/explorer-review/reference/light/51-pagination.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Pagination | 272 | 61 | 113 | 22 |
+| Pagination with page navigation, next and previous links. | 272 | 100 | 406 | 15 |
+| Default | 272 | 204 | 51 | 12 |
+| Visible Pages | 272 | 366 | 95 | 15 |
+| Control how many page links remain visible in a larger result set. | 272 | 389 | 357 | 11 |
+| Compact Style | 272 | 547 | 105 | 15 |
+| Disabled | 272 | 709 | 61 | 12 |
+
+</details>
+
+### Isolate page navigation
+
+Default starts at 5 of 10. Visible Pages starts at 1 of 50 with ten visible page links configured. Compact starts at 3 of 10. Disabled stays at 4 of 10.
+
+```gherkin
+Scenario: Isolate page navigation
+  Given the four examples show their initial pages
+  When I press Next in Default
+  Then Default indicates 6
+  And the other examples still indicate 1, 3 and 4 respectively
+```
+
+### Open Pagination from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/51-pagination.jpg)
+
+The desktop sidebar places **Pagination** at position 51, counting Introduction as the first page.
+Searching for `pagination` leaves only **Pagination**. Keep the heading and status name equal to the selected row.
+
+### Symbols by state
+
+Navigation uses [ChevronLeft](../../../design/kit-icons/chevron-left.svg) and [ChevronRight](../../../design/kit-icons/chevron-right.svg). Use [Ellipsis](../../../design/kit-icons/ellipsis.svg) for omitted pages. Keep the dots distinct from numbered destinations.
+
+Kit source under `crates/component/src` — `pagination.rs`.
+
+### Live Kit observation on Mac
+
+At Medium the first row reads Previous, 1, More pages, 4, 5, 6, More pages, 10, Next.
+The second starts with disabled Previous, then 1 through 5, More pages, 50 and Next.
+The third exposes only Previous and Next. The disabled example follows separately.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [PaginationStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L117) as the dedicated panel.

@@ -1,5 +1,17 @@
 # ColorSelect · Gallery story
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Use the two framed fields under Color Select. Only the empty field initially shows “Pick a color”.
+
+[Related Kit page](../../40-color-picker/features/03-story.md) · [Page measurements](../../40-color-picker/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![color select in the Kit gallery, 17-colorpicker with light theme](../../../design/explorer-review/reference/light/17-colorpicker.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 The Kit registers [ColorPickerStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L83) for ColorPicker. The ColorSelect example uses this shared story. The [source record](../research/01-source.md) lists the example and its visual references.

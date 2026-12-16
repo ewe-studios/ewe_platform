@@ -1,5 +1,72 @@
 # Progress
 
+## Nested artwork and interaction sequences
+
+The gallery references now include 87 local drawings. Each matches the Kit file byte for byte.
+Tabs, Toggle, LiveRegion, Select and MessageScroller include live state changes.
+Input and Textarea specify the controls for references inside text. Input also specifies variable completion and metric suggestions.
+
+## Gallery controls and drawn examples
+
+The live review now covers the initial state or controls on 81 pages.
+Input, Shell and Theme Colors still need direct visual review. Issue 2441 explains the Mac crash.
+The review does not establish all interaction sequences or motion.
+
+## Live gallery review
+
+The Mac gallery supplies direct observations for 53 of 84 pages. These include three open Menu states.
+Kbd and Radio expose no separate controls. The 31 remaining pages include these two pages.
+The reference review still needs more interaction and motion evidence.
+
+## Original icon previews
+
+66 features now show the 84 original Kit drawings beside their references.
+Button and Icon specify the drawing geometry and the shapes that change during loading.
+The Mac gallery still reports an accessibility error when it opens. Live evidence remains incomplete.
+
+## Menu choices and state
+
+Five menu features now describe open menu contents, disabled commands, shared checks and keyboard movement.
+The open menus use Kit source. Live captures remain outstanding.
+
+## Text positions and state symbols
+
+The 84 gallery records now include text positions.
+Two text readers agree with the Kit source on 2,180 positions in 137 images.
+The List record uses direct readings of the remaining image. It separates repeated company names by industry.
+The Select feature includes 242 country entries. The Command feature includes the ten stock quotes.
+The local artwork contains 84 Kit drawings. The features identify symbols for their specific states.
+
+## Direct observations and timing
+
+The Mac gallery supplies live observations for 34 pages. Each record identifies the controls or values that the window exposes.
+The motion review adds timing or interaction rules to 31 features. The rules come from Kit source.
+The running gallery stops during keyboard input. Its replacement does not return a usable window.
+The live review remains incomplete. The existing image set remains available.
+
+## Gallery routes and theme preview
+
+Each desktop gallery page now identifies its position and search results.
+[Introduction](stories/98-welcome/features/03-story.md#gallery-navigation-and-search) records the shared controls.
+Three additional Mac images show the theme picker, filtered dark preview and restored light table.
+The archive provides 141 distinct Kit images in total. These include the original 138.
+The live capture issue remains open. Product comparison stays on hold.
+
+## Kit reference pass on 16 December 2026
+
+The owner stops all workers and puts product changes on hold.
+The coordinator records the Kit gallery first. A worker compares the product only after that review.
+
+- The 84 gallery features link their local images, section measurements and source observations.
+- The other 34 features identify shared examples or explain the missing view.
+- The [original icon drawings](design/kit-icons/README.md) preserve Kit shapes.
+- The 138 existing Kit images include scrolled sections, theme variants and an open dialog.
+- A new live capture shows Accordion. After navigation the window returns a blank image. Discard these blank frames.
+- Open menus, recording indicators, focus changes and motion still need direct observation where the existing images show only resting controls.
+
+These records describe expected behavior. They do not establish product behavior or change the earlier approval record.
+No product comparison or test run forms part of this pass.
+
 ## Desktop observations
 
 The native inspection interface returns all visible matches by name prefix and role.

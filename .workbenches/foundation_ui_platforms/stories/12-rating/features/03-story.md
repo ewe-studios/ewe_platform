@@ -1,5 +1,100 @@
 # Rating gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Rating
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/rating_story.rs`.
+
+Page title — **Rating**
+
+Page description — “A simple interactive star rating component.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Select a value directly from the rating. |
+| Disabled | — |
+| Color | — |
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/star-fill.svg" width="24" height="24" alt="StarFill"> | StarFill | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/star.svg" width="24" height="24" alt="Star"> | Star | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/56-rating.jpg](../../../design/explorer-review/reference/light/56-rating.jpg) | 1141 × 1399 | 239, 292, 361, 414, 483, 536 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 56-rating](../../../design/explorer-review/reference/light/56-rating.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Rating | 272 | 61 | 68 | 23 |
+| A simple interactive star rating component. | 272 | 100 | 309 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| Select a value directly from the rating. | 272 | 215 | 210 | 11 |
+| Disabled | 272 | 333 | 61 | 12 |
+| Color | 272 | 455 | 38 | 12 |
+
+</details>
+
+### Reflect a choice in the color example
+
+Show five stars in each row. Default and Color start at three. Disabled stays at two.
+
+```gherkin
+Scenario: Reflect a choice in the color example
+  Given I see three selected stars in Default
+  When I click the fourth star in Default
+  Then Default and Color each show four selected stars
+  And Disabled still shows two
+```
+
+### Open Rating from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/56-rating.jpg)
+
+The desktop sidebar places **Rating** at position 56, counting Introduction as the first page.
+Searching for `rating` leaves only **Rating**. Keep the heading and status name equal to the selected row.
+
+### Symbols by state
+
+Use [StarFill](../../../design/kit-icons/star-fill.svg) for a filled star and [Star](../../../design/kit-icons/star.svg) for an empty star. Keep the five centers in place as the value changes.
+
+Kit source under `crates/component/src` — `rating.rs`.
+
+### Live Kit observation on Mac
+
+Size starts at Medium. The first five ratings report on, on, on, off and off.
+Each name includes its position and the total, from “Rate 1 out of 5” through “Rate 5 out of 5”. The disabled row follows.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [RatingStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L122) as the dedicated panel.

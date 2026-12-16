@@ -1,5 +1,155 @@
 # List — Story
 
+<!-- kit-reference-start -->
+## Kit reference for List
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/list_story.rs`.
+
+Page title — **List**
+
+Page description — “A list displays a series of items.”
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Folder](../../../design/kit-icons/folder.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/folder.svg" width="24" height="24" alt="Folder"> | Folder | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="Search"> | Search | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/41-list.jpg](../../../design/explorer-review/reference/light/41-list.jpg) | 1141 × 1399 | 192, 225, 1353 |
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `escape` | Cancel | Shared | `component/src/list/list.rs#L30` |
+| `enter` | Confirm | Shared | `component/src/list/list.rs#L31` |
+| `up` | Select Up | Shared | `component/src/list/list.rs#L41` |
+| `down` | Select Down | Shared | `component/src/list/list.rs#L42` |
+
+### Keep the search within industry groups during loading
+
+Match any part of a company name regardless of case. Keep each match under its industry. Names vary between sessions.
+Go To offers Top, Selected, Section 5, Row 1 and Bottom in that order.
+The numbered destination centers the second row of the sixth section. Top and Bottom target the first and last items.
+With lazy loading active, allow one second per batch of 200. Stop loading at 6,000 total companies.
+
+```gherkin
+Scenario: Keep the search within industry groups during loading
+  Given I search for part of a visible company name with reversed letter case
+  When I reach the loading boundary with Lazy Load active
+  Then the list retains my query when the next batch arrives
+  And each visible company name contains the query regardless of case
+  And each new match appears with its own industry
+```
+
+### Open List from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/41-list.jpg)
+
+The desktop sidebar places **List** at position 41, counting Introduction as the first page.
+The filter `list` returns DescriptionList, List, VirtualList in that order. Initially it opens DescriptionList.
+
+```gherkin
+Scenario: Choose List among matching titles
+  Given the sidebar search contains "list"
+  When I choose the row named "List"
+  Then the highlighted row, heading and status name all read "List"
+  And the sidebar search still contains "list"
+  And the body shows the List example
+```
+
+### Read the visible companies by section
+
+The [original List image](../../../design/explorer-review/reference/light/41-list.jpg) uses generated companies. Compare these rows within that image.
+The panel spans x=271–1124 and y=192–1353. The search row ends at y=225.
+The folder starts near x=289. The heading starts near x=310. Company names start near x=289.
+The price starts near x=969. The percentage ends near x=1102. Align all three values on the same row.
+Negative percentages use red. Positive percentages use green. Both show two decimal places.
+The top coordinates below describe visible text in pixels. Keep 36 pixels between consecutive company rows.
+
+| Section | Industry | Company | Price | Change | Top |
+| --- | --- | --- | ---: | ---: | ---: |
+| 1 | Staffing and Recruiting | Feeney and Hartmann Group | 951.77 | -11.12% | 273 |
+| 1 | Staffing and Recruiting | Veum Group | 66.80 | 31.78% | 309 |
+| 4 | Commercial Real Estate | Brekke and Witting Group | 743.29 | -16.81% | 415 |
+| 5 | Program Development | Rippin and Yost and Sons | 240.26 | 30.28% | 521 |
+| 6 | Fine Art | Littel and Harris Group | 451.83 | -49.87% | 627 |
+| 7 | Printing | Ortiz Inc | 325.11 | -66.98% | 733 |
+| 7 | Printing | Hand and Rippin LLC | 724.78 | -94.14% | 769 |
+| 7 | Printing | Stiedemann LLC | 548.54 | -71.94% | 805 |
+| 8 | Education Management | Marks and Morar Inc | 696.07 | 11.70% | 911 |
+| 8 | Education Management | Considine and Gleason and Sons | 361.33 | -13.51% | 947 |
+| 9 | Higher Education | Ryan and Mante and Sons | 309.06 | -20.46% | 1053 |
+| 10 | Writing and Editing | McDermott and Hessel Inc | 452.60 | 15.42% | 1159 |
+| 10 | Writing and Editing | Veum Group | 40.19 | 29.78% | 1195 |
+| 10 | Writing and Editing | D'Amore and Gerlach and Sons | 855.77 | 17.33% | 1231 |
+| 11 | Chemicals | Lockman LLC | 799.58 | 20.85% | 1337 |
+
+Keep the section numbers even when they skip values. Each complete section ends with “Total N items in section.”
+The eight visible totals are 2, 1, 1, 1, 3, 2, 1 and 3. The image cuts off the Chemicals footer.
+
+```gherkin
+Scenario: Keep two identically named companies in their own groups
+  Given the list contains the two Veum Group rows in the original image
+  When I search for "vEuM"
+  Then Staffing and Recruiting retains Veum Group at 66.80 with 31.78%
+  And Writing and Editing retains Veum Group at 40.19 with 29.78%
+  And each footer counts only matching rows in its own industry
+
+Scenario: Move a row down within Printing
+  Given Draggable is on and Printing contains the three rows in the image
+  When I drop Ortiz Inc on the lower half of Stiedemann LLC
+  Then the order is Hand and Rippin LLC, Stiedemann LLC, Ortiz Inc
+  And Ortiz Inc is selected with 325.11 and -66.98%
+  And the footer still counts three companies
+```
+
+Options lists Selectable, Searchable, Loading, Lazy Load and Draggable in order. The last three start off.
+An upper-half drop inserts before the target. A lower-half drop inserts after it.
+Show no insertion mark for either gap immediately beside the dragged row. Releasing outside clears the mark.
+Kit source — `crates/story/src/stories/list_story.rs` lines 247–278, 310–339, 391–519 and 596–613.
+
+### Symbols by state
+
+Place [Search](../../../design/kit-icons/search.svg) at the start of the query field. The default empty view uses [Inbox](../../../design/kit-icons/inbox.svg). Keep the [Folder](../../../design/kit-icons/folder.svg) outline for industry headings.
+
+Kit source under `crates/component/src` — `list/list.rs`.
+
+### Live Kit observation on Mac
+
+Searching List selects DescriptionList first. Select the second matching row to read List. VirtualList follows it.
+One live company reads Osinski Inc. Treat that name as a sample. Keep the current industry and company together when filtering.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

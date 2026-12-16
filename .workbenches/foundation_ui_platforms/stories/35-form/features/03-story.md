@@ -1,5 +1,114 @@
 # Form · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for Form
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/form_story.rs`.
+
+Page title — **Form**
+
+Page description — “Form to collect multiple inputs.”
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/circle-x.svg" width="24" height="24" alt="CircleX"> | CircleX | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/30-form.jpg](../../../design/explorer-review/reference/light/30-form.jpg) | 1141 × 1399 | 203, 241, 272, 308, 339, 375, 492, 583, 614, 701, 732 |
+| [dark/30-form.jpg](../../../design/explorer-review/reference/dark/30-form.jpg) | 1141 × 1399 | 203 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 30-form](../../../design/explorer-review/reference/light/30-form.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Form | 272 | 62 | 54 | 17 |
+| Form to collect multiple inputs. | 272 | 100 | 222 | 15 |
+| Name | 288 | 223 | 36 | 10 |
+| Mr. | 300 | 252 | 19 | 10 |
+| Enter text here... | 299 | 310 | 105 | 28 |
+| Bio | 288 | 356 | 19 | 11 |
+| Use at most 100 words to describe yourself. | 288 | 500 | 244 | 11 |
+| This is a full width form field. | 287 | 528 | 206 | 13 |
+| Please select your birthday | 288 | 564 | 173 | 14 |
+| Select your birthday, we will send you a gift. | 288 | 622 | 243 | 11 |
+| Subscribe our newsletter | 332 | 650 | 160 | 11 |
+| Theme color | 287 | 682 | 81 | 11 |
+
+[Dark · 30-form](../../../design/explorer-review/reference/dark/30-form.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Form | 272 | 61 | 54 | 18 |
+| Form to collect multiple inputs. | 272 | 100 | 222 | 15 |
+| Name | 288 | 223 | 36 | 10 |
+| Mr. | 300 | 252 | 19 | 10 |
+| Enter text here... | 299 | 310 | 105 | 28 |
+| Bio | 288 | 356 | 19 | 11 |
+| Use at most 100 words to describe yourself. | 288 | 500 | 244 | 11 |
+| This is a full width form field. | 287 | 529 | 206 | 12 |
+| Please select your birthday | 288 | 564 | 174 | 14 |
+| Select your birthday, we will send you a gift. | 288 | 622 | 243 | 11 |
+| Subscribe our newsletter | 332 | 650 | 160 | 11 |
+| Theme color | 287 | 682 | 81 | 11 |
+
+</details>
+
+### Reflow the form without losing input
+
+Name offers Mr., Mrs., Ms. and Dr. The Bio instruction reads “Use at most 100 words to describe yourself.”
+
+```gherkin
+Scenario: Reflow the form without losing input
+  Given I have edited Name and Email
+  When I change Multiple columns under Options
+  Then both values stay with their labels
+  And the full-width field still spans the form
+```
+
+### Open Form from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/30-form.jpg)
+
+The desktop sidebar places **Form** at position 30, counting Introduction as the first page.
+Searching for `form` leaves only **Form**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The title starts at Mr. and the name reads Jason Lee. The multiline field contains “Hello 世界，this is GPUI component.”
+Subscribe our newsletter starts off.
+
+### Symbols by state
+
+Use [CircleX](../../../design/kit-icons/circle-x.svg) beside the field error. Keep the circle around the cross.
+
+Kit source under `crates/component/src` — `form/field.rs`.
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [FormStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L96) for Form. The [source record](../research/01-source.md) lists the example and its visual references.

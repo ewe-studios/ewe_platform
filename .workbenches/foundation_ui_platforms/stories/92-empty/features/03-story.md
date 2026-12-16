@@ -1,5 +1,121 @@
 # Empty — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Empty
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/empty_story.rs`.
+
+Page title — **Empty**
+
+Page description — “Compose empty states with icons, avatars, actions, and custom content.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | A named header, multiple actions, and an extra child below the content. Actions update this example. |
+| Outline | Add a border through Styled; the component already supplies the dashed treatment. |
+| Background | A semantic background can blend an empty state into its surrounding surface. |
+| Avatar | Default media keeps the Avatar component's own size and appearance. |
+| Avatar group | Compose AvatarGroup inside the same media slot; no new Empty variant is needed. |
+| Search | The parent owns search state. Clear the query or search for Design, Website, or Mobile to show results. |
+| Custom content | An existing Input can live in EmptyContent, with rich supporting content beneath it. |
+| Constrained layout | Refine each named slot independently. Long text wraps in this compact, leading-aligned panel. |
+| Minimal | Media and content slots are optional. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Folder](../../../design/kit-icons/folder.svg) · [HardDrive](../../../design/kit-icons/hard-drive.svg) · [Bell](../../../design/kit-icons/bell.svg) · [RotateCw](../../../design/kit-icons/rotate-cw.svg) · [Plus](../../../design/kit-icons/plus.svg) · [Search](../../../design/kit-icons/search.svg) · [Inbox](../../../design/kit-icons/inbox.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/folder.svg" width="24" height="24" alt="Folder"> | Folder | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/hard-drive.svg" width="24" height="24" alt="HardDrive"> | HardDrive | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bell.svg" width="24" height="24" alt="Bell"> | Bell | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/rotate-cw.svg" width="24" height="24" alt="RotateCw"> | RotateCw | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/plus.svg" width="24" height="24" alt="Plus"> | Plus | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="Search"> | Search | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/29-empty.jpg](../../../design/explorer-review/reference/light/29-empty.jpg) | 1141 × 1399 | 203, 524, 616, 864, 956, 1245, 1337 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 29-empty](../../../design/explorer-review/reference/light/29-empty.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Empty | 272 | 62 | 69 | 21 |
+| Compose empty states with icons, avatars, actions, and custom content. | 272 | 100 | 523 | 15 |
+| Default | 272 | 156 | 51 | 12 |
+| No projects yet | 649 | 312 | 97 | 14 |
+| You haven't created any projects yet. Get started by | 529 | 343 | 334 | 14 |
+| creating your first project. | 615 | 366 | 166 | 14 |
+| Create project | 591 | 409 | 91 | 14 |
+| Import sample | 714 | 409 | 92 | 14 |
+| Learn more | 662 | 454 | 72 | 10 |
+| Outline | 272 | 568 | 50 | 13 |
+| Cloud storage is empty | 624 | 712 | 149 | 14 |
+| Upload files to your cloud storage to access them | 537 | 743 | 318 | 14 |
+| anywhere. | 666 | 767 | 64 | 13 |
+| Upload files... | 655 | 805 | 86 | 14 |
+| Background | 272 | 909 | 85 | 15 |
+| No notifications | 648 | 1080 | 100 | 11 |
+| You're all caught up. New notifications will appear here. | 520 | 1111 | 352 | 14 |
+| Avatar | 272 | 1290 | 45 | 12 |
+
+</details>
+
+### Create a project from the empty state
+
+The default panel offers Create project and Import sample. Import sample adds Starter project. Learn more opens https://gpui-kit.com/docs/getting-started.
+
+```gherkin
+Scenario: Create a project from the empty state
+  Given the project area says "No projects yet"
+  When I choose Create project
+  Then the project area shows Untitled project
+  And the empty prompt disappears
+```
+
+### Open Empty from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/29-empty.jpg)
+
+The desktop sidebar places **Empty** at position 29, counting Introduction as the first page.
+Searching for `empty` leaves only **Empty**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The search field for projects initially contains Archive. It exposes Clear and Clear search. The separate page search starts empty. The last button reads 添加文件….
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers EmptyStory. Compare all nine sections in Local and signed Server modes.

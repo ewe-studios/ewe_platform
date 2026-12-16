@@ -1,5 +1,97 @@
 # HoverCard — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for HoverCard
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/hover_card_story.rs`.
+
+Page title — **HoverCard**
+
+Page description — “A hover card displays content when hovering over a trigger element, with configurable delays.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Shows supporting information without changing the current view. |
+| Rich Content | Cards can contain avatars, typography, and structured details. |
+| Long Content | Bound the body and give the overflow one scroll owner, so a long card keeps its footprint. |
+| Timing | Open and close delays can match the interaction context. |
+| Position | Content can anchor to each side of its trigger. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/33-hovercard.jpg](../../../design/explorer-review/reference/light/33-hovercard.jpg) | 1141 × 1399 | 203, 259, 359, 418, 518, 604, 704, 769, 869, 982 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 33-hovercard](../../../design/explorer-review/reference/light/33-hovercard.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| HoverCard | 272 | 61 | 115 | 18 |
+| Default | 272 | 156 | 51 | 12 |
+| Hover over me | 652 | 227 | 92 | 10 |
+| Rich Content | 272 | 312 | 92 | 12 |
+| Cards can contain avatars, typography, and structured details. | 272 | 335 | 346 | 11 |
+| Long Content | 272 | 471 | 97 | 15 |
+| Bound the body and give the overflow one scroll owner, so a long card keeps its footprint. | 272 | 494 | 501 | 11 |
+| Hover for documentation | 608 | 541 | 179 | 13 |
+| Scroll inside the card for the rest | 606 | 574 | 183 | 9 |
+| Timing | 272 | 657 | 47 | 15 |
+| Open and close delays can match the interaction context. | 272 | 680 | 320 | 11 |
+| Fast Open (200ms) | 549 | 731 | 122 | 14 |
+| Slow Open (1000ms) | 712 | 731 | 133 | 14 |
+| Position | 272 | 822 | 56 | 12 |
+| Content can anchor to each side of its trigger. | 272 | 845 | 255 | 11 |
+| Top Left | 566 | 896 | 53 | 14 |
+| Top Right | 767 | 896 | 61 | 14 |
+| Top Center | 657 | 897 | 71 | 13 |
+| Bottom Left | 532 | 944 | 75 | 11 |
+| Bottom Right | 780 | 944 | 83 | 14 |
+| Bottom Center | 647 | 945 | 93 | 10 |
+
+</details>
+
+### Cancel an early pointer visit
+
+The default opening and closing delays are 600 and 300 milliseconds. Fast Open uses 200 and 100 milliseconds.
+Slow uses one second and half a second. Measure opening from entry and closing from departure.
+
+```gherkin
+Scenario: Cancel an early pointer visit
+  Given no card is open
+  When I leave the slow trigger after half a second
+  Then the card stays closed even after the original opening time
+```
+
+### Open HoverCard from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/33-hovercard.jpg)
+
+The desktop sidebar places **HoverCard** at position 33, counting Introduction as the first page.
+Searching for `hovercard` leaves only **HoverCard**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The first timed buttons say Fast Open (200ms) and Slow Open (1000ms). The placement buttons use Top then Bottom, each with Left, Center and Right.
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `HoverCardStory` for this component. Check all five sections against the [measured Kit layout](../checks/04-acceptance/visuals.md). These scenarios describe proposed Foundation outcomes.

@@ -1,5 +1,151 @@
 # Tooltip — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Tooltip
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/tooltip_story.rs`.
+
+Page title — **Tooltip**
+
+Page description — “Describe a control on hover.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Button | Prefer the left, bottom, or right side, with an optional keyboard shortcut hint. |
+| Show delay | Override the delay per trigger. Moving between triggers switches without waiting again. |
+| Checkbox | Tooltips work on selection controls. |
+| Radio | Explain an individual radio option. |
+| Switch | Add context without extending the visible label. |
+| Toggle | Describe text and icon-only toggles. |
+| Clipboard | Clarify the copy action. |
+| Custom content | Build tooltip content with an action hint. |
+| Removed trigger | Dismiss cleanly when the trigger leaves the view. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Heart](../../../design/kit-icons/heart.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/heart.svg" width="24" height="24" alt="Heart"> | Heart | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/82-tooltip.jpg](../../../design/explorer-review/reference/light/82-tooltip.jpg) | 1141 × 1399 | 203, 268, 356, 421, 509, 559, 647, 697, 785, 838, 926, 991, 1079, 1132, 1220, 1279, 1367 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 82-tooltip](../../../design/explorer-review/reference/light/82-tooltip.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Tooltip | 271 | 61 | 73 | 22 |
+| Describe a control on hover. | 272 | 100 | 198 | 12 |
+| Button | 272 | 156 | 47 | 12 |
+| Prefer the left, bottom, or right side, with an optional keyboard shortcut hint. | 272 | 179 | 427 | 11 |
+| Hover me | 740 | 231 | 60 | 10 |
+| Show delay | 272 | 309 | 81 | 15 |
+| Immediate | 588 | 383 | 66 | 11 |
+| Default | 694 | 383 | 45 | 11 |
+| Slow | 779 | 383 | 30 | 11 |
+| Checkbox | 272 | 462 | 71 | 12 |
+| Tooltips work on selection controls. | 272 | 485 | 195 | 11 |
+| Radio | 272 | 600 | 39 | 12 |
+| Explain an individual radio option. | 272 | 623 | 184 | 11 |
+| Switch | 272 | 738 | 47 | 12 |
+| Toggle | 272 | 879 | 47 | 15 |
+| Describe text and icon-only toggles. | 272 | 902 | 200 | 11 |
+| Clipboard | 272 | 1032 | 68 | 15 |
+| Clarify the copy action. | 272 | 1055 | 125 | 11 |
+| Custom content | 272 | 1173 | 115 | 12 |
+| Build tooltip content with an action hint. | 272 | 1196 | 220 | 11 |
+| Hover me | 664 | 1244 | 68 | 12 |
+| Removed trigger | 272 | 1320 | 119 | 15 |
+| Dismiss cleanly when the trigger leaves the view. | 272 | 1343 | 272 | 11 |
+
+</details>
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `ctrl-shift-delete` | Info | Shared | `story/src/stories/tooltip_story.rs#L24` |
+
+### Move between active hints
+
+Immediate shows “Shows as soon as the pointer enters.” Default shows “Shows after the application default delay.”
+Slow shows “Shows after 1 second.” Allow one second for a fresh pointer entry into Slow.
+
+```gherkin
+Scenario: Move between active hints
+  Given I can see the hint for Immediate
+  When I move directly onto Slow
+  Then the hint switches to "Shows after 1 second." without another delay
+  And the previous hint disappears
+```
+
+### Open Tooltip from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/82-tooltip.jpg)
+
+The desktop sidebar places **Tooltip** at position 82, counting Introduction as the first page.
+Searching for `tooltip` leaves only **Tooltip**. Keep the heading and status name equal to the selected row.
+
+### Time the first and subsequent hints
+
+Default waits 500 milliseconds. The application allows a 300-millisecond interval for switching to another trigger without a fresh wait.
+A fresh hint starts four pixels low. It moves up and fades in over 150 milliseconds.
+A direct switch slides horizontally over 200 milliseconds. The box adjusts its width and height to the new message when necessary.
+
+```gherkin
+Scenario: Leave before the initial delay
+  Given no hint is open and the switching interval has ended
+  When I pass over Default for 200 milliseconds and leave
+  Then the hint stays hidden after the original half-second delay
+```
+
+Kit sources under `crates` — `base/src/tooltip.rs`, `component/src/tooltip.rs`.
+
+### Live Kit observation on Mac
+
+Search gives “This is a search Button.” Info gives “This is a tooltip with Action for display keybinding.”
+Hover me gives “This tooltip prefers the right side.”
+Immediate gives “Shows as soon as the pointer enters.” Default gives “Shows after the application default delay.”
+Slow gives “Shows after 1 second.” Remember me, Radio with tooltip and the switch start on.
+Bold and Toggle favorite start off. Copy gives “Copy to clipboard”.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `TooltipStory` for this component. Compare all nine sections in order. Scroll for the last action. These scenarios describe proposed Foundation outcomes.

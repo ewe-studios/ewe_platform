@@ -1,5 +1,195 @@
 # MessageScroller — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for MessageScroller
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/message_scroller_story.rs`.
+
+Page title — **MessageScroller**
+
+Page description — “A virtualized message list with tail following, unread navigation, and anchor preservation.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Conversation | Scroll upward, append a row, jump to unread, or prepend history to exercise each behavior. |
+| Streaming responses | Append one assistant response, grow its text progressively, and remeasure only that row. |
+| Loading earlier messages | Prepend history without disturbing the currently visible message anchor. |
+| Jumping to messages | Applications resolve stable message IDs to their current row indices. |
+| Empty conversation | The application owns empty states and switches to a virtual list when data arrives. |
+| Custom jump button | Change the built-in button, transition, tooltip, list spacing, and row styles. |
+| Application-owned controls | Disable built-in chrome and place the jump action wherever the product needs it. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[RotateCw](../../../design/kit-icons/rotate-cw.svg) · [ArrowUp](../../../design/kit-icons/arrow-up.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/rotate-cw.svg" width="24" height="24" alt="RotateCw"> | RotateCw | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/arrow-up.svg" width="24" height="24" alt="ArrowUp"> | ArrowUp | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/arrow-down.svg" width="24" height="24" alt="ArrowDown"> | ArrowDown | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/46-messagescroller.jpg](../../../design/explorer-review/reference/light/46-messagescroller.jpg) | 1141 × 1399 | 203, 871, 963 |
+| [light/46-messagescroller-page2.jpg](../../../design/explorer-review/reference/light/46-messagescroller-page2.jpg) | 1141 × 1399 | 449, 541, 922, 1014, 1315 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 46-messagescroller](../../../design/explorer-review/reference/light/46-messagescroller.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| MessageScroller | 272 | 61 | 181 | 23 |
+| A virtualized message list with tail following, unread navigation, and anchor preservation. | 268 | 90 | 638 | 32 |
+| Conversation | 272 | 156 | 94 | 12 |
+| Scroll upward, append a row, jump to unread, or prepend history to exercise each behavior. | 272 | 179 | 509 | 11 |
+| Prepend history | 622 | 230 | 101 | 14 |
+| Scroll to unread | 755 | 230 | 100 | 11 |
+| New Chat | 528 | 292 | 72 | 12 |
+| reach the top? | 609 | 375 | 92 | 14 |
+| prepend inserts the earlier rows while the row the | 528 | 439 | 317 | 14 |
+| the top, no lost context. | 527 | 485 | 152 | 14 |
+| change height while streaming? | 609 | 572 | 203 | 14 |
+| Yes. Remeasure just the growing row and the list | 527 | 636 | 312 | 14 |
+| keeps its anchor, so streamed markdown, images, | 528 | 659 | 319 | 14 |
+| and expanding content stay stable. | 527 | 682 | 225 | 14 |
+| Write a message... | 546 | 738 | 113 | 13 |
+| Streaming responses | 272 | 916 | 152 | 15 |
+| Append one assistant response, grow its text progressively, and remeasure only that row. | 271 | 939 | 500 | 11 |
+| Stream response | 510 | 991 | 108 | 13 |
+| Reset | 852 | 991 | 35 | 10 |
+| virtual-row measurement realistic. | 507 | 1148 | 219 | 11 |
+| How does streaming preserve my position? | 599 | 1285 | 276 | 14 |
+
+[Light · 46-messagescroller-page2](../../../design/explorer-review/reference/light/46-messagescroller-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| MessageScroller | 272 | 61 | 181 | 23 |
+| A virtualized message list with tail following, unread navigation, and anchor preservation. | 268 | 90 | 638 | 32 |
+| virtual-row measurement realistic. | 507 | 344 | 219 | 11 |
+| Jumping to messages | 272 | 494 | 157 | 15 |
+| First message | 568 | 568 | 88 | 14 |
+| Message 9 | 688 | 569 | 69 | 13 |
+| Latest | 789 | 569 | 39 | 10 |
+| virtual-row measurement realistic. | 507 | 799 | 219 | 11 |
+| Empty conversation | 272 | 967 | 142 | 15 |
+| Add first message | 639 | 1041 | 116 | 14 |
+| No messages yet | 634 | 1167 | 128 | 15 |
+| Send a message to start the conversation | 565 | 1196 | 266 | 14 |
+
+</details>
+
+### Grow one reply as words arrive
+
+Start with a single placeholder for the reply. Add the next word every 110 milliseconds while streaming remains active.
+Allow the current reply to grow vertically as the text wraps.
+
+```gherkin
+Scenario: Grow one reply as words arrive
+  Given a reply has started streaming
+  When the next words arrive
+  Then the words extend the same reply with spaces between words
+  And a wrapped line increases the height of that reply without covering the next item
+```
+
+### Open MessageScroller from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/46-messagescroller.jpg)
+
+The desktop sidebar places **MessageScroller** at position 46, counting Introduction as the first page.
+The filter `message` returns Message, MessageScroller in that order. Initially it opens Message.
+
+```gherkin
+Scenario: Choose MessageScroller among matching titles
+  Given the sidebar search contains "message"
+  When I choose the row named "MessageScroller"
+  Then the highlighted row, heading and status name all read "MessageScroller"
+  And the sidebar search still contains "message"
+  And the body shows the MessageScroller example
+```
+
+### Time the jump control and edge fade
+
+The standard jump button and bottom fade each use 200 milliseconds. The custom jump button uses 350 milliseconds.
+Keep the timing of the button independent from the 110-millisecond word interval in the streaming example.
+
+Kit sources under `crates` — `component/src/message_scroller.rs`, `story/src/stories/message_scroller_story.rs`.
+
+### Symbols by state
+
+Use [ArrowDown](../../../design/kit-icons/arrow-down.svg) for the standard jump action. Keep the shaft visible above the arrowhead.
+
+Kit source under `crates/component/src` — `message_scroller.rs`.
+
+### Live Kit observation on Mac
+
+Append, Prepend history, Scroll to unread and Reset conversation precede the composer.
+The empty composer shows “Write a message…”. Send and Stream response are available. Stop and Expand response start disabled.
+After Reset, the controls include Load five earlier, Scroll to oldest, First message, Message 9 and Latest.
+Add first message, Reveal jump button and Scroll to first remain available. Jump to latest starts disabled.
+
+
+### Stream transitions and text
+
+The Mac shows these control states. Kit `message_scroller_story.rs` supplies the timing and text.
+
+| Stage | Stream response | Stop | Expand response |
+| --- | --- | --- | --- |
+| Before the first request | Available | Disabled | Disabled |
+| While the response grows | Disabled | Available | Disabled |
+| After the last word | Available | Disabled | Available |
+| After Stop during another response | Available | Disabled | Available |
+
+The new row first reads “Preparing response…”. The first word replaces that text.
+Kit waits 110 milliseconds before each word. Later words extend the same row with one space between words.
+
+> The virtual list follows new content while you remain at the live edge. Scroll upward during this response and your reading position stays in place until you choose to return to the latest message.
+
+Expand response adds a blank line and the following text to the last row.
+
+> Expanded details demonstrate how images, Markdown, and progressive content can change an existing row without replacing its identity.
+
+```gherkin
+Scenario: Stop a second response partway through
+  Given one response is complete
+  And the second response has several words
+  When I choose Stop
+  Then the second response keeps its current words
+  And the first response stays complete
+  And Stop becomes unavailable
+  And Stream response and Expand response become available
+```
+
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `MessageScrollerStory` for this example. See the [source record](../research/01-source.md).

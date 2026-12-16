@@ -1,5 +1,109 @@
 # Breadcrumb — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Breadcrumb
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/breadcrumb_story.rs`.
+
+Page title — **Breadcrumb**
+
+Page description — “A breadcrumb navigation element that shows the current location in a hierarchy.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Shows the current location in a hierarchy. |
+| Interactive | Earlier levels can respond to navigation clicks. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[ChevronRight](../../../design/kit-icons/chevron-right.svg) · [ChevronLeft](../../../design/kit-icons/chevron-left.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/chevron-right.svg" width="24" height="24" alt="ChevronRight"> | ChevronRight | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-left.svg" width="24" height="24" alt="ChevronLeft"> | ChevronLeft | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/08-breadcrumb.jpg](../../../design/explorer-review/reference/light/08-breadcrumb.jpg) | 1141 × 1399 | 203, 259, 359, 415 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 08-breadcrumb](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Breadcrumb | 272 | 61 | 132 | 18 |
+| A breadcrumb navigation element that shows the current location in a hierarchy. | 272 | 100 | 575 | 15 |
+| Shows the current location in a hierarchy. | 272 | 179 | 229 | 11 |
+| Interactive | 272 | 312 | 75 | 12 |
+| Earlier levels can respond to navigation clicks. | 272 | 335 | 255 | 11 |
+
+</details>
+
+### Two independent trails
+
+![Default and Interactive in Kit](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)
+
+Default occupies rows 203–259. Interactive occupies rows 359–415 before a selection.
+Each example centers its trail in a 480-pixel column. A muted right chevron separates adjacent labels.
+Default reads Home, Documents, Projects. Interactive reads Home, Documents, Projects, Current.
+Only the final label of each trail has strong contrast. No label has a button frame.
+Neither the upper trail nor the lower Home has a selection action. The initial view has no selection report.
+A click on Documents, Projects or Current in the lower trail updates one centered line below it.
+The gap above that line is 16 pixels. The text reads “Selected: ” followed by the clicked label.
+Current remains the final label when the selection changes. Both trails retain their order and text.
+
+```gherkin
+Scenario: Keep the earlier selection after an inert click
+  Given the lower trail reports "Selected: Current"
+  When I click Documents in Default
+  Then Interactive still reports "Selected: Current"
+  And Default ends at Projects
+```
+
+### Pointer and keyboard behavior
+
+Use the right chevron between items in a left-to-right window. Use the left chevron for a right-to-left window. Separators have no action.
+
+### Open Breadcrumb from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)
+
+The desktop sidebar places **Breadcrumb** at position 8, counting Introduction as the first page.
+Searching for `breadcrumb` leaves only **Breadcrumb**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The upper trail exposes three text containers. The lower Home is also text. Only Documents, Projects and Current in the lower trail expose links.
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

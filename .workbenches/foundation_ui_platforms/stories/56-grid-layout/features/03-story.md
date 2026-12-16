@@ -1,5 +1,122 @@
 # GridLayout — Story
 
+<!-- kit-reference-start -->
+## Kit reference for GridLayout
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/grid_layout_story.rs`.
+
+Page title — **GridLayout**
+
+Page description — “A grid whose items can be dragged and resized into place.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Dashboard | Drag a tile to move it and drag its corner to resize it. Click a tile,                          then use the arrow keys to move it and Shift with the arrow keys to                          resize it. |
+| Drag Handle | Tiles move only by their header, leaving the body free for its own                          pointer interaction. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/31-gridlayout.jpg](../../../design/explorer-review/reference/light/31-gridlayout.jpg) | 1141 × 1399 | 203, 451, 655, 755, 915, 1019, 1036 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 31-gridlayout](../../../design/explorer-review/reference/light/31-gridlayout.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| GridLayout | 272 | 61 | 119 | 22 |
+| A grid whose items can be dragged and resized into place. | 272 | 100 | 421 | 15 |
+| Dashboard | 272 | 156 | 77 | 12 |
+| Drag a tile to move it and drag its corner to resize it. Click a tile, then use the arrow keys to move it and Shift with the arrow keys to resize it. | 272 | 170 | 784 | 28 |
+| Vertical | 297 | 226 | 48 | 11 |
+| Prevent collision | 546 | 226 | 104 | 11 |
+| Reset layout | 928 | 226 | 78 | 14 |
+| Free | 448 | 227 | 27 | 10 |
+| Revenue | 306 | 280 | 54 | 10 |
+| Orders | 722 | 280 | 43 | 10 |
+| Visitors | 930 | 280 | 47 | 10 |
+| Conversion | 722 | 383 | 71 | 11 |
+| Up 12% from last week | 306 | 418 | 146 | 13 |
+| Refunds | 306 | 487 | 52 | 11 |
+| Inventory | 583 | 488 | 59 | 12 |
+| Notes | 861 | 488 | 37 | 10 |
+| Pinned | 861 | 527 | 73 | 18 |
+| Locked in place: other tiles flow | 861 | 565 | 202 | 13 |
+| Two need review | 306 | 575 | 107 | 10 |
+| Three products low | 583 | 575 | 123 | 12 |
+| around it | 861 | 588 | 56 | 11 |
+| Rearrange a tile to see the saved layout. | 289 | 625 | 292 | 12 |
+| Drag Handle | 272 | 708 | 89 | 15 |
+| Orders | 722 | 787 | 43 | 11 |
+| Revenue | 306 | 788 | 54 | 10 |
+| Up 12% from last week | 306 | 878 | 146 | 13 |
+| 312 awaiting shipment | 722 | 878 | 142 | 13 |
+| Conversion | 583 | 943 | 71 | 11 |
+| Visitors | 306 | 944 | 47 | 10 |
+
+</details>
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `left` | Move Left | Shared | `base/src/grid_layout/mod.rs#L51` |
+| `right` | Move Right | Shared | `base/src/grid_layout/mod.rs#L52` |
+| `up` | Move Up | Shared | `base/src/grid_layout/mod.rs#L53` |
+| `down` | Move Down | Shared | `base/src/grid_layout/mod.rs#L54` |
+| `shift-left` | Shrink Width | Shared | `base/src/grid_layout/mod.rs#L55` |
+| `shift-right` | Grow Width | Shared | `base/src/grid_layout/mod.rs#L56` |
+| `shift-up` | Shrink Height | Shared | `base/src/grid_layout/mod.rs#L57` |
+| `shift-down` | Grow Height | Shared | `base/src/grid_layout/mod.rs#L58` |
+| `tab` | Select Next Item | Shared | `base/src/grid_layout/mod.rs#L59` |
+| `shift-tab` | Select Previous Item | Shared | `base/src/grid_layout/mod.rs#L60` |
+| `escape` | Cancel | Shared | `base/src/grid_layout/mod.rs#L61` |
+
+### Keep the pinned tile in place
+
+Notes reads “Pinned”. The six movable tiles show Revenue $48,210, Orders 1,284, Visitors 23,906, Conversion 5.4%, Refunds 18 and Inventory 92%.
+
+```gherkin
+Scenario: Keep the pinned tile in place
+  Given Editable is on
+  When I try to drag Notes away from its cell
+  Then Notes stays in its original cell
+  And the other tiles retain their displayed values
+```
+
+### Open GridLayout from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/31-gridlayout.jpg)
+
+The desktop sidebar places **GridLayout** at position 31, counting Introduction as the first page.
+Searching for `gridlayout` leaves only **GridLayout**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Vertical starts selected. Horizontal and Free start clear. Prevent collision and One column both start off.
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

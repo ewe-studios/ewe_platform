@@ -1,5 +1,196 @@
 # Feature: Icon — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Icon
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/icon_story.rs`.
+
+Page title — **Icon**
+
+Page description — “SVG Icons based on Lucide.dev”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| SVG bytes | Embedded icons share the same sizing, colors, and loading behavior. |
+| Cloning and views | Both arrows retain their SVG bytes and 90° rotation. |
+| Icons | Common interface symbols from the bundled icon set. |
+| Color | Icons inherit semantic foreground colors. |
+| Icon Buttons | Icons can be used as compact button content. |
+| Custom Size | Explicit dimensions support dense controls and counters. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Info](../../../design/kit-icons/info.svg) · [Map](../../../design/kit-icons/map.svg) · [Bot](../../../design/kit-icons/bot.svg) · [Github](../../../design/kit-icons/github.svg) · [Calendar](../../../design/kit-icons/calendar.svg) · [Globe](../../../design/kit-icons/globe.svg) · [Heart](../../../design/kit-icons/heart.svg) · [Maximize](../../../design/kit-icons/maximize.svg) · [Minimize](../../../design/kit-icons/minimize.svg) · [HeartOff](../../../design/kit-icons/heart-off.svg) · [Search](../../../design/kit-icons/search.svg) · [ArrowUp](../../../design/kit-icons/arrow-up.svg) · [LoaderCircle](../../../design/kit-icons/loader-circle.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/info.svg" width="24" height="24" alt="Info"> | Info | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/map.svg" width="24" height="24" alt="Map"> | Map | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bot.svg" width="24" height="24" alt="Bot"> | Bot | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/github.svg" width="24" height="24" alt="Github"> | Github | 24 × 24 | See drawing |
+| <img src="../../../design/kit-icons/calendar.svg" width="24" height="24" alt="Calendar"> | Calendar | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/globe.svg" width="24" height="24" alt="Globe"> | Globe | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/heart.svg" width="24" height="24" alt="Heart"> | Heart | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/maximize.svg" width="24" height="24" alt="Maximize"> | Maximize | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/minimize.svg" width="24" height="24" alt="Minimize"> | Minimize | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/heart-off.svg" width="24" height="24" alt="HeartOff"> | HeartOff | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="Search"> | Search | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/arrow-up.svg" width="24" height="24" alt="ArrowUp"> | ArrowUp | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/loader-circle.svg" width="24" height="24" alt="LoaderCircle"> | LoaderCircle | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/34-icon.jpg](../../../design/explorer-review/reference/light/34-icon.jpg) | 1141 × 1399 | 203, 303, 403, 462, 562, 613, 713, 770, 870, 935, 1035, 1088 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 34-icon](../../../design/explorer-review/reference/light/34-icon.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Icon | 272 | 62 | 45 | 17 |
+| SVG Icons based on Lucide.dev | 272 | 100 | 227 | 12 |
+| SVG bytes | 272 | 156 | 74 | 15 |
+| Embedded icons share the same sizing, colors, and loading behavior. | 272 | 179 | 386 | 11 |
+| Actions | 825 | 230 | 48 | 11 |
+| Choose a button or menu item to try the icon slots. | 511 | 270 | 322 | 13 |
+| Cloning and views | 272 | 356 | 130 | 15 |
+| Both arrows retain their SVG bytes and 90° rotation. | 272 | 379 | 288 | 11 |
+| Icons | 272 | 515 | 37 | 12 |
+| Common interface symbols from the bundled icon set. | 272 | 538 | 302 | 11 |
+| Color | 272 | 666 | 38 | 12 |
+| Icons inherit semantic foreground colors. | 272 | 689 | 230 | 11 |
+| Icon Buttons | 272 | 823 | 90 | 12 |
+| Icons can be used as compact button content. | 272 | 846 | 257 | 11 |
+| Custom Size | 272 | 988 | 89 | 12 |
+| Explicit dimensions support dense controls and counters. | 272 | 1011 | 319 | 11 |
+
+</details>
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `enter` | Confirm | Shared | `component/src/menu/popup_menu.rs#L36` |
+| `escape` | Cancel | Shared | `component/src/menu/popup_menu.rs#L37` |
+| `up` | Select Up | Shared | `component/src/menu/popup_menu.rs#L38` |
+| `down` | Select Down | Shared | `component/src/menu/popup_menu.rs#L39` |
+| `left` | Select Left | Shared | `component/src/menu/popup_menu.rs#L40` |
+| `right` | Select Right | Shared | `component/src/menu/popup_menu.rs#L41` |
+
+### Appearance and events
+
+![Six Kit Icon sections](../../../design/explorer-review/reference/light/34-icon.jpg)
+
+The page has six centered examples. All frame edges start at x=271 and end at x=1124.
+The first frame starts at y=203. The last frame ends at y=1088.
+The reference uses Scalable Vector Graphics (SVG) for the following symbols.
+
+| Section | Frame rows | What the user sees |
+| --- | --- | --- |
+| SVG bytes | 203–303 | Two circular lenses, Search, Searching and Actions share a center at y=236. The message sits below them. |
+| Cloning and views | 403–462 | Clone precedes the first arrow. Entity precedes the second. Both arrows point right after a 90° turn. |
+| Icons | 562–613 | Seven 18-pixel symbols sit at y=588. Centers start at x=596 and advance by 34 pixels. |
+| Color | 713–770 | Green Maximize opens outward at x=678. Red Minimize turns inward at x=718. Both use 24-pixel boxes. |
+| Icon Buttons | 870–935 | Gray heart, red crossed heart and green heart sit at x=650, 698 and 746. Their centers share y=903. |
+| Custom Size | 1035–1088 | A 20-pixel outlined square centers the number 10 at x=698, y=1062. |
+
+The seven symbols show information, map, robot, GitHub, calendar, globe and heart in that order.
+Each heart uses a 16-pixel symbol inside a 32-pixel ghost button. Keep the slash visible only on the middle heart.
+Search uses a round lens with a diagonal handle. The two standalone examples use 14 and 24 pixels.
+The initial message reads “Choose a button or menu item to try the icon slots.”
+
+| Trigger | Visible response |
+| --- | --- |
+| Click Search | The message changes to “Search selected from the button.” |
+| Click Actions | One menu item shows the Search lens and the word Search. The message stays unchanged. |
+| Choose that item | The menu closes. The message changes to “Search selected from the menu.” |
+| Press Escape in the menu | The menu closes. The preceding message remains. |
+| Press Searching | The open ring keeps rotating. The message remains. |
+| Press a heart or the counter | The symbol, color, count and message remain unchanged. |
+
+The search command has no text field or filter. The gallery search field belongs to the sidebar.
+The spinner makes one turn in 800 milliseconds. It accelerates and decelerates on each turn.
+Its angle varies with time. Its center, label and button width remain fixed.
+See `component/src/spinner.rs` and `component/src/button/button_icon.rs` under the Kit crates directory.
+
+```gherkin
+Scenario: Keep the last menu result during loading
+  Given I choose Search from Actions
+  And the message reads "Search selected from the menu."
+  When I press Searching
+  Then the same message remains below the controls
+  And the loader changes angle without moving the Searching label
+```
+
+### Pointer and keyboard behavior
+
+Click Search or focus it and use Enter or Space. The adjacent Searching button stays busy. Use the arrow keys in the open Actions menu.
+
+### Open Icon from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/34-icon.jpg)
+
+The desktop sidebar places **Icon** at position 34, counting Introduction as the first page.
+Searching for `icon` leaves only **Icon**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The action order is Search, Searching, Actions, three unnamed heart buttons and the counter 10.
+The seven standalone symbols in Icons do not add seven more actions. Use the image to distinguish the three hearts.
+
+### Distinguishing similar outlines
+
+Use the original 24 by 24 grid. The Search lens has radius 8 and center (11,11).
+Its handle reaches (21,21). The Search button and its menu counterpart use the same lens.
+The Searching control shows the broken LoaderCircle ring in place of the lens.
+The two arrow shafts cross the middle from (5,12) to (19,12) after rotation.
+Each arrowhead reaches back to (12,5) and (12,19).
+Maximize and Minimize each use four separate rounded corners. Keep their centers empty.
+Maximize bends at the outer corners. Minimize bends toward the center.
+The Github drawing uses a solid silhouette. Keep the other six drawings in that row as outlines.
+
+```gherkin
+Scenario: Preserve the two rotated copies
+  Given the two right arrows have equal dimensions
+  When I choose Search from Actions
+  Then both arrowheads still point right
+  And the colored corner symbols keep their original directions
+  And only the middle heart has a diagonal slash
+```
+
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the action name and glyph. Kit registers `IconStory` for this panel. Activate Search and read “Search selected from the button.” Compare the copied symbol, button and custom size examples.

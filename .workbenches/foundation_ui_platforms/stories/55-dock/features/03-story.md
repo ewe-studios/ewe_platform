@@ -1,5 +1,114 @@
 # Dock — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Dock
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/dock_story.rs`.
+
+Page title — **Dock**
+
+Page description — “Drag tabs between groups or towards an edge to split the workspace.”
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/panel-left.svg" width="24" height="24" alt="PanelLeft"> | PanelLeft | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-left-open.svg" width="24" height="24" alt="PanelLeftOpen"> | PanelLeftOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-right.svg" width="24" height="24" alt="PanelRight"> | PanelRight | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-right-open.svg" width="24" height="24" alt="PanelRightOpen"> | PanelRightOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-bottom.svg" width="24" height="24" alt="PanelBottom"> | PanelBottom | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/panel-bottom-open.svg" width="24" height="24" alt="PanelBottomOpen"> | PanelBottomOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/maximize.svg" width="24" height="24" alt="Maximize"> | Maximize | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/minimize.svg" width="24" height="24" alt="Minimize"> | Minimize | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/ellipsis.svg" width="24" height="24" alt="Ellipsis"> | Ellipsis | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/close.svg" width="24" height="24" alt="Close"> | Close | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/25-dock.jpg](../../../design/explorer-review/reference/light/25-dock.jpg) | 1141 × 1399 | 176 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 25-dock](../../../design/explorer-review/reference/light/25-dock.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Dock | 272 | 61 | 55 | 18 |
+| Drag tabs between groups or towards an edge to split the workspace. | 272 | 100 | 501 | 15 |
+| Preview | 704 | 185 | 56 | 13 |
+| Outline | 954 | 185 | 51 | 13 |
+| Explorer | 268 | 187 | 52 | 14 |
+| Search | 348 | 187 | 43 | 11 |
+| Drop a tab near an edge | 492 | 229 | 174 | 16 |
+| Drag the divider to resize the | 708 | 229 | 208 | 16 |
+| Side docks resize | 958 | 229 | 125 | 13 |
+| Drag this tab into the | 272 | 239 | 151 | 16 |
+| to split this group. | 491 | 255 | 130 | 16 |
+| from their inner edge | 957 | 255 | 152 | 16 |
+| two center groups. | 707 | 257 | 135 | 14 |
+| center to open it beside | 272 | 265 | 171 | 16 |
+| and collapse from the | 958 | 281 | 156 | 16 |
+| the editor. | 271 | 291 | 72 | 13 |
+| tab bar. | 957 | 307 | 54 | 13 |
+| Terminal | 525 | 1220 | 54 | 11 |
+| Problems | 607 | 1220 | 59 | 11 |
+| The bottom dock shares the workspace column. | 491 | 1272 | 347 | 16 |
+
+</details>
+
+### Move a tab into an existing group
+
+Use the center of a tab group to join it. Use a group edge to split it. Resize side docks from the inner edge.
+
+```gherkin
+Scenario: Move a tab into an existing group
+  Given Explorer and Editor are in separate groups
+  When I drop the Explorer tab in the center of Editor
+  Then Explorer and Editor share a tab strip
+  And choosing either tab reveals its own content
+```
+
+### Open Dock from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/25-dock.jpg)
+
+The desktop sidebar places **Dock** at position 25, counting Introduction as the first page.
+Searching for `dock` leaves only **Dock**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Save layout starts enabled. Restore layout starts disabled. Options follows both controls. Tab groups expose separate Close and Collapse actions.
+
+### Symbols by state
+
+The left pair uses [PanelLeft](../../../design/kit-icons/panel-left.svg) and [PanelLeftOpen](../../../design/kit-icons/panel-left-open.svg). The right pair uses [PanelRight](../../../design/kit-icons/panel-right.svg) and [PanelRightOpen](../../../design/kit-icons/panel-right-open.svg).
+The bottom pair uses [PanelBottom](../../../design/kit-icons/panel-bottom.svg) and [PanelBottomOpen](../../../design/kit-icons/panel-bottom-open.svg). Use [Maximize](../../../design/kit-icons/maximize.svg) to zoom in and [Minimize](../../../design/kit-icons/minimize.svg) to zoom out.
+[Ellipsis](../../../design/kit-icons/ellipsis.svg) opens panel options. [Close](../../../design/kit-icons/close.svg) belongs to the tab.
+
+Kit source under `crates/component/src` — `dock/tab_panel.rs`.
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

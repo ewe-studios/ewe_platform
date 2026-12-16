@@ -1,5 +1,119 @@
 # Radio gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Radio
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/radio_story.rs`.
+
+Page title — **Radio**
+
+Page description — “Choose one option from a set.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Delivery | Choose one option from a clearly described set. |
+| Billing cycle | Horizontal groups work for short, related choices. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Check](../../../design/kit-icons/check.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="Check"> | Check | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/55-radio.jpg](../../../design/explorer-review/reference/light/55-radio.jpg) | 1141 × 1399 | 239, 404, 492, 542 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 55-radio](../../../design/explorer-review/reference/light/55-radio.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Radio | 272 | 61 | 60 | 18 |
+| Choose one option from a set. | 272 | 100 | 216 | 15 |
+| Delivery | 272 | 192 | 57 | 15 |
+| Choose one option from a clearly described set. | 272 | 215 | 266 | 11 |
+| Arrives the next business day. | 562 | 328 | 166 | 11 |
+| Unavailable for this order. | 563 | 376 | 141 | 9 |
+| Billing cycle | 272 | 445 | 84 | 15 |
+| Horizontal groups work for short, related choices. | 272 | 468 | 275 | 11 |
+
+</details>
+
+### Keep billing and delivery separate
+
+Standard delivery starts selected with “Arrives in 3–5 business days.” Express delivery says “Arrives the next business day.” Store pickup is unavailable.
+
+```gherkin
+Scenario: Keep billing and delivery separate
+  Given Yearly and Standard delivery are selected
+  When I choose Express delivery
+  Then Standard delivery clears
+  And Yearly remains selected
+  And Store pickup stays disabled
+```
+
+### Pointer and keyboard behavior
+
+Down moves forward and Up moves back. Right moves forward in left-to-right layouts. Left moves forward in right-to-left layouts.
+Wrap at both ends. Skip Store pickup. From Express delivery, Down therefore returns to Standard delivery.
+
+### Open Radio from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/55-radio.jpg)
+
+The desktop sidebar places **Radio** at position 55, counting Introduction as the first page.
+Searching for `radio` leaves only **Radio**. Keep the heading and status name equal to the selected row.
+
+
+### Live Kit observation on Mac
+
+At Medium, each delivery circle measures 16 pixels. Centers sit at x=546 and y=265, 313 and 361.
+The labels and descriptions start at x=562. Each description sits 20 pixels below its label.
+Standard delivery shows a light check inside a dark circle. Express delivery shows an empty ring.
+Store pickup uses muted text and a faint ring. Its description reads “Unavailable for this order.”
+The billing circles align at y=518 with centers at x=546, 674 and 790.
+
+```gherkin
+Scenario: Change delivery without changing billing
+  Given Standard delivery and Yearly show checks
+  When I click the Express delivery label
+  Then Express delivery shows the only delivery check
+  And Store pickup remains disabled
+  And Yearly still shows the only billing check
+```
+
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [RadioStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L121) as the dedicated panel.

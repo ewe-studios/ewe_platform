@@ -1,5 +1,123 @@
 # Collapsible — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Collapsible
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/collapsible_story.rs`.
+
+Page title — **Collapsible**
+
+Page description — “An interactive element that expands/collapses.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Basic | A trigger beside the title, with a summary that stays visible. |
+| Row trigger | The whole row is the trigger, as used by FAQ entries. |
+| Bottom trigger | The trigger sits on the bottom edge of the card it opens. |
+| Settings | Holds optional controls, keeping the default view short. |
+| Row actions | Actions live beside the trigger, in the header and in every row. |
+| Nested | Panels nest to any depth, here as a file tree. |
+| Profile | Shows who someone is, and their details only on request. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Inbox](../../../design/kit-icons/inbox.svg) · [Calendar](../../../design/kit-icons/calendar.svg) · [Globe](../../../design/kit-icons/globe.svg) · [ChevronDown](../../../design/kit-icons/chevron-down.svg) · [ChevronRight](../../../design/kit-icons/chevron-right.svg) · [File](../../../design/kit-icons/file.svg) · [FolderOpen](../../../design/kit-icons/folder-open.svg) · [Folder](../../../design/kit-icons/folder.svg) · [ChevronsUpDown](../../../design/kit-icons/chevrons-up-down.svg) · [ChevronUp](../../../design/kit-icons/chevron-up.svg) · [Plus](../../../design/kit-icons/plus.svg) · [Asterisk](../../../design/kit-icons/asterisk.svg) · [Ellipsis](../../../design/kit-icons/ellipsis.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/calendar.svg" width="24" height="24" alt="Calendar"> | Calendar | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/globe.svg" width="24" height="24" alt="Globe"> | Globe | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-down.svg" width="24" height="24" alt="ChevronDown"> | ChevronDown | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-right.svg" width="24" height="24" alt="ChevronRight"> | ChevronRight | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/file.svg" width="24" height="24" alt="File"> | File | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/folder-open.svg" width="24" height="24" alt="FolderOpen"> | FolderOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/folder.svg" width="24" height="24" alt="Folder"> | Folder | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevrons-up-down.svg" width="24" height="24" alt="ChevronsUpDown"> | ChevronsUpDown | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-up.svg" width="24" height="24" alt="ChevronUp"> | ChevronUp | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/plus.svg" width="24" height="24" alt="Plus"> | Plus | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/asterisk.svg" width="24" height="24" alt="Asterisk"> | Asterisk | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/ellipsis.svg" width="24" height="24" alt="Ellipsis"> | Ellipsis | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/16-collapsible.jpg](../../../design/explorer-review/reference/light/16-collapsible.jpg) | 1141 × 1399 | 203, 308, 408, 498, 598, 754, 854, 1030, 1130, 1317 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 16-collapsible](../../../design/explorer-review/reference/light/16-collapsible.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Collapsible | 272 | 61 | 119 | 22 |
+| An interactive element that expands/collapses. | 272 | 100 | 335 | 15 |
+| Basic | 272 | 156 | 38 | 12 |
+| Order #4189 | 523 | 226 | 84 | 11 |
+| Status | 532 | 267 | 40 | 10 |
+| The whole row is the trigger, as used by FAQ entries. | 272 | 384 | 292 | 11 |
+| How do I reset my password? | 536 | 448 | 187 | 14 |
+| Bottom trigger | 272 | 551 | 104 | 15 |
+| The trigger sits on the bottom edge of the card it opens. | 272 | 574 | 313 | 11 |
+| 3 days remaining in cycle | 519 | 620 | 161 | 13 |
+| Billing | 839 | 620 | 33 | 11 |
+| Settings | 272 | 807 | 58 | 15 |
+| Holds optional controls, keeping the default view short. | 272 | 830 | 307 | 11 |
+| Row actions | 272 | 1083 | 86 | 12 |
+| PRDK230454*242SDIFPPL | 660 | 1206 | 152 | 9 |
+| DUILO30454*242SDIFUIP | 660 | 1237 | 147 | 9 |
+
+</details>
+
+### Preserve the order summary during disclosure
+
+Keep the shipping address and item count in the order example. Keep the notification toggles in Settings.
+
+```gherkin
+Scenario: Preserve the order summary during disclosure
+  Given the order details are collapsed
+  When I open the order details
+  Then Shipping address reads "100 Market St, San Francisco"
+  And Items reads "2x Studio Headphones"
+```
+
+### Open Collapsible from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/16-collapsible.jpg)
+
+The desktop sidebar places **Collapsible** at position 16, counting Introduction as the first page.
+Searching for `collapsible` leaves only **Collapsible**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The initial open settings show Push notifications on. Email notifications and SMS notifications start off. The progress indicator reports 90 percent.
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

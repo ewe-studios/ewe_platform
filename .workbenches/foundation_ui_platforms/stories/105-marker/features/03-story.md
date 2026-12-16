@@ -1,5 +1,120 @@
 # Feature: Marker — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Marker
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/marker_story.rs`.
+
+Page title — **Marker**
+
+Page description — “A compact row for conversation status, notifications, and separators.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Variants | Choose a plain row, a centered separator, or a bordered boundary. |
+| Alignment | Center a system notice or trail a delivery state; Separator centers by default. |
+| Status | Compose icons, spinners, and labels without a fixed status model. |
+| With icon | Icons can communicate sender activity, notices, and saved items. |
+| Loading styles | Choose a spinner or a sweeping, ChatGPT-style text shimmer. |
+| Shimmer settings | Customize timing, highlight width, direction, and playback independently. |
+| Separator | Place a conversation boundary between two semantic lines. |
+| Border | Use a bottom edge for an unread or section boundary. |
+| Links and buttons | Keep external destinations and in-app commands semantically distinct. |
+| Custom style | Caller refinements can replace spacing, color, and surface. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Info](../../../design/kit-icons/info.svg) · [CircleCheck](../../../design/kit-icons/circle-check.svg) · [Bell](../../../design/kit-icons/bell.svg) · [Star](../../../design/kit-icons/star.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/info.svg" width="24" height="24" alt="Info"> | Info | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/circle-check.svg" width="24" height="24" alt="CircleCheck"> | CircleCheck | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bell.svg" width="24" height="24" alt="Bell"> | Bell | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/star.svg" width="24" height="24" alt="Star"> | Star | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/44-marker.jpg](../../../design/explorer-review/reference/light/44-marker.jpg) | 1141 × 1399 | 203, 340, 432, 672, 764, 917, 1009, 1129, 1221 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 44-marker](../../../design/explorer-review/reference/light/44-marker.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Marker | 272 | 61 | 75 | 18 |
+| Variants | 271 | 156 | 58 | 12 |
+| Choose a plain row, a centered separator, or a bordered boundary. | 272 | 179 | 372 | 11 |
+| Plain status update | 359 | 225 | 122 | 13 |
+| Earlier messages | 644 | 262 | 108 | 14 |
+| Unread messages | 359 | 299 | 114 | 14 |
+| Alignment | 271 | 384 | 73 | 16 |
+| Leading by default | 359 | 454 | 118 | 14 |
+| The answer was stopped before it finished. Edit the question or ask again, and a long notice wraps | 380 | 520 | 632 | 14 |
+| around its center. | 642 | 541 | 111 | 11 |
+| Delivered | 978 | 607 | 59 | 11 |
+| Status | 272 | 717 | 45 | 12 |
+| Compose icons, spinners, and labels without a fixed status model. | 272 | 740 | 368 | 11 |
+| With icon | 272 | 961 | 66 | 13 |
+| No icon is required | 359 | 1097 | 119 | 13 |
+| Loading styles | 272 | 1173 | 103 | 16 |
+| Choose a spinner or a sweeping, ChatGPT-style text shimmer. | 272 | 1197 | 348 | 11 |
+| Custom color, width, and direction | 359 | 1354 | 219 | 14 |
+
+</details>
+
+### Distinguish sweep speed from width
+
+The custom highlight uses a three-second sweep and a relative half-width of 0.45. Faster highlight sweep takes 900 milliseconds. Wider highlight band uses 0.55.
+
+```gherkin
+Scenario: Distinguish sweep speed from width
+  Given the animated markers are visible
+  When I follow the highlight across the faster example
+  Then the band repeats after 900 milliseconds
+  And the text and separator stay stationary
+```
+
+### Open Marker from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/44-marker.jpg)
+
+The desktop sidebar places **Marker** at position 44, counting Introduction as the first page.
+Searching for `marker` leaves only **Marker**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The two named actions are Retry and Open draft, in that order.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the status text and busy state. Kit registers `MarkerStory` for this panel. Compare the spinner with the moving text highlight. Check the information symbol, centered notice, Retry and Open draft.

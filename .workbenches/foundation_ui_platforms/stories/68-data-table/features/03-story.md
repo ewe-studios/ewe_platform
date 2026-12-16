@@ -1,5 +1,159 @@
 # DataTable — Story
 
+<!-- kit-reference-start -->
+## Kit reference for DataTable
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/data_table_story.rs`.
+
+Page title — **DataTable**
+
+Page description — “A complex data table with selection, sorting, column moving, and loading more.”
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/chevrons-up-down.svg" width="24" height="24" alt="ChevronsUpDown"> | ChevronsUpDown | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/sort-ascending.svg" width="24" height="24" alt="SortAscending"> | SortAscending | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/sort-descending.svg" width="24" height="24" alt="SortDescending"> | SortDescending | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/20-datatable.jpg](../../../design/explorer-review/reference/light/20-datatable.jpg) | 1141 × 1399 | 192, 224, 256, 288, 320, 352, 384, 416, 448, 480, 512, 544, 576, 608, 640, 672, 704, 736, 768, 800, 832, 864, 896, 928, 960, 992, 1024, 1056, 1088, 1120, 1152, 1184, 1216, 1248, 1280, 1312, 1317 |
+| [dark/20-datatable.jpg](../../../design/explorer-review/reference/dark/20-datatable.jpg) | 1141 × 1399 | 224, 256, 288, 305, 337, 369, 401, 433, 465, 497, 529, 561, 593, 625, 657, 689, 721, 753, 785, 817, 849, 881, 913, 945, 977, 1009, 1041, 1073, 1105, 1137, 1169, 1201, 1233, 1265, 1297 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 20-datatable](../../../design/explorer-review/reference/light/20-datatable.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| DataTable | 272 | 61 | 105 | 18 |
+| A complex data table with selection, sorting, column moving, and loading more. | 272 | 100 | 571 | 15 |
+| Export CSV | 1043 | 159 | 73 | 13 |
+| Stock | 454 | 204 | 36 | 10 |
+| Quote | 1054 | 204 | 38 | 11 |
+| Identity | 448 | 236 | 47 | 12 |
+| Change | 747 | 236 | 48 | 13 |
+| Last | 1060 | 236 | 26 | 10 |
+| Market | 341 | 268 | 43 | 10 |
+| Name | 401 | 268 | 36 | 10 |
+| Symbol | 581 | 268 | 46 | 12 |
+| Volume | 909 | 268 | 46 | 10 |
+| HK | 341 | 620 | 18 | 10 |
+| HK | 341 | 652 | 18 | 10 |
+| HK | 341 | 908 | 18 | 10 |
+| 0700.HK | 581 | 1036 | 55 | 10 |
+| HK | 341 | 1260 | 18 | 10 |
+| HK | 341 | 1292 | 18 | 10 |
+
+[Dark · 20-datatable](../../../design/explorer-review/reference/dark/20-datatable.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| DataTable | 272 | 61 | 105 | 18 |
+| A complex data table with selection, sorting, column moving, and loading more. | 272 | 100 | 571 | 15 |
+| Export CSV | 1043 | 158 | 73 | 14 |
+| HK | 341 | 349 | 18 | 10 |
+| HK | 341 | 797 | 18 | 10 |
+| HK | 341 | 1053 | 18 | 10 |
+
+</details>
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `escape` | Cancel | Shared | `component/src/table/data_table.rs#L20` |
+| `up` | Select Up | Shared | `component/src/table/data_table.rs#L21` |
+| `down` | Select Down | Shared | `component/src/table/data_table.rs#L22` |
+| `left` | Select Prev Column | Shared | `component/src/table/data_table.rs#L23` |
+| `right` | Select Next Column | Shared | `component/src/table/data_table.rs#L24` |
+| `home` | Select First | Shared | `component/src/table/data_table.rs#L25` |
+| `end` | Select Last | Shared | `component/src/table/data_table.rs#L26` |
+| `pageup` | Select Page Up | Shared | `component/src/table/data_table.rs#L27` |
+| `pagedown` | Select Page Down | Shared | `component/src/table/data_table.rs#L28` |
+
+### Finish a lazy batch
+
+The table waits one second before adding 200 stocks. The loading state clears after each batch.
+Stop requesting batches when the total reaches 6,000. The separate refresh timer checks for updates every 33 milliseconds.
+
+```gherkin
+Scenario: Finish a lazy batch
+  Given lazy loading is active and the table has 5,800 stocks
+  When I scroll to the loading boundary
+  Then loading ends with 6,000 stocks
+  And scrolling to the end again adds no stocks
+```
+
+### Open DataTable from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/20-datatable.jpg)
+
+The desktop sidebar places **DataTable** at position 20, counting Introduction as the first page.
+The filter `table` returns DataTable, Table in that order. Initially it opens DataTable.
+
+```gherkin
+Scenario: Choose DataTable among matching titles
+  Given the sidebar search contains "table"
+  When I choose the row named "DataTable"
+  Then the highlighted row, heading and status name all read "DataTable"
+  And the sidebar search still contains "table"
+  And the body shows the DataTable example
+```
+
+### Keep the table position during a theme preview
+
+[Open the theme picker](../../98-welcome/features/03-story.md#preview-and-restore-a-gallery-theme) above a scrolled table.
+The [light picker](../../98-welcome/features/images/palette.jpg) and [dark preview](../../98-welcome/features/images/palette-dark.jpg) leave the same rows in place.
+
+![DataTable after restoring Default Light](../../98-welcome/features/images/theme-restored.jpg)
+
+The example has 5,000 rows and 45 columns. Its range reads “Current · rows 226..259 · columns 0..5”.
+Row 226 is partly visible below the headers. The first complete row is 227. Row 258 is partly visible at the bottom.
+In this capture, row 230 shows US, NetEase Inc. ADR, NTES.US, +9.17, +0.02%, 3.40M and 401.10.
+Use the values present before preview in a new session. The generated companies and prices can differ.
+The price column stays at the right edge. Keep positive changes green and negative changes red in both themes.
+
+### Live Kit observation on Mac
+
+The toolbar starts at Medium, Default header height, 5000 rows and zero extra columns. Options, Go To and Export CSV follow.
+The table exposes sort actions for Symbol, Chg and Chg%.
+
+### Symbols by state
+
+Unsorted columns use [ChevronsUpDown](../../../design/kit-icons/chevrons-up-down.svg). Ascending and descending columns use [SortAscending](../../../design/kit-icons/sort-ascending.svg) and [SortDescending](../../../design/kit-icons/sort-descending.svg).
+The standard empty table uses [Inbox](../../../design/kit-icons/inbox.svg).
+
+Kit source under `crates/component/src` — `table/state.rs`, `table/delegate.rs`.
+<!-- kit-reference-end -->
+
 ## Context
 
 Compare one stock table with the [measured Kit sections](../checks/04-acceptance/visuals.md).

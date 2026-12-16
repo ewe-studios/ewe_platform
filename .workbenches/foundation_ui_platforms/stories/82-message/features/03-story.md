@@ -1,5 +1,182 @@
 # Message — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Message
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/message_story.rs`.
+
+Page title — **Message**
+
+Page description — “Compose sender identity, metadata, rich content, and message actions.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Alignment | The message owns alignment for all of its named slots. |
+| Avatar | Use sender avatars, initials, or an empty slot to preserve alignment. |
+| Header and footer | Compose sender metadata, timestamps, and delivery status explicitly. |
+| Actions | Keep copy, feedback, and retry actions keyboard-accessible. |
+| Attachment | Mix image previews, file attachments, and text within one message. |
+| Multiple bubbles | A message can hold multiple surfaces, reactions, and long-form text. |
+| Group | Group consecutive messages while keeping each row composable. |
+| Custom style | Every structural part accepts GPUI style refinements. |
+| Ghost surface | Typed ghost bubbles automatically remove metadata insets. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Copy](../../../design/kit-icons/copy.svg) · [Heart](../../../design/kit-icons/heart.svg) · [Star](../../../design/kit-icons/star.svg) · [FileText](../../../design/kit-icons/file-text.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/copy.svg" width="24" height="24" alt="Copy"> | Copy | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/heart.svg" width="24" height="24" alt="Heart"> | Heart | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/star.svg" width="24" height="24" alt="Star"> | Star | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/file-text.svg" width="24" height="24" alt="FileText"> | FileText | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/45-message.jpg](../../../design/explorer-review/reference/light/45-message.jpg) | 1141 × 1399 | 203, 438, 530, 776, 868, 1103, 1195 |
+| [light/45-message-page2.jpg](../../../design/explorer-review/reference/light/45-message-page2.jpg) | 1141 × 1399 | 368, 460, 664, 756, 904, 996, 1129, 1221, 1329 |
+| [dark/45-message.jpg](../../../design/explorer-review/reference/dark/45-message.jpg) | 1141 × 1399 | 203, 438, 530, 776, 868, 1103, 1195 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 45-message](../../../design/explorer-review/reference/light/45-message.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Message | 272 | 62 | 97 | 21 |
+| Compose sender identity, metadata, rich content, and message actions. | 272 | 100 | 518 | 15 |
+| Alignment | 272 | 156 | 72 | 15 |
+| Can you review this? | 412 | 260 | 131 | 14 |
+| Read | 411 | 299 | 27 | 9 |
+| Delivered | 933 | 410 | 51 | 9 |
+| Avatar | 272 | 483 | 45 | 12 |
+| Use sender avatars, initials, or an empty slot to preserve alignment. | 272 | 506 | 375 | 11 |
+| Alice Chen | 411 | 550 | 59 | 9 |
+| The sender image falls back to initials when unavailable. | 411 | 587 | 360 | 14 |
+| Jordan Park | 411 | 636 | 66 | 9 |
+| Initials remain available without an image. | 412 | 673 | 265 | 14 |
+| An empty avatar slot keeps grouped responses aligned. | 411 | 734 | 357 | 14 |
+| Header and footer | 272 | 821 | 131 | 12 |
+| Compose sender metadata, timestamps, and delivery status explicitly. | 272 | 844 | 391 | 11 |
+| Your issue has been assigned to the team. | 411 | 925 | 271 | 14 |
+| Read by 3 people | 411 | 964 | 97 | 11 |
+| Delivered | 985 | 1075 | 51 | 9 |
+| Actions | 272 | 1148 | 53 | 12 |
+| The install failure is coming from the workspace package. | 371 | 1227 | 365 | 14 |
+
+[Light · 45-message-page2](../../../design/explorer-review/reference/light/45-message-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Message | 272 | 62 | 97 | 21 |
+| Compose sender identity, metadata, rich content, and message actions. | 272 | 100 | 518 | 15 |
+| Done. Here is the updated report. | 412 | 260 | 215 | 14 |
+| Multiple bubbles | 272 | 413 | 119 | 15 |
+| I reviewed the upload and message rendering paths. | 412 | 517 | 335 | 14 |
+| Keep lifecycle state on the attachment, preserve the sender's alignment, | 412 | 574 | 465 | 14 |
+| and expose every action as an existing semantic Button. | 411 | 597 | 361 | 14 |
+| Response complete | 411 | 636 | 110 | 11 |
+| Group | 272 | 709 | 43 | 15 |
+| Group consecutive messages while keeping each row composable. | 272 | 732 | 372 | 11 |
+| Alice | 410 | 776 | 27 | 9 |
+| The second page needs attention. | 411 | 862 | 219 | 14 |
+| Custom style | 272 | 949 | 93 | 15 |
+| Every structural part accepts GPUI style refinements. | 272 | 972 | 295 | 11 |
+| System | 371 | 1028 | 40 | 11 |
+| The conversation has been archived. | 370 | 1056 | 264 | 13 |
+| Just now | 371 | 1089 | 49 | 9 |
+| Ghost surface | 272 | 1174 | 101 | 12 |
+| No further action required | 359 | 1301 | 145 | 11 |
+
+[Dark · 45-message](../../../design/explorer-review/reference/dark/45-message.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Message | 272 | 61 | 97 | 22 |
+| Compose sender identity, metadata, rich content, and message actions. | 272 | 100 | 514 | 15 |
+| Alignment | 272 | 156 | 72 | 15 |
+| The message owns alignment for all of its named slots. | 272 | 179 | 304 | 11 |
+| Can you review this? | 412 | 260 | 131 | 14 |
+| Read | 411 | 299 | 27 | 9 |
+| Delivered | 933 | 410 | 51 | 9 |
+| Avatar | 272 | 483 | 45 | 12 |
+| Use sender avatars, initials, or an empty slot to preserve alignment. | 272 | 497 | 375 | 28 |
+| Alice Chen | 411 | 550 | 59 | 9 |
+| Initials remain available without an image. | 412 | 673 | 265 | 14 |
+| Header and footer | 272 | 821 | 131 | 12 |
+| Compose sender metadata, timestamps, and delivery status explicitly. | 272 | 835 | 391 | 28 |
+| Your issue has been assigned to the team. | 411 | 925 | 271 | 14 |
+| Read by 3 people | 411 | 964 | 97 | 11 |
+| Delivered | 985 | 1075 | 51 | 9 |
+| Actions | 272 | 1148 | 52 | 12 |
+| The install failure is coming from the workspace package. | 371 | 1227 | 369 | 14 |
+| The response could not be sent. | 816 | 1318 | 204 | 13 |
+
+</details>
+
+### Keep sender metadata on the correct side
+
+The first message pairs Alice and 10:24 AM with “Can you review this?” and Read. The reply pairs You and 10:25 AM with Delivered.
+
+```gherkin
+Scenario: Keep sender metadata on the correct side
+  Given both messages appear in Alignment
+  When I read the outgoing reply
+  Then I see "Sure — I will send notes shortly."
+  And You, 10:25 AM and Delivered align with that reply
+  And Read stays with Alice
+```
+
+### Open Message from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/45-message.jpg)
+
+The desktop sidebar places **Message** at position 45, counting Introduction as the first page.
+The filter `message` returns Message, MessageScroller in that order. Initially it opens Message.
+
+```gherkin
+Scenario: Choose Message among matching titles
+  Given the sidebar search contains "message"
+  When I choose the row named "Message"
+  Then the highlighted row, heading and status name all read "Message"
+  And the sidebar search still contains "message"
+  And the body shows the Message example
+```
+
+### Live Kit observation on Mac
+
+The actions read Copy message, Like message, Save message, Retry and Open.
+The separate reaction reads “👍 2”. Its help text reads “Like this response”.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `MessageStory` for this example. See the [source record](../research/01-source.md).

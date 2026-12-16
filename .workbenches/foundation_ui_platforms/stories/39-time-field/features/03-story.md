@@ -1,5 +1,107 @@
 # TimeField · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for TimeField
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/time_field_story.rs`.
+
+Page title — **TimeField**
+
+Page description — “Edit a time of day segment by segment, on a 24-hour or 12-hour clock.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Up/Down change the selected segment; digits type it and move to the next. |
+| With seconds | Set the precision to edit seconds as well. |
+| 12-hour clock | An AM/PM segment follows the time; type a or p to set it. |
+| Disabled | — |
+| Invalid | Show a validation result from the owner. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/79-timefield.jpg](../../../design/explorer-review/reference/light/79-timefield.jpg) | 1141 × 1399 | 239, 339, 427, 492, 580, 645, 714, 779, 867, 932 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 79-timefield](../../../design/explorer-review/reference/light/79-timefield.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| TimeField | 271 | 61 | 105 | 18 |
+| Edit a time of day segment by segment, on a 24-hour or 12-hour clock. | 272 | 100 | 507 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| Up/Down change the selected segment; digits type it and move to the next. | 272 | 215 | 420 | 11 |
+| With seconds | 272 | 380 | 97 | 12 |
+| Set the precision to edit seconds as well. | 272 | 403 | 226 | 11 |
+| 12-hour clock | 272 | 533 | 98 | 12 |
+| Disabled | 272 | 686 | 61 | 12 |
+| Invalid | 272 | 820 | 44 | 12 |
+| Show a validation result from the owner. | 272 | 843 | 222 | 9 |
+
+</details>
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `up` | Increment | Shared | `base/src/time_field.rs#L23` |
+| `down` | Decrement | Shared | `base/src/time_field.rs#L24` |
+| `left` | Select Left | Shared | `base/src/time_field.rs#L25` |
+| `right` | Select Right | Shared | `base/src/time_field.rs#L26` |
+| `tab` | Select Next Column | Shared | `base/src/time_field.rs#L27` |
+| `shift-tab` | Select Prev Column | Shared | `base/src/time_field.rs#L28` |
+| `backspace` | Delete | Shared | `base/src/time_field.rs#L29` |
+| `delete` | Delete | Shared | `base/src/time_field.rs#L30` |
+
+### Change the period without changing the minutes
+
+Start at 09:30. With seconds adds 00. Up and Down adjust the active segment. Digits fill a segment and advance focus.
+In the 12-hour example, a selects the morning period and p selects the afternoon period.
+
+```gherkin
+Scenario: Change the period without changing the minutes
+  Given the 12-hour example shows 09:30 AM with the period selected
+  When I type p
+  Then the period changes to PM
+  And the clock still shows 09:30
+  And the active period has its own highlight inside the field focus ring
+```
+
+### Open TimeField from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/79-timefield.jpg)
+
+The desktop sidebar places **TimeField** at position 79, counting Introduction as the first page.
+Searching for `timefield` leaves only **TimeField**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+At Medium the five time values read “09:30”, “09:30:00”, “09:30 AM”, “09:30” and “09:30”.
+Only the fourth field reports disabled. The fifth retains its value despite the error appearance.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [TimeFieldStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L146) for TimeField. The [source record](../research/01-source.md) lists the example and its visual references.

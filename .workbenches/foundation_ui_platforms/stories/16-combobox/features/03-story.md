@@ -1,5 +1,210 @@
 # Combobox gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Combobox
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/combobox_story.rs`.
+
+Page title — **Combobox**
+
+Page description — “An autocomplete input paired with a searchable dropdown list.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | — |
+| Multiple | — |
+| Groups | — |
+| Disabled items | — |
+| Icons | — |
+| Check icon | — |
+| Footer | — |
+| Custom trigger | — |
+| Badges | — |
+| Maximum selections | — |
+| Pinned items | — |
+| Rich items | — |
+| Overflow | — |
+| Count | — |
+| Values | Read selected values from each delegate. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Check](../../../design/kit-icons/check.svg) · [Cpu](../../../design/kit-icons/cpu.svg) · [Heart](../../../design/kit-icons/heart.svg) · [Globe](../../../design/kit-icons/globe.svg) · [BookOpen](../../../design/kit-icons/book-open.svg) · [Star](../../../design/kit-icons/star.svg) · [CircleCheck](../../../design/kit-icons/circle-check.svg) · [Plus](../../../design/kit-icons/plus.svg) · [Palette](../../../design/kit-icons/palette.svg) · [Close](../../../design/kit-icons/close.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="Check"> | Check | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/cpu.svg" width="24" height="24" alt="Cpu"> | Cpu | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/heart.svg" width="24" height="24" alt="Heart"> | Heart | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/globe.svg" width="24" height="24" alt="Globe"> | Globe | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/book-open.svg" width="24" height="24" alt="BookOpen"> | BookOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/star.svg" width="24" height="24" alt="Star"> | Star | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/circle-check.svg" width="24" height="24" alt="CircleCheck"> | CircleCheck | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/plus.svg" width="24" height="24" alt="Plus"> | Plus | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/palette.svg" width="24" height="24" alt="Palette"> | Palette | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/close.svg" width="24" height="24" alt="Close"> | Close | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/18-combobox.jpg](../../../design/explorer-review/reference/light/18-combobox.jpg) | 1141 × 1399 | 203, 268, 360, 425, 517, 582, 674, 739, 831, 896, 988, 1053, 1145, 1210, 1302, 1367 |
+| [light/18-combobox-page2.jpg](../../../design/explorer-review/reference/light/18-combobox-page2.jpg) | 1141 × 1399 | 226, 291, 383, 448, 540, 605, 697, 762, 854, 919, 1011, 1076, 1168, 1329 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 18-combobox](../../../design/explorer-review/reference/light/18-combobox.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Combobox | 272 | 61 | 117 | 18 |
+| An autocomplete input paired with a searchable dropdown list. | 272 | 99 | 449 | 16 |
+| Default | 272 | 156 | 51 | 12 |
+| Search and choose one option. | 272 | 179 | 170 | 11 |
+| Select framework... | 570 | 230 | 123 | 11 |
+| Multiple | 272 | 313 | 56 | 15 |
+| Select frameworks... | 570 | 387 | 130 | 11 |
+| Groups | 272 | 470 | 51 | 15 |
+| Organize results into groups. | 272 | 493 | 158 | 11 |
+| Apples | 569 | 544 | 44 | 14 |
+| Disabled items | 272 | 626 | 105 | 13 |
+| Keep unavailable options visible. | 272 | 650 | 178 | 11 |
+| Icons | 272 | 784 | 37 | 12 |
+| Show icons in options and the trigger. | 272 | 807 | 209 | 11 |
+| Select industry category | 570 | 858 | 157 | 14 |
+| Check icon | 272 | 941 | 79 | 12 |
+| Select framework... | 570 | 1015 | 123 | 11 |
+| Footer | 272 | 1098 | 46 | 12 |
+| Harvard University | 570 | 1172 | 118 | 14 |
+| Custom trigger | 272 | 1255 | 108 | 15 |
+| Render custom trigger content. | 272 | 1278 | 172 | 11 |
+
+[Light · 18-combobox-page2](../../../design/explorer-review/reference/light/18-combobox-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Combobox | 272 | 61 | 117 | 18 |
+| An autocomplete input paired with a searchable dropdown list. | 272 | 99 | 449 | 16 |
+| Badges | 272 | 179 | 53 | 15 |
+| Show removable selected badges. | 272 | 202 | 188 | 11 |
+| Maximum selections | 272 | 336 | 147 | 12 |
+| Limit how many items can be selected. | 272 | 359 | 213 | 11 |
+| Select up to 2 frameworks | 570 | 410 | 167 | 13 |
+| Pinned items | 272 | 493 | 92 | 12 |
+| Keep required items selected. | 272 | 516 | 167 | 11 |
+| Select framework... | 570 | 567 | 123 | 11 |
+| Rich items | 272 | 650 | 74 | 12 |
+| Render supporting content in option rows. | 272 | 673 | 233 | 11 |
+| Select framework... | 570 | 724 | 119 | 11 |
+| Overflow | 272 | 807 | 64 | 12 |
+| Collapse selections after a visible limit. | 272 | 830 | 215 | 11 |
+| Count | 272 | 964 | 42 | 12 |
+| Values | 272 | 1121 | 46 | 12 |
+| Read selected values from each delegate. | 272 | 1144 | 231 | 11 |
+
+</details>
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `up` | Select Up | Shared | `base/src/combobox.rs#L18` |
+| `down` | Select Down | Shared | `base/src/combobox.rs#L19` |
+| `enter` | Confirm | Shared | `base/src/combobox.rs#L20` |
+| `escape` | Cancel | Shared | `base/src/combobox.rs#L30` |
+
+### Choose from grouped food results
+
+Keep Fruits, Vegetables and Beverages separate. Within Vegetables show Carrots, Broccoli and Spinach in order before filtering.
+
+```gherkin
+Scenario: Choose from grouped food results
+  Given I open the grouped food list with Broccoli disabled
+  When I try to select Broccoli
+  Then Broccoli remains unselected
+  And the current selection stays unchanged
+```
+
+### Open Combobox from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/18-combobox.jpg)
+
+The desktop sidebar places **Combobox** at position 18, counting Introduction as the first page.
+Searching for `combobox` leaves only **Combobox**. Keep the heading and status name equal to the selected row.
+
+### Position the open dropdown
+
+The default popup leaves six pixels between the trigger and the surface. It starts eight pixels above its final position.
+It moves down and fades in over 150 milliseconds. Motion slows near the end. The shadow becomes visible after the surface starts to appear.
+Closing removes the surface immediately. Reduced motion shows the final position on the first frame.
+
+Kit sources under `crates` — `component/src/searchable_list/state.rs`, `component/src/popover.rs`.
+
+### Live Kit observation on Mac
+
+The closed page exposes fourteen popup controls and one additional button. Use their section labels to distinguish the controls.
+
+### Filter groups and preserve disabled rows
+
+Match a substring without regard to case. A group name alone reveals the complete group when no child name matches.
+If children match, retain only those matching children. Keep the original row order.
+The grouped example starts with Apples. The separate Disabled items example also disables Bananas.
+
+| Query | Heading | Results in order | Unavailable choices |
+| --- | --- | --- | --- |
+| Fruits | Fruits | Apples, Bananas, Cherries | None |
+| Vegetables | Vegetables | Carrots, Broccoli, Spinach | Broccoli |
+| BEVERAGES | Beverages | Tea, Coffee, Juice | Coffee |
+| RoC | Vegetables | Broccoli | Broccoli |
+| offee | Beverages | Coffee | Coffee |
+
+```gherkin
+Scenario: Add the current search as a university
+  Given the university list contains Harvard University, MIT, Stanford and Cambridge
+  And I search for "North Campus"
+  When I press New university
+  Then North Campus appears in the filtered list
+  And the field retains the search text
+```
+
+Kit sources — `crates/story/src/stories/combobox_story.rs` and `crates/component/src/searchable_list/vec.rs`.
+
+### Symbols by state
+
+Show [Check](../../../design/kit-icons/check.svg) for a selected option. The default empty list uses [Inbox](../../../design/kit-icons/inbox.svg). Preserve custom empty content where the example supplies it.
+
+Kit source under `crates/component/src` — `searchable_list/item.rs`, `select.rs`, `combobox.rs`.
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [ComboboxStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L84) as the dedicated panel.

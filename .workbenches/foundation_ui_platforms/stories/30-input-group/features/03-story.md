@@ -1,5 +1,149 @@
 # InputGroup · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for InputGroup
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/input_group_story.rs`.
+
+Page title — **Input Group**
+
+Page description — “Compose inputs and textareas with icons, text, actions, and toolbars in one frame.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | — |
+| Text | Leading and trailing text share the input frame. |
+| Buttons | Multiple native actions retain their own behavior and focus. |
+| Keyboard shortcut and loading | — |
+| Validation and disabled | — |
+| Textarea toolbars | — |
+| Chat textarea | The retained textarea grows with the message; its actions remain below it. |
+| Sizes | — |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Search](../../../design/kit-icons/search.svg) · [Star](../../../design/kit-icons/star.svg) · [Check](../../../design/kit-icons/check.svg) · [Copy](../../../design/kit-icons/copy.svg) · [Eye](../../../design/kit-icons/eye.svg) · [EyeOff](../../../design/kit-icons/eye-off.svg) · [Info](../../../design/kit-icons/info.svg) · [File](../../../design/kit-icons/file.svg) · [Plus](../../../design/kit-icons/plus.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="Search"> | Search | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/star.svg" width="24" height="24" alt="Star"> | Star | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="Check"> | Check | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/copy.svg" width="24" height="24" alt="Copy"> | Copy | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/eye.svg" width="24" height="24" alt="Eye"> | Eye | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/eye-off.svg" width="24" height="24" alt="EyeOff"> | EyeOff | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/info.svg" width="24" height="24" alt="Info"> | Info | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/file.svg" width="24" height="24" alt="File"> | File | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/plus.svg" width="24" height="24" alt="Plus"> | Plus | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/37-input-group.jpg](../../../design/explorer-review/reference/light/37-input-group.jpg) | 1141 × 1399 | 184, 249, 341, 812, 904, 1065, 1157, 1366 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 37-input-group](../../../design/explorer-review/reference/light/37-input-group.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Input Group | 272 | 61 | 127 | 22 |
+| Compose inputs and textareas with icons, text, actions, and toolbars in one frame. | 272 | 99 | 591 | 16 |
+| Default | 272 | 156 | 51 | 12 |
+| Alignment | 272 | 293 | 72 | 16 |
+| Enter password | 518 | 488 | 98 | 12 |
+| Text | 272 | 1110 | 29 | 12 |
+| Leading and trailing text share the input frame. | 272 | 1133 | 259 | 11 |
+| .com | 852 | 1283 | 30 | 8 |
+| @company.com | 781 | 1329 | 101 | 13 |
+
+</details>
+
+### Select the complete read-only address
+
+At the end of the documentation field, Copy URL uses the Copy symbol and changes to Check after copying.
+In the password row, Eye reveals the text. EyeOff hides it again. Both states say “Toggle password visibility”.
+
+```gherkin
+Scenario: Select the complete read-only address
+  Given the documentation address reads "https://gpui-kit.com"
+  When I press Select all
+  Then focus returns to the address field
+  And the entire address is selected
+  And the field remains read-only
+```
+
+### Open Input Group from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/37-input-group.jpg)
+
+The desktop sidebar places **Input Group** at position 37, counting Introduction as the first page.
+The filter `input` returns Input, Input Group, NumberInput, OtpInput in that order. Initially it opens Input.
+
+```gherkin
+Scenario: Choose Input Group among matching titles
+  Given the sidebar search contains "input"
+  When I choose the row named "Input Group"
+  Then the highlighted row, heading and status name all read "Input Group"
+  And the sidebar search still contains "input"
+  And the body shows the Input Group example
+```
+
+### Live Kit observation on Mac
+
+The first three hints read “Search components…”, “Search…” and “Enter password”. The third field conceals its contents.
+Full name, Amount with footer and Email with icon show “Enter your full name”, “0.00” and “Enter your email”.
+Verified username starts at “ada”. Both website examples show “gpui-kit.com”. Favorite website follows the second example.
+Amount, Domain and Work username show “0.00”, “example” and “Enter your username”.
+The documentation field reads `https://gpui-kit.com`. Copy URL and Select all follow it.
+The next password controls provide Toggle password visibility and Password help.
+Password help reads “Use at least 8 characters.” Email help reads “Used for notifications about this workspace.”
+File name starts at “notes.txt” with More. Scoped search shows “Enter search query” with Documentation.
+
+
+### Symbols in the example
+
+The drawings below use a common preview size. The Kit image gives the final proportions.
+
+| Symbol | Placement and state |
+| --- | --- |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="search"> | Place the magnifier before the leading search field. |
+| <img src="../../../design/kit-icons/eye-off.svg" width="24" height="24" alt="eye-off"> | Place the crossed eye after the concealed password. |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="inbox"> | Use the tray before the email address and profile email. |
+| <img src="../../../design/kit-icons/user.svg" width="24" height="24" alt="user"> | Place the person before the verified username. |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="check"> | Put the check after the verified username. |
+| <img src="../../../design/kit-icons/star.svg" width="24" height="24" alt="star"> | Show the star before Info in the two-symbol website group. |
+| <img src="../../../design/kit-icons/info.svg" width="24" height="24" alt="info"> | Use the circle with a dot and stem for field help and address details. |
+| <img src="../../../design/kit-icons/copy.svg" width="24" height="24" alt="copy"> | Use two overlapping sheets for the address copy action. |
+| <img src="../../../design/kit-icons/arrow-up.svg" width="24" height="24" alt="arrow-up"> | Place the upward arrow on Submit opposite Plain text. Disable Submit when only white space remains. |
+
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [InputGroupStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L103) for InputGroup. The [source record](../research/01-source.md) lists the example and its visual references.

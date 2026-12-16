@@ -1,5 +1,86 @@
 # Feature: Tag — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Tag
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/tag_story.rs`.
+
+Page title — **Tag**
+
+Page description — “A short item that can be used to categorize or label content.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | — |
+| Outline | — |
+| Rounded | — |
+| Square | — |
+| Colors | — |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/76-tag.jpg](../../../design/explorer-review/reference/light/76-tag.jpg) | 1141 × 1399 | 220, 278, 347, 405, 474, 532, 601, 659, 728, 819 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 76-tag](../../../design/explorer-review/reference/light/76-tag.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Tag | 271 | 62 | 38 | 22 |
+| A short item that can be used to categorize or label content. | 272 | 99 | 432 | 16 |
+| Default | 272 | 191 | 51 | 13 |
+| Outline | 272 | 319 | 50 | 12 |
+| Secondary | 517 | 372 | 59 | 11 |
+| Rounded | 272 | 446 | 63 | 12 |
+| Square | 272 | 573 | 50 | 15 |
+| Colors | 272 | 700 | 45 | 12 |
+
+</details>
+
+### Keep shape separate from meaning
+
+Each of the first four rows starts with Tag, Secondary, Danger, Success, Warning and Info. Default and Outline add Custom at the end.
+The Colors section limits its content width to 640 pixels.
+
+```gherkin
+Scenario: Keep shape separate from meaning
+  Given I locate the Danger label
+  When I compare Rounded and Square
+  Then both keep the danger treatment
+  And only the rounded example has pill ends
+```
+
+### Open Tag from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/76-tag.jpg)
+
+The desktop sidebar places **Tag** at position 76, counting Introduction as the first page.
+Searching for `tag` leaves only **Tag**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The page starts at Size: Medium. The gallery exposes this size menu separately from the tag drawings.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the status meaning and label. Kit registers `TagStory` for this panel. Count 44 tags across Default, Outline, Rounded, Square and Colors. Check that the color list excludes Gray.

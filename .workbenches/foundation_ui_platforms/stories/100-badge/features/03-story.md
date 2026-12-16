@@ -1,5 +1,106 @@
 # Feature: Badge — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Badge
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/badge_story.rs`.
+
+Page title — **Badge**
+
+Page description — “A red dot that indicates the number of unread messages.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Icon | — |
+| Count | — |
+| Badge icon | — |
+| Dot | — |
+| Color | — |
+| Nested | — |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Bell](../../../design/kit-icons/bell.svg) · [Inbox](../../../design/kit-icons/inbox.svg) · [Check](../../../design/kit-icons/check.svg) · [Star](../../../design/kit-icons/star.svg) · [Asterisk](../../../design/kit-icons/asterisk.svg) · [Sun](../../../design/kit-icons/sun.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/bell.svg" width="24" height="24" alt="Bell"> | Bell | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="Check"> | Check | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/star.svg" width="24" height="24" alt="Star"> | Star | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/asterisk.svg" width="24" height="24" alt="Asterisk"> | Asterisk | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/sun.svg" width="24" height="24" alt="Sun"> | Sun | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/07-badge.jpg](../../../design/explorer-review/reference/light/07-badge.jpg) | 1141 × 1399 | 220, 269, 338, 419, 488, 569, 638, 719, 788, 869, 938, 1051 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 07-badge](../../../design/explorer-review/reference/light/07-badge.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Badge | 272 | 61 | 68 | 22 |
+| Icon | 272 | 192 | 29 | 12 |
+| Count | 272 | 310 | 42 | 12 |
+| Badge icon | 272 | 450 | 79 | 32 |
+| Dot | 272 | 610 | 25 | 12 |
+| Color | 272 | 760 | 38 | 12 |
+| Nested | 272 | 910 | 50 | 12 |
+
+</details>
+
+### Cap counts without changing dot markers
+
+Use 99 as the numeric limit. Quantities above that limit show 99+. Keep the marker attached to its host when the size changes.
+
+```gherkin
+Scenario: Cap counts without changing dot markers
+  Given the Count examples represent 3 and 103
+  When I change the size
+  Then the counts still read 3 and 99+
+  And the dot examples contain no digits
+```
+
+### Open Badge from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/07-badge.jpg)
+
+The desktop sidebar places **Badge** at position 7, counting Introduction as the first page.
+Searching for `badge` leaves only **Badge**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The size control starts at Medium. The displayed counts and dots expose no separate actions.
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the unread count and display limit. Kit registers `BadgeStory` for this panel. Compare icons and portraits with counts 3 and 103. Inspect the nested check, star, asterisk and sun.

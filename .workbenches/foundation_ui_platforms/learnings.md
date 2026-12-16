@@ -1,5 +1,65 @@
 # Findings
 
+## Nested artwork and interaction sequences
+
+Some examples use additional files for their symbols. Read the shared composer and the nested examples before counting the drawings.
+A position shared by several tab strips can select different labels. Dynamic Tabs keeps a separate selection.
+
+## Gallery controls and drawn examples
+
+Radio exposes six controls. The earlier reading lost the controls after a secondary action.
+A click on Express delivery preserves Yearly. The keyboard labels have no separate actions.
+The calendar centers five-week months vertically beside a six-week month.
+
+## Live gallery review
+
+The named Menu preview restores access to the gallery. A Menu search can select NativeMenu. Read the selected row before recording results.
+The Edit buttons move left when the result appears. The first context region shares the new check position.
+
+## Original icon previews
+
+A drawing can occupy less space than its control. Measure the control, drawing box and visible strokes separately.
+The Button example uses two different moving shapes in the same row.
+
+## Menu choices and state
+
+The short scrollable menu shows the same total as the long one. Count its five choices independently.
+The two full native menus share Word Wrap. The smaller Share menu has no such choice.
+
+## Text boundaries and grouped data
+
+The visible letters occupy less space than the control. Use the image measurements for label placement and the control dimensions for activation.
+A partial text reading can lose the first letter of List. Direct image review preserves the correct title.
+Veum Group occurs twice in the same List image. The industry, price and percentage distinguish the rows.
+The country choices use consecutive letter groups. Åland Islands separates two groups with the heading A.
+
+## Check the visible state and the control value independently
+
+The Mac accessibility tree reports a boolean value for All files when the image shows a dash.
+The visible mark distinguishes a partial selection from a complete selection.
+For Editor Diff, both text areas expose all four changed lines. The plain Editor opens one text area under Code.
+Kit spring response times describe how movement feels. Fixed durations describe when an animation ends.
+
+## Search and destination
+
+A title search can select a longer title first. The sidebar preserves the gallery order.
+For example, searching for Editor first displays Editor Diff. Clicking Editor displays the standalone editor.
+The component picker clears the sidebar filter on confirmation. Clicking a sidebar row retains that filter.
+Theme selection previews the highlighted theme before confirmation. Escape restores the starting theme.
+
+## Kit gallery evidence on 16 December 2026
+
+The number of supplied items can differ from the number on screen.
+Avatar supplies six portraits to the upper group. Its default limit displays three.
+The lower row displays five portraits and a separate ellipsis.
+
+The Button example sets its Info loading state twice. The final toolbar value controls its appearance.
+The resting image shows Info. The Close drawing has two diagonal strokes. CircleX adds a surrounding circle.
+
+A selected navigation row alone cannot establish a visible frame.
+The Kit window reported Avatar after a click but returned a blank capture.
+Keep the original Kit images and distinguish source timing from measured motion.
+
 ## Window bounds
 
 The Linux accessibility root can omit its dimensions. The window manager supplies client dimensions.

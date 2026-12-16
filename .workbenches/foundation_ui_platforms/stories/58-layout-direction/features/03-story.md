@@ -1,4 +1,112 @@
 ---
+
+<!-- kit-reference-start -->
+## Kit reference for LayoutDirection
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/layout_direction_story.rs`.
+
+Page title — **Layout Direction**
+
+Page description — “Right-to-left layout follows one global direction for the whole app.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Direction | One global setting; components never take a per-instance direction. |
+| Arabic Form | — |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Search](../../../design/kit-icons/search.svg) · [ChevronLeft](../../../design/kit-icons/chevron-left.svg) · [ChevronRight](../../../design/kit-icons/chevron-right.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="Search"> | Search | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-left.svg" width="24" height="24" alt="ChevronLeft"> | ChevronLeft | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-right.svg" width="24" height="24" alt="ChevronRight"> | ChevronRight | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/40-layout-direction.jpg](../../../design/explorer-review/reference/light/40-layout-direction.jpg) | 1141 × 1399 | 203, 268, 349, 768 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 40-layout-direction](../../../design/explorer-review/reference/light/40-layout-direction.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Layout Direction | 272 | 61 | 176 | 22 |
+| Right-to-left layout follows one global direction for the whole app. | 272 | 100 | 472 | 15 |
+| Direction | 272 | 156 | 64 | 12 |
+| One global setting; components never take a per-instance direction. | 272 | 179 | 379 | 11 |
+| Left to right | 567 | 230 | 83 | 15 |
+| Switch to Right to Left | 675 | 230 | 142 | 14 |
+| Arabic Form | 272 | 321 | 87 | 12 |
+
+</details>
+
+### Reverse the application direction
+
+Keep the Arabic tabs الحساب, الملف الشخصي and الإعدادات in reading order. The direction applies across the entire application.
+
+```gherkin
+Scenario: Reverse the application direction
+  Given the direction reads Left to right
+  When I choose Switch to Right to Left
+  Then the direction reads Right to left
+  And the start edge moves to the right across the gallery
+  And the command changes to Switch to Left to Right
+```
+
+### Open Layout Direction from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/40-layout-direction.jpg)
+
+The desktop sidebar places **Layout Direction** at position 40, counting Introduction as the first page.
+The filter `layout` returns GridLayout, Layout Direction in that order. Initially it opens GridLayout.
+
+```gherkin
+Scenario: Choose Layout Direction among matching titles
+  Given the sidebar search contains "layout"
+  When I choose the row named "Layout Direction"
+  Then the highlighted row, heading and status name all read "Layout Direction"
+  And the sidebar search still contains "layout"
+  And the body shows the Layout Direction example
+```
+
+### Live Kit observation on Mac
+
+The action reads Switch to Right to Left. الحساب starts selected. الملف الشخصي and الإعدادات start clear.
+الاسم الكامل starts with مرحبا بالعالم. بحث… starts empty. The switch starts on, the slider at 30 and تذكرني off.
+The action row includes حفظ, إلغاء and التالي.
+
+<!-- kit-reference-end -->
+
 acceptance-source: backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/layout_direction/spec.rs
 acceptance-package: component_explorer
 acceptance-target: desktop_headless

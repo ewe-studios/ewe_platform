@@ -1,5 +1,103 @@
 # Dropdown Button gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for DropdownButton
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/dropdown_button_story.rs`.
+
+Page title — **DropdownButton**
+
+Page description — “A button with an attached dropdown menu for additional options.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Basic split | — |
+| Inner button options | — |
+| Inherited styling | — |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/26-dropdownbutton.jpg](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg) | 1141 × 1399 | 279, 344, 425, 490, 571, 628 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 26-dropdownbutton](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| DropdownButton | 272 | 61 | 184 | 22 |
+| A button with an attached dropdown menu for additional options. | 272 | 100 | 468 | 15 |
+| Basic split | 272 | 251 | 72 | 15 |
+| Inner button options | 272 | 397 | 145 | 15 |
+| Inherited styling | 272 | 543 | 114 | 15 |
+
+</details>
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `enter` | Confirm | Shared | `component/src/menu/popup_menu.rs#L36` |
+| `escape` | Cancel | Shared | `component/src/menu/popup_menu.rs#L37` |
+| `up` | Select Up | Shared | `component/src/menu/popup_menu.rs#L38` |
+| `down` | Select Down | Shared | `component/src/menu/popup_menu.rs#L39` |
+| `left` | Select Left | Shared | `component/src/menu/popup_menu.rs#L40` |
+| `right` | Select Right | Shared | `component/src/menu/popup_menu.rs#L41` |
+
+### Choose an alternate export
+
+The first status reads “Nothing yet”. Export by itself reports “Exported current view”. The menu offers “Export all rows (.csv)” then “Download report (.pdf)”.
+
+```gherkin
+Scenario: Choose an alternate export
+  Given I open the arrow beside Export
+  When I choose "Download report (.pdf)"
+  Then Last action reads "Exported as PDF"
+  And the main Export label remains unchanged
+```
+
+### Open DropdownButton from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg)
+
+The desktop sidebar places **DropdownButton** at position 26, counting Introduction as the first page.
+The filter `button` returns Button, DropdownButton in that order. Initially it opens Button.
+
+```gherkin
+Scenario: Choose DropdownButton among matching titles
+  Given the sidebar search contains "button"
+  When I choose the row named "DropdownButton"
+  Then the highlighted row, heading and status name all read "DropdownButton"
+  And the sidebar search still contains "button"
+  And the body shows the DropdownButton example
+```
+
+### Live Kit observation on Mac
+
+Each of Export, Save and Open latest has its own More options button. Save has the help text “Save the current document”.
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [DropdownButtonStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L92) as the dedicated panel.

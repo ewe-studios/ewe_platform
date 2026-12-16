@@ -1,5 +1,88 @@
 # Scrollbar — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Scrollbar
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/scrollbar_story.rs`.
+
+Page title — **Scrollbar**
+
+Page description — “Add scrollbar to a scrollable element.”
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/59-scrollbar.jpg](../../../design/explorer-review/reference/light/59-scrollbar.jpg) | 1141 × 1399 | 192 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 59-scrollbar](../../../design/explorer-review/reference/light/59-scrollbar.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Scrollbar | 272 | 61 | 96 | 18 |
+| Add scrollbar to a scrollable element. | 272 | 100 | 266 | 12 |
+| Options | 1066 | 158 | 49 | 14 |
+
+</details>
+
+### Keep horizontal overflow for a short dataset
+
+Each row is 50 pixels high. Standard contains 5,000 rows at 3,000 pixels wide. Wide, Stress and Short use 10,000 pixels of width.
+Their row counts are 100, 500,000 and 5 respectively.
+
+```gherkin
+Scenario: Keep horizontal overflow for a short dataset
+  Given the viewport is taller than 250 pixels and narrower than 10,000 pixels
+  When I choose Short in Options
+  Then Item 0 through Item 4 fit vertically
+  And horizontal scrolling still exposes the rest of each row
+```
+
+### Open Scrollbar from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/59-scrollbar.jpg)
+
+The desktop sidebar places **Scrollbar** at position 59, counting Introduction as the first page.
+The filter `bar` returns Scrollbar, Sidebar, StatusBar, Toolbar in that order. Initially it opens Scrollbar.
+
+```gherkin
+Scenario: Choose Scrollbar among matching titles
+  Given the sidebar search contains "bar"
+  When I choose the row named "Scrollbar"
+  Then the highlighted row, heading and status name all read "Scrollbar"
+  And the sidebar search still contains "bar"
+  And the body shows the Scrollbar example
+```
+
+### Track the scrollbar after release
+
+For a scrollbar that hides when idle, allow 300 milliseconds for appearance. Hover changes the thumb width over 300 milliseconds.
+After the last scroll, drag or hover, the thumb stays visible for two seconds. It then fades for 500 milliseconds.
+Returning the pointer during the idle period keeps the thumb visible.
+
+Kit sources under `crates` — `component/src/theme/mod.rs`, `base/src/scrollbar.rs`.
+
+### Live Kit observation on Mac
+
+The page exposes Options. The scroll areas have no separate named buttons in the Mac reading.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

@@ -1,5 +1,112 @@
 # Spinner — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Spinner
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/spinner_story.rs`.
+
+Page title — **Spinner**
+
+Page description — “Displays an spinner showing the completion progress of a task.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | An indeterminate loading indicator. |
+| Color | Use a color that suits the surrounding status. |
+| Custom size | A fixed pixel size is also supported. |
+| Icon | Replace the default spinner glyph. |
+| Easing | Customize the rotation timing curve. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[LoaderCircle](../../../design/kit-icons/loader-circle.svg) · [Loader](../../../design/kit-icons/loader.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/loader-circle.svg" width="24" height="24" alt="LoaderCircle"> | LoaderCircle | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/loader.svg" width="24" height="24" alt="Loader"> | Loader | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/70-spinner.jpg](../../../design/explorer-review/reference/light/70-spinner.jpg) | 1141 × 1399 | 239, 288, 376, 425, 513, 610, 698, 747, 835, 884 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 70-spinner](../../../design/explorer-review/reference/light/70-spinner.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Spinner | 272 | 61 | 83 | 22 |
+| Displays an spinner showing the completion progress of a task. | 272 | 100 | 454 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| An indeterminate loading indicator. | 271 | 215 | 194 | 11 |
+| Color | 272 | 329 | 38 | 12 |
+| Use a color that suits the surrounding status. | 272 | 352 | 249 | 11 |
+| Custom size | 272 | 466 | 88 | 12 |
+| A fixed pixel size is also supported. | 271 | 489 | 194 | 11 |
+| Icon | 272 | 651 | 29 | 12 |
+| Replace the default spinner glyph. | 272 | 674 | 188 | 11 |
+| Easing | 272 | 788 | 46 | 15 |
+| Customize the rotation timing curve. | 272 | 811 | 200 | 11 |
+
+</details>
+
+### Preserve the center during rotation
+
+The default spinner turns once in 800 milliseconds with smooth acceleration and deceleration. The custom size is 64 pixels.
+The Icon example uses LoaderCircle. Easing uses Loader with linear, bouncing and quintic ease-out motion in order.
+
+```gherkin
+Scenario: Preserve the center during rotation
+  Given the three Easing examples are visible
+  When I follow their motion through one cycle
+  Then the first rotates at a constant rate
+  And the second reverses direction
+  And the third slows toward the end
+  And each center remains fixed
+```
+
+### Open Spinner from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/70-spinner.jpg)
+
+The desktop sidebar places **Spinner** at position 70, counting Introduction as the first page.
+Searching for `spinner` leaves only **Spinner**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+At Medium the dark spoke symbol centers at (698,264). Blue and green spokes sit at x=686 and 710 at y=401.
+The large dark example centers at (698,562). The two open rings sit at x=686 and 710 at y=723.
+The first ring is dark and the second is blue-green. The final three spoke symbols center at x=674, 698 and 722 at y=860.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `SpinnerStory`. Open [the measured reference](../checks/04-acceptance/visuals.md) for placement and source dimensions.

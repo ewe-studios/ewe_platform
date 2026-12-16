@@ -1,5 +1,33 @@
 # Feature: BarChart — Story
 
+<!-- shared-kit-start -->
+## Kit reference for this shared example
+
+Use only the named chart examples in this story. Other charts can share the same image.
+
+[Related Kit page](../../102-chart/features/03-story.md) · [Page measurements](../../102-chart/checks/04-acceptance/visuals.md)
+
+[Kit source and scope](../research/01-source.md)
+
+![bar chart in the Kit gallery, 13-chart-page3 with light theme](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+
+![bar chart in the Kit gallery, 13-chart-page4 with light theme](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+
+![bar chart in the Kit gallery, 13-chart-page5 with light theme](../../../design/explorer-review/reference/light/13-chart-page5.jpg)
+
+![bar chart in the Kit gallery, 13-chart-page6 with light theme](../../../design/explorer-review/reference/light/13-chart-page6.jpg)
+
+![bar chart in the Kit gallery, 13-chart-page7 with light theme](../../../design/explorer-review/reference/light/13-chart-page7.jpg)
+
+![bar chart in the Kit gallery, 13-chart-page8 with light theme](../../../design/explorer-review/reference/light/13-chart-page8.jpg)
+
+![bar chart in the Kit gallery, 13-chart-page9 with light theme](../../../design/explorer-review/reference/light/13-chart-page9.jpg)
+
+![bar chart in the Kit gallery, 13-chart-page10 with light theme](../../../design/explorer-review/reference/light/13-chart-page10.jpg)
+
+![bar chart in the Kit gallery, 13-chart-page11 with light theme](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+<!-- shared-kit-end -->
+
 ## Context
 
 This example tracks the month and signed cash flow. This example shares `ChartStory`. Kit has no separate BarChart registration. Compare signed, stacked, rounded and mixed bars. Check all four alignments and the diagonal and per-bar gradients.

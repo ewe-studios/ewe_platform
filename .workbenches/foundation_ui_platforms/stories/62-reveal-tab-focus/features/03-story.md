@@ -1,5 +1,77 @@
 # RevealTabFocus — Story
 
+<!-- kit-reference-start -->
+## Kit reference for RevealTabFocus
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/reveal_tab_focus_story.rs`.
+
+Page title — **Reveal Tab Focus**
+
+Page description — “Scroll areas keep the focused control in view during keyboard navigation.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Nested scroll areas | Click Field 1, then press Tab or Shift+Tab. Fields 5–10 scroll inside the form. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/58-reveal-tab-focus.jpg](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg) | 1141 × 1399 | 203, 460 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 58-reveal-tab-focus](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Reveal Tab Focus | 272 | 61 | 185 | 18 |
+| Scroll areas keep the focused control in view during keyboard navigation. | 272 | 100 | 526 | 15 |
+| Nested scroll areas | 272 | 156 | 137 | 12 |
+| Field 1 | 519 | 243 | 39 | 10 |
+
+</details>
+
+### Keep focus visible across nested scrolling
+
+Use Field 1 as the starting point. Fields 5 through 10 use the inner 112-pixel scrolling area. Tab moves forward. Shift+Tab moves backward.
+
+```gherkin
+Scenario: Keep focus visible across nested scrolling
+  Given I reach Field 10 by tabbing through the inner area
+  When I press Shift+Tab
+  Then Field 9 receives focus
+  And its focus indicator is visible inside both scroll areas
+```
+
+### Open Reveal Tab Focus from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)
+
+The desktop sidebar places **Reveal Tab Focus** at position 58, counting Introduction as the first page.
+Searching for `reveal tab focus` leaves only **Reveal Tab Focus**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The first fourteen fields expose consecutive names from Value 1 through Value 14. Keep the numeric order across the visible boundary.
+
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

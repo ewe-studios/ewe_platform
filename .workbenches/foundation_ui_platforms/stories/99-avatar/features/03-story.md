@@ -1,5 +1,122 @@
 # Feature: Avatar — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Avatar
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/avatar_story.rs`.
+
+Page title — **Avatar**
+
+Page description — “Represent a person or organization with an image or fallback.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Image | Use an image when one is available. |
+| Fallback | Show initials or an icon when no image is available. |
+| Group | Groups can limit visible avatars and show overflow. |
+| Custom shape | Set an explicit size and corner radius. |
+| Custom style | Add borders and shadows to the image. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Building2](../../../design/kit-icons/building-2.svg) · [User](../../../design/kit-icons/user.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/building-2.svg" width="24" height="24" alt="Building2"> | Building2 | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/user.svg" width="24" height="24" alt="User"> | User | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/06-avatar.jpg](../../../design/explorer-review/reference/light/06-avatar.jpg) | 1141 × 1399 | 239, 320, 408, 489, 577, 726, 814, 947, 1035, 1168 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 06-avatar](../../../design/explorer-review/reference/light/06-avatar.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Avatar | 271 | 62 | 70 | 17 |
+| Represent a person or organization with an image or fallback. | 272 | 100 | 440 | 15 |
+| Image | 272 | 192 | 43 | 15 |
+| Use an image when one is available. | 272 | 215 | 198 | 11 |
+| Fallback | 272 | 361 | 58 | 12 |
+| Show initials or an icon when no image is available. | 272 | 384 | 282 | 11 |
+| Group | 272 | 530 | 43 | 15 |
+| Groups can limit visible avatars and show overflow. | 272 | 553 | 283 | 11 |
+| Custom shape | 272 | 767 | 103 | 15 |
+| Set an explicit size and corner radius. | 272 | 790 | 206 | 11 |
+| Custom style | 272 | 988 | 93 | 15 |
+| Add borders and shadows to the image. | 272 | 1011 | 219 | 11 |
+
+</details>
+
+### Preserve both portrait groups at every size
+
+Use the Kit portraits in order. Their account numbers are 5518, 28998859, 20092316, 22312482, 150917089 and 20337280.
+Kit supplies six portraits to the upper row. Its default limit shows only the first three without an overflow marker.
+The lower row shows the first five of eleven plus a separate ⋯ circle.
+At Medium, the upper centers sit near x=664, 698 and 732 at y=618.
+The lower centers sit near x=604, 638, 672, 705 and 739 at y=686. The pale mint ellipsis centers near x=792.
+See `component/src/avatar/avatar_group.rs` for the default limit and paint order.
+Leave four pixels before that circle. Leave 20 pixels between rows. Earlier portraits cover later portraits at each overlap.
+
+| Size | Diameter in pixels | Center spacing in pixels |
+| --- | --- | --- |
+| Extra small | 16 | 11.2 |
+| Small | 24 | 16.8 |
+| Medium (initial) | 48 | 33.6 |
+| Large | 80 | 56 |
+
+The two custom portraits keep their 100-pixel boxes. The first has a 20-pixel corner radius. The second has a three-pixel border and small shadow.
+
+```gherkin
+Scenario: Preserve both portrait groups at every size
+  Given the two groups use Medium
+  When I choose Large
+  Then each portrait overlaps its neighbor by 24 pixels
+  And the upper row shows three portraits and no marker
+  And the lower row shows five portraits followed by an ellipsis without a numeric count
+```
+
+### Open Avatar from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/06-avatar.jpg)
+
+The desktop sidebar places **Avatar** at position 6, counting Introduction as the first page.
+Searching for `avatar` leaves only **Avatar**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Size: Medium is the only button inside the page. Portraits and the overflow circle do not add extra buttons.
+<!-- kit-reference-end -->
+
 ## Context
 
 This example tracks the portrait and fallback. Kit registers `AvatarStory` for this panel. Compare named and unnamed portraits. Check removal in the base example. The gallery shows the two states together. Check the user and building symbols.

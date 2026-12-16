@@ -1,5 +1,135 @@
 # Accordion — Story
 
+<!-- kit-reference-start -->
+## Kit reference for Accordion
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/accordion_story.rs`.
+
+Page title — **Accordion**
+
+Page description — “The accordion uses collapse internally to make it collapsible.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Expand one item at a time by default. |
+| Custom style | — |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Info](../../../design/kit-icons/info.svg) · [Inbox](../../../design/kit-icons/inbox.svg) · [Moon](../../../design/kit-icons/moon.svg) · [Settings](../../../design/kit-icons/settings.svg) · [Eye](../../../design/kit-icons/eye.svg) · [ChevronDown](../../../design/kit-icons/chevron-down.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/info.svg" width="24" height="24" alt="Info"> | Info | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/moon.svg" width="24" height="24" alt="Moon"> | Moon | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/settings.svg" width="24" height="24" alt="Settings"> | Settings | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/eye.svg" width="24" height="24" alt="Eye"> | Eye | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-down.svg" width="24" height="24" alt="ChevronDown"> | ChevronDown | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/02-accordion.jpg](../../../design/explorer-review/reference/light/02-accordion.jpg) | 1141 × 1399 | 251, 520, 601, 873 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 02-accordion](../../../design/explorer-review/reference/light/02-accordion.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Accordion | 271 | 62 | 110 | 17 |
+| The accordion uses collapse internally to make it collapsible. | 272 | 100 | 435 | 15 |
+| Default | 272 | 204 | 51 | 12 |
+| Expand one item at a time by default. | 272 | 227 | 205 | 11 |
+| Is it accessible? | 471 | 282 | 100 | 11 |
+| Yes. Each item is a button with an aria-expanded state, so screen | 470 | 313 | 419 | 14 |
+| readers announce whether the section is open, and the whole group | 471 | 336 | 437 | 14 |
+| can be reached with the keyboard. | 471 | 359 | 221 | 14 |
+| Is it animated? | 471 | 439 | 92 | 11 |
+| Disabled item | 471 | 479 | 86 | 11 |
+| Custom style | 272 | 573 | 93 | 15 |
+| Manage your account preferences, security settings, and | 517 | 670 | 366 | 29 |
+| personal information. You can also configure two-factor | 517 | 701 | 357 | 14 |
+| authentication here. | 517 | 724 | 127 | 11 |
+| Privacy &amp; Security | 517 | 772 | 122 | 14 |
+| Help &amp; Support | 517 | 813 | 102 | 29 |
+
+</details>
+
+### Independent expansion and motion
+
+![Default and Custom style in Kit](../../../design/explorer-review/reference/light/02-accordion.jpg)
+
+The upper frame spans rows 251–520. The lower frame spans rows 601–873.
+Both groups center a 480-pixel column. Each starts with its first answer open.
+Medium is the initial size. Multiple, Icons, Disabled and Bordered start off.
+Options lists those four switches in that order. Size lists XSmall, Small, Medium and Large.
+The default questions use optional Info, Inbox and Moon icons in order.
+The disabled row has no working disclosure. The custom rows keep their own icons.
+Each custom icon sits in a 32-pixel rounded square. The custom answer starts 52 pixels from its row edge.
+The answer has no top padding and has 12 pixels below it.
+The chevron points up when open and down when closed. The half turn indicates state.
+The content height follows the theme control spring. A reversal continues from the current height.
+Reduced motion shows the final height immediately. A closed answer takes no space after settling.
+The separate Switch and “Or a Checkbox” controls belong to the second answer.
+Their state changes do not select a different heading.
+
+```gherkin
+Scenario: Keep the other group open while changing questions
+  Given Is it accessible? and Account Settings are open
+  And Multiple is off
+  When I activate Can it hold any content?
+  Then the first answer closes
+  And the second answer reveals the Switch and Or a Checkbox controls
+  And Account Settings stays open with its New label
+```
+
+### Open Accordion from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/02-accordion.jpg)
+
+The desktop sidebar places **Accordion** at position 2, counting Introduction as the first page.
+Searching for `accordion` leaves only **Accordion**. Keep the heading and status name equal to the selected row.
+
+### Interrupt the opening movement
+
+Reverse a disclosure while its answer expands. The visible height changes direction without first reaching the full height.
+The next heading follows the bottom edge of the moving answer. The chevron turns through half a rotation.
+The default spring response is 180 milliseconds. The final fraction of the movement can continue past that time.
+
+Kit sources under `crates` — `component/src/accordion.rs`, `component/src/theme/motion.rs`, `base/src/motion.rs`.
+
+### Live Kit observation on Mac
+
+The toolbar exposes Size: Medium and Options. Four headings precede the three custom headings. The disabled heading has no active button.
+<!-- kit-reference-end -->
+
 ## Context
 
 Follow a visible example from the component explorer.

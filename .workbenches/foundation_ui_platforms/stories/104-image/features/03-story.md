@@ -1,5 +1,77 @@
 # Image — Gallery acceptance
 
+<!-- kit-reference-start -->
+## Kit reference for Image
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/image_story.rs`.
+
+Page title — **Image**
+
+Page description — “Image and SVG image supported.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Remote SVG | Loads and renders an SVG from a remote URL. |
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/35-image.jpg](../../../design/explorer-review/reference/light/35-image.jpg) | 1141 × 1399 | 203, 416 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 35-image](../../../design/explorer-review/reference/light/35-image.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Image | 272 | 62 | 66 | 22 |
+| Image and SVG image supported. | 272 | 100 | 241 | 15 |
+| Remote SVG | 272 | 156 | 90 | 12 |
+| Loads and renders an SVG from a remote URL. | 272 | 179 | 258 | 9 |
+
+</details>
+
+### Center the remote artwork
+
+Use the Kit asset `https://pub.lbkrs.com/files/202503/vEnnmgUM6bo362ya/sdk.svg`. The reference section is 480 pixels wide.
+The rounded inner panel spans the content width and has a one-pixel theme border.
+
+```gherkin
+Scenario: Center the remote artwork
+  Given the Remote SVG panel is visible
+  When the image finishes loading
+  Then the 96-pixel-high artwork sits at the horizontal and vertical center of the 180-pixel-high panel
+  And the artwork retains its proportions
+```
+
+### Open Image from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/35-image.jpg)
+
+The desktop sidebar places **Image** at position 35, counting Introduction as the first page.
+Searching for `image` leaves only **Image**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The sidebar filter Image selects this page alone. The image has no separate activation control.
+<!-- kit-reference-end -->
+
 ## Context
 
 Kit registers `ImageStory` for this example. See the [source record](../research/01-source.md).

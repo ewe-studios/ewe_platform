@@ -1,5 +1,130 @@
 # Toggle gallery example
 
+<!-- kit-reference-start -->
+## Kit reference for Toggle
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/toggle_story.rs`.
+
+Page title — **Toggle**
+
+Page description — “Turn an option on or off, alone or in a group.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Text and icon toggles with clear selected states. |
+| Variants | Ghost and outline treatments for different surfaces. |
+| Group | Connected toggles keep related choices together. |
+| Single selection | One item at a time. Selecting the chosen item again clears it. |
+
+### Local Kit artwork
+
+Open the original vector files to inspect each outline. The control sets the final size and color.
+
+[Star](../../../design/kit-icons/star.svg) · [Bell](../../../design/kit-icons/bell.svg) · [Inbox](../../../design/kit-icons/inbox.svg) · [Check](../../../design/kit-icons/check.svg)
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/star.svg" width="24" height="24" alt="Star"> | Star | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bell.svg" width="24" height="24" alt="Bell"> | Bell | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="Check"> | Check | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/80-toggle.jpg](../../../design/explorer-review/reference/light/80-toggle.jpg) | 1141 × 1399 | 239, 304, 392, 567, 655, 720, 808, 917 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 80-toggle](../../../design/explorer-review/reference/light/80-toggle.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| Toggle | 271 | 61 | 72 | 23 |
+| Turn an option on or off, alone or in a group. | 272 | 100 | 315 | 15 |
+| Default | 272 | 192 | 51 | 12 |
+| Variants | 272 | 345 | 57 | 12 |
+| Ghost and outline treatments for different surfaces. | 272 | 368 | 286 | 9 |
+| Ghost | 679 | 416 | 37 | 10 |
+| Outline | 675 | 494 | 45 | 11 |
+| Group | 272 | 608 | 43 | 15 |
+| Connected toggles keep related choices together. | 272 | 631 | 278 | 11 |
+| Single selection | 272 | 760 | 113 | 16 |
+| One item at a time. Selecting the chosen item again clears it. | 272 | 784 | 338 | 11 |
+| Compact | 575 | 880 | 57 | 13 |
+
+</details>
+
+### Move the single period selection
+
+Preview starts on and the star starts off. Bell, Inbox and Check repeat in Ghost and Outline. Bold, Italic and Code start clear.
+
+```gherkin
+Scenario: Move the single period selection
+  Given Week is selected between Day and Month
+  When I choose Month
+  Then Month alone is selected in the period group
+  And Preview stays on and the star stays off
+```
+
+### Open Toggle from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/80-toggle.jpg)
+
+The desktop sidebar places **Toggle** at position 80, counting Introduction as the first page.
+Searching for `toggle` leaves only **Toggle**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+At Medium, Preview starts on. Its adjacent symbol and both three-symbol groups start off.
+Bold, Italic and Code start off. Week alone starts on between Day and Month.
+Compact, Comfortable and Spacious all start off.
+
+
+### Clear one choice and combine formatting
+
+```gherkin
+Scenario: Clear the current week
+  Given Preview and Week are on
+  When I click Week
+  Then Day, Week and Month are all off
+  And Preview remains on
+
+Scenario: Retain two formatting choices
+  Given Preview and Bold are on
+  And the calendar group has no selection
+  When I click Code
+  Then Bold and Code are on together
+  And Italic stays off
+  And Preview remains on
+  And the calendar group stays clear
+```
+
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit gallery registers [ToggleStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L147) as the dedicated panel.

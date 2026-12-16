@@ -1,5 +1,174 @@
 # DatePicker · Gallery story
 
+<!-- kit-reference-start -->
+## Kit reference for DatePicker
+
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+
+Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
+The story source is `crates/story/src/stories/date_picker_story.rs`.
+
+Page title — **DatePicker**
+
+Page description — “A date picker to select a date or date range.”
+
+### Section text in the Kit story
+
+| Heading | Description |
+| --- | --- |
+| Default | Single-date selection with presets and clear action. |
+| Date and time | Edit the time of day below the calendar; changes apply as you make them. |
+| Disabled dates | Matchers can block intervals, ranges, or custom dates. |
+| Date range | Two months with range presets. |
+| Empty range | Empty range with presets. |
+| Year range | Custom year range. |
+| Custom style | Appearance-free input. |
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/chevron-left.svg" width="24" height="24" alt="ChevronLeft"> | ChevronLeft | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-right.svg" width="24" height="24" alt="ChevronRight"> | ChevronRight | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/calendar.svg" width="24" height="24" alt="Calendar"> | Calendar | 24 × 24 | 2 |
+
+</details>
+
+### Original Kit image measurements
+
+Read coordinates in pixels from the top left of each image.
+Each row number marks a thin horizontal line across the central 827 pixels of the detail area.
+A line can separate sections or rows within a section. The image identifies its purpose.
+
+| Original image | Width × height | Horizontal lines from top to bottom |
+| --- | --- | --- |
+| [light/21-datepicker.jpg](../../../design/explorer-review/reference/light/21-datepicker.jpg) | 1141 × 1399 | 239, 339, 427, 615, 703, 856, 944, 1009, 1097, 1162, 1250, 1315 |
+| [light/21-datepicker-page2.jpg](../../../design/explorer-review/reference/light/21-datepicker-page2.jpg) | 1141 × 1399 | 200, 288, 476, 564, 717, 805, 870, 958, 1023, 1111, 1176, 1264, 1329 |
+
+<details>
+<summary>Text positions in the original Kit images</summary>
+
+Measure from the top left of each image in pixels. Width and height describe the visible letters.
+Use the section measurements for the surrounding controls and their hit areas.
+These approximate bounds use matching readings from Vision and Tesseract. Each label also matches the Kit source.
+The table omits uncertain readings. Repeated rows identify separate occurrences.
+
+[Light · 21-datepicker](../../../design/explorer-review/reference/light/21-datepicker.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| DatePicker | 272 | 61 | 118 | 18 |
+| A date picker to select a date or date range. | 272 | 90 | 315 | 32 |
+| Default | 272 | 192 | 51 | 12 |
+| Single-date selection with presets and clear action. | 272 | 215 | 285 | 11 |
+| Date and time | 272 | 380 | 100 | 12 |
+| Edit the time of day below the calendar; changes apply as you make them. | 272 | 403 | 413 | 11 |
+| With seconds | 570 | 498 | 86 | 11 |
+| 12-hour clock | 571 | 542 | 89 | 11 |
+| Disabled dates | 272 | 656 | 106 | 12 |
+| Matchers can block intervals, ranges, or custom dates. | 272 | 679 | 304 | 11 |
+| Date range | 272 | 897 | 78 | 15 |
+| Empty range | 272 | 1050 | 90 | 15 |
+| Empty range with presets. | 272 | 1073 | 143 | 11 |
+| Range mode picker | 570 | 1124 | 123 | 14 |
+| Year range | 272 | 1203 | 76 | 15 |
+| Custom year range. | 272 | 1226 | 106 | 11 |
+| Select birthday | 570 | 1277 | 96 | 13 |
+
+[Light · 21-datepicker-page2](../../../design/explorer-review/reference/light/21-datepicker-page2.jpg)
+
+| Visible text | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| DatePicker | 272 | 61 | 118 | 18 |
+| A date picker to select a date or date range. | 271 | 99 | 316 | 16 |
+| Date and time | 272 | 241 | 100 | 12 |
+| Edit the time of day below the calendar; changes apply as you make them. | 272 | 264 | 413 | 11 |
+| With seconds | 570 | 359 | 86 | 11 |
+| 12-hour clock | 571 | 403 | 89 | 11 |
+| Disabled dates | 272 | 516 | 106 | 13 |
+| Matchers can block intervals, ranges, or custom dates. | 272 | 540 | 308 | 11 |
+| Date range | 272 | 758 | 78 | 15 |
+| Empty range | 272 | 911 | 90 | 15 |
+| Empty range with presets. | 272 | 934 | 146 | 11 |
+| Range mode picker | 570 | 985 | 123 | 14 |
+| Year range | 272 | 1064 | 76 | 15 |
+| Custom year range. | 272 | 1087 | 109 | 11 |
+| Select birthday | 570 | 1138 | 96 | 14 |
+| Custom style | 272 | 1217 | 93 | 15 |
+| Appearance-free input. | 271 | 1240 | 127 | 11 |
+| Without appearance | 568 | 1291 | 130 | 14 |
+
+</details>
+
+### Keyboard commands by focus context
+
+A command applies while its control has focus and the action is available.
+Kit can assign different actions to the same key in different contexts.
+Read each source location from the Kit `crates` directory.
+
+| Key combination | Kit action | Desktop | Source location |
+| --- | --- | --- | --- |
+| `enter` | Confirm | Shared | `component/src/time/date_picker.rs#L32` |
+| `escape` | Cancel | Shared | `component/src/time/date_picker.rs#L33` |
+| `delete` | Delete | Shared | `component/src/time/date_picker.rs#L34` |
+| `backspace` | Delete | Shared | `component/src/time/date_picker.rs#L35` |
+
+### Edit the time without a second confirmation
+
+Yesterday, Last Week and Last Month are single-date shortcuts. The range choices cover the last 7, 14, 30 and 90 days.
+
+```gherkin
+Scenario: Edit the time without a second confirmation
+  Given a date is selected in With seconds
+  When I change the seconds segment
+  Then the selected value reflects the new seconds immediately
+  And the date remains unchanged
+```
+
+### Pointer and keyboard behavior
+
+Inside the calendar, arrows move by day horizontally and by week vertically. Home and End select the focus position within the week.
+Page Up and Page Down move by month. Add Shift to move by year. Enter or Space activates the focused day.
+
+### Open DatePicker from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/21-datepicker.jpg)
+
+The desktop sidebar places **DatePicker** at position 21, counting Introduction as the first page.
+The filter `picker` returns ColorPicker, DatePicker in that order. Initially it opens ColorPicker.
+
+```gherkin
+Scenario: Choose DatePicker among matching titles
+  Given the sidebar search contains "picker"
+  When I choose the row named "DatePicker"
+  Then the highlighted row, heading and status name all read "DatePicker"
+  And the sidebar search still contains "picker"
+  And the body shows the DatePicker example
+```
+
+### Position the open dropdown
+
+The default popup leaves six pixels between the trigger and the surface. It starts eight pixels above its final position.
+It moves down and fades in over 150 milliseconds. Motion slows near the end. The shadow becomes visible after the surface starts to appear.
+Closing removes the surface immediately. Reduced motion shows the final position on the first frame.
+
+Kit sources under `crates` — `component/src/time/date_picker.rs`, `component/src/popover.rs`.
+
+### Live Kit observation on Mac
+
+The single date has a Clear action. The range ends four days after its start in this capture. Use the session date for relative examples.
+
+### Symbols by state
+
+The calendar uses [ChevronLeft](../../../design/kit-icons/chevron-left.svg) and [ChevronRight](../../../design/kit-icons/chevron-right.svg) for month navigation. Reverse the directions in right-to-left layouts.
+The date picker trigger uses [Calendar](../../../design/kit-icons/calendar.svg).
+
+Kit source under `crates/component/src` — `time/calendar.rs`, `time/date_picker.rs`.
+<!-- kit-reference-end -->
+
 ## Context
 
 The Kit registers [DatePickerStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L87) for DatePicker. The [source record](../research/01-source.md) lists the example and its visual references.
