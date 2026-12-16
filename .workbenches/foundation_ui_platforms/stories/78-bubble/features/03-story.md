@@ -147,6 +147,54 @@ Scenario: Close error details without folding the review
   And Show less still appears below the expanded details
   And the thumbs-up count stays at two
 ```
+
+### Bubble shapes, group spacing and reaction positions
+
+Kit `bubble.rs` limits ordinary bubbles to 80 percent of their available row.
+At the default scale, allow 12 pixels on each horizontal side and eight on each vertical side inside a one-pixel border.
+Line height equals 1.625 times the text size. Ghost uses the full width without padding, rounding, border or fill.
+The first seven samples use these treatments in order.
+
+| Sample | Fill | Text or edge |
+| --- | --- | --- |
+| Filled | Primary | Primary foreground |
+| Secondary | Muted | Secondary foreground |
+| Muted | Muted | Foreground |
+| Tinted | Primary mixed with the background | Foreground |
+| Outline | Background | Visible border and foreground |
+| Destructive | Destructive at 10 percent opacity in light mode and 20 percent in dark mode | Destructive text |
+| Ghost | Transparent | Foreground |
+
+In the Group section, keep eight pixels between messages from one side. Leave 20 pixels between the two groups.
+“Can you tell me what changed?” and “The registry route was stale.” align to the start.
+“I removed the stale route.” and “The updated registry is ready to review.” align to the end.
+
+Each reaction has a muted pill and a three-pixel rim in the page background color.
+The lower edge of the thumbs-up pill extends 20 pixels below the first bubble. Its right inset is 12 pixels.
+The sparkle pill extends 20 pixels above the second bubble. Its left inset is 12 pixels.
+The sparkle has six pixels of horizontal padding and two pixels of vertical padding per side.
+The integrated thumbs-up button uses its own padding. The information button has no outer padding.
+The error panel measures 256 pixels across. Keep eight pixels between its title and reason.
+
+On the [second image](../../../design/explorer-review/reference/light/09-bubble-page2.jpg), the guide starts near (368,157).
+Its link starts near (368,189) and leads to `https://gpui-kit.com/`.
+The report action follows its sentence on the same line. The disclosure sits below its opening sentence.
+The file example starts with a 40-pixel square at 18 percent foreground opacity.
+Leave 12 pixels before “design-notes.pdf”. Place “2.4 MB · PDF” below it at 75 percent opacity.
+The long message wraps after “width,” and “leading”. Only “alignment.” occupies the last line at the reference width.
+The final custom bubble uses the success color for text, 15 percent opacity for fill and 35 percent for its border.
+
+```gherkin
+Scenario: Dismiss the error without collapsing the review
+  Given the review shows both extra sentences and Show less
+  And the error panel shows "Build command failed"
+  When I press Escape
+  Then the failure panel closes
+  And both extra sentences remain visible
+  And Show less stays available
+  And the reactions still read “👍 2” and “✨ 1”
+```
+
 <!-- kit-reference-end -->
 
 ## Context

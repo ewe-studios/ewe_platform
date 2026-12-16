@@ -115,6 +115,44 @@ Searching for `avatar` leaves only **Avatar**. Keep the heading and status name 
 ### Live Kit observation on Mac
 
 Size: Medium is the only button inside the page. Portraits and the overflow circle do not add extra buttons.
+
+### Portrait order and fallback details
+
+The Image row uses the first and second accounts. Fallback shows the initials for Jason Lee, the person outline and the building outline.
+The name supplies initials even when the first image fails to load. An unnamed failed image uses its placeholder.
+The named fallback without an image uses its own tinted outline. Images and anonymous placeholders keep neutral borders.
+Custom shape uses the first portrait. Custom style uses the third portrait.
+
+The upper row takes accounts 1 through 6. The lower row takes all 11.
+Read the account numbers in this order from Kit `avatar_story.rs`.
+
+| Position | Account | Upper row | Lower row |
+| --- | --- | --- | --- |
+| 1 | 5518 | Visible | Visible |
+| 2 | 28998859 | Visible | Visible |
+| 3 | 20092316 | Visible | Visible |
+| 4 | 22312482 | Hidden | Visible |
+| 5 | 150917089 | Hidden | Visible |
+| 6 | 20337280 | Hidden | Hidden |
+| 7 | 629429 | Outside group | Hidden |
+| 8 | 583231 | Outside group | Hidden |
+| 9 | 1264109 | Outside group | Hidden |
+| 10 | 2936367 | Outside group | Hidden |
+| 11 | 1253486 | Outside group | Hidden |
+
+Each new portrait covers 70 percent of its diameter beyond the preceding one.
+The following widths include the lower marker and its four-pixel gap. Measure before rounding to whole pixels.
+
+| Size | Overlap in pixels | Upper width in pixels | Lower width in pixels |
+| --- | ---: | ---: | ---: |
+| Extra small | 4.8 | 38.4 | 80.8 |
+| Small | 7.2 | 57.6 | 119.2 |
+| Medium | 14.4 | 115.2 | 234.4 |
+| Large | 24 | 192 | 388 |
+
+Center each group independently. The first portrait stays on top at the overlap and moves to the right in a right-to-left layout.
+The marker stays at the trailing edge. It never replaces the fifth visible portrait.
+
 <!-- kit-reference-end -->
 
 ## Context
