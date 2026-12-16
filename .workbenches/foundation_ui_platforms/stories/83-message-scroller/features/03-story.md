@@ -30,6 +30,19 @@ Open the original vector files to inspect each outline. The control sets the fin
 
 [RotateCw](../../../design/kit-icons/rotate-cw.svg) · [ArrowUp](../../../design/kit-icons/arrow-up.svg)
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/rotate-cw.svg" width="24" height="24" alt="RotateCw"> | RotateCw | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/arrow-up.svg" width="24" height="24" alt="ArrowUp"> | ArrowUp | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/arrow-down.svg" width="24" height="24" alt="ArrowDown"> | ArrowDown | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.

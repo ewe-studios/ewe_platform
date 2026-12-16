@@ -30,6 +30,29 @@ Open the original vector files to inspect each outline. The control sets the fin
 
 [Inbox](../../../design/kit-icons/inbox.svg) · [Calendar](../../../design/kit-icons/calendar.svg) · [Globe](../../../design/kit-icons/globe.svg) · [ChevronDown](../../../design/kit-icons/chevron-down.svg) · [ChevronRight](../../../design/kit-icons/chevron-right.svg) · [File](../../../design/kit-icons/file.svg) · [FolderOpen](../../../design/kit-icons/folder-open.svg) · [Folder](../../../design/kit-icons/folder.svg) · [ChevronsUpDown](../../../design/kit-icons/chevrons-up-down.svg) · [ChevronUp](../../../design/kit-icons/chevron-up.svg) · [Plus](../../../design/kit-icons/plus.svg) · [Asterisk](../../../design/kit-icons/asterisk.svg) · [Ellipsis](../../../design/kit-icons/ellipsis.svg)
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/calendar.svg" width="24" height="24" alt="Calendar"> | Calendar | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/globe.svg" width="24" height="24" alt="Globe"> | Globe | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-down.svg" width="24" height="24" alt="ChevronDown"> | ChevronDown | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-right.svg" width="24" height="24" alt="ChevronRight"> | ChevronRight | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/file.svg" width="24" height="24" alt="File"> | File | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/folder-open.svg" width="24" height="24" alt="FolderOpen"> | FolderOpen | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/folder.svg" width="24" height="24" alt="Folder"> | Folder | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevrons-up-down.svg" width="24" height="24" alt="ChevronsUpDown"> | ChevronsUpDown | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/chevron-up.svg" width="24" height="24" alt="ChevronUp"> | ChevronUp | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/plus.svg" width="24" height="24" alt="Plus"> | Plus | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/asterisk.svg" width="24" height="24" alt="Asterisk"> | Asterisk | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/ellipsis.svg" width="24" height="24" alt="Ellipsis"> | Ellipsis | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.

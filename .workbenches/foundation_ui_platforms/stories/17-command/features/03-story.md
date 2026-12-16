@@ -30,6 +30,35 @@ Open the original vector files to inspect each outline. The control sets the fin
 
 [Calendar](../../../design/kit-icons/calendar.svg) · [Search](../../../design/kit-icons/search.svg) · [Frame](../../../design/kit-icons/frame.svg) · [User](../../../design/kit-icons/user.svg) · [CircleUser](../../../design/kit-icons/circle-user.svg) · [Settings](../../../design/kit-icons/settings.svg) · [LayoutDashboard](../../../design/kit-icons/layout-dashboard.svg) · [Inbox](../../../design/kit-icons/inbox.svg) · [File](../../../design/kit-icons/file.svg) · [Folder](../../../design/kit-icons/folder.svg) · [Plus](../../../design/kit-icons/plus.svg) · [Copy](../../../design/kit-icons/copy.svg) · [Delete](../../../design/kit-icons/delete.svg) · [Bell](../../../design/kit-icons/bell.svg) · [Info](../../../design/kit-icons/info.svg) · [Palette](../../../design/kit-icons/palette.svg) · [SquareTerminal](../../../design/kit-icons/square-terminal.svg) · [Globe](../../../design/kit-icons/globe.svg)
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/calendar.svg" width="24" height="24" alt="Calendar"> | Calendar | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="Search"> | Search | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/frame.svg" width="24" height="24" alt="Frame"> | Frame | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/user.svg" width="24" height="24" alt="User"> | User | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/circle-user.svg" width="24" height="24" alt="CircleUser"> | CircleUser | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/settings.svg" width="24" height="24" alt="Settings"> | Settings | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/layout-dashboard.svg" width="24" height="24" alt="LayoutDashboard"> | LayoutDashboard | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/file.svg" width="24" height="24" alt="File"> | File | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/folder.svg" width="24" height="24" alt="Folder"> | Folder | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/plus.svg" width="24" height="24" alt="Plus"> | Plus | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/copy.svg" width="24" height="24" alt="Copy"> | Copy | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/delete.svg" width="24" height="24" alt="Delete"> | Delete | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bell.svg" width="24" height="24" alt="Bell"> | Bell | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/info.svg" width="24" height="24" alt="Info"> | Info | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/palette.svg" width="24" height="24" alt="Palette"> | Palette | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/square-terminal.svg" width="24" height="24" alt="SquareTerminal"> | SquareTerminal | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/globe.svg" width="24" height="24" alt="Globe"> | Globe | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="Check"> | Check | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.

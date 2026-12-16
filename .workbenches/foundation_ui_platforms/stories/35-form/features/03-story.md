@@ -12,6 +12,17 @@ Page title — **Form**
 
 Page description — “Form to collect multiple inputs.”
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/circle-x.svg" width="24" height="24" alt="CircleX"> | CircleX | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.

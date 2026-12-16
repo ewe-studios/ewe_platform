@@ -25,6 +25,23 @@ Open the original vector files to inspect each outline. The control sets the fin
 
 [Plus](../../../design/kit-icons/plus.svg) · [Save](../../../design/kit-icons/save.svg) · [Undo2](../../../design/kit-icons/undo-2.svg) · [Redo2](../../../design/kit-icons/redo-2.svg) · [Search](../../../design/kit-icons/search.svg) · [RotateCw](../../../design/kit-icons/rotate-cw.svg) · [Settings2](../../../design/kit-icons/settings-2.svg)
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/plus.svg" width="24" height="24" alt="Plus"> | Plus | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/save.svg" width="24" height="24" alt="Save"> | Save | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/undo-2.svg" width="24" height="24" alt="Undo2"> | Undo2 | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/redo-2.svg" width="24" height="24" alt="Redo2"> | Redo2 | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/search.svg" width="24" height="24" alt="Search"> | Search | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/rotate-cw.svg" width="24" height="24" alt="RotateCw"> | RotateCw | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/settings-2.svg" width="24" height="24" alt="Settings2"> | Settings2 | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.

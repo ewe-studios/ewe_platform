@@ -49,6 +49,19 @@ Kit sources — `crates/story/src/stories/combobox_story.rs` and `crates/compone
 Show [Check](../../../design/kit-icons/check.svg) for a selected option. The default empty list uses [Inbox](../../../design/kit-icons/inbox.svg). Preserve custom empty content where the example supplies it.
 
 Kit source under `crates/component/src` — `searchable_list/item.rs`, `select.rs`, `combobox.rs`.
+
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/check.svg" width="24" height="24" alt="Check"> | Check | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+
+</details>
+
 <!-- shared-kit-end -->
 
 ## Context

@@ -28,6 +28,22 @@ Open the original vector files to inspect each outline. The control sets the fin
 
 [FileText](../../../design/kit-icons/file-text.svg) · [CircleCheck](../../../design/kit-icons/circle-check.svg) · [Play](../../../design/kit-icons/play.svg)
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/file-text.svg" width="24" height="24" alt="FileText"> | FileText | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/circle-check.svg" width="24" height="24" alt="CircleCheck"> | CircleCheck | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/play.svg" width="24" height="24" alt="Play"> | Play | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/close.svg" width="24" height="24" alt="Close"> | Close | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/refresh-cw.svg" width="24" height="24" alt="RefreshCw"> | RefreshCw | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/ban.svg" width="24" height="24" alt="Ban"> | Ban | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.

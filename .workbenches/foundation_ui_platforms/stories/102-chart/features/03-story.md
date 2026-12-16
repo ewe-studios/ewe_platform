@@ -18,6 +18,19 @@ Open the original vector files to inspect each outline. The control sets the fin
 
 [TrendingUp](../../../design/kit-icons/trending-up.svg) · [TrendingDown](../../../design/kit-icons/trending-down.svg) · [RotateCw](../../../design/kit-icons/rotate-cw.svg)
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/trending-up.svg" width="24" height="24" alt="TrendingUp"> | TrendingUp | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/trending-down.svg" width="24" height="24" alt="TrendingDown"> | TrendingDown | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/rotate-cw.svg" width="24" height="24" alt="RotateCw"> | RotateCw | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.

@@ -31,6 +31,26 @@ Open the original vector files to inspect each outline. The control sets the fin
 
 [ArrowLeft](../../../design/kit-icons/arrow-left.svg) · [ArrowRight](../../../design/kit-icons/arrow-right.svg) · [Inbox](../../../design/kit-icons/inbox.svg) · [Ellipsis](../../../design/kit-icons/ellipsis.svg) · [Bot](../../../design/kit-icons/bot.svg) · [Calendar](../../../design/kit-icons/calendar.svg) · [Map](../../../design/kit-icons/map.svg) · [Close](../../../design/kit-icons/close.svg) · [Plus](../../../design/kit-icons/plus.svg) · [BookOpen](../../../design/kit-icons/book-open.svg)
 
+<details>
+<summary>Original drawings at a common scale</summary>
+
+Each preview uses 24 pixels. Use the section measurements for the final size and the screenshot for color.
+
+| Drawing | Kit name | Original grid | Stroke width in grid units |
+| --- | --- | --- | --- |
+| <img src="../../../design/kit-icons/arrow-left.svg" width="24" height="24" alt="ArrowLeft"> | ArrowLeft | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/arrow-right.svg" width="24" height="24" alt="ArrowRight"> | ArrowRight | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/inbox.svg" width="24" height="24" alt="Inbox"> | Inbox | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/ellipsis.svg" width="24" height="24" alt="Ellipsis"> | Ellipsis | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/bot.svg" width="24" height="24" alt="Bot"> | Bot | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/calendar.svg" width="24" height="24" alt="Calendar"> | Calendar | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/map.svg" width="24" height="24" alt="Map"> | Map | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/close.svg" width="24" height="24" alt="Close"> | Close | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/plus.svg" width="24" height="24" alt="Plus"> | Plus | 24 × 24 | 2 |
+| <img src="../../../design/kit-icons/book-open.svg" width="24" height="24" alt="BookOpen"> | BookOpen | 24 × 24 | 2 |
+
+</details>
+
 ### Original Kit image measurements
 
 Read coordinates in pixels from the top left of each image.
