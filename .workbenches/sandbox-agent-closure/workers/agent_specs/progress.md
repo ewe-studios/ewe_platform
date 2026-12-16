@@ -317,7 +317,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | --- | --- | --- | --- | --- |
 | [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Open | Authority handoff is on master #2172. Local two-project tests pass. Hosted Access returns HTTP 403 and has no identity providers. | Pass the verified Access principal to named Cloudflare workload handlers |
 | [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784) | high | Open | Needs hosted proof | Connect named sandbox deploy to Cloudflare workload formats |
-| [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Closed | Provider retry, timeout and cancellation pass. | Handle initial Workers route propagation after named deployment |
+| [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Open | Provider retry, timeout and cancellation pass. Task 05 still requires two hosted owners. | Handle initial Workers route propagation after named deployment |
 | [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Closed | GitHub closed the issue. See the linked report for its disposition. | Order Worker publication cleanup after the receipt settles |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Closed | Closed on master | Report the registry stage when a Cloudflare image push times out |
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Closed | Closed on master | Two-agent demo can call Create before its control socket accepts requests |

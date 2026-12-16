@@ -1859,3 +1859,8 @@ The parser can retain a partial batch across consumer polls. Include its fill si
 
 The provider and the application can both return status 404.
 The provider can omit the error type header. Check the bounded provider message and ray header before retrying.
+
+## Verification scope on 16 December 2026
+
+Local route tests verify propagation retries. Task 05 also requires two independent owners on the hosted service.
+On Windows, the portable WireGuard tests exclude native mesh code. They cannot verify the default socket implementation.

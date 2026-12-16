@@ -1040,7 +1040,11 @@ The clean archive passes without default features. The default registry package 
 ## Image and route checks on 16 December 2026
 
 The [operator checks](../../specifications/77-foundation-platform-sandbox/progress.md#operator-image-commands-on-16-december-2026) close #997.
-The [initial route checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#initial-route-checks-on-16-december-2026) close #1881.
-The register contains 200 closed and 38 open issues.
+The [initial route checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#initial-route-checks-on-16-december-2026) pass locally.
+[Task 05](tasks/05-cloudflare/task.md#hosted-ownership-check-for-issues-2167-1784-and-1881) requires a hosted check with two owners.
+Issue #1881 reopens for this check. The register contains 199 closed and 39 open issues.
 
 The same 23 native R2 contract tests now pass on macOS, Linux and Windows.
+
+The [Python image workflow](../../specifications/77-foundation-platform-sandbox/progress.md#python-image-import-on-16-december-2026) also passes on a real Linux guest.
+The 13 Worker workload tests pass again on macOS with the stable compiler.

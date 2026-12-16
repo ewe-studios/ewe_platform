@@ -5,9 +5,9 @@
 Use `$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream` for all Sandbox worker tasks.
 The local branch tracks `origin/fix/sandbox-release-verification`.
 The [current assignments](../../.agentbench/sandbox-agent-closure/agents.json) take precedence over old worktree names and issue owners below.
-GitHub confirms 38 open and 200 closed issues in the 238-issue register.
-The open issues include 3 high, 17 medium, and 18 low.
-The closed issues include 49 high, 81 medium, 69 low, and 1 with no severity label.
+GitHub confirms 39 open and 199 closed issues in the 238-issue register.
+The open issues include 3 high, 18 medium, and 18 low.
+The closed issues include 49 high, 80 medium, 69 low, and 1 with no severity label.
 [#2462](https://github.com/ewe-studios/ewe_platform/issues/2462) is a separate open high-severity issue for personal Cloudflare identity.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
@@ -401,7 +401,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | --- | --- | --- | --- | --- | --- |
 | [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Open | `agent_specs` | Authority handoff is on master through #2172. The integration branch passes two local named route tests. Two approved hosted sign-ins remain. | Pass the verified Access principal to named Cloudflare workload handlers |
 | [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784) | high | Open | `agent_specs` | The integration branch verifies local named host and Worker build paths. Hosted acceptance needs two approved Access identities. | Connect named sandbox deploy to Cloudflare workload formats |
-| [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Closed | `agent_specs` | [Route checks](../../backends/foundation_sandbox/tests/deploy/workload_authority.rs) pass provider retry, application response, timeout and cancellation. | Handle initial Workers route propagation after named deployment |
+| [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Open | `agent_specs` | Route tests pass. [Task 05](../sandbox-agent-closure/tasks/05-cloudflare/task.md#hosted-ownership-check-for-issues-2167-1784-and-1881) requires the hosted two-owner check. | Handle initial Workers route propagation after named deployment |
 | [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Closed | `agent_specs` | GitHub closed the issue. See the linked report for its disposition. | Order Worker publication cleanup after the receipt settles |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Closed | `agent_specs` | Closed on master | Report the registry stage when a Cloudflare image push times out |
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Closed | `agent_specs` | Closed on master | Two-agent demo can call Create before its control socket accepts requests |

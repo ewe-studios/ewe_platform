@@ -363,3 +363,10 @@ Both execution paths use the same result and cleanup handling.
 | The caller omits the program without a local image. | The operator returns usage status 64 before it starts a sandbox. |
 
 [Issue 2287](https://github.com/ewe-studios/ewe_platform/issues/2287)
+
+## Linux Python guest on 16 December 2026
+
+The [Python check](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#run-python-on-linux) passes on Dark Tower with the signed 0.0.10 package.
+Docker supplies a local alias of `python:3.12-slim` with image digest `sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`.
+The operator imports and lists the image. The jailed Firecracker guest prints `1` and exits successfully.
+Cleanup removes the temporary resources and retains the source image. The separate command test covers tag removal.

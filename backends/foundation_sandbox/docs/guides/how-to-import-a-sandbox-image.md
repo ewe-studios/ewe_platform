@@ -230,6 +230,27 @@ If the image has no stored command, supply one after `--`.
 The operator reports usage status 64 and releases the sandbox if that command is missing.
 Runs through a control-plane endpoint also require an explicit command.
 
+## Run Python on Linux
+
+Use the signed 0.0.10 operator on a Linux host with Docker and the [linked Firecracker setup](how-to-run-linked-firecracker.md).
+Use a local `python:3.12-slim` image for the host architecture.
+Set `KERNEL` to the verified kernel path. Choose an unused sandbox image tag.
+
+```sh
+ewe_sandbox doctor --driver firecracker
+ewe_sandbox image import docker:python:3.12-slim --no-pull --tag python
+ewe_sandbox image list
+ewe_sandbox run --driver firecracker --kernel "$KERNEL" --image python -- python3 -c 'print(1)' < /dev/null
+ewe_sandbox image rm python
+```
+
+The list shows the imported image. Python prints `1` and exits with status zero.
+The last command removes the sandbox image. It leaves the Docker source image in place.
+
+On 16 December 2026, Dark Tower ran the command with a temporary Docker tag for the same Python image.
+The guest printed `1`. Cleanup removed the private store, temporary tag, import container, jail and control group.
+The separate operator test verifies `image rm`.
+
 ## Verification
 
 On Apple Silicon, the operator image flow test checks import, list, local run, and removal.

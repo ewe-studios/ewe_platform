@@ -3608,3 +3608,9 @@ Check both paths before compiling the linked operator.
 
 The operator owns image command dispatch. Its test uses the current parser and a simulated guest.
 The separate importer test verifies Docker cleanup. A physical guest boot requires an independent check.
+
+## Docker import cleanup on 16 December 2026
+
+A Docker ancestor filter includes unrelated containers from the same image.
+Check the exact container identifier and the unique source alias before cleanup.
+A guest command can consume input from the script that runs it. Redirect empty input for a noninteractive check.

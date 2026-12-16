@@ -2915,3 +2915,9 @@ All three [operator image checks](../../backends/foundation_sandbox/docs/guides/
 The operator imports, lists, runs and removes the tagged disk. The explicit command returns 7. The stored command returns 9.
 Invalid input returns 64. The command removes the guest and tag.
 The [test on master](https://github.com/ewe-studios/ewe_platform/commit/b22af4aa4) matches the candidate. Issue #997 closes.
+
+## Python image import on 16 December 2026
+
+The signed Linux operator passes the [Python import and boot check](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#run-python-on-linux) on Dark Tower.
+The guest prints `1` with exit status zero. The import container and temporary jail are absent after cleanup.
+The full export buffer measurement and separate ownership, size and tar cases still need verification.

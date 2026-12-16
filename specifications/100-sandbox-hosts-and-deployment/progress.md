@@ -2797,10 +2797,19 @@ Three [route tests](../../backends/foundation_sandbox/tests/deploy/workload_auth
 The first response contains provider error 1042. A second response carries an application error with the same status.
 The publisher retries only the provider response. Cancellation and timeout remove the unselected candidate.
 The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#deploy-and-remove-the-workload) links the previous hosted response.
-Issue #1881 closes. The ordinary named two-owner deployment check remains open under #1784.
+[Task 05](../../.workbenches/sandbox-agent-closure/tasks/05-cloudflare/task.md#hosted-ownership-check-for-issues-2167-1784-and-1881) also requires two hosted owners.
+Issue #1881 reopens for the ordinary named deployment check with #1784 and #2167.
 
 ## Windows R2 verification on 16 December 2026
 
 Dark Tower runs the [database checks](../../backends/foundation_db/tests/blob_contract_tests.rs) on Windows Server 2022 at `6d6b4671c`.
 All 23 tests pass with none ignored. The independent read test and the loopback test both pass.
 The compiler cache reports 394 requests, 202 hits and zero errors.
+
+## Windows WireGuard verification on 16 December 2026
+
+Dark Tower runs Windows Server 2022 at revision `c032311c1`.
+All 52 portable tests pass with default features disabled.
+The default build reports 24 diagnostics for Unix socket and file descriptor interfaces. No default tests run. Issue #529 remains open.
+Only `web-sys` uses the compiler directly with a response file because the expanded command exceeds the Windows limit.
+The compiler cache records 218 hits and zero errors for the other crates. The guest returns to its stopped state.
