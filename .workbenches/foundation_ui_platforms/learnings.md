@@ -1,5 +1,9 @@
 # Findings
 
+## Circular and radar chart details
+
+The first Chart image shows an unfinished sweep. Only Plan Mix keeps deliberate gaps. Review Grades keeps six dots after hover ends.
+
 ## Live Editor and Editor Diff interactions
 
 Find changes the available height in one pane. Vertical scrolling still follows the same source line in both panes.

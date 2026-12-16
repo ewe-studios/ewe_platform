@@ -1,5 +1,9 @@
 # Progress
 
+## Circular and radar chart details
+
+Recorded the eight card captions, summaries and notes. Added examples for Replay, region selection, radar scores and pointer exit.
+
 ## Live Editor and Editor Diff interactions
 
 The original pane matches the 64-line Code sample. Four changed lines retain their markers when the gutters move.

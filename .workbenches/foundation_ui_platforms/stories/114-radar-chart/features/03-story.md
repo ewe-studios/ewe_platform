@@ -15,6 +15,60 @@ Read Product Score and Alpha vs Beta above Review Grades and Beta Profile.
 ![Radar examples above Monthly Revenue and Revenue by Region](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
 
 ![Monthly Revenue and regional bars above Visitors by Device and Signups](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+
+### Read each spoke and grade
+
+Use the [four radar cards](../../../design/explorer-review/reference/light/13-chart-page2.jpg) and [original scores](../../102-chart/checks/04-acceptance/values.md#product-scores).
+Start at the top. Move clockwise in steps of 60 degrees.
+All four cards use a maximum of 100. The first three show four grid rings. Beta Profile shows five.
+
+| Position | Dimension | Alpha | Beta | Review Grades |
+| --- | --- | ---: | ---: | --- |
+| Top | Performance | 88 | 72 | A |
+| Upper right | Reliability | 81 | 90 | B |
+| Lower right | Security | 76 | 84 | B |
+| Bottom | Usability | 92 | 68 | A |
+| Lower left | Docs | 70 | 79 | B |
+| Upper left | Support | 64 | 86 | C |
+
+| Card | Subtitle | Bold summary | Muted note |
+| --- | --- | --- | --- |
+| Product Score | Alpha, Q2 review | Scores 78 on average | Six review dimensions, scored out of 100 |
+| Alpha vs Beta | Q2 review | Beta leads by 8 points overall | Alpha wins on usability, Beta on reliability |
+| Review Grades | Alpha, Q2 review | Two dimensions graded A | A from 85, B from 70, C below |
+| Beta Profile | Q2 review | Strongest on reliability and support | Outline only, five grid rings |
+
+Kit `chart_story.rs` gives Review Grades a 64-pixel radius and a 25% blue fill.
+Center each semibold grade inside a 24-pixel circle four pixels below its name. Use the Alpha color at 10% for the background.
+Kit `radar_chart.rs` selects the nearest spoke by angle. The pointer can stay between the center and the endpoint.
+
+```gherkin
+Scenario Outline: Compare two profiles on the same spoke
+  Given Alpha vs Beta shows Alpha before Beta in the legend
+  When I point halfway along the <dimension> spoke
+  Then the tooltip title reads <dimension>
+  And the Alpha row shows <alpha> above the Beta row with <beta>
+  And a marker appears on each profile at its own score on that spoke
+
+  Examples:
+    | dimension   | alpha | beta |
+    | Reliability | 81    | 90   |
+    | Usability   | 92    | 68   |
+    | Support     | 64    | 86   |
+
+Scenario: Read a single score against its maximum
+  Given Product Score shows the Alpha profile
+  When I point along the lower left spoke
+  Then the tooltip title reads Docs
+  And the Alpha row reads 70 / 100
+
+Scenario: Leave the comparison
+  Given the comparison shows both markers on Reliability
+  When I move the pointer to the card heading
+  Then the tooltip and both temporary markers disappear
+  And Review Grades still shows six dots
+```
+
 <!-- shared-kit-end -->
 
 ## Context

@@ -627,6 +627,13 @@ At the bottom scroll limit the final pair spans y 593–992. Replay stays at the
 During replay the candle series draws again from the left. The statements remain below it.
 After the entrance all forty sessions return. The card positions and toolbar stay fixed.
 
+
+### Inspect the circular and radar groups
+
+Follow [cards 2–5 through Replay](../../113-pie-chart/features/03-story.md#separate-the-opening-sweep-from-slice-spacing).
+Compare [cards 6–9 by spoke, grade and pointer position](../../114-radar-chart/features/03-story.md#read-each-spoke-and-grade).
+The opening frame shows a temporary gap. Use the settled charts for slice spacing.
+
 <!-- kit-reference-end -->
 
 ## Context
