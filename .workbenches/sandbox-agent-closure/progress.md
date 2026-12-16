@@ -960,3 +960,5 @@ The [live website](https://ewe-studios.github.io/ewe-sandbox/) passes installati
 The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md) uses the verified private socket for #2582.
 
 The [registry consumer review](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#registry-consumers-on-16-december-2026) closes eight issues. GitHub confirms 191 closed and 47 open register entries.
+
+The [Cloudflare archive check](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-deployment-archive-on-16-december-2026) passes without default features. The default registry build still needs #2586.

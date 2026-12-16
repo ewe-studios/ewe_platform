@@ -2039,3 +2039,9 @@ The privileged installer checks each parent of its package directory. The runtim
 Use separate package and binary directories under the root-owned prefix. Keep the runtime home and jail private.
 
 The registry build verifies the published dependency versions together. The earlier grouped test results do not provide a separate count for each adapter version.
+
+## Cloudflare deployment archive on 16 December 2026
+
+The generated module requires the shared client feature. Each adapter also needs its own client group.
+A workspace build can use generated source that differs from the published archive at the same version.
+Check the generated request alias and the edit request type together before changing package versions.

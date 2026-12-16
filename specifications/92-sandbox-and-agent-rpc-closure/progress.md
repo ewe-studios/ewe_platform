@@ -3040,3 +3040,13 @@ Stable Cargo verifies the authentication adapter 0.0.3 against registry dependen
 The build uses `foundation_connectrpc` 0.0.20, `foundation_http` 0.0.20, `foundation_auth` 0.0.20 and `foundation_db` 0.0.15.
 Issues #2302, #2303, #2306 and #2308 close.
 The earlier release test records cover readiness, authentication and storage. This check builds the archive without uploading it.
+
+## Cloudflare deployment archive on 16 December 2026
+
+[Issue 2584](https://github.com/ewe-studios/ewe_platform/issues/2584) tracks six missing imports when Cargo disables default features.
+The native helpers now require the generated zones or Workers features that they use.
+All 63 zones tests pass on macOS. Stable Cargo verifies the 38 archive files with default features off and local changes allowed.
+No generated source or test expectations change.
+
+The default build resolves all 44 client packages. The published Workers client still requires server fields during creation.
+[Issue 2586](https://github.com/ewe-studios/ewe_platform/issues/2586) blocks the default registry check for #2301.
