@@ -821,3 +821,10 @@ The signed Apple simulator now opens Missing Command after the return to Stories
 The [Local fixture build](checks/explorer-test-migration/apple-local-build.md) uses the source that includes the direct story correction.
 The device and simulator libraries compile. The executable, signature and packaged resources pass inspection.
 The simulator run checks application behavior separately.
+
+## Gallery registration
+
+Both [Gallery checks](checks/explorer-test-migration/gallery-registration.md) pass on the Mac.
+The source map and the active frame contain the same 84 distinct keys.
+The separate order check uses the approved Explorer order from `9ecf7dddb`.
+The complete integration run continues.

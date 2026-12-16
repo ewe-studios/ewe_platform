@@ -1,0 +1,9 @@
+# Approved Explorer order from .workbenches/foundation_ui_platforms/source-map.md at 9ecf7dddb.
+Label, LayoutDirection, LiveRegion, ThemeColors
+Button, Checkbox, Combobox, Command, DropdownButton, Kbd, Menu, NativeMenu, Radio, Select, Settings, Slider, Switch, Toggle, Toolbar
+Calendar, ColorPicker, DatePicker, Form, Input, InputGroup, NumberInput, OtpInput, Questionnaire, Rating, Speech, Stepper, Textarea, TimeField
+Accordion, Breadcrumb, Collapsible, Dock, GridLayout, GroupBox, Resizable, Separator, Shell, Sidebar, StatusBar, Tabs, Welcome, RevealTabFocus
+DataTable, Empty, List, Pagination, Scrollbar, Table, Tree, VirtualList
+Avatar, Badge, Carousel, Chart, DescriptionList, Icon, Image, Marker, Tag
+Alert, AlertDialog, Dialog, HoverCard, Notification, Popover, Progress, Sheet, Shimmer, Skeleton, Spinner, Tooltip
+Attachment, Bubble, Clipboard, Diff, EditorDiff, Editor, Message, MessageScroller

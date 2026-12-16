@@ -653,3 +653,9 @@ The remaining tests need a full run to establish the total time for the desktop 
 
 The fixture resolves the same cached generator source through its physical path.
 This avoids the relative template error without changing the shared registry link. The general build issue remains open.
+
+## Gallery assignment format
+
+The old table reader returns zero keys after the move to numbered stories.
+The Gallery table gives membership. The earlier Explorer table gives display order.
+Seven controlled changes fail the relevant checks. See [issue 2564](https://github.com/ewe-studios/ewe_platform/issues/2564).

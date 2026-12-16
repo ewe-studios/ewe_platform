@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 439,
+  "revision": 444,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -3195,9 +3195,9 @@
       "record": "workers/apple_return_verify.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Mac. Recheck Apple direct story return after 3b988b055 and verify the seven signed Apple cases. Preserve original batches.",
+      "assignment": "Mac. Verify seven Local and seven signed Apple examples, direct return, lazy catalog and rapid typing. Repair stale Gallery integration check separately.",
       "status": "active",
-      "revision": 0,
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -3253,9 +3253,9 @@
       "record": "workers/desktop_full_run.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Mac. Execute the complete 3480-case desktop target on the current code and record exact results for 2519.",
+      "assignment": "Mac. Run 3480 desktop tests and record results for 2519. While waiting, split browser catalog workflows for 2510 under the approved Explorer plan.",
       "status": "active",
-      "revision": 0,
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -3269,6 +3269,35 @@
       "worktree": ".worktrees/foundation_ui",
       "worktree_owned": false,
       "agent_id": "/root/desktop_full_run",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+      "harness": "codex"
+    },
+    "android_story_verify": {
+      "name": "android_story_verify",
+      "record": "workers/android_story_verify.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify Story 01 Android in both modes on the dedicated emulator. Check named subtree labels with Android driver regression coverage.",
+      "status": "active",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a279fd-1ba7-75b0-a9f8-b7ec284061da",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/android_story_verify",
       "resume_id": null,
       "worktree_history": [],
       "worktree_path": ".worktrees/foundation_ui",
@@ -3320,7 +3349,7 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 206,
+    "sequence": 207,
     "last_event": 99,
     "reviewed_through": 99,
     "remaining_work": "ready",

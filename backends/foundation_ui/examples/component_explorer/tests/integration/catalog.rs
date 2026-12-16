@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use foundation_core::valtron::valtron_test;
 use foundation_ui_native::{EventInput, NativeCore, NativePlatform};
 use foundation_ui_wire::reference::RefStore;
@@ -129,27 +131,21 @@ async fn change(core: &NativeCore, store: &mut RefStore, name: &str, checked: bo
     assert!(store.receive(&reply));
 }
 
-// Why: Demonstration coverage must use the approved set of reference keys.
-// What: The reference list contains 84 unique entries and includes the new focus sample.
+// Why: Keep the reference order from the approved Explorer table.
 #[test]
-fn explorer_reference_keys_cover_all_84_distinct_panels() {
-    let source =
-        include_str!("../../../../../../.workbenches/foundation_ui_platforms/source-map.md");
-    let (_, inventory) = source.split_once("## Explorer reference update").unwrap();
-    let expected = inventory
+fn explorer_reference_keys_follow_the_approved_order() {
+    let expected = include_str!("fixtures/approved_explorer_panel_order.txt")
         .lines()
-        .filter(|line| line.starts_with("| ["))
-        .flat_map(|line| line.split('|').nth(3).unwrap().trim().split(", "))
+        .filter(|line| !line.starts_with('#'))
+        .flat_map(|line| line.split(", "))
         .collect::<Vec<_>>();
-    let actual = component_explorer::REFERENCE_PANELS;
-    assert_eq!(actual.as_slice(), expected);
+    assert_eq!(expected.len(), 84);
     assert_eq!(
-        actual
-            .into_iter()
-            .collect::<std::collections::BTreeSet<_>>()
-            .len(),
-        84
+        expected.iter().copied().collect::<BTreeSet<_>>().len(),
+        expected.len(),
+        "The approved Explorer order uses each key once"
     );
+    assert_eq!(component_explorer::REFERENCE_PANELS.as_slice(), expected);
 }
 
 pub(super) fn active_component_cards(store: &RefStore) -> Vec<String> {
@@ -168,9 +164,7 @@ pub(super) fn active_component_cards(store: &RefStore) -> Vec<String> {
 }
 
 #[valtron_test]
-async fn active_component_cards_match_the_approved_reference_keys() {
-    use std::collections::BTreeSet;
-
+async fn active_component_cards_match_the_gallery_assignments() {
     let ctx = foundation_core::env::host();
     component_explorer::install(&ctx);
     let registry = component_explorer::registry::<false>().unwrap();
@@ -185,15 +179,51 @@ async fn active_component_cards_match_the_approved_reference_keys() {
         .unwrap()
         .expect("Receive the catalog");
     assert!(store.receive(&full));
-    let keys = active_component_cards(&store);
-    let expected: BTreeSet<_> = component_explorer::REFERENCE_PANELS.into_iter().collect();
-    let active: BTreeSet<_> = keys.iter().map(String::as_str).collect();
+    let source_map =
+        include_str!("../../../../../../.workbenches/foundation_ui_platforms/source-map.md");
+    let cards = active_component_cards(&store);
+    assert_gallery_registration(source_map, &cards);
+    let registered: BTreeSet<_> = cards.iter().map(String::as_str).collect();
+    let reference: BTreeSet<_> = component_explorer::REFERENCE_PANELS.into_iter().collect();
     assert_eq!(
-        active.len(),
-        keys.len(),
-        "Each active card has a unique key"
+        registered, reference,
+        "Active cards match the Explorer references"
     );
-    assert_eq!(active, expected);
+}
+
+fn assert_gallery_registration(source_map: &str, cards: &[String]) {
+    let (_, gallery) = source_map
+        .split_once("## Gallery assignments")
+        .expect("Find the Gallery assignment table");
+    let rows = gallery
+        .lines()
+        .take_while(|line| !line.starts_with("## "))
+        .filter_map(|line| line.strip_prefix("| Gallery | `"))
+        .map(|row| {
+            row.split_once("` | ")
+                .expect("Read a Gallery source name")
+                .0
+        })
+        .collect::<Vec<_>>();
+    let assigned: BTreeSet<_> = rows.iter().copied().collect();
+    let registered: BTreeSet<_> = cards.iter().map(String::as_str).collect();
+    assert_eq!(
+        assigned.len(),
+        rows.len(),
+        "Gallery source names must be unique"
+    );
+    assert_eq!(
+        registered.len(),
+        cards.len(),
+        "Explorer card keys must be unique"
+    );
+    let missing: Vec<_> = assigned.difference(&registered).collect();
+    let unassigned: Vec<_> = registered.difference(&assigned).collect();
+    assert!(
+        missing.is_empty() && unassigned.is_empty(),
+        "Missing Explorer cards {missing:?}. Explorer cards without Gallery assignments {unassigned:?}."
+    );
+    assert_eq!(assigned.len(), 84);
 }
 
 #[valtron_test]
