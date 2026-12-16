@@ -79,6 +79,30 @@ Searching for `tag` leaves only **Tag**. Keep the heading and status name equal 
 
 The page starts at Size: Medium. The gallery exposes this size menu separately from the tag drawings.
 
+
+### Compare text sizes, corners and fills
+
+Kit `tag.rs` uses a one-pixel border with a line height of 1.25 times the text size.
+Use eight pixels between neighboring tags. The following values assume a 16-pixel root text size.
+
+| Choice | Text size | Horizontal padding per side | Vertical padding per side | Default corner radius |
+| --- | ---: | ---: | ---: | --- |
+| XSmall and Small | 10 | 6 | 2 | Half the theme radius |
+| Medium | 12 | 10 | 4 | Theme radius |
+| Large | 14 | 10 | 4 | Theme radius |
+
+```gherkin
+Scenario: Compare the two custom tags
+  Given the Default and Outline rows both end in Custom
+  When I compare their lettering and edges
+  Then Default has indigo 50 text on an indigo 500 fill with an indigo 500 edge
+  And Outline has indigo 500 text and edge around a transparent interior
+  And Rounded and Square each end at Info after six tags
+  And the Colors group omits Gray
+```
+
+Rounded keeps fully curved ends and Square keeps zero corner radius at every size.
+
 <!-- kit-reference-end -->
 
 ## Context

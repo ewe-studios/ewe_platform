@@ -108,6 +108,40 @@ Searching for `lab` leaves only **Label**. Keep the heading and status name equa
 Options precedes Account details, Company address Optional and Workspace owner Administrator. Search labels starts empty. Mask starts off.
 The next examples include Design system documentation, AAA中文BB, Start aligned, Center aligned and End aligned.
 
+
+### Mask a Chinese match and reveal it from the balance
+
+In the 953 × 1038 light Mac window, the inner column spans x 444–763.
+At the top of the page, the search field spans x 444–704. Mask sits eight pixels to its right.
+The bordered results occupy y 541–626. The two text lines start at x 461.
+
+```gherkin
+Scenario: Highlight both characters inside the second label
+  Given Prefix Match is off and the text is visible
+  When I type 中文 in Search labels
+  Then only 中文 appears blue within AAA中文BB
+  And Design system documentation keeps its original color
+
+Scenario: Hide the matched text
+  Given the query is 中文 with Prefix Match off
+  When I turn Mask on
+  Then the query remains visible and Mask reports on
+  And the results show 27 and 7 bullets respectively without blue text
+  And Available balance shows 9 bullets beside the crossed eye
+  And the three original values disappear from the accessible text
+  And Default and Layout keep their original text
+
+Scenario: Reveal the same values from below
+  Given Mask is on and I scroll to the bottom
+  When I choose the crossed eye beside Available balance
+  Then $9,182.10 reappears and Mask reports off
+  And Design system documentation and AAA中文BB return to the accessible text
+  And Search labels still contains 中文
+```
+
+In Layout, line one ends with “cleanly”. Line two reads “inside constrained layouts.”
+The first three labels align to the start, center and end of the same inset area.
+
 <!-- kit-reference-end -->
 
 ## Context

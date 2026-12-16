@@ -1,5 +1,9 @@
 # Progress
 
+## Kit display details and shared settings
+
+Ten features now describe artwork, masks, corner marks, tag sizes, key hints, rules, animations and grouped values.
+
 ## Live Calendar, Pagination, Radio and Rating examples
 
 Four features record measured Mac states. Calendar follows keyboard selection across a disabled day.

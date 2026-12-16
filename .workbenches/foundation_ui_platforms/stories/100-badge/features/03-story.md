@@ -99,6 +99,40 @@ Searching for `badge` leaves only **Badge**. Keep the heading and status name eq
 ### Live Kit observation on Mac
 
 The size control starts at Medium. The displayed counts and dots expose no separate actions.
+
+### Position both marks on each portrait
+
+Kit `badge.rs` places counts at the upper end and icon circles at the lower end.
+In English the end is the right edge. A dot measures six pixels across and touches the upper corner.
+Icon circles have a one-pixel rim in the background color. Counts use ten-pixel white text with two pixels of padding.
+The minimum count width is 14 pixels. A three-character cap reads 99+.
+
+| Size | Icon circle diameter | Count top relative to portrait | Overhang per displayed character |
+| --- | ---: | ---: | ---: |
+| XSmall or Small | 10 | −4 | 4 |
+| Medium | 16 | −3 | 3 |
+| Large | 24 | 2 | 1 |
+
+All measurements use logical pixels. A negative top starts above the portrait.
+Read Nested left to right. The first two count badges always use Large. The lower marks follow the toolbar size.
+
+| Portrait source number | Upper right | Lower right | Portrait size |
+| --- | --- | --- | --- |
+| 5518 | Red 99+ from 212 | Cyan Check | Toolbar |
+| 20092316 | Green 2 | Yellow Star | Large |
+| 22312482 | Green 3 | Green Asterisk | Toolbar |
+| 150917089 | Red dot | Red Sun | Small |
+
+```gherkin
+Scenario: Reduce the nested marks
+  Given Nested appears at Medium
+  When I choose Small
+  Then the lower circles change from 16 to 10 pixels across
+  And the first two counts retain their Large offsets
+  And the third count extends four pixels past the portrait
+  And the fourth dot stays six pixels across without a numeral
+```
+
 <!-- kit-reference-end -->
 
 ## Context
