@@ -2851,3 +2851,11 @@ The Worker rejects a second activation. Two status reads after Stop return the s
 The tests use local resources. They do not deploy to a hosted Cloudflare account.
 The macOS program replacement test passes. Two programs use one sandbox. Only the current receipt reports ready. Repeated lookups run no commands.
 Dark Tower Linux passes strict lint and the grouped 18-test run. It covers failed activation, expiry, restart and program replacement.
+
+## WireGuard transport checks on 16 December 2026
+
+The [WireGuard guide](../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md) describes the saved host and encrypted response checks.
+All five tests pass on macOS and Dark Tower Linux. The host accepts saved credentials after the original 120-second invitation expires.
+The client receives a final Create response that arrives before it registers its wake callback.
+A silent connection reaches the 30-second deadline. Neither test reproduces the intermittent timeout.
+Issues #1794 and #1808 remain open. These tests use local peers.

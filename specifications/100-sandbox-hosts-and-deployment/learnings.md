@@ -1887,3 +1887,9 @@ The status of a stopped deployment stays inactive even if another deployment use
 A host cannot reconstruct receipts that it discarded before the upgrade.
 Programs can share the same sandbox identifier. Use the receipt association to distinguish the current program from its predecessor.
 A shared replay check verifies status, activation rejection and reservation rejection for each terminal state.
+
+## WireGuard invitation and response timing on 16 December 2026
+
+Invitation expiry and a saved host connection have separate lifetimes.
+Use a fresh client process for each check before and after invitation expiry.
+A delayed final response and a silent connection require different checks. The client must accept the first and time out on the second.

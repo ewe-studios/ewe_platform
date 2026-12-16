@@ -1101,3 +1101,8 @@ Each host reserves the identifier before it issues a receipt. The owner can read
 The native restart test and the local Cloudflare container test verify that reads cannot start another workload.
 The native program test on Apple silicon verifies that replacement in one sandbox leaves only the new receipt ready.
 Dark Tower passes strict lint and 18 focused tests, including receipt recovery and the streamed image import.
+
+## WireGuard coverage on 16 December 2026
+
+The [five encrypted transport checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#wireguard-transport-checks-on-16-december-2026) pass on macOS and Linux.
+The intermittent failures in #1794 and #1808 remain open.
