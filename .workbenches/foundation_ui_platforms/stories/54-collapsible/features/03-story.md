@@ -116,6 +116,16 @@ Searching for `collapsible` leaves only **Collapsible**. Keep the heading and st
 ### Live Kit observation on Mac
 
 The initial open settings show Push notifications on. Email notifications and SMS notifications start off. The progress indicator reports 90 percent.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Basic, pointer hint | Toggle details |
+| Basic, status | Shipped |
+| Bottom trigger, cost | $18.08 / $20 |
+| Bottom trigger, amount | $200 |
+
 <!-- kit-reference-end -->
 
 ## Context

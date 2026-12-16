@@ -104,6 +104,13 @@ Kit sources under `crates` — `component/src/progress/progress.rs`, `component/
 
 The controls start at Size: Medium and Value: 25%, followed by Options. Both progress indicators report 25.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Circular, status | Analyzing project |
+
 <!-- kit-reference-end -->
 
 ## Context

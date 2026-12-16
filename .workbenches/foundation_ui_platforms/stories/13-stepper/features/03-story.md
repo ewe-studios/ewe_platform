@@ -116,6 +116,25 @@ Searching for `stepper` leaves only **Stepper**. Keep the heading and status nam
 
 Size: Medium and Options precede four separate lists. Their step counts are 3, 4, 4 and 3 in order.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Vertical Stepper, fourth step | Step 4 |
+
+
+### Vertical step labels
+
+| Step | Symbol | Description |
+| --- | --- | --- |
+| Step 1 | Building2 | Description for step 1. |
+| Step 2 | Asterisk | Description for step 2. |
+| Step 3 | Folder | Description for step 3. |
+| Step 4 | CircleCheck | Description for step 4. |
+
+Selecting a vertical step changes the vertical example. Keep the horizontal selection independent.
+
 <!-- kit-reference-end -->
 
 ## Context

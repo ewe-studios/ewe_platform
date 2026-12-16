@@ -96,6 +96,18 @@ Scenario: Choose DropdownButton among matching titles
 ### Live Kit observation on Mac
 
 Each of Export, Save and Open latest has its own More options button. Save has the help text “Save the current document”.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Toolbar menu | Options |
+| Result prefix | Last action: |
+
+The result starts at “Last action: Nothing yet”. Options lists Disabled, Loading, Selected, Compact and Shadow in that order.
+The three main actions report “Exported current view”, “Saved document” and “Opened latest file”.
+The menu choices report their own results. Opening Options alone preserves the current result.
+
 <!-- kit-reference-end -->
 
 ## Context

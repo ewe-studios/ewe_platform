@@ -150,6 +150,13 @@ Scenario: Choose Alert among matching titles
 ### Live Kit observation on Mac
 
 The first title reads “Workspace settings saved”. The next alert reports “Maintenance starts Friday at 22:00 UTC.” and exposes Close.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Custom icon, title | Two events overlap by 30 minutes |
+
 <!-- kit-reference-end -->
 
 ## Context

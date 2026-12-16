@@ -107,6 +107,13 @@ Subscribe our newsletter starts off.
 Use [CircleX](../../../design/kit-icons/circle-x.svg) beside the field error. Keep the circle around the cross.
 
 Kit source under `crates/component/src` — `form/field.rs`.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Color choice | Use this color for future events |
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -195,6 +195,22 @@ These shortcuts apply in the command context. Kit defines them in `crates/story/
 Keep [Search](../../../design/kit-icons/search.svg) before the query. A checked command has [Check](../../../design/kit-icons/check.svg) at the far end of its row.
 
 Kit source under `crates/component/src` — `command/state.rs`.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Scrollable, command | Notifications |
+| Scrollable, command | Help & Support |
+| Scrollable, group | Tools |
+| Variable-height rows, short | Compact custom row |
+| Variable-height rows, tall | Expanded custom row |
+| Stock search, empty field | Search stocks... |
+| Dialog | Commands |
+
+The taller custom row adds “Its extra detail gives this row a different height.” below its heading.
+Use smaller muted text for that line. The short row has no second line.
+
 <!-- kit-reference-end -->
 
 ## Context

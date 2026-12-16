@@ -144,6 +144,16 @@ Immediate gives “Shows as soon as the pointer enters.” Default gives “Show
 Slow gives “Shows after 1 second.” Remember me, Radio with tooltip and the switch start on.
 Bold and Toggle favorite start off. Copy gives “Copy to clipboard”.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Radio, pointer hint | This is a radio button |
+| Switch, pointer hint | This is a switch |
+| Toggle, pointer hint | Toggle bold |
+| Removed trigger, pointer hint | Clicking this button removes the trigger. |
+
 <!-- kit-reference-end -->
 
 ## Context

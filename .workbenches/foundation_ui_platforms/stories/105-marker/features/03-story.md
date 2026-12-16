@@ -113,6 +113,25 @@ Searching for `marker` leaves only **Marker**. Keep the heading and status name 
 
 The two named actions are Retry and Open draft, in that order.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Alignment, short notice | Messages are end-to-end encrypted |
+| Alignment, long notice | The answer was stopped before it finished. Edit the question or ask again, and a long notice wraps around its center. |
+| Alignment, failure | The message could not be sent. |
+| Status, delivery failure | Message could not be delivered |
+| Loading styles | shadcn/ui · Loading messages… |
+| Loading styles | ChatGPT · Thinking |
+| Shimmer settings, direction | Right-to-left sweep |
+| Shimmer settings, color | Semantic primary highlight |
+| Shimmer settings, single pass | Play the highlight once |
+| Shimmer settings, off | Loading is disabled |
+| Border | New replies since your last visit |
+| Links and buttons, link | Open the component documentation |
+| Links and buttons, draft | A saved draft is ready |
+
 <!-- kit-reference-end -->
 
 ## Context

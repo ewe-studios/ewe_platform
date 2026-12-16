@@ -1,5 +1,10 @@
 # Progress
 
+## Exact example text in 35 Kit features
+
+The features now identify labels, hints, messages and field prompts by example. Button and Bubble specify complete sequences.
+Input distinguishes initial values from prompts. Empty links each dialog message to its action.
+
 ## Chart card order and pointer results
 
 The Chart feature links all 38 cards to Kit images and values. It distinguishes repeated titles and documents six pointer examples.

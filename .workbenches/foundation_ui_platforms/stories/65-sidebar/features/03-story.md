@@ -149,6 +149,14 @@ Platform starts with Playground selected and expanded. Its children read History
 Models, Documentation and another Settings follow as separate branches.
 Projects offers New Project before Design Engineering and Sales and Marketing.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Sidebar label | This is a label |
+| Content trail | Breadcrumb |
+
 <!-- kit-reference-end -->
 
 ## Context

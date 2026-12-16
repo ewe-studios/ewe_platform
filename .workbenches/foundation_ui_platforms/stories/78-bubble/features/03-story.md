@@ -195,6 +195,45 @@ Scenario: Dismiss the error without collapsing the review
   And the reactions still read “👍 2” and “✨ 1”
 ```
 
+
+### Messages in reading order
+
+| Variants, top to bottom | Exact Kit text |
+| --- | --- |
+| Primary | A strong primary bubble. |
+| Secondary | The neutral secondary bubble. |
+| Muted | A lower-emphasis muted bubble. |
+| Tinted | A softly tinted primary bubble. |
+| Outline | A bordered bubble for rich content. |
+| Destructive | A failed action with its reason in text. |
+| Ghost | Ghost content is unframed and can use the full row width. |
+
+Alignment places “Incoming message” at the start and “Outgoing message” at the end of the next row.
+The outlined reaction example reads “This bubble has reaction feedback.” Its small button reads “👍 2”.
+The opposite bubble reads “Reactions can attach to any edge.” Place “✨ 1” above its leading edge.
+The report bubble reads “The generated report is ready.” Keep Open report inside it.
+The read receipt belongs to “The updated registry route is live.”
+
+In Rich content, preserve the entire paragraph below. Let the available width determine line breaks.
+
+> A longer message wraps naturally within the bubble's available width, preserving the shared text scale, comfortable reading rhythm, and leading alignment.
+
+```gherkin
+Scenario: Reveal the two focus recommendations in place
+  Given the muted bubble reads "The accessibility review found two focus states that need more contrast."
+  When I choose Show more
+  Then the first detail reads "Dialog and sheet controls already keep their focus rings visible."
+  And the second reads "Update the menu focus token separately from its pointer hover state."
+  And Show less follows both lines with the paired chevrons
+
+Scenario: Collapse the same response
+  Given both focus recommendations appear
+  When I choose Show less
+  Then the opening sentence remains
+  And both recommendations disappear
+  And the control reads Show more
+```
+
 <!-- kit-reference-end -->
 
 ## Context

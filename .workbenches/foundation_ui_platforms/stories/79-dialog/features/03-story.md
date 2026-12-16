@@ -239,6 +239,21 @@ Custom Dialog Style, Custom Width (400px) and TextView Dialog follow. The final 
 Use [Close](../../../design/kit-icons/close.svg) where the example includes a close button. Omit the icon and its target when the example hides that button.
 
 Kit source under `crates/component/src` — `dialog/dialog.rs`.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Empty name field | Your Name |
+| Focus return, instruction | Type here, then open and close any dialog. |
+| Focus return, pointer hint | Verify actions still dispatch after a dialog closes. |
+| Scrollable, title | Dialog with scrollbar |
+| Data table, title | Dialog with Table |
+| Data table, description | This is a dialog contains a table component. |
+| Padding, title | Custom Dialog Title |
+| Custom style, body | This is a custom dialog content. |
+| Custom content, body | This dialog has a custom width of 400px. |
+
 <!-- kit-reference-end -->
 
 ## Context

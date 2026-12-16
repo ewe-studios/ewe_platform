@@ -122,6 +122,23 @@ Searching for `popover` leaves only **Popover**. Keep the heading and status nam
 Popover, Default Open, Popup Form, Popup List, Right Click Popover, Style Popover and Async Menu precede two separate Open buttons.
 Arrow starts off. The eight positions read TopLeft, TopCenter, TopRight, LeftCenter, RightCenter, BottomLeft, BottomCenter and BottomRight.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Form, description | This is a form container. |
+| Form, instruction | Click submit to dismiss the popover. |
+| Form, dismissal | Submit |
+| Default, body | Hello, this is a Popover. |
+| Right click, body | Hello, this is a Popover on the Bottom Right. |
+| Custom style, body | A styled Popover with custom background and text color. |
+| Boundary, body | Opens leftward from the trigger, wider than the room. |
+| Anchor, body | Popover content |
+
+Submit dismisses the form. Use the secondary mouse button for the Right click example.
+The Boundary example opens to the left of its trigger.
+
 <!-- kit-reference-end -->
 
 ## Context

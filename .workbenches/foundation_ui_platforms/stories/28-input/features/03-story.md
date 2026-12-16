@@ -490,6 +490,35 @@ Scenario: Complete the second visible variable
 The completion menu extends below the window at this scroll position. The source gives the full order above.
 The first three rows are visible in the narrow preview.
 
+
+### Empty field prompts
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Clear on Escape | Enter text and clear it by pressing ESC |
+| States, empty password | Enter your password... |
+| Prefix and suffix, Search only | Search some thing... |
+| Prefix and suffix, Info only | This input only support [a-zA-Z0-9] characters. |
+| Prefix and suffix, Search and Info | This input have prefix and suffix. |
+| Composed states, account | Search account... |
+| Context menu | Input with custom context menu... |
+| Text color | Type something... |
+| Alignment, center | Enter text to test center layout... |
+| Alignment, right | Enter text to test right layout... |
+
+These prompts appear only in empty fields. Keep the Kit spelling, letter case and periods.
+The center and right fields start with “Centered Text” and “Right Aligned Text”.
+The account rows start with jane.doe@example.com and disabled.account@example.com. The second row prevents editing.
+The colored field starts with “Custom text color input”.
+
+```gherkin
+Scenario: Keep the two field decorations after clearing the value
+  Given I enter text in the field with Search and Info
+  When I clear that field
+  Then I see "This input have prefix and suffix." between Search and Info
+  And the adjacent field with only Info retains its own value
+```
+
 <!-- kit-reference-end -->
 
 ## Context

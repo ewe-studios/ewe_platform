@@ -188,6 +188,14 @@ Scenario: Stop a second response partway through
   And Stream response and Expand response become available
 ```
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Conversation divider | Unread |
+| Conversation prompt | How can I help you today? |
+
 <!-- kit-reference-end -->
 
 ## Context
