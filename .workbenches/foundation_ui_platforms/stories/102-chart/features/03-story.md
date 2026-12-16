@@ -588,6 +588,25 @@ The note reads “$53K MRR in December, up from $39K in January”.
 Use the original monthly values of 39,206 in January and 53,464 in December from the [monthly table](../checks/04-acceptance/values.md#monthly-metrics).
 The Active Users area series reads “Active users” with a lowercase u. Its January value is 8,921.
 
+
+### Read the two-year comparison
+
+The Revenue vs Last Year tooltip uses a semibold month above three rows.
+Kit `chart_story.rs` puts 2025 first even though the lighter 2024 area draws first.
+Leave four pixels vertically between rows and 16 pixels between each muted label and its value.
+
+```gherkin
+Scenario: Compare December revenue before rounding
+  Given Revenue vs Last Year shows 2025 and 2024
+  When I point to Dec
+  Then the box starts with Dec
+  And the 2025 row shows $62K
+  And the 2024 row shows $41K
+  And Change shows +50.0% in the positive chart color
+```
+
+Use 61,500 and 41,000 to calculate the percentage. Rounding the amounts first changes the result.
+
 <!-- kit-reference-end -->
 
 ## Context

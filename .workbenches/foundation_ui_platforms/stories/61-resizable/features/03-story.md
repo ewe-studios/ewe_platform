@@ -105,6 +105,13 @@ Left starts at 200 and accepts 150–400 pixels. Right starts at 280 and accepts
 Hiding Left with fixed sides gives Center the released space. With growing sides, Right can take a share up to its limit.
 Programmatic Resize offers 100 and 200 pixels for Left and 80 and 200 for Right. Center (grow) fills the remaining space.
 
+
+### Keep the complete left label when it wraps
+
+At 953 × 1038 pixels the upper left pane reads “Left (120px .. 300px)”.
+The first line ends after the two periods. The second line reads “300px)”.
+Both lines start near x 305. Keep the separate Center and Right labels aligned with the first line.
+
 <!-- kit-reference-end -->
 
 ## Context

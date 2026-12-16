@@ -167,6 +167,38 @@ The calendar uses [ChevronLeft](../../../design/kit-icons/chevron-left.svg) and 
 The date picker trigger uses [Calendar](../../../design/kit-icons/calendar.svg).
 
 Kit source under `crates/component/src` — `time/calendar.rs`, `time/date_picker.rs`.
+
+### Resolve presets across month boundaries
+
+Kit `date_picker_story.rs` uses the current local date. Both triggers are 280 pixels wide and support clearing.
+The Default presets choose one day. Last Month subtracts 30 days, even when the preceding month has a different length.
+
+```gherkin
+Scenario Outline: Choose a single date in March
+  Given today is 15 March 2026 and Default is open
+  When I choose <preset>
+  Then Default selects <date>
+
+  Examples:
+    | preset     | date             |
+    | Yesterday  | 14 March 2026    |
+    | Last Week  | 8 March 2026     |
+    | Last Month | 13 February 2026 |
+
+Scenario Outline: Keep today as the second endpoint
+  Given today is 15 March 2026 and Date range shows two months
+  When I choose <preset>
+  Then the first endpoint is <start>
+  And the last endpoint is 15 March 2026
+
+  Examples:
+    | preset       | start            |
+    | Last 7 Days  | 8 March 2026     |
+    | Last 14 Days | 1 March 2026     |
+    | Last 30 Days | 13 February 2026 |
+    | Last 90 Days | 15 December 2025 |
+```
+
 <!-- kit-reference-end -->
 
 ## Context

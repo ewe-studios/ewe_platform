@@ -265,10 +265,15 @@ These notifications identify the choice. The example does not restart the comput
 ### Choose how a dialog opens
 
 Options starts with Overlay, Close on overlay click, Close button and Keyboard checked.
-Entrance offers Slide down, Fade and Fade and slide in that order.
+Entrance offers Slide down, Fade, Fade and slide, then No animation.
 Kit `dialog/entrance.rs` starts with Slide down. The surface moves from the top of the window while becoming visible.
 
 ```gherkin
+Scenario: Open immediately with motion available
+  Given I choose No animation under Entrance with motion enabled
+  When I open Basic Dialog
+  Then the first visible frame shows the full surface at its final position and opacity
+
 Scenario: Keep the final position throughout a fade
   Given I choose Fade under Entrance with motion enabled
   When I open Basic Dialog
