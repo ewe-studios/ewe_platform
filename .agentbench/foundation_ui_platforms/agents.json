@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 445,
+  "revision": 447,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -3195,9 +3195,9 @@
       "record": "workers/apple_return_verify.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Mac. Verify seven Local and seven signed Apple examples, direct return, lazy catalog and rapid typing. Repair stale Gallery integration check separately.",
+      "assignment": "Mac. Preserve Apple language verification. Prioritize Story 33 Editor and Story 34 Editor Diff using the Kit source and failing examples first.",
       "status": "active",
-      "revision": 1,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -3253,9 +3253,9 @@
       "record": "workers/desktop_full_run.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Mac. Investigate the reported Explorer crash on actual desktop builds first. Monitor 3480 desktop tests for 2519. Split browser Catalog workflows for 2510.",
+      "assignment": "Mac. Build current desktop. Prioritize the approved Story 80 Diff correction against Kit with failing examples first. Monitor the desktop run and preserve browser work.",
       "status": "active",
-      "revision": 2,
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [

@@ -834,3 +834,10 @@ The complete integration run continues.
 The [simulator check](checks/explorer-test-migration/apple-return.md) verifies Local startup, paced search, clear, Checkbox, return and story selection.
 The rebuilt signed Server passes all seven language examples. All 49 Mac integration checks pass.
 Rapid typing and the Local language cases require separate checks.
+
+## Editor reference corrections
+
+The owner requests corrections for the code examples. The three gallery plans link to the Kit images.
+The [Diff plan](stories/80-diff/plans/03-story.md) identifies both changes in the retry example.
+[Editor](stories/33-editor/plans/03-story.md) and [Editor Diff](stories/34-editor-diff/plans/03-story.md) use the same Rust source.
+The tests must expose the current sample mismatch before the product changes.

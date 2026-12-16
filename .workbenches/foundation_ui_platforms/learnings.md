@@ -665,3 +665,9 @@ Seven controlled changes fail the relevant checks. See [issue 2564](https://gith
 The initial stack measures every interactive preview before it shows the catalog.
 The native Apple list places each of the 84 cards in its own row.
 One viewport handles scrolling. Search replaces the named list and keeps the field active.
+
+## Editor reference sources
+
+Kit uses a pull request patch for Diff. The two editor stories share a Rust project overview.
+A short project brief cannot verify syntax, line alignment or the navigation between changes.
+The Apple check also records rapid search text loss and the signed Checkbox limit.

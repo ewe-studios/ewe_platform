@@ -28,3 +28,15 @@ Record the host, inputs, observed results and action counts. Attach captures for
 Run the [writing check](../checks/01-coverage/check.md) separately.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Restore the Kit example
+
+Use the [Kit Diff image](../../../design/explorer-review/reference/light/24-diff.jpg) and the linked Kit story.
+Start with the pull request example in `src/retry.rs`.
+Show the change from three attempts to five and the separate delay calculation change.
+Show each source line with its old and new line numbers.
+Use the Kit colors for added, removed and changed text.
+Keep the review comment beside the changed delay.
+Check both directions of navigation, Unified, Split, search, options and the unchanged file.
+Keep the selected change when the mode changes. Copy source text without the gutter.
+Check the desktop detail against the image. Keep the compact preview separate.

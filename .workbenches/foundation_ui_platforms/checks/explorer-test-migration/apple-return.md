@@ -78,6 +78,10 @@ The rebuilt signed Server passes all seven simulator cases in 192.416 seconds. M
 SpringBoard records a termination signal (SIGTERM) for the app at 08:25:46 on December 16.
 This occurs at the end of the final passing test. The test runner then exits normally.
 
+The interactive signed catalog shows Components, the search input, and live previews after returning from a story.
+The Checkbox card shows `Update this client to try Checkbox.` and omits its open action on this connection.
+The current Swift client declares wire vocabulary 15. [Issue 2569](https://github.com/ewe-studios/ewe_platform/issues/2569) tracks the signed capability limit.
+
 ## Local launch and catalog actions
 
 Rebuild the [Local fixture](apple-local-build.md) against the catalog change and install it over the existing simulator app.
@@ -86,6 +90,9 @@ In the simulator, paced typing shows Avatar and removes Checkbox from the filter
 Clear text restores Checkbox. The detail opens and shows the selected-files count.
 The test returns to the catalog, selects Stories, opens Focused Command, and reads File.
 The check passes in 33.062 seconds on the production Local application.
+
+The production rapid-input test expects `Avatar` and reads `A` from the search field after typing the complete query.
+The test fails at that label assertion. [Issue 2568](https://github.com/ewe-studios/ewe_platform/issues/2568) tracks the text loss.
 
 ## Controlled wrong results
 

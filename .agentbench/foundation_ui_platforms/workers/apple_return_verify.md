@@ -11,3 +11,7 @@ Mac. Recheck Apple direct story return after 3b988b055 and verify the seven sign
 ## 1 · active
 
 Mac. Verify seven Local and seven signed Apple examples, direct return, lazy catalog and rapid typing. Repair stale Gallery integration check separately.
+
+## 2 · active
+
+Mac. Preserve Apple language verification. Prioritize Story 33 Editor and Story 34 Editor Diff using the Kit source and failing examples first.

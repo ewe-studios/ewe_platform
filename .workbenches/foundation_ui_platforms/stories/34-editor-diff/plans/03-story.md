@@ -15,3 +15,12 @@ Open the matching example in the gallery. Run the case in Local and signed Serve
 1. Identify the public behavior or example in the linked Kit source.
 2. Connect the gallery story to the outcome in the feature.
 3. Run the case and record the observed result.
+
+## Restore the Kit comparison
+
+Use the [Kit Editor Diff image](../../../design/explorer-review/reference/light/27-editor-diff.jpg) and the linked Kit story.
+Show the original and modified `editor_preview.rs` source in aligned panes.
+Use the Kit replacements for progress, the schedule message and each spacing call.
+Mark only the changed rows. Align the number columns at the center by default.
+Check both scroll directions, both gutter positions, icons and the source text after each action.
+Compare the desktop detail with the reference image at its original size.
