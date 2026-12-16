@@ -1,16 +1,16 @@
 # Tree — Styled component plan
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision remains proposed. Product work stays paused.
 
 ## Test plan
 
-1. Set up this case. A file appears beneath an expanded folder.
-2. Select the file.
-3. Verify the result. The file has the selection mark and remains indented below its parent.
+1. Compare [the light frame and rows](../checks/04-acceptance/visuals.md) with the [Kit image](../../../design/explorer-review/reference/light/83-tree.jpg).
+2. Expand src. Verify a 16-pixel indent and the change from Folder to FolderOpen.
+3. Select tree.rs. Move focus away. Check the File symbol and selection remain while the ring clears.
+4. Repeat with the dark theme. Record the missing dark reference separately.
 
 ## Implementation plan
 
-Render the configured variant. Compare the visible result in light and dark themes.
-Record the scenario evidence against [the feature](../features/02-styled-component.md).
+Keep row width fixed across depths. Apply indentation inside the row. Clip scrolling content inside the frame.
 
-- [Kit visual references](../research/01-source.md#reference-images)
+Record evidence against [the feature](../features/02-styled-component.md).

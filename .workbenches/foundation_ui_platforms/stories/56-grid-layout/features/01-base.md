@@ -8,7 +8,7 @@ Check the state or output without rendering a window.
 
 ## Verbs (actions)
 
-- Drag the first card into the occupied cell.
+- Drag Orders three columns right onto Visitors.
 
 ## Scope
 
@@ -16,7 +16,7 @@ Exercise the stated operation and compare state or geometry in a headless fixtur
 
 ## Laws
 
-- The two cards finish in separate cells.
+- Orders stays at column 6 and Visitors stays at column 9.
 
 ## Invariants
 
@@ -25,12 +25,12 @@ Exercise the stated operation and compare state or geometry in a headless fixtur
 ## Scenarios
 
 ```gherkin
-Rule: The two cards finish in separate cells
+Rule: Orders stays at column 6 and Visitors stays at column 9
 
-  Scenario: The two cards finish in separate cells
-    Given Two cards occupy adjoining cells and collision prevention is on
-    When I drag the first card into the occupied cell
-    Then The two cards finish in separate cells
+  Scenario: Orders stays at column 6 and Visitors stays at column 9
+    Given Orders and Visitors start at columns 6 and 9 in Free mode with Prevent collision on
+    When I drag Orders three columns right onto Visitors
+    Then Orders stays at column 6 and Visitors stays at column 9
 ```
 
 

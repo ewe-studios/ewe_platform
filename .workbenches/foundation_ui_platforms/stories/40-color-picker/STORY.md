@@ -20,38 +20,38 @@ I open the ColorPicker example or its shared host in the gallery.
 ## Behaviours
 
 - Separate hover from selection.
-- Restore the selected swatch after preview.
+- Keep the committed trigger during preview.
 - Commit a color in the picker example.
 
 ## Examples
 
 ### Example Separate hover from selection
 
-I move away from red. The committed color remains blue.
+I move away from red. The committed color remains indigo.
 
 #### Narratives
 
-1. Blue is committed and red is the hover preview.
+1. Indigo is committed and red is the hover preview.
 2. I move away from red.
-3. The committed color remains blue.
+3. The committed color remains indigo.
 
 #### Activities
 
 - Separate hover from selection.
 
-### Example Restore the selected swatch after preview
+### Example Keep the committed trigger during preview
 
-I leave the swatch. The trigger shows blue again.
+I leave the swatch. The trigger shows indigo throughout.
 
 #### Narratives
 
-1. A red swatch preview is active over committed blue.
+1. A red swatch preview is active over committed indigo.
 2. I leave the swatch.
-3. The trigger shows blue again.
+3. The trigger shows indigo throughout.
 
 #### Activities
 
-- Restore the selected swatch after preview.
+- Keep the committed trigger during preview.
 
 ### Example Commit a color in the picker example
 
@@ -59,7 +59,7 @@ I select the previewed swatch. Selection updates the committed swatch once.
 
 #### Narratives
 
-1. Theme Color previews a swatch that differs from its committed value.
+1. The accent popup previews red-500 over indigo-500.
 2. I select the previewed swatch.
 3. Selection updates the committed swatch once.
 
@@ -94,3 +94,13 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery examples
+
+I start with #6366F1 in Theme Color and the first Color Select. The second field says “Pick a color”.
+I hover over red-500. Only the popup shows #EF4444. Escape leaves both indigo values intact.
+I select green-500 in the first field. That field shows #22C55E.
+I preview a swatch in the blank field and enter #FF0000. The field keeps red when I try #GG0000.
+I change size and see all three colors stay independent.
+
+[Kit capture](../../design/explorer-review/reference/light/17-colorpicker.jpg) · [Section measurements](checks/04-acceptance/visuals.md)

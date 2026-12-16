@@ -22,7 +22,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Compare seconds and disabled input | With seconds shows 09:00:00 and Disabled is visible | I increment the seconds segment | With seconds shows 09:00:01 and Disabled retains its value |
+| Compare seconds and disabled input | With seconds shows 09:30:00 and Disabled is visible | I increment the seconds segment | With seconds shows 09:30:01 and Disabled stays at 09:30 |
 
 ## Record the result
 
@@ -40,3 +40,5 @@ python3 -B checks/visual-reference/check.py --story 39-time-field
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [measured section anchors](../04-acceptance/visuals.md) for the light comparison.

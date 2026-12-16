@@ -1,6 +1,6 @@
 # StatusBar — Base plan
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. These revisions await review. Product work remains paused.
 
 ## Test plan
 
@@ -13,3 +13,9 @@ The owner approves this plan on 15 December 2026.
 
 Use a headless fixture. Exercise the supported operation and read the resulting state.
 Record the scenario evidence against [the feature](../features/01-base.md).
+
+## Additional checks
+
+1. Count one callback per command and zero for static labels.
+2. Compare the [five placement cases](../checks/04-acceptance/visuals.md#alignment) with different end widths.
+3. Check insertion order and clip each region separately when space runs out.

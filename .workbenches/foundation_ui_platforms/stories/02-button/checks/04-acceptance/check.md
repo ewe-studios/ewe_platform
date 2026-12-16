@@ -8,3 +8,33 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 - [View 2](../../../../design/explorer-review/reference/light/10-button-page2.jpg)
 
 [Dark appearance · 10-button](../../../../design/explorer-review/reference/dark/10-button.jpg)
+
+[Section measurements and visual checks](visuals.md)
+
+Run the Button desktop scenarios in Local and signed Server modes. Compare all 26 cases and four size rows.
+Record failures separately from the visual checks. Product verification remains pending.
+
+## Executable coverage
+
+Use the desktop headless target and filter on `button::`. Each scenario runs in both modes.
+Numbers follow the order in [gallery.feature](gallery.feature). The size table follows case 26.
+
+| Cases | Executable examples |
+| --- | --- |
+| 1, 16, 22 | `toolbar`, `complete_story_in_kit_order`, `groups` |
+| 2, 18, 20 | `ordered_faces_and_unlabelled_symbols`, `icon_row` |
+| 3 | `progress_matches_four_labels_and_sweeps`, `progress_shows_each_percentage` |
+| 4, 17 | `holding_preserves_the_label_and_target`, `release_keeps_the_story_without_a_receipt` |
+| 5, 6, 23 | `disabled`, `loading` |
+| 7, 9 | `selected_and_shadow` |
+| 8, 25 | `compact` |
+| 10, 11, 24, 26 | `exact_section_copy_and_actions`, `reference_rows`, `outline_colors`, `ordered_faces_and_unlabelled_symbols` |
+| 12, 13, 14 | `groups`, `single`, `multiple` |
+| 15, 21 | `custom_color`, `sizes`, `ordered_faces_and_unlabelled_symbols` |
+| 19 | `caret` |
+| Size table | `sizes`, `each_size_choice_selects_only_its_size_at_both_widths` |
+
+The held and released checks measure label, geometry and route. Check the shadow visually.
+The Shadow option check measures selection independently. Inspect the theme change visually.
+The drawing checks compare contour structure, direction and arc sweeps. Compare the rendered shapes with the images.
+The host reports invocation. It cannot count Kit console events or prove that an unchanged screen received a pointer callback.

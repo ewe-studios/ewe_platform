@@ -2,7 +2,9 @@
 
 ## Context
 
-Check the rendered layout and state.
+Check the [measured Kit layout](../checks/04-acceptance/visuals.md) in both themes.
+Keep ID, Market, Name and Symbol on the left. Keep Price on the right.
+Start without stripes. Enable Striped Rows and compare three consecutive backgrounds.
 
 ## Verbs (actions)
 
@@ -18,7 +20,7 @@ Render the stated variant and compare the named visual result in both themes.
 
 ## Invariants
 
-- Scrolling leaves the column order unchanged.
+- Scrolling moves Volume. It leaves the fixed edges, row heights, values and column order unchanged.
 
 ## Scenarios
 

@@ -1,20 +1,18 @@
 # Tree — Story plan
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision remains proposed. Product work stays paused.
 
 ## Test plan
 
-1. Set up this case. The File tree example has a Select Item control.
-2. Select an item with that control.
-3. Verify the result. Selection details show the same item as the selected tree row.
-4. Set up the second case. A folder in File tree is expanded.
-5. Activate its disclosure control.
-6. Verify the result. Its descendant rows disappear from the visible list.
-7. Collapsing a folder hides its descendants from the visible rows.
+1. Run all [14 examples](../checks/04-acceptance/gallery.feature) locally and through the in-process server.
+2. Use the browser sample for file actions. Use the captured repository for the Mac list.
+3. Compare [the Kit image](../../../design/explorer-review/reference/light/83-tree.jpg) with the [visual checks](../checks/04-acceptance/visuals.md).
+4. Check command logs and clipboard values separately from visible selection.
 
 ## Implementation plan
 
-Open the example by its name. Use its visible controls and record each result.
-Record the scenario evidence against [the feature](../features/03-story.md).
+Load the directory before choosing a root. Exclude ignored paths and .git. Sort folders first and then sort labels within each group.
+Use the fixed browser hierarchy on the web. Keep the full path for mod.rs.
+Show one section with one tree. Route Enter and menu actions to the selected entry. Keep commands diagnostic.
 
-- [Kit visual references](../research/01-source.md#reference-images)
+Record evidence against [the feature](../features/03-story.md).

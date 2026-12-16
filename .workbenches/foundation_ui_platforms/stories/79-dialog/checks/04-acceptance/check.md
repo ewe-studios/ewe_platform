@@ -10,3 +10,8 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 [Dark appearance · 23-dialog-open](../../../../design/explorer-review/reference/dark/23-dialog-open.jpg)
 
 [Dark appearance · 23-dialog](../../../../design/explorer-review/reference/dark/23-dialog.jpg)
+
+Use the [section measurements and open states](visuals.md) for each comparison.
+Run all 29 scenarios separately in Local and signed Server modes.
+Use a fresh page before each scenario. Record the first differing value, geometry or action.
+Keep visual checks open until the corresponding capture or observation exists.

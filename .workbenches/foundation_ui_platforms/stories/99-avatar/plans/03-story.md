@@ -41,3 +41,11 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Kit registers `AvatarStory` for this panel. Compare named and unnamed portraits. Test portrait removal in the base example. Compare the simultaneous gallery states separately. Check the user and building symbols.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Gallery verification
+
+Follow the [nine cases](../checks/04-acceptance/gallery.feature) in both modes.
+Check the exact copy, section order, image bytes, fallback outlines, overlap order and visible limits.
+Select each size and check every diameter. Reject unexpected controls, extra overflow and incorrect menu states.
+Use the [section measurements](../checks/04-acceptance/visuals.md) for the remaining capture checks.
+Product changes remain on hold.

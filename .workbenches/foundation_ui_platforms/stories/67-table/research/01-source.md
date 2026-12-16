@@ -13,7 +13,7 @@ The gallery registers [TableStory](https://github.com/longbridge/gpui-kit/blob/1
 
 ## Questions and answers (Q&A)
 
-- **What should the example show?** Both show Credit Card and $250.00 in their Method and Amount columns.
+- **What should the example show?** Both show Credit Card and $250.00. Only Bordered labels the Method column.
 - **What else should the check observe?** Changing size preserves the invoice order.
 - **What is the record status?** These source observations support proposed checks.
 

@@ -14,7 +14,7 @@ Feature: Empty in the component gallery
   Scenario: Choose Reset example
     Given a project exists
     When I choose Reset example
-    Then the initial two project actions return
+    Then No projects yet, Create project, Import sample and Learn more replace the project and Reset example
 
   Scenario: Choose Import sample
     Given no projects exist
@@ -24,42 +24,45 @@ Feature: Empty in the component gallery
   Scenario: Choose Upload files…
     Given the outlined cloud storage example is empty
     When I choose Upload files…
-    Then the prompt explains how to select files for upload
+    Then Upload files says "Connect your file picker to this action to choose files for upload."
 
   Scenario: Choose Refresh
     Given No notifications is visible
     When I choose Refresh
-    Then the result reads No new notifications
+    Then a notification reads No new notifications and the panel still says No notifications
 
   Scenario: Choose Leave a message…
     Given Alex is offline
     When I choose Leave a message…
-    Then Message Alex appears above the original empty state
+    Then Message Alex says "Your message composer can open here while the empty state stays in the background."
 
   Scenario: Choose Invite members…
     Given the avatar group shows no team members
     When I choose Invite members…
-    Then the invitation prompt appears and the team stays empty
+    Then Invite members says "Your invitation form can compose the existing Input and Button components here."
 
   Scenario: Search for Archive
-    Given Search shows Design system, Website and Mobile app
+    Given I cleared Archive and see Design system, Website and Mobile app
     When I search for Archive
     Then No projects found replaces the three projects and offers Clear search
 
   Scenario: Choose Clear search
-    Given Archive has no results
+    Given I created Untitled project and Archive has no results
     When I choose Clear search
-    Then the query clears and all three projects return in order
+    Then the query clears and focus returns to Search projects…
+    And Design system, Website and Mobile app return in order while Untitled project stays in Default
 
   Scenario: Focus Search pages…
     Given Custom content is visible
-    When I focus Search pages…
-    Then the input accepts text inside the empty state and the documentation link remains available
+    When I focus Search pages… and type guide
+    Then Search pages… contains guide and Search projects… still contains Archive
+    And Read the documentation requests https://gpui-kit.com/docs/getting-started
 
   Scenario: Read the constrained message
     Given the narrow panel is visible
     When I read the constrained message
-    Then 还没有共享文件 and its supporting content wrap within the panel without clipping
+    Then 还没有共享文件 appears above "将文件添加到此项目后，团队成员就能在这里查看、讨论和继续编辑。较长的说明也应该完整显示。"
+    And the description wraps above 添加文件… inside the left-aligned panel at most 20 root font sizes wide
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -91,7 +94,7 @@ Feature: Empty in the component gallery
   Scenario: Search for wEb
     Given the project search is empty
     When I search for wEb
-    Then only Website remains
+    Then only Website remains with a Folder icon and no Clear search action
 
   Scenario: Choose 添加文件…
     Given the shared files example is visible

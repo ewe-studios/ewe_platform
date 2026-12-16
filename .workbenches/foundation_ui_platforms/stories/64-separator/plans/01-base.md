@@ -1,6 +1,6 @@
 # Separator — Base plan
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
 
 ## Test plan
 
@@ -13,3 +13,5 @@ The owner approves this plan on 15 December 2026.
 
 Use a headless fixture. Exercise the supported operation and read the resulting state.
 Record the scenario evidence against [the feature](../features/01-base.md).
+
+Keep Before and After outside the gallery. Repeat traversal with both line patterns.

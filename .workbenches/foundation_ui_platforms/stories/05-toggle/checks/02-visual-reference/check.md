@@ -48,3 +48,6 @@ python3 -B checks/visual-reference/check.py --story 05-toggle
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [measured Kit sections](../04-acceptance/visuals.md) for the light Medium comparison.
+Size is a toolbar menu above Default. It is not a fifth section.

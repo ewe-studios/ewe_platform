@@ -38,3 +38,18 @@ Rule: The selected record has the matching identity
 ## Verification
 
 Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
+
+```gherkin
+Rule: Preserve row identity and layout
+
+Scenario: Reject a filtered record
+  Given the search "hArBoR" leaves only Harbor Labs
+  When I select Fine Art
+  Then selection fails
+  And I can select Harbor Labs
+
+Scenario: Keep the viewport on an invalid jump
+  Given the last visible row is Fine Art in a three-row viewport
+  When I request a missing key or slot 3
+  Then the same three rows keep their order and selection
+```

@@ -1,6 +1,6 @@
 # Plan for Dropdown Button gallery example
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. Product work remains paused during this review.
 
 ## Implementation
 
@@ -18,3 +18,9 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Acceptance review
+
+Run all 25 examples in Local and signed Server modes. Use a fresh gallery per example.
+Check each of the nine command results and menu closure. Compare the five options and four sizes.
+Use the [gallery cases](../checks/04-acceptance/gallery.feature) and [Kit comparison](../checks/04-acceptance/visuals.md).

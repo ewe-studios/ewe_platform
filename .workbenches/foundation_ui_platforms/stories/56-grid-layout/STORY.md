@@ -7,7 +7,7 @@ I use the component explorer to learn how GridLayout works.
 ## Product goals
 
 - Arrange dashboard cards within a grid.
-- Make this result observable. The original card bounds return.
+- Restore seven Dashboard tiles without changing the four Drag Handle tiles.
 
 ## Owner's outcome
 
@@ -15,30 +15,32 @@ As an application user, I want to arrange dashboard cards within a grid.
 
 ## Start
 
-The editable Dashboard contains a card that has moved.
+I open Dashboard with Vertical and Editable active. Prevent collision and One column are off.
 
 ## Behaviours
 
-- The two cards finish in separate cells.
-- The cards appear in one column within the available width.
+- Prevent collision keeps Orders out of Visitors. Notes stays pinned.
+- One column shows a read-only copy in reading order. Turning it off restores the stored layout.
 
 ## Examples
 
 ### Narratives
 
-1. The editable Dashboard contains a card that has moved.
-2. Choose Reset layout.
-3. The original card bounds return.
+1. I open Dashboard with Vertical and Editable active. Prevent collision and One column are off.
+2. Choose Free. Shrink Revenue and move Orders below the last row.
+3. Choose Reset layout.
+4. The original bounds return. The report reads “Selected: orders”.
 
 ### Activities
 
-- Check the main interaction from the explorer.
+- Compare pointer moves and corner resizing with Arrow and Shift plus Arrow.
+- Drag the lower Orders header and body separately. Only its header moves the tile.
 - Turning Editable off prevents the same drag from moving the card.
 
 ## Entities and aggregates
 
-- The example owns its inputs and reports the visible result.
-- GridLayout groups the state used in the example. Two cards occupy adjoining cells and collision prevention is on.
+- Dashboard reports all seven areas after a change. A selection alone shows the selected name before the first change.
+- Drag Handle owns a separate six-column layout. Dashboard uses twelve columns.
 
 ## End
 

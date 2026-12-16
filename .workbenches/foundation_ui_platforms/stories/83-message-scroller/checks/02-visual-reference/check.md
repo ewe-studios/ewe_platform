@@ -43,3 +43,5 @@ python3 -B checks/visual-reference/check.py --story 83-message-scroller
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+[Measured positions and missing views](../04-acceptance/visuals.md) distinguish visible evidence from source dimensions.

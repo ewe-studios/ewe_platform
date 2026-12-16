@@ -7,7 +7,7 @@ I use Questionnaire to correct a rejected answer and retain earlier answers. The
 ## Product goals
 
 - Let me correct a rejected answer and retain earlier answers.
-- Keep the same outcome in Local and signed Server modes where the gallery supports them.
+- Keep the same outcome in Local and signed Server modes in the gallery.
 
 ## Owner's outcome
 
@@ -27,13 +27,13 @@ I open the Questionnaire example or its shared host in the gallery.
 
 ### Example Retain earlier answers after correction
 
-I correct the Runtime answer. The result contains Pat and the corrected Runtime answer.
+I fix the workspace answer and submit again. The workspace submits Team and Question prompts stays selected in Complete flow.
 
 #### Narratives
 
-1. Name holds Pat and Runtime has a rejected answer.
-2. I correct the Runtime answer.
-3. The result contains Pat and the corrected Runtime answer.
+1. Question prompts is selected and the workspace has an external error.
+2. I fix the workspace answer and submit again.
+3. The workspace submits Team and Question prompts stays selected in Complete flow.
 
 #### Activities
 
@@ -41,13 +41,13 @@ I correct the Runtime answer. The result contains Pat and the corrected Runtime 
 
 ### Example Attach an error to its question
 
-I view that question. Its error appears next to its answer.
+I view that question. Both workspace choices have red borders and the error appears below Team.
 
 #### Narratives
 
-1. A server error targets Runtime.
+1. A server error targets the workspace question.
 2. I view that question.
-3. Its error appears next to its answer.
+3. Both workspace choices have red borders and the error appears below Team.
 
 #### Activities
 
@@ -55,13 +55,13 @@ I view that question. Its error appears next to its answer.
 
 ### Example Correct a submitted answer
 
-I activate Fix and submit again. The result contains the corrected answer and earlier selections.
+I activate Fix and submit again. The workspace submits Team after the error clears and Complete flow keeps Question prompts.
 
 #### Narratives
 
-1. an answered draft displays a server error in Validation and external errors.
+1. Personal has the workspace error and Complete flow has Question prompts selected.
 2. I activate Fix and submit again.
-3. The result contains the corrected answer and earlier selections.
+3. The workspace submits Team after the error clears and Complete flow keeps Question prompts.
 
 #### Activities
 
@@ -73,7 +73,7 @@ Answer, question identity, and external error. The gallery connects these entiti
 
 ## End
 
-I can check that the result contains the corrected answer and earlier selections.
+I can check that the workspace submits Team after the error clears and Complete flow keeps Question prompts.
 
 ## Checks
 

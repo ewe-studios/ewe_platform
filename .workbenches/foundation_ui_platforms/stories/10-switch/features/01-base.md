@@ -11,12 +11,23 @@ The base control specifies the Switch result for a consumer that has no renderer
 ```gherkin
 Feature: Switch behavior
 
-  Rule: The setting changes to on and emits one change
+  Rule: Only available settings request a change
 
     Scenario: Activate it once
       Given a labeled switch is off and enabled
       When I activate it once
       Then the setting changes to on and emits one change
+
+    Scenario: Turn an available setting off
+      Given Product updates is on
+      When I activate it once
+      Then the application receives one request for off
+      And the switch reflects the value the application returns
+
+    Scenario: Reject unavailable input
+      Given Airplane mode is on and unavailable
+      When I try to activate the label or the track
+      Then the value stays on and the control sends no request
 ```
 
 ## Verbs (actions)

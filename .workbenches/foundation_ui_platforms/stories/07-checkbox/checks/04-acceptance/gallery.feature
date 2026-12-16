@@ -135,3 +135,19 @@ Feature: Checkbox in the component gallery
       | Small |
       | Medium |
       | Large |
+
+  Scenario: Compare the five sections at Medium
+    Given Checkbox opens at Medium in the reference window
+    When I compare each section with its matching light or dark capture
+    Then exactly twelve boxes appear in the five sections
+    And Default and Disabled each center a pair on one row
+    And Without label centers one empty square
+    And the three files start 24 logical pixels to the right of All files
+    And the Labels rows each span 320 logical pixels and only account wraps
+    And no extra file group, missing mark or clipped label appears
+
+  Scenario: Choose a size from one menu
+    Given the toolbar shows Size: Medium
+    When I open Size
+    Then the menu lists XSmall, Small, Medium and Large in order
+    And only Medium has a check

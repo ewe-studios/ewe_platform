@@ -2,7 +2,7 @@
 
 ## Context
 
-Kit registers `AlertStory` for this component. Use Banner as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `AlertStory` for this component. Compare all four sections in order. Medium starts checked.
 
 ## Actions
 
@@ -15,7 +15,8 @@ The gallery connects the example to user input. It leaves the application data u
 ## Laws
 
 - L1. I close the read-only reporting banner. The reporting banner disappears and the desktop update notice remains.
-- L2. When I close Scheduled maintenance, maintenance stays visible and the four remaining banners keep their order.
+- L2. When I close Scheduled maintenance, maintenance stays visible and the current banners keep their order.
+- L3. Size changes padding on every visible alert. It preserves each message and symbol.
 
 ## Invariants
 
@@ -50,9 +51,9 @@ Feature: Alert — Gallery acceptance
 
 [![Light · Default, Variants, Banner, Custom icon heading and description](../../../design/explorer-review/reference/light/03-alert.jpg)](../../../design/explorer-review/reference/light/03-alert.jpg)
 
-### Light · Default answer tail, Variants, Banner, Custom icon including overlap details
+### Light · Default list tail, Variants, Banner, Custom icon including overlap details
 
-[![Light · Default answer tail, Variants, Banner, Custom icon including overlap details](../../../design/explorer-review/reference/light/03-alert-page2.jpg)](../../../design/explorer-review/reference/light/03-alert-page2.jpg)
+[![Light · Default list tail, Variants, Banner, Custom icon including overlap details](../../../design/explorer-review/reference/light/03-alert-page2.jpg)](../../../design/explorer-review/reference/light/03-alert-page2.jpg)
 
 ### Dark · Default, Variants, Banner, Custom icon heading and description
 
@@ -62,7 +63,7 @@ Feature: Alert — Gallery acceptance
 
 ## Verification
 
-Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
+Run the same example in Local and signed Server modes. Compare the complete visible result and available actions.
 Check all scenarios against their stated results. Record any difference before visual review.
 
 [Story](../STORY.md) · [Proposed plan](../plans/03-story.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
@@ -79,4 +80,6 @@ Keep a capture for each layout. The source links identify examples only.
 | Default | Workspace settings saved uses the selected size. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_story.rs#L65-L79) |
 | Variants | The payment error differs from Transfer submitted. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_story.rs#L82-L126) |
 | Banner | Closing the reporting notice leaves the update visible. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_story.rs#L129-L181) |
-| Custom icon | The calendar accompanies the overlap warning. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_story.rs#L184-L196) |
+| Custom icon | The calendar accompanies the neutral overlap notice. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_story.rs#L184-L196) |
+
+[Measured Kit layouts and exact section content](../checks/04-acceptance/visuals.md)

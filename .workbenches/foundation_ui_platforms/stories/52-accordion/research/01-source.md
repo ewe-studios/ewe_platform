@@ -13,7 +13,7 @@ The gallery registers [AccordionStory](https://github.com/longbridge/gpui-kit/bl
 
 ## Questions and answers (Q&A)
 
-- **What should the example show?** Only the animation answer remains visible.
+- **What should the example show?** Each group starts with its first answer open. Opening animation replaces accessibility in Default only.
 - **What else should the check observe?** Keep the disabled section closed when I activate it.
 - **What is the record status?** These source observations support proposed checks.
 

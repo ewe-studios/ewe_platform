@@ -2,11 +2,11 @@
 
 ## Context
 
-Kit registers `NotificationStory` for this component. Use Keyed and Title and description as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `NotificationStory` for this component. Review both toolbar controls and all eleven sections. These scenarios describe proposed Foundation outcomes.
 
 ## Actions
 
-A Notification and B Notification each appear once in Keyed. I choose A Notification again. Check that one A notice replaces the earlier A and B stays visible.
+I choose A Notification and B Notification in Keyed. I choose A Notification again. Check that one A notice replaces the earlier A and B stays visible.
 
 ## Scope
 
@@ -27,7 +27,7 @@ The gallery connects the example to user input. It leaves the application data u
 Feature: Notification — Gallery acceptance
   Rule: Each task key identifies at most one visible notice
     Scenario: Distinguish task notices
-      Given A Notification and B Notification each appear once in Keyed
+      Given I choose A Notification and B Notification in Keyed
       When I choose A Notification again
       Then one A notice replaces the earlier A and B stays visible
 
@@ -38,6 +38,8 @@ Feature: Notification — Gallery acceptance
 ```
 
 ## Kit sections and images
+
+[Measured section layouts and source states](../checks/04-acceptance/visuals.md)
 
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
@@ -78,8 +80,8 @@ Keep a capture for each layout. The source links identify examples only.
 | Unique | Repeated triggers replace the same type. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/notification_story.rs#L268-L285) |
 | Keyed | A and B each retain one entry. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/notification_story.rs#L288-L317) |
 | Action | Retry dismisses the notice without a visible result. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/notification_story.rs#L320-L352) |
-| Lifecycle | Closing does not invoke the body action. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/notification_story.rs#L355-L381) |
+| Lifecycle | Both paths dismiss. Close skips the body action. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/notification_story.rs#L355-L381) |
 | Placement per notification | Only the selected notice changes position. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/notification_story.rs#L384-L399) |
 | System notification | System only adds no in-app copy on a supported host. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/notification_story.rs#L404-L449) |
 | Custom content | The supplied content replaces the default body. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/notification_story.rs#L452-L466) |
-| Manual close | The entry remains until Dismiss All. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/notification_story.rs#L471-L497) |
+| Manual close | Dismiss All removes only the manual entry. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/notification_story.rs#L471-L497) |

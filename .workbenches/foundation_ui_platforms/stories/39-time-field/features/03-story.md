@@ -14,14 +14,14 @@ Feature: TimeField Gallery story
     Scenario: Compare seconds and disabled input
       Given With seconds shows 09:30:00 and Disabled is visible
       When I increment the seconds segment
-      Then With seconds shows 09:30:01 and Disabled retains its value
+      Then With seconds shows 09:30:01 and Disabled stays at 09:30
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Compare seconds and disabled input | With seconds shows 09:30:01 and Disabled retains its value. |
+| Compare seconds and disabled input | With seconds shows 09:30:01 and Disabled stays at 09:30. |
 
 ## Scope
 
@@ -55,9 +55,16 @@ Run the case in the preview and detail where available. Record each result for L
 
 ## Named acceptance checks
 
-- **Default.** Open. Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [time_field_story.rs:97](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/time_field_story.rs#L97-L109)
-- **With seconds.** Open. Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [time_field_story.rs:112](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/time_field_story.rs#L112-L114)
-- **12-hour clock.** Open. Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [time_field_story.rs:117](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/time_field_story.rs#L117-L119)
-- **Disabled.** Open. Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [time_field_story.rs:122](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/time_field_story.rs#L122-L126)
-- **Invalid.** Open. Trigger the state, verify explanatory text and semantics, then run recovery or clear the state where supported. [time_field_story.rs:129](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/time_field_story.rs#L129-L135)
-- **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/time_field_story.rs#L87)
+Use the [section measurements and image links](../checks/04-acceptance/visuals.md) for each row.
+Run the [16 gallery cases](../checks/04-acceptance/gallery.feature) in both modes.
+
+- **Default.** Edit minutes with Up and Down. Type 14 in hours. Only this field updates the report.
+- **With seconds.** Type 45 or step from 00 to 01. Preserve the other four times.
+- **12-hour clock.** Type p then a in the period. Keep 09:30 throughout.
+- **Disabled.** Reject focus and a pointer attempt followed by Up. Keep 09:30 and emit no change.
+- **Invalid.** Start with a red border. Keep the border when minutes change to 31.
+- **Panel controls.** Apply XSmall, Small, Medium and Large to all fields. Retain each edit.
+
+## Glossary
+
+AM means before noon. PM means after noon. XSmall means extra small.

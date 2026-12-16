@@ -31,3 +31,10 @@ Read each diagnostic before repeating the check.
 Return the command, output, exit code and Kit revision. This check does not exercise the product.
 
 [Story](../../STORY.md)
+
+[Section measurements and limits](../../checks/04-acceptance/visuals.md) · [Light Kit image](../../../../design/explorer-review/reference/light/44-marker.jpg)
+
+Run all 13 [gallery cases](../../checks/04-acceptance/gallery.feature) in both modes.
+Compare ten sections and 34 rows. Keep Retry with the failed send only.
+The Status failure has no action. Neither button has a Kit callback.
+The loading examples appear together. Exclude Project files, Start loading and reset controls from detail.

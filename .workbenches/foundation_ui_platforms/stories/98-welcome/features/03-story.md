@@ -48,7 +48,12 @@ I2. Repeating an observation leaves the introduction and selection unchanged.
 
 | Section or state | Expected appearance |
 | --- | --- |
-| Introduction | The centered Kit logo appears above the title and language links. |
+| Header | Introduction and its description stay above the scrolling article. |
+| Opening | Center the Kit logo above GPUI Kit. Align languages, badges and prose left. |
+| Dependencies | Show the three tree rows, extension note and recipe link before Features. |
+| Features | Keep the 15 ordered labels and descriptions. |
+| Framework Architecture | Show the layer table, diagram, quotation, guidance and ecosystem pairs in order. |
+| Showcase through License | Follow case 11. Keep Desktop Gallery (Story) selectable under Development. |
 
 ### Light · GPUI Kit, English and Chinese links, documentation, dependency tree, Features through Code Editor
 
@@ -85,3 +90,5 @@ See the [proposed plan](../plans/03-story.md) for the test and production bounda
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+[Measured Kit layout and visual checks](../checks/04-acceptance/visuals.md)

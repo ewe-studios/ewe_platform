@@ -15,15 +15,15 @@ Feature: Styled Select
 
   Rule: The focused row and selected row have distinct indicators
 
-    Scenario: Move focus to English without confirming
-      Given Language is open with French selected
-      When I move focus to English without confirming
+    Scenario: Move focus to Go without confirming
+      Given Language is open with Rust selected
+      When I move focus to Go without confirming
       Then the focused row and selected row have distinct indicators
 ```
 
 ## Verbs (actions)
 
-I move focus to English without confirming.
+I move focus to Go without confirming.
 
 ## Scope
 
@@ -31,7 +31,7 @@ Use the base behavior to show selected, focused or disabled states where applica
 
 ## Laws
 
-When I move focus to English without confirming, the focused row and selected row have distinct indicators.
+When I move focus to Go without confirming, the focused row and selected row have distinct indicators.
 
 ## Invariants
 

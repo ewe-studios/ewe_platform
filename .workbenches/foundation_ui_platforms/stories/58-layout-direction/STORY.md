@@ -7,7 +7,7 @@ I use the component explorer to learn how LayoutDirection works.
 ## Product goals
 
 - Use the same form when the reading direction changes.
-- Make this result observable. The example places the Arabic form controls in right-to-left order.
+- Reverse the application layout without losing my edits.
 
 ## Owner's outcome
 
@@ -32,8 +32,10 @@ The Arabic Form example is visible below Direction.
 
 ### Activities
 
-- Check the main interaction from the explorer.
-- A direction change preserves a checked option.
+- Select الملف الشخصي and then الإعدادات. Change the name to ليلى and search for كتاب.
+- Turn off الإشعارات, set volume to 100 and check تذكرني.
+- Change direction twice. Keep the selected tab, edits and search focus.
+- Activate حفظ, إلغاء and التالي. None submits, clears or replaces the form.
 
 ## Entities and aggregates
 

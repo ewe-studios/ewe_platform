@@ -31,3 +31,10 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Observe the result without a window or theme.
 
 [Source index](../research/01-source.md)
+
+[Section measurements and limits](../checks/04-acceptance/visuals.md) · [Light Kit image](../../../design/explorer-review/reference/light/44-marker.jpg)
+
+Product work remains paused. The earlier approval does not cover these corrections.
+
+Use the same busy message for both styles. A supplied Info icon suppresses the automatic spinner.
+Keep the icon during shimmer. Disable loading and check that the message remains without motion.

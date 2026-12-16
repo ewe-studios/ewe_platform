@@ -25,18 +25,23 @@ I open the application and find the Checkbox control.
 
 ## Examples
 
+I open [Checkbox in Kit](checks/04-acceptance/visuals.md). I see Size above five sections.
+Default and Without label offer independent choices. Indeterminate groups three files under All files.
+Disabled keeps both values visible. Labels includes help, a wrapped notification and a separate link.
+I use the [gallery examples](checks/04-acceptance/gallery.feature) in both delivery modes.
+
 ### Example 1
 
 #### Narratives
 
-1. One of two files is checked.
+1. Only README.md is checked among README.md, Cargo.toml and main.rs.
 2. I activate All files once.
-3. I observe that both files become checked and All files becomes checked.
+3. I observe that all three files and All files become checked.
 
 #### Activities
 
 - I activate All files once.
-- I confirm that both files become checked and All files becomes checked.
+- I confirm that all three files and All files become checked.
 
 ### Example 2
 

@@ -15,6 +15,19 @@ Feature: EditorDiff Gallery story
       Given the Editor Diff panes show the same start position with mirrored gutters
       When I scroll Original
       Then Modified follows and the original and modified contents are intact
+
+  Rule: Compare both revisions of editor_preview.rs
+
+    Scenario: Open the comparison
+      Given I open the component gallery in English
+      When I choose Editor Diff
+      Then Options sits above equal panes labeled Original · editor_preview.rs and Modified · editor_preview.rs
+      And only lines 10, 38, 44 and 51 show a red minus and a green plus
+
+    Scenario: Copy a changed value
+      Given I select progress: 84. in Modified
+      When I copy the selection
+      Then the clipboard reads progress: 84. without a number or a plus sign
 ```
 
 ## Verbs (actions)
@@ -55,11 +68,6 @@ Run the case in the preview and detail where available. Record each result for L
 
 ## Named acceptance checks
 
-- **Reference behavior.** Open. The toolbar changes gutter sides and icons before line numbers. Both editor states receive the changes. Exercise the applicable controls and assert the described result. [editor_diff_story.rs:181](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_diff_story.rs#L181)
-- **Reference behavior.** Open. Both panes show read-only source. Only lines 10, 38, 44 and 51 differ. [editor_diff_story.rs:267](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_diff_story.rs#L267)
-- **Gutters face the center.** Open. Choose this gutter setup. Check both editor views. [editor_diff_story.rs:181](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_diff_story.rs#L181)
-- **Gutters on the left.** Open. Choose this gutter setup. Check both editor views. [editor_diff_story.rs:181](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_diff_story.rs#L181)
-- **Icons before line numbers.** Open. Choose this gutter setup. Check both editor views. [editor_diff_story.rs:181](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_diff_story.rs#L181)
-- **Left editor.** Try to replace 72 on line 10. Both documents keep their original text. [editor_diff_story.rs:267](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_diff_story.rs#L267)
-- **Right editor.** Try to replace 84 on line 10. Both documents keep their original text. [editor_diff_story.rs:267](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_diff_story.rs#L267)
-- **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_diff_story.rs#L267)
+Use the [section measurements](../checks/04-acceptance/visuals.md) and [gallery scenarios](../checks/04-acceptance/gallery.feature).
+Check the page title and description, Options menu, both pane labels, complete sources, marks, gutters, copying and rejected edits.
+Check both scroll directions, independent horizontal movement, folding and dragging before release.

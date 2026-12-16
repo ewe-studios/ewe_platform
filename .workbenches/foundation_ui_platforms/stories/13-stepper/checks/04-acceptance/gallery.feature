@@ -4,6 +4,8 @@ Feature: Stepper in the component gallery
     Given I have the component gallery open
     When I open Stepper
     Then the horizontal example starts on Step 2 of three and the icon example starts on Order Details
+    And the sections in order are Horizontal Stepper, Icon Stepper, Vertical Stepper and Text Center
+    And the groups contain exactly 3, 4, 4 and 3 items at Medium
     And the vertical example has four descriptions and the centered example has three
 
   Scenario: Choose Step 3
@@ -24,13 +26,13 @@ Feature: Stepper in the component gallery
 
   Scenario: Enable Disabled
     Given the examples are enabled
-    When I enable Disabled
+    When I check Disabled in Options
     Then the current steps remain visible and no step accepts a new choice
 
   Scenario: Try to select Finish
     Given Disabled is on
     When I try to select Finish
-    Then the current order step stays unchanged
+    Then Order Details stays current and the other three selections stay unchanged
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -43,7 +45,9 @@ Feature: Stepper in the component gallery
     Given the four examples are visible
     When I compare their initial positions in order
     Then the active steps are 2, 1, 3 and 1
-    And completed enabled steps retain their assigned numbers or symbols
+    And completed and current circles share the dark fill and keep their numbers or icons
+    And the icons in order are Calendar, Inbox, Frame and Info
+    And the vertical icons in order are Building2, Asterisk, Folder and CircleCheck
 
   Scenario: Compare the step descriptions
     Given Vertical Stepper and Text Center are visible

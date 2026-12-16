@@ -44,12 +44,12 @@ I open the application and find the Command control.
 
 1. The inline command example shows Calendar as a result.
 2. I confirm Calendar.
-3. I observe that the gallery reports Calendar as the action.
+3. I observe that the gallery shows section 0, row 0 under Last confirmed.
 
 #### Activities
 
 - I confirm Calendar.
-- I confirm that the gallery reports Calendar as the action.
+- I confirm that the gallery shows section 0, row 0 under Last confirmed.
 
 ## Entities and aggregates
 
@@ -58,7 +58,7 @@ I open the application and find the Command control.
 
 ## End
 
-I see that the gallery reports Calendar as the action.
+I see that the gallery shows section 0, row 0 under Last confirmed.
 
 ## Checks
 
@@ -76,3 +76,12 @@ The host owns device input. The gallery owns its route and fixture.
 See the [source evidence](research/01-source.md).
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Search for a stock
+
+I open Search Stocks and see five Popular quotes. I type “tesla” and confirm Tesla, Inc.
+The dialog closes. Last confirmed shows TSLA.US.
+I open Search Stocks again. The field is empty and the five Popular quotes return.
+An unmatched query shows “No stock found.” and keeps my previous confirmation.
+
+[First view](../../design/explorer-review/reference/light/19-command.jpg) · [Lower sections](../../design/explorer-review/reference/light/19-command-page2.jpg)

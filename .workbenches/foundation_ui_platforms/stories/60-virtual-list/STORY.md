@@ -22,12 +22,14 @@ The Standard data set and Both axes are selected.
 - The visible range includes row 50 and excludes row 1.
 - Row 25 appears in the middle of the viewport.
 
+- Check the [five grid states](checks/04-acceptance/visuals.md) and [17 gallery examples](checks/04-acceptance/gallery.feature).
+
 ## Examples
 
 ### Narratives
 
 1. The Standard data set and Both axes are selected.
-2. Choose Center 25.
+2. Choose Bottom, Row 50 and Center 25.
 3. Row 25 appears centered vertically.
 
 ### Activities
@@ -38,7 +40,7 @@ The Standard data set and Both axes are selected.
 ## Entities and aggregates
 
 - The example owns its inputs and reports the visible result.
-- VirtualList groups the state used in the example. The virtual list contains 1000 fixed-height rows.
+- VirtualList groups the state used in the example. The virtual list contains 5000 rows of height 30 pixels with four pixels between rows.
 
 ## End
 

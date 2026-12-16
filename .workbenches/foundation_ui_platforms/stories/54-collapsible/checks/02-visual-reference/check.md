@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| The detail appears under its trigger and the indicator changes direction | A row trigger is closed | I expand the row | The detail appears under its trigger and the indicator changes direction |
+| The answer appears below the question and ChevronRight changes to ChevronDown | The password question is closed | I click the question text away from the arrow | The answer appears below the question and ChevronRight changes to ChevronDown |
 
 ## Gallery
 
@@ -22,8 +22,8 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Its options become visible below the trigger | The Settings example shows Notification settings | I expand Notification settings | Its options become visible below the trigger |
-| The child row appears with its own details still hidden | The Nested example has a closed parent and child | I open the parent without activating the child | The child row appears with its own details still hidden |
+| Push, Email and SMS appear below the trigger with only Push checked | I closed the initially open Notification settings | I expand Notification settings | Push, Email and SMS appear below the trigger with only Push checked |
+| The child row appears with its own details still hidden | I closed components while ui was closed | I open the parent without activating the child | The child row appears with its own details still hidden |
 
 Use the gallery acceptance checks for these examples.
 
@@ -51,3 +51,6 @@ python3 -B checks/visual-reference/check.py --story 54-collapsible
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use [section measurements](../04-acceptance/visuals.md) for each comparison.
+Only the first five sections have a light image. Use source rules for Nested and Profile.

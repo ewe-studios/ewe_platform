@@ -45,3 +45,5 @@ Check all scenarios against their stated results. Record any difference before v
 [Story](../STORY.md) · [Proposed plan](../plans/02-styled-component.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+[Seven sections, measured positions and comparison gaps](../checks/04-acceptance/visuals.md)

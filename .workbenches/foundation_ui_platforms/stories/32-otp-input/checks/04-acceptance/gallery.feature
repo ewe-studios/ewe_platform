@@ -1,10 +1,16 @@
 Feature: OtpInput in the component gallery
 
+  Background:
+    Given I repeat each example in Local and signed Server modes in English
+
   Scenario: Open OtpInput
     Given I have the component gallery open
     When I open OtpInput
     Then Default has six empty positions without a completed value and Masked starts checked
-    And Grouping shows the grouped code examples, Custom size has distinct cells and Disabled retains a populated code
+    And Size: Medium precedes Options
+    And Default and Disabled each have two triples of 32-pixel cells
+    And Grouping has six cells above three pairs and Custom size has four 55-pixel cells
+    And the four populated rows show 22 centered Asterisk icons
 
   Scenario: Type 012345
     Given the empty six-cell code has focus with Masked off
@@ -27,13 +33,15 @@ Feature: OtpInput in the component gallery
     Then the same digits reappear in their original positions
 
   Scenario: Compare grouping
-    Given the grouped examples are visible
-    When I compare grouping
-    Then the one-group and three-group layouts preserve six digits and their original order
+    Given Masked is off and Grouping initially shows 123456 above 01 23 45
+    And four Backspace presses leave only 01 in the second row
+    When I type 2 in the second row
+    Then the second pair starts with 2 and the disabled code stays 123456
+    And the first row stays 123456
 
   Scenario: Try to replace the first digit
     Given the disabled example contains 123456
-    When I try to replace the first digit
+    When I clear Masked, click the first disabled cell, press Backspace and type 9
     Then all six digits remain unchanged
 
   Scenario: Compare the visible headings and descriptions
@@ -70,7 +78,7 @@ Feature: OtpInput in the component gallery
 
   Scenario: Paste a copied six-digit code
     Given the empty default field has focus
-    When I paste a copied six-digit code
+    When I paste the copied code 012345
     Then all six positions remain empty
 
   Scenario: Type a letter
@@ -81,5 +89,5 @@ Feature: OtpInput in the component gallery
   Scenario: Enlarge the standard cells
     Given Size is Medium and Masked is off
     When I select Large
-    Then the cells in Default, Grouping and Disabled grow
+    Then the cells in Default, Grouping and Disabled grow from 32 to 44 pixels
     And Custom size still shows 6543 in four 55-pixel cells

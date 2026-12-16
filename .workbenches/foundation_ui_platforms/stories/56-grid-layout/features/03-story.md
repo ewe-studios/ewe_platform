@@ -12,7 +12,7 @@ The gallery registers [GridLayoutStory](https://github.com/longbridge/gpui-kit/b
 
 ## Scope
 
-Use the controls and examples named below in the component explorer or the linked shared example.
+Run all 19 linked cases in both delivery modes. The two grids have independent state.
 
 ## Laws
 
@@ -31,6 +31,7 @@ Rule: The original card bounds return
     Given The editable Dashboard contains a card that has moved
     When I choose Reset layout
     Then The original card bounds return
+    And the report shows the selected tile if it still exists
 ```
 
 ```gherkin
@@ -44,7 +45,7 @@ Rule: The Dashboard cards occupy separate rows in one column
 
 ## Gallery acceptance checks
 
-- **Dashboard**. Check all three move directions. Verify collision prevention, the One column arrangement, and Reset layout independently. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/grid_layout_story.rs#L312-L356)
+- **Dashboard**. Check Vertical, Horizontal and Free separately. Verify collision prevention, the One column arrangement, and Reset layout independently. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/grid_layout_story.rs#L312-L356)
 - **Drag Handle**. Drag from the handle and verify the card moves. Start outside the handle and verify the card stays in place. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/grid_layout_story.rs#L359-L385)
 
 ## Kit sections and images
@@ -66,3 +67,5 @@ Rule: The Dashboard cards occupy separate rows in one column
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+[Section measurements, card content and visual rejection checks](../checks/04-acceptance/visuals.md)

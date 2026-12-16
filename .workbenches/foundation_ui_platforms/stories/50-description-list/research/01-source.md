@@ -12,6 +12,8 @@ The links use Kit revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`. Coverage 
 
 ## Reference images
 
-These Kit captures show the panel layout and visible states.
+The single light image shows Medium with borders and horizontal pairs.
+See the [measured sections](../checks/04-acceptance/visuals.md).
+The [size menu](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L580) lists XSmall, Small, Medium and Large.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/22-descriptionlist.jpg)

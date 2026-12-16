@@ -55,3 +55,8 @@ See the [proposed plan](../plans/01-base.md) for the test and production boundar
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+## Separate input states
+
+Removal clears the source. A failed load retains the supplied source. Both show JL in the Explorer preview.
+The [Kit detail page](../checks/04-acceptance/visuals.md#image) shows the loaded and missing examples together.

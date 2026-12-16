@@ -2,13 +2,13 @@
 
 ## Context
 
-Check the state or output without rendering a window.
+Compare the ordered groups, active panels and sizes before and after each operation.
 
 
 
 ## Verbs (actions)
 
-- Restore the saved layout.
+- Select, move, split and resize panels. Save and restore the layout.
 
 ## Scope
 
@@ -21,6 +21,8 @@ Exercise the stated operation and compare state or geometry in a headless fixtur
 ## Invariants
 
 - Restoring a layout uses the saved arrangement.
+- Each panel belongs to one group. Lock layout prevents relocation.
+- Editor cannot close. Other panels can close in removable groups.
 
 ## Scenarios
 

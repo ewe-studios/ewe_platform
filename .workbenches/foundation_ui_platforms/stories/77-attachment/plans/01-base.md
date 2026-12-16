@@ -1,10 +1,12 @@
 # Attachment — base behavior plan
 
-The owner approves this plan on 15 December 2026.
+The prior plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
-## test plan
+## Test plan
+
+Use the application draft fixture only. Kit callbacks leave the samples unchanged.
 
 1. Write all acceptance scenarios first. Give each case separate data.
 2. Prepare the first case. Photo.png has a network error in my draft.

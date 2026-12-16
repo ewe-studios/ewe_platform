@@ -3,7 +3,7 @@ Feature: Resizable in the component gallery
   Scenario: Open Resizable
     Given I have the component gallery open
     When I open Resizable
-    Then Nested Panels shows Left, Center, Right and Bottom with independent dividers
+    Then Nested Panels shows Left, Center and Right above a second Center and Bottom
     And Growing Panel, Flex Behavior and Programmatic Resize follow
 
   Scenario: Drag its edge past the minimum
@@ -17,19 +17,19 @@ Feature: Resizable in the component gallery
     Then its width stops at 300 pixels
 
   Scenario: Drag its divider toward the bottom
-    Given Bottom is visible
+    Given I have enlarged Bottom to 180 pixels
     When I drag its divider toward the bottom
     Then the bottom height stops at 80 pixels
 
   Scenario: Drag the bottom divider past the displayed 150 pixel limit
     Given Bottom is visible
     When I drag the bottom divider past the displayed 150 pixel limit
-    Then the bottom pane can exceed 150 pixels when the window has room despite the printed range
+    Then moving the divider up 100 pixels increases Bottom from 80 to 180 pixels despite the printed range
 
   Scenario: Widen Left 2
     Given Growing Panel is visible
-    When I widen Left 2
-    Then Right absorbs the width change without overlapping the divider
+    When I widen Left 2 from 200 to 270 pixels
+    Then Right (Grow) loses 70 pixels without overlapping the divider
 
   Scenario: Choose Hide Left
     Given Use flex_none: ON is visible and Right starts at 280 pixels
@@ -47,7 +47,7 @@ Feature: Resizable in the component gallery
     Then Left becomes 100 pixels wide and Center grows
 
   Scenario: Choose Reset left
-    Given Left is compact
+    Given I chose Compact left → 100
     When I choose Reset left
     Then Left becomes 200 pixels wide
 
@@ -57,7 +57,7 @@ Feature: Resizable in the component gallery
     Then Right becomes 80 pixels wide and Center grows
 
   Scenario: Choose Reset right
-    Given Right is compact
+    Given I chose Compact right → 80
     When I choose Reset right
     Then Right returns to 200 pixels
 

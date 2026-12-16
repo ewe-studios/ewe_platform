@@ -40,3 +40,23 @@ Each change must fail the corresponding check.
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 
 - [View 1](../../../../design/explorer-review/reference/light/41-list.jpg)
+
+[Visual checks by section](visuals.md) cover all nine visible headings. Use the extended fixture for sections 7 through 11.
+
+## Additional fixed inputs
+
+- For the jump, add Harbor Labs to Program Development. Add Office 1 through Office 24 to Commercial Real Estate.
+  Add Gallery 1 through Gallery 24 to Fine Art. Give each added company 40.00 and 0.00%.
+- For scrolling, use hidden Alpha followed by Studio 1 through Studio 200 in Fine Art.
+  Each Studio quote reads 40.00 and 0.00%. Count the heading and footer when measuring the threshold.
+- For the last batch, extend the Studio sequence to 5899. Alpha remains hidden.
+  After one batch, check 6099 visible companies and 6100 source records. Scroll again and reject another batch.
+
+## Open verification
+
+The desktop checks use a taller window for extended data. Compare relative row centers within two pixels.
+Use the original window size for the separate full image check. Verify the bottom clip before scrolling.
+Check the [visual limits](visuals.md) and record Local and in-process Server results separately.
+The visible rows cannot prove the initial hidden population, delivery of a confirmation event or the absence of another window.
+The fixture supplies initial records and refresh values. It cannot prescribe the next batch with one matching Group company.
+Check the original records for duplicates after the batch. A final count alone cannot prove record identity.

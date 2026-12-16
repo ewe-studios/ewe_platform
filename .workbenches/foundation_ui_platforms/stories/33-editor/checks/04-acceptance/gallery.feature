@@ -1,5 +1,8 @@
 Feature: Editor in the component gallery
 
+  Background:
+    Given I repeat the example in Local and signed Server modes
+
   Scenario: Open Editor
     Given I have the component gallery open
     When I open Editor
@@ -7,6 +10,8 @@ Feature: Editor in the component gallery
     And the numbered source begins with the Kit imports and defines ProjectOverview
     And line 10 sets progress to 72 and line 38 contains the original schedule message
     And keywords, numbers and strings use distinct readable treatments
+    And the underlined tab strip requests 420 pixels with Options aligned to the right edge
+    And the editor fills the remaining height below the toolbar
 
   Scenario: Replace 72 with 84 on line 10
     Given Code is editable
@@ -134,7 +139,7 @@ Feature: Editor in the component gallery
     Given the font settings are unchanged
     When I open Options
     Then Readonly is clear above Font family, Font size and Completion highlight in that order
-    And Theme default, 13 and Prefix are the only checked values
+    And Theme default, the theme monospace size (13 in the light example) and Prefix are the only checked values
 
   Scenario: Select Theme default
     Given a named font is active
@@ -145,7 +150,7 @@ Feature: Editor in the component gallery
     Given Decorations is open
     When I compare the first four lines
     Then Decoration styles is bold with danger-colored letters on a pale warning background
-    And Color is bold, green and italic, Italic has the information color and Underline has a wavy warning line
+    And Color is bold, green and italic, Italic uses italic information text and Underline has a two-pixel wavy warning line
 
   Scenario: Compare Fill and Frame
     Given the decoration document is visible
@@ -156,7 +161,9 @@ Feature: Editor in the component gallery
     Given the last three decoration rows are visible
     When I compare their icons
     Then Added has a green background with a plus and Removed a red background with a minus
-    And Bookmark shows a blue star without a row tint
+    And Bookmark shows a blue filled star without a row tint
+    And rows 10, 11 and 12 use Plus, Minus and StarFill in success, danger and information colors
+    And the first two row tints use 12 percent opacity
 
   Scenario: Insert one line before Added
     Given the decoration example is editable
@@ -333,7 +340,7 @@ Feature: Editor in the component gallery
     Given Decorations is visible
     When I compare the margin and scrollbar marks
     Then Italic has a modification mark, Underline an addition mark and Fill a deletion mark at its start
-    And the scrollbar repeats the three marks at the corresponding positions
+    And the left scrollbar lane repeats the three marks at 60 percent opacity
 
   Scenario: Paste 84 into Code
     Given the source is editable and 72 is selected
@@ -408,7 +415,7 @@ Feature: Editor in the component gallery
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | Code editor with theme-aware syntax highlighting and folding. |
+      | Editor | Code editor with theme-aware syntax highlighting and folding. |
 
   Scenario: Extend the query to flzzz
     Given flag appears for fl

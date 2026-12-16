@@ -33,3 +33,12 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Kit registers `CarouselStory` for this panel. Compare basic, custom, multiple-item and vertical controls. Test wrapping separately. Use Go to first and Go to last in Controlled.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Gallery comparison
+
+Exercise all six groups independently. Check exact copy, geometry and selection before and after each action.
+Keep the Controlled report synchronized with both arrow and command input.
+
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+
+Product work remains paused. The previous approval record does not cover these revisions.

@@ -18,7 +18,7 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 ## implementation plan
 
 1. Bind the themed parts to the reply and its reaction count. Keep the action rules in Base.
-2. Preserve this rule. Only activation changes the reaction count.
+2. Preserve this rule. The application supplies the reaction count.
 3. Run the acceptance cases again. Add unit tests for every covered branch.
 4. Test the boundaries between layers where applicable.
 

@@ -19,13 +19,13 @@ The base defines state and action results without drawing the control.
 
 ## Invariants
 
-- I1. Only activation changes the reaction count.
+- I1. The application supplies the reaction count.
 
 ## Scenarios
 
 ```gherkin
 Feature: Bubble — Base behavior
-  Rule: Only activation changes the reaction count
+  Rule: The application supplies the reaction count
     Scenario: React to a single reply
       Given a reply has an unselected reaction at its end
       When I activate the reaction

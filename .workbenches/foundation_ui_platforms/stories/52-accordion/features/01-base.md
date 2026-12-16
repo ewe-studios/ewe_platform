@@ -16,7 +16,8 @@ Exercise the stated operation and compare state or geometry in a headless fixtur
 
 ## Laws
 
-- Only the second section is open.
+- In single mode, opening one answer closes the others in its group.
+- In Multiple, opening or closing an answer preserves other answers.
 
 ## Invariants
 
@@ -25,15 +26,31 @@ Exercise the stated operation and compare state or geometry in a headless fixtur
 ## Scenarios
 
 ```gherkin
-Rule: Only the second section is open
+Rule: Only the newly opened answer remains in its group
 
-  Scenario: Only the second section is open
+  Scenario: Only the newly opened answer remains in its group
     Given One section is open and single mode is active
     When I activate a different enabled section
-    Then Only the second section is open
+    Then Only the newly opened answer remains in its group
 ```
 
 
+
+```gherkin
+Rule: Multiple preserves other open answers
+
+  Scenario: Close one of two answers
+    Given accessibility and animation are open in Multiple
+    When I activate animation
+    Then accessibility stays open and animation closes
+
+Rule: An unavailable header cannot change the group
+
+  Scenario: Skip the unavailable header
+    Given the animation header has focus and all Default answers are closed
+    When I press Tab
+    Then Account Settings receives focus
+```
 
 ## Verification
 

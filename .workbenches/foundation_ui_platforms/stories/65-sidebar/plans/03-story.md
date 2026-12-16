@@ -1,6 +1,6 @@
 # Sidebar — Story plan
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. These revisions remain proposed. Product work stays paused.
 
 ## Test plan
 
@@ -11,6 +11,10 @@ The owner approves this plan on 15 December 2026.
 5. Open it with the toggle.
 6. Verify the result. The same primary destination is selected after reopening.
 7. Open a nested menu and verify its action does not select its parent route.
+
+Check all 18 gallery cases, including unchanged routes after company, Plus and generated child actions.
+Compare the [Kit light image](../../../design/explorer-review/reference/light/66-sidebar.jpg) with the [section checks](../checks/04-acceptance/visuals.md).
+Run the [examples](../checks/04-acceptance/gallery.feature) locally and through the in-process server.
 
 ## Implementation plan
 

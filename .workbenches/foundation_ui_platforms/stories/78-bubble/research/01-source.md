@@ -17,7 +17,7 @@ The Foundation outcome concerns the reply and its reaction count. The example pr
 
 ## Questions and answers (Q&A)
 
-What should the reviewer observe? The reaction shows its selected state after one action.
+What should the reviewer observe? The counts stay at 👍 2 and ✨ 1 without a selection change.
 What does the image establish? It shows the Bubble layout. It cannot establish the action result.
 
 ## Approval

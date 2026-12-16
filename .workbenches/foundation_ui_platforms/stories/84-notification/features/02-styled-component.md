@@ -45,3 +45,24 @@ Check all scenarios against their stated results. Record any difference before v
 [Story](../STORY.md) · [Proposed plan](../plans/02-styled-component.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Message geometry
+
+Use the [section measurements and card styles](../checks/04-acceptance/visuals.md).
+Align the type symbol with the first line. Plain notices omit this symbol.
+Keep the action beside the body. Reveal Close on hover at the upper trailing corner.
+
+```gherkin
+Feature: Distinguish plain and typed notices
+  Rule: Only typed notices use a type symbol
+    Scenario: Compare the two groups
+      Given Types and Title and description each show Info, Success, Warning and Error
+      When I activate each control separately
+      Then I see Info, CircleCheck, TriangleAlert and CircleX in that order for each group
+      And only the second group adds titles
+
+    Scenario: Avoid a false status
+      Given I open Default
+      When I choose Show Notification
+      Then I see “This is a notification.” without a type icon or title
+  ```

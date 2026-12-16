@@ -94,3 +94,11 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery sequence
+
+I read Default, Highlighting, Layout and Masked in order.
+I enter 中文 or system. I select Prefix Match under Options to limit matches to the start.
+I compare the three alignments and the wrapped label.
+I use Mask or the balance eye to hide and restore both examples and the amount.
+The [13 examples](checks/04-acceptance/gallery.feature) and [measured light reference](checks/04-acceptance/visuals.md) define the checks.

@@ -1,6 +1,6 @@
 # Plan for OtpInput · Themed component
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work stays paused. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -10,10 +10,16 @@ The owner approves this plan on 15 December 2026. See the [feature](../features/
 
 Inspect the themed rendering against the source record. Repeat at both review widths in light and dark themes.
 
+## Verification steps
+
+1. Compare every row with the [section anchors](../checks/04-acceptance/visuals.md).
+2. Check the fourth mask and fifth focus ring after typing 1234 in Default.
+3. Reveal all rows. Compare Medium and Large with the fixed custom row.
+
+[Light Kit image](../../../design/explorer-review/reference/light/50-otpinput.jpg)
+
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the themed component to the outcome in the feature.
-3. Run the case and record the observed result.
-
-[Kit visual references](../research/01-source.md#reference-images)
+Split the visible positions into equal groups for these examples. Center a digit or Asterisk inside each populated cell.
+Use the next empty position for focus. Clamp it to the last position when full.
+Apply disabled styling without an active ring.

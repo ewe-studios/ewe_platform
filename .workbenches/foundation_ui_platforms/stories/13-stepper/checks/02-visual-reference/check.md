@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Examine their markers | the first step is complete and the second is active | I examine their markers | the completed marker differs from the current marker |
+| Examine their markers | the first step is complete and the second is active | I examine their markers | the first two circles share the primary fill and keep numbers 1 and 2 |
 
 ## Gallery
 

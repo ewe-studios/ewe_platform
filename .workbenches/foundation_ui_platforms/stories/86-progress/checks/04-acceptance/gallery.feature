@@ -3,7 +3,8 @@ Feature: Progress in the component gallery
   Scenario: Open Progress
     Given I have the component gallery open
     When I open Progress
-    Then Value starts at 25%
+    Then Size shows Medium and Value starts at 25% with Loading off
+    And Size, Value, Options and the Play icon form one row without Start, Cancel or Reset
     And Upload shows Uploading design-assets.zip, 24.8 MB of 96 MB and About 1 min left
     And Circular shows Analyzing project and Scanning components and dependencies.
 
@@ -38,22 +39,22 @@ Feature: Progress in the component gallery
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | Show task completion with determinate or loading indicators. |
+      | Progress | Show task completion with determinate or loading indicators. |
       | Upload | Pair progress with a clear label, value, and status. |
       | Circular | Use a compact radial indicator for focused tasks. |
 
   Scenario: Choose 25%
     Given Value reads 75%
     When I choose 25%
-    Then both shapes show one quarter and the Upload heading and circle read 25%
+    Then both shapes show one quarter and the Upload card and circle read 25%
 
   Scenario: Read the preset values
-    Given the value menu is open
+    Given the value menu is open at 25%
     When I read the preset values
-    Then 0%, 25%, 75% and 100% appear in order
+    Then 0%, 25%, 75% and 100% appear in order with only 25% checked
 
   Scenario: Press Play
     Given Loading is clear and Value reads 75%
     When I press Play
-    Then both indicators restart at zero and advance together in two point steps to 100%
+    Then both indicators restart at zero and advance together in 50 steps of two percentage points every 15 milliseconds to 100%
     And the final value remains 100% until the next action

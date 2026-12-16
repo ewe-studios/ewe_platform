@@ -1,6 +1,6 @@
 # Dialog — gallery acceptance plan
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision awaits owner approval. Product work remains paused.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -28,3 +28,8 @@ Record the host, inputs, observed results and action counts. Attach captures for
 Run the [writing check](../checks/01-coverage/check.md) separately.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Dialog evidence
+
+Run all 29 [cases](../checks/04-acceptance/gallery.feature) on each delivery path.
+Compare each state with the [visual guide](../checks/04-acceptance/visuals.md). Record missing evidence separately.

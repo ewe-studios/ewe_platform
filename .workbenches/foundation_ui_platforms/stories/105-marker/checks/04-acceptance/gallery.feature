@@ -1,20 +1,26 @@
 Feature: Marker in the component gallery
 
+  Background:
+    Given I use the English gallery in each of Local and signed Server modes
+
   Scenario: Open Marker
     Given I have the component gallery open
     When I open Marker
     Then Plain status update, Earlier messages and Unread messages demonstrate plain, centered and bordered rows
-    And alignment shows leading text, a centered encryption notice, Retry with failure text, trailing Delivered and centered Today
+    And Alignment shows leading text, a centered encryption notice and Retry beside the failure
+    And Delivered and Today trail with only a preceding line for Today
+    And the centered long answer wraps between encryption and failed send
 
   Scenario: Read the four states
     Given Status is visible
     When I read the four states
-    Then Online, Alice is typing…, Unread notifications and Message could not be delivered have distinct status treatments
+    Then Online uses success CircleCheck and Alice is typing… uses an extra-small Spinner
+    And Unread notifications uses Bell and Message could not be delivered uses danger Info
 
   Scenario: Compare With icon
     Given the icon examples are visible
     When I compare With icon
-    Then Conversation details updated and Pinned for your team have icons and No icon is required has none
+    Then Conversation details updated and Pinned for your team use Info and Star respectively and No icon is required has none
 
   Scenario: Compare loading indicators
     Given Loading styles is visible
@@ -22,13 +28,14 @@ Feature: Marker in the component gallery
     When I compare loading indicators
     Then “shadcn/ui · Loading messages…” has a spinner and “ChatGPT · Thinking” has a moving highlight
     And an Info symbol precedes 正在探索 4 个文件… during motion
+    And the custom primary sweep runs in reverse for 3 seconds with half-width 45%
     And “Custom color, width, and direction” precedes “Reusable shimmer without a Marker”
 
   Scenario: Compare sweeps
     Given Shimmer settings is visible
     And Reduce Motion is off
     When I compare sweeps
-    Then the faster example completes sooner and the wider example has a broader band
+    Then the faster sweep takes 900 milliseconds and the wider half-width spans 55% instead of 30%
     And the reverse example moves right to left and the primary example uses the primary color
 
   Scenario: Continue observing playback
@@ -40,14 +47,16 @@ Feature: Marker in the component gallery
   Scenario: Read Separator and Border
     Given the boundaries are visible
     When I read Separator and Border
-    Then Pinned messages sits between two lines
-    And 3 unread messages and New replies since your last visit keep their bottom boundaries
+    Then Today sits between equal lines and Star precedes Pinned messages between primary lines at 35% opacity
+    And 3 unread messages has a default bottom edge only
+    And New replies since your last visit has only a bottom edge at 40% primary opacity
 
   Scenario: Read Links and buttons
     Given the final examples are visible
     When I read Links and buttons
     Then the documentation link targets https://gpui-kit.com/ and Open draft belongs to A saved draft is ready
-    And Pinned message retains its distinct surface
+    And neither Retry nor Open draft requests an external address
+    And Star precedes Pinned message on a rounded accent surface
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -71,10 +80,11 @@ Feature: Marker in the component gallery
     When I compare Alignment with Status
     Then Alignment offers Retry beside the failed send and Status shows red Info without Retry
 
-  Scenario: Inspect the final visible loading example
+  Scenario: Inspect the loading crop and continue below it
     Given the loading treatments are visible
-    When I inspect the final visible loading example
-    Then the label reads Custom color, width, and direction
+    When I compare the light capture with the full section
+    Then the fourth row reads Custom color, width, and direction
+    And Reusable shimmer without a Marker follows it outside the capture
 
   Scenario: Read the shimmer examples in order
     Given Shimmer settings is visible

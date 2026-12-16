@@ -6,6 +6,9 @@ This example tracks the action name and glyph. Kit registers `IconStory` for thi
 
 ## Scenarios
 
+Run the [complete gallery scenarios](../checks/04-acceptance/gallery.feature) with the [measured Kit layout](../checks/04-acceptance/visuals.md).
+The two examples below introduce the gallery. The linked scenarios also govern the result, menu and other four sections.
+
 ```gherkin
 Feature: Identify a command by its symbol
 
@@ -28,6 +31,9 @@ Feature: Identify a command by its symbol
 | --- | --- | --- |
 | B4 | I inspect Search and Searching | Search shows a magnifying glass and Searching shows a rotating open circle |
 | B5 | I inspect Custom Size | I see 10 centered inside a small outlined square |
+| Menu | Choose Search by pointer or Enter | The menu closes and reports the menu selection. |
+| Dismiss | Press Escape | The menu closes and retains the button report. |
+| Samples | Press a heart or 10 | The previous report and the sample stay unchanged. |
 
 ## Scope
 
@@ -36,6 +42,9 @@ The gallery owns the example data and navigation. The component supplies the vis
 ## Laws
 
 L1. The busy example remains distinct from the available command.
+
+L2. Only Search changes the report. The button and menu identify their own selections.
+L3. Each section keeps its heading, description, frame and ordered samples.
 
 ## Invariants
 

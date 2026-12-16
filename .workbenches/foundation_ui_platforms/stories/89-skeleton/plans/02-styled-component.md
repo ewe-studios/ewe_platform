@@ -1,10 +1,12 @@
 # Skeleton — styled component plan
 
-The owner approves this plan on 15 December 2026.
+Product implementation remains paused. This revision awaits review.
 
 [Feature](../features/02-styled-component.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
 ## test plan
+
+Use the [Text layout](../checks/04-acceptance/visuals.md#text) for the loading fixture only.
 
 1. Write all acceptance scenarios first. Give each case separate data.
 2. Prepare the first case. The profile is still loading.

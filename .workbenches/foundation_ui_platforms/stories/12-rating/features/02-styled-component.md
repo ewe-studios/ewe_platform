@@ -35,7 +35,9 @@ When I inspect each star, four stars show the selected treatment and the fifth s
 
 ## Invariants
 
-Selected stars correspond to the displayed rating.
+Use StarFill for each selected position and Star for every other position.
+Hover changes the color through the pointer without changing the selected count.
+Use the [Kit dimensions and colors](../checks/04-acceptance/visuals.md).
 
 ## Verification
 

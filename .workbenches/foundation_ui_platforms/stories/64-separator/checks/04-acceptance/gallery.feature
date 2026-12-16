@@ -1,42 +1,45 @@
 Feature: Separator in the component gallery
+  Rule: Each delivery mode shows the same static examples in English
+    Scenario: Open Separator
+      Given I open Components locally or through the in-process server
+      When I search for Separator and open it
+      Then I see exactly Horizontal, Vertical and In Context in that order
+      And the examples have no icons, buttons or result messages
 
-  Scenario: Open Separator
-    Given I have the component gallery open
-    When I open Separator
-    Then Horizontal shows plain and labeled solid and dashed rules
-    And With Label and Dashed With Label interrupt their own lines at the center
+    Scenario: Read the vertical row
+      Given I open Separator
+      When I inspect Vertical from left to right
+      Then four rules share a height of 100 logical pixels
+      And Solid and Dashed read horizontally at the centers of the second and fourth rules
 
-  Scenario: Read the action row
-    Given Vertical is visible
-    When I read the action row
-    Then the solid and dashed lines stand vertically between the values without covering the text
+    Scenario: Read the compact example
+      Given I open Separator
+      When I read In Context
+      Then Hello GPUI Component and its sentence precede a solid horizontal rule
+      And two dashed vertical rules divide Docs, GitHub and Source in that order
+      And none of these values takes focus or opens a link
 
-  Scenario: Read the compact example
-    Given In Context is visible
-    When I read the compact example
-    Then Hello GPUI Component sits above the horizontal rule
-    And Docs, GitHub and Source appear beneath it with vertical separation
+    Scenario: Compare the visible headings and descriptions
+      Given I open Separator
+      When I read each heading and the line below it
+      Then I see these pairs in order
+        | Heading | Description |
+        | Separator | A separator that can be either vertical or horizontal. |
+        | Horizontal | Separates stacked content, with optional labels and dashed rules. |
+        | Vertical | Separates actions or values arranged in a row. |
+        | In Context | Horizontal and vertical rules can structure compact content. |
 
-  Scenario: Compare the visible headings and descriptions
-    Given the gallery example is open in English
-    When I read the descriptions below their headings
-    Then each heading has this text
-      | Heading | Description |
-      | Page | A separator that can be either vertical or horizontal. |
-      | Horizontal | Separates stacked content, with optional labels and dashed rules. |
-      | Vertical | Separates actions or values arranged in a row. |
-      | In Context | Horizontal and vertical rules can structure compact content. |
+    Scenario: Read the four rules in each example
+      Given I open Separator
+      When I compare Horizontal from top to bottom and Vertical from left to right
+      Then each group shows a plain solid, labeled solid, plain dashed and labeled dashed rule
+      And the horizontal rules span 520 logical pixels
+      And With Label and Dashed With Label interrupt only the second and fourth horizontal rules
+      And each dash spans four logical pixels before a gap of two
 
-  Scenario: Read the four rules in each example
-    Given Horizontal and Vertical are open
-    When I compare their rules in display order
-    Then each example starts with an unlabeled solid rule and a labeled solid rule
-    And an unlabeled dashed rule and a labeled dashed rule follow
-    And Vertical labels read Solid and Dashed
-
-  Scenario: Read the supporting sentence
-    Given In Context is visible
-    When I read the muted text above the horizontal rule
-    Then the sentence matches this text
-      | Description |
-      | GPUI Component is a Rust GUI components for building fantastic cross-platform desktop application by using GPUI. |
+    Scenario: Read the supporting sentence
+      Given I open Separator
+      When I read the smaller muted line under Hello GPUI Component
+      Then I see this complete sentence
+        | Description |
+        | GPUI Component is a Rust GUI components for building fantastic cross-platform desktop application by using GPUI. |

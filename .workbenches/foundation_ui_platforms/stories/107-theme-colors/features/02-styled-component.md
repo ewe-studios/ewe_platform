@@ -46,6 +46,13 @@ The [coverage check](../checks/01-coverage/check.md) verifies the records only.
 
 See the [proposed plan](../plans/02-styled-component.md) for the test and production boundaries.
 
+## Kit comparison
+
+Check the [measured layout and sample values](../checks/04-acceptance/visuals.md).
+Preview Default Dark inside a light window. Global Background changes from `#ffffff` to `#0a0a0a`.
+Keep window controls light until Set Theme. Use the preview mode for the checkerboard and label contrast.
+Check both inherited dots, the active Check and the temporary copy Check separately.
+
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).

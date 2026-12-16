@@ -3,7 +3,7 @@ Feature: Icon in the component gallery
   Scenario: Open Icon
     Given I have the component gallery open
     When I open Icon
-    Then Search, Searching and Actions appear above Cloning and views, Icons, Color, Icon Buttons and Custom Size
+    Then SVG bytes contains Search, Searching and Actions above Cloning and views, Icons, Color, Icon Buttons and Custom Size
     And the initial result reads “Choose a button or menu item to try the icon slots.”
 
   Scenario: Choose Search
@@ -14,7 +14,7 @@ Feature: Icon in the component gallery
   Scenario: Choose Search in the menu
     Given Actions is open
     When I choose Search in the menu
-    Then the report reads Search selected from the menu.
+    Then the menu closes and the report reads Search selected from the menu.
 
   Scenario: Compare Clone and Entity
     Given the arrow examples are visible
@@ -24,7 +24,8 @@ Feature: Icon in the component gallery
   Scenario: Compare the sizes and colors
     Given the icon samples are visible
     When I compare the sizes and colors
-    Then the color examples retain distinct foregrounds and the compact buttons keep their icons centered
+    Then the small and large lenses measure 14 and 24 pixels at the default size
+    And the color examples retain distinct foregrounds and the compact buttons keep their icons centered
     And the counter reads 10
 
   Scenario: Read the six section headings
@@ -85,7 +86,7 @@ Feature: Icon in the component gallery
   Scenario: Read Custom Size
     Given the compact outlined counter is visible
     When I read Custom Size
-    Then 10 sits centered inside a single small square border
+    Then 10 sits centered inside a single 20 pixel square border at the default size
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

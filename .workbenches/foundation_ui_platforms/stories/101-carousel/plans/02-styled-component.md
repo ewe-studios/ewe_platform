@@ -30,3 +30,12 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Compare light and dark themes with the same content.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Gallery comparison
+
+Check square slides, the three equal columns and the two rectangular rows. Center each numeral.
+Compare disabled controls, custom labels, selected pages and arrow directions with the reference.
+
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+
+Product work remains paused. The previous approval record does not cover these revisions.

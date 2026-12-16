@@ -55,3 +55,5 @@ See the [proposed plan](../plans/01-base.md) for the test and production boundar
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+Keep symbol replacement and removal in the base fixture. Neither operation adds a gallery command.

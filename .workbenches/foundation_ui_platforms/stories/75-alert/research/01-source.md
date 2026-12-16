@@ -1,7 +1,9 @@
 # Alert source evidence
 
-Kit registers `AlertStory` for this component. Inspect Banner in the reference example.
-The Foundation outcome concerns banner visibility and dismissal count. The example provides context for the proposed checks.
+Kit registers `AlertStory` for this component. Inspect Default, Variants, Banner and Custom icon.
+Kit stores size and reporting visibility. Maintenance logs its action. Only reporting changes visibility.
+The focused input and count belong to the Foundation base fixture.
+See the [measured captures and source rules](../checks/04-acceptance/visuals.md).
 
 ## Kit revision
 

@@ -16,7 +16,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Inspect its setting page | the Auto Update row receives focus | I inspect its setting page | the row label and value control remain visible inside the focus treatment |
+| Inspect its setting page | the reveal command highlights Auto Update and keeps keyboard focus | I inspect its setting page | the row label and value control remain visible inside the tinted row |
 
 ## Gallery
 
@@ -24,7 +24,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Activate Search update | the Settings panel offers Search update | I activate Search update | the search field shows update and the visible matches include the Auto Update row |
+| Activate Search "update" | the Settings panel offers Search "update" | I activate Search "update" | the search field shows update and the visible matches include the Auto Update row |
 
 Use the gallery acceptance checks for these examples.
 
@@ -37,10 +37,10 @@ Use the gallery acceptance checks for these examples.
 - Updates
 - Links
 - About content
-- Open General Font
+- Open General › Font
 - Reveal Line Height
 - Reveal Auto Update
-- Search update
+- Search "update"
 
 ## Record the result
 
@@ -58,3 +58,5 @@ python3 -B checks/visual-reference/check.py --story 26-settings
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+[Measured section anchors and source-only states](../04-acceptance/visuals.md)

@@ -8,6 +8,10 @@ The themed control shows the Menu state with the active theme.
 
 [Kit visual references](../research/01-source.md#reference-images)
 
+Destructive Actions shows Copy and Search with matching icons, then plain Rename.
+A separator precedes Close, Delete and Delete Permanently. Close and Delete use the danger color. Delete Permanently uses the muted color.
+Close uses Close. The final two use Delete. Only the final row rejects activation.
+
 ## Scenarios
 
 ```gherkin

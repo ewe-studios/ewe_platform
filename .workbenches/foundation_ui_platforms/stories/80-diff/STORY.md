@@ -1,28 +1,30 @@
-# Diff — Find the next change
+# Diff — Review and copy a change
 
 ## Context
 
-A file has two changed ranges and the first is current. I want to find the next change.
+I review a pull request. A patch shows the removed and added lines. A hunk groups nearby lines in the patch.
+The gutter shows numbers and marks beside the source.
 
 ## Product goals
 
-- Find the next change.
-- Keep the same outcome in Local and signed Server modes.
-
-## Owner's outcome
-
-I selected lines after jumping to the second change. I copy the selection. The copied text matches those source lines without gutter numbers.
+I need the same source, navigation and review actions in Local and signed Server modes.
 
 ## Start
 
-A file has two changed ranges and the first is current. For the gallery example, I selected lines after jumping to the second change.
+I open Diff in Unified. Pull request shows three changes in the first file, `src/retry.rs`.
+An added file has the same path. The deleted file is `src/legacy_retry.rs`. The last file changes the mode of `scripts/review.sh`.
+
+[Opening view in Kit](../../design/explorer-review/reference/light/24-diff.jpg)
 
 ## Behaviours
 
-- B1. When I choose Next change, the second range becomes current.
-- B2. I switch from Unified to Split. The marked lines still identify the second change in the same file.
-- B3. I copy the selection. The copied text matches those source lines without gutter numbers.
-- B4. When I load an unchanged file, Previous change and Next change are both disabled.
+- B1. I move between changed groups in the scroll view. Next first reaches line 12, then line 21.
+- B2. I switch between Unified and Split without losing the selected source.
+- B3. I copy source without the numbers, marks or review.
+- B4. I choose Source file. Neither arrow can move to a change.
+- B5. I search across files and change display options without editing source.
+- B6. I inspect the warning and manage Alex’s comments on the modified line.
+- B7. I compare the eleven examples, reveal supplied context and undo a conflict choice.
 
 ## Examples
 
@@ -30,32 +32,40 @@ A file has two changed ranges and the first is current. For the gallery example,
 
 #### Narratives
 
-I selected lines after jumping to the second change. I copy the selection. The copied text matches those source lines without gutter numbers.
+I check the delay cap and copy its calculation for review.
 
 #### Activities
 
-1. I copy the selection.
-2. Check that the copied text matches those source lines without gutter numbers.
+1. Choose Next change twice from the opening view.
+2. Compare the old multiplication by `attempt` with the new power calculation on line 21.
+3. Select modified lines 21 and 22. Choose Split and copy them.
+4. Check the eight initial spaces, one line break and four spaces before the closing brace.
+
+```text
+        self.base_delay * 2_u32.pow(attempt.min(6))
+    }
+```
 
 ### Negative example
 
 #### Narratives
 
-The first file has changes. When I load an unchanged file, Previous change and Next change are both disabled.
+I need to read an unchanged file without seeing the previous review or change marks.
 
 #### Activities
 
-1. Start with this condition. The first file has changes.
-2. I load an unchanged file.
-3. Check that Previous change and Next change are both disabled.
+1. Choose Source file under Options and Example.
+2. Check that both change arrows are disabled.
+3. Switch between Split and Unified. Check that the source has no change marks or review.
 
 ## Entities and aggregates
 
-The Diff example keeps the file and its current changed range together. The application supplies the initial data.
+Each file entry owns its hunks. A selection identifies a side and source lines.
+A review belongs below its final selected line.
 
 ## End
 
-The copied text matches those source lines without gutter numbers. For the negative example, Previous change and Next change are both disabled.
+The clipboard contains only the selected source. The unchanged example offers no change navigation.
 
 ## Features and plans
 

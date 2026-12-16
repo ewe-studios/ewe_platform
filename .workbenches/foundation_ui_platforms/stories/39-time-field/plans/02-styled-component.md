@@ -1,6 +1,6 @@
 # Plan for TimeField · Themed component
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
+This revision awaits review. Product changes remain on hold. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -12,8 +12,7 @@ Inspect the themed rendering against the source record. Repeat at both review wi
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the themed component to the outcome in the feature.
-3. Run the case and record the observed result.
-
-[Kit visual references](../research/01-source.md#reference-images)
+1. Draw colon separators and equal-width digits. Give the selected segment the theme selection color.
+2. Apply the focus ring to the enabled field. Keep Disabled faded and Invalid editable with a red border.
+3. Check each size against the [section measurements](../checks/04-acceptance/visuals.md).
+4. Record dark theme and focus observations separately. The light capture shows neither state.

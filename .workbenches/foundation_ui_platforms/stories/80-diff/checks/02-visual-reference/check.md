@@ -8,23 +8,17 @@
 
 Compare the same example and theme. Record which visible details agree and which differ.
 
-## Styled component
+## Compare the opening view
 
-Open the [styled component feature](../../features/02-styled-component.md).
+Follow the [section measurements](../04-acceptance/visuals.md) at the original image size.
+Compare the toolbar, file heading, change rows, warning and review separately.
+Reject missing, extra or displaced controls.
 
-| Example | Set up | Do | Check |
-| --- | --- | --- | --- |
-| Find the next change | the second change is current in Unified | I switch from Unified to Split | the marked lines still identify the second change in the same file |
-| The file contains no changes | the file contains no changes | I switch from Split to Unified | no change marker appears in the gutter |
+## Check the other states
 
-## Gallery
-
-Open the [gallery feature](../../features/03-story.md).
-
-| Example | Set up | Do | Check |
-| --- | --- | --- | --- |
-| Find the next change | I selected lines after jumping to the second change | I copy the selection | the copied text matches those source lines without gutter numbers |
-| The first file has changes | the first file has changes | I load an unchanged file | Previous change and Next change are both disabled |
+Use the [84 cases](../04-acceptance/gallery.feature) in both delivery modes.
+Select Source file from Options and Example. Check both disabled arrows and the absence of old marks.
+Compare the two columns in Split. Verify that copying lines 21 and 22 preserves indentation.
 
 ## Record the result
 
@@ -42,3 +36,5 @@ python3 -B checks/visual-reference/check.py --story 80-diff
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+[Styled component](../../features/02-styled-component.md) · [Gallery acceptance](../../features/03-story.md)

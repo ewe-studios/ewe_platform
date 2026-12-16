@@ -34,12 +34,12 @@ Rule: Row 25 appears centered vertically
 ```
 
 ```gherkin
-Rule: The visible range includes row index 50 at its leading edge
+Rule: Row 50 aligns with the padded top
 
-  Scenario: The visible range includes row index 50 at its leading edge
-    Given The Stress data set is selected in Vertical mode
+  Scenario: Row 50 aligns with the padded top
+    Given The Stress data set is selected in Vertical mode at Bottom
     When I choose Row 50
-    Then The visible range includes row index 50 at its leading edge
+    Then Row 50 aligns with the padded top
 ```
 
 ## Gallery acceptance checks
@@ -51,8 +51,8 @@ Rule: The visible range includes row index 50 at its leading edge
 - **Stress**. Stress supports jumps into the long dataset and reports the new visible range. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/virtual_list_story.rs#L91)
 - **Short**. Short fits on at least one axis when the viewport is large enough. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/virtual_list_story.rs#L91)
 - **Both**. Both permits movement in each overflowing direction. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/virtual_list_story.rs#L115)
-- **Vertical**. Vertical permits only vertical scrolling. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/virtual_list_story.rs#L115)
-- **Horizontal**. Horizontal permits only horizontal scrolling. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/virtual_list_story.rs#L115)
+- **Vertical**. Vertical selects only the vertical scrollbar. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/virtual_list_story.rs#L115)
+- **Horizontal**. Horizontal selects only the horizontal scrollbar. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/virtual_list_story.rs#L115)
 - **Top**. Top shows the first item. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/virtual_list_story.rs#L143)
 - **Row 50**. Row 50 aligns row index 50 with the start. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/virtual_list_story.rs#L143)
 - **Center 25**. Center 25 aligns row index 25 with the center. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/virtual_list_story.rs#L143)
@@ -77,3 +77,7 @@ Rule: The visible range includes row index 50 at its leading edge
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+Use the [Kit measurements and five grid states](../checks/04-acceptance/visuals.md) and [17 gallery examples](../checks/04-acceptance/gallery.feature).
+Open Standard with 100 cells per row. Select Wide and return to Standard with 30 cells per row.
+Run every example in local and in-process server modes.

@@ -22,6 +22,22 @@ Feature: Read the unread count
       Then I see a blue count of 3 and a green dot
 ```
 
+```gherkin
+Rule: Each marker stays attached to the correct picture
+
+  Scenario: Compare the six groups
+    Given the Badge example opens at Medium
+    When I inspect the gallery
+    Then I see Icon, Count, Badge icon, Dot, Color and Nested in order
+    And each example uses the portraits and corner markers in the visual comparison
+
+  Scenario: Change to Large
+    Given the Size menu shows Medium
+    When I choose Large
+    Then the adjustable portraits measure 80 logical pixels
+    And the second and fourth Nested portraits remain at 80 and 24 logical pixels
+```
+
 ## Verbs (actions)
 
 | Behaviour | Trigger | Effect |
@@ -43,6 +59,8 @@ I1. The display limit never changes the unread count.
 I2. Repeating an observation leaves the unread count and display limit unchanged.
 
 ## Kit sections and images
+
+[Measured visual checks for all six groups](../checks/04-acceptance/visuals.md)
 
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
@@ -80,7 +98,7 @@ The observations below define expectations. They do not report product results.
 | 05 Color | Compare the colored badges. The blue count reads 3 and the green dot has no number. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L133-L157) |
 | 06 Nested | Read the check, star, asterisk and sun in order. Their source values are 212, 2, 3 and a dot. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L160-L218) |
 
-Start at Medium. Check all four sizes. Clear and reset the count with Enter and the pointer. Check focus after Back.
+Start at Medium. Check all four sizes. The gallery excludes application controls. Check the Inbox workflow in the application preview separately.
 
 ## Code layout
 

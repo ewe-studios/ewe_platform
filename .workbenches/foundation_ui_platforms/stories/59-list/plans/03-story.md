@@ -1,6 +1,6 @@
 # List — Story plan
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
 
 ## Test plan
 
@@ -51,3 +51,5 @@ Use a separate case with no row at the requested position. Check that the viewpo
 See [issue 2575](https://github.com/ewe-studios/ewe_platform/issues/2575).
 
 [Detailed acceptance examples](../checks/04-acceptance/check.md) apply to this correction.
+
+Compare [all nine industry groups](../checks/04-acceptance/visuals.md) in Local and in-process Server. Record each unverified visual detail separately.

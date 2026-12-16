@@ -16,3 +16,16 @@ The links use Kit revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`. Coverage 
 These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/17-colorpicker.jpg)
+
+## Source details
+
+- [Section and toolbar](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L391-L611)
+- [Control sizes](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/sizing.rs#L281-L320)
+- [Field caret](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/select.rs#L43-L68)
+- [Palette values](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json)
+- [Theme colors](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json)
+
+The trigger reads the committed value. Hover entry writes the popup preview.
+Leaving a square does not call `clear_preview`. Closing changes the open state.
+Check the committed display after Escape. Do not infer a reset of the hidden draft.
+The blank picker needs a preview before the hexadecimal input appears.

@@ -77,3 +77,10 @@ See the [source evidence](research/01-source.md).
 - [ToggleGroup](../06-toggle-group/STORY.md)
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery examples
+
+I start with Preview and Week pressed. I can change the star and six variant icons independently.
+I can combine Bold, Italic and Code. I can choose or clear one period and one density independently.
+The Size menu changes all controls without changing my choices.
+See [all 18 cases](checks/04-acceptance/gallery.feature) and [the four Kit sections](checks/04-acceptance/visuals.md).

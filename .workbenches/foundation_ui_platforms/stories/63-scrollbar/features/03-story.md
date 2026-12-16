@@ -74,3 +74,18 @@ Rule: The vertical movement leaves the horizontal offset at its new position
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+## Measured gallery layout
+
+Follow the [visual checks](../checks/04-acceptance/visuals.md) and all [twelve examples](../checks/04-acceptance/gallery.feature).
+Run each example locally and through the in-process server.
+
+```gherkin
+Rule: Changing the dataset changes the available travel independently of placement
+
+  Scenario: Short fits vertically
+    Given I use TopLeft with a viewport taller than five rows and its padding
+    When I choose Short from Options then Dataset
+    Then Item 0 through Item 4 fit without a vertical thumb
+    And I can still scroll horizontally at the top
+```

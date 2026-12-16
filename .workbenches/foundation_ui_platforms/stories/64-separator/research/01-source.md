@@ -22,3 +22,9 @@ The gallery registers [SeparatorStory](https://github.com/longbridge/gpui-kit/bl
 These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/61-separator.jpg)
+
+## Gallery distinctions
+
+The [story source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/separator_story.rs) shows four vertical rules without action controls.
+In Context uses plain text for Docs, GitHub and Source. Two dashed vertical separators divide these values.
+The [visual checks](../checks/04-acceptance/visuals.md) distinguish measured bounds from source dimensions.

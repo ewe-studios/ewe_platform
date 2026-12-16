@@ -76,3 +76,11 @@ The host owns device input. The gallery owns its route and fixture.
 See the [source evidence](research/01-source.md).
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery examples
+
+I open [four sections in Kit order](checks/04-acceptance/visuals.md) at Medium.
+I select 6 in Default and 50 in Visible Pages. I use the left compact arrow twice.
+I change the size from Small to Large. I still have pages 6, 50, 1 and 4.
+I cannot move past either endpoint or change the disabled example.
+The [eleven examples](checks/04-acceptance/gallery.feature) give the individual inputs and results.

@@ -3,7 +3,7 @@ Feature: Collapsible in the component gallery
   Scenario: Open Collapsible
     Given I have the component gallery open
     When I open Collapsible
-    Then Basic shows Order #4189 with Shipped status and Toggle details
+    Then Basic shows Order #4189 with Status, Shipped and a Toggle details tooltip
     And Row trigger, Bottom trigger, Settings, Row actions, Nested and Profile follow in order
 
   Scenario: Choose Toggle details
@@ -21,25 +21,27 @@ Feature: Collapsible in the component gallery
     Given the password question is closed
     When I click the question row away from its arrow
     Then the reset instructions expand beneath How do I reset my password?
+    And the right chevron points down until I click it to close the answer
 
   Scenario: Choose the bottom trigger
     Given Billing is closed
     When I choose the bottom trigger
     Then Requests shows $210.84, Active CPU $21.95, Events $21.20 and Storage $20.45
-    And the cycle summary still shows 3 days remaining
+    And the cycle summary still shows 3 days remaining in cycle
+    And the bottom chevron points up until I close the details
 
   Scenario: Expand Notification settings
-    Given Notification settings is closed
+    Given I closed the initially open Notification settings
     When I expand Notification settings
     Then Push notifications, Email notifications and SMS notifications appear in order
 
   Scenario: Toggle Email notifications
     Given the notification controls are visible
     When I toggle Email notifications
-    Then only Email changes and the settings panel stays open
+    Then only Email becomes checked and the settings panel stays open
 
   Scenario: Expand API Keys
-    Given the keys panel is closed
+    Given I closed API Keys and Add key did not reopen it
     When I expand API Keys
     Then Production, Development and Staging each have their own masked key and More action
     And Add key stays in the header
@@ -47,7 +49,8 @@ Feature: Collapsible in the component gallery
   Scenario: Choose More for Development
     Given the key rows are visible
     When I choose More for Development
-    Then the row action does not collapse the keys panel
+    Then all three masks stay unchanged and no menu opens
+    And More for Production and Staging has the same result
 
   Scenario: Collapse ui
     Given components and ui are open
@@ -55,7 +58,7 @@ Feature: Collapsible in the component gallery
     Then button.rs, card.rs and dialog.rs disappear while login_form.rs and main.rs remain reachable
 
   Scenario: Expand Profile
-    Given Jason Lee and @huacnlee are visible
+    Given I closed Profile and JL and @huacnlee remain visible
     When I expand Profile
     Then Last activity shows 2 hours ago, Online since shows Today, 9:00 AM and Location shows Hong Kong
 
@@ -83,7 +86,7 @@ Feature: Collapsible in the component gallery
   Scenario: Turn off Push notifications
     Given Push is on and Email and SMS are off
     When I turn off Push notifications
-    Then all three switches are off
+    Then all three checkboxes are clear
 
   Scenario: Turn on SMS notifications
     Given Push is on and Email and SMS are off
@@ -115,7 +118,7 @@ Feature: Collapsible in the component gallery
     Then the summary still shows $18.08 / $20 without expanding the details
 
   Scenario: Expand ui
-    Given components is open and ui is closed
+    Given I closed and reopened components with ui closed
     When I expand ui
     Then button.rs, card.rs and dialog.rs appear indented under ui above login_form.rs
 
@@ -143,4 +146,4 @@ Feature: Collapsible in the component gallery
   Scenario: Collapse Jason Lee’s profile
     Given Profile is expanded
     When I collapse Jason Lee’s profile
-    Then JL, Jason Lee and @huacnlee stay visible while the three detail rows disappear
+    Then JL and @huacnlee stay visible while the three detail rows disappear

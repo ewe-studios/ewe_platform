@@ -1,6 +1,6 @@
 # Plan for Clipboard · Base behavior
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
+The original plan records approval on 15 December 2026. The revised plan awaits review. Product work stays paused. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -15,3 +15,9 @@ Drive the component through a headless test. Use an injected effect recorder for
 1. Identify the public behavior or example in the linked Kit source.
 2. Connect the base behavior to the outcome in the feature.
 3. Run the case and record the observed result.
+
+## Effect checks
+
+Count writes and callbacks for each provider. Advance simulated time by 1999 milliseconds, then one more millisecond.
+Reject a second write before expiry. Keep the other provider available.
+Compare empty, padded and edited values from the [examples](../checks/04-acceptance/gallery.feature) without trimming.

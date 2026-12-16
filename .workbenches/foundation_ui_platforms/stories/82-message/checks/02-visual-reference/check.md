@@ -1,4 +1,4 @@
-# Message — Retry a file on the intended message visual reference check
+# Message — Mirror the outgoing row visual reference check
 
 **Capture coverage** dedicated
 
@@ -16,7 +16,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Retry a file on the intended message | the second message is aligned at End | I reverse the reading direction | its avatar and actions move with its text to the left |
+| Mirror the outgoing row | the second message is aligned at End | I reverse the reading direction | its avatar and actions move with its text to the left |
 | Two messages have distinct actions | two messages have distinct actions | I reverse the reading direction | neither action moves to the other message |
 
 ## Gallery
@@ -44,3 +44,6 @@ python3 -B checks/visual-reference/check.py --story 82-message
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [section measurements](../04-acceptance/visuals.md) for all nine sections.
+The captured gallery does not demonstrate direction changes or a file transfer.

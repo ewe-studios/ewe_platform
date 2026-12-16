@@ -53,12 +53,19 @@ Dismissal preserves the last action.
 
 ## Verification
 
-Exercise the example in Local and signed Server modes where supported.
+Exercise the example in Local and signed Server modes.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/03-story.md).
 
 ## Gallery acceptance checks
 
-- **Basic split.** Confirm Export reports Exported current view. Confirm the arrow lists the CSV and PDF alternatives. [dropdown_button_story.rs:137](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dropdown_button_story.rs#L137-L161)
-- **Inner button options.** Confirm Save shows its loading state and offers Save as new file and Save as template. [dropdown_button_story.rs:164](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dropdown_button_story.rs#L164-L189)
-- **Inherited styling.** Confirm Open latest and its arrow inherit styling from their shared split button. [dropdown_button_story.rs:192](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dropdown_button_story.rs#L192-L220)
+- **Basic split.** Confirm Export reports Exported current view. Check “Export all rows (.csv)” before “Download report (.pdf)”. [dropdown_button_story.rs:137](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dropdown_button_story.rs#L137-L161)
+- **Inner button options.** Check “Save as new file…” before “Save as template…” while Save loads. [dropdown_button_story.rs:164](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dropdown_button_story.rs#L164-L189)
+- **Inherited styling.** Confirm the trigger inherits Small and ghost from Open latest. [dropdown_button_story.rs:192](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dropdown_button_story.rs#L192-L220)
+
+## Full comparison
+
+Use the [measured layout and state checks](../checks/04-acceptance/visuals.md).
+Run all 25 [gallery scenarios](../checks/04-acceptance/gallery.feature) with fresh Local and signed Server fixtures.
+Verify the title, description, toolbar and Last action before the three examples.
+Reject the old Search submenu, More commands and Reset example.

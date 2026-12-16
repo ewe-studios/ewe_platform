@@ -1,6 +1,6 @@
 # Plan for Styled Toggle
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. These revisions await review. Product work remains paused.
 
 ## Implementation
 
@@ -20,3 +20,6 @@ The owner approves this plan on 15 December 2026.
 Use the [source evidence](../research/01-source.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+Compare [the Kit sections](../checks/04-acceptance/visuals.md) at Medium.
+Measure all four sizes. Check focus, icon identity, spacing, borders and selected fills separately.

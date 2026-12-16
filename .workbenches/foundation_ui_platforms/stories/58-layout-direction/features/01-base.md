@@ -28,9 +28,12 @@ Exercise the stated operation and compare state or geometry in a headless fixtur
 Rule: The same input retains its focus and search term
 
   Scenario: The same input retains its focus and search term
-    Given A named form input has focus and contains a search term
-    When I change the form from left-to-right to right-to-left
-    Then The same input retains its focus and search term
+    Given search has focus and contains كتاب
+    And الإعدادات is selected, the name is ليلى and volume is 100
+    And notifications are off and تذكرني is checked
+    When I change the global direction twice without moving focus
+    Then search keeps focus and كتاب after each change
+    And the selected tab, name, volume and choices stay unchanged
 ```
 
 

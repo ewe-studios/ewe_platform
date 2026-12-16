@@ -42,14 +42,29 @@ I open the application and find the Switch control.
 
 #### Narratives
 
-1. A switch is disabled and off.
+1. Airplane mode is disabled and on.
 2. I click its label.
-3. I observe that the switch stays off and emits no change.
+3. I observe that Airplane mode stays on and emits no change.
 
 #### Activities
 
 - I click its label.
-- I confirm that the switch stays off and emits no change.
+- I confirm that Airplane mode stays on and emits no change.
+
+### Example 3
+
+#### Narratives
+
+1. Product updates starts on and Security alerts starts off.
+2. I turn Product updates off and press Space on Security alerts.
+3. I change the size. Product updates stays off and Security alerts stays on.
+
+#### Activities
+
+- Compare [the four sections](checks/04-acceptance/visuals.md) in light and dark themes.
+- Activate each available setting separately. Verify one change per action.
+- Try all four unavailable settings. Verify zero changes.
+- Repeat the [twelve examples](checks/04-acceptance/gallery.feature) in both delivery modes.
 
 ## Entities and aggregates
 
@@ -58,7 +73,7 @@ I open the application and find the Switch control.
 
 ## End
 
-I see that the switch stays off and emits no change.
+I see each selected value. All unavailable settings stay on.
 
 ## Checks
 

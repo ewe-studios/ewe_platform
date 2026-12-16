@@ -23,7 +23,7 @@ Open the [gallery feature](../../features/03-story.md).
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
 | Row 25 appears centered vertically | The Standard data set and Both axes are selected | I choose Center 25 | Row 25 appears centered vertically |
-| The visible range includes row index 50 at its leading edge | The Stress data set is selected in Vertical mode | I choose Row 50 | The visible range includes row index 50 at its leading edge |
+| Row 50 aligns with the padded top | The Stress data set is selected in Vertical mode at Bottom | I choose Row 50 | Row 50 aligns with the padded top |
 
 Use the gallery acceptance checks for these examples.
 
@@ -57,3 +57,5 @@ python3 -B checks/visual-reference/check.py --story 60-virtual-list
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [section measurements](../04-acceptance/visuals.md).

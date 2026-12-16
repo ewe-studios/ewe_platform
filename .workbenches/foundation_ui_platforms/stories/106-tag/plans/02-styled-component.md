@@ -2,7 +2,11 @@
 
 [Story](../STORY.md) · [Feature](../features/02-styled-component.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product implementation remains paused.
+
+Check both Danger borders. Compare transparent and solid backgrounds, text color and matching bounds.
+
+[Tag measurements and visual checks](../checks/04-acceptance/visuals.md)
 
 ## Acceptance tests first
 

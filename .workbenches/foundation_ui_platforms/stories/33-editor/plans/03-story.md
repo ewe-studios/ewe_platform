@@ -1,6 +1,6 @@
 # Plan for Editor · Gallery story
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
+The previous plan records approval on 15 December 2026. This revision awaits review. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -25,3 +25,13 @@ Check Code, Decorations, Completions and Options against their Kit examples.
 Change the text, change the font size, then undo the edit.
 Verify that the original source returns and accepts the next edit.
 Compare the desktop detail with the reference image at its original size.
+
+## Review the complete example
+
+1. Compare the [Code image measurements](../checks/02-visual-reference/check.md) at the original size.
+2. Run the [gallery cases](../checks/04-acceptance/gallery.feature) in both modes.
+3. Check the full documents, selection, folding, history, indentation, clipboard and Find.
+4. Compare each Options group and checked value before and after changes.
+5. Check all decoration ranges, gutter icons and scrollbar marks after insertion and deletion.
+6. Compare suggestion order and highlighted letters. Test cancellation, keyboard selection, clicks and unmatched input.
+7. Record missing visual evidence separately from keyboard and frame results.

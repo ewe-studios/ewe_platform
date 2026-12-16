@@ -4,24 +4,24 @@
 
 Kit registers `SkeletonStory` for this example. See the [source record](../research/01-source.md).
 
-Both examples stay in the loading state. Only the base example receives profile data.
+Both examples stay in the loading state. Only separate Foundation fixtures receive profile data.
 
 ## Scenarios
 
 ```gherkin
 Feature: Compare the loading shapes
 
-  Rule: Both examples stay in the loading state. Only the base example receives profile data
+  Rule: Both examples stay in the loading state. Only separate Foundation fixtures receive profile data
 
-    Scenario: B3 — I compare the two adjacent bars
+    Scenario: B3 — I compare the two stacked Text bars
       Given Text shows a round placeholder
-      When I compare the two adjacent bars
+      When I compare the two stacked Text bars
       Then The first bar fills its column and the second spans two thirds
 
     Scenario: B4 — I inspect the loading shapes
       Given Card is visible
       When I inspect the loading shapes
-      Then A 180-pixel media block sits above a full-width bar and a 200-pixel bar
+      Then A 200-by-180-pixel media block sits above two 200-pixel bars
 ```
 
 ## Scope
@@ -30,9 +30,11 @@ Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for th
 
 ## Invariants
 
-Both examples stay in the loading state. Only the base example receives profile data.
+Both examples stay in the loading state. Only separate Foundation fixtures receive profile data.
 
 ## Kit sections and images
+
+[Measured Text and Card layouts, source dimensions and manual checks](../checks/04-acceptance/visuals.md)
 
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
@@ -57,10 +59,10 @@ Check all scenarios against their stated results. Record any difference before v
 
 ## Named acceptance checks
 
-Open each section in both delivery modes. Exercise its named controls and record the actual result beside the expected observation.
+Open each section in both delivery modes. Click each placeholder. Verify unchanged focus, zero actions and six loading shapes.
 Keep a capture for each layout. The source links identify examples only.
 
 | Section | Expected observation | Source |
 | --- | --- | --- |
-| Text | The second line is shorter than the first. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/skeleton_story.rs#L58-L77) |
-| Card | The loading block and lines leave focus unchanged. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/skeleton_story.rs#L80-L105) |
+| Text | A 48-pixel circle precedes 300-pixel and 200-pixel bars. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/skeleton_story.rs#L58-L77) |
+| Card | The media and both lines share a 200-pixel width and leave focus unchanged. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/skeleton_story.rs#L80-L105) |

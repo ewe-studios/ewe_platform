@@ -1,3 +1,9 @@
+---
+acceptance-source: backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/layout_direction/spec.rs
+acceptance-package: component_explorer
+acceptance-target: desktop_headless
+---
+
 # LayoutDirection — Story
 
 ## Context
@@ -24,22 +30,16 @@ Use the controls and examples named below in the component explorer or the linke
 
 ## Scenarios
 
-```gherkin
-Rule: The example places the Arabic form controls in right-to-left order
-
-  Scenario: The example places the Arabic form controls in right-to-left order
-    Given The Arabic Form example is visible below Direction
-    When I switch the Direction example to right-to-left
-    Then The example places the Arabic form controls in right-to-left order
-```
+The [eight gallery scenarios](../checks/04-acceptance/gallery.feature) define the steps for both delivery modes.
 
 ```gherkin
-Rule: The option stays checked after the change
+Rule: The application uses one direction
 
-  Scenario: The option stays checked after the change
-    Given The Arabic Form Remember option is checked
-    When I switch direction
-    Then The option stays checked after the change
+  Scenario: Switch back to Left to Right
+    Given I change the selected tab, both inputs, both choices and the volume
+    When I change direction twice without moving focus
+    Then the original positions return and all edits remain
+    And search retains focus
 ```
 
 ## Gallery acceptance checks
@@ -66,3 +66,27 @@ Rule: The option stays checked after the change
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+[Placement, measurements and visual checks](../checks/04-acceptance/visuals.md)
+
+
+## Executable specification
+
+| Scenario | Rust test |
+| --- | --- |
+| Open Layout Direction | `layout_direction::desktop::desktop_local::open_layout_direction` |
+| Open Layout Direction | `layout_direction::desktop::desktop_in_process_server::open_layout_direction` |
+| Choose Switch to Right to Left | `layout_direction::desktop::desktop_local::switch_to_right_to_left` |
+| Choose Switch to Right to Left | `layout_direction::desktop::desktop_in_process_server::switch_to_right_to_left` |
+| Enter مرحبا بالعالم in the name field | `layout_direction::desktop::desktop_local::enter_arabic_name` |
+| Enter مرحبا بالعالم in the name field | `layout_direction::desktop::desktop_in_process_server::enter_arabic_name` |
+| Switch back to Left to Right | `layout_direction::desktop::desktop_local::switch_back_to_left_to_right` |
+| Switch back to Left to Right | `layout_direction::desktop::desktop_in_process_server::switch_back_to_left_to_right` |
+| Compare the visible headings and descriptions | `layout_direction::desktop::desktop_local::compare_headings_and_descriptions` |
+| Compare the visible headings and descriptions | `layout_direction::desktop::desktop_in_process_server::compare_headings_and_descriptions` |
+| Read its original controls | `layout_direction::desktop::desktop_local::read_original_controls` |
+| Read its original controls | `layout_direction::desktop::desktop_in_process_server::read_original_controls` |
+| Inspect التالي | `layout_direction::desktop::desktop_local::inspect_next` |
+| Inspect التالي | `layout_direction::desktop::desktop_in_process_server::inspect_next` |
+| Inspect the restored التالي | `layout_direction::desktop::desktop_local::inspect_restored_next` |
+| Inspect the restored التالي | `layout_direction::desktop::desktop_in_process_server::inspect_restored_next` |

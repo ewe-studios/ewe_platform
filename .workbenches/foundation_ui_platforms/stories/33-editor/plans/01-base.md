@@ -1,12 +1,12 @@
 # Plan for Editor · Base behavior
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
+The previous plan records approval on 15 December 2026. This revision awaits review. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
 1. Set up the example so that the latest edit changed print() to print(x).
 2. I undo the edit.
-3. Verify that the latest edit changed print() to print(x).
+3. Compare the complete document with print().
 
 Drive the component through a headless test. Use an injected effect recorder for actions that leave the component.
 

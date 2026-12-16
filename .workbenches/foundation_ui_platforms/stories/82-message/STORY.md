@@ -85,3 +85,9 @@ Kit registers `MessageStory` for this component. The proposed plans need owner a
 [78-bubble](../78-bubble/STORY.md) · [77-attachment](../77-attachment/STORY.md) · [99-avatar](../99-avatar/STORY.md)
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery sequence
+
+Compare Alignment, Avatar, Header and footer, Actions, Attachment, Multiple bubbles, Group, Custom style and Ghost surface in order.
+Follow the [ten cases](checks/04-acceptance/gallery.feature) and [visual checks](checks/04-acceptance/visuals.md).
+The gallery has no draft editor or file retry. Its buttons have no application handlers.

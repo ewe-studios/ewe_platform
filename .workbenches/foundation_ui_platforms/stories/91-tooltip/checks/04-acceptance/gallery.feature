@@ -3,7 +3,8 @@ Feature: Tooltip in the component gallery
   Scenario: Open Tooltip
     Given I have the component gallery open
     When I open Tooltip
-    Then Search, Info and Hover me occupy the first example
+    Then Tooltip has the description “Describe a control on hover.”
+    And Search, Info and Hover me occupy the first example
     And Immediate, Default and Slow show separate delay choices
     And Checkbox, Radio, Switch, Toggle, Clipboard, Custom content and Removed trigger follow
 
@@ -20,7 +21,7 @@ Feature: Tooltip in the component gallery
 
   Scenario: Hover over Hover me
     Given the right side has room
-    When I hover over Hover me
+    When I hover over Hover me in Button
     Then the hint opens on the right with “This tooltip prefers the right side.”
 
   Scenario: Enter Immediate
@@ -34,14 +35,14 @@ Feature: Tooltip in the component gallery
     Then the slow hint remains hidden
 
   Scenario: Wait one second
-    Given the pointer stays on Slow
+    Given no hint is open and the pointer enters Slow
     When I wait one second
     Then the hint reads “Shows after 1 second.”
 
   Scenario: Move directly to another tooltip trigger
-    Given a hint is already visible
-    When I move directly to another tooltip trigger
-    Then the new text replaces the old hint without the initial delay
+    Given Immediate shows “Shows as soon as the pointer enters.”
+    When I move directly to Slow
+    Then only “Shows after 1 second.” appears without waiting
 
   Scenario: Hover over the checkbox
     Given Remember me starts checked
@@ -64,12 +65,12 @@ Feature: Tooltip in the component gallery
     Then the tooltip reads Toggle bold
 
   Scenario: Hover over the icon
-    Given the favorite icon is visible
+    Given the outline Heart follows Bold
     When I hover over the icon
     Then the tooltip reads Toggle favorite
 
   Scenario: Hover over Copy
-    Given the clipboard action is visible
+    Given Copy shows the overlapping sheets icon
     When I hover over Copy
     Then the tooltip reads Copy to clipboard without copying the value
 
@@ -82,6 +83,7 @@ Feature: Tooltip in the component gallery
     Given the trigger is absent
     When I choose Restore button
     Then Remove me returns without a stale tooltip
+    And Restore button disappears
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -100,9 +102,10 @@ Feature: Tooltip in the component gallery
       | Removed trigger | Dismiss cleanly when the trigger leaves the view. |
 
   Scenario: Read the controls before hovering
-    Given the examples have just opened
+    Given the examples have just opened without a hint
     When I read the controls before hovering
     Then Remember me, Radio with tooltip and the switch all start checked
+    And Check appears in the square and circle and the thumb sits on the right
 
   Scenario: Read the default delay hint
     Given no hint is active

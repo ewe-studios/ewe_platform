@@ -53,9 +53,9 @@ Feature: Carousel in the component gallery
     When I choose Next
     Then slide 1 appears without disabling navigation
 
-  Scenario: Choose Previous
+  Scenario: Press Left in Looping
     Given Looping shows 1
-    When I choose Previous
+    When I press Left in Looping
     Then slide 4 appears
 
   Scenario: Choose Go to last
@@ -120,12 +120,12 @@ Feature: Carousel in the component gallery
 
   Scenario: Drag left past the middle and release
     Given Basic is on slide 1
-    When I drag left past the middle and release
+    When I drag left by 65 percent of the viewport width and release
     Then slide 2 settles into view and indicator 2 becomes current
 
   Scenario: Cancel a short drag before changing slides
     Given Basic is on slide 1
-    When I cancel a short drag before changing slides
+    When I drag left by 10 percent of the viewport width and release
     Then slide 1 returns to its original position and only indicator 1 stays current
 
   Scenario: Compare the visible headings and descriptions
@@ -133,7 +133,7 @@ Feature: Carousel in the component gallery
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | A carousel for browsing a set of related items with keyboard and pointer navigation. |
+      | Carousel | A carousel for browsing a set of related items with keyboard and pointer navigation. |
       | Basic | Browse one full-width item at a time with Left and Right. |
       | Custom controls | Replace control content and accessibility labels while retaining navigation behavior. |
       | Multiple items | A fractional flex basis shows several items at once. Pair the content's negative margin with matching item padding to tune the gap between them. |
@@ -141,7 +141,7 @@ Feature: Carousel in the component gallery
       | Looping | Looping navigation wraps from the last slide to the first. |
       | Controlled | The selected index is owned by application state and can be changed programmatically. |
 
-  Scenario: Activate its previous arrow
+  Scenario: Activate the Looping previous arrow
     Given Looping has just opened on slide 1
     When I activate its previous arrow
     Then slide 4 appears with both arrows available

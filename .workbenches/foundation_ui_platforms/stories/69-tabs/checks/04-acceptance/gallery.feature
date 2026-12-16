@@ -3,7 +3,11 @@ Feature: Tabs in the component gallery
   Scenario: Open Tabs
     Given I have the component gallery open
     When I open Tabs
-    Then Account starts active and Profile is unavailable in the examples that mark it disabled
+    Then Tabs, Underline, Pill, Outline and Folder start on Account
+    And Profile is disabled only in Tabs, Pill and Outline
+    And Segmented Tabs starts on Bot and Dynamic Tabs starts on Tab 0
+    And the eight strips contain 8, 8, 8, 8, 7, 8, 3 and 2 tabs respectively
+    And the toolbar reads "Size: Medium", "Max width: Unlimited" and "Options" in order
     And Underline Tabs, Pill Tabs, Outline Tabs, Segmented Tabs, Folder Tabs, Dynamic Tabs and Filling Space appear in order
     And the dynamic strip starts with Tab 0, Tab 1 and Tab 2 in order
     And Filling Space shows About selected before Profile
@@ -32,9 +36,9 @@ Feature: Tabs in the component gallery
     And the current selection stays unchanged
 
   Scenario: Choose Unlimited
-    Given width is limited
+    Given width is limited to 60px
     When I choose Unlimited
-    Then the long tab captions regain the available space
+    Then both Documents & Files captions grow beyond 60px and retain the full label
 
   Scenario: Choose Add Tab
     Given there are three dynamic tabs
@@ -62,9 +66,9 @@ Feature: Tabs in the component gallery
     Then only Tab 1 remains and it is active
 
   Scenario: Choose Close to the Right on Tab 1
-    Given three tabs are open
+    Given Tab 2 is active after Tab 0 and Tab 1
     When I choose Close to the Right on Tab 1
-    Then Tab 0 and Tab 1 remain in order
+    Then only Tab 0 and Tab 1 remain in order and Tab 1 is active
 
   Scenario: Drag Tab 1 before Tab 0
     Given Tab 1 is active
@@ -119,7 +123,9 @@ Feature: Tabs in the component gallery
   Scenario: Enable the overflow menu
     Given Options shows More menu unchecked and the first strip overflows
     When I choose More menu
-    Then the overflow menu becomes available and the Inbox and Ellipsis suffix remains
+    Then each of the first six strips has a More menu
+    And the caret precedes Inbox and Ellipsis in Tabs
+    And Dynamic Tabs and Filling Space have no More menu
 
   Scenario: Disable the overflow menu
     Given Options shows More menu checked and the first strip overflows
@@ -130,3 +136,4 @@ Feature: Tabs in the component gallery
     Given Filling Space shows About before Profile with Profile selected
     When I choose About in Filling Space
     Then About becomes active there and Account becomes active in Tabs
+    And Bot becomes active and Tab 0 remains active

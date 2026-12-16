@@ -1,6 +1,7 @@
 # Dock — Story plan
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. The revised checks await review.
+Product implementation remains paused.
 
 ## Test plan
 
@@ -11,6 +12,14 @@ The owner approves this plan on 15 December 2026.
 5. Inspect Restore layout.
 6. Verify the result. Restore layout is disabled.
 7. Lock the layout before attempting to move a pane.
+
+## Additional checks
+
+Run all 19 cases in both delivery modes. Compare the five active bodies and two inactive tabs.
+Save a resized arrangement. Change its selections and grouping. Restore the saved arrangement.
+Check each menu mark and verify its effect independently. Reject a reset to the initial layout.
+
+Use the [Kit image](../../../design/explorer-review/reference/light/25-dock.jpg) and [section measurements](../checks/04-acceptance/visuals.md).
 
 ## Implementation plan
 

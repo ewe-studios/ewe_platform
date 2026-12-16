@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Restore the selected swatch after preview | a red swatch preview is active over committed blue | I leave the swatch | the trigger shows blue again |
+| Keep the committed trigger during preview | a red swatch preview is active over committed indigo | I leave the swatch | the trigger shows indigo throughout |
 
 ## Gallery
 
@@ -22,7 +22,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Commit a color in the picker example | Theme Color previews a swatch that differs from its committed value | I select the previewed swatch | selection updates the committed swatch once |
+| Commit a color in the picker example | The accent popup previews red-500 over indigo-500 | I select the previewed swatch | selection updates the committed swatch once |
 
 ## Record the result
 
@@ -40,3 +40,6 @@ python3 -B checks/visual-reference/check.py --story 40-color-picker
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [section measurements and negative checks](../04-acceptance/visuals.md) for the closed Medium state.
+Record dark and popup results separately. The Kit image shows only the light closed state.

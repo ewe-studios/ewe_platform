@@ -10,7 +10,7 @@ Feature: Dialog in the component gallery
   Scenario: Choose Open Dialog
     Given the name, selection and birth date are empty
     When I choose Open Dialog
-    Then Basic Dialog shows Your Name, an empty selection, Date of Birth, Open Other Dialog, Cancel and Confirm
+    Then Basic Dialog shows Your Name, Please select, Date of Birth, Open Other Dialog, Cancel and Confirm
 
   Scenario: Choose Open Other Dialog
     Given Basic Dialog is open
@@ -23,10 +23,10 @@ Feature: Dialog in the component gallery
     Then the original form returns with the entered name and date intact
 
   Scenario: Choose Confirm
-    Given Ada and a birth date are set
+    Given I enter “ada” and set the date to 2000-01-01
     When I choose Confirm
     Then the dialog closes with “You have pressed confirm.”
-    And the greeting starts “Hello, Ada, date: ” followed by the chosen date
+    And the story saves “Hello, ada, date: ” followed by the formatted date without displaying the greeting
 
   Scenario: Close the dialog
     Given the focus field contains “keep me” and its dialog is open
@@ -41,47 +41,56 @@ Feature: Dialog in the component gallery
   Scenario: Choose Dialog without Title
     Given Without title is visible
     When I choose Dialog without Title
-    Then the body and actions appear without a heading
+    Then no heading or footer appears
+    And the body reads “This is a dialog without title, you can use it when the title is not necessary.”
 
   Scenario: Choose Later
-    Given Custom Buttons is open
+    Given Custom Buttons shows TriangleAlert above “Update successful, we need to restart the application.”
+    And Later and Restart Now appear in that order
     When I choose Later
     Then the feedback reads “You have pressed later.”
 
   Scenario: Choose Restart Now
-    Given Custom Buttons is open
+    Given Custom Buttons shows TriangleAlert above “Update successful, we need to restart the application.”
+    And Later and Restart Now appear in that order
     When I choose Restart Now
     Then the feedback reads “You have pressed restart.”
 
   Scenario: Scroll its long text
     Given Dialog with scrollbar is open
     When I scroll its long text
-    Then later content appears within the same dialog without scrolling the page behind it
+    Then the Kit readme scrolls inside the 720 by 600 pixel dialog
+    And Cancel and Confirm remain reachable without moving the gallery
 
   Scenario: Choose Table Dialog
     Given the example list is visible
     When I choose Table Dialog
-    Then Dialog with Table shows ID, Name, Email, Role and Status with matching user records
+    Then Dialog with Table requests 800 by 600 pixels and shows 200 records
+    And the first and last records match
+      | ID | Name | Email | Role | Status |
+      | 0 | User 0 | user-0@mail.com | User | Active |
+      | 199 | User 199 | user-199@mail.com | User | Active |
 
   Scenario: Open Custom Width (400px)
     Given the custom width example is visible
     When I open Custom Width (400px)
-    Then the narrow dialog explains its width and offers Done
+    Then Custom Width measures 400 pixels and shows “This dialog has a custom width of 400px.”
+    And Cancel and Done have equal widths
 
   Scenario: Select part of a paragraph
     Given the text dialog is open
-    When I select part of a paragraph
-    Then only the selected text is highlighted
+    When I select and copy the first seven characters
+    Then only “This is” appears highlighted and on the clipboard
 
   Scenario: Click outside the dialog
     Given Close on overlay click is disabled
     When I click outside the dialog
-    Then the dialog stays open
+    Then Basic Dialog stays open with Cancel available and no confirmation
 
   Scenario: Press Escape
     Given Keyboard dismissal is disabled
     When I press Escape
-    Then the dialog stays open
+    Then Basic Dialog stays open with Cancel available and no confirmation
 
   Scenario: Read Entrance
     Given the Options menu is open
@@ -159,7 +168,8 @@ Feature: Dialog in the component gallery
   Scenario: Cancel the basic form
     Given the form has an unsaved name
     When I cancel the basic form
-    Then no greeting appears and the launcher regains focus
+    Then the saved greeting stays empty and the launcher regains focus
+    And no confirmation appears
 
   Scenario: Open the selection after Your Name
     Given Basic Dialog is open

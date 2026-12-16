@@ -5,11 +5,12 @@ Feature: MessageScroller in the component gallery
     When I open MessageScroller
     Then Conversation reports the follow and scrolled-up states and offers Append, Prepend history and Scroll to unread
     And New Chat, Streaming responses, Loading earlier messages, Jumping to messages and Empty conversation follow
+    And Custom jump button and Application-owned controls finish the page
 
   Scenario: Choose Append
     Given Conversation follows its latest message
     When I choose Append
-    Then one new numbered message appears at the bottom and the view follows it
+    Then New message 9 appears once at the bottom and the view follows it
 
   Scenario: Append while reading history
     Given an earlier message is at the top of the visible area
@@ -24,13 +25,14 @@ Feature: MessageScroller in the component gallery
   Scenario: Choose Prepend history
     Given an earlier message is visible
     When I choose Prepend history
-    Then older messages appear without moving the current reading position
+    Then Earlier history 1 through Earlier history 5 precede the original first row at its unchanged height
     And the unread marker stays with the original fifth message
 
   Scenario: Send a nonempty draft
     Given New Chat shows How can I help you today?
     When I send a nonempty draft
-    Then the typed message appears once and the composer clears
+    Then the typed message appears once with its surrounding spaces and the composer clears
+    And sending an empty or whitespace-only draft adds no row and preserves the draft
 
   Scenario: Choose Reset conversation
     Given a conversation has additional messages and the composer contains Draft
@@ -41,7 +43,9 @@ Feature: MessageScroller in the component gallery
   Scenario: Choose Stream response
     Given the stream is idle
     When I choose Stream response
-    Then Preparing response… grows into one assistant message and the status changes to Streaming
+    Then Preparing response… becomes The after 110 milliseconds and The virtual after another 110 milliseconds
+    And Stop works while Stream response and Expand response stay disabled
+    And Reset restores seven rows and cancels pending words
 
   Scenario: Choose Stop
     Given a response is growing
@@ -49,7 +53,7 @@ Feature: MessageScroller in the component gallery
     Then the partial response stays visible and stops growing
 
   Scenario: Choose Expand response
-    Given a response is visible above the last row
+    Given the last row holds the stopped response The virtual list
     When I choose Expand response
     Then the same response gains height without duplication or a jump away from the current message
 
@@ -64,9 +68,9 @@ Feature: MessageScroller in the component gallery
     Then the earliest saved message appears at the top
 
   Scenario: Choose Message 9
-    Given new history precedes the original conversation
+    Given I load five earlier rows in Loading earlier messages and choose First message in Jumping to messages
     When I choose Message 9
-    Then the ninth entry in Jumping to messages comes into view without changing the history example
+    Then the ninth entry in Jumping to messages comes into view without moving history or streaming
 
   Scenario: Choose First message
     Given the middle is visible
@@ -91,7 +95,8 @@ Feature: MessageScroller in the component gallery
   Scenario: Choose Reveal jump button
     Given the custom example follows the tail
     When I choose Reveal jump button
-    Then the small outlined Latest action appears
+    Then Hidden changes to Visible and the small outlined Latest action appears with ArrowDown
+    And Latest returns to Conversation message 18 and restores Hidden
 
   Scenario: Choose Jump to latest
     Given the application controls show the first message
@@ -125,4 +130,4 @@ Feature: MessageScroller in the component gallery
   Scenario: Choose Scroll to first
     Given Application-owned controls is visible
     When I choose Scroll to first
-    Then the earliest entry appears and Jump to latest becomes available without a built-in arrow
+    Then the earliest entry appears and Jump to latest becomes available without a built-in arrow or scrollbar

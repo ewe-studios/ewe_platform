@@ -4,6 +4,10 @@
 
 The owner approves this plan on 15 December 2026. Verification remains separate.
 
+## Application data
+
+The application exercises selection and failure with three images. The Kit gallery shows only one remote illustration.
+
 ## Acceptance tests first
 
 Use an independent fixture for each scenario in `tests/acceptance/`.

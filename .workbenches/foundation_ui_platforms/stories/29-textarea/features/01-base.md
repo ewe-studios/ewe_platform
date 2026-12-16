@@ -12,7 +12,7 @@ Feature: Textarea Base behavior
   Rule: The user can insert a line break
 
     Scenario: Insert a line break
-      Given the draft contains First Second and the caret replaces the space
+      Given the draft contains First Second and I select the space
       When I press Enter
       Then First and Second appear on separate lines
 ```
@@ -38,3 +38,10 @@ I1. Each example has its own draft.
 ## Verification
 
 Drive the state through its public contract. Read the result and count emitted effects where the case specifies a count. See the [proposed plan](../plans/01-base.md).
+
+
+L2. Enter submits only a nonblank chat draft. Shift+Enter adds a newline.
+L3. Replace Text changes the selection. Insert Text uses the caret.
+L4. Deleting a selected reference removes its entire span. Undo restores the reference and its range.
+
+Check the [editing and submission examples](../checks/04-acceptance/gallery.feature).

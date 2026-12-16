@@ -1,17 +1,15 @@
 # Plan for NumberInput · Gallery story
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
+Product work remains paused. This revision awaits review. See the [feature](../features/03-story.md) and [Kit image](../../../design/explorer-review/reference/light/49-numberinput.jpg).
 
 ## Test plan
 
-1. Set up the example so that the Range field is at its upper bound of 10.
-2. I click its increment control.
-3. Verify that the field stays at 10 and emits no value change.
-
-Open the matching example in the gallery. Run the case in Local and signed Server modes where supported.
+1. Run the [15 cases](../checks/04-acceptance/gallery.feature) through both desktop modes.
+2. Compare the [six measured rows](../checks/04-acceptance/visuals.md) and exact captions.
+3. Exercise pointer, keyboard and rejected actions. Record each draft and accessible value.
+4. Check that Info leaves 25 unchanged and opens no help.
+5. Keep the quantity preview separate. Reject a seventh detail row.
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the gallery story to the outcome in the feature.
-3. Run the case and record the observed result.
+Bind each of the six sections to independent state. Supply the exact descriptions and initial values from the linked cases.

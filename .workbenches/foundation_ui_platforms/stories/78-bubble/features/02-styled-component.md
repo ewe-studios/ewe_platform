@@ -19,13 +19,13 @@ The theme controls appearance, layout and accessible names. Base retains the act
 
 ## Invariants
 
-- I1. Only activation changes the reaction count.
+- I1. The application supplies the reaction count.
 
 ## Scenarios
 
 ```gherkin
 Feature: Bubble — Styled component
-  Rule: Only activation changes the reaction count
+  Rule: The application supplies the reaction count
     Scenario: React to a single reply
       Given the reaction sits at the logical end
       When I switch to right-to-left text

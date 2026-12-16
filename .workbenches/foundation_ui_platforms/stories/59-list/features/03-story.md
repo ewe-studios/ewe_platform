@@ -78,3 +78,5 @@ Kit starts with 100 generated companies and updates the prices once. The five-co
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+[Measured layout and content by section](../checks/04-acceptance/visuals.md) apply to both delivery modes.

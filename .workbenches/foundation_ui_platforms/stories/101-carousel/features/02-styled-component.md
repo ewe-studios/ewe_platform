@@ -33,7 +33,7 @@ L1. Navigation availability follows the current position.
 
 ## Invariants
 
-I1. One bounded move changes the position by at most one.
+I1. A bounded Previous or Next action moves at most one position.
 I2. Repeating an observation leaves the ordered items and current position unchanged.
 
 ## Verification
@@ -51,3 +51,10 @@ See the [proposed plan](../plans/02-styled-component.md) for the test and produc
 Implementation requires owner approval. [Return to the story](../STORY.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Gallery comparison
+
+Check square slides, the three equal columns and the two rectangular rows. Center each numeral.
+Compare disabled controls, custom labels, selected pages and arrow directions with the reference.
+
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)

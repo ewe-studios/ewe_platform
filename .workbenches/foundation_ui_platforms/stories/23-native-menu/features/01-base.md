@@ -17,6 +17,16 @@ Feature: Native Menu behavior
       Given a supported host receives a menu with one enabled item
       When I select that item
       Then the application receives the matching item action once
+
+    Scenario: Reject disabled input
+      Given Disabled item is unavailable and Word Wrap is checked
+      When I attempt to select Disabled item
+      Then the host sends no action and Word Wrap stays checked
+
+    Scenario: Cancel the selection
+      Given the host shows the demo menu
+      When I press Escape
+      Then the menu closes without an action
 ```
 
 ## Verbs (actions)

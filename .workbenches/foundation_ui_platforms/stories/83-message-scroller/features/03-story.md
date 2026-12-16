@@ -74,3 +74,5 @@ Keep a capture for each layout. The source links identify examples only.
 | Empty conversation | No previous conversation remains visible. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/message_scroller_story.rs#L735-L795) |
 | Custom jump button | Latest returns to the newest reply. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/message_scroller_story.rs#L798-L848) |
 | Application-owned controls | Scroll to first and Jump to latest reach opposite ends. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/message_scroller_story.rs#L851-L897) |
+
+[Seven sections, measured positions and comparison gaps](../checks/04-acceptance/visuals.md)

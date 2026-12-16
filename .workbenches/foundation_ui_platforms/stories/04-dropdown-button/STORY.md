@@ -76,3 +76,12 @@ The host owns device input. The gallery owns its route and fixture.
 See the [source evidence](research/01-source.md).
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery outcomes
+
+I start with Size set to Medium and Last action set to Nothing yet.
+I use Export, Save or Open latest directly. Each arrow offers two commands.
+I change appearance without losing the last result.
+I can cancel a menu without running either command.
+
+Use the [25 examples](checks/04-acceptance/gallery.feature) and [measured Kit layout](checks/04-acceptance/visuals.md) in Local and signed Server modes.

@@ -43,7 +43,8 @@ Feature: Shimmer — Gallery acceptance
 
 | Section or state | Expected appearance |
 | --- | --- |
-| Play once and Reusable style | Replay is a text button. The moving band highlights the letters. The two reusable examples share the same highlight style. |
+| Default through Play once | The light image shows six frames. Replay sits below the label. |
+| Reusable style through Attachment | Use the source for these four sections. No image shows them. |
 
 ### Light · Default, Color, Duration, Spread, Direction, Play once
 
@@ -52,6 +53,9 @@ Feature: Shimmer — Gallery acceptance
 <!-- end Kit sections -->
 
 ## Verification
+
+Run all [twelve scenarios](../checks/04-acceptance/gallery.feature) in both modes. Follow the [visual comparison](../checks/04-acceptance/visuals.md).
+Compare all ten sections in order. Reject extra controls. Replay sits below the single label.
 
 Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
 Check all scenarios against their stated results. Record any difference before visual review.

@@ -1,6 +1,6 @@
 # AlertDialog — base behavior plan
 
-The owner approves this plan on 15 December 2026.
+The prior plan records approval on 15 December 2026. The revised checks await review. Product work remains paused.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -26,3 +26,10 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 
 Record the host, inputs, observed results and action counts. Attach captures for visible changes.
 Run the [writing check](../checks/01-coverage/check.md) separately.
+
+## Reference comparison
+
+[Section measurements and open states](../checks/04-acceptance/visuals.md) · [Local Kit image](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+Keep the Base project example separate from the gallery. Check both veto paths.
+Close rejects completion. Wait, Escape and the close cross reject cancellation. No path commits a change.

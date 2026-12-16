@@ -31,6 +31,20 @@ Rule: The file has the selection mark and remains indented below its parent
     Then The file has the selection mark and remains indented below its parent
 ```
 
+## Browser example
+
+```gherkin
+Rule: Keep the displayed parent and full path separate
+
+Scenario: Select a nested file
+  Given src at index 3 shows tree.rs and mod.rs
+  When I select mod.rs
+  Then only mod.rs at index 5 is selected
+  And src remains expanded at depth 3
+  And mod.rs stays at depth 4 with path gpui-component/crates/component/src/list/mod.rs
+  And no list folder appears
+```
+
 ## Verification
 
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).

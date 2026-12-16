@@ -1,6 +1,6 @@
 # Message — base behavior plan
 
-The owner approves this plan on 15 December 2026.
+Product implementation remains on hold. These corrections do not grant approval.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -26,3 +26,7 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 
 Record the host, inputs, observed results and action counts. Attach captures for visible changes.
 Run the [writing check](../checks/01-coverage/check.md) separately.
+
+[Kit layout and comparison limits](../checks/04-acceptance/visuals.md)
+
+Use separate Foundation data for this feature. The gallery has no failed file or draft.

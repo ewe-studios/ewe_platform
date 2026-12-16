@@ -15,7 +15,9 @@ As an application user, I want to find and return to a record in a long list.
 
 ## Start
 
-Program Development has Harbor Labs as its second company in section 5. Veum Group is selected.
+I open List with an empty search. I see Go To and Options above the list.
+The [Kit capture](../../design/explorer-review/reference/light/41-list.jpg) shows one company in section 5.
+I use a separate example with Harbor Labs for the jump.
 
 ## Behaviours
 
@@ -32,7 +34,9 @@ Program Development has Harbor Labs as its second company in section 5. Veum Gro
 
 ### Activities
 
-- Check the main interaction from the explorer.
+- Search for Veum. Choose the company at 40.19 in Writing and Editing. Leave the company at 66.80 unselected.
+- Clear the search. Check the [industry order, prices, changes and totals](checks/04-acceptance/visuals.md).
+- Choose the named jump without Harbor Labs. Keep the same rows and selection.
 - Disable Selectable before clicking a row and check that selection stays unchanged.
 
 ## Entities and aggregates

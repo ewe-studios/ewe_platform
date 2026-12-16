@@ -39,7 +39,7 @@ L1. Opposite moves restore the original item away from the bounds.
 
 ## Invariants
 
-I1. One bounded move changes the position by at most one.
+I1. A bounded Previous or Next action moves at most one position.
 I2. Repeating an observation leaves the ordered items and current position unchanged.
 
 ## Kit sections and images
@@ -91,3 +91,10 @@ See the [proposed plan](../plans/03-story.md) for the test and production bounda
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+## Gallery comparison
+
+Exercise all six groups independently. Check exact copy, geometry and selection before and after each action.
+Keep the Controlled report synchronized with both arrow and command input.
+
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)

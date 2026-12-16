@@ -16,7 +16,7 @@ I can read the unread count. The display limit never changes the unread count.
 
 ## Start
 
-The inbox contains 103 unread messages.
+The gallery starts with Size set to Medium. The separate application example contains an inbox with 103 unread messages.
 
 ## Behaviours
 
@@ -25,6 +25,9 @@ The inbox contains 103 unread messages.
 - B3. I compare a count of 3 with 103 under a limit of 99. I see 3 and 99+ on the respective badges.
 - B4. I open the Dot example. The dot contains no number.
 - B5. I compare the Color examples. I see a blue count of 3 and a green dot.
+
+The [gallery comparison](checks/04-acceptance/visuals.md) defines the six groups, picture identities, size changes and corners.
+The Inbox, Clear, Reset and Document pin checks belong to the separate application preview.
 
 ## Examples
 

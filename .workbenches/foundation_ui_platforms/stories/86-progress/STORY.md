@@ -15,7 +15,9 @@ Both indicators restart at zero and advance in two percentage point steps to 100
 
 ## Start
 
-Loading is off and Value shows 75%.
+Size shows Medium. Value shows 25%. Loading is off.
+Upload appears above Circular. I choose 75% before the Play example.
+The [ten gallery cases](checks/04-acceptance/gallery.feature) use a fresh panel for each example.
 
 ## Behaviours
 
@@ -24,7 +26,7 @@ The base and styled examples supply their own data.
 - B1. When the upload reports 125 percent, the reported value stops at 100 percent.
 - B2. I inspect both indicators at 60 percent. Both fills and both accessible values indicate 60 percent.
 
-The gallery shows these independent examples.
+The gallery uses one shared value for Upload and Circular.
 
 - B3. I press Play. Both indicators restart at zero and advance in two percentage point steps to 100%.
 - B4. I enable Loading. Both indicators animate and the status labels read “Calculating…” and “Preparing analysis…”.

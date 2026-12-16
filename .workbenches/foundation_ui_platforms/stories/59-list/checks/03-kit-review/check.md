@@ -3,6 +3,8 @@
 Source review on macOS, 16 December 2026. The Explorer detail and card preview differ from the Kit example.
 The Kit revision is `18cbaf6b64be0cc9d06115526bec6abb172bd21d`. The Explorer revision is `cfc1094ec623a650d6c42ec79a2a01de7bfd40cb`. [Issue 2575, severity high][issue]
 
+The Explorer column describes the pinned revision only. The current List panel has grouped rows and menus. Runtime comparison remains open.
+
 ## Data and layout
 
 The light image shows two adjacent menus at the upper right. Search is inside the top of one bordered list.

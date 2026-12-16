@@ -1,8 +1,10 @@
 # Plan for Speech · Themed component
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work stays paused. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
 
 ## Test plan
+
+Compare both Mic states and both waveform sizes with the [visual checks](../checks/04-acceptance/visuals.md). Check Square on hover and keyboard focus.
 
 1. Set up the example so that the recognizer reports partial text Add notes.
 2. I inspect the active dictation field.

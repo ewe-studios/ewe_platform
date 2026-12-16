@@ -42,3 +42,10 @@ python3 -B checks/visual-reference/check.py --story 76-alert-dialog
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+## Reference comparison
+
+[Section measurements and open states](../04-acceptance/visuals.md)
+
+Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 36 cases.
+The light image shows seven full groups and part of Keyboard. Use source evidence for the remaining states.

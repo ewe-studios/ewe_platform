@@ -2,12 +2,13 @@
 
 ## Context
 
-I use Toolbar in an application to use editing commands and pickers in one row.
+I use editing commands and pickers without leaving the keyboard.
+The gallery shows two examples, Default and Mixed controls. Each example has one row.
 
 ## Product goals
 
 - [Use the same application on each platform](../../GOAL.md).
-- I get a visible result when I use Toolbar to use editing commands and pickers in one row.
+- I can change formatting without losing my font, market, order status or query.
 
 ## Owner's outcome
 
@@ -29,7 +30,7 @@ I open the application and find the Toolbar control.
 
 #### Narratives
 
-1. Bold is clear and a font picker has a selected value.
+1. I clear the initially pressed B. The font picker shows Inter.
 2. I activate Bold.
 3. I observe that Bold becomes pressed and the font stays selected.
 
@@ -43,13 +44,13 @@ I open the application and find the Toolbar control.
 #### Narratives
 
 1. Bold is pressed and the Market list is open.
-2. I choose a market.
-3. I observe that Bold stays pressed and the Market trigger shows the chosen value.
+2. I choose Hong Kong.
+3. I observe that Bold stays pressed and the Market trigger shows Hong Kong.
 
 #### Activities
 
-- I choose a market.
-- I confirm that Bold stays pressed and the Market trigger shows the chosen value.
+- I choose Hong Kong.
+- I confirm that Bold stays pressed and the Market trigger shows Hong Kong.
 
 ## Entities and aggregates
 
@@ -58,7 +59,7 @@ I open the application and find the Toolbar control.
 
 ## End
 
-I see that Bold stays pressed and the Market trigger shows the chosen value.
+I see that Bold stays pressed and the Market trigger shows Hong Kong.
 
 ## Checks
 

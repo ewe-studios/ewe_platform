@@ -42,3 +42,7 @@ Focus and pressed state remain independently visible.
 Inspect the themed view in light and dark themes at wide and narrow widths.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/02-styled-component.md).
+
+Use the [Kit measurements](../checks/04-acceptance/visuals.md).
+Show Star without a caption. Show Bell, Inbox and Check twice, first as Ghost and then as Outline.
+Keep text segments joined for formatting and period. Keep the density choices separate.

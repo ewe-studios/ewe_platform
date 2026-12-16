@@ -1,6 +1,6 @@
 # Plan for Styled Native Menu
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
 
 ## Implementation
 
@@ -10,6 +10,8 @@ The owner approves this plan on 15 December 2026.
 
 ## Test
 
+- Compare the [Kit capture](../../../design/explorer-review/reference/light/47-nativemenu.jpg) and [section measurements](../checks/04-acceptance/visuals.md).
+- Check the live symbols and separators separately. The image shows closed triggers only.
 - Start with a fresh fixture and confirm the starting state.
 - Inspect the themed view in light and dark themes at wide and narrow widths.
 - Verify that the host marks the checked item and dims the disabled one.

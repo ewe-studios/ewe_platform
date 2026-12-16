@@ -1,6 +1,6 @@
 # Plan for Combobox behavior
 
-The owner approves this plan on 15 December 2026.
+Product work remains paused. These revisions await owner review.
 
 ## Implementation
 
@@ -18,3 +18,11 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Gallery verification
+
+Filter without changing the stored selection. Confirm the only match with Enter.
+Keep Astro when Escape cancels the Remix search. Reject unavailable rows and a third choice.
+Allow a replacement after removal. Keep pinned checks independent of the stored choice.
+
+[Cases](../checks/04-acceptance/gallery.feature) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)

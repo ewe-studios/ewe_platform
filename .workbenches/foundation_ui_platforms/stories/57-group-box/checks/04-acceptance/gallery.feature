@@ -6,17 +6,18 @@ Feature: GroupBox in the component gallery
     Then Default shows Email notifications with All activity, Product updates, Account activity and Save preferences
     And Filled shows Contributions & activity and explains private contributions
     And Outlined shows Appearance with Light, Dark and System
-    And Without Title and Custom Style remain visually distinct
+    And Without Title shows one outlined privacy row before Custom Style
+    And the five sections have no heading icons or extra actions
 
   Scenario: Change Product updates
     Given the first group is visible
     When I change Product updates
-    Then the choice changes without altering the appearance selection
+    Then only Product updates is checked and System remains selected
 
   Scenario: Change Include private contributions on my profile
     Given the filled group is visible
     When I change Include private contributions on my profile
-    Then the privacy description remains and the other control keeps its own state
+    Then all three switches are on and the footer stays unchanged
 
   Scenario: Choose Dark
     Given Appearance shows System
@@ -26,7 +27,10 @@ Feature: GroupBox in the component gallery
   Scenario: Read Custom Style
     Given the final groups are visible
     When I read Custom Style
-    Then the custom treatment surrounds “This is a custom style” and no extra title appears on Without Title
+    Then Without Title has no group title or title gap
+    And Custom Style shows “This is a custom style” above a rounded two-pixel outline
+    And the first sentence reads “You can use title_style to customize the style of the title.”
+    And the next sentence reads “And any style in GroupBox will apply to the content container.”
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

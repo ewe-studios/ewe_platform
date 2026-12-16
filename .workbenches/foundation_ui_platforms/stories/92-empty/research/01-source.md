@@ -1,6 +1,6 @@
 # Empty source evidence
 
-Kit registers `EmptyStory` for this component. Inspect Search in the reference example.
+Kit registers `EmptyStory` for this component. Inspect all nine sections from Default through Minimal.
 The Foundation outcome concerns the query and the matching projects. The example provides context for the proposed checks.
 
 ## Kit revision
@@ -17,7 +17,7 @@ The Foundation outcome concerns the query and the matching projects. The example
 
 ## Questions and answers (Q&A)
 
-What should the reviewer observe? The query clears and the example returns to its reset state.
+What should the reviewer observe? Clear search restores three results and focus. Default keeps its own project.
 What does the image establish? It shows the Empty layout. It cannot establish the action result.
 
 ## Approval

@@ -2,7 +2,7 @@
 
 ## Context
 
-Both examples stay in the loading state. Only the base example receives profile data.
+Both examples stay in the loading state. Separate base and styled fixtures can receive profile data.
 
 ## Product goals
 
@@ -26,12 +26,12 @@ The base and styled examples supply their own data.
 
 The gallery shows these independent examples.
 
-- B3. I compare the two adjacent bars. The first bar fills its column and the second spans two thirds.
-- B4. I inspect the loading shapes. A 180-pixel media block sits above a full-width bar and a 200-pixel bar.
+- B3. I compare the two stacked Text bars. The first bar fills its column and the second spans two thirds.
+- B4. I inspect the loading shapes. A 200-by-180-pixel media block sits above two 200-pixel bars.
 
 ## Examples
 
-### Example 1 — I compare the two adjacent bars
+### Example 1 — I compare the two stacked Text bars
 
 #### Narratives
 
@@ -39,7 +39,7 @@ Text shows a round placeholder.
 
 #### Activities
 
-1. I compare the two adjacent bars.
+1. I compare the two stacked Text bars.
 2. The first bar fills its column and the second spans two thirds.
 
 ### Example 2 — I inspect the loading shapes
@@ -51,15 +51,20 @@ Card is visible.
 #### Activities
 
 1. I inspect the loading shapes.
-2. A 180-pixel media block sits above a full-width bar and a 200-pixel bar.
+2. A 200-by-180-pixel media block sits above two 200-pixel bars.
 
 ## Entities and aggregates
 
-Both examples stay in the loading state. Only the base example receives profile data.
+Both examples stay in the loading state. Separate base and styled fixtures can receive profile data.
+
+## Gallery checks
+
+[Compare five cases](checks/04-acceptance/gallery.feature) in both modes. Use the [measured layout](checks/04-acceptance/visuals.md).
+Check each description, the two-second pulse and narrow containment. Clicking a shape leaves the example loading.
 
 ## End
 
-A 180-pixel media block sits above a full-width bar and a 200-pixel bar.
+A 200-by-180-pixel media block sits above two 200-pixel bars.
 
 ## Features and plans
 
@@ -78,7 +83,7 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 
 [Goal](../../GOAL.md) · [Reference examples](../../checks/explorer-coverage/07-dialogs.md#skeleton)
 
-Kit registers `SkeletonStory` for this component. The proposed plans need owner approval before implementation.
+Kit registers `SkeletonStory` for this component. Product implementation remains paused.
 
 ### Related children and dependencies
 

@@ -39,6 +39,8 @@ Product updates and Remember this device retain separate values.
 
 ## Kit sections and images
 
+[Section measurements and image comparisons](../checks/04-acceptance/visuals.md)
+
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
@@ -68,6 +70,7 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 - **Indeterminate.** One selected file gives All files a mixed state. All files selects every file. [checkbox_story.rs:114](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L114-L148)
 - **Disabled.** Attempt activation and confirm the disabled checkbox keeps its original value. [checkbox_story.rs:151](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L151-L172)
 - **Labels.** Activate the labeled examples and confirm only the corresponding checkbox changes. [checkbox_story.rs:175](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/checkbox_story.rs#L175-L227)
-- **Size controls.** Measure XSmall, Small, Medium and Large on the checkbox without text. Keep selection and count unchanged. [Explorer coverage](../../../checks/explorer-coverage/02-settings.md#checkbox)
+- **Size controls.** Measure every square at XSmall, Small, Medium and Large. Use one Size menu. Keep selection and count unchanged. [Explorer coverage](../../../checks/explorer-coverage/02-settings.md#checkbox)
 - **Reset.** Restore Medium, the initial file selections and zero accepted changes. [Explorer coverage](../../../checks/explorer-coverage/02-settings.md#checkbox)
-- **Preview.** Select Notes in the preview and verify mixed selection in the detail. Back restores the card focus and search. [Explorer coverage](../../../checks/explorer-coverage/02-settings.md#checkbox)
+
+The activation count and Reset checks cover Explorer behavior outside the Kit example.

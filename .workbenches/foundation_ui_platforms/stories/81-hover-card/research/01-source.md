@@ -33,3 +33,12 @@ These Kit captures show the panel layout and visible states.
 - [Light Kit capture](../../../design/explorer-review/reference/light/33-hovercard.jpg)
 
 [Story](../STORY.md)
+
+## Position and appearance
+
+The anchor names the card edge. Kit pairs that edge with the opposite trigger edge.
+The styled card adds one spacing unit. The open card clips overflow around its scroll area.
+
+- [Anchor pairs](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/popup.rs#L134-L144)
+- [Styled offset](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/popover.rs)
+- [Section layout](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L395-L445)

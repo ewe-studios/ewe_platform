@@ -3,30 +3,30 @@ Feature: Sheet in the component gallery
   Scenario: Open Sheet
     Given I have the component gallery open
     When I open Sheet
-    Then Left Sheet, Top Sheet, Right Sheet and Bottom Sheet appear under Placement
+    Then Options precedes Placement with Left Sheet..., Top Sheet..., Right Sheet... and Bottom Sheet... in order
     And Scrollable Sheet and Focus back test follow
 
   Scenario: Choose Left Sheet
     Given the window has no sheet
-    When I choose Left Sheet
+    When I choose Left Sheet...
     Then Sheet Title enters from the left and shows Your Name and Date of Birth
     And the sheet is 400 pixels wide when the window has enough space
 
   Scenario: Choose Top Sheet
     Given the window has no sheet
-    When I choose Top Sheet
+    When I choose Top Sheet...
     Then the sheet attaches to the upper edge
     And the sheet is 540 pixels high when the window has enough space
 
   Scenario: Choose Right Sheet
     Given the window has no sheet
-    When I choose Right Sheet
+    When I choose Right Sheet...
     Then the sheet attaches to the right edge
     And the sheet is 400 pixels wide when the window has enough space
 
   Scenario: Choose Bottom Sheet
     Given the window has no sheet
-    When I choose Bottom Sheet
+    When I choose Bottom Sheet...
     Then the sheet attaches to the bottom edge
     And the sheet is 540 pixels high when the window has enough space
 
@@ -34,16 +34,18 @@ Feature: Sheet in the component gallery
     Given a sheet is open
     When I search for Sushi
     Then only Sushi (Japan) remains among matching foods
+    And mixed case gives the same result
 
   Scenario: Read the list
     Given a food search has no match
     When I read the list
-    Then No matches found replaces the food rows
+    Then a centred 50-pixel Inbox above No matches found replaces all food rows
 
   Scenario: Choose the food
     Given Sushi (Japan) is visible
     When I choose the food
-    Then the selection report reads “You have selected: Sushi (Japan)”
+    Then Check marks the confirmed row
+    And the selection report reads “You have selected: Sushi (Japan)”
 
   Scenario: Choose Test Notification
     Given the form is open
@@ -56,9 +58,9 @@ Feature: Sheet in the component gallery
     Then the alert reads “Confirm dialog opened from sheet.” with only OK
 
   Scenario: Choose Cancel
-    Given the sheet footer is visible without a dialog
+    Given I opened Right Sheet... and see the sheet footer without a dialog
     When I choose Cancel
-    Then the sheet closes without an alert notification
+    Then the sheet closes without an alert notification and Right Sheet... regains focus
 
   Scenario: Choose Confirm
     Given the sheet footer has focus without a dialog
@@ -66,7 +68,7 @@ Feature: Sheet in the component gallery
     Then the sheet closes without the alert notification
 
   Scenario: Scroll inside the sheet
-    Given the sheet has long content
+    Given Scrollable Sheet... opens a 350-pixel right panel with 150 lines of “This is a scrollable sheet.”
     When I scroll inside the sheet
     Then later lines appear without changing the page behind it
 
@@ -106,7 +108,8 @@ Feature: Sheet in the component gallery
   Scenario: Scroll to its last paragraph
     Given the scrollable sheet opens
     When I scroll to its last paragraph
-    Then the repeated text moves inside the sheet while the gallery remains fixed
+    Then line 150 is fully visible and line 1 leaves the viewport
+    And the gallery remains fixed
 
   Scenario: Accept the alert above the sheet
     Given the confirmation alert is open above a completed name field

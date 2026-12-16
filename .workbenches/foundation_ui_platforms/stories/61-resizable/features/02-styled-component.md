@@ -26,9 +26,10 @@ Render the stated variant and compare the named visual result in both themes.
 Rule: The left pane grows and the right pane shrinks
 
   Scenario: The left pane grows and the right pane shrinks
-    Given Two horizontal panes share a divider
-    When I drag the divider to the right
-    Then The left pane grows and the right pane shrinks
+    Given Left 2 starts at 200 pixels beside Right (Grow)
+    When I drag the divider 70 pixels to the right
+    Then Left 2 measures 270 pixels and Right (Grow) loses 70 pixels
+    And the frame stays 400 pixels high
 ```
 
 ## Verification

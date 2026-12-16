@@ -34,12 +34,17 @@ The bar and circle share the value and loading state. The gallery offers no canc
 
 ## Kit sections and images
 
+[Page and toolbar](../checks/04-acceptance/visuals.md#page-and-toolbar) · [Upload](../checks/04-acceptance/visuals.md#upload) · [Circular](../checks/04-acceptance/visuals.md#circular)
+
+Open at Medium and 25% with Loading off. Use all ten gallery cases in both modes.
+The two scenarios above summarize Play and Loading.
+
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
 | Header | Play appears after Options as an outlined triangle. Activate it to reset progress to zero and advance to 100 percent. Check marks the matching Value preset and the enabled Loading option. |
-| Upload and Circular | The bar and ring display the same percentage. The ring surrounds the percentage text. |
+| Upload and Circular | The bar and ring display the same percentage. Loading hides the center number. Upload keeps the percentage and transfer amount. |
 
 ### Light · Upload, Circular
 

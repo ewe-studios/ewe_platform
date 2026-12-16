@@ -60,3 +60,19 @@ Run the case in the preview and detail where available. Record each result for L
 - **Assertive.** Open. Activate Fail Save. The error interrupts current speech and focus stays on Fail Save. [live_region_story.rs:83](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L83-L98)
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [live_region_story.rs:91](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L91)
 - **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/live_region_story.rs#L46)
+
+## Gallery contract
+
+[Measured layout and source rules](../checks/04-acceptance/visuals.md) cover both sections.
+Run all nine [examples](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+
+| Action | Polite | Assertive |
+| --- | --- | --- |
+| Open | Not saved | Empty |
+| Save once | Saved 1 time | Empty |
+| Save again | Saved 2 times | Empty |
+| Fail Save at any count | Keep the count and text | Could not save: disk full |
+| Fail Save again | Keep the count and text | Keep the same error without another announcement |
+| Save after failure | Increment the last successful count | Clear without speech |
+
+Use only Save and Fail Save. Keep focus on the keyboard trigger.

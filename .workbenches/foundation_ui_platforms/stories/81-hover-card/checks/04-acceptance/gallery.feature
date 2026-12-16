@@ -8,17 +8,20 @@ Feature: HoverCard in the component gallery
   Scenario: Hover over Hover over me
     Given the default trigger is visible
     When I hover over Hover over me
-    Then the card reads This is a hover card with its supporting text and the page stays in place
+    Then the card reads This is a hover card
+    And the body reads You can display rich content when hovering over a trigger element.
+    And the content spans 450 pixels and the page stays in place
 
   Scenario: Hover over @huacnlee
     Given the profile link is visible
     When I hover over @huacnlee
-    Then the portrait, Jason Lee and The author of GPUI Component. appear together
+    Then the portrait, Jason Lee, @huacnlee and The author of GPUI Component. appear together
 
   Scenario: Scroll inside the card
     Given the documentation card is open
     When I scroll inside the card
-    Then later documentation becomes visible within fixed bounds and the page behind it stays still
+    Then See API reference becomes visible inside the same 440 by 180 pixel area
+    And the signature scrolls out of view and the page behind it stays still
 
   Scenario: Hover for 300 milliseconds on Fast Open
     Given the timing controls are idle
@@ -27,18 +30,18 @@ Feature: HoverCard in the component gallery
 
   Scenario: Hover for 300 milliseconds on Slow Open
     Given the timing controls are idle
-    When I hover for 300 milliseconds on Slow Open
-    Then the slow card remains closed
+    When I leave Slow Open after 300 milliseconds of hover
+    Then the slow card remains closed through the original 1000 millisecond deadline
 
   Scenario: Keep the pointer there for one second
     Given the slow trigger has focus from the pointer
-    When I keep the pointer there for one second
+    When I keep the pointer there for one second in total
     Then the 1000-millisecond card appears
 
   Scenario: Move outside both
-    Given the trigger and card are visible
+    Given I moved into the default card and it stayed open for 301 milliseconds
     When I move outside both
-    Then the card closes after its close delay
+    Then the default card stays open through 299 milliseconds and closes at 300 milliseconds
 
   Scenario: Inspect Position
     Given the six placement triggers have room on all sides
@@ -80,37 +83,37 @@ Feature: HoverCard in the component gallery
   Scenario: Move the pointer into its content
     Given the profile card is open
     When I move the pointer into its content
-    Then the card remains open with the same profile
+    Then the card remains open after 301 milliseconds with the same profile and bounds
 
   Scenario: Hover over Top Left
     Given the placement examples have room on every side
     When I hover over Top Left
-    Then Positioned at Top Left appears above the trigger aligned left
+    Then Positioned at Top Left appears four pixels below the trigger, aligned left
 
   Scenario: Hover over Top Center
     Given the placement examples have room on every side
     When I hover over Top Center
-    Then Positioned at Top Center appears centered above the trigger
+    Then Positioned at Top Center appears four pixels below the trigger, centered
 
   Scenario: Hover over Top Right
     Given the placement examples have room on every side
     When I hover over Top Right
-    Then Positioned at Top Right appears above the trigger aligned right
+    Then Positioned at Top Right appears four pixels below the trigger, aligned right
 
   Scenario: Hover over Bottom Left
     Given the placement examples have room on every side
     When I hover over Bottom Left
-    Then Positioned at Bottom Left appears below the trigger aligned left
+    Then Positioned at Bottom Left appears four pixels above the trigger, aligned left
 
   Scenario: Hover over Bottom Center
     Given the placement examples have room on every side
     When I hover over Bottom Center
-    Then Positioned at Bottom Center appears centered below the trigger
+    Then Positioned at Bottom Center appears four pixels above the trigger, centered
 
   Scenario: Hover over Bottom Right
     Given the placement examples have room on every side
     When I hover over Bottom Right
-    Then Positioned at Bottom Right appears below the trigger aligned right
+    Then Positioned at Bottom Right appears four pixels above the trigger, aligned right
 
   Scenario: Read both delay labels
     Given Timing is visible

@@ -1,22 +1,27 @@
 Feature: Questionnaire in the component gallery
 
+  Background:
+    Given I open a fresh English example in each mode, Local and signed Server
+
   Scenario: Open Questionnaire
     Given I have the component gallery open
     When I open Questionnaire
     Then Complete flow asks What should we prototype next?
-    And Delegation starts selected ahead of Question prompts, Both together and Another direction
+    And Delegation starts selected ahead of Question prompts and Both together
+    And the Another direction field shows “Type another direction…”
     And Both together has no supporting text
     And the navigation area reports current item and available actions
 
   Scenario: Try to finish without a handle
     Given the required Public handle is empty
-    When I try to finish the flow
-    Then the question stays current with validation feedback
+    When I press Next in Internal validation
+    Then Choose a public handle stays current with “Choose an answer to continue.”
 
   Scenario: Choose Question prompts
     Given Delegation is selected
     When I choose Question prompts
-    Then only Question prompts stays selected
+    Then the flow advances to tools
+    And Previous shows only Question prompts selected
 
   Scenario: Continue to tools
     Given the first question has an answer
@@ -26,7 +31,8 @@ Feature: Questionnaire in the component gallery
   Scenario: Add Terminal
     Given Editor is selected
     When I add Terminal
-    Then both selections stay visible
+    Then Editor and Terminal show Check marks and Browser has no mark
+    And Another tool still contains Terminal
 
   Scenario: Try to select Browser
     Given the tools question is open
@@ -36,7 +42,8 @@ Feature: Questionnaire in the component gallery
   Scenario: Choose Skip
     Given the optional tone question shows Direct and Warm
     When I choose Skip
-    Then the flow skips tone and the disabled advanced question without creating an answer
+    Then tone has status Skipped and the flow submits without advanced
+    And tone has no answer
 
   Scenario: Choose Previous
     Given a previous answer exists
@@ -45,16 +52,16 @@ Feature: Questionnaire in the component gallery
 
   Scenario: Submit the short handle
     Given the public handle contains ab
-    When I submit the short handle
+    When I press Next in Internal validation
     Then Use at least three characters. appears without completing the flow
 
   Scenario: Apply server error
-    Given the external error example has a valid draft
+    Given I cleared the initial workspace error and chose Personal
     When I apply server error
     Then This workspace is not available. appears and the answer stays intact
 
   Scenario: Choose Clear error
-    Given the server error is visible
+    Given Personal is selected and I applied the server error
     When I choose Clear error
     Then the external error disappears without clearing the answer
 
@@ -67,7 +74,8 @@ Feature: Questionnaire in the component gallery
   Scenario: Press B
     Given the letter shortcuts have focus outside text
     When I press B
-    Then Second choice becomes selected
+    Then Confirm the keyboard result offers Keep it and Change it
+    And Previous shows only Second choice selected
 
   Scenario: Type ABC
     Given the custom text field has focus
@@ -85,14 +93,15 @@ Feature: Questionnaire in the component gallery
     Then the next enabled question becomes current
 
   Scenario: Choose Jump to runtime question
-    Given the controlled example is visible
+    Given the controlled example shows Delivery
     When I choose Jump to runtime question
     Then Runtime becomes current
 
   Scenario: Choose Cloud
     Given Runtime is open
     When I choose Cloud
-    Then Environment becomes available
+    Then Delivery becomes question 2 of 3
+    And Not now opens Environment with Staging and Production
 
   Scenario: Choose Open Questionnaire Dialog
     Given the dialog example is visible
@@ -119,14 +128,14 @@ Feature: Questionnaire in the component gallery
       | Custom choice composition | Customize indicator, content, shortcut renderers, and style seams while preserving Questionnaire state and behavior. |
 
   Scenario: Choose Fix and submit again
-    Given the separate external example shows a server error
+    Given Personal has the workspace error and Complete flow has Question prompts selected
     When I choose Fix and submit again
     Then Team becomes selected and the external error clears before the corrected submission
-    And the complete flow retains its own answers
+    And Question prompts stays selected in Complete flow
 
-  Scenario: Choose Compact there
+  Scenario: Choose Compact
     Given the custom composition is visible
-    When I choose Compact there
+    When I choose Compact
     Then Compact gains the selection mark without affecting the other questionnaire
 
   Scenario: Inspect the custom navigation

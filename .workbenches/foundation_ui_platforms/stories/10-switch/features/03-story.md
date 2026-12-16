@@ -58,7 +58,7 @@ A disabled switch emits no change.
 
 ## Verification
 
-Exercise the example in Local and signed Server modes where supported.
+Exercise the example in local and in-process server modes.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/03-story.md).
 
@@ -69,3 +69,11 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 - **Disabled.** Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [switch_story.rs:177](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L177-L193)
 - **Color.** Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [switch_story.rs:196](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L196-L227)
 - **Panel options.** The Kit story sets the initial values. The track dimensions come from the public reference control. [reference state](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/switch_story.rs#L43-L54)
+
+## Visual acceptance
+
+Use the [section measurements and source dimensions](../checks/04-acceptance/visuals.md).
+Run all [twelve gallery cases](../checks/04-acceptance/gallery.feature) on local and in-process server desktops.
+The four sections contain exactly two, two, two and three switches in that order.
+Only Product updates, Security alerts, transcription, Success and Destructive accept changes.
+Changing the size preserves all nine values and their availability.

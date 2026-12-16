@@ -3,7 +3,7 @@ Feature: Slider in the component gallery
   Scenario: Open Slider
     Given I have the component gallery open
     When I open Slider
-    Then Output volume starts at 75, Price range at $12 to $45 and Storage remaining at 5 GB
+    Then Output volume starts at 75, Price range at $12..45 and Storage remaining at 5 GB
     And Duration starts at 5 months, Color temperature at 3600 K, Speed at 1.00× and Level at 0.0 dB
 
   Scenario: Increase volume one step
@@ -14,17 +14,17 @@ Feature: Slider in the component gallery
   Scenario: Move the lower handle to 20
     Given the price handles are at 12 and 45
     When I move the lower handle to 20
-    Then the price display becomes $20 to $45 and only the lower handle moves
+    Then the price display becomes $20..45 and only the lower handle moves
 
   Scenario: Try to move the lower handle beyond it
     Given the upper price limit is 45
     When I try to move the lower handle beyond it
-    Then the lower limit never exceeds the upper limit
+    Then the readout stops at $45..45 and the upper handle stays at 45
 
-  Scenario: Increase the remaining value
+  Scenario: Decrease the remaining value
     Given Storage remaining is 5 GB
-    When I increase the remaining value
-    Then the reverse fill moves in the opposite direction to the volume fill
+    When I press Right once
+    Then Storage remaining reads 4 GB and the fill spans the last four tenths
 
   Scenario: Advance one tick
     Given Duration is at 5
@@ -38,8 +38,9 @@ Feature: Slider in the component gallery
 
   Scenario: Change Hue
     Given the color sample is visible
-    When I change Hue
-    Then the sample and value update together and Saturation, Lightness and Alpha retain their own values
+    When I select one quarter from the bottom on Hue
+    Then Hue reads 90 and the sample reads #80BF4080
+    And Saturation, Lightness and Alpha each remain at 50
 
   Scenario: Copy the color
     Given a color is selected
@@ -62,8 +63,8 @@ Feature: Slider in the component gallery
     Then the readout reaches 6.0 dB
 
   Scenario: Try to drag a slider
-    Given Disabled is checked
-    When I try to drag a slider
+    Given I increase Output volume to 90 and check Disabled in Options
+    When I drag Output volume from 90 toward its minimum
     Then none of the values or thumb positions change
 
   Scenario: Compare the visible headings and descriptions
@@ -71,7 +72,7 @@ Feature: Slider in the component gallery
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | Displays a slider control for selecting a value within a range. |
+      | Slider | Displays a slider control for selecting a value within a range. |
       | Default | Adjust a single value within a defined range. |
       | Range | Choose minimum and maximum values together. |
       | Reverse | Reverse the fill direction for remaining capacity. |
@@ -83,12 +84,14 @@ Feature: Slider in the component gallery
   Scenario: Copy the hexadecimal readout
     Given the color value is visible
     When I copy the hexadecimal readout
-    Then the copy symbol temporarily changes to a check and the clipboard matches the readout
+    Then the Copy symbol changes to Check and the clipboard matches the readout
+    And Copy returns after two seconds
 
   Scenario: Read the initial color values
     Given Color Picker has just opened
     When I compare the vertical controls from left to right
     Then Hue shows 137, Saturation shows 50, Lightness shows 50 and Alpha shows 50
+    And the green readout shows #40BF6380 before Copy
 
   Scenario: Read the reverse scale
     Given Storage remaining starts at 5 GB

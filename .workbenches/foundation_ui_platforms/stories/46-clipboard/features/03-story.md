@@ -58,3 +58,10 @@ Run the case in the preview and detail where available. Record each result for L
 - **Default.** Open. Activate Copy value and compare its supplied value with the clipboard and confirmation. [clipboard_story.rs:64](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/clipboard_story.rs#L64-L84)
 - **With Input.** Open. Edit the field and copy it. The clipboard and confirmation show the edited text. [clipboard_story.rs:87](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/clipboard_story.rs#L87-L101)
 - **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/clipboard_story.rs#L57)
+
+## Exact gallery contract
+
+Run all eleven [gallery scenarios](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Use the [measured section checks](../checks/04-acceptance/visuals.md) for the page, Default and With Input.
+Default supplies `masked :false`. With Input supplies the current field text, initially `https://github.com`.
+Prefix each successful notification with `Copied value: `. Do not show an initial status or reset action.

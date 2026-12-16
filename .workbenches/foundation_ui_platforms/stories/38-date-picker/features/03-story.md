@@ -60,7 +60,7 @@ Run the case in the preview and detail where available. Record each result for L
 
 ## Named acceptance checks
 
-Set today to 8 March 2028 for these checks. The gallery examples use separate December 2026 dates.
+Set the desktop fixture to 8 March 2028 at 09:00. The gallery examples use separate December 2026 dates.
 
 - **Default.** Open. Compare the initial date and clear control with the reference. [date_picker_story.rs:197](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L197-L214)
   - [ ] Yesterday, Last Week and Last Month select 7 March, 1 March and 7 February 2028. Clear restores the prompt.
@@ -71,7 +71,7 @@ Set today to 8 March 2028 for these checks. The gallery examples use separate De
   - [ ] With seconds starts at nine in the morning after date selection. Advance one second and clear the field. [date_picker_story.rs:233](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L233)
   - [ ] Advance the 12-hour clock through noon. Clear it without changing the minute example. [date_picker_story.rs:240](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L240)
   - [ ] Compare all three fields at each toolbar setting. Check time input with the calendar open. [date_picker_story.rs:226](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L226)
-- **Disabled dates.** Open. Check the inactive appearance and accessible disabled flag on all three controls. [date_picker_story.rs:251](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L251-L270) · [date_picker_story.rs:258](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L258)
+- **Disabled dates.** Open. Check the disabled state of blocked days inside each active control. [date_picker_story.rs:251](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L251-L270) · [date_picker_story.rs:258](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L258)
   - [ ] The interval rejects 7 and 14 March and accepts 13 March.
   - [ ] The excluded range rejects 8 and 15 March and accepts 16 March.
   - [ ] The custom rule rejects 1 and 5 March and accepts 6 March.
@@ -86,7 +86,7 @@ Set today to 8 March 2028 for these checks. The gallery examples use separate De
   - [ ] Apply each of the four presets and clear the range. The prompt reads “Range mode picker”. [date_picker_story.rs:293](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L293)
 - **Year range.** Open. Compare the single month and check birthday selection with a pointer. [date_picker_story.rs:299](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L299-L309) · [date_picker_story.rs:304](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L304) · [date_picker_story.rs:306](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L306)
   - [ ] Select birthday accepts 1 January 1927 and 31 December 2028. [date_picker_story.rs:308](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L308)
-  - [ ] Confirm rejects focus for 31 December 1926 and 1 January 2029.
+  - [ ] The year chooser excludes 1926 and 2029.
   - [ ] Clear the birthday and verify the restored prompt.
 - **Custom style.** Open. Compare the border, background, focus indicator and hit target. [date_picker_story.rs:312](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L312-L323) · [date_picker_story.rs:318](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L318)
   - [ ] Without appearance accepts 10 March by keyboard at both widths. [date_picker_story.rs:321](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L321)
@@ -94,3 +94,5 @@ Set today to 8 March 2028 for these checks. The gallery examples use separate De
   - [ ] XSmall, Small, Medium and Large increase the measured default and plain opener heights together at both widths.
   - [ ] A range selected in the filtered preview remains in the detail in both modes.
   - [ ] Check Back, reset, retained scroll position and spoken announcements. Apply the [finish rule](../../../checks/explorer-coverage/README.md#finish-rule).
+
+[Measured section layout and visual checks](../checks/04-acceptance/visuals.md)

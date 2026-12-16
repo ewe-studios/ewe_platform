@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Keep actions distinct | the address and Select all button share one frame | I move focus from the field to the button | only the button shows action focus |
+| Keep actions distinct | the read-only address, Copy URL and Select all button share one frame | I move focus from the field to the button | only the button shows action focus |
 
 ## Gallery
 

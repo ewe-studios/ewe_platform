@@ -17,6 +17,9 @@ The base defines state and action results without drawing the control.
 - L1. I move from the link into its card. The card stays open during the crossing.
 - L2. When I leave a slow trigger before its opening delay expires, no card appears after the delay.
 
+- L3. A continuous hover opens the default card after 600 milliseconds. Leaving both regions closes it after 300 milliseconds.
+- L4. Fast uses 200 and 100 milliseconds. Slow uses 1000 and 500 milliseconds for opening and closing.
+
 ## Invariants
 
 - I1. The card owns its own scroll position.
@@ -39,7 +42,7 @@ Feature: HoverCard — Base behavior
     Scenario: Use the Base showcase for HoverCard
       Given the gpui-base preview is open
       When I move into the preview
-      Then the description remains available
+      Then the card keeps G, gpui-base, @gpui-base and “Unstyled primitives for GPUI.” visible
 ```
 
 ## Verification

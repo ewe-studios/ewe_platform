@@ -11,6 +11,16 @@ Check each example separately. Use the [complete gallery cases](../checks/04-acc
 - B4. The remote illustration has loaded. I inspect the artwork. A blue Python square appears left of a gold Rust circle with construction lines.
 - B5. The 480 by 180 pixel frame is visible. I inspect the frame. The centered illustration measures 96 pixels high and retains its proportions.
 
+Use [the measured reference](../checks/04-acceptance/visuals.md) and [the Kit image](../../../design/explorer-review/reference/light/35-image.jpg).
+Run each case in Local and signed Server modes from a fresh filtered gallery.
+
+1. Click Image. Compare the exact source and file fingerprint. Reject the search icon, missing image and chart controls.
+2. Resize from 1141 × 1399 to 640 × 760 and then 1320 × 1000. Check proportions and containment each time.
+3. Open with Enter. Compare both headings and descriptions in order and check their left alignment.
+4. Check frame edges, corners and centers. Compare the symbols and guides with the capture.
+
+Product implementation remains on hold.
+
 ## Implementation plan
 
 The gallery shows one image. Image navigation belongs to the separate application example.

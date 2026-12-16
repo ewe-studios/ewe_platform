@@ -1,6 +1,6 @@
 # MessageScroller — gallery acceptance plan
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. The revised plan awaits approval. Product work remains paused.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -20,3 +20,8 @@ Record each input, visible result and difference. Repeat with one incorrect obse
 ## Evidence
 
 [Source record](../research/01-source.md) · [Visual check](../checks/02-visual-reference/check.md)
+
+## Reference checks
+
+Compare the [seven sections](../checks/04-acceptance/visuals.md) in order. Keep separate reading positions.
+Run all 23 cases in both modes with fresh data. Reject changed text, extra rows and displaced reading positions.

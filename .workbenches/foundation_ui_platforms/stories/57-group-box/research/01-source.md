@@ -13,12 +13,12 @@ The gallery registers [GroupBoxStory](https://github.com/longbridge/gpui-kit/blo
 
 ## Questions and answers (Q&A)
 
-- **What should the example show?** Product updates changes and its neighbor choices stay as they are.
+- **What should the example show?** Only Product updates changes. Both adjacent checkboxes keep their values.
 - **What else should the check observe?** The Without Title example keeps its content and omits title space.
 - **What is the record status?** These source observations support proposed checks.
 
 ## Reference images
 
-These Kit captures show the panel layout and visible states.
+The [section measurements](../checks/04-acceptance/visuals.md) describe the light capture. The last frame extends below the image.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/32-groupbox.jpg)

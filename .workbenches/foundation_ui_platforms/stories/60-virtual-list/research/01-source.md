@@ -22,3 +22,9 @@ The gallery registers [VirtualListStory](https://github.com/longbridge/gpui-kit/
 These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/84-virtuallist.jpg)
+
+The [base layout](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/virtual_list.rs) includes leading padding and prepares one extra trailing row.
+The reported interval can include a clipped row before the first complete row.
+At Bottom the inner height is 1094 pixels. Row 4967 starts seven pixels above the outer frame and intersects it.
+Row 4999 ends at the lower padding. The exclusive end is 5000.
+Start at Bottom before Row 50. The base scroll strategy moves an offscreen item to the nearer edge.

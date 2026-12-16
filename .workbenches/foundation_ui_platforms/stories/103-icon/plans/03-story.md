@@ -2,7 +2,7 @@
 
 [Story](../STORY.md) · [Feature](../features/03-story.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The previous plan records approval on 15 December 2026. This comparison update leaves product implementation on hold.
 
 ## Acceptance tests first
 
@@ -33,3 +33,12 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Kit registers `IconStory` for this panel. Activate Search and read “Search selected from the button.” Compare the copied symbol, button and custom size examples.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Gallery comparison
+
+Use the [light image](../../../design/explorer-review/reference/light/34-icon.jpg) and [measured layout](../checks/04-acceptance/visuals.md).
+Run [all examples](../checks/04-acceptance/gallery.feature) through the [desktop checks](../checks/04-acceptance/check.md).
+Check the initial state, button selection, menu selection by pointer and Enter, and dismissal after a button selection.
+Try Searching, each heart and 10 separately. Reject any changed report from those controls.
+Check both arrow copies, all seven symbols, the two corner symbols and the three heart colors.
+Record each missing observation from the visual checklist. Keep product work on hold.

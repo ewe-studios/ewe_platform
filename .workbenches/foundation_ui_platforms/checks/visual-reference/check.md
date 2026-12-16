@@ -41,3 +41,35 @@ Each dedicated gallery feature embeds every matching Kit image once.
 The heading names the theme and the visible sections. The image opens its full-size original.
 The check compares the paths with the story inventory. It checks the theme and the link to the detailed scenarios.
 A reviewer checks the section names, controls, colors, icon shapes and visible values against the original images.
+
+## Check the measured visual records
+
+The same command also checks each dedicated [visual record](../../stories/53-breadcrumb/checks/04-acceptance/visuals.md).
+The [gallery feature](../../stories/53-breadcrumb/features/03-story.md) must link directly to that record. A section anchor is optional.
+
+1. Start the record with the component name. Welcome uses the Kit title Introduction.
+2. Give the original image width and height before any control dimensions.
+3. Link every assigned Kit image, including dark views and later pages.
+4. Name each section from the Heading and Description table in the gallery scenarios.
+5. Include measured layout evidence beyond the original image size.
+6. Mark any section outside the image. Use the Kit source for that section.
+
+The checker reads the image headers and compares the first size pair with each assigned capture.
+Use `1141 × 1399` or `1,141 by 1,399` for these images. Later size pairs can describe controls or test windows.
+An image from another component, an external image or a Foundation Explorer capture fails the check.
+The page title identifies the Page row. Tree and Shell use prose instead of heading tables.
+The checker uses the named examples for those two pages.
+It looks for a coordinate, range or length in each record. It ignores numbers in link destinations.
+
+A passing record does not prove that each measurement matches the picture.
+Compare each section with the assigned image. Check the order, relative positions, type, colors and icon shapes.
+Check states outside the image against the source. Test the application separately.
+
+## Check the verifier
+
+    python3 -B checks/visual-reference/check.py --self-test
+
+This command changes example strings in memory. It leaves the workbench files intact.
+Three controls cover a direct image link, a reference link and a later control size.
+The negative examples cover the wrong page, missing or incorrect links, missing captures and unrelated images.
+They also cover incorrect dimensions, absent measurements, missing headings and a section name that appears only in a link destination.

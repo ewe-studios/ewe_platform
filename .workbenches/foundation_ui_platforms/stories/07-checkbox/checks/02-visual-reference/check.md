@@ -34,7 +34,6 @@ Use the gallery acceptance checks for these examples.
 - Labels
 - Size controls
 - Reset
-- Preview
 
 ## Record the result
 
@@ -52,3 +51,6 @@ python3 -B checks/visual-reference/check.py --story 07-checkbox
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [per-section image anchors and negative checks](../04-acceptance/visuals.md).
+Compare all twelve indicators and the one Size menu. Check the three filenames in order.

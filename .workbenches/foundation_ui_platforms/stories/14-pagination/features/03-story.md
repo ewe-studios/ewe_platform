@@ -19,6 +19,19 @@ Feature: Pagination gallery example
       Given the Visible Pages example has page two selected
       When I activate Previous
       Then page one becomes current again and Previous shows disabled
+
+  Rule: A gap lists only omitted pages and changes only its own result set
+
+    Scenario: Open the right gap in Default
+      Given Default selects 5
+      When I open the gap between 6 and 10
+      Then the menu lists exactly 7, 8 and 9 in order without a page change
+
+    Scenario: Choose a hidden page in Default
+      Given Default selects 5 and the menu lists 7, 8 and 9
+      When I choose 7
+      Then Default shows 1, …, 6, 7, 8, …, 10 with 7 current
+      And only one change occurs and all other rows keep their pages
 ```
 
 ## Verbs (actions)
@@ -64,3 +77,10 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 - **Visible Pages.** starts on page 1 of 50. Choose page 2. Only page 2 has the selected treatment. [Kit source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L78-L98)
 - **Compact Style.** starts on page 3 of 10. Choose Next. Page 4 becomes current after one change. [Kit source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L100-L115)
 - **Disabled.** keeps page 4 of 10 selected. Next reports disabled. A click produces no page change. [Kit source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/pagination_story.rs#L117-L126)
+
+## Layout and state checks
+
+Use the [measured Kit layout for each section](../checks/04-acceptance/visuals.md) and all [eleven scenarios](../checks/04-acceptance/gallery.feature).
+Run each in Local and signed Server modes. Each accepted move changes one example and increases the count once.
+A current, disabled or out-of-range choice keeps every page and the count.
+Changing size preserves all four pages. The limit of ten does not require ten consecutive numbers.

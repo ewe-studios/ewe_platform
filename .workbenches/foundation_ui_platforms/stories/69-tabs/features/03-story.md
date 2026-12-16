@@ -8,7 +8,9 @@ The gallery registers [TabsStory](https://github.com/longbridge/gpui-kit/blob/18
 
 ## Verbs (actions)
 
-- Activate Documents.
+- Activate Documents. Compare the same position in all seven linked rows.
+- Change size and maximum width. Toggle More menu through Options.
+- Add, remove, drag and close dynamic tabs. Inspect folder and strip icons separately.
 
 ## Scope
 
@@ -20,7 +22,10 @@ Use the controls and examples named below in the component explorer or the linke
 
 ## Invariants
 
-- One enabled tab stays selected throughout a rejected activation.
+- A rejected action preserves the shared position. An enabled Profile can set position one even in rows with disabled Profile.
+- A shorter row has no active item when the shared position exceeds its last index.
+- Dynamic Tabs keeps one or more tabs. Drag preserves identity. Close keeps the old position or the last remaining position.
+- Only Add Tab allocates the next number. It selects and reveals the new tab.
 
 ## Scenarios
 
@@ -43,6 +48,14 @@ Rule: One tab appears after the existing tabs
 ```
 
 ## Gallery acceptance checks
+
+[Measured section layout and manual checks](../checks/04-acceptance/visuals.md)
+
+Run all 24 [gallery examples](../checks/04-acceptance/gallery.feature) locally and through the in-process server.
+Compare all eight headings in order. Check 52 initial tabs across the eight strips.
+Use XSmall, Small, Medium and Large in order. Medium starts checked.
+The More menu lists the complete row in order. A check identifies its current item.
+Dynamic Tabs and Filling Space never receive this menu.
 
 - **Tabs**. Check the disabled Profile tab, the visible selection and More menu at a constrained width. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tabs_story.rs#L208-L255)
 - **Underline Tabs**. Select another tab and check that the underline follows it. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tabs_story.rs#L258-L277)

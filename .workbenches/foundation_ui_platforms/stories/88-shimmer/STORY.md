@@ -24,6 +24,9 @@ A label has completed its single sweep. For the gallery example, the first sweep
 - B3. I choose Replay in Play once. The highlight crosses the same label exactly once.
 - B4. When I request replay with reduced motion enabled, the label stays visible without movement.
 
+- B5. I compare color, duration, spread and direction without changing the text.
+- B6. I narrow the page. The long message wraps. Marker and the processing title keep the shared style.
+
 ## Examples
 
 ### Positive example
@@ -78,6 +81,6 @@ Kit registers `ShimmerStory` for this component. The proposed plans need owner a
 
 ### Related children and dependencies
 
-[48-text](../48-text/STORY.md)
+[Text](../48-text/STORY.md) · [Button](../02-button/STORY.md) · [Marker](../105-marker/STORY.md) · [Attachment](../77-attachment/STORY.md)
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.

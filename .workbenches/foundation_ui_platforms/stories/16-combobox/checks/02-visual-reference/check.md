@@ -59,3 +59,5 @@ python3 -B checks/visual-reference/check.py --story 16-combobox
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+[Section measurements and rejection criteria](../04-acceptance/visuals.md)

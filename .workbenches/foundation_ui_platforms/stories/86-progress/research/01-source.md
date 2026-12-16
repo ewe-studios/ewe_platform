@@ -19,7 +19,7 @@ The Foundation outcome concerns the upload and its reported value. The example p
 
 ## Questions and answers (Q&A)
 
-What should the reviewer observe? The named status reports cancellation and the value stops advancing.
+What should the reviewer observe? Play advances both displays every 15 milliseconds. The story has no cancellation action.
 What does the image establish? It shows the Progress layout. It cannot establish the action result.
 
 ## Approval

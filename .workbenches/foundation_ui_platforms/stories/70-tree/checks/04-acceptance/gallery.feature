@@ -1,74 +1,90 @@
 Feature: Tree in the component gallery
+  Background:
+    Given I run the same example locally or through the in-process server
 
   Scenario: Open Tree
-    Given the browser uses the Kit example directory
+    Given the browser sample has loaded
     When I open Tree
-    Then gpui-component, crates and ui start expanded with open folder symbols and indented children
-    And no selection report appears before the first selection
+    Then Select Item precedes File tree and its keyboard instructions
+    And the rows are gpui-component, crates, ui, src, Cargo.toml, story and README.md
+    And only gpui-component, crates and ui show open folders
+    And no selection or report appears
 
   Scenario: Expand crates
-    Given the browser fixture shows the closed crates folder beneath gpui-component
-    When I expand crates
-    Then ui and story appear as siblings and README.md remains at its original level
+    Given I close crates under gpui-component
+    When I click crates again
+    Then ui and story return at depth 2 and README.md stays at depth 1
+    And crates shows FolderOpen and index 1 with path gpui-component/crates
 
   Scenario: Expand src
-    Given the ui folder is expanded
-    When I expand src
-    Then tree.rs and mod.rs appear under src and Cargo.toml stays under ui
+    Given ui is open and src is closed
+    And dragging away from src leaves it closed and unselected
+    When I click src
+    Then tree.rs and mod.rs appear at depth 4 before Cargo.toml at depth 3
+    And src shows FolderOpen and index 3 with path gpui-component/crates/component/src
 
   Scenario: Select tree.rs
-    Given tree.rs is visible
-    When I select tree.rs
-    Then Selected Index identifies its row and Selected shows gpui-component/crates/component/src/tree.rs
+    Given src is open
+    When I click tree.rs
+    Then only tree.rs is selected and src stays open
+    And the reports read "Selected Index: 4" and "Selected: gpui-component/crates/component/src/tree.rs"
 
   Scenario: Press Enter
     Given tree.rs is selected
     When I press Enter
-    Then the name stays tree.rs and no file opens or rename field appears
+    Then Rename logs tree.rs and gpui-component/crates/component/src/tree.rs once
+    And index 4 and its path remain unchanged without an editor or file opening
 
   Scenario: Choose Copy Name
-    Given the clipboard contains Before and the tree.rs menu is open
-    When I choose Copy Name
-    Then the menu closes without changing the clipboard or the selected tree.rs row
+    Given the tree.rs menu is open and the clipboard contains Before
+    When I choose Copy then Name
+    Then the log identifies tree.rs and the menu closes
+    And the clipboard keeps Before and tree.rs stays selected at index 4
 
   Scenario: Choose Copy Path
-    Given the clipboard contains Before and the tree.rs menu is open
-    When I choose Copy Path
-    Then the menu closes without changing the clipboard or opening a destination
+    Given the tree.rs menu is open and the clipboard contains Before
+    When I choose Copy then Path
+    Then the log identifies gpui-component/crates/component/src/tree.rs and the menu closes
+    And the clipboard keeps Before and tree.rs stays selected at index 4
 
   Scenario: Collapse that folder
-    Given a folder contains the selected item
-    When I collapse that folder
-    Then its child rows disappear while the next sibling remains visible
+    Given tree.rs is selected
+    When I click src
+    Then tree.rs and mod.rs disappear and Cargo.toml follows src
+    And src shows Folder and index 3 with path gpui-component/crates/component/src
 
   Scenario: Press Escape
-    Given the context menu is open
+    Given the tree.rs menu is open with Copy closed
     When I press Escape
-    Then the menu closes without running Open, Rename or Delete
+    Then the menu closes without a command and tree.rs stays selected at index 4
 
   Scenario: Inspect the first repository entries
-    Given the gallery runs on the Mac with the reference checkout
-    When I inspect the first repository entries
-    Then the tree includes .agents and .cargo with folder disclosure controls
+    Given the Mac uses the captured Kit checkout
+    When I open Tree
+    Then the closed folders start with .agents, .cargo, .claude, .claude-plugin and .github
+    And crates, docs, examples, script, skills, tests, themes and website follow
+    And .gitignore and .rustfmt.toml precede the partially visible theme-schema.json
 
   Scenario: Read the context actions
-    Given the sample tree.rs is selected
-    When I read the context actions
-    Then Open, Rename, Copy and Delete appear in order and Enter belongs to Rename
-    And Copy contains Name followed by Path
+    Given tree.rs is selected
+    When I right-click tree.rs
+    Then Open, Rename, Copy, a separator and Delete appear in order with Enter beside Rename
+    And Copy opens Name followed by Path
+    And the src menu omits Open
 
   Scenario: Choose Delete on the sample
-    Given the context menu targets tree.rs
-    When I choose Delete on the sample
-    Then the row remains in its original folder without a deletion dialog
+    Given the menu targets the selected tree.rs
+    When I choose Delete
+    Then Delete logs tree.rs and its path once
+    And the menu closes without a dialog and tree.rs stays selected at index 4
 
   Scenario: Select the only browser root
-    Given the browser sample has loaded with gpui-component as its only top-level item
+    Given gpui-component is the only browser root
     When I press Select Item
-    Then gpui-component is selected and the reports read “Selected Index: 0” and “Selected: gpui-component”
+    Then gpui-component stays open and the reports read "Selected Index: 0" and "Selected: gpui-component"
 
   Scenario: Distinguish the display parent from the file path
-    Given the browser sample shows mod.rs directly under src
-    When I select mod.rs
-    Then the report reads “Selected: gpui-component/crates/component/src/list/mod.rs”
-    And the visible parent remains src
+    Given src is open
+    When I click mod.rs
+    Then the reports read "Selected Index: 5" and "Selected: gpui-component/crates/component/src/list/mod.rs"
+    And src remains the visible parent without a list row

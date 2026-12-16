@@ -16,3 +16,10 @@ The links use Kit revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`. Coverage 
 These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/28-editor.jpg)
+
+## Evidence limits
+
+[Code document](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_preview.rs) supplies all 64 lines.
+The [Kit story](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_story.rs#L139-L514) supplies the initial documents, decoration ranges, toolbar layout, choices and completion provider.
+The light capture ends at line 56. It shows neither an open menu nor the other two documents.
+Use the [visual comparison](../checks/04-acceptance/visuals.md) to distinguish measured positions from source settings.

@@ -15,7 +15,7 @@ A blue Python square appears left of a gold Rust circle with construction lines.
 
 ## Start
 
-The remote illustration has loaded.
+I filter the component gallery for Image.
 
 ## Behaviours
 
@@ -53,6 +53,17 @@ The 480 by 180 pixel frame is visible.
 
 1. I inspect the frame.
 2. The centered illustration measures 96 pixels high and retains its proportions.
+
+### Example 3 — I open Image and read the page
+
+I select Image. I read “Image and SVG image supported.”
+The only section reads “Remote SVG” followed by “Loads and renders an SVG from a remote URL.”
+The illustration has no action. I see no chart controls or search symbol.
+
+### Example 4 — I resize the page
+
+I narrow and widen the page. The full illustration stays centered and keeps its proportions.
+The [visual comparison](checks/04-acceptance/visuals.md) shows the expected layout.
 
 ## Entities and aggregates
 

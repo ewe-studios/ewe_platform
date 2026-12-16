@@ -1,6 +1,6 @@
 # Plan for Styled Rating
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. Product work stays paused pending review of these revisions.
 
 ## Implementation
 
@@ -12,7 +12,8 @@ The owner approves this plan on 15 December 2026.
 
 - Start with a fresh fixture and confirm the starting state.
 - Inspect the themed view in light and dark themes at wide and narrow widths.
-- Verify that four stars show the selected treatment and the fifth shows the clear treatment.
+- Verify four StarFill icons and one Star outline against the [visual checks](../checks/04-acceptance/visuals.md).
+- Check yellow and green states, hover without selection, and disabled input. Measure each size.
 - Record the input path and observed result. Keep the result pending until the check runs.
 
 ## Reference

@@ -12,16 +12,16 @@ Feature: Calendar Gallery story
   Rule: The user can navigate the three-month calendar
 
     Scenario: Navigate the three-month calendar
-      Given the Multiple months example has scrolled from February to April
-      When I select the first available day in April
-      Then the selected day is shown in April and other examples keep their own selections
+      Given the Multiple months example starts at December 2026 and clips February 2027
+      When I scroll horizontally to February 2027
+      Then February 2027 fits inside the viewport and the other examples keep their positions
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Navigate the three-month calendar | The selected day is shown in April and other examples keep their own selections. |
+| Navigate the three-month calendar | February 2027 fits inside the viewport and the other examples keep their positions. |
 
 ## Scope
 
@@ -59,9 +59,12 @@ Run the case in the preview and detail where available. Record each result for L
 
 ## Named acceptance checks
 
-- **Single month.** Recorded as verified. Select a valid date in a standalone one-month calendar. Verify selection, reset, focus and Back. [Passing single-month test](https://github.com/ewe-studios/ewe_platform/blob/428342b6c0b55fe3a073c70ad04f61d7e0e057c5/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L717-L747). [calendar_story.rs:66](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L66-L69)
-- **Multiple months.** Recorded as verified. Reach the third month through horizontal scrolling. Select one date. Verify independent selection, reset and wheel axes. [Passing three-month test](https://github.com/ewe-studios/ewe_platform/blob/428342b6c0b55fe3a073c70ad04f61d7e0e057c5/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L750-L828). [calendar_story.rs:72](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L72-L80)
-  - [x] **Three-month configuration.** The configured count maps to February, March and April. The [layout test](https://github.com/ewe-studios/ewe_platform/blob/428342b6c0b55fe3a073c70ad04f61d7e0e057c5/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L670-L714) checks both viewports.
-- **Disabled dates.** Recorded as verified. Test recurring disabled Sundays, Wednesdays, and Saturdays by pointer and keyboard. Keep the accepted date unchanged. [Passing recurring-date test](https://github.com/ewe-studios/ewe_platform/blob/428342b6c0b55fe3a073c70ad04f61d7e0e057c5/backends/foundation_ui/examples/component_explorer/tests/desktop_headless/settings_forms.rs#L831-L870). [calendar_story.rs:83](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L83-L86)
-  - [x] Try each configured recurring rule independently. The test rejects all three weekdays in two weeks. Arrow input skips Wednesday and both weekend days. [calendar_story.rs:44](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/calendar_story.rs#L44)
-- **Panel controls.** Open. Previous and next month, month selection, and year selection remain open. See [issue 2435](https://github.com/ewe-studios/ewe_platform/issues/2435).
+Use the [24 examples](../checks/04-acceptance/gallery.feature) and [measured visual checks](../checks/04-acceptance/visuals.md).
+Run each case in Local and signed in-process Server modes. Verification remains open.
+The earlier four-section results use a different fixture.
+
+| Order | Heading | Description | Initial months |
+| --- | --- | --- | --- |
+| 1 | Single month | Single-date selection. | December 2026 |
+| 2 | Multiple months | Three months shown together. | December 2026, January 2027, February 2027 |
+| 3 | Disabled dates | Recurring unavailable weekdays. | December 2026 |

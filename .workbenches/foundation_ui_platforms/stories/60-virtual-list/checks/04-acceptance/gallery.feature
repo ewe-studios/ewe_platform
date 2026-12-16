@@ -9,7 +9,7 @@ Feature: VirtualList in the component gallery
     And each later row increments its row number and repeats the column sequence
 
   Scenario: Choose Row 50
-    Given Standard is open
+    Given Standard is open at Bottom
     When I choose Row 50
     Then row 50 aligns with the top and row 51 follows
     And the displayed visible range includes row 50
@@ -43,6 +43,7 @@ Feature: VirtualList in the component gallery
     Given Short is selected
     When I read the whole grid
     Then rows 0 through 4 each show columns 1 through 9 and no extra row
+    And horizontal scrolling reveals the last columns without moving the rows vertically
 
   Scenario: Choose Vertical
     Given Both is selected
@@ -90,4 +91,5 @@ Feature: VirtualList in the component gallery
     Given the visible range has updated after a scroll
     When I compare Visible with the reported row interval
     Then Visible uses two periods between the first included index and the first excluded index
+    And Bottom in Standard reports Visible: 4967..5000 at the reference size
     And a reported range of 50..60 includes row 50 through row 59 and excludes row 60

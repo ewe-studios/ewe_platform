@@ -40,3 +40,22 @@ python3 -B checks/visual-reference/check.py --story 33-editor
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+## Compare the light Code view
+
+Use the original 1141 by 1399 pixel image. Measure from its upper left corner.
+
+- The heading starts at x 271. The description sits above the divider at y 135.
+- Code starts at x 271, Decorations at 322 and Completions at 416. Only Code has a dark underline.
+- Options spans x 1056 to 1125. The editor spans x 271 to 1125 and y 200 to 1354.
+- The first row has a pale background. Numbers end near x 302. Source starts near x 325.
+- Rows advance 20 pixels. The second import wraps before v_flex without a second number. Line 56 is the last visible line.
+- Compare blue keywords, purple types, red 72, green strings and vertical indentation guides.
+
+## Compare states outside the image
+
+Use [the Kit source](../../research/01-source.md) and [the interaction cases](../04-acceptance/gallery.feature).
+Check the Decorations gutter gap at half the root font size. Numbers use three quarters of that size.
+Use muted text for inactive numbers and foreground text for the active number.
+Check the heading warning background at 20 percent opacity. Compare each range, icon, tint and scrollbar mark before and after editing.
+Record these results separately. The Code image provides no evidence for other tabs, open menus or dark mode.

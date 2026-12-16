@@ -2,11 +2,11 @@
 
 ## Context
 
-Kit registers `BubbleStory` for this component. Use Reactions as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `BubbleStory` for this component. Compare all ten examples with the two Kit captures below.
 
 ## Actions
 
-I reached the thumbs-up reaction with Tab. I press Space. Check that the reaction stays at 👍 2.
+I move focus to the thumbs-up button with Tab. I press Space. Check that the reaction stays at 👍 2.
 
 ## Scope
 
@@ -27,7 +27,7 @@ The gallery connects the example to user input. It leaves the application data u
 Feature: Bubble — Gallery acceptance
   Rule: The reaction count stays at two
     Scenario: React to a single reply
-      Given I reached the thumbs-up reaction with Tab
+      Given I move focus to the thumbs-up button with Tab
       When I press Space
       Then the reaction stays at 👍 2
 
@@ -39,6 +39,8 @@ Feature: Bubble — Gallery acceptance
 
 ## Kit sections and images
 
+[Measured section bounds, proportions and rejection checks](../checks/04-acceptance/visuals.md)
+
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
@@ -46,9 +48,27 @@ Feature: Bubble — Gallery acceptance
 | Reactions and Collapsible content | Keep emoji and counts as content. ChevronsUpDown precedes Show more and Show less as the text expands and collapses. |
 | Tooltip and Popover | CircleCheck identifies the feedback control with a tooltip. Info opens failure details. |
 
+### First capture
+
+- Variants shows seven left-aligned rows. Primary uses white text on black. Secondary and Muted use light gray.
+- Tinted uses a darker gray. Outline has a thin border. Destructive uses red text on pale red.
+- Ghost has no frame or inset. The Alignment example puts incoming text above outgoing text.
+- The thumbs-up overlaps the lower right of the outlined message. The sparkle overlaps the upper left of the dark reply.
+- Group shows the first three messages in this capture. The source supplies the fourth message.
+
 ### Light · Variants, Alignment, Reactions, Group
 
 [![Light · Variants, Alignment, Reactions, Group](../../../design/explorer-review/reference/light/09-bubble.jpg)](../../../design/explorer-review/reference/light/09-bubble.jpg)
+
+### Second capture
+
+- Links and buttons starts above the visible area. The underlined guide link sits below the first sentence.
+- The report button shares a row with its sentence. Neither the report button nor the thumbs-up changes content.
+- Show more has paired vertical chevrons. Show less restores the single review sentence.
+- A circled check sits below the outgoing message. A circled information icon sits below the red failure.
+- The attachment has a square preview beside two lines of text. The gray paragraph below wraps at the leading edge.
+- The last example has green text, a green border and a pale green background.
+- Check expanded details, hover text and the failure popup separately. Both captures show the resting state.
 
 ### Light · Links and buttons examples, Collapsible content, Tooltip, Popover, Rich content, Custom style
 
@@ -72,13 +92,13 @@ Keep a capture for each layout. The source links identify examples only.
 
 | Section | Expected observation | Source |
 | --- | --- | --- |
-| Variants | The surfaces differ without changing the message. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L68-L103) |
-| Alignment | The reply moves to its chosen side. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L106-L120) |
+| Variants | Seven distinct messages appear in order from Primary to Ghost. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L68-L103) |
+| Alignment | Incoming appears on the left above Outgoing on the right. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L106-L120) |
 | Reactions | The thumbs-up stays at two and the sparkle stays at one. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L123-L153) |
-| Group | Grouped replies retain their original order. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L156-L188) |
-| Links and buttons | Open report targets the linked report. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L191-L224) |
+| Group | Two left replies precede two right replies. The gap between pairs exceeds either internal gap. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L156-L188) |
+| Links and buttons | The documentation link opens https://gpui-kit.com/. Open report leaves the content unchanged. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L191-L224) |
 | Collapsible content | Expanding reveals the hidden details. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L227-L259) |
 | Tooltip | The hint closes when the pointer leaves. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L262-L280) |
 | Popover | The popup opens beside its reply. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L283-L309) |
 | Rich content | Formatted content remains in reading order. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L312-L340) |
-| Custom style | The custom surface keeps its content readable. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L343-L356) |
+| Custom style | Green text and a green outline appear on pale green. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/bubble_story.rs#L343-L356) |

@@ -15,7 +15,7 @@ I can choose a value from a predefined list on each supported device.
 
 ## Start
 
-I open the application and find the Select control.
+I open Select in Components. Search starts with the Language prompt. I choose Go before changing to Rust.
 
 ## Behaviours
 
@@ -25,31 +25,31 @@ I open the application and find the Select control.
 
 ## Examples
 
-### Example 1
+### Example 1. Store a programming language
 
 #### Narratives
 
-1. the open Language fixture offers French and shows English as selected.
-2. I confirm French.
-3. I observe that the stored value becomes French and the list closes.
+1. The open Language fixture offers Rust and shows Go as selected.
+2. I confirm Rust.
+3. I observe that the stored value becomes Rust and the list closes.
 
 #### Activities
 
-- I confirm French.
-- I confirm that the stored value becomes French and the list closes.
+- I confirm Rust.
+- I confirm that the stored value becomes Rust and the list closes.
 
-### Example 2
+### Example 2. Show the confirmed language
 
 #### Narratives
 
-1. The Language example is open with a current choice.
-2. I confirm a different language.
-3. I observe that the popup closes and the trigger shows the confirmed choice.
+1. The Language example is open with Go selected.
+2. I confirm Rust.
+3. I observe that the popup closes and the trigger shows Language: Rust.
 
 #### Activities
 
-- I confirm a different language.
-- I confirm that the popup closes and the trigger shows the confirmed choice.
+- I confirm Rust.
+- I confirm that the popup closes and the trigger shows Language: Rust.
 
 ## Entities and aggregates
 
@@ -58,7 +58,7 @@ I open the application and find the Select control.
 
 ## End
 
-I see that the popup closes and the trigger shows the confirmed choice.
+I see that the popup closes and the trigger shows Language: Rust.
 
 ## Checks
 

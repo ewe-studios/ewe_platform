@@ -27,7 +27,7 @@ I inspect their boundaries.
 
 ## Scope
 
-Use the base behavior to show selected, focused or disabled states where applicable. The gallery owns its example data.
+Display static text without a separate icon or interactive state. The gallery owns its example data.
 
 ## Laws
 
@@ -42,3 +42,10 @@ The border follows the outline setting.
 Inspect the themed view in light and dark themes at wide and narrow widths.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/02-styled-component.md).
+
+## Visible states
+
+Compare all eight plain hints with the [Kit measurements](../checks/04-acceptance/visuals.md).
+Outline both letter shortcuts and Enter in the second group. Keep their text unchanged.
+In Label, outline only Enter / Tab. Preserve the range and both arrows.
+Check the muted fill, one-pixel borders, centered text and complete hints after wrapping.

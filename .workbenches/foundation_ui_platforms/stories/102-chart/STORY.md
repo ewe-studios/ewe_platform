@@ -3,7 +3,7 @@
 ## Context
 
 Kit registers `ChartStory` for this panel.
-The example tracks the series and summary.
+I compare 38 cards in eight groups. I can replay the visible charts without losing my place.
 
 ## Product goals
 
@@ -20,7 +20,7 @@ A report contains cash flow and product scores.
 
 ## Behaviours
 
-- B1. I change one product score. The summary reports the new score.
+- B1. The application changes one product score. The summary reports the new score.
 - B2. I read the report without a pointer. The signed cash flow remains available in the summary.
 - B3. I compare the surplus and deficit bars. The bars extend on opposite sides of zero.
 - B4. I scroll from Visitors to Traffic Sources. A pie follows the stacked area display.
@@ -32,8 +32,8 @@ A report contains cash flow and product scores.
 
 #### Narratives
 
-1. I change one product score.
-2. I check that the summary reports the new score.
+1. The application changes Alpha Performance from 88 to 94.
+2. I read 94 for Alpha and 72 for Beta. The gallery itself uses fixed values.
 
 #### Activities
 
@@ -42,7 +42,7 @@ A report contains cash flow and product scores.
 
 ### Example 2 — I read the report without a pointer
 
-A report contains signed cash flows.
+January has a surplus of 9,000. June has a deficit of 900.
 
 #### Narratives
 
@@ -62,6 +62,11 @@ The base behavior determines the result. The themed view presents it.
 ## End
 
 Each summary follows its own series. Scrolling preserves the order of chart groups.
+
+## Gallery comparison
+
+[Visual checks](checks/04-acceptance/visuals.md) cover each group, toolbar action, period and note.
+Compare the [data tables](checks/04-acceptance/values.md) in Local and signed Server modes.
 
 ## Checks
 

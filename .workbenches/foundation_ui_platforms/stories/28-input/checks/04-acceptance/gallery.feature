@@ -1,5 +1,8 @@
 Feature: Input in the component gallery
 
+  Background:
+    Given I use English in Local or signed Server mode
+
   Scenario: Open Input
     Given I have the component gallery open
     When I open Input
@@ -65,9 +68,9 @@ Feature: Input in the component gallery
     Then the suggestions distinguish cpu.load, cpu.temperature and disk.cpu_wait
 
   Scenario: Press Backspace after the token
-    Given an atomic token is beside the caret
+    Given the text is “Ask @alice to review [Image 1] 🙂” with the caret immediately after [Image 1]
     When I press Backspace after the token
-    Then the complete token disappears without removing adjacent text
+    Then the text is “Ask @alice to review  🙂” and only person:alice remains
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -97,7 +100,7 @@ Feature: Input in the component gallery
   Scenario: Read the twelve field values
     Given Content type is visible
     When I read the twelve field values
-    Then the password examples and card security code conceal the following underlying values
+    Then the fields have these values and only the two passwords and security code conceal them
       | Label | Value |
       | Name | Jane Doe |
       | Username | jane.doe |
@@ -120,7 +123,7 @@ Feature: Input in the component gallery
   Scenario: Move up to cpu.load
     Given cpu.temperature is highlighted
     When I move up to cpu.load
-    Then the first match becomes active again
+    Then cpu.load becomes active and the query stays cpu
 
   Scenario: Confirm the metric with Enter
     Given cpu.load is highlighted
@@ -129,17 +132,18 @@ Feature: Input in the component gallery
 
   Scenario: Enter an unlisted value
     Given the List field has no matching suggestion
-    When I enter an unlisted value
-    Then the typed text remains available
+    When I type xz and press Enter
+    Then List submits xz unchanged and no row replaces it
 
   Scenario: Type $ in Completion
     Given Completion is empty
     When I type $ in Completion
-    Then the variable suggestions open independently of the List field
+    Then I see EDITOR, HOME, LANG, PATH, PWD, SHELL, TERM and USER in order
+    And List keeps its value
 
-  Scenario: Paste punctuation into the validation field
-    Given the validation field contains A9
-    When I paste punctuation into the validation field
+  Scenario: Paste punctuation into the alphanumeric suffix field
+    Given the alphanumeric suffix field contains A9
+    When I paste punctuation into the alphanumeric suffix field
     Then A9 remains unchanged
 
   Scenario: Choose Custom Action

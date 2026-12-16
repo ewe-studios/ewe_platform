@@ -8,7 +8,7 @@
 - [light/03-alert-page2.jpg](../../../../design/explorer-review/reference/light/03-alert-page2.jpg)
 - [light/03-alert.jpg](../../../../design/explorer-review/reference/light/03-alert.jpg)
 
-Compare the same example and theme. Record which visible details agree and which differ.
+Use the [section measurements](../04-acceptance/visuals.md). Compare the same example and theme. Record which visible details agree and which differ.
 
 ## Styled component
 
@@ -26,7 +26,7 @@ Open the [gallery feature](../../features/03-story.md).
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
 | Dismiss a banner | the reporting and desktop update banners appear together | I close the read-only reporting banner | the reporting banner disappears and the desktop update notice remains |
-| The banner has already closed | the banner has already closed | I try to close the absent banner again | the close count stays at one |
+| Maintenance | reporting has closed | I close Scheduled maintenance | the maintenance card and four banners remain |
 
 ## Record the result
 

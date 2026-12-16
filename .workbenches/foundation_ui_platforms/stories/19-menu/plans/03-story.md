@@ -1,6 +1,6 @@
 # Plan for Menu gallery example
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. These corrections await review.
 
 ## Implementation
 
@@ -18,3 +18,11 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Gallery coverage
+
+Run the [25 cases](../checks/04-acceptance/gallery.feature) on fresh Local and signed Server fixtures.
+Compare the [light image](../../../design/explorer-review/reference/light/43-menu.jpg) at 1141 by 1399 pixels.
+Check section order, descriptions, aligned button pairs and three stacked regions.
+Check the minimum widths of Edit and Destructive Actions at 250 and 220 pixels.
+Use the [acceptance check](../checks/04-acceptance/check.md) for interaction evidence.

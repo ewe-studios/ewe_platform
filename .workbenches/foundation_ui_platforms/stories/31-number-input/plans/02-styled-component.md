@@ -1,19 +1,14 @@
 # Plan for NumberInput · Themed component
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
+Product work remains paused. This revision awaits review. See the [feature](../features/02-styled-component.md) and [Kit image](../../../design/explorer-review/reference/light/49-numberinput.jpg).
 
 ## Test plan
 
-1. Set up the example so that the quantity is at its maximum.
-2. I look at the step buttons.
-3. Verify that the increment button appears disabled and decrement stays available.
-
-Inspect the themed rendering against the source record. Repeat at both review widths in light and dark themes.
+1. Compare all six rows with the [measured reference](../checks/04-acceptance/visuals.md).
+2. Check the full focus border, the inactive directions and the small Suffix.
+3. Check the unframed custom fill and the step icon positions.
+4. Record dark comparison as open until a matching Kit image exists.
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the themed component to the outcome in the feature.
-3. Run the case and record the observed result.
-
-[Kit visual references](../research/01-source.md#reference-images)
+Place the editable text between the two step icons. Place Info inside the trailing edge before Plus.

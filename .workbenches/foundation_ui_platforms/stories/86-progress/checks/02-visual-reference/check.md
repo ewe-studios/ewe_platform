@@ -20,6 +20,8 @@ Open the [styled component feature](../../features/02-styled-component.md).
 ## Gallery
 
 Open the [gallery feature](../../features/03-story.md).
+Check [all ten cases](../04-acceptance/gallery.feature) against the [measured sections](../04-acceptance/visuals.md).
+The following table highlights two interactions.
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |

@@ -2,7 +2,10 @@
 
 [Story](../STORY.md) · [Feature](../features/02-styled-component.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The earlier plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
+
+Compare both column grids and direction colors. Check the watch dot and the motion card at both endpoints.
+[Gallery cases](../checks/04-acceptance/gallery.feature) · [Kit images and measurements](../checks/04-acceptance/visuals.md)
 
 ## Acceptance tests first
 

@@ -45,3 +45,10 @@ Check all scenarios against their stated results. Record any difference before v
 [Story](../STORY.md) · [Proposed plan](../plans/02-styled-component.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Reference comparison
+
+[Section measurements and open states](../checks/04-acceptance/visuals.md) · [Local Kit image](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+Check the red information symbol beside Delete File and the centered warning triangle above the permission title.
+Compare the equal account and update columns, stacked permission actions and single full-width Sign in.

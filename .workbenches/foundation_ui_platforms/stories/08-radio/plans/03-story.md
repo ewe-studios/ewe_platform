@@ -1,6 +1,6 @@
 # Plan for Radio gallery example
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
 
 ## Implementation
 
@@ -18,3 +18,13 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Six comparisons
+
+Use the [six scenarios](../checks/04-acceptance/gallery.feature) and [Kit measurements](../checks/04-acceptance/visuals.md).
+Open a fresh detail for each scenario in Local and signed Server modes.
+Check the default Medium size, two sections, headings, notes and six states.
+Choose Express delivery, reject Store pickup, then test Yearly to Lifetime in a fresh example.
+Choose Express delivery and Monthly before changing size. Compare both groups at each step.
+Check 640 × 760 and 1320 × 1000 windows. Record differences from the original light image.
+Keep preview, Back and Reset checks separate from the Kit detail.

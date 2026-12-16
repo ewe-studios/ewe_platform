@@ -2,7 +2,7 @@
 
 ## Context
 
-This example tracks the series and summary. Kit registers `ChartStory` for this panel. Compare the eight groups in source order. Check that a changed score updates the matching summary without pointer input.
+This example tracks the series and summary. Kit registers `ChartStory` for this panel. Compare the eight groups in source order. Read 38 cards. Replay repeats the animation with the same data. The gallery has no score editor.
 
 ## Scenarios
 
@@ -49,7 +49,7 @@ I2. Repeating an observation leaves the series and summary unchanged.
 | Section or state | Expected appearance |
 | --- | --- |
 | Replay | RotateCw precedes Replay on the persistent toolbar. Activation restarts chart animation. |
-| Trend summaries | TrendingUp in success color or TrendingDown in danger color follows the corresponding trend text. Preserve separate colored legend dots. |
+| Trend summaries | TrendingUp in success color or TrendingDown in danger color follows the corresponding trend text. Use a separate rounded square for each legend color. |
 
 ### Light · Visitors, Traffic Sources, Browser Share, Plan Mix and Revenue by Region (partial)
 
@@ -188,8 +188,8 @@ Fiscal year (FY) identifies the reporting period.
 | 42 CandlestickNarrow | Narrow bodies use half the available width. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1628) |
 | 43 CandlestickWide | Wide bodies use the full width. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1628) |
 | 44 CandlestickTickMargin | Every tenth label retains all forty sessions. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1628) |
-| 45 2025 Annual (FY 2025) | Automotive contributes 82.056 billion dollars to the 2025 statement. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/tsla-income-statement.json#L5) |
-| 46 2024 Annual (FY 2024) | Automotive contributes 87.604 billion dollars to the 2024 statement. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/tsla-income-statement.json#L179) |
+| 45 FY 2025 | Automotive contributes 82.056 billion dollars to the 2025 statement. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/tsla-income-statement.json#L5) |
+| 46 FY 2024 | Automotive contributes 87.604 billion dollars to the 2024 statement. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/tsla-income-statement.json#L179) |
 
 ## Code layout
 
@@ -198,3 +198,11 @@ See the [proposed plan](../plans/03-story.md) for the test and production bounda
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+## Gallery contract
+
+[Visual checks for every group](../checks/04-acceptance/visuals.md) · [Values](../checks/04-acceptance/values.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+
+Check 24 scenarios and the four rows of the resize outline in both delivery modes.
+Reject extra controls, missing periods, incorrect data, clipped cards and an incomplete final row.
+The final row of bars at two columns contains one full-width Orders card.

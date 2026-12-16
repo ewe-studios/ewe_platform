@@ -189,6 +189,8 @@ Read money in the unit on the chart. A shorter printed amount must round to the 
 
 ## Intraday Prices
 
+Use the first 312 rows for the trace. Rows after 14:41 reserve time on the axis only.
+
 | Time | Price |
 | --- | --- |
 | 09:30 | 148.39 |
@@ -629,6 +631,8 @@ Read money in the unit on the chart. A shorter printed amount must round to the 
 | Jul 25 | 187.45 | 188.32 | 185.14 | 185.97 |
 
 ## Tsla Income Statement
+
+Use “TSLA Income Statement” for both titles. Show fiscal year (FY) 2025 and FY 2024 as “FY 2025” and “FY 2024”.
 
 ### 2025 Annual in United States dollars
 

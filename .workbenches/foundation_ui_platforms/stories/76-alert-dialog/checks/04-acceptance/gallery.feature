@@ -9,7 +9,7 @@ Feature: AlertDialog in the component gallery
   Scenario: Choose Discard Draft
     Given Default is visible
     When I choose Discard Draft
-    Then the dialog asks Discard unsaved changes? and warns that edits since the last save will be lost
+    Then the dialog asks “Discard unsaved changes?” above “Your edits since the last save will be permanently lost.”
     And Cancel and Discard are available
 
   Scenario: Choose Cancel
@@ -106,7 +106,7 @@ Feature: AlertDialog in the component gallery
   Scenario: Choose Delete Account
     Given the destructive action is visible
     When I choose Delete Account
-    Then Delete Account warns that the account and associated data will be permanently deleted
+    Then Delete Account says “This will permanently delete your account and all associated data. This action cannot be undone.”
     And the warning ends with “This action cannot be undone.” above Cancel and a red Delete button
 
   Scenario: Cancel account deletion
@@ -127,13 +127,13 @@ Feature: AlertDialog in the component gallery
   Scenario: Choose Show Session Expiry
     Given Custom footer is visible
     When I choose Show Session Expiry
-    Then Session Expired explains inactivity and asks me to log in again
+    Then Session Expired says “Your session has expired due to inactivity.Please log in again to continue.”
     And Sign in spans the footer
 
   Scenario: Choose Install Update
     Given Custom content is visible
     When I choose Install Update
-    Then Update Available offers version v2.0.0 with new features and bug fixes
+    Then Update Available says “A new version (v2.0.0) is available.This update includes new features and bug fixes.”
     And Later and Update share the footer
 
   Scenario: Choose Review Notice

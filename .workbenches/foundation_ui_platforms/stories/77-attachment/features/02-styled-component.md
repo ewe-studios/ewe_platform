@@ -19,27 +19,27 @@ The theme controls appearance, layout and accessible names. Base retains the act
 
 ## Invariants
 
-- I1. A late result cannot restore a removed file.
+- I1. Only network failures offer Retry.
 
 ## Scenarios
 
 ```gherkin
 Feature: Attachment — Styled component
-  Rule: A late result cannot restore a removed file
+  Rule: Only network failures offer Retry
     Scenario: Remove a failed upload safely
       Given an upload failed next to an active upload
       When I compare the failed tile with an upload at 62 percent
       Then the failed tile offers Retry and the active tile shows 62 percent
 
     Scenario: The image exceeds the size limit
-      Given the image exceeds the size limit
+      Given the image exceeds the 20 MB limit
       When I inspect its controls
       Then Remove remains available without a network retry command
 ```
 
 ## Verification
 
-Compare the rendered parts and accessible names in light and dark themes at narrow and wide widths.
+Use the [section dimensions](../checks/04-acceptance/visuals.md). Compare the rendered parts and accessible names in light and dark themes at narrow and wide widths.
 Check all scenarios against their stated results. Record any difference before visual review.
 
 [Story](../STORY.md) · [Proposed plan](../plans/02-styled-component.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)

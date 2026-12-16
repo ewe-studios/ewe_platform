@@ -11,9 +11,9 @@ Feature: Read the introduction
 
   Rule: One introduction serves repeated requests
 
-    Scenario: B1 — I open Welcome again
+    Scenario: B1 — I open Introduction again
       Given the introduction is open
-      When I open Welcome again
+      When I open Introduction again
       Then one introduction stays open
 
     Scenario: B2 — I return to the same panel
@@ -26,7 +26,7 @@ Feature: Read the introduction
 
 | Behaviour | Trigger | Effect |
 | --- | --- | --- |
-| B1 | I open Welcome again | one introduction stays open |
+| B1 | I open Introduction again | one introduction stays open |
 | B2 | I return to the same panel | no duplicate page appears |
 
 ## Scope
@@ -55,3 +55,5 @@ See the [proposed plan](../plans/01-base.md) for the test and production boundar
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+Repeat the same route request and return from the gallery. Count one article. Reject a second opening sentence.

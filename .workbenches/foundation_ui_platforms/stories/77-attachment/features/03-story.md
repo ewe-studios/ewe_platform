@@ -2,7 +2,7 @@
 
 ## Context
 
-Kit registers `AttachmentStory` for this component. Use Composer as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `AttachmentStory` for this component. Compare all five sections. These scenarios describe proposed Foundation outcomes.
 
 ## Actions
 
@@ -10,7 +10,7 @@ Retry a failed upload. Inspect the removal control on a completed image.
 
 ## Scope
 
-The eight samples show fixed states. This example shows no editable draft.
+The eight Composer samples show fixed states. This example shows no editable draft.
 
 ## Laws
 
@@ -40,11 +40,13 @@ Feature: Attachment gallery
 
 ## Kit sections and images
 
+[Section measurements and visual checks](../checks/04-acceptance/visuals.md)
+
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
-| Composer and Preview card | Hover reveals foreground Close at the upper trailing edge. Failure uses Ban and destructive RefreshCw for retry. Actions take precedence over card clicks. |
+| Composer and Preview card | Composer hover reveals Close. Preview has Open only. Failure uses Ban and destructive RefreshCw for retry. Actions take precedence over card clicks. |
 | Lifecycle and Sizes | FileText marks files in the leading media box. Success-colored CircleCheck marks the completed report. Progress or shimmer marks work in progress. |
 | Custom style | Primary-colored FileText marks custom-theme.json. A foreground Play overlays the preview. |
 
@@ -82,4 +84,4 @@ Keep a capture for each layout. The source links identify examples only.
 | Lifecycle | The completed report shows a green check beside Uploaded · 1.8 MB. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/attachment_story.rs#L148-L199) |
 | Preview card | Open targets the file in the preview. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/attachment_story.rs#L202-L232) |
 | Sizes | Read large.pdf, medium.pdf, small.csv and xsmall.txt in order. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/attachment_story.rs#L235-L257) |
-| Custom style | The styled tile preserves its file state. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/attachment_story.rs#L260-L298) |
+| Custom style | Play overlays the image below the full-width accent file. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/attachment_story.rs#L260-L298) |

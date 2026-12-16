@@ -3,22 +3,24 @@ Feature: Button in the component gallery
   Scenario: Open Button
     Given I have the component gallery open
     When I open Button
-    Then the controls show Size and Options above the Press me example
+    Then the controls show Size: Medium and Options above the Press me example
     And Variants presents Default, Primary, Secondary, Danger, Warning, Success, Info, Ghost, Link and Text in order
 
   Scenario: Compare labeled actions
     Given the icons example is visible
     When I compare labeled actions
     Then Confirm, Abort and Maximize retain their leading icons
-    And Custom Child and the text actions retain their own content
+    And Custom Child precedes ChevronDown and Eye
+    And Check precedes ghost Confirm, Link and Text Button
 
   Scenario: Read the four Installing... actions
     Given Progress is visible
     When I read the four Installing... actions
-    Then the circular indicators show 25%, 35%, 68% and 85% in order
+    Then each ring precedes Installing...
+    And the circular indicators show 25%, 35%, 68% and 85% in order
 
   Scenario: Press and hold Press me
-    Given the primary button is ready
+    Given Press me shows a small shadow
     When I press and hold Press me
     Then the small shadow disappears while the pointer stays down
 
@@ -30,7 +32,8 @@ Feature: Button in the component gallery
   Scenario: Enable Loading
     Given Disabled is off
     When I enable Loading
-    Then the loading controls show activity and ignore repeated activation
+    Then Press me shows activity and rejects two attempts until I clear Loading
+    And the horizontal and vertical groups stay available
 
   Scenario: Enable Selected
     Given Loading is off
@@ -83,10 +86,10 @@ Feature: Button in the component gallery
     Then Compact and Selected remain selected together
 
   Scenario: Scroll to Custom color
-    Given the last group is visible
+    Given the last group is below the viewport
     When I scroll to Custom color
     Then icon-only actions have no visible text
-    And Custom Button, Outline Button and Icon Button use the custom color
+    And Custom Button, Outline Button and Icon Button use theme magenta
     And a bell precedes the Icon Button label
 
   Scenario: Read Options on Button
@@ -159,7 +162,8 @@ Feature: Button in the component gallery
   Scenario Outline: Set Size to <size>
     Given the original example shows Medium
     When I select <size> in Size
-    Then normal variants use <size> while Small Button stays Small and the custom heart stays 24 pixels across
+    Then Default, Small Button and both primary Search buttons use <size>
+    And the custom heart stays 24 pixels across and 24 pixels high
 
     Examples:
       | size |

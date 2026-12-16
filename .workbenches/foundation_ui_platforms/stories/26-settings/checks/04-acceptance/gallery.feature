@@ -5,19 +5,19 @@ Feature: Settings in the component gallery
     When I open Settings
     Then Preferences contains General and Application contains Software Update and About
     And Outline is the initial group style
-    And Open General › Font, Reveal Line Height, Reveal Auto Update and the update search action appear above the settings
+    And Open General › Font, Reveal Line Height, Reveal Auto Update and Search "update" appear above the settings
 
   Scenario: Read Appearance
     Given General is visible
     When I read Appearance
-    Then Dark Mode, Auto Switch Theme and reset controls have independent values
+    Then Dark Mode is off in light mode, Auto Switch Theme is unchecked and resettable is on
     And Group Variant offers Normal, Outline and Fill and Group Size offers Medium, Small and XSmall
 
   Scenario: Choose Open General › Font
     Given another group is open
     When I choose Open General › Font
     Then Font appears with Font Family, Font Size and Line Height
-    And its description makes the scope of the changes clear
+    And the footer reads "Font preferences apply to this story only."
 
   Scenario: Choose Reveal Line Height
     Given Font is offscreen
@@ -34,7 +34,8 @@ Feature: Settings in the component gallery
   Scenario: Search for update
     Given General is visible
     When I search for update
-    Then matching update controls appear with their parent context and unrelated groups no longer obscure them
+    Then only Application and Software Update remain with Updates, Enable Notifications and Auto Update
+    And the search field reads update and both switches stay on
 
   Scenario: Clear the search
     Given the update results are visible
@@ -79,17 +80,18 @@ Feature: Settings in the component gallery
   Scenario: Release Disable Settings
     Given the settings are locked
     When I release Disable Settings
-    Then the other settings accept edits again with the previous values
+    Then Foo turns off and Font Size accepts an increase from 14 to 15
 
   Scenario: Toggle Auto Update
     Given Updates is visible
     When I toggle Auto Update
-    Then only Auto Update changes and Enable Notifications keeps its value
+    Then Auto Update turns off and Enable Notifications stays on
+    And Reset All restores both switches to on
 
   Scenario: Read Links
     Given About is open
     When I read Links
-    Then GitHub Repository, Documentation and Website each have their own destination and supporting description
+    Then GitHub Repository, Documentation and Website appear in that order below the centered GalleryVerticalEnd, GPUI Component and its description
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -99,14 +101,14 @@ Feature: Settings in the component gallery
       | Page | A collection of settings groups and items for the application. |
 
   Scenario: Inspect Foo
-    Given the Lock setting is on
+    Given Disable Settings is on
     When I inspect Foo
     Then Foo reflects the same lock state
 
   Scenario: Search for Bar
     Given the settings search is empty
     When I search for Bar
-    Then Foo appears under its parent through its alternate search name
+    Then only Foo appears in General under Other and the lock stays off
 
   Scenario: Choose Fill
     Given the font group uses Outline

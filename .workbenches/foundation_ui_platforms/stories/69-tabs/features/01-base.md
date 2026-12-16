@@ -38,3 +38,9 @@ Rule: Account stays selected
 ## Verification
 
 Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
+
+## Shared state checks
+
+Reject a disabled action without changing the current position.
+Use the same position in each linked strip. Use a separate position and increasing numbers for Dynamic Tabs.
+Check [the dynamic examples](../checks/04-acceptance/gallery.feature) after each action.

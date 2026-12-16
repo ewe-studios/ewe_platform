@@ -159,3 +159,33 @@ Only the coordinator changes shared files and publishes. No product changes. Che
 118-root Root
 119-avatar-group AvatarGroup
 ```
+
+## Acceptance review on 16 December 2026
+
+The owner pauses all product implementation. Keep the current product changes in place.
+Assign one component to each reviewer. The first group covers the first 48 Gallery assignments through Notification.
+The next group starts with NumberInput. Use the [source order](../../source-map.md#gallery-assignments).
+The coordinator owns shared test registrations and shared workflow files unless one reviewer has an explicit assignment.
+
+### Check the expected appearance
+
+1. Read the Kit story, component and base source at the specified revision.
+2. Open each local reference at its original size. Record its width and height in pixels.
+3. Link the applicable image beside each section in the feature and in `checks/04-acceptance/visuals.md`.
+4. Identify the content area and the origin for each measurement. Separate image pixels from source layout units.
+5. Record section order, captions, text, values, counts, icons, colors, fonts, borders and corner shapes.
+6. Record widths, heights, relative sizes, edge alignment, gaps, insets, wrapping, clipping and scroll behavior.
+7. Identify each visible state. Use source evidence for states outside the images. Mark missing evidence.
+8. Compare the first view with the view after input. Check focus, selection, disabled behavior and reversal where applicable.
+9. Keep application examples separate from Kit examples. Identify extra controls that change the example.
+
+### Verify each result
+
+- Write one observable result for each action in the shared acceptance specification.
+- Use the same examples for Local and Server. Put surface operations in the driver.
+- Make the check fail for a wrong value, a missing item, an extra item and incorrect placement.
+- Verify exact observations. A visible control alone does not establish the correct content or action.
+- Record the test name and result. Record any limit of the driver and the manual comparison it requires.
+- Verify each scenario against the source, the image and the running application separately.
+- Keep a mismatch open even if the old executable test passes.
+- Keep the document check, executable result and live review separate. Only the coordinator closes a reviewed assignment.

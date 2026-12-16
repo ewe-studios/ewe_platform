@@ -37,12 +37,18 @@ I1. Field identity stays stable across layout changes.
 
 ## Kit sections and images
 
+[Measured Kit layout and manual checks](../checks/04-acceptance/visuals.md)
+
+Use the same thirteen [gallery examples](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Start with Medium controls. Size changes retain drafts. Options changes layout independently of size.
+The two choices share state. Color and birthday remain independent.
+
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
 | Fields | Use a trailing down caret for the title and color fields. Calendar ends the birthday field. The selected color swatch precedes the hexadecimal value. |
-| Validation | A small danger-colored CircleX precedes a field error. The required asterisk remains beside Email. |
+| Validation | Only Email has a red asterisk. The initial page has no error message or error icon. |
 
 ### Light · Name, Email, Bio, full width field, birthday, newsletter, Theme color and future events
 
@@ -56,7 +62,7 @@ I1. Field identity stays stable across layout changes.
 
 ## Verification
 
-Run the case in the preview and detail where available. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).
+Open the Form detail from the component catalog. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).
 
 ## Named acceptance checks
 

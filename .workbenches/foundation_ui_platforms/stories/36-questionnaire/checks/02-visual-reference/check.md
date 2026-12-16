@@ -15,7 +15,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Attach an error to its question | a server error targets Runtime | I view that question | its error appears next to its answer |
+| Attach an error to its question | a server error targets the workspace question | I view that question | both workspace choices have red borders and the error appears below Team |
 
 ## Gallery
 
@@ -23,7 +23,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Correct a submitted answer | an answered draft displays a server error in Validation and external errors | I activate Fix and submit again | the result contains the corrected answer and earlier selections |
+| Correct a submitted answer | Personal has the workspace error and Complete flow has Question prompts selected | I activate Fix and submit again | the workspace submits Team after the error clears and Complete flow keeps Question prompts |
 
 ## Record the result
 

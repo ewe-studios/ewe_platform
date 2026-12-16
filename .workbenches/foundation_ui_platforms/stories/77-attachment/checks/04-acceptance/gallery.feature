@@ -31,7 +31,7 @@ Feature: Attachment in the component gallery
   Scenario: Choose Open
     Given the preview card shows sdk-preview.svg and 1280 × 720
     When I choose Open
-    Then the feedback reads Opened sdk-preview.svg
+    Then the only feedback reads Opened sdk-preview.svg
 
   Scenario: Read Sizes
     Given the preview is visible
@@ -44,7 +44,7 @@ Feature: Attachment in the component gallery
     When I scroll to Custom style
     Then the file symbol and custom-theme.json use the primary color
     And “JSON · 16 KB” appears below the filename
-    And the media preview retains its image
+    And the media preview retains its image below the full-width chip
 
   Scenario: Read the complete scrolling row
     Given Composer is visible
@@ -83,13 +83,13 @@ Feature: Attachment in the component gallery
   Scenario: Compare progress indicators
     Given the four lifecycle samples are visible
     When I compare progress indicators
-    Then the archive has no percentage, transcript.pdf shimmers and published-report.pdf has a circled check
+    Then the archive and transcript show spinners without percentages, transcript.pdf shimmers and published-report.pdf has a circled check
 
   Scenario: Read the preview metadata
     Given Preview card is visible
     When I read the preview metadata
     Then the image sits above sdk-preview.svg and “SVG · 1280 × 720”
-    And Open sits over the upper trailing corner
+    And only Open sits over the upper trailing corner
 
   Scenario: Click the preview outside Open
     Given Preview card is visible
@@ -99,7 +99,7 @@ Feature: Attachment in the component gallery
   Scenario: Inspect the custom media overlay
     Given Custom style is visible
     When I inspect the custom media overlay
-    Then a play symbol sits over the image beside the custom file example
+    Then a play symbol sits over the image below the custom file example
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

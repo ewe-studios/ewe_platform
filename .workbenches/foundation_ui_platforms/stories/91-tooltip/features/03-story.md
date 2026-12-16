@@ -2,7 +2,7 @@
 
 ## Context
 
-Kit registers `TooltipStory` for this component. Use Button and Removed trigger as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `TooltipStory` for this component. Compare all nine sections in order. Scroll for the last action. These scenarios describe proposed Foundation outcomes.
 
 ## Actions
 
@@ -39,6 +39,13 @@ Feature: Tooltip — Gallery acceptance
 
 ## Kit sections and images
 
+[Visual measurements and review limits](../checks/04-acceptance/visuals.md)
+
+Run all 21 linked scenarios in both modes. Start each case with fresh state.
+The first Hover me is a button. The second is plain text with the Info shortcut.
+The last group contains exactly one of Remove me and Restore button.
+The light image ends before these buttons.
+
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
@@ -54,7 +61,7 @@ Feature: Tooltip — Gallery acceptance
 
 ## Verification
 
-Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
+Run the same example in Local and in-process Server modes. Verify signed Server delivery and action counts separately.
 Check all scenarios against their stated results. Record any difference before visual review.
 
 [Story](../STORY.md) · [Proposed plan](../plans/03-story.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
@@ -69,11 +76,11 @@ Keep a capture for each layout. The source links identify examples only.
 | Section | Expected observation | Source |
 | --- | --- | --- |
 | Button | Info shows the binding while Search keeps its own hint. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L79-L103) |
-| Show delay | Immediate appears before Slow. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L106-L124) |
+| Show delay | Immediate opens on entry. Default uses application timing. Slow waits one second unless another hint is open. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L106-L124) |
 | Checkbox | The hint leaves Remember me unchanged. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L127-L134) |
-| Radio | Opening the hint does not select the option. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L137-L144) |
+| Radio | The radio starts checked and stays checked. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L137-L144) |
 | Switch | The switch state stays unchanged while reading. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L147-L153) |
 | Toggle | The Bold hint does not toggle formatting. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L156-L167) |
 | Clipboard | Showing the hint does not copy text. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L170-L176) |
-| Custom content | The supplied content appears beside its trigger. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L179-L190) |
+| Custom content | Plain Hover me shows the custom sentence and the Info shortcut. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L179-L190) |
 | Removed trigger | Removing the trigger closes its tip. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tooltip_story.rs#L193-L220) |

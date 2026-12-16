@@ -12,8 +12,8 @@ Feature: DescriptionList Base behavior
   Rule: The user can keep label and value paired
 
     Scenario: Keep label and value paired
-      Given Owner maps to Pat and Status maps to Active
-      When I reorder the view from columns to stacked rows
+      Given Version maps to 0.1.0 and Author maps to Longbridge
+      When I enable Vertical
       Then each term keeps its original value
 ```
 

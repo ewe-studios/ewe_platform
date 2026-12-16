@@ -4,17 +4,19 @@ Feature: DataTable in the component gallery
     Given I have the component gallery open
     When I open DataTable
     Then the toolbar has Size, Header Row Height, Rows, Extra Columns, Options, Go To and Export CSV
-    And the footer reports total rows and columns separately from current rows, columns and cell
+    And the controls form one right-aligned strip above one stock table
+    And the footer separates totals from the current ranges without a cell suffix
 
   Scenario: Choose Cell 5:3
     Given the table contains at least eleven rows and eight columns
     When I choose Cell 5:3
-    Then the row and column intersect visibly at the requested cell and the current cell report agrees
+    Then the sixth row shows the selected Symbol and the footer ends with “· cell 5:3”
 
   Scenario: Choose Cell 10:7
     Given the first jump is visible
     When I choose Cell 10:7
-    Then the new cell moves into view and replaces the previous current cell
+    Then the eleventh row shows the selected Turnover and the footer ends with “· cell 10:7”
+    And the previous cell loses its selection
 
   Scenario: Choose Clear Selection
     Given a cell is selected
@@ -24,12 +26,12 @@ Feature: DataTable in the component gallery
   Scenario: Choose Bottom
     Given the table has 100 rows
     When I choose Bottom
-    Then the last record is visible and its values stay under the correct column labels
+    Then the last record has ID 99 and its values stay under the correct column labels
 
   Scenario: Choose Top
     Given the bottom is visible
     When I choose Top
-    Then the first record returns and the heading remains aligned
+    Then the first record has ID 0 and the heading remains aligned
 
   Scenario: Read Rows
     Given the row choices are open
@@ -39,17 +41,19 @@ Feature: DataTable in the component gallery
   Scenario: Choose 8 extra columns
     Given the table has no extra columns
     When I choose 8 extra columns
-    Then the column count increases by eight and every existing column retains its values
+    Then the total reads “Total · 5000 rows · 53 columns” and every existing column retains its values
+    And Column 1 through Column 8 show -- before the fixed Price column
 
   Scenario: Sort ascending by price
     Given the first three prices in the fixed example read 20, 3 and 100
-    When I sort ascending by price
+    When I activate the Price sort mark twice from its unsorted state
     Then the ascending marker appears on Price and the row order stays 20, 3 and 100
 
   Scenario: Widen Name
     Given the table permits resizing
-    When I widen Name
-    Then the header and body widen together without changing the neighboring data
+    When I drag the Name divider 40 pixels to the right
+    Then the header and body widen from 180 to 220 pixels without changing the neighboring data
+    And a second drag with Column Resize off leaves the width at 220 pixels
 
   Scenario: Move Symbol before Name
     Given column ordering is enabled
@@ -70,10 +74,11 @@ Feature: DataTable in the component gallery
   Scenario: Turn Loading on
     Given the table has data
     When I turn Loading on
-    Then the loading treatment replaces the rows and stale values cannot be selected
+    Then one placeholder header and four placeholder rows replace the grid
+    And each has four bars and stale values cannot be selected
 
   Scenario: Enable Group Headers
-    Given the table shows 45 columns without group headings
+    Given I switch off Group Headers on the initial 45 columns
     When I enable Group Headers
     Then the two rows span these columns in order
       | Row | Heading | Columns |
@@ -111,7 +116,7 @@ Feature: DataTable in the component gallery
     And the saved Price reads 20.500 while the table still shows 20.50
 
   Scenario: Export CSV again
-    Given the export destination cannot be written
+    Given the first export succeeds and the destination rejects a second write
     When I export CSV again
     Then no completed export appears and the page shows no success message
 
@@ -162,7 +167,9 @@ Feature: DataTable in the component gallery
     Given the table is untouched
     When I read the initial controls and footer
     Then Size reads Medium, Header Row Height reads Default, Rows reads 5000 and Extra Columns reads 0
-    And the total reports 5000 rows and 45 columns
+    And the total reads “Total · 5000 rows · 45 columns”
+    And Symbol, Chg, Chg% and Price show ChevronsUpDown while ID and Volume have no sort marker
+    And body rows and column headings each measure 32 pixels
 
   Scenario: Choose Descending on Symbol
     Given the first three records have symbols ABC, XYZ and DEF in identifier order

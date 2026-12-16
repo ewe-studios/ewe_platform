@@ -15,6 +15,18 @@ Feature: OtpInput Base behavior
       Given a six-cell code has two groups of three cells
       When I type 1234
       Then the code contains 1234 in that order
+      And four Change events occur without Complete
+
+    Scenario: Complete a code with a leading zero
+      Given the code contains 01234
+      When I type ５
+      Then the code contains 012345
+      And Change precedes one Complete
+
+    Scenario: Reject a seventh digit
+      Given the code contains 012345
+      When I type 9
+      Then the code stays 012345 without Change or Complete
 ```
 
 ## Verbs (actions)

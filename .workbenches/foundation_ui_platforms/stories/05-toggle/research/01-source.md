@@ -21,3 +21,7 @@ The Kit gallery registers [ToggleStory](https://github.com/longbridge/gpui-kit/b
 These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/80-toggle.jpg)
+
+The story initializes Preview and Week as pressed. It stores Favorite, six variant values and three formatting values separately.
+The period and density groups each allow no selection. The toolbar changes size without modifying those values.
+See the [source dimensions and image measurements](../checks/04-acceptance/visuals.md).

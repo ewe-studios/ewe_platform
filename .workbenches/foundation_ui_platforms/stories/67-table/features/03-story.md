@@ -28,7 +28,7 @@ Use the controls and examples named below in the component explorer or the linke
 Rule: Both show Credit Card and $250.00. Only Bordered labels the Method column
 
   Scenario: Both show Credit Card and $250.00. Only Bordered labels the Method column
-    Given The Default and Bordered sections show the same invoices
+    Given Default shows seven invoices and Bordered repeats the first six
     When I compare INV001 in both sections
     Then Both show Credit Card and $250.00. Only Bordered labels the Method column
 ```
@@ -66,3 +66,6 @@ Rule: The footer displays $2,250.00 at the right edge
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+Use the [section measurements and visual checks](../checks/04-acceptance/visuals.md) with all eleven gallery scenarios.
+Run each scenario locally and through the in-process server.

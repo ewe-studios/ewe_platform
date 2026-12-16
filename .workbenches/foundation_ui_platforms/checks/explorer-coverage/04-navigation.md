@@ -53,7 +53,11 @@ Catalog outcome. Open the rich item → its switch is reachable. Activate the di
 
 [Kit registration](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L74) · [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/breadcrumb_story.rs#L51) · [Explorer key](../../../../backends/foundation_ui/examples/component_explorer/src/panels/reference.rs#L39).
 
-Catalog outcome. Click Documents → the readout shows Selected: Documents. Activate a plain path label → no action.
+Compare the [two Kit paths](../../stories/53-breadcrumb/checks/04-acceptance/visuals.md) before selection.
+Default reads Home, Documents and Projects. Interactive adds Current.
+Only Interactive Documents, Projects and Current update the report. Home leaves the last report unchanged.
+Reject an initial report, a Reset button or a path that ends in Report.
+Use the [interaction cases](../../stories/53-breadcrumb/checks/04-acceptance/gallery.feature).
 
 **Needs audit.** Match current Explorer behavior to each matching reference case below.
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-Kit registers `DialogStory` for this component. Use Default and Scrollable as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `DialogStory` for this component. Use the four Kit captures for the nine sections and desktop focus check. These scenarios describe proposed Foundation outcomes.
 
 ## Actions
 
@@ -89,3 +89,10 @@ Keep a capture for each layout. The source links identify examples only.
 | Custom style | The custom foreground stays legible against the surface. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L488-L504) |
 | Custom content | The narrow form keeps Cancel and Done visible. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L508-L556) |
 | Selectable text | A selected passage copies without the footer text. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dialog_story.rs#L562-L610) |
+
+## Section measurements
+
+[Compare each section with the original Kit images](../checks/04-acceptance/visuals.md).
+Apply all 29 [gallery examples](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Keep the greeting in story state. Confirm shows only “You have pressed confirm.”
+Run Action shows “You have clicked the TestAction.” after dismissal.

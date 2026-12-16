@@ -1,5 +1,8 @@
 Feature: Shimmer in the component gallery
 
+  Background:
+    Given I run each example in Local and signed Server modes in English
+
   Scenario: Open Shimmer
     Given I have the component gallery open
     And Reduce Motion is off
@@ -35,7 +38,7 @@ Feature: Shimmer in the component gallery
   Scenario: Narrow the window
     Given the status examples are visible
     When I narrow the window
-    Then the long message wraps without clipping or shifting the compact and prominent labels
+    Then the long message wraps without clipping or changing the heights of the compact and prominent labels
     And Generating an answer… and meeting-transcript.pdf retain their own effects and Extracting key discussion points stays legible
 
   Scenario: Compare the visible headings and descriptions
@@ -59,25 +62,32 @@ Feature: Shimmer in the component gallery
     Given Reusable style is visible
     And Reduce Motion is off
     When I compare the shared shimmer samples
-    Then Analyzing source files… and Preparing a response… share the same sweep treatment
+    Then Analyzing source files… and Preparing a response… share a primary sweep every three seconds
+    And each half-width equals 42 percent of its label width
 
-  Scenario: Choose Replay beside Play once
+  Scenario: Choose Replay below the single label
     Given Play once has stopped
     And Reduce Motion is off
-    When I choose Replay beside Play once
+    When I choose Replay below the single label
     Then only that sample starts a new single sweep
+    And the repeating labels keep their current phase
 
   Scenario: Read the labels in each group
     Given the Shimmer page is open in English
     When I read the labels in display order
     Then the examples show these labels
       | Group | Labels in order |
+      | Default | Thinking…, Searching the current project… |
       | Color | Automatic theme-aware highlight, Primary highlight, Success highlight |
       | Duration | Quick sweep · 1 second, Default sweep · 2 seconds, Relaxed sweep · 4 seconds |
       | Spread | Narrow highlight · 0.12, Default highlight · 0.30, Wide highlight · 0.60, Fixed highlight · 48px |
       | Direction | Forward · left to right, Reverse · right to left |
-      | Play once | A single sweep completes and then stops |
+      | Play once | A single sweep completes and then stops, Replay |
       | Reusable style | Analyzing source files…, Preparing a response… |
+      | Typography and wrapping | Compact supporting status, Prominent status, Long loading messages remain readable as the surrounding region becomes narrower. |
+      | Marker | Generating an answer… |
+      | Attachment | meeting-transcript.pdf, Extracting key discussion points |
+    And no extra row, icon or action appears
 
   Scenario: Inspect Typography and wrapping
     Given the width forces the long message to wrap
@@ -87,5 +97,7 @@ Feature: Shimmer in the component gallery
 
   Scenario: Read the loading text with reduced motion
     Given Reduce Motion is on
-    When I open Shimmer
+    And the Shimmer page is open
+    When I choose Replay
     Then Thinking… and Searching the current project… stay readable without a moving highlight
+    And all labels stay still and keep their text

@@ -1,9 +1,13 @@
 Feature: Diff in the component gallery
 
+  Background:
+    Given I start with fresh data in Local or signed Server mode
+
   Scenario: Open Diff
     Given I have the component gallery open
     When I open Diff
     Then Unified is active beside Split, the two change arrows, Find in the diff and Options
+    And the search field is 224 pixels wide and the source view is 512 pixels high at the reference scale
     And Pull request shows src/retry.rs with three additions and three deletions
     And the first view shows both the attempt count and delay changes with their line numbers
 
@@ -159,12 +163,13 @@ Feature: Diff in the component gallery
   Scenario: Advance to the third change
     Given line 21 is at the top of the source
     When I advance to the third change
-    Then line 31 shows the description change beneath the pinned heading
+    Then line 31 shows the description change as close to the top as the scroll limit permits
 
   Scenario: Advance past the description change
-    Given line 31 is at the top of the first file
+    Given line 31 is at the top and the list has room to scroll
     When I advance past the description change
-    Then the added src/retry.rs starts at line 1
+    Then the added src/retry.rs starts at line 1 if the view has room to scroll
+    And at the bottom Next wraps to the first change
 
   Scenario: Advance beyond the last change
     Given the last change is at the top
@@ -189,13 +194,14 @@ Feature: Diff in the component gallery
   Scenario: Click its disclosure arrow
     Given the first retry file is expanded
     When I click its disclosure arrow
-    Then only the first file hides its source and review
+    Then both entries named src/retry.rs hide their source because Kit shares disclosure by path
+    And the deleted file remains open
     And its name and change totals stay visible
 
   Scenario: Expand the first file again
     Given the first retry file is closed
     When I expand the first file again
-    Then all three changes and the review return without changing the other file disclosures
+    Then all three changes and the review return with the added retry file also open
 
   Scenario: Expand all context from Options
     Given the deleted file is closed
@@ -242,7 +248,8 @@ Feature: Diff in the component gallery
   Scenario: Switch the hunk separator to Hidden line count
     Given the retry file shows hunk headers
     When I switch the hunk separator to Hidden line count
-    Then the gaps between the three ranges show two and four omitted lines respectively
+    Then the first heading reads “8 lines not in patch”
+    And the gaps read “2 lines not in patch” and “4 lines not in patch”
 
   Scenario: Search for MAX_ATTEMPTS
     Given the pull request is open
@@ -276,12 +283,15 @@ Feature: Diff in the component gallery
   Scenario: Read scripts/review.sh
     Given File mode is selected
     When I read scripts/review.sh
-    Then the mode changes from 100644 to 100755 without a source change
+    Then the notice shows “old mode 100644” above “new mode 100755”
+    And “No text changes in this patch” follows without counts or source rows
 
   Scenario: Read the rename
     Given Renamed file is selected
     When I read the rename
-    Then src/retry.rs becomes src/retry_policy.rs without any source rows
+    Then the heading reads “src/retry.rs → src/retry_policy.rs” with status “Renamed”
+    And “similarity index 100%”, “rename from src/retry.rs” and “rename to src/retry_policy.rs” appear in order
+    And “No text changes in this patch” follows without counts or source rows
 
   Scenario: Copy both new lines of config/review.conf
     Given Missing final newline is selected

@@ -6,7 +6,7 @@
 
 - [light/82-tooltip.jpg](../../../../design/explorer-review/reference/light/82-tooltip.jpg)
 
-Compare the same example and theme. Record which visible details agree and which differ.
+Compare all [nine light sections](../04-acceptance/visuals.md). Record which visible details agree and which differ.
 
 ## Styled component
 

@@ -17,14 +17,15 @@ The original evidence is in the [family headless checks](https://github.com/ewe-
 
 [Kit registration](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L72) · [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L70) · [Explorer key](../../../../backends/foundation_ui/examples/component_explorer/src/panels/reference.rs#L60).
 
-Catalog outcome. Remove the image and see JL. Enable ellipsis on the over-limit group and see it.
+Compare the [Kit portraits and groups](../../stories/99-avatar/checks/04-acceptance/visuals.md).
+The application preview owns image replacement and removal. The Kit gallery shows the two portrait groups together.
 
 The [desktop checks](../desktop-avatar-review/progress.md) cover Local and signed Server modes.
 The [source audit](../desktop-avatar-review/learnings.md) lists the settings and the remaining visual differences.
 
-- [ ] [Image](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L80-L89) Compare the named and unnamed portraits. Remove and restore the named image. Check Back and Reset.
+- [ ] [Image](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L80-L89) Compare both portraits before input. Check removal and restoration separately in the application preview.
 - [ ] [Fallback](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L92-L101) Compare JL, the user icon and the building icon. Check the separate image failure path.
-- [ ] [Group](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L104-L121) Show three of six. Toggle the ellipsis and check +3 on the initials group.
+- [ ] [Group](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L104-L121) Show three overlapping portraits above five. Only the lower row ends with an ellipsis. Reject numeric overflow and a toggle.
 - [ ] [Limited group](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L115-L121) Show five of eleven and retain the ellipsis. Check spacing and reading order.
 - [ ] [Custom shape](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L124-L131) Check the 100-pixel portrait and 20-pixel corners.
 - [ ] [Custom style](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs#L134-L143) Check the 100-pixel portrait, 3-pixel border and shadow.
@@ -35,7 +36,7 @@ The [source audit](../desktop-avatar-review/learnings.md) lists the settings and
 
 [Kit registration](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L73) · [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L54) · [Explorer key](../../../../backends/foundation_ui/examples/component_explorer/src/panels/reference.rs#L61).
 
-Catalog outcome. Compare counts 3 and 103. Verify the second caps and the dot has no visible number.
+Compare [Badge placement](../../stories/100-badge/checks/04-acceptance/visuals.md) at each size. Read 3 and 103. Verify the visible cap and numberless dot.
 
 [Seven desktop checks pass on macOS](../desktop-badge-review/progress.md) in Local and signed Server modes.
 The [source audit](../desktop-badge-review/learnings.md) lists the size settings and remaining differences. Visual review stays open.
@@ -48,7 +49,7 @@ The [source audit](../desktop-badge-review/learnings.md) lists the size settings
     - `with_size(self.size)` (4 sites). [badge_story.rs:102](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L102)
     - `icon(IconName::Check)`. [badge_story.rs:103](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L103)
     - `icon(IconName::Star)`. [badge_story.rs:114](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L114)
-- [ ] **Dot** Keep a numberless dot visible when the unread count changes. [badge_story.rs:124](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L124-L130)
+- [ ] **Dot** Verify the numberless dot on its portrait at each size. [badge_story.rs:124](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L124-L130)
     - `with_size(self.size)` (2 sites). [badge_story.rs:125](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L125)
 - [ ] **Color** Compare a blue count of 3 with a green dot. [badge_story.rs:133](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L133-L157)
     - `with_size(self.size)` (4 sites). [badge_story.rs:137](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/badge_story.rs#L137)

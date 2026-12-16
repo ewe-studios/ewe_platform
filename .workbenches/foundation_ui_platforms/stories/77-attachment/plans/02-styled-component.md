@@ -1,6 +1,6 @@
 # Attachment — styled component plan
 
-The owner approves this plan on 15 December 2026.
+The prior plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
 
 [Feature](../features/02-styled-component.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -18,7 +18,7 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 ## implementation plan
 
 1. Bind the themed parts to the draft file and its current upload attempt. Keep the action rules in Base.
-2. Preserve this rule. A late result cannot restore a removed file.
+2. Compare [card dimensions and overlays](../checks/04-acceptance/visuals.md). Keep Retry unavailable for size errors.
 3. Run the acceptance cases again. Add unit tests for every covered branch.
 4. Test the boundaries between layers where applicable.
 

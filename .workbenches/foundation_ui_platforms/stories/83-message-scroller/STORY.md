@@ -21,7 +21,7 @@ I read earlier text while the response grows.
 
 The base and styled examples supply their own data.
 
-- B1. When another part of the latest response arrives, message nine keeps its position and only one response grows.
+- B1. When another part of the latest response arrives, the first message keeps its position and only one response grows.
 - B2. I scroll away from the latest reply during a stream. The jump button appears without covering the current text.
 
 The gallery shows these independent examples.
@@ -85,3 +85,5 @@ Kit registers `MessageScrollerStory` for this component. The proposed plans need
 [82-message](../82-message/STORY.md)
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+[Seven sections, measured positions and comparison gaps](checks/04-acceptance/visuals.md)

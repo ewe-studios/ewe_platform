@@ -84,3 +84,10 @@ The application owns the data. The gallery owns its examples. The theme controls
 [AvatarGroup](../119-avatar-group/STORY.md)
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Compare the gallery
+
+I open Avatar at Medium. I compare Image, Fallback, Group, Custom shape and Custom style in order.
+I change Size. The first three sections change together. Both custom portraits stay 100 pixels across.
+I use the [nine cases](checks/04-acceptance/gallery.feature) and [light reference measurements](checks/04-acceptance/visuals.md).
+Only the separate Explorer preview offers image removal, failure and reset.

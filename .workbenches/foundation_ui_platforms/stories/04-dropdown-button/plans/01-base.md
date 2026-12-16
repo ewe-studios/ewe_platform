@@ -1,6 +1,6 @@
 # Plan for Dropdown Button behavior
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. Product work remains paused during this review.
 
 ## Implementation
 
@@ -18,3 +18,9 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Acceptance review
+
+Check that each arrow opens only its own commands. Cancel without changing the previous result.
+Check both disabled halves. Keep the Save arrow available during Loading.
+Use the [gallery cases](../checks/04-acceptance/gallery.feature) and [Kit comparison](../checks/04-acceptance/visuals.md).

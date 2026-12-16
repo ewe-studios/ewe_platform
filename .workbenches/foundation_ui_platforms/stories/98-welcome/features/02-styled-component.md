@@ -51,3 +51,6 @@ See the [proposed plan](../plans/02-styled-component.md) for the test and produc
 Implementation requires owner approval. [Return to the story](../STORY.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+[Measured layout](../checks/04-acceptance/visuals.md) defines the light reference.
+Compare the exact copied passage in cases 3 and 8. Reject adjacent text and the previous selection.

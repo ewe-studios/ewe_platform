@@ -1,28 +1,28 @@
-# Attachment — Remove a failed upload safely
+# Attachment — Compare fixed samples and retry a failed upload
 
 ## Context
 
-Photo.png has a network error in my draft. I want to remove a failed upload safely.
+I compare upload states before I choose an action. The gallery keeps the examples available after each action.
 
 ## Product goals
 
-- Remove a failed upload safely.
-- Keep the same outcome in Local and signed Server modes.
+- Distinguish a network failure from a size rejection.
+- Compare the same five sections in Local and signed Server modes.
 
 ## Owner's outcome
 
-Photo.png is retrying in Composer after a network error. I remove it before completion. The file leaves the draft and the text stays editable.
+I retry the failed photo and read “Retrying photo.png…”. All eight Composer samples keep their state and order.
 
 ## Start
 
-Photo.png has a network error in my draft. For the gallery example, photo.png is retrying in Composer after a network error.
+I open Attachment in the English component gallery.
 
 ## Behaviours
 
-- B1. When I retry the file, one attempt starts for the existing file.
-- B2. I compare the failed tile with an upload at 62 percent. The failed tile offers Retry and the active tile shows 62 percent.
-- B3. I remove it before completion. The file leaves the draft and the text stays editable.
-- B4. When the removed file reports success late, the file stays absent and no success announcement occurs.
+- B1. I inspect Composer. Only the failed network examples offer Retry.
+- B2. I compare the two 62% uploads with the unknown duration in Lifecycle.
+- B3. I choose Open or the preview surface. Each action gives its own feedback once.
+- B4. I compare the four sizes and the custom file above the play tile.
 
 ## Examples
 
@@ -30,34 +30,37 @@ Photo.png has a network error in my draft. For the gallery example, photo.png is
 
 #### Narratives
 
-Photo.png is retrying in Composer after a network error. I remove it before completion. The file leaves the draft and the text stays editable.
+I retry the failed statement. I can still compare it with the completed statement.
 
 #### Activities
 
-1. I remove it before completion.
-2. Check that the file leaves the draft and the text stays editable.
+1. Scroll to the third Q3 statement.pdf chip.
+2. Choose Retry. Read “Retrying Q3 statement.pdf…”.
+3. Check that the chip still shows Upload failed.
 
 ### Negative example
 
 #### Narratives
 
-I remove the file during retry. When the removed file reports success late, the file stays absent and no success announcement occurs.
+I cannot retry an oversized image. Remove demonstrates the control and keeps each fixed sample.
 
 #### Activities
 
-1. Start with this condition. I remove the file during retry.
-2. The removed file reports success late.
-3. Check that the file stays absent and no success announcement occurs.
+1. Hover over the fourth image. Read “Image exceeds 20 MB limit · Remove to send”.
+2. Check that Retry is absent.
+3. Hover over the first image and choose Remove. Verify eight unchanged samples and no retry feedback.
 
 ## Entities and aggregates
 
-The Attachment example keeps the draft file and its current upload attempt together. The application supplies the initial data.
+Composer groups four images and four files. Lifecycle, Preview card, Sizes and Custom style show separate examples.
+The base feature also covers the application draft. Only the application removes a file and ignores a late completion.
 
 ## End
 
-The file leaves the draft and the text stays editable. For the negative example, the file stays absent and no success announcement occurs.
+I can repeat each example without resetting a draft.
 
 ## Features and plans
+
 
 - [Base behavior](features/01-base.md) · [Proposed plan](plans/01-base.md)
 - [Styled component](features/02-styled-component.md) · [Proposed plan](plans/02-styled-component.md)

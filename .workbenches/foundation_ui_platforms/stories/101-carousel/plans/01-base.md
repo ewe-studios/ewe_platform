@@ -16,7 +16,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 
 1. Write the acceptance cases and confirm that each detects an incorrect result.
 2. Keep the input rules independent of the theme. Expose the observed result through the public component contract.
-3. Enforce this rule. One bounded move changes the position by at most one.
+3. Enforce this rule. A bounded Previous or Next action moves at most one position.
 4. Run the acceptance cases again. Cover the underlying decisions in `tests/units/`.
 5. Check interactions across module boundaries in `tests/integration/` where applicable.
 
@@ -31,3 +31,12 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Observe the result without a window or theme.
 
 [Source index](../research/01-source.md)
+
+## Gallery comparison
+
+Stop at the last full window. Multiple items stops at 3–5. Vertical stops at 2–3. Only Looping wraps.
+Ignore keys on the other axis. Home, End and page choices can skip positions.
+
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+
+Product work remains paused. The previous approval record does not cover these revisions.

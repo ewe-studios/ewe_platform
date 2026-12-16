@@ -21,3 +21,12 @@ The Kit gallery registers [NativeMenuStory](https://github.com/longbridge/gpui-k
 These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/47-nativemenu.jpg)
+
+## Command handling
+
+The builder and button call the same demo definition. Word Wrap starts true and changes only on its own action.
+Github requests https://github.com. Search (SVG bytes) sends Search. Other enabled commands send their labels.
+The Edit definition contains Copy, Paste, a separator and Share. Share offers Email and Message.
+The story displays no action report.
+The [fallback](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/native_menu/fallback.rs) constrains the popup to the window.
+See [image measurements and live checks](../checks/04-acceptance/visuals.md).

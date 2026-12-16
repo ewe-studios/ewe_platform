@@ -1,4 +1,4 @@
-# Attachment — Remove a failed upload safely visual reference check
+# Attachment — Gallery visual reference check
 
 **Capture coverage** dedicated
 
@@ -21,12 +21,9 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 ## Gallery
 
-Open the [gallery feature](../../features/03-story.md).
-
-| Example | Set up | Do | Check |
-| --- | --- | --- | --- |
-| Remove a failed upload safely | photo.png is retrying in Composer after a network error | I remove it before completion | the file leaves the draft and the text stays editable |
-| I remove the file during retry | I remove the file during retry | the removed file reports success late | the file stays absent and no success announcement occurs |
+Compare [all five sections](../04-acceptance/visuals.md) against the [gallery feature](../../features/03-story.md).
+Run [all 20 cases](../04-acceptance/gallery.feature) in each mode. Check the two preview actions separately.
+Verify that Remove leaves eight unchanged samples. Exclude the editable draft workflow.
 
 ## Record the result
 

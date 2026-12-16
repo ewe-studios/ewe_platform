@@ -55,8 +55,10 @@ Run the case in the preview and detail where available. Record each result for L
 
 ## Named acceptance checks
 
-- **Default.** Open. Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [otp_input_story.rs:147](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/otp_input_story.rs#L147-L153)
-- **Grouping.** Open. Render the example and check its configured states and controls. Exercise its applicable input paths and verify the visible result. [otp_input_story.rs:156](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/otp_input_story.rs#L156-L169)
-- **Custom size.** Open. Compare each configured appearance and geometry. Keep names, reading order, hit targets, and focus usable. [otp_input_story.rs:172](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/otp_input_story.rs#L172-L178)
-- **Disabled.** Open. Verify the inactive state is visible and exposed. Attempt activation and confirm the value and dispatch count stay unchanged. [otp_input_story.rs:181](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/otp_input_story.rs#L181-L187)
-- **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/otp_input_story.rs#L125)
+Use the [visual checks for each section](../checks/04-acceptance/visuals.md) with the [15 scenarios](../checks/04-acceptance/gallery.feature).
+
+- Default starts empty in two triples. Complete 012345 and check “Value: 012345”. Backspace preserves this report.
+- Grouping shows 123456 in one row and 012345 in three pairs. Edit only the second row.
+- Custom size shows 6543 in four 55-pixel cells. Keep their size when Medium changes to Large.
+- Disabled shows 123456 in two triples. Click the first cell and try Backspace and 9. Reject both edits.
+- Options toggles Masked across all rows. Size changes the four standard rows together.

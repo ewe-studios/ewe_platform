@@ -13,15 +13,15 @@ Feature: DatePicker Themed component
 
     Scenario: Show incomplete selection
       Given the range draft contains only 29 February 2028
-      When I inspect the calendar footer
-      Then the first date is marked and Confirm is unavailable
+      When I inspect the open calendar
+      Then the calendar marks the first date and the field keeps its prompt
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Show incomplete selection | The first date is marked and Confirm is unavailable. |
+| Show incomplete selection | The calendar marks the first date and the field keeps its prompt. |
 
 ## Scope
 
@@ -29,7 +29,7 @@ Own the appearance and accessibility needed to show incomplete selection. The ba
 
 ## Laws
 
-L1. Only a complete valid range enables Confirm.
+L1. The picker stays open for the second date. The field shows both dates when the picker closes.
 
 ## Invariants
 

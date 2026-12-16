@@ -25,7 +25,7 @@ Feature: Speech Gallery story
 
 ## Scope
 
-Own the example setup and observation needed to stop the custom recognizer. The base and themed features own reusable behavior.
+Cover both independent fields, scripted audio, the permitted and unavailable system states, and the error notification. The base and themed features own reusable behavior.
 
 ## Laws
 
@@ -33,9 +33,11 @@ L1. Capture feedback clears when its session ends.
 
 ## Invariants
 
-I1. Stop inserts the words already spoken. Only cancellation discards those words.
+I1. Stop inserts the words already spoken. Cancel and recognition failure preserve the draft.
 
 ## Kit sections and images
+
+[Section measurements and state checks](../checks/04-acceptance/visuals.md)
 
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
@@ -55,6 +57,6 @@ Run the case in the preview and detail where available. Record each result for L
 
 ## Named acceptance checks
 
-- **With a custom recognizer.** Open. Start the custom recognizer, wait for a partial transcript, and stop recording. The draft stays intact. [speech_story.rs:266](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/speech_story.rs#L266-L272)
-- **System recognizer.** Open. Check the unavailable state or complete a dictation on a supported system. [speech_story.rs:275](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/speech_story.rs#L275-L281)
+- **With a custom recognizer.** Open. Start the custom recognizer, wait for a partial transcript, and stop recording. Stop inserts the partial phrase once. The other draft stays intact. [speech_story.rs:266](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/speech_story.rs#L266-L272)
+- **System recognizer.** Open. Check the unavailable state. Repeat with permission on a supported system. [speech_story.rs:275](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/speech_story.rs#L275-L281)
 - **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/speech_story.rs#L259)

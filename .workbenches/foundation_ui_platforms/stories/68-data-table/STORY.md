@@ -2,12 +2,13 @@
 
 ## Context
 
-I use the component explorer to learn how DataTable works.
+I use DataTable to compare stock quotes in the component explorer.
+The identifier (ID) keeps a stock record distinct when two records have the same symbol.
 
 ## Product goals
 
 - Sort and navigate records while keeping their identities.
-- Make this result observable. The target cell enters the viewport.
+- Keep the first four columns and Price visible while I compare the middle columns.
 
 ## Owner's outcome
 
@@ -15,36 +16,41 @@ As an application user, I want to sort and navigate records while keeping their 
 
 ## Start
 
-The full data set includes the target cell.
+The initial table has 5000 rows, 45 columns and two group rows.
 
 ## Behaviours
 
-- ID 9 appears before ID 4.
+- Descending Symbol places XYZ before DEF and ABC. Each record keeps its price.
 - The pinned columns stay visible and each stripe still follows its row.
 
 ## Examples
 
 ### Narratives
 
-1. The full data set includes the target cell.
+1. The initial table has 5000 rows, 45 columns and two group rows.
 2. Choose “Cell 5:3” from Go To.
-3. The target cell enters the viewport.
+3. The sixth row and Symbol meet at the selected cell. The footer adds “· cell 5:3”.
 
 ### Activities
 
-- Check the main interaction from the explorer.
+- Change the row count, density, header height and extra columns.
+- Sort, resize, move and select. Check the same records after horizontal and vertical scrolling.
+- Jump to Cell 10:7. Clear the selection and verify that both totals stay unchanged.
 - Export the current data and compare the header and row values in the comma-separated values file.
 
 ## Entities and aggregates
 
-- The example owns its inputs and reports the visible result.
-- DataTable groups the state used in the example. The ID column has rows with IDs 4 and 9.
+- The gallery has one stock table. The joined toolbar controls that table.
+- The footer separates totals from visible ranges and the selected cell.
+- The base example sorts identifiers 4 and 9 directly. The gallery has no sort icon on ID.
 
 ## End
 
-The target cell enters the viewport.
+The sixth row and Symbol meet at the selected cell. The footer adds “· cell 5:3”.
 
 ## Checks
+
+[Measured Kit layout and remaining checks](checks/04-acceptance/visuals.md)
 
 - [Coverage check](checks/01-coverage/check.md)
 - [Source evidence](research/01-source.md)

@@ -7,6 +7,8 @@ Feature: Accordion in the component gallery
     And only the accessibility answer starts expanded
     And Custom style shows Account Settings with New, Privacy & Security and Help & Support
     And the account description starts open independently
+    And both groups measure 480 pixels across and share a center line
+    And neither group shows a Reset button or a Notices row
 
   Scenario: Expand Can it hold any content?
     Given Multiple is off
@@ -29,6 +31,11 @@ Feature: Accordion in the component gallery
     When I expand Is it animated?
     Then the accessibility and animation answers are visible together
 
+  Scenario: Close Is it animated? in multiple mode
+    Given Multiple is enabled with accessibility, animation and Account Settings open
+    When I close Is it animated?
+    Then accessibility and Account Settings stay open
+
   Scenario: Activate Disabled item
     Given the animation answer is open
     When I activate Disabled item
@@ -43,6 +50,12 @@ Feature: Accordion in the component gallery
     Given the accordion has open answers
     When I enable Disabled in Options
     Then the headers become unavailable and the current answers stay visible
+    And all trailing chevrons disappear
+
+  Scenario: Activate Can it hold any content? while disabled
+    Given Disabled is enabled with accessibility and Account Settings open
+    When I activate Can it hold any content?
+    Then neither group changes its open answers
 
   Scenario: Toggle Icons
     Given Icons is clear and Default has no leading icons
@@ -86,6 +99,7 @@ Feature: Accordion in the component gallery
     When I read the custom header icons
     Then a gear precedes Account Settings and its green outlined New tag
     And an eye precedes Privacy & Security and a circled information mark precedes Help & Support
+    And each icon sits in the center of a 32 pixel square eight pixels before its title
 
   Scenario: Open Help & Support
     Given Account Settings is open in single mode

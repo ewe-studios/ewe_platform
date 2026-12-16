@@ -25,3 +25,16 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 [Expected chart values](values.md) cover each displayed series.
 
 [Dark appearance · 13-chart](../../../../design/explorer-review/reference/dark/13-chart.jpg)
+
+## Compare results
+
+Use the [measured positions and source rules](visuals.md) in Local and signed Server modes.
+Run the 24 scenarios and one resize outline through the Chart desktop tests.
+Each mode has 25 test functions. The resize function checks all four widths.
+Use the Chart module under `backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/chart`.
+Record each failure with the card, expected result, actual result, mode and capture.
+Check all remaining visual details by direct comparison. A file digest cannot verify rendering.
+
+The driver assumes named card parts, one accessible row per datum, named plot marks and icon sources.
+These are proposed observation names. Kit specifies appearance and data. It does not prescribe these names or line breaks.
+Confirm the names and summary format against the approved component contract before treating a failure as a visual defect.

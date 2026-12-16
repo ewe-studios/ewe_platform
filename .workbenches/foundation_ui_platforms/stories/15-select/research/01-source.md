@@ -10,7 +10,7 @@ The [coverage finish rule](../../../checks/explorer-coverage/README.md#finish-ru
 
 ## Behavior evidence
 
-The Search example identifies Programming language and filters the popup. The base scenario uses English and French as test values.
+The Search example identifies Programming language and filters the popup. The Search list contains Rust, Go, C++ and JavaScript. Choose Go before testing a change to Rust.
 
 ## Registration
 

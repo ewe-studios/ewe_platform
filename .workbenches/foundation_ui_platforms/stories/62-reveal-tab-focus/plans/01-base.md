@@ -1,6 +1,9 @@
 # RevealTabFocus — Base plan
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. The revision awaits review. Product work remains paused.
+
+Click Field 1. Move through all 14 inputs and back. Check both clipping regions at each inner stop.
+Reject skipped fields, duplicate stops and changed drafts.
 
 ## Test plan
 

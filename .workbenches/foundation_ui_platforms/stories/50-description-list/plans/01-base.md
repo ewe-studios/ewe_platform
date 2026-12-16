@@ -1,17 +1,15 @@
 # Plan for DescriptionList · Base behavior
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
+The original plan records approval on 15 December 2026. This revision awaits review. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
-1. Set up the example so that Owner maps to Pat and Status maps to Active.
-2. I reorder the view from columns to stacked rows.
-3. Verify that each term keeps its original value.
+1. Group spans 1, 3, 1, 1, 1, separator, 2, 1 and 1 into three columns.
+2. Keep Version with 0.1.0 and Author with Longbridge when Vertical changes.
+3. Reject a visible separator label or a split pair.
 
-Drive the component through a headless test. Use an injected effect recorder for actions that leave the component.
+[Gallery cases](../checks/04-acceptance/gallery.feature) · [Measurements](../checks/04-acceptance/visuals.md) · [Light Kit image](../../../design/explorer-review/reference/light/22-descriptionlist.jpg)
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the base behavior to the outcome in the feature.
-3. Run the case and record the observed result.
+Product work remains paused. After approval, use the linked feature and repeat the checks above.

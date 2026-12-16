@@ -14,7 +14,7 @@ Feature: Kbd behavior
   Rule: Each hint names its own key and retains its modifier where supplied
 
     Scenario: Obtain their display text
-      Given the available hints describe plus, minus and Escape
+      Given the available hints describe minus, plus and Escape
       When I obtain their display text
       Then each hint names its own key and retains its modifier where supplied
 ```
@@ -40,3 +40,15 @@ Formatting preserves each supplied modifier and key.
 Observe the control through its public behavior contract without a renderer.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/01-base.md).
+
+## Formatting examples
+
+Read the complete key names in source order. A chord combines a key with its modifiers.
+
+| Host | Eight formatted hints |
+| --- | --- |
+| Mac | ⇧⌘P, ⌃⌘T, ⌘-, ⌘+, ⎋, ⌫, /, ⏎ |
+| Windows and Linux | Shift+Win+P, Ctrl+Win+T, Win+-, Win++, Esc, Backspace, /, Enter |
+
+Read Esc, ⌘1–9, ↑↓ and Enter / Tab as literal text on all hosts.
+Reject a lost modifier, a changed dash or a split choice. Formatting never invokes a command.

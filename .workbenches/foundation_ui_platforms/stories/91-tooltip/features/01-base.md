@@ -26,7 +26,7 @@ The base defines state and action results without drawing the control.
 ```gherkin
 Feature: Tooltip — Base behavior
   Rule: A hint requires a live trigger
-    Scenario: Remove a hint with its control
+    Scenario: Move from one trigger to another
       Given a hint belongs to the first of two controls
       When I move to the second control during the grace period
       Then only the second hint remains
@@ -41,6 +41,12 @@ Feature: Tooltip — Base behavior
       When I leave its trigger
       Then the hint closes and the trigger keeps the name Command menu
 ```
+
+## Timing
+
+Kit starts with a 500 millisecond delay and a 300 millisecond grace period.
+Immediate overrides the delay with zero. Slow overrides it with one second.
+Cancel pending work when a trigger leaves. A direct move from an open hint skips the new delay.
 
 ## Verification
 

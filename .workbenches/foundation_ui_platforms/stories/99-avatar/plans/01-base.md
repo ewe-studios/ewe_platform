@@ -31,3 +31,9 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Observe the result without a window or theme.
 
 [Source index](../research/01-source.md)
+
+## Preview checks
+
+Compare the original portrait bytes before removal and after restoration. Verify JL after removal and after a failed load.
+Check the source separately in each state. Keep the unnamed portrait and initials example unchanged.
+Use the [detail reference](../checks/04-acceptance/visuals.md#image) only for the loaded image.

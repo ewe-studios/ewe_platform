@@ -10,7 +10,8 @@ Feature: Menu in the component gallery
     Given Edit is closed
     When I open Edit
     Then Handle Click, Copy, Cut and Paste have no leading icons
-    And Edit offers Links, two Search rows and three custom rows
+    And Edit offers Links, Other Links, two Search rows and three custom rows
+    And the second Search icon is larger and Info precedes Custom element
     And Disabled Item is unavailable and Destructive Actions stays outside Edit
 
   Scenario: Choose Copy
@@ -36,12 +37,12 @@ Feature: Menu in the component gallery
   Scenario: Activate Custom Element above This is sub-title
     Given Edit is open
     When I activate Custom Element above This is sub-title
-    Then feedback identifies the custom element
+    Then feedback reads You have clicked on custom element
 
   Scenario: Choose Disabled Item
-    Given Edit is open
+    Given I have chosen Rename and opened Edit
     When I choose Disabled Item
-    Then the action does not run
+    Then the action does not run and the previous report stays unchanged
 
   Scenario: Read the destinations
     Given Links is open
@@ -53,7 +54,8 @@ Feature: Menu in the component gallery
     Given the destructive group is open
     When I inspect the action order
     Then Rename and Close precede Delete and Delete Permanently
-    And the destructive choices are visually distinct
+    And Close and Delete use the danger color below a separator and Delete Permanently appears muted
+    And Copy, Search, Close and both Delete rows have matching icons
 
   Scenario: Right-click the first region
     Given the first context region is visible
@@ -66,14 +68,15 @@ Feature: Menu in the component gallery
     Then Leaf 1 and Leaf 2 appear in the final submenu
 
   Scenario: Right-click the other region
-    Given the first menu is closed
+    Given no menu is open
     When I right-click “Here is another area with context menu.”
     Then About precedes a separator and Item 1 with an external link symbol beside About
 
   Scenario: Open the 100-item menu
     Given Scrollable is visible
     When I open the 100-item menu
-    Then the count reads 100 and later items require scrolling inside the menu
+    Then the label reads “Total 100 items” and the menu height is at most 300 pixels
+    And later items require scrolling inside the menu
 
   Scenario: Open the five-item menu
     Given the short trigger is visible
@@ -103,28 +106,29 @@ Feature: Menu in the component gallery
   Scenario: Choose Check Side once
     Given the menu has no check position
     When I choose Check Side once
-    Then the next menu shows the check at the left
+    Then the next menu shows both checks at the left and reports “You have used check at side: Some(Left)”
 
   Scenario: Choose Check Side a second time
     Given the check appears on the left
     When I choose Check Side a second time
-    Then the next menu shows the check at the right
+    Then the next menu shows both checks at the right and reports “You have used check at side: Some(Right)”
 
   Scenario: Choose Check Side a third time
     Given the check appears on the right
     When I choose Check Side a third time
-    Then the next menu has no side check
+    Then the next menu has neither check and reports “You have used check at side: None”
 
   Scenario: Try Delete Permanently
-    Given Destructive Actions is visible
+    Given I have chosen Rename and reopened Destructive Actions
     When I try Delete Permanently
-    Then the unavailable action produces no deletion or feedback
+    Then the disabled row rejects activation and preserves the previous report
 
   Scenario: Scroll from Item 0 to More 99
     Given the long menu is open
     When I scroll from Item 0 to More 99
     Then every tenth row reads More 9, More 19 and so on through More 99
     And the other rows retain their item numbers
+    And More 99 opens Item 99 copy and Item 99 duplicate
 
   Scenario: Read all five rows
     Given the short menu is open

@@ -25,15 +25,16 @@ Feature: InputGroup in the component gallery
   Scenario: Choose Select all
     Given the documentation field is visible
     When I choose Select all
-    Then the full address becomes selected in that field
+    Then the read-only field gains focus and copying its selection gives https://gpui-kit.com
 
   Scenario: Toggle password visibility
     Given the password contains a secret
     When I toggle password visibility
-    Then the same secret becomes readable without losing focus
+    Then the same secret becomes readable and Eye changes to EyeOff
+    And a second toggle restores masking and Eye
 
   Scenario: Press Enter
-    Given the search field contains Calendar
+    Given the Keyboard shortcut and loading search field contains Calendar
     When I press Enter
     Then Submitted search: Calendar appears once
 
@@ -66,6 +67,7 @@ Feature: InputGroup in the component gallery
     Given a message contains Hello
     When I choose Send
     Then the result reads Sent: Hello
+    And Message regains focus with 0/280, no attachment and disabled Send
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -79,17 +81,17 @@ Feature: InputGroup in the component gallery
 
   Scenario: Choose Reset in the filename menu
     Given the filename menu is open over a changed filename
-    When I choose Reset in the filename menu
+    When I choose Reset filename in the filename menu
     Then the field returns to notes.txt
 
   Scenario: Choose Clear in the filename menu
     Given the filename menu is open over notes.txt
-    When I choose Clear in the filename menu
+    When I choose Clear filename in the filename menu
     Then the filename clears and the other groups retain their values
 
   Scenario: Choose Copy in the filename menu
     Given the filename is notes.txt
-    When I choose Copy in the filename menu
+    When I choose Copy filename in the filename menu
     Then the clipboard contains only notes.txt
 
   Scenario: Open the scope menu
@@ -105,12 +107,13 @@ Feature: InputGroup in the component gallery
   Scenario: Read Contact details
     Given the contact group is visible
     When I read Contact details
-    Then Display name and Email precede Save and Email has the description Shown in this example only.
+    Then Display name and Email precede Save contact and Email has the description Shown in this example only.
 
   Scenario: Enter only spaces in Chat textarea
     Given Chat textarea is empty
     When I type three spaces
     Then the counter reads 3/280 and Send stays disabled
+    And clicking Send retains the spaces without a receipt
 
   Scenario: Reach the chat limit
     Given Chat textarea contains 279 letters
@@ -122,3 +125,4 @@ Feature: InputGroup in the component gallery
     When I type one more letter
     Then the counter reads 281/280 and Send becomes disabled
     And the message field shows its invalid state
+    And clicking Send leaves all 281 letters without a receipt

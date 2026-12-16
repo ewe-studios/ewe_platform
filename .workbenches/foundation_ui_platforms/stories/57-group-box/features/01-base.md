@@ -2,38 +2,41 @@
 
 ## Context
 
-Check the state or output without rendering a window.
-
-
+Use the [five Kit sections](../checks/04-acceptance/check.md) in their source order.
 
 ## Verbs (actions)
 
-- Change Product updates within the group.
+Change a checkbox, switch or radio choice.
 
 ## Scope
 
-Exercise the stated operation and compare state or geometry in a headless fixture.
+Each control owns its value.
 
 ## Laws
 
-- The other two choices keep their values.
+Each control owns its value.
 
 ## Invariants
 
-- Changing an option leaves neighboring option values intact.
+The two profile switches have the same label and independent values.
 
 ## Scenarios
 
 ```gherkin
-Rule: The other two choices keep their values
+Rule: Each control owns its value
 
-  Scenario: The other two choices keep their values
-    Given A group contains three notification choices
-    When I change Product updates within the group
-    Then The other two choices keep their values
+  Scenario: Each control owns its value
+    Given the three email choices start clear and Appearance shows System
+    When I select Product updates
+    Then only Product updates is checked
+    When I select Dark and return to System
+    Then Product updates stays checked and only System is selected
+
+  Scenario: Identical labels keep separate values
+    Given both profile switches start on and private contributions starts off
+    When I turn off the untitled switch
+    Then Filled keeps its first switch on and its second switch off
 ```
-
-
 
 ## Verification
 

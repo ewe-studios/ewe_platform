@@ -15,6 +15,16 @@ Feature: NumberInput Base behavior
       Given a unit step field has value 9 and maximum 10
       When I request one increment
       Then the value is 10 and exactly one change is recorded
+
+    Scenario: Reject another step at zero
+      Given a field has value 1 and minimum 0
+      When I decrease twice
+      Then the first step sets zero and the second emits no change
+
+    Scenario: Return to the upper bound
+      Given the Range draft reads 11 with maximum 10
+      When I decrease once
+      Then I read 10
 ```
 
 ## Verbs (actions)
@@ -38,3 +48,5 @@ I1. A rejected step emits no value change.
 ## Verification
 
 Drive the state through its public contract. Read the result and count emitted effects where the case specifies a count. See the [proposed plan](../plans/01-base.md).
+
+[Detailed gallery checks](../checks/04-acceptance/visuals.md)

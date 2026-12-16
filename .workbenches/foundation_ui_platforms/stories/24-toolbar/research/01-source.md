@@ -10,7 +10,10 @@ The [coverage finish rule](../../../checks/explorer-coverage/README.md#finish-ru
 
 ## Behavior evidence
 
-The toolbar example groups Document, History and Formatting. A mixed row includes the Market picker.
+The base group passes its label to `aria_label`. The light capture shows no group captions.
+The Default row starts with B pressed and Inter selected. Mixed controls starts with All markets and no order status.
+New, Save, Undo, Redo, Refresh and Configure columns have no story action handlers.
+See [the measured rows](../checks/04-acceptance/visuals.md).
 
 ## Registration
 

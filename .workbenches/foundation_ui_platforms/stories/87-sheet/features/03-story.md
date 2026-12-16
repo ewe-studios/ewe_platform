@@ -2,7 +2,7 @@
 
 ## Context
 
-Kit registers `SheetStory` for this component. Use Placement and Focus back test as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `SheetStory` for this component. Use Options, Placement, Scrollable Sheet and Focus back test as the visual reference. These scenarios describe proposed Foundation outcomes.
 
 ## Actions
 
@@ -39,6 +39,11 @@ Feature: Sheet — Gallery acceptance
 
 ## Kit sections and images
 
+[Measured sections and source dimensions](../checks/04-acceptance/visuals.md) · Executable examples (`backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/sheet/spec.rs`)
+
+Start with no panel or report. Keep the four physical placements independent of reading direction.
+Use the default right panel for the 150 lines. Keep the form and its footer out of that panel.
+
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
@@ -54,7 +59,7 @@ Feature: Sheet — Gallery acceptance
 
 ## Verification
 
-Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
+Run the same example in Local and in-process Server modes. Compare the complete visible result and action count.
 Check all scenarios against their stated results. Record any difference before visual review.
 
 [Story](../STORY.md) · [Proposed plan](../plans/03-story.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
@@ -69,5 +74,7 @@ Keep a capture for each layout. The source links identify examples only.
 | Section | Expected observation | Source |
 | --- | --- | --- |
 | Placement | Each physical placement opens on the selected edge. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sheet_story.rs#L414-L447) |
-| Scrollable Sheet | The last row scrolls into view inside the sheet. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sheet_story.rs#L450-L464) |
-| Focus back test | Closing restores focus to the opening command. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sheet_story.rs#L467-L483) |
+| Scrollable Sheet | The last of 150 lines enters the body while the gallery stays fixed. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sheet_story.rs#L450-L464) |
+| Focus back test | Closing restores the previously focused draft. Test Action sends one notification. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sheet_story.rs#L467-L483) |
+
+Verify signed Server delivery separately. The simulated desktop does not verify signatures.

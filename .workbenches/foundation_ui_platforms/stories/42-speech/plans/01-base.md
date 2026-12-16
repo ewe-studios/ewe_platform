@@ -1,8 +1,10 @@
 # Plan for Speech · Base behavior
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work stays paused. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
 
 ## Test plan
+
+Reject late results after cancellation. Separate an empty final result from a nonempty result. Preserve the draft on failure.
 
 1. Set up the example so that the draft contains Plan and the recognizer emits a partial result.
 2. I cancel recognition.

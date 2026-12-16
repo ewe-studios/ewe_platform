@@ -14,7 +14,7 @@ Render the stated variant and compare the named visual result in both themes.
 
 ## Laws
 
-- The cards appear in one column within the available width.
+- All seven tiles fill one column in reading order without resize grips.
 
 ## Invariants
 
@@ -23,12 +23,12 @@ Render the stated variant and compare the named visual result in both themes.
 ## Scenarios
 
 ```gherkin
-Rule: The cards appear in one column within the available width
+Rule: All seven tiles fill one column in reading order without resize grips
 
-  Scenario: The cards appear in one column within the available width
-    Given The dashboard has two columns and separate cards
+  Scenario: All seven tiles fill one column in reading order without resize grips
+    Given Dashboard shows seven tiles across twelve columns
     When I switch One column on
-    Then The cards appear in one column within the available width
+    Then All seven tiles fill one column in reading order without resize grips
 ```
 
 ## Verification

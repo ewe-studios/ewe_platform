@@ -20,7 +20,9 @@ Feature: ThemeColors in the component gallery
   Scenario: Search for Primary
     Given the viewer contains Primary colors
     When I search for Primary
-    Then matching entries remain with their category context and unrelated names are filtered out
+    Then Primary keeps Active Background, Background, Foreground and Hover Background
+    And Sidebar keeps only Primary Background and Primary Foreground
+    And no other category remains
 
   Scenario: Clear Search
     Given the search has text
@@ -28,24 +30,30 @@ Feature: ThemeColors in the component gallery
     Then all original color groups return without changing the theme
 
   Scenario: Search for a displayed color value
-    Given the value filter is on
-    When I search for a displayed color value
-    Then only swatches with that value remain
+    Given the value filter is off
+    When I search for "#000000"
+    Then only Global Overlay "#0000000d" and Tab Background "#00000000" remain
+
+  Scenario: Search without the leading hash
+    Given the value filter is off
+    When I search for "0000000d"
+    Then only Global Overlay "#0000000d" remains
 
   Scenario: Copy the swatch
-    Given one swatch shows a hexadecimal value
+    Given Global Overlay shows "#0000000d"
     When I copy the swatch
-    Then pasting gives that exact value and the confirmation repeats it
+    Then the clipboard reads "#0000000d" and the notification reads "Copied #0000000d to clipboard"
 
   Scenario: Disable Inherited Colors
-    Given inherited colors are visible
+    Given I search for switch with Inherited Colors on and see Thumb with a dot
     When I disable Inherited Colors
-    Then inherited entries disappear while explicit entries retain their values
+    Then Thumb disappears and only Switch Background "#d4d4d4" remains
 
   Scenario: Choose a different theme
     Given the theme menu is open
-    When I choose a different theme
-    Then the sample colors preview the choice while the surrounding window keeps its active theme
+    When I choose Default Dark
+    Then Global Background reads "#0a0a0a" and the window stays light
+    And only Default Light has the active Check in the reopened list
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -81,14 +89,14 @@ Feature: ThemeColors in the component gallery
     And the notification reads Copied #ffffff to clipboard
 
   Scenario: Choose Filter By Value from its context menu
-    Given the selected leaf has a color value
+    Given I select Global Overlay in Default Light
     When I choose Filter By Value from its context menu
-    Then only rows matching that full value remain
+    Then only Global Overlay "#0000000d" remains and transparent Tab Background is absent
 
   Scenario: Choose Show All Values from the context menu
-    Given the color filter is active
+    Given I search for Global and filter by the Overlay value
     When I choose Show All Values from the context menu
-    Then the full-value filter clears and any text search remains active
+    Then all six Global entries return without other categories
 
   Scenario: Compare the category and sample panes
     Given Default Light is selected at the reference window width
@@ -101,3 +109,14 @@ Feature: ThemeColors in the component gallery
     When I scroll to the bottom of the sample pane
     Then Tab Bar, Table and Warning appear in that order
     And Warning contains Background and Foreground
+
+  Scenario: Search without matches
+    Given I view Default Light
+    When I search for "zzzzzz"
+    Then both panes have zero groups and Default Light stays active
+
+  Scenario: Compare all samples
+    Given I view Default Light with both options clear
+    When I scroll through the sample pane
+    Then the 20 groups and 81 names and values match visuals.md in reading order
+    And no extra group or sample follows

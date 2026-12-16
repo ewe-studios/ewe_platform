@@ -25,7 +25,9 @@ Open the [gallery feature](../../features/03-story.md).
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
 | Distinguish task notices | A Notification and B Notification each appear once in Keyed | I choose A Notification again | two notices appear with separate task labels |
-| A task has announced cancellation | a task has announced cancellation | the same cancellation arrives again | the task produces only one cancellation announcement |
+| Manual close | Click vs Close and Show are active | Choose Dismiss All twice | Only Lifecycle remains |
+
+Compare [all eleven sections](../04-acceptance/visuals.md). Check menu and notice states by interaction.
 
 ## Record the result
 

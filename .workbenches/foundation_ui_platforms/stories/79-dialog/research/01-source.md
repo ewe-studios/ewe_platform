@@ -1,6 +1,6 @@
 # Dialog source evidence
 
-Kit registers `DialogStory` for this component. Inspect Default and Scrollable in the reference example.
+Kit registers `DialogStory` for this component. Inspect all nine sections, Options and the desktop focus check.
 The Foundation outcome concerns the stack of forms and their opening controls. The example provides context for the proposed checks.
 
 ## Kit revision
@@ -36,3 +36,5 @@ These Kit captures show the panel layout and visible states.
 - [Dark Kit capture with dialog open](../../../design/explorer-review/reference/dark/23-dialog-open.jpg)
 
 [Story](../STORY.md)
+
+[Image measurements and source dimensions](../checks/04-acceptance/visuals.md)

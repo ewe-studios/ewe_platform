@@ -8,7 +8,7 @@ The gallery registers [StatusBarStory](https://github.com/longbridge/gpui-kit/bl
 
 ## Verbs (actions)
 
-- Inspect the Editor and Alignment examples.
+- Inspect Editor, Application and all five Alignment rows.
 
 ## Scope
 
@@ -50,12 +50,16 @@ Rule: A notification reads “Go to Line/Column”
 
 ## Kit sections and images
 
+Use the [measured visual checks](../checks/04-acceptance/visuals.md) for each section.
+Check the [five commands and three tooltips](../checks/04-acceptance/gallery.feature) in both delivery modes.
+
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
 | Editor | Github precedes main with the Git branch tooltip. A green CircleCheck precedes 0 and a blue Info precedes 2. Position, encoding and language use text on the right. |
 | Application | Check precedes Connected at left. A 45 percent progress ring precedes Syncing… in the center. Bell precedes 3 at right with the tooltip 3 notifications. |
+| Alignment | The first four captions start, end, start and center in the available space. Only Left and Right remain on row five. |
 
 ### Light · Editor, Application, Alignment
 

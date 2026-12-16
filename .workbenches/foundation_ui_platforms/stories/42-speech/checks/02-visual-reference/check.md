@@ -18,6 +18,8 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 ## Gallery
 
+Use the [section measurements](../04-acceptance/visuals.md) for both recognizers.
+
 Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |

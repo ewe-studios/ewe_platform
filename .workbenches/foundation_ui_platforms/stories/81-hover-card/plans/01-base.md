@@ -1,10 +1,15 @@
 # HoverCard — base behavior plan
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. These corrections await review. Product work stays paused.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
 ## test plan
+
+Check the default 600 and 300 millisecond delays. Check cancellation at 300 milliseconds on Slow.
+Check the last millisecond before each opening and closing deadline. Move into the card before dismissal.
+[Kit light capture](../../../design/explorer-review/reference/light/33-hovercard.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../checks/04-acceptance/gallery.feature)
+
 
 1. Write all acceptance scenarios first. Give each case separate data.
 2. Prepare the first case. The pointer opens a documentation card.

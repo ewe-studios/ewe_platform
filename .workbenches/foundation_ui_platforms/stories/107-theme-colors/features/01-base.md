@@ -52,6 +52,15 @@ The [coverage check](../checks/01-coverage/check.md) verifies the records only.
 
 See the [proposed plan](../plans/01-base.md) for the test and production boundaries.
 
+## Kit comparison
+
+Keep the active theme independent of the preview. Confirming another preview clears the value filter and keeps Search.
+Filter by rounded eight-bit red, green, blue and alpha channels before text search.
+This comparison includes inherited matches even when Inherited Colors is clear.
+Otherwise hide inherited entries unless requested. Drop empty categories.
+Trim Search and ignore case. Match category or entry substrings, or a hexadecimal prefix with one optional leading hash.
+Display lowercase channel bytes by truncation. Include alpha only below full opacity.
+
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).

@@ -44,12 +44,14 @@ I2. Repeating an observation leaves the status meaning and label unchanged.
 
 ## Kit sections and images
 
+[Tag measurements and visual checks](../checks/04-acceptance/visuals.md)
+
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
 | Default and Outline | Tag, Secondary, Danger, Success, Warning, Info and Custom use text. Custom uses indigo. The two rows distinguish filled and outlined treatments. |
-| Rounded, Square and Colors | The shape rows end at Info. Colors displays small labeled outlines. None of these tags uses a leading symbol. |
+| Rounded, Square and Colors | The shape rows end at Info. Colors displays 18 tinted tags with colored borders. None of these tags uses a leading symbol. |
 
 ### Light · Default, Outline, Rounded, Square, Colors
 
@@ -78,7 +80,7 @@ The observations below define expectations. They do not report product results.
 | 03 Rounded | Inspect six rounded labels. Their ends are fully rounded. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L109-L148) |
 | 04 Square | Compare six square labels with Rounded. All corners are square. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L151-L190) |
 | 05 Colors | Count 18 colored tags. Gray is absent. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tag_story.rs#L193-L206) |
-| 06 Panel settings | Apply each toolbar size from XSmall through Large. All five groups change together. | [Reference](../../../checks/explorer-coverage/06-visuals.md#tag) |
+| 06 Panel settings | Apply each toolbar size from XSmall through Large. All groups share one size. XSmall and Small have equal dimensions. | [Reference](../../../checks/explorer-coverage/06-visuals.md#tag) |
 
 ## Code layout
 

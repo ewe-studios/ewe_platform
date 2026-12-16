@@ -5,37 +5,56 @@ Feature: Switch in the component gallery
     When I open Switch
     Then Product updates starts on with New features and release notes.
     And Security alerts starts off with Important activity on your account.
-    And Long labels, Disabled and Color follow
+    And the single size menu reads "Size: Medium"
+    And the sections contain exactly these switches in order
+      | Section | Label | On | Available |
+      | Default | Product updates | yes | yes |
+      | Default | Security alerts | no | yes |
+      | Long labels | Automatically transcribe downloaded episodes | no | yes |
+      | Long labels | Automatically download new episodes | yes | no |
+      | Disabled | | yes | no |
+      | Disabled | Airplane mode | yes | no |
+      | Color | Success | yes | yes |
+      | Color | Destructive | no | yes |
+      | Color | Disabled | yes | no |
+    And no switch has an icon
 
   Scenario: Turn Product updates off
     Given Product updates is on
     When I turn Product updates off
-    Then the thumb moves to off and Security alerts stays off
+    Then the thumb moves left once and Security alerts stays off
 
   Scenario: Press Space on Security alerts
     Given Security alerts is off
     When I press Space on Security alerts
-    Then Security alerts becomes on without changing Product updates
+    Then Security alerts becomes on once and keeps focus while Product updates stays on
 
   Scenario: Activate Automatically transcribe downloaded episodes
     Given the long labels wrap
     When I activate Automatically transcribe downloaded episodes
-    Then only its switch changes and both tracks retain their size
+    Then only its switch changes and both tracks stay 36 by 20 pixels at Medium
 
   Scenario: Try to toggle Airplane mode
     Given Airplane mode is disabled
-    When I try to toggle Airplane mode
-    Then it stays on and unavailable
+    When I click the Airplane mode label
+    Then it stays on and unavailable without a change event
 
   Scenario: Turn Destructive on
     Given Success is on and Destructive is off
     When I turn Destructive on
-    Then its track shows the destructive color while Success keeps its own color
+    Then its track turns red while Success stays green and Disabled stays faded green
 
   Scenario: Change size
-    Given the settings have different values
-    When I change size
-    Then the tracks resize consistently and all values and disabled states remain intact
+    Given I turn Destructive on
+    When I choose each size from the menu
+    Then only the current choice has a check mark
+    And all nine values and disabled states remain intact
+    And the tracks and thumbs have these dimensions in pixels
+      | Size | Width | Height | Diameter |
+      | XSmall | 28 | 16 | 12 |
+      | Small | 28 | 16 | 12 |
+      | Medium | 36 | 20 | 16 |
+      | Large | 44 | 24 | 20 |
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -49,8 +68,8 @@ Feature: Switch in the component gallery
       | Color | Semantic colors can reinforce the setting state. |
 
   Scenario: Try to turn off Airplane mode
-    Given Airplane mode starts enabled in the unavailable example
-    When I try to turn off Airplane mode
+    Given Airplane mode starts on and unavailable
+    When I try to focus and activate Airplane mode with the keyboard
     Then its switch remains on and unavailable to the keyboard
 
   Scenario: Read both long labels

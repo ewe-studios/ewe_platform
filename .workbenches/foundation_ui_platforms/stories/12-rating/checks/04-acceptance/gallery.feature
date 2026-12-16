@@ -4,7 +4,9 @@ Feature: Rating in the component gallery
     Given I have the component gallery open
     When I open Rating
     Then Default has three filled stars out of five
-    And Disabled has two and Color uses the current rating with a different color
+    And Disabled has two green fills and Color has three green fills
+    And Size shows Medium above Default, Disabled and Color in this order
+    And each centered row has exactly five stars with dark outlines after the filled stars
 
   Scenario: Select the fifth star
     Given Default is at three
@@ -20,14 +22,17 @@ Feature: Rating in the component gallery
     Given Disabled is at two
     When I click its fourth star
     Then the disabled rating stays at two
+    And Default and Color keep three and the change count stays constant
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | A simple interactive star rating component. |
+      | Rating | A simple interactive star rating component. |
       | Default | Select a value directly from the rating. |
+      | Disabled | |
+      | Color | |
 
   Scenario: Select the second filled star
     Given Default is at five
@@ -37,12 +42,13 @@ Feature: Rating in the component gallery
   Scenario: Hover over the fourth star
     Given Default is at three
     When I hover over the fourth star
-    Then the first four stars gain emphasis without changing the Color selection
+    Then three stars stay filled and the fourth outline turns gold
+    And the fifth outline stays dark and Color keeps three green fills
 
   Scenario: Move away from the stars
     Given the fourth star is only hovered
     When I move away from the stars
-    Then three stars remain filled
+    Then three stars remain filled and both outlines return to dark
 
   Scenario: Enlarge the star examples
     Given Size is Medium and Default and Color each have four filled stars

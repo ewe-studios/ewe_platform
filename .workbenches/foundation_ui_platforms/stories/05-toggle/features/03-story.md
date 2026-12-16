@@ -66,3 +66,11 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 - **Group.** joins Bold, Italic and Code. [Kit source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/toggle_story.rs#L170-L187)
 - **Single selection.** allows one or no choice in each group. [Kit source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/toggle_story.rs#L190-L239)
 - **Size.** starts at Medium. Compare XSmall, Small, Medium and Large without changing Preview. [Kit source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/lib.rs#L580-L610)
+
+## Layout and state checks
+
+Follow the [section measurements](../checks/04-acceptance/visuals.md) and all [18 cases](../checks/04-acceptance/gallery.feature).
+One Size menu controls all 17 choices. It starts at Medium.
+The four sections contain 2, 6, 3 and 6 choices respectively.
+Only Preview and Week start pressed. Changing size preserves all values.
+Gallery navigation and reset belong to Explorer. Keep those checks separate from the Kit image comparison.

@@ -17,6 +17,15 @@ The gallery registers [DataTableStory](https://github.com/longbridge/gpui-kit/bl
 - **What else should the check observe?** Export the current data and compare the header and row values in the comma-separated values file.
 - **What is the record status?** These source observations support proposed checks.
 
+## Stock example
+
+The delegate handles identifier sorting. Only Symbol, Chg, Chg% and Price expose sort marks.
+The Price branch leaves the records in place. Symbol descending compares symbols.
+The initial controls use 5000 records and no extra columns. Each extra column precedes Price.
+The two group rows extend Shares & Rankings and Rankings.
+The stock renderer prints two price decimals. The export uses three.
+See the [measured reference sections](../checks/04-acceptance/visuals.md).
+
 ## Reference images
 
 These Kit captures show the panel layout and visible states.

@@ -15,7 +15,10 @@ I can enter a one-time password across grouped cells and verify the result in th
 
 ## Start
 
-I open the OtpInput example or its shared host in the gallery.
+I open OtpInput in Local and signed Server modes.
+I see Size: Medium and Options above Default, Grouping, Custom size and Disabled.
+I clear Masked to compare the five rows.
+I can complete Default and read the last completed value after an edit.
 
 ## Behaviours
 
@@ -55,13 +58,13 @@ I enter one more digit. The first cell after the gap fills and focus advances to
 
 ### Example Compare editable and disabled codes
 
-I type one digit into the grouped code. The next group gains the digit and the disabled value stays fixed.
+I type 2 in the grouped code. The second pair starts with 2 and the disabled code stays 123456.
 
 #### Narratives
 
-1. the cursor is at the first group boundary and the disabled code holds a value.
-2. I type one digit into the grouped code.
-3. The next group gains the digit and the disabled value stays fixed.
+1. Masked is off and only 01 remains in the three-pair example.
+2. I type 2 in the grouped code.
+3. The second pair starts with 2 and the disabled code stays 123456.
 
 #### Activities
 
@@ -73,7 +76,7 @@ Code buffer, ordered cells, and group gaps. The gallery connects these entities 
 
 ## End
 
-I can check that the next group gains the digit and the disabled value stays fixed.
+I can check that the second pair starts with 2 and the disabled code stays 123456.
 
 ## Checks
 

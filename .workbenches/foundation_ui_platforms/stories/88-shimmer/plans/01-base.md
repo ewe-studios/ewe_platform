@@ -1,10 +1,13 @@
 # Shimmer — base behavior plan
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. These revisions await review. Product implementation stays paused.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
 ## test plan
+
+Keep the initial single sweep separate from the repeating labels. Each Replay changes only the single sweep identity.
+Check the four-second cycle counts and both directions. Suppress motion when the reader requests it.
 
 1. Write all acceptance scenarios first. Give each case separate data.
 2. Prepare the first case. A label has completed its single sweep.

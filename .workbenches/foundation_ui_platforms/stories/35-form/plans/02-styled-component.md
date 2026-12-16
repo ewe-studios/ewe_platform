@@ -1,19 +1,16 @@
 # Plan for Form · Themed component
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work stays paused. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
-1. Set up the example so that the form shows Email above its control.
-2. I enable horizontal labels.
-3. Verify that Email moves beside the control and still names it.
+Use [the gallery cases](../checks/04-acceptance/gallery.feature) and [the measured layout](../checks/04-acceptance/visuals.md).
+Compare [light](../../../design/explorer-review/reference/light/30-form.jpg) and [dark](../../../design/explorer-review/reference/dark/30-form.jpg) in Local and signed Server modes.
 
-Inspect the themed rendering against the source record. Repeat at both review widths in light and dark themes.
+Measure the vertical form and the horizontal form with one and two columns.
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the themed component to the outcome in the feature.
-3. Run the case and record the observed result.
-
-[Kit visual references](../research/01-source.md#reference-images)
+1. Use the source label widths, gaps and unindented row from the visual guide.
+2. Compare both themes. Check the required marker, all three icons and the initial swatch.
+3. Record results separately for each mode. Leave unverified observations open.

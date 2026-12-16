@@ -1,10 +1,10 @@
 # Plan for Settings gallery example
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. This correction awaits review. Product work stays paused.
 
 ## Implementation
 
-- Set up the fixture so the Settings panel offers Search update.
+- Set up the fixture so the Settings panel offers Search "update".
 - Use the public control interface to perform the action in the [scenario](../features/03-story.md).
 - Expose the result for inspection so the check can confirm that the search field shows update and the visible matches include the Auto Update row.
 
@@ -18,3 +18,10 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+
+## Corrected checks
+
+Use [all cases](../checks/04-acceptance/gallery.feature) and [section measurements](../checks/04-acceptance/visuals.md).
+Start each case in a new session. Compare all options, locks, resets, numeric bounds and link destinations.
+Record each manual gap in [the review](../checks/04-acceptance/check.md).

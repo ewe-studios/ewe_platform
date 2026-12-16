@@ -1,6 +1,6 @@
 # Message — gallery acceptance plan
 
-The owner approves this plan on 15 December 2026.
+Product implementation remains on hold. These corrections do not grant approval.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -20,3 +20,10 @@ Record each input, visible result and difference. Repeat with one incorrect obse
 ## Evidence
 
 [Source record](../research/01-source.md) · [Visual check](../checks/02-visual-reference/check.md)
+
+[Kit layout and comparison limits](../checks/04-acceptance/visuals.md)
+
+Run ten independent examples in each delivery mode. Verify all nine sections in order.
+Use the Kit image coordinates only at the reference size. Compare relative layout at other sizes.
+Keep all six buttons focusable. Activation leaves the response, file, clipboard and reaction count unchanged.
+Reject a misplaced footer, a swapped icon and a second visible action for the same command.

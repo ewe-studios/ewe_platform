@@ -12,16 +12,16 @@ Feature: Questionnaire Base behavior
   Rule: The user can retain earlier answers after correction
 
     Scenario: Retain earlier answers after correction
-      Given Name holds Pat and Runtime has a rejected answer
-      When I correct the Runtime answer
-      Then the result contains Pat and the corrected Runtime answer
+      Given Question prompts is selected and the workspace has an external error
+      When I fix the workspace answer and submit again
+      Then the workspace submits Team and Question prompts stays selected in Complete flow
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Retain earlier answers after correction | The result contains Pat and the corrected Runtime answer. |
+| Retain earlier answers after correction | The workspace submits Team and Question prompts stays selected in Complete flow. |
 
 ## Scope
 

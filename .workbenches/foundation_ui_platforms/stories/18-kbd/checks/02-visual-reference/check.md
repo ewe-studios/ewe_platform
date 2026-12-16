@@ -22,9 +22,9 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Read the plus, minus and Escape hints in order | the gallery shows the default keyboard hints | I read the plus, minus and Escape hints in order | each hint displays its own key and reading them emits no command |
+| Read the minus, plus and Escape hints in order | the gallery shows the default keyboard hints | I read the minus, plus and Escape hints in order | each hint displays its own key and reading them emits no command |
 
-Use the gallery acceptance checks for these examples.
+Use the [measured light reference](../04-acceptance/visuals.md) for each group.
 
 - Default
 - Outlined

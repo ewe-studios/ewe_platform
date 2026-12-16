@@ -9,7 +9,7 @@ This example tracks the ordered items and current position. Observe the result w
 ```gherkin
 Feature: Move through a collection
 
-  Rule: One bounded move changes the position by at most one
+  Rule: A bounded Previous or Next action moves at most one position
 
     Scenario: B1 — I choose Next
       Given the first of three items is active
@@ -35,11 +35,11 @@ The headless behavior owns the result without drawing it. The caller owns the so
 
 ## Laws
 
-L1. One bounded move changes the position by at most one.
+L1. A bounded Previous or Next action moves at most one position.
 
 ## Invariants
 
-I1. One bounded move changes the position by at most one.
+I1. A bounded Previous or Next action moves at most one position.
 I2. Repeating an observation leaves the ordered items and current position unchanged.
 
 ## Verification
@@ -55,3 +55,10 @@ See the [proposed plan](../plans/01-base.md) for the test and production boundar
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+## Gallery comparison
+
+Stop at the last full window. Multiple items stops at 3–5. Vertical stops at 2–3. Only Looping wraps.
+Ignore keys on the other axis. Home, End and page choices can skip positions.
+
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)

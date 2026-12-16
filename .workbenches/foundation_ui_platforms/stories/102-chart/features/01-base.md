@@ -11,9 +11,9 @@ Feature: Read values across chart families
 
   Rule: Each summary follows its own series
 
-    Scenario: B1 — I change one product score
+    Scenario: B1 — the application changes one product score
       Given a report contains cash flow and product scores
-      When I change one product score
+      When the application changes one product score
       Then the summary reports the new score
 
     Scenario: B2 — I read the report without a pointer
@@ -26,7 +26,7 @@ Feature: Read values across chart families
 
 | Behaviour | Trigger | Effect |
 | --- | --- | --- |
-| B1 | I change one product score | the summary reports the new score |
+| B1 | the application changes one product score | the summary reports the new score |
 | B2 | I read the report without a pointer | the signed cash flow remains available in the summary |
 
 ## Scope
@@ -55,3 +55,9 @@ See the [proposed plan](../plans/01-base.md) for the test and production boundar
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+## Independent input examples
+
+Change only Alpha Performance from 88 to 94. Expect Beta Performance to remain 72.
+Subtract expenses from revenue. Expect January 9,000, June −900 and August −600.
+Keep these signs in the accessible summary. The gallery has no edit action.

@@ -1,17 +1,17 @@
 # Plan for Textarea · Base behavior
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
+This revision awaits owner approval. Product work stays on hold. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
-1. Set up the example so that the draft contains First Second and the caret replaces the space.
+1. Set up the example so that the draft contains First Second and I select the space.
 2. I press Enter.
 3. Verify that First and Second appear on separate lines.
 
 Drive the component through a headless test. Use an injected effect recorder for actions that leave the component.
 
-## Implementation plan
+## Proposed work
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the base behavior to the outcome in the feature.
-3. Run the case and record the observed result.
+1. Verify selection replacement and caret positions with mixed scripts.
+2. Keep draft changes separate from chat submission. Check whitespace, Shift+Enter and one trimmed message.
+3. Check token deletion, undo and saved ranges. Preserve the draft during image paste.

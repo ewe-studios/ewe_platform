@@ -6,6 +6,8 @@ Feature: Calendar in the component gallery
     Then Single month shows December 2026
     And Multiple months shows December 2026, January 2027 and February 2027 in order
     And Disabled dates shows a separate December grid
+    And each grid group has one ChevronLeft and one ChevronRight in English
+    And no fourth example, reset button or example chooser appears
 
   Scenario: Select December 15 in Single month
     Given December 2026 is visible
@@ -30,17 +32,17 @@ Feature: Calendar in the component gallery
   Scenario: Choose Wednesday December 16
     Given December 15 is selected in Disabled dates
     When I choose Wednesday December 16
-    Then December 15 stays selected
+    Then December 15 stays selected and the blocked day rejects keyboard focus and activation
 
   Scenario: Choose Saturday December 19
     Given December 15 is selected in Disabled dates
     When I choose Saturday December 19
-    Then December 15 stays selected
+    Then December 15 stays selected and the blocked day rejects keyboard focus and activation
 
   Scenario: Choose Sunday December 20
     Given December 15 is selected in Disabled dates
     When I choose Sunday December 20
-    Then December 15 stays selected
+    Then December 15 stays selected and the blocked day rejects keyboard focus and activation
 
   Scenario: Select February 29
     Given February 2028 is visible
@@ -72,7 +74,8 @@ Feature: Calendar in the component gallery
   Scenario: Open the month heading
     Given December 2026 is visible
     When I open the month heading
-    Then all twelve months appear in January through December order and both paging arrows are disabled
+    Then January through December appear in three columns with only December active
+    And both paging arrows reject focus and activation
 
   Scenario: Choose February
     Given the month choices for 2026 are open
@@ -82,7 +85,7 @@ Feature: Calendar in the component gallery
   Scenario: Open the year heading
     Given December 2026 is visible
     When I open the year heading
-    Then twenty years appear in ascending order with 2026 identified
+    Then twenty years from 2016 through 2035 appear in five columns with only 2026 active
 
   Scenario: Choose 2028
     Given the year list includes 2028

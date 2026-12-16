@@ -1,7 +1,7 @@
 # Attachment source evidence
 
 Kit registers `AttachmentStory` for this component. Inspect Composer in the reference example.
-The Foundation outcome concerns the draft file and its current upload attempt. The example provides context for the proposed checks.
+Kit supplies empty remove callbacks. Retry and preview handlers send notifications. The application draft belongs to the separate base checks.
 
 ## Kit revision
 
@@ -17,7 +17,7 @@ The Foundation outcome concerns the draft file and its current upload attempt. T
 
 ## Questions and answers (Q&A)
 
-What should the reviewer observe? The file leaves the draft and the text stays editable.
+What should the reviewer observe? All eight Composer examples stay available. Preview and Open send different messages.
 What does the image establish? It shows the Attachment layout. It cannot establish the action result.
 
 ## Approval

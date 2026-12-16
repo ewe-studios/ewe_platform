@@ -1,6 +1,6 @@
 # Alert — styled component plan
 
-The owner approves this plan on 15 December 2026.
+The prior plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
 
 [Feature](../features/02-styled-component.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -17,7 +17,7 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 
 ## implementation plan
 
-1. Bind the themed parts to banner visibility and dismissal count. Keep the action rules in Base.
+1. Bind the themed parts to visibility and size. Keep the action rules in Base.
 2. Preserve this rule. Each close action affects only its own banner.
 3. Run the acceptance cases again. Add unit tests for every covered branch.
 4. Test the boundaries between layers where applicable.
@@ -28,3 +28,8 @@ Record the host, inputs, observed results and action counts. Attach captures for
 Run the [writing check](../checks/01-coverage/check.md) separately.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Revised checks
+
+Compare [all measured sections](../checks/04-acceptance/visuals.md). Check the neutral calendar, rounded cards and square strips.
+Verify both trailing Close buttons and reject extra controls. Compare all four padding settings.

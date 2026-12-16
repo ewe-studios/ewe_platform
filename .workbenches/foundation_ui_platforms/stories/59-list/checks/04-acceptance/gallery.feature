@@ -42,21 +42,21 @@ Feature: List in the component gallery
     And the selected company and search text do not change
 
   Scenario: Choose Selected
-    Given a filtered list has a selected company above the visible area
+    Given I search for Studio and select Studio 2 before going to Bottom
     When I choose Selected
-    Then the chosen company returns to view with its same name, price and percentage
+    Then Studio 2 returns as the only selected company with 40.00 and 0.00%
     And the query and selection stay unchanged
 
   Scenario: Choose Selected without a selection
-    Given no company is selected and the list is halfway down
+    Given no company is selected and Harbor Labs is centered
     When I choose Selected without a selection
     Then the same rows stay in view and no row becomes selected
 
   Scenario: Choose Bottom
-    Given the five company example is open in a short window
+    Given the jump example has 24 additional Fine Art companies after Littel and Harris Group
     When I choose Bottom
-    Then Littel and Harris Group appears in Fine Art with 451.83 and -49.87%
-    And the final section total is one
+    Then Gallery 24 appears in Fine Art with 40.00 and 0.00%
+    And the final section total is 25
 
   Scenario: Search for “  vEuM  ”
     Given the five company example is open
@@ -281,10 +281,10 @@ Feature: List in the component gallery
     Then the empty view remains without a loading row
 
   Scenario: Reach the final visible company again
-    Given Lazy Load starts with 100 companies and adds 30 batches of 200
+    Given Lazy Load has 5900 companies including one hidden company before the final batch
     And the final batch brings the total to 6100
     When I reach the final visible company again
-    Then the list stays at its current length without another loading row
+    Then Fine Art keeps 6099 visible companies without another loading row
 
   Scenario: Open the company list
     Given the example receives the interleaved records in the input table
@@ -425,7 +425,7 @@ Feature: List in the component gallery
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | A list displays a series of items. |
+      | List | A list displays a series of items. |
 
   Scenario: Inspect the opening data before the refresh
     Given the original Kit example opens without a filter

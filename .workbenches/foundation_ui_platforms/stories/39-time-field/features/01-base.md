@@ -12,16 +12,16 @@ Feature: TimeField Base behavior
   Rule: The user can step the seconds segment
 
     Scenario: Step the seconds segment
-      Given the time is 09:00:00 and seconds has focus
+      Given the time is 09:30:00 and seconds has focus
       When I step up once
-      Then the time becomes 09:00:01
+      Then the time becomes 09:30:01
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Step the seconds segment | The time becomes 09:00:01. |
+| Step the seconds segment | The time becomes 09:30:01. |
 
 ## Scope
 

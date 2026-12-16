@@ -1,6 +1,6 @@
 # Popover — base behavior plan
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -26,3 +26,8 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 
 Record the host, inputs, observed results and action counts. Attach captures for visible changes.
 Run the [writing check](../checks/01-coverage/check.md) separately.
+
+## Review scope
+
+Use the [Kit measurements and source limits](../checks/04-acceptance/visuals.md).
+Separate the Base showcase from the gallery. Check both focus paths and zero submissions on dismissal.

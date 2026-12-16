@@ -2,7 +2,7 @@
 
 ## Context
 
-Check the state or output without rendering a window.
+Use a separate two-pane fixture without a window. The gallery uses different ranges.
 
 
 
@@ -31,6 +31,7 @@ Rule: The first pane stops at 100 pixels
     Given Two panes start at 200 pixels and the first has a 100 pixel minimum
     When I drag the divider until the first pane would be smaller than its minimum
     Then The first pane stops at 100 pixels
+    And the second pane receives the remaining 300 pixels
 ```
 
 

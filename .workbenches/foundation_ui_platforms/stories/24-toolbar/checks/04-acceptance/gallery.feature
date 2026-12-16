@@ -4,17 +4,19 @@ Feature: Toolbar in the component gallery
     Given I have the component gallery open
     When I open Toolbar
     Then the document group contains New and Save, History contains Undo and Redo, and Formatting contains Bold, Italic and Underline
-    And Font, Market, Order status, Search, Refresh and Configure columns remain individually reachable
+    And three vertical dividers separate Document, History, Formatting and the Inter picker
+    And Search, All markets, Order status, Refresh and Configure columns follow in a separate row
+    And New, Save, Undo, Redo, Refresh and Configure columns leave all values unchanged
 
   Scenario: Move right with the keyboard
-    Given the document toolbar has focus
+    Given New has focus
     When I move right with the keyboard
-    Then focus moves to the next available command without running it
+    Then repeated right arrows visit Save, Undo, Redo, B, I, U, Font and New without activation
 
   Scenario: Move left with the keyboard
-    Given a toolbar command is focused
+    Given New has focus
     When I move left with the keyboard
-    Then the previous available command receives focus
+    Then repeated left arrows visit Font, U, I, B, Redo, Undo, Save and New without activation
 
   Scenario: Choose Bold
     Given the formatting controls are clear
@@ -24,7 +26,8 @@ Feature: Toolbar in the component gallery
   Scenario: Choose Georgia
     Given the font menu is open
     When I choose Georgia
-    Then Georgia replaces the previous font among Inter, SF Pro, Helvetica and Georgia
+    Then Georgia replaces Inter and the menu closes
+    And the font choices are Inter, SF Pro, Helvetica and Georgia in order
 
   Scenario: Choose Hong Kong
     Given the market selector is open
@@ -32,24 +35,27 @@ Feature: Toolbar in the component gallery
     Then the market changes from All markets and the order status stays unchanged
 
   Scenario: Search for fill
-    Given the order search is open
+    Given the order search lists Open, In progress, Filled and Cancelled in order
     When I search for fill
     Then Filled remains while Open, In progress and Cancelled disappear
 
   Scenario: Confirm Filled
     Given the filtered option is active
-    When I confirm Filled
+    When I confirm Filled with Enter
     Then the popup closes, Order status shows Filled and the market choice remains unchanged
 
   Scenario: Choose XSmall
-    Given the toolbar uses Medium
+    Given the toolbar uses Medium with Georgia, Hong Kong, Filled and AAPL
     When I choose XSmall
-    Then both groups and their popup triggers shrink and retain the current values
+    Then both rows and their triggers shrink and retain Georgia, Hong Kong, Filled and AAPL
+    And the menu lists XSmall, Small and Medium before a divider and Disabled
+    And only XSmall has a check mark
 
   Scenario: Try to open Market
-    Given Disabled is on
+    Given Disabled is on with Georgia, Hong Kong, Filled and AAPL
     When I try to open Market
     Then the popup stays closed and the selection stays unchanged
+    And Font, Order status, Search and all three format toggles reject changes
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -64,7 +70,8 @@ Feature: Toolbar in the component gallery
     Given the toolbar has just opened
     When I read the default selections
     Then B is pressed while I and U are clear for Bold, Italic and Underline
-    And Market reads All markets and Order status is empty
+    And Font reads Inter, Market reads All markets and Order status is empty
+    And Search shows its placeholder and the size reads Medium
 
   Scenario: Clear Bold
     Given only Bold is pressed

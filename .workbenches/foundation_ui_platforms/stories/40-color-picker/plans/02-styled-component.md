@@ -1,19 +1,18 @@
 # Plan for ColorPicker · Themed component
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
+The previous plan records approval on 15 December 2026. This revision keeps product work on hold. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
-1. Set up the example so that a red swatch preview is active over committed blue.
-2. I leave the swatch.
-3. Verify that the trigger shows blue again.
-
-Inspect the themed rendering against the source record. Repeat at both review widths in light and dark themes.
+1. Compare both sections at Medium against the linked light image.
+2. Check the square, sample, footer, fields and carets at each size in the measurement table.
+3. Open each field from its text. Check the twelve featured colors and nine shade rows.
+4. Check pointer exit, Escape, focus and invalid edits. Record missing dark or popup imagery.
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the themed component to the outcome in the feature.
-3. Run the case and record the observed result.
+1. Draw the trigger from the committed value. Draw the popup from the preview.
+2. Give each framed field a leading square, one flexible label and a muted trailing ChevronDown.
+3. Keep the palette squares fixed when the featured row wraps. Hide the input until a preview exists.
 
-[Kit visual references](../research/01-source.md#reference-images)
+[Kit image](../../../design/explorer-review/reference/light/17-colorpicker.jpg) · [Section measurements](../checks/04-acceptance/visuals.md)

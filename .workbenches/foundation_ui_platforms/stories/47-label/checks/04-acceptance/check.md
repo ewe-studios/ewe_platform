@@ -5,3 +5,7 @@
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 
 - [View 1](../../../../design/explorer-review/reference/light/39-label.jpg)
+
+Run all 13 Label scenarios with both desktop fixtures in `controls_spec`.
+Use [section measurements](visuals.md) for the remaining manual checks.
+Record each mode separately. A missing observation leaves the case open.

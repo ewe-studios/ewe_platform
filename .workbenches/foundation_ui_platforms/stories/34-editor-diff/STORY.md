@@ -41,13 +41,13 @@ I set Original to a vertical offset of 200 pixels. Modified also has a vertical 
 
 ### Example Preserve source when changing gutters
 
-I change the gutter layout. The number columns move and the same source lines stay aligned.
+I change the gutter layout. Only the Original number column moves and the source lines stay aligned.
 
 #### Narratives
 
 1. The original and modified panes display a change.
 2. I change the gutter layout.
-3. The number columns move and the same source lines stay aligned.
+3. Only the Original number column moves and the source lines stay aligned.
 
 #### Activities
 
@@ -66,6 +66,23 @@ I scroll Original. Modified follows and the original and modified contents are i
 #### Activities
 
 - Compare synchronized scrolling.
+
+### Example Check the two read-only revisions
+
+#### Narratives
+
+1. I open Editor Diff. Options sits above Original and Modified.
+2. I compare all 64 lines. Only lines 10, 38, 44 and 51 differ.
+3. I copy “progress: 72.” from Original and “progress: 84.” from Modified.
+4. I try to replace either number. Both documents keep their text and marks.
+
+#### Activities
+
+- Compare the [complete revisions](checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+- Choose Both on left and Facing center. Toggle Icons before line numbers in each layout.
+- Follow the [visual checks](checks/04-acceptance/visuals.md) for the order of the symbols in each pane.
+- Scroll Modified back to the top. Drag either scroll thumb. Check alignment before release.
+- Read the long replacement on line 38 without moving Original horizontally.
 
 ## Entities and aggregates
 

@@ -1,26 +1,23 @@
 # Spinner — gallery acceptance plan
 
-The owner approves this plan on 15 December 2026.
+Product implementation stays paused pending review of this revision.
 
-[Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
+[Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit measurements and image](../checks/04-acceptance/visuals.md)
 
 ## test plan
 
-1. Write all acceptance scenarios first. Give each case separate data.
-2. Prepare the first case. Both icon examples represent the same task.
-3. I compare both icon examples during loading. Verify that the symbols differ and both expose the same loading status.
-4. Prepare the second case. The task has already announced its start.
-5. The animation repeats without a task change. Verify that no additional start announcement occurs.
-
-Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
-Use a fixture to own the host driver and reset each case. Keep host operations outside the scenario.
+1. Open a fresh gallery for each [case](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+2. Check the five frames, nine symbols and absent task controls.
+3. Sample motion across one cycle and its repeat. Compare reduced motion separately.
+4. Select each size. Check all centers, gaps, colors and the fixed box after each change.
+5. Compare every heading and description. Check both rings against the radial Loader.
 
 ## implementation plan
 
-1. Compose the Spinner example with named targets. Use the same actions on each supported host.
-2. Preserve this rule. A change of icon cannot start another task.
-3. Run the acceptance cases again. Add unit tests for every covered branch.
-4. Test the boundaries between layers where applicable.
+1. Use named targets for the size menu, section frames, labels and painted symbols.
+2. Apply one size selection to eight symbols. Keep the 64-pixel Loader fixed.
+3. Keep task announcements in the application. Do not add task controls to the gallery.
+4. Repeat the five cases and record the separate visual checks.
 
 ## Evidence
 

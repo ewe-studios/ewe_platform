@@ -1,6 +1,6 @@
 # Plan for EditorDiff · Base behavior
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
+The earlier plan records approval on 15 December 2026. These corrections await review. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -10,8 +10,18 @@ The owner approves this plan on 15 December 2026. See the [feature](../features/
 
 Drive the component through a headless test. Use an injected effect recorder for actions that leave the component.
 
+## Proposed verification steps
+
+Use the [Kit image](../../../design/explorer-review/reference/light/27-editor-diff.jpg), [measurements](../checks/04-acceptance/visuals.md) and [gallery scenarios](../checks/04-acceptance/gallery.feature).
+
+1. Keep two independent source values and horizontal offsets.
+2. Move either pane vertically. Compare both offsets before releasing the scroll thumb.
+3. Select line 10 in each pane. Try typing, cutting, deleting and pasting. Compare both complete documents.
+
+Record each difference separately. Product implementation remains on hold.
+
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the base behavior to the outcome in the feature.
-3. Run the case and record the observed result.
+1. Keep separate read-only Rust documents and horizontal positions.
+2. Copy the changed vertical offset to the other pane before drawing. Preserve its horizontal offset.
+3. Keep selections and folds local to each pane.

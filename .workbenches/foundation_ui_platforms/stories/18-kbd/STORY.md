@@ -29,7 +29,7 @@ I open the application and find the Kbd control.
 
 #### Narratives
 
-1. The available hints describe plus, minus and Escape.
+1. The available hints describe minus, plus and Escape.
 2. I obtain their display text.
 3. I observe that each hint names its own key and retains its modifier where supplied.
 
@@ -43,13 +43,27 @@ I open the application and find the Kbd control.
 #### Narratives
 
 1. The gallery shows the default keyboard hints.
-2. I read the plus, minus and Escape hints in order.
+2. I read the minus, plus and Escape hints in order.
 3. I observe that each hint displays its own key and reading them emits no command.
 
 #### Activities
 
-- I read the plus, minus and Escape hints in order.
+- I read the minus, plus and Escape hints in order.
 - I confirm that each hint displays its own key and reading them emits no command.
+
+### Example 3
+
+#### Narratives
+
+1. I open Kbd and read Default, Outlined and Label in order.
+2. I compare the two letter shortcuts and Enter across the first two sections.
+3. I read Esc, ⌘1–9, ↑↓ and Enter / Tab without changing the application.
+
+#### Activities
+
+- I check the eight plain hints and the three matching outlined hints.
+- I check the four literal labels. Only Enter / Tab has a border in Label.
+- I compare [the four gallery cases](checks/04-acceptance/gallery.feature) with the [measured Kit image](checks/04-acceptance/visuals.md).
 
 ## Entities and aggregates
 
@@ -71,7 +85,7 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 
 ## Authority and boundaries
 
-I own my input choices. The control reports the result.
+Kbd displays a key or literal text. It binds no command.
 The host owns device input. The gallery owns its route and fixture.
 See the [source evidence](research/01-source.md).
 

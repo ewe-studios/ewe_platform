@@ -18,7 +18,20 @@ Feature: Styled Switch
     Scenario: Compare their tracks and thumb positions
       Given an on switch and an off switch are visible
       When I compare their tracks and thumb positions
-      Then their thumb positions distinguish on from off
+      Then the on thumb sits at the right and the off thumb sits at the left
+      And both thumbs keep a two-pixel inset
+
+    Scenario: Compare long labels at Medium
+      Given both episode settings wrap in a 320 pixel card
+      When I turn transcription on
+      Then both tracks stay 36 by 20 pixels
+      And the disabled download stays on
+
+    Scenario: Compare semantic colors
+      Given Success and Disabled start green and Destructive starts neutral
+      When I turn Destructive on
+      Then its track turns red
+      And Disabled keeps a faded green track and an opaque thumb
 ```
 
 ## Verbs (actions)
@@ -35,7 +48,7 @@ When I compare their tracks and thumb positions, their thumb positions distingui
 
 ## Invariants
 
-The thumb position reflects the current value.
+The thumb position reflects the current value. Use the [track dimensions](../checks/04-acceptance/visuals.md) for each size.
 
 ## Verification
 

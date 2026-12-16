@@ -24,6 +24,9 @@ The check reports this story with exit code 0.
 
 A nonzero exit code identifies a missing or invalid record.
 
+Compare all [25 cases](../04-acceptance/gallery.feature) with the two delivery modes separately.
+The record check cannot establish visible behavior.
+
 ## Evidence
 
 - [Story](../../STORY.md)

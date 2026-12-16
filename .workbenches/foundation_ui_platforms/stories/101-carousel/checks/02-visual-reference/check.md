@@ -42,3 +42,5 @@ python3 -B checks/visual-reference/check.py --story 101-carousel
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Compare [all six groups](../04-acceptance/visuals.md). Record missing capture areas separately from measured pixels.

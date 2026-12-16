@@ -4,7 +4,7 @@ Feature: DatePicker in the component gallery
     Given the current date is 16 December 2026
     When I open DatePicker
     Then Default shows 2026/12/16 and the report reads Value: None
-    And the first time example shows the current date and minute
+    And the first time example shows the current date and minute without seconds
     And With seconds and the 12-hour clock start empty and both Value reports start at None
     And Disabled dates, Date range, Empty range, Year range and Custom style follow
 
@@ -16,7 +16,7 @@ Feature: DatePicker in the component gallery
   Scenario: Use Clear
     Given Default has a date
     When I use Clear
-    Then the date and its reported value clear together
+    Then the field reads Select date and the report reads Value: None
 
   Scenario: Change seconds to 45
     Given the clock shows 09:15:30
@@ -26,7 +26,7 @@ Feature: DatePicker in the component gallery
   Scenario: Choose PM
     Given the twelve-hour example shows 9 AM
     When I choose PM
-    Then the hour remains 9 while the displayed period changes
+    Then the field shows 09:00 PM and the time report includes 21:00:00
 
   Scenario: Choose Saturday December 19
     Given the weekend example shows December 2026
@@ -36,7 +36,7 @@ Feature: DatePicker in the component gallery
   Scenario: Choose the fifth
     Given the first five days are unavailable
     When I choose the fifth
-    Then the choice is rejected and the sixth remains available
+    Then the field keeps its value and the sixth remains available
 
   Scenario: Open Date range
     Given the date is 16 December 2026
@@ -56,7 +56,7 @@ Feature: DatePicker in the component gallery
   Scenario: Choose December 14 as the end
     Given December 10 is the start
     When I choose December 14 as the end
-    Then both endpoints and the intervening days show one range
+    Then the calendar closes and the field shows 2026/12/10 - 2026/12/14
 
   Scenario: Open the birthday year chooser
     Given the year is 2026

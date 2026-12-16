@@ -38,3 +38,21 @@ Rule: Its handler receives one invocation
 ## Verification
 
 Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
+
+## Passive labels and placement
+
+Only command items dispatch actions. Preserve order in each pinned group.
+
+```gherkin
+Rule: Static labels stay passive and pinned items define the available space
+
+  Scenario: Read a passive value
+    Given Connected has no command
+    When I click Connected
+    Then the handler receives zero calls
+
+  Scenario: Use the available space
+    Given Left and Right have different widths
+    When I add a center caption
+    Then its midpoint splits the space between the pinned groups
+```

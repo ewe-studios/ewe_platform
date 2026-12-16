@@ -36,3 +36,6 @@ Rule: The labels remain readable and the line patterns differ
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+Compare both directions with the [stroke and label dimensions](../checks/04-acceptance/visuals.md).
+Reject visible strokes behind either label. Check the dark theme separately without a reference image.

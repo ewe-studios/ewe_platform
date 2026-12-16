@@ -26,7 +26,7 @@ The theme controls appearance, layout and accessible names. Base retains the act
 ```gherkin
 Feature: Sheet — Styled component
   Rule: The sheet keeps the same opener across direction changes
-    Scenario: Close a side panel
+    Scenario: Move a logical end sheet
       Given the sheet uses the logical end edge
       When I switch the end placement from left-to-right to right-to-left text
       Then the panel moves from the right edge to the left edge
@@ -35,7 +35,16 @@ Feature: Sheet — Styled component
       Given the settings sheet is closed
       When I reverse the reading direction
       Then no sheet or backdrop appears
+
+  Rule: Physical placements retain their edge
+    Scenario: Open the right form
+      Given I use right-to-left text in the gallery
+      When I activate Right Sheet...
+      Then the form occupies the rightmost 400 pixels below the title bar
+      And Close follows the title in reading order
 ```
+
+[Source dimensions and visual checks](../checks/04-acceptance/visuals.md)
 
 ## Verification
 

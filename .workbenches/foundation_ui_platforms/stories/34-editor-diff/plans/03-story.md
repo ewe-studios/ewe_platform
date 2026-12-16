@@ -1,6 +1,6 @@
 # Plan for EditorDiff · Gallery story
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
+The earlier plan records approval on 15 December 2026. These corrections await review. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -10,19 +10,18 @@ The owner approves this plan on 15 December 2026. See the [feature](../features/
 
 Open the matching example in the gallery. Run the case in Local and signed Server modes where supported.
 
+## Proposed verification steps
+
+Use the [Kit image](../../../design/explorer-review/reference/light/27-editor-diff.jpg), [measurements](../checks/04-acceptance/visuals.md) and [gallery scenarios](../checks/04-acceptance/gallery.feature).
+
+1. Compare both complete documents with the gallery cases in each mode and width.
+2. Check Options, both layouts and both icon orders. Copy the selected progress text from each pane.
+3. Scroll each pane vertically and horizontally. Compare the rows during drag and at line 64.
+
+Record each difference separately. Product implementation remains on hold.
+
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the gallery story to the outcome in the feature.
-3. Run the case and record the observed result.
-
-## Restore the Kit comparison
-
-Use the [Kit Editor Diff image](../../../design/explorer-review/reference/light/27-editor-diff.jpg) and the linked Kit story.
-Show the original and modified `editor_preview.rs` source in aligned panes.
-Use the Kit replacements for progress, the schedule message and each spacing call.
-Mark only the changed rows. Align the number columns at the center by default.
-Check both scroll directions, both gutter positions, icons and the source text after each action.
-Compare the desktop detail with the reference image at its original size.
-
-[Detailed acceptance examples](../checks/04-acceptance/check.md) apply to this correction.
+1. Load the two reference documents and start with Facing center checked.
+2. Align Options right. Put the two layout choices above the separator and the icon toggle below it.
+3. Connect the selected layout to the Original gutter and track. Apply the icon toggle to both panes.

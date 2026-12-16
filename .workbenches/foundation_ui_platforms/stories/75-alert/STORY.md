@@ -2,7 +2,7 @@
 
 ## Context
 
-A closable banner appears above a focused input. I want to dismiss a banner.
+I read status messages in Default, Variants, Banner and Custom icon. I can close reporting without losing the desktop update.
 
 ## Product goals
 
@@ -15,7 +15,7 @@ The reporting and desktop update banners appear together. I close the read-only 
 
 ## Start
 
-A closable banner appears above a focused input. For the gallery example, the reporting and desktop update banners appear together.
+The gallery starts at Medium with five banners. Only the separate base example uses a focused input and a dismissal count.
 
 ## Behaviours
 
@@ -23,6 +23,11 @@ A closable banner appears above a focused input. For the gallery example, the re
 - B2. I compare a calendar alert with the payment error. The calendar icon accompanies the overlap title and the error keeps its own message.
 - B3. I close the read-only reporting banner. The reporting banner disappears and the desktop update notice remains.
 - B4. When I try to close the absent banner again, the close count stays at one.
+
+- B5. Closing Scheduled maintenance leaves its text and control unchanged.
+- B6. I change Size. All visible alerts use the selected padding and keep their content.
+
+[Measured sections and exact messages](checks/04-acceptance/visuals.md)
 
 ## Examples
 

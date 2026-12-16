@@ -47,12 +47,12 @@ Feature: Combobox in the component gallery
   Scenario: Choose Healthcare
     Given Icons is open
     When I choose Healthcare
-    Then the selected row and trigger use the same Healthcare icon
+    Then Heart precedes Healthcare in the trigger and the selected row
 
   Scenario: Reopen Check icon
-    Given Check icon has a selection
+    Given I select Remix in Check icon
     When I reopen Check icon
-    Then only the selected item carries the custom mark
+    Then only Remix carries CircleCheck
 
   Scenario: Read the university choices
     Given Footer is open
@@ -60,25 +60,25 @@ Feature: Combobox in the component gallery
     Then Harvard University, MIT, Stanford and Cambridge precede New university
     And the footer stays separate from the choices
 
-  Scenario: Choose Select...
-    Given Custom trigger is closed
-    When I choose Select...
-    Then the custom trigger opens the framework choices
+  Scenario: Choose Remix from the custom trigger
+    Given I open Select framework beside Palette and see the five framework choices
+    When I choose Remix
+    Then the list closes and Palette precedes the Remix pill
 
   Scenario: Remove the first badge
     Given two badges are selected
     When I remove the first badge
-    Then only the second stays selected and the badge value report agrees
+    Then Angular replaces React, +1 disappears and multi_badges lists only Angular
 
   Scenario: Try to add a third
-    Given two frameworks are selected under Maximum selections
-    When I try to add a third
-    Then only the original pair remains checked
+    Given I select React and Angular under Maximum selections
+    When I try to add Astro
+    Then only React and Angular remain checked and all eight alternatives stay disabled
 
   Scenario: Remove one choice at the limit
-    Given the limit of two is reached
-    When I remove one choice
-    Then another unselected framework becomes available
+    Given I select React and Angular and then remove Angular
+    When I add Astro
+    Then React and Astro are checked and the other eight options are disabled
 
   Scenario: Try to clear Next.js
     Given Pinned items is open
@@ -102,9 +102,9 @@ Feature: Combobox in the component gallery
     Then the visible badges retain their order and the additional count equals the number hidden
 
   Scenario: Remove one choice from Count
-    Given Count has three choices
-    When I remove one choice
-    Then the summary now reports two and the Count value list contains the two remaining names
+    Given Count starts at six and I remove Astro, Django and VueJS
+    When I remove Angular
+    Then the summary reports two and multi_count lists React and Nextjs
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -163,9 +163,9 @@ Feature: Combobox in the component gallery
     And Count reports six choices for React, Nextjs, Angular, VueJS, Django and Astro
 
   Scenario: Dismiss Default with Escape
-    Given a search has narrowed Default to Remix
+    Given I select Astro and narrow Default to Remix
     When I dismiss Default with Escape
-    Then the existing selection stays unchanged
+    Then Astro stays in the closed trigger and basic report
 
   Scenario: Open Disabled items
     Given the standalone Disabled items control is closed

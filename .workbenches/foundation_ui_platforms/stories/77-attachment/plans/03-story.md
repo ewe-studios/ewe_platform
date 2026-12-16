@@ -1,26 +1,23 @@
 # Attachment — gallery acceptance plan
 
-The owner approves this plan on 15 December 2026.
+The prior plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
-## test plan
+## Test plan
 
-1. Write all acceptance scenarios first. Give each case separate data.
-2. Prepare the first case. Photo.png is retrying in Composer after a network error.
-3. I remove it before completion. Verify that the file leaves the draft and the text stays editable.
-4. Prepare the second case. I remove the file during retry.
-5. The removed file reports success late. Verify that the file stays absent and no success announcement occurs.
+1. Run the [20 gallery cases](../checks/04-acceptance/gallery.feature) with fresh Local and signed Server fixtures.
+2. Compare the [five sections](../checks/04-acceptance/visuals.md) with the three Kit images.
+3. Check every message and verify unchanged sample states after retry and removal.
+4. Compare both preview actions independently. Reject duplicate feedback.
+5. Scroll both axes. Check clipped content, hover controls and all four sizes.
 
-Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
-Use a fixture to own the host driver and reset each case. Keep host operations outside the scenario.
+## Implementation plan
 
-## implementation plan
-
-1. Compose the Attachment example with named targets. Use the same actions on each supported host.
-2. Preserve this rule. A late result cannot restore a removed file.
-3. Run the acceptance cases again. Add unit tests for every covered branch.
-4. Test the boundaries between layers where applicable.
+1. Keep fixed gallery samples separate from draft commands.
+2. Use named controls for each item, status, action and notification.
+3. Keep nested actions independent of the card click.
+4. Repeat each case and inspect the remaining visual details in both themes.
 
 ## Evidence
 

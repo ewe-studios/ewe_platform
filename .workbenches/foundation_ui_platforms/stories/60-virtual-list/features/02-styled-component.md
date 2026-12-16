@@ -36,3 +36,6 @@ Rule: Row 25 appears in the middle of the viewport
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+Use the [Kit measurements and five grid states](../checks/04-acceptance/visuals.md) and [17 gallery examples](../checks/04-acceptance/gallery.feature).
+Compare rows 24 and 26 around row 25. Check cell dimensions, spacing and clipping.

@@ -4,13 +4,14 @@ Feature: Table in the component gallery
     Given I have the component gallery open
     When I open Table
     Then Default and Bordered appear in that order below the Medium size control
+    And neither table has sort icons, a style switch or a reset button
     And Default shows Invoice, Status, Amount and Date with Status spanning the status and payment method
     And the rows appear in this exact order
       | Invoice | Status | Method | Amount | Date |
       | INV001 | Paid | Credit Card | $250.00 | 2024-01-15 |
       | INV002 | Pending | PayPal | $150.00 | 2024-02-01 |
       | INV003 | Unpaid | Bank Transfer | $350.00 | 2024-02-15 |
-      | INV004 | Paid | Credit Card / Master Card / Visa | $450.00 | 2024-03-01 |
+      | INV004 | Paid | Credit Card\nMaster Card / Visa | $450.00 | 2024-03-01 |
       | INV005 | Paid | PayPal | $550.00 | 2024-03-15 |
       | INV006 | Pending | Bank Transfer | $200.00 | 2024-04-01 |
       | INV007 | Unpaid | Credit Card | $300.00 | 2024-04-15 |
@@ -25,6 +26,7 @@ Feature: Table in the component gallery
     Given Default shows seven amounts
     When I read the total
     Then Total spans the first three columns and $2,250.00 closes the row
+    And the footer has no separate date value
     And the caption reads “A list of your recent invoices.”
 
   Scenario: Read Bordered
@@ -36,8 +38,9 @@ Feature: Table in the component gallery
 
   Scenario: Change the size
     Given both tables are visible
-    When I change the size
-    Then both tables change spacing without changing any row, header or amount
+    When I choose XSmall, Small, Medium, Large and Medium in sequence
+    Then only the current size has a check mark each time
+    And both tables change spacing without changing any row, header or amount
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -64,7 +67,7 @@ Feature: Table in the component gallery
   Scenario: Compare the column geometry
     Given both tables have room for all columns
     When I compare the table headers and total
-    Then Invoice spans 150 pixels in Default and 100 pixels in Bordered
+    Then the requested Invoice widths are 150 pixels in Default and 100 pixels in Bordered
     And Amount and Date align to the right in both tables
     And the Default total amount spans the Amount and Date columns
 

@@ -65,3 +65,26 @@ Feature: Badge in the component gallery
       | Small |
       | Medium |
       | Large |
+
+  Scenario: Read the example groups from top to bottom
+    Given Badge opens in the light theme at Medium
+    When I inspect the full gallery page
+    Then Icon, Count, Badge icon, Dot, Color and Nested each appear once in that order
+    And each group centers its examples inside its own bordered box
+    And only the Size trigger appears above the six groups
+    And no Inbox command, Clear button, Document pin or Reset button appears
+
+  Scenario: Inspect the markers on the actual pictures
+    Given Badge opens in English at Medium
+    When I compare the portraits and their markers
+    Then Count shows portraits 5518 and 28998859 with red 3 and 99+ at the upper right
+    And Badge icon shows portraits 5518 and 20092316 with cyan Check and yellow Star at the lower right
+    And Dot and both Color examples show portrait 5518
+    And the four Nested examples keep counts or dots above symbols on the right
+    And every picture shows its original image instead of initials or an empty circle
+
+  Scenario: Open the Size menu
+    Given Size reads Medium
+    When I open Size
+    Then the menu offers XSmall, Small, Medium and Large in order
+    And only Medium has the selection mark

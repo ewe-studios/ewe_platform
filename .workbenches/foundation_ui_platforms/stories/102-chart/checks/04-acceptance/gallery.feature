@@ -1,5 +1,8 @@
 Feature: Chart in the component gallery
 
+  Background:
+    Given I use the English gallery in Local or signed Server mode
+
   Scenario Outline: Resize the chart panel to <width> pixels
     Given the chart gallery has a full row of cards
     When I resize the panel to <width> pixels
@@ -18,6 +21,7 @@ Feature: Chart in the component gallery
     When I open Chart
     Then Visitors shows April through June 2025 with Desktop and Mobile in distinct colors
     And April 1 shows 222 desktop visits and 111 mobile visits and April 2 shows 97 and 48
+    And the footer shows “Trending down by 19.4% this week” followed by TrendingDown
     And each stacked height equals its two series combined
 
   Scenario: Read Traffic Sources
@@ -63,10 +67,11 @@ Feature: Chart in the component gallery
     When I inspect January
     Then the revenue bar represents 38,400 and February follows it on the same scale
 
-  Scenario: Compare the grouped and stacked examples
+  Scenario: Compare the regional and stacked examples
     Given the bar cards are visible
-    When I compare the grouped and stacked examples
-    Then regional colors follow their legend and Visitors by Device shows April 1 through April 8
+    When I compare the regional and stacked examples
+    Then Revenue by Region has one colored bar per region and no grouped subseries
+    And regional colors follow their legend and Visitors by Device shows April 1 through April 8
     And each stack agrees with the device table and Signups has rounded ends
 
   Scenario: Compare Orders, Refunds, Top Products and Page Views
@@ -80,6 +85,7 @@ Feature: Chart in the component gallery
     Given Net Cash Flow is visible
     When I inspect January 2025
     Then the signed value is 9,000 above zero and months with net losses fall below zero
+    And January shows Jan 2025 and Net $9.0K while June shows Jun 2025 and Net -$900
 
   Scenario: Read the next six cards
     Given the gradient examples are visible
@@ -98,9 +104,11 @@ Feature: Chart in the component gallery
     When I compare Active Users, Sessions and Revenue vs Last Year
     Then the area fills end at their baselines and the two revenue series stay separate
     And January shows 38,400 against 31,900
+    And its tooltip lists Jan, 2025 $38K, 2024 $32K and Change +20.4%
 
   Scenario: Choose Replay
     Given the visible charts have finished their opening animation
+    And RotateCw precedes Replay on the fixed toolbar
     When I choose Replay
     Then the visible cards repeat their opening animations with the same data and scroll position
 
@@ -120,12 +128,14 @@ Feature: Chart in the component gallery
     Given the 2025 income statement is visible
     When I inspect Automotive
     Then Automotive contributes 82,056,000,000 dollars through one band to Total Revenue
-    And the annual heading and category amounts agree
+    And TSLA Income Statement shows FY 2025 above the diagram
+    And the headline reads “$82056.0M of revenue, down 6.3% year over year”
 
   Scenario: Compare the two years
     Given the 2024 statement is visible
     When I compare the two years
     Then each year shows its own thirteen categories and matching flow amounts without reusing the other year
+    And FY 2024 shows “$87604.0M of revenue, down 3.5% year over year”
 
   Scenario: Narrow the page
     Given the cards occupy several columns
@@ -137,7 +147,8 @@ Feature: Chart in the component gallery
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | Beautiful Charts & Graphs. |
+      | Chart | Beautiful Charts & Graphs. |
+    And there is no score editor, Tuesday update, Reset or zoom control
 
   Scenario: Read the last stack in Visitors by Device
     Given the April device chart is visible
@@ -153,7 +164,7 @@ Feature: Chart in the component gallery
     Given Intraday Price is visible
     When I compare the trace with the time scale
     Then the trace starts at 09:30 with 148.39 and ends at 14:41 with 150.00
-    And the remaining time range has no price trace
+    And the remaining time range from 14:42 to 16:00 has no price trace
 
   Scenario: Read two columns of charts
     Given the panel measures 608 pixels wide

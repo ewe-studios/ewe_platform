@@ -42,14 +42,14 @@ I open the application and find the Combobox control.
 
 #### Narratives
 
-1. The sample permits at most two frameworks and already shows two chips.
-2. I attempt a third selection.
-3. I observe that two chips remain selected.
+1. I select React and Angular in Maximum selections.
+2. I try to add Astro.
+3. I observe that React and Angular remain selected.
 
 #### Activities
 
-- I attempt a third selection.
-- I confirm that two chips remain selected.
+- I try to add Astro.
+- I confirm that React and Angular remain selected.
 
 ## Entities and aggregates
 
@@ -58,7 +58,7 @@ I open the application and find the Combobox control.
 
 ## End
 
-I see that two chips remain selected.
+I see that React and Angular remain selected.
 
 ## Checks
 
@@ -77,3 +77,13 @@ See the [source evidence](research/01-source.md).
 - [SearchableList](../27-searchable-list/STORY.md)
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Gallery outcomes
+
+I can confirm SvelteKit with Enter or keep Astro with Escape.
+I can select Tea in Groups. Coffee cannot replace it.
+I can add Northbridge College from an empty search and select it.
+I can remove React without losing Angular. The report shows the remaining name.
+I can select React and Angular in Maximum selections. I must remove one before I can add Astro.
+
+[All 29 examples](checks/04-acceptance/gallery.feature) · [Section layout](checks/04-acceptance/visuals.md)

@@ -13,15 +13,15 @@ Feature: DescriptionList Gallery story
 
     Scenario: Compare layout options
       Given the description list shows a Markdown value and a separator
-      When I change the column layout
-      Then the value remains beside its label in reading order and the separator starts a new row
+      When I enable Vertical and clear Bordered
+      Then each label sits above its value and the blank separator follows Author
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Compare layout options | The value remains beside its label in reading order and the separator starts a new row. |
+| Compare layout options | Each label sits above its value and the blank separator follows Author. |
 
 ## Scope
 
@@ -55,13 +55,7 @@ Run the case in the preview and detail where available. Record each result for L
 
 ## Named acceptance checks
 
-- **Reference behavior.** Open. The toolbar changes size, vertical layout, and borders. Exercise the applicable controls and assert the described result. [description_list_story.rs:133](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/description_list_story.rs#L133)
-- **Reference behavior.** Open. The list uses three columns with data-driven Markdown labels, values, spans, and separators. Exercise the applicable controls and assert the described result. [description_list_story.rs:146](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/description_list_story.rs#L146)
-- **Vertical layout.** Open. Apply this option and compare layout and accessible label/value order. [description_list_story.rs:133](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/description_list_story.rs#L133)
-- **Bordered layout.** Open. Apply this option and compare layout and accessible label/value order. [description_list_story.rs:133](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/description_list_story.rs#L133)
-- **Size change.** Open. Apply this option and compare layout and accessible label/value order. [description_list_story.rs:133](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/description_list_story.rs#L133)
-- **Markdown labels.** Open. Verify this data-driven entry renders in the correct place. [description_list_story.rs:146](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/description_list_story.rs#L146)
-- **Markdown values.** Open. Verify this data-driven entry renders in the correct place. [description_list_story.rs:146](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/description_list_story.rs#L146)
-- **Column spans.** Open. Verify this data-driven entry renders in the correct place. [description_list_story.rs:146](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/description_list_story.rs#L146)
-- **Separators.** Open. Verify this data-driven entry renders in the correct place. [description_list_story.rs:146](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/description_list_story.rs#L146)
-- **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/description_list_story.rs#L107)
+Use the [section measurements and state checks](../checks/04-acceptance/visuals.md).
+Run every [gallery scenario](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+The eight labels use plain text. The values use Markdown. The separator has no text.
+The toolbar controls size, orientation and borders. It never changes the three-column grouping.

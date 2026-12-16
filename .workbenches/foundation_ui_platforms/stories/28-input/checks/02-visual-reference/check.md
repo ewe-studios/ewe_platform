@@ -16,7 +16,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Show a formatted phone value | the phone mask is active and the raw value is 4155550123 | I view the field | the displayed value is (415)-555-0123 |
+| Show a formatted phone value | the phone mask is active and the raw value is 4155550198 | I view the field | the displayed value is (415)-555-0198 |
 
 ## Gallery
 
@@ -24,7 +24,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Compare raw and formatted text | the Phone mask example is open | I type 4155550123 | the two readouts distinguish the digits from the formatted value |
+| Compare raw and formatted text | the Phone mask example is open | I type 4155550198 | the readouts show (415)-555-0198 and 4155550198 |
 
 ## Record the result
 
@@ -42,3 +42,5 @@ python3 -B checks/visual-reference/check.py --story 28-input
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+[Section measurements and negative checks](../04-acceptance/visuals.md) apply to all three captures.

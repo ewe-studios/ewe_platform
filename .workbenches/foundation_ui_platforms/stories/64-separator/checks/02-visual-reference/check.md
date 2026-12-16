@@ -20,16 +20,9 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 Open the [gallery feature](../../features/03-story.md).
 
-| Example | Set up | Do | Check |
-| --- | --- | --- | --- |
-| Horizontal lines span across content and vertical lines divide adjacent items | The Horizontal and Vertical examples are visible | I inspect the solid and dashed examples | Horizontal lines span across content and vertical lines divide adjacent items |
-| The solid line is continuous and the dashed line has repeated gaps | The Vertical example has Solid and Dashed styles | I inspect each line between the adjacent items | The solid line is continuous and the dashed line has repeated gaps |
-
-Use the gallery acceptance checks for these examples.
-
-- Horizontal
-- Vertical
-- In Context
+Compare [all six cases](../04-acceptance/gallery.feature) against the [section measurements](../04-acceptance/visuals.md).
+Only the light image exists. Check dark theme tokens separately.
+The source specifies both compact dashed dividers. The image cannot confirm their paint.
 
 ## Record the result
 

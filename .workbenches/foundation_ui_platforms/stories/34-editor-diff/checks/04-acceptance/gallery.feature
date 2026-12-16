@@ -1,5 +1,8 @@
 Feature: EditorDiff in the component gallery
 
+  Background:
+    Given I use Local or signed Server mode at a width of 640 or 1320 pixels
+
   Scenario: Open Editor Diff
     Given I have the component gallery open
     When I open Editor Diff
@@ -44,7 +47,7 @@ Feature: EditorDiff in the component gallery
   Scenario: Choose gutters on the left
     Given the line numbers face the center
     When I choose gutters on the left
-    Then both number columns move to the left of their source and line 10 stays aligned
+    Then only the Original number column moves left and line 10 stays aligned
 
   Scenario: Choose center-facing gutters
     Given both gutters are on the left
@@ -52,7 +55,7 @@ Feature: EditorDiff in the component gallery
     Then the left number column moves to the right of Original and the other stays left of Modified
 
   Scenario: Choose Icons before line numbers
-    Given both panes show change symbols
+    Given Facing center is checked and Icons before line numbers is clear
     When I choose Icons before line numbers
     Then Original shows source, minus and number in that order
     And Modified shows number, plus and source in that order
@@ -293,7 +296,7 @@ Feature: EditorDiff in the component gallery
   Scenario: Disable the icons option with Both on left
     Given Icons before line numbers is enabled with Both on left
     When I disable the icons option with Both on left
-    Then each row shows its symbol, number and source in that order
+    Then each changed row shows its symbol, number and source in that order
 
   Scenario: Scroll across the modified schedule sentence
     Given both panes are narrow

@@ -1,6 +1,6 @@
 # Plan for Rating behavior
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. Product work stays paused pending review of these revisions.
 
 ## Implementation
 
@@ -13,6 +13,8 @@ The owner approves this plan on 15 December 2026.
 - Start with a fresh fixture and confirm the starting state.
 - Observe the control through its public behavior contract without a renderer.
 - Verify that the rating changes to four.
+- From five, select one and expect zero. Repeat from five with two and expect one.
+- Reject any change from disabled input.
 - Record the input path and observed result. Keep the result pending until the check runs.
 
 ## Reference

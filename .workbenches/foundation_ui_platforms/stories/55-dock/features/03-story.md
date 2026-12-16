@@ -84,3 +84,11 @@ Rule: Restore layout is disabled
 Use the [proposed plan](../plans/03-story.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+[Section measurements and visual checks](../checks/04-acceptance/visuals.md) distinguish the captured split from the requested width.
+
+## Gallery contract
+
+Run all 19 [gallery scenarios](../checks/04-acceptance/gallery.feature) in local and signed server modes.
+Each run starts with a fresh Dock. The five visible bodies belong to Explorer, Editor, Preview, Outline and Terminal.
+Save the current groups, sizes and active tabs. Change them before restoring. Reject a reset to startup defaults.

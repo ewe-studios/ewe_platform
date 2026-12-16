@@ -2,12 +2,12 @@
 
 ## Context
 
-This example tracks the image position and description. Compare light and dark themes with the same content.
+The frame centers one remote illustration. Compare light and dark themes with the same content.
 
 ## Scenarios
 
 ```gherkin
-Feature: Recover from a missing image
+Feature: Center the remote illustration
 
   Rule: The frame keeps the illustration centered
 
@@ -33,8 +33,10 @@ L1. The frame keeps the illustration centered.
 
 ## Invariants
 
-I1. Each position has its own description even on failure.
-I2. Repeating an observation leaves the image position and description unchanged.
+I1. The 96 pixel high picture keeps its 397 to 242 proportions.
+I2. The frame keeps four rounded corners and a one-pixel border.
+
+[Compare the measured frame and artwork](../checks/04-acceptance/visuals.md).
 
 ## Verification
 

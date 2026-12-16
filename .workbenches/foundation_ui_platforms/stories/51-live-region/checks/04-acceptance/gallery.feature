@@ -5,6 +5,8 @@ Feature: LiveRegion in the component gallery
     When I open LiveRegion
     Then Polite and Assertive appear in order with Save and Fail Save
     And the initial status reads Not saved
+    And each outlined frame centers one text button and its region
+    And neither icons nor Reset appear
 
   Scenario: Activate Save
     Given a screen reader is speaking and Save has focus
@@ -21,6 +23,7 @@ Feature: LiveRegion in the component gallery
     Given the reader is speaking and Fail Save has focus
     When I activate Fail Save
     Then Could not save: disk full interrupts current speech without moving focus
+    And the count stays unchanged and the reader announces the error only once
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

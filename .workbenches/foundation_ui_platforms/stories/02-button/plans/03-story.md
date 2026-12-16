@@ -1,20 +1,27 @@
 # Plan for Button gallery example
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. This revision awaits review.
 
 ## Implementation
 
-- Set up the fixture so the save sample shows a loading indicator after the first activation.
-- Use the public control interface to perform the action in the [scenario](../features/03-story.md).
-- Expose the result for inspection so the check can confirm that the gallery records one accepted Save action and shows its completion.
+- Open Button with Size: Medium and Options above Pressed style.
+- Follow the [twelve sections](../features/03-story.md#gallery-acceptance-checks) in order.
+- Keep shared options and selection controls in sync. Apply Loading only to the affected examples.
+- Keep application Save controls and action receipts outside this gallery.
 
 ## Test
 
-- Start with a fresh fixture and confirm the starting state.
-- Exercise the example in Local and signed Server modes where supported.
-- Verify that the gallery records one accepted Save action and shows its completion.
-- Record the input path and observed result. Keep the result pending until the check runs.
+- Run the [26 scenarios and four size rows](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+- Compare word order, symbols, progress arcs, joined edges, sizes and the final scroll position.
+- Reject repeated activation during Loading. Check that caret actions open no menu.
+- Compare the [three Kit images](../research/01-source.md#reference-images). Use the [measurements](../checks/04-acceptance/visuals.md). Record missing evidence separately.
 
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Kit captures
+
+- [Light top](../../../design/explorer-review/reference/light/10-button.jpg)
+- [Light continuation](../../../design/explorer-review/reference/light/10-button-page2.jpg)
+- [Dark top](../../../design/explorer-review/reference/dark/10-button.jpg)

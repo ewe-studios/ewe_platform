@@ -3,7 +3,8 @@ Feature: Command in the component gallery
   Scenario: Open Command
     Given I have the component gallery open
     When I open Command
-    Then Inline, Dialog, Quick actions, Scrollable, Variable-height rows, Search panel and Last confirmed appear in order
+    Then Inline, Dialog, Quick actions, Scrollable, Variable-height rows and Search panel appear in order
+    And Last confirmed is absent until the first confirmation
 
   Scenario: Read Suggestions
     Given Inline is open
@@ -15,6 +16,7 @@ Feature: Command in the component gallery
     Given Inline has focus
     When I search for smile
     Then Search Emoji remains available through its alternate name
+    And Enter reports section 0, row 1
 
   Scenario: Choose Open Menu
     Given the dialog is closed
@@ -25,12 +27,12 @@ Feature: Command in the component gallery
   Scenario: Search for Calculator
     Given the dialog is open
     When I search for Calculator
-    Then only Calculator matches and the count is one
+    Then only Calculator matches and the counter reads “1 matches”
 
   Scenario: Press Enter
     Given the enabled Calendar command is highlighted
     When I press Enter
-    Then the dialog closes and Last confirmed identifies Calendar
+    Then the dialog closes and Last confirmed reads section 0, row 0
 
   Scenario: Dismiss the next dialog with Escape
     Given a result is already confirmed
@@ -40,12 +42,13 @@ Feature: Command in the component gallery
   Scenario: Press Down
     Given Quick actions has focus
     When I press Down
-    Then the next action becomes current without opening a search field
+    Then the current action changes from New File to Duplicate without a search field
+    And Enter reports section 0, row 1
 
   Scenario: Move down past the visible commands
     Given the first scrollable command is visible
     When I move down past the visible commands
-    Then the highlighted row stays in view while the surrounding page stays in place
+    Then after twelve Down presses Globe stays highlighted in view while the surrounding page stays in place
 
   Scenario: Read both custom rows
     Given the variable rows are visible
@@ -68,7 +71,8 @@ Feature: Command in the component gallery
   Scenario: Search for a nonexistent symbol
     Given the stock panel is open
     When I search for a nonexistent symbol
-    Then No stock found. replaces the results
+    Then a Search icon appears above “No stock found.” without any stock rows
+    And the palette keeps its 320 pixel height and Enter confirms nothing
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -99,6 +103,7 @@ Feature: Command in the component gallery
     Given Quick actions is visible
     When I read its three actions
     Then New File, Duplicate and Move to Trash appear in order
+    And Enter on New File reports section 0, row 0
 
   Scenario: Read the four groups
     Given Scrollable is visible
@@ -119,6 +124,7 @@ Feature: Command in the component gallery
     Given the stock search has one Tesla result
     When I confirm TSLA.US
     Then the dialog closes and Last confirmed reads TSLA.US
+    And reopening Search Stocks restores the empty field and five Popular quotes
 
   Scenario: Read the five Popular rows
     Given the search panel has no query
@@ -134,4 +140,4 @@ Feature: Command in the component gallery
   Scenario: Read its empty query
     Given the general command dialog opens
     When I read its empty query
-    Then the placeholder reads Type a command or search... and the result count is six
+    Then the placeholder reads Type a command or search... and the counter reads “6 matches”

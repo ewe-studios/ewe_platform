@@ -8,30 +8,11 @@
 
 Compare the same example and theme. Record which visible details agree and which differ.
 
-## Styled component
+## Styled component and gallery
 
-Open the [styled component feature](../../features/02-styled-component.md).
-
-| Example | Set up | Do | Check |
-| --- | --- | --- | --- |
-| Only the outlined fixture has a visible outline and both keep their headings | Default and Outlined groups contain the same controls | I render both groups | Only the outlined fixture has a visible outline and both keep their headings |
-
-## Gallery
-
-Open the [gallery feature](../../features/03-story.md).
-
-| Example | Set up | Do | Check |
-| --- | --- | --- | --- |
-| Product updates changes and its neighbor choices stay as they are | The Default example shows Email notifications | I toggle Product updates | Product updates changes and its neighbor choices stay as they are |
-| Dark alone shows the selected state | The Outlined example offers Light, Dark and System | I choose Dark | Dark alone shows the selected state |
-
-Use the gallery acceptance checks for these examples.
-
-- Default
-- Filled
-- Outlined
-- Without Title
-- Custom Style
+Compare the [five section measurements](../04-acceptance/visuals.md) with the [styled component](../../features/02-styled-component.md).
+Run the [12 gallery cases](../04-acceptance/gallery.feature) against the [story](../../features/03-story.md).
+The light capture stops before the last border. Record the dark comparison as open.
 
 ## Record the result
 

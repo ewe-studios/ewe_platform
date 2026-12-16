@@ -40,3 +40,7 @@ I1. Updates do not move focus into the status region.
 Render the case with the configured theme. Compare the output and inspect the accessibility tree where the case specifies it. See the [proposed plan](../plans/02-styled-component.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+Expose one accessible message per populated region. Keep the same priority when the text changes.
+Use polite priority for the count and assertive priority for the error.
+Compare the [initial rows and text alignment](../checks/04-acceptance/visuals.md).

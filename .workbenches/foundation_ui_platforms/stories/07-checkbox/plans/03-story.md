@@ -1,6 +1,6 @@
 # Plan for Checkbox gallery example
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. The revised checks await review. Product work remains on hold.
 
 ## Implementation
 
@@ -18,3 +18,6 @@ The owner approves this plan on 15 December 2026.
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+Compare [light](../../../design/explorer-review/reference/light/14-checkbox.jpg) and [dark](../../../design/explorer-review/reference/dark/14-checkbox.jpg) against the [visual checks](../checks/04-acceptance/visuals.md).
+Run the [gallery cases](../checks/04-acceptance/gallery.feature) in Local and in-process Server modes. Compare all five sections in order. Check keyboard focus, help clicks, the last line and the separate link. Reject changes to unrelated options.

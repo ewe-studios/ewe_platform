@@ -81,3 +81,11 @@ Kit registers `AlertDialogStory` for this component. The proposed plans need own
 [79-dialog](../79-dialog/STORY.md) · [02-button](../02-button/STORY.md)
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Reference comparison
+
+[Section measurements and open states](checks/04-acceptance/visuals.md) · [Local Kit image](../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 36 cases.
+The light image shows seven full groups and part of Keyboard. Use source evidence for the remaining states.
+The gallery reports choices through notifications. The Base check verifies that cancellation preserves application data.

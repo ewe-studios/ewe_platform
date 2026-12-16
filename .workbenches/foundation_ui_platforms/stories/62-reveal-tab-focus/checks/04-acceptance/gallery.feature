@@ -6,24 +6,25 @@ Feature: RevealTabFocus in the component gallery
     Then Fields 1 through 4 precede the inner scrolling form
     And Fields 5 through 10 are inside it and Fields 11 through 14 follow
     And each empty field shows its numbered placeholder from Value 1 through Value 14
+    And no extra section, field, reset button or icon appears
 
   Scenario: Press Tab
-    Given Field 4 has focus
+    Given Field 4 has focus and the outer viewport clips Field 5
     When I press Tab
     Then Field 5 receives focus and its label and Value 5 placeholder are visible
 
   Scenario: Press Tab within the form
     Given Field 9 has focus near the bottom of the inner area
     When I press Tab within the form
-    Then Field 10 comes fully into view with the Value 10 placeholder
+    Then Field 10 receives focus and comes fully into view with the Value 10 placeholder
 
   Scenario: Press Tab out of the form
     Given Field 10 has focus
     When I press Tab out of the form
-    Then Field 11 becomes visible in the outer area
+    Then Field 11 receives focus and becomes fully visible in the outer area
 
   Scenario: Press Shift and Tab
-    Given Field 11 has focus
+    Given Field 11 has focus and the inner form shows its first row
     When I press Shift and Tab
     Then Field 10 regains focus and the inner area reveals it
 
@@ -37,13 +38,20 @@ Feature: RevealTabFocus in the component gallery
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | Scroll areas keep the focused control in view during keyboard navigation. |
+      | Reveal Tab Focus | Scroll areas keep the focused control in view during keyboard navigation. |
       | Nested scroll areas | Click Field 1, then press Tab or Shift+Tab. Fields 5–10 scroll inside the form. |
 
   Scenario: Type Draft in Field 10
     Given Field 10 shows Value 10
     When I type Draft in Field 10
     Then Draft replaces the placeholder without a Value 10 prefix
+    And all other fields remain empty
+
+  Scenario: Return to a draft after scrolling away
+    Given only Field 10 contains Draft
+    And I have moved back to Field 4 with Shift+Tab
+    When I press Tab until Field 10 receives focus
+    Then only Field 10 contains Draft and all other fields remain empty
 
   Scenario: Inspect the initial scroll position
     Given the gallery uses the reference window size

@@ -13,7 +13,7 @@ Feature: Textarea Themed component
 
     Scenario: Keep wrapped text readable
       Given a narrow textarea holds a long sentence
-      When I turn wrapping on
+      When I open the field with wrapping enabled
       Then the sentence continues on the next display line and its value stays intact
 ```
 
@@ -40,3 +40,7 @@ I1. Each example has its own draft.
 Render the case with the configured theme. Compare the output and inspect the accessibility tree where the case specifies it. See the [proposed plan](../plans/02-styled-component.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+
+Compare the [eight section layouts](../checks/04-acceptance/visuals.md). No Wrap preserves hard breaks.
+Auto Grow stops at five rows. The token editor stops at six. Check both overflow directions separately.

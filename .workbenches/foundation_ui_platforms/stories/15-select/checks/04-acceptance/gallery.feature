@@ -10,12 +10,14 @@ Feature: Select in the component gallery
   Scenario: Search for Japan
     Given the country menu is open
     When I search for Japan
-    Then the only matching row reads Japan and the trigger keeps the previous selection
+    Then only Japan appears under J and the trigger still reads Argentina (AR)
+    And Values still shows Country: Some("AR")
 
   Scenario: Use Clear
-    Given Japan is the selected country
+    Given Japan and Orange are selected
     When I use Clear
-    Then the country field and country report clear together and the fruit stays unchanged
+    Then Please select and ChevronDown replace Japan (JP) and Close
+    And Values shows Country: None and fruit: Some("Orange")
 
   Scenario: Read the fruit order
     Given the fruit menu is open
@@ -23,7 +25,7 @@ Feature: Select in the component gallery
     Then Apple, Orange, Banana, Grape, Pineapple, the long Watermelon entry and Avocado appear in order
 
   Scenario: Choose the long Watermelon entry
-    Given the fruit field is narrow
+    Given the fruit trigger is 280 logical pixels wide and its menu is 400 logical pixels wide
     When I choose the long Watermelon entry
     Then its label stays within the trigger and the fruit report retains the full title
     And the title reads “Watermelon & This is a long long long long long long long long long title”
@@ -31,7 +33,7 @@ Feature: Select in the component gallery
   Scenario: Choose Slint
     Given the UI choices are visible
     When I choose Slint
-    Then the trigger shows the UI prefix and Slint
+    Then the trigger reads UI: Slint and Values shows UI: Some("Slint")
     And the UI value report matches without changing Language
 
   Scenario: Scroll to its final option
@@ -43,11 +45,12 @@ Feature: Select in the component gallery
     Given the language menu is open
     When I search for Rust
     Then Rust remains and Go, C++ and JavaScript disappear
+    And Language: None stays in Values until confirmation
 
   Scenario: Confirm the language
     Given Rust is the only result
     When I confirm the language
-    Then the Language prefix and Rust appear together and the language report agrees
+    Then the closed trigger reads Language: Rust and Values shows Language: Some("Rust")
 
   Scenario: Open Empty
     Given the empty example is closed
@@ -55,14 +58,14 @@ Feature: Select in the component gallery
     Then No Data appears without a selectable result
 
   Scenario: Choose a dialing region
-    Given the phone control is visible
-    When I choose a dialing region
-    Then the unframed region control changes without replacing the entered phone number or Send
+    Given the phone control shows CN and contains 123456
+    When I change CN to JP
+    Then the unframed region shows JP beside 123456 and Send
 
   Scenario: Enable Disabled
-    Given a country and fruit are selected
+    Given Argentina and Orange are selected
     When I enable Disabled
-    Then the country, fruit, prefix, height and search controls reject changes and retain their values
+    Then the country, fruit, prefix, height, search and Empty controls reject changes and retain their values
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

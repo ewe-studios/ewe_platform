@@ -2,7 +2,7 @@
 
 ## Context
 
-Kit registers `HoverCardStory` for this component. Use Long Content and Timing as the visual reference. These scenarios describe proposed Foundation outcomes.
+Kit registers `HoverCardStory` for this component. Check all five sections against the [measured Kit layout](../checks/04-acceptance/visuals.md). These scenarios describe proposed Foundation outcomes.
 
 ## Actions
 
@@ -16,6 +16,9 @@ The gallery connects the example to user input. It leaves the application data u
 
 - L1. I scroll inside the card. I can read the remaining documentation without moving the parent page.
 - L2. When I leave a slow trigger before its opening delay expires, no card appears after the delay.
+
+- L3. All eleven triggers start closed. Only the hovered example opens.
+- L4. Each card keeps its text and anchor through the crossing. Leaving both regions starts the close delay.
 
 ## Invariants
 
@@ -53,7 +56,8 @@ Feature: HoverCard — Gallery acceptance
 
 ## Verification
 
-Run the same example in Local and signed Server modes. Compare the complete visible result and action count.
+Run the desktop cases in Local and in-process Server modes.
+Verify the external signed Server separately. Compare the complete visible result and action count.
 Check all scenarios against their stated results. Record any difference before visual review.
 
 [Story](../STORY.md) · [Proposed plan](../plans/03-story.md) · [Source evidence](../research/01-source.md) · [Writing check](../checks/01-coverage/check.md)
@@ -71,4 +75,4 @@ Keep a capture for each layout. The source links identify examples only.
 | Rich Content | The avatar and account name describe the same profile. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/hover_card_story.rs#L75-L112) |
 | Long Content | The final line scrolls independently of the page. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/hover_card_story.rs#L122-L189) |
 | Timing | The fast card opens before the slow card for equal dwell time. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/hover_card_story.rs#L194-L214) |
-| Position | Each corner aligns with its named trigger. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/hover_card_story.rs#L219-L272) |
+| Position | Top anchors open below. Bottom anchors open above. Check left, center and right alignment. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/hover_card_story.rs#L219-L272) |

@@ -36,3 +36,18 @@ Rule: The main branch and UTF-8 appear in their assigned regions
 Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
+
+## Layout checks
+
+Use the [Kit measurements](../checks/04-acceptance/visuals.md) for the seven strips.
+Compare the light image and check theme roles separately in dark mode.
+
+```gherkin
+Rule: Progress stays between the pinned groups
+
+  Scenario: Keep the center clear of both ends
+    Given Application shows Connected and All changes saved beside Bell and 3
+    When I render the bar at 760 logical pixels
+    Then the 45 percent ring and Syncing… share the available middle space
+    And neither group overlaps the progress display
+```

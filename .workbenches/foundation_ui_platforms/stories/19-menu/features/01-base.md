@@ -6,6 +6,9 @@ The base control specifies the Menu result for a consumer that has no renderer.
 
 [Source evidence](../research/01-source.md)
 
+Search and Search (medium icon) use SearchAll. The first context menu calls this action Search All.
+The shortcut uses Shift and F with Command on macOS or Control elsewhere.
+
 ## Scenarios
 
 ```gherkin

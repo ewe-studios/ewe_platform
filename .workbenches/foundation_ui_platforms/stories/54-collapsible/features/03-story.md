@@ -8,7 +8,8 @@ The gallery registers [CollapsibleStory](https://github.com/longbridge/gpui-kit/
 
 ## Verbs (actions)
 
-- Expand Notification settings.
+- Open and close summaries. Change notification checkboxes.
+- Activate Billing, Add key and More independently. Open and close both folders.
 
 ## Scope
 
@@ -16,7 +17,9 @@ Use the controls and examples named below in the component explorer or the linke
 
 ## Laws
 
-- Its options become visible below the trigger.
+- On first use, only Push has a check mark. Closing Settings preserves all three values.
+- Each trigger changes its own details. Billing, Add key and More leave the examples unchanged.
+- The seven sections retain their order and exact content in both delivery modes.
 
 ## Invariants
 
@@ -25,19 +28,19 @@ Use the controls and examples named below in the component explorer or the linke
 ## Scenarios
 
 ```gherkin
-Rule: Its options become visible below the trigger
+Rule: Push, Email and SMS appear below the trigger with only Push checked
 
-  Scenario: Its options become visible below the trigger
-    Given The Settings example shows Notification settings
+  Scenario: Push, Email and SMS appear below the trigger with only Push checked
+    Given I closed the initially open Notification settings
     When I expand Notification settings
-    Then Its options become visible below the trigger
+    Then Push, Email and SMS appear below the trigger with only Push checked
 ```
 
 ```gherkin
 Rule: The child row appears with its own details still hidden
 
   Scenario: The child row appears with its own details still hidden
-    Given The Nested example has a closed parent and child
+    Given I closed components while ui was closed
     When I open the parent without activating the child
     Then The child row appears with its own details still hidden
 ```
@@ -50,9 +53,11 @@ Rule: The child row appears with its own details still hidden
 - **Settings**. Expand Notification settings and check each option can keep its value after collapse. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L371-L419)
 - **Row actions**. Use a separate row action without expanding the row. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L427-L495)
 - **Nested**. Open a parent and then test the independent child trigger. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L500-L533)
-- **Profile**. Expand the Profile summary and check that its details remain grouped under it. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L540-L575)
+- **Profile**. Close Profile and reopen it. Keep JL and @huacnlee above the three fields. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs#L540-L575)
 
 ## Kit sections and images
+
+[Section measurements and visual checks](../checks/04-acceptance/visuals.md)
 
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 

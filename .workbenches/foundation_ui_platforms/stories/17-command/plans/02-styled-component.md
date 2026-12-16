@@ -1,6 +1,6 @@
 # Plan for Styled Command
 
-The owner approves this plan on 15 December 2026.
+The owner approved the earlier plan on 15 December 2026. The revised plan awaits review.
 
 ## Implementation
 
@@ -20,3 +20,7 @@ The owner approves this plan on 15 December 2026.
 Use the [source evidence](../research/01-source.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+Measure the four embedded palettes and the list viewport against the [layout examples](../features/02-styled-component.md).
+Check icon order, the check mark, shortcut alignment and the muted Calculator text.
+Compare the compact row with the expanded row and its detail. Verify that the empty stock message sits below Search.

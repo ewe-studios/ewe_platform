@@ -15,34 +15,35 @@ As an application user, I want to reveal details without giving up the surroundi
 
 ## Start
 
-The Settings example shows Notification settings.
+The page shows Basic, Row trigger, Bottom trigger, Settings, Row actions, Nested and Profile in order.
+Notification settings, API Keys, components and Profile start open.
+The order, password answer, usage breakdown and ui folder start closed.
 
 ## Behaviours
 
-- The inner group remains closed.
-- The detail appears under its trigger and the indicator changes direction.
+Each trigger changes one panel. A hidden child keeps its state.
+Billing, Add key and More leave the panels and their contents unchanged.
 
 ## Examples
 
 ### Narratives
 
-1. The Settings example shows Notification settings.
-2. Expand Notification settings.
-3. Its options become visible below the trigger.
+1. I enable Email notifications. I close Settings and open it again. Push and Email remain checked. SMS remains clear.
+2. I open ui. I close components. Only main.rs remains. I reopen components and find the same three files under ui.
 
 ### Activities
 
-- Check the main interaction from the explorer.
-- Closing the group hides its options and preserves their values.
+- Compare the order summary, question and usage card before and after expansion.
+- Check all three notification checkboxes and each key action.
+- Open both folders independently. Collapse Profile and check that JL and @huacnlee remain.
 
 ## Entities and aggregates
 
-- The example owns its inputs and reports the visible result.
-- Collapsible groups the state used in the example. An outer group contains a closed inner group.
+Seven examples share eight independent disclosure states. Settings owns three independent checkbox values.
 
 ## End
 
-Its options become visible below the trigger.
+The visible details match each trigger. Closing a panel hides its details and keeps its summary.
 
 ## Checks
 

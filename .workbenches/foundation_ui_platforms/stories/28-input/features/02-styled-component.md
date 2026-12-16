@@ -12,20 +12,27 @@ Feature: Input Themed component
   Rule: The user can show a formatted phone value
 
     Scenario: Show a formatted phone value
-      Given the phone mask is active and the raw value is 4155550123
+      Given the phone mask is active and the raw value is 4155550198
       When I view the field
-      Then the displayed value is (415)-555-0123
+      Then the displayed value is (415)-555-0198
+
+    Scenario: Compare account actions
+      Given both accounts have values
+      When I compare the two rows
+      Then both rows have Search and Info
+      And only the enabled row has Close before Info
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Show a formatted phone value | The displayed value is (415)-555-0123. |
+| Show a formatted phone value | The displayed value is (415)-555-0198. |
+| Compare account actions | The disabled account omits Close. |
 
 ## Scope
 
-Own the appearance and accessibility needed to show a formatted phone value. The base contract owns value changes and effects.
+Own the appearance and accessibility for masks, content roles, icons and field groups. The base contract owns value changes and effects.
 
 ## Laws
 

@@ -1,6 +1,6 @@
 # Plan for InputGroup · Gallery story
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
+This revision awaits owner review. Product work remains paused. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -8,10 +8,9 @@ The owner approves this plan on 15 December 2026. See the [feature](../features/
 2. I click disabled Search.
 3. Verify that Search produces zero actions and the field value stays the same.
 
-Open the matching example in the gallery. Run the case in Local and signed Server modes where supported.
+Open the matching example in the gallery. Run the case in Local and signed Server modes for each case.
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the gallery story to the outcome in the feature.
-3. Run the case and record the observed result.
+Run all 23 scenarios from fresh sessions. Check every section and the extra actions in the visual table.
+Use the [section checks](../checks/04-acceptance/visuals.md) and [Kit capture](../../../design/explorer-review/reference/light/37-input-group.jpg).

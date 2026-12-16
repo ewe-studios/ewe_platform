@@ -1,6 +1,6 @@
 # Plan for Styled Menu
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. These corrections await review.
 
 ## Implementation
 
@@ -20,3 +20,8 @@ The owner approves this plan on 15 December 2026.
 Use the [source evidence](../research/01-source.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+Compare the enabled danger color with plain Rename and disabled Delete Permanently.
+Try keyboard and pointer activation. Preserve the previous report.
+The [closed light image](../../../design/explorer-review/reference/light/43-menu.jpg) shows trigger placement only.
+Use the Kit source for open menus.

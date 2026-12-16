@@ -11,17 +11,17 @@ The base control specifies the Select result for a consumer that has no renderer
 ```gherkin
 Feature: Select behavior
 
-  Rule: The stored value becomes French and the list closes
+  Rule: The stored value becomes Rust and the list closes
 
-    Scenario: Confirm French
-      Given the open Language fixture offers French and shows English as selected
-      When I confirm French
-      Then the stored value becomes French and the list closes
+    Scenario: Confirm Rust
+      Given the open Language fixture offers Rust and shows Go as selected
+      When I confirm Rust
+      Then the stored value becomes Rust and the list closes
 ```
 
 ## Verbs (actions)
 
-I confirm French.
+I confirm Rust.
 
 ## Scope
 
@@ -29,7 +29,7 @@ Use values and input events. Theme, layout and gallery navigation belong to late
 
 ## Laws
 
-When I confirm French, the stored value becomes French and the list closes.
+When I confirm Rust, the stored value becomes Rust and the list closes.
 
 ## Invariants
 

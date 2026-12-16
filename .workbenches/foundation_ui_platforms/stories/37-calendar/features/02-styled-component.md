@@ -12,16 +12,16 @@ Feature: Calendar Themed component
   Rule: The user can show the accepted date in its month
 
     Scenario: Show the accepted date in its month
-      Given a two-month calendar shows February and March
-      When I select 4 March
-      Then only 4 March uses the selected style
+      Given Single month shows December 2026 and today is 16 December
+      When I select 15 December
+      Then only 15 December uses the selected style and 16 December keeps the today marker
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Show the accepted date in its month | Only 4 March uses the selected style. |
+| Show the accepted date in its month | Only 15 December uses the selected style and 16 December keeps the today marker. |
 
 ## Scope
 

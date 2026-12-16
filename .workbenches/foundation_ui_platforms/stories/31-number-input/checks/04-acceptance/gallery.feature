@@ -3,8 +3,10 @@ Feature: NumberInput in the component gallery
   Scenario: Open NumberInput
     Given I have the component gallery open
     When I open NumberInput
-    Then Default, Disabled, Suffix, Range, Number format and Custom style are distinct examples
+    Then Default, Disabled, Suffix, Range, Number format and Custom style are the only six examples in that order
     And Default starts at 1
+    And Suffix is empty with Minus unavailable and Info before Plus
+    And Number format exposes 1,234.56 and Custom style starts at 0.9
     And Range starts at 10 with increment unavailable and the disabled input shows 100
 
   Scenario: Increase it once
@@ -31,6 +33,7 @@ Feature: NumberInput in the component gallery
     Given the range value is 1
     When I decrease to the minimum
     Then zero appears and decrement becomes unavailable
+    And a further decrement leaves zero unchanged
 
   Scenario: Increase by one step
     Given the formatted value is 1,234.56
@@ -40,7 +43,7 @@ Feature: NumberInput in the component gallery
   Scenario: Increase the custom value
     Given the custom value is 0.9
     When I increase the custom value
-    Then the next value is 1
+    Then the next value is 1.0
 
   Scenario: Decrease the custom value
     Given the custom value is 1
@@ -55,7 +58,8 @@ Feature: NumberInput in the component gallery
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
     When I read the descriptions below their headings
-    Then each heading has this text
+    Then I read NumberInput as the page title
+    And each heading has this text
       | Heading | Description |
       | Page | Adjust constrained numeric values precisely with typing or increment and decrement controls. |
       | Default | Application-managed step events. |
@@ -66,21 +70,21 @@ Feature: NumberInput in the component gallery
       | Custom style | Appearance-free input with dynamic steps. |
 
   Scenario: Inspect the unsigned field
-    Given the empty numeric fields are visible
+    Given Suffix is empty
     When I inspect the unsigned field
     Then its placeholder reads Unsized Integer
 
   Scenario: Click the Info symbol
-    Given the suffix field has a value
+    Given the suffix field reads 25
     When I click the Info symbol
-    Then the number stays unchanged and no help popup appears
+    Then the number stays at 25 and no help popup appears
 
   Scenario: Increase the custom value from one
-    Given Custom style shows 1
+    Given Custom style shows 1.0
     When I choose its increment button
     Then Custom style shows 1.5
 
   Scenario: Decrease the custom value from one and a half
     Given Custom style shows 1.5
     When I choose its decrement button
-    Then Custom style shows 1
+    Then Custom style shows 1.0

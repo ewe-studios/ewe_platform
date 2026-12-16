@@ -37,6 +37,13 @@ I1. Each example has its own draft.
 
 ## Kit sections and images
 
+[Measured section anchors, content and states](../checks/04-acceptance/visuals.md)
+
+Run all twenty examples in Local and in-process Server modes. The first seven sections share the size control.
+The token composer keeps its own layout. Replace Text changes the selection. Select all to replace the whole draft.
+Chat ignores whitespace. A successful send clears only the chat draft. Token Send reports the content and preserves it.
+
+
 [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
@@ -56,11 +63,11 @@ I1. Each example has its own draft.
 
 ## Verification
 
-Run the case in the preview and detail where available. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).
+Run the case in the preview and detail where available. Record each result for Local and in-process Server modes. See the [proposed plan](../plans/03-story.md).
 
 ## Named acceptance checks
 
-- **Textarea.** Open. Use Insert Text and Replace Text. Compare the resulting multiline draft. [textarea_story.rs:285](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/textarea_story.rs#L285-L317)
+- **Textarea.** Open. Use Insert Text and Replace Text. Compare the inserted characters, selection boundaries and position. [textarea_story.rs:285](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/textarea_story.rs#L285-L317)
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [textarea_story.rs:301](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/textarea_story.rs#L301)
 - **No Wrap.** Open. Enter a long line and check that it stays on one display line. [textarea_story.rs:320](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/textarea_story.rs#L320-L322)
 - **Auto Grow.** Open. Add lines and check that the field grows. [textarea_story.rs:325](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/textarea_story.rs#L325-L327)

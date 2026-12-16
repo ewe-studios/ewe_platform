@@ -3,53 +3,64 @@ Feature: GridLayout in the component gallery
   Scenario: Open GridLayout
     Given I have the component gallery open
     When I open GridLayout
-    Then Revenue shows $48,210 and Up 12% from last week
-    And Orders shows 1,284 with 312 awaiting shipment and Visitors shows 23,906 with Peak at 14:00
-    And Conversion shows 5.4% against 6%, Refunds shows 18 with two needing review and Inventory shows 92% with three products low
-    And Notes is pinned
+    Then Dashboard supplies these exact card texts
+      | Title | Value | Detail |
+      | Revenue | $48,210 | Up 12% from last week |
+      | Orders | 1,284 | 312 awaiting shipment |
+      | Visitors | 23,906 | Peak at 14:00 |
+      | Conversion | 5.4% | Target 6% |
+      | Refunds | 18 | Two need review |
+      | Inventory | 92% | Three products low |
+      | Notes | Pinned | Locked in place: other tiles flow around it |
+    And Drag Handle repeats only the first four cards
+    And all cards except Notes have a lower right resize mark
     And the report reads “Rearrange a tile to see the saved layout.”
 
   Scenario: Drag Orders to an empty position
-    Given the dashboard is editable
-    When I drag Orders to an empty position
-    Then Orders moves once and its saved coordinates reflect its new position
+    Given Dashboard is editable in Free mode
+    When I drag Orders seven rows down
+    Then only Orders changes and the report includes “orders (6, 7) 3×2”
 
   Scenario: Resize Revenue
     Given Revenue is selected
-    When I resize Revenue
-    Then its dimensions change in the layout report without changing $48,210
+    When I drag its corner one column left
+    Then the report includes “revenue (0, 0) 5×4” and Revenue keeps $48,210
 
   Scenario: Try to drag Notes
     Given Notes is pinned
-    When I try to drag Notes
+    When I drag Notes three rows down in Free mode
     Then Notes keeps its position and the neighboring tiles still fit around it
 
   Scenario: Drop a tile onto an occupied space
     Given Prevent collision is enabled
-    When I drop a tile onto an occupied space
-    Then the two tiles do not overlap
+    When I drag Orders three columns right onto Visitors in Free mode
+    Then all seven positions stay fixed and the report reads “Selected: orders”
 
   Scenario: Enable One column
     Given the layout has several columns
     When I enable One column
-    Then the dashboard forms one vertical sequence without losing any tile
+    Then the seven tiles fill one column in reading order without grips
+    And dragging Orders leaves the sequence unchanged
+    And switching One column off restores all seven original areas
 
   Scenario: Try to resize Inventory
-    Given Editable is off
-    When I try to resize Inventory
-    Then the dimensions stay fixed
+    Given Editable is off in Free mode
+    And dragging Orders seven rows down leaves all seven areas unchanged
+    When I try to shrink Inventory by one column and one row
+    Then all seven areas stay fixed and the lower grid keeps its grips
 
   Scenario: Choose Reset layout
-    Given the dashboard has changed
+    Given I shrink Revenue one column and move Orders seven rows down in Free mode
     When I choose Reset layout
     Then the original seven tiles regain their positions and sizes
+    And Free stays active and the report reads “Selected: orders”
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | A grid whose items can be dragged and resized into place. |
+      | GridLayout | A grid whose items can be dragged and resized into place. |
       | Dashboard | Drag a tile to move it and drag its corner to resize it. Click a tile, then use the arrow keys to move it and Shift with the arrow keys to resize it. |
       | Drag Handle | Tiles move only by their header, leaving the body free for its own pointer interaction. |
 
@@ -68,12 +79,13 @@ Feature: GridLayout in the component gallery
       | Notes | 8 | 4 | 4 | 3 |
 
   Scenario: Shrink Revenue beyond its minimum
-    Given Revenue occupies three columns and two rows
+    Given I shrink Revenue to three columns and two rows in Free mode
     When I shrink Revenue beyond its minimum
     Then Revenue keeps three columns and two rows
 
   Scenario: Enlarge Conversion beyond its maximum
-    Given Conversion is eight columns wide and four rows high
+    Given I move Conversion to column 0 and row 7 in Free mode
+    And I resize it to eight columns and four rows
     When I enlarge Conversion beyond its maximum
     Then Conversion keeps eight columns and four rows
 
@@ -88,26 +100,29 @@ Feature: GridLayout in the component gallery
     Then only Horizontal is active and no tile value changes
 
   Scenario: Press Right Arrow on Orders
-    Given Orders has keyboard focus at column 6 and row 0 in Free mode
+    Given I shrink Visitors one column and move it right one column in Free mode
+    And I click Orders at column 6 and row 0
     And Orders spans three columns and two rows with one empty column to its right
     When I press Right Arrow on Orders
     Then Orders advances one column without a size change
     And the saved layout includes “orders (7, 0) 3×2”
 
   Scenario: Press Shift and Right Arrow on Orders
-    Given Orders is three columns wide with room to grow
+    Given I shrink Visitors one column and move it right one column in Free mode
+    And I click Orders at column 6 and row 0
     When I press Shift and Right Arrow on Orders
     Then Orders becomes four columns wide without changing its left edge
 
   Scenario: Drag a tile by its body
     Given the separate Drag Handle example has four tiles
-    When I drag a tile by its body
+    When I drag the Orders body five rows down
     Then none of the four tiles move
 
   Scenario: Drag a header into an empty position
     Given the separate Drag Handle example has four tiles
-    When I drag a header into an empty position
-    Then only the lower grid changes and the dashboard keeps all seven positions
+    When I drag the Orders header five rows down
+    Then only lower Orders moves to column 3 and row 5 with size 3×3
+    And Dashboard keeps all seven positions and its initial report
 
   Scenario: Select Orders before moving any tile
     Given the dashboard has its original layout and no selection

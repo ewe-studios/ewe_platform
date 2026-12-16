@@ -15,30 +15,33 @@ As an application user, I want to resize adjacent areas while keeping both usabl
 
 ## Start
 
-The Programmatic Resize example has a 100 pixel left pane.
+Open Nested Panels, Growing Panel, Flex Behavior and Programmatic Resize in order.
+Both outer panes in Programmatic Resize start at 200 pixels.
+Choose “Compact left → 100” to prepare the reset example.
 
 ## Behaviours
 
-- The first pane stops at 100 pixels.
+- The base fixture stops at 100 pixels. Nested Left stops at 120 and 300. Left 2 stops at 200 and 400.
 - The left pane grows and the right pane shrinks.
 
 ## Examples
 
 ### Narratives
 
-1. The Programmatic Resize example has a 100 pixel left pane.
+1. Choose “Compact left → 100” in Programmatic Resize.
 2. Choose “Reset left → 200”.
 3. The left pane returns to 200 pixels.
 
 ### Activities
 
-- Check the main interaction from the explorer.
-- Check that resizing the left pane preserves both pane names.
+- Drag Bottom above 150 pixels. Compare hiding Left with fixed and growing sides.
+- Compact and reset each outer pane. Check the [right pane discrepancy](research/01-source.md#right-pane-minimum).
+- Check that resizing the left pane preserves all three pane names.
 
 ## Entities and aggregates
 
-- The example owns its inputs and reports the visible result.
-- Resizable groups the state used in the example. Two panes start at 200 pixels and the first has a 100 pixel minimum.
+- Each example owns its pane sizes. Flex Behavior also tracks visibility and growth.
+- The separate base fixture checks minimum size. Two panes start at 200 pixels and the first has a 100 pixel minimum.
 
 ## End
 

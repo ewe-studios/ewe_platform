@@ -2,7 +2,11 @@
 
 [Story](../STORY.md) · [Feature](../features/01-base.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product implementation remains paused.
+
+Compare the Danger value before and after each shape and fill choice. Keep the caller label intact.
+
+[Tag measurements and visual checks](../checks/04-acceptance/visuals.md)
 
 ## Acceptance tests first
 

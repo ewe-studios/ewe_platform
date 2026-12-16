@@ -41,9 +41,9 @@ Feature: Speech in the component gallery
     And the draft still reads “Plan”
 
   Scenario: Dictate a short phrase
-    Given the system recognizer is available and permitted
-    When I dictate a short phrase
-    Then the recognized phrase appears only in its own field
+    Given the permitted system recognizer is listening beside the custom draft “Plan”
+    When I finish dictating “Add notes”
+    Then the system field reads “Add notes” and the custom field still reads “Plan”
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English

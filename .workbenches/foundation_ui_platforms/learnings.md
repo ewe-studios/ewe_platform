@@ -695,3 +695,29 @@ Speech keeps the temporary transcript separate until the user stops capture. Can
 A direct choice in Color changes that rating alone. A later change in Default updates both ratings.
 Check the motion setting before comparing a moving highlight. Check the stationary text separately with reduced motion.
 The List example starts with 100 companies. The last full batch brings the total to 6,100.
+
+## Desktop image and layout checks on 16 December 2026
+
+The Avatar checks can read the correct image files before the window draws the portraits.
+Check the first frame after loading and check again after a theme change.
+A correct dot count does not show where the dots appear. Check each dot against the preview bounds.
+A long source line can extend past the next column. Check both column widths and copy the last character after scrolling.
+
+## Gallery and application workflows
+
+The Breadcrumb workflow requires a Home selection before input. The Kit example starts without a selection.
+The Bubble workflow accepts a visible reaction after input. That observation cannot detect a wrong action or count.
+Read both the gallery specification and the executable workflow before accepting a component.
+
+### Check proportions separately from content
+
+Both Breadcrumb frames measure 854 by 57 image pixels. The two paths share a center but occupy different widths.
+Bubble uses 680 of the 854 image pixels for messages. Consecutive messages use smaller gaps than different groups.
+A check that counts messages alone misses both spacing errors.
+Measure image coordinates from the stated origin. Use the source for states outside the captured area.
+
+### Native observation and gallery scope
+
+The Dock driver can find the panel by its description and Back button.
+Collect the panel controls before checking each group. A missing group then has a specific failure message.
+Check the children of All files. A matching label can control a different group in the application preview.

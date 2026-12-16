@@ -22,3 +22,12 @@ These Kit captures show the panel layout and visible states.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/19-command.jpg)
 - [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/19-command-page2.jpg)
+
+## Confirmation and filtering
+
+In `command_story.rs`, lines 349–370 report zero-based section and row numbers for ordinary commands.
+Lines 373–535 reset the stock query on open and cancel pending work on close.
+A nonempty query waits 400 milliseconds. It matches the symbol or company name after trimming and ignoring case.
+Results keep source order. The search does not rank symbol matches above company matches.
+Lines 771–778 add Last confirmed only when a value exists.
+The two light captures show closed dialogs. Neither capture shows a confirmation or a dark theme.

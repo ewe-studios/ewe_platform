@@ -33,7 +33,7 @@ When I attempt to activate Save again, the action count is one and the second ac
 
 ## Invariants
 
-A pending Save accepts at most one activation.
+A pending Save accepts at most one activation. The application owns Save. The Kit gallery uses Press me.
 
 ## Verification
 

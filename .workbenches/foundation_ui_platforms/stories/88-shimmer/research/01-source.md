@@ -1,6 +1,6 @@
 # Shimmer source evidence
 
-Kit registers `ShimmerStory` for this component. Inspect Play once and Typography and wrapping in the reference example.
+Kit registers `ShimmerStory` for this component. Inspect the [ten sections](../checks/04-acceptance/visuals.md) in order.
 The Foundation outcome concerns the label and its replay count. The example provides context for the proposed checks.
 
 ## Kit revision
@@ -26,7 +26,7 @@ This source index makes no claim of owner approval or test success.
 
 ## Reference images
 
-These Kit captures show the panel layout and visible states.
+The light capture shows six sections. Use the story source for the four sections below Play once.
 
 - [Light Kit capture](../../../design/explorer-review/reference/light/65-shimmer.jpg)
 

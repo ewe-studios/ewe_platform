@@ -44,3 +44,5 @@ python3 -B checks/visual-reference/check.py --story 107-theme-colors
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+[Section anchors, dimensions, states and rejection checks](../04-acceptance/visuals.md)

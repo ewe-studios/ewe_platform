@@ -141,3 +141,47 @@ Feature: Bubble in the component gallery
     Given the component documentation link is visible
     When I activate Open the component documentation
     Then the browser opens https://gpui-kit.com/
+
+  Scenario: Read the seven light surfaces
+    Given I open Bubble in the light theme
+    When I compare the seven messages from top to bottom
+    Then Primary has white text on black and Secondary and Muted have light gray surfaces
+    And Tinted has darker gray fill and Outline has a thin border
+    And Destructive has red text on pale red and Ghost has no frame or inset
+
+  Scenario: Compare spacing within Group
+    Given I read the four messages in Group
+    When I compare the gaps between messages
+    Then the gap between pairs exceeds both gaps within pairs
+    And the incoming pair shares a left edge and the outgoing pair shares a right edge
+
+  Scenario: Focus Like this message
+    Given the thumbs-up shows 2 and the sparkle shows 1
+    When I move keyboard focus to Like this message
+    Then the counts stay at 2 and 1 without a selected reaction
+
+  Scenario: Press Space on Like this message
+    Given Like this message has keyboard focus
+    When I press Space
+    Then both counts stay unchanged and the button stays unselected
+
+  Scenario: Read the reaction hint
+    Given the outlined message has a thumbs-up
+    When I hover over the thumbs-up
+    Then the hint reads Like this message
+
+  Scenario: Leave the read indicator
+    Given the read time appears over the circled check
+    When I move the pointer away
+    Then the time disappears and the outgoing message stays visible
+
+  Scenario: Identify the failure control
+    Given the red message describes the failed build
+    When I hover over the circled information icon
+    Then the hint reads Show error details
+
+  Scenario: Compare the attachment with its caption
+    Given Rich content shows a dark file tile
+    When I inspect the file preview
+    Then a square precedes design-notes.pdf above 2.4 MB · PDF
+    And the long paragraph appears below the file tile in a separate gray bubble

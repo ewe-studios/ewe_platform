@@ -1,6 +1,6 @@
 # Tabs — Base plan
 
-The owner approves this plan on 15 December 2026.
+The prior plan records approval on 15 December 2026. This revision awaits approval.
 
 ## Test plan
 
@@ -8,6 +8,10 @@ The owner approves this plan on 15 December 2026.
 2. Activate Profile.
 3. Verify the result. Account stays selected.
 
+
+Reject Profile in Tabs, Pill and Outline. Keep Mail selected after a rejected click.
+Check shared position three against Appearance. Check that Filling Space has no active tab.
+Clamp the active position after closing a dynamic tab. Preserve its identity across a drag.
 
 ## Implementation plan
 

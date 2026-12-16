@@ -2,7 +2,7 @@
 
 [Story](../STORY.md) · [Feature](../features/03-story.md) · [Source index](../research/01-source.md)
 
-The owner approves this plan on 15 December 2026. Verification remains separate.
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
 
 ## Acceptance tests first
 
@@ -30,6 +30,14 @@ Run each [named check](../features/03-story.md#named-acceptance-checks). Keep a 
 
 Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
 Record input, observed result and comparison for each case. Report any mismatch with the case number.
-Kit registers `ChartStory` for this panel. Compare the eight groups in source order. Check that a changed score updates the matching summary without pointer input.
+Kit registers `ChartStory` for this panel. Compare the eight groups in source order. Read 38 cards. Replay repeats the animation with the same data. The gallery has no score editor.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Gallery contract
+
+[Visual checks for every group](../checks/04-acceptance/visuals.md) · [Values](../checks/04-acceptance/values.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+
+Check 24 scenarios and the four rows of the resize outline in both delivery modes.
+Reject extra controls, missing periods, incorrect data, clipped cards and an incomplete final row.
+The final row of bars at two columns contains one full-width Orders card.

@@ -15,7 +15,7 @@ The tip on Remove me is visible. I remove its trigger. The tip disappears and th
 
 ## Start
 
-A hint belongs to the first of two controls. For the gallery example, the tip on Remove me is visible.
+A hint belongs to the first of two controls. Open Tooltip with all hints closed. Scroll to Removed trigger. Hover over Remove me until its warning appears.
 
 ## Behaviours
 
@@ -23,6 +23,10 @@ A hint belongs to the first of two controls. For the gallery example, the tip on
 - B2. I focus Info. The hint stays separate from the Info control name.
 - B3. I remove its trigger. The tip disappears and the next control can receive focus.
 - B4. When the removed trigger reaches its delayed opening time, no orphan hint appears.
+
+- B5. I compare nine groups in the [light capture](checks/04-acceptance/visuals.md). I can read each hint without activating its control.
+- B6. I copy “Hello, World!” and see Check change back to Copy.
+- B7. I choose Restore button. Remove me returns without an old warning.
 
 ## Examples
 
@@ -74,7 +78,7 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 
 [Goal](../../GOAL.md) · [Reference examples](../../checks/explorer-coverage/07-dialogs.md#tooltip)
 
-Kit registers `TooltipStory` for this component. The proposed plans need owner approval before implementation.
+Kit registers `TooltipStory` for this component. Implementation stays paused. These revisions do not grant approval.
 
 ### Related children and dependencies
 

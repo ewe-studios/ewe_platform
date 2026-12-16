@@ -5,3 +5,5 @@
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 
 - [View 1](../../../../design/explorer-review/reference/light/52-popover.jpg)
+
+Use the [section measurements and manual checks](../04-acceptance/visuals.md) for all [19 scenarios](../04-acceptance/gallery.feature). Compare both delivery modes.

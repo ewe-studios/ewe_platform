@@ -2,39 +2,38 @@
 
 ## Context
 
-The themed view presents the query and the matching projects. These scenarios describe proposed Foundation outcomes.
+The header groups media, title and description. Optional actions follow the header.
 
 ## Actions
 
-The search returns no projects. I inspect the empty search in a narrow view. Check that No projects found and Clear search remain readable together.
+Read the text below 还没有共享文件. Read Minimal.
 
 ## Scope
 
-The theme controls appearance, layout and accessible names. Base retains the action rules.
+Use the [18 gallery cases](../checks/04-acceptance/gallery.feature) for exact text and actions.
 
 ## Laws
 
-- L1. I inspect the empty search in a narrow view. No projects found and Clear search remain readable together.
-- L2. When I narrow the layout, the message does not cover Clear search.
+- L1. The constrained description wraps above the action. Minimal reserves no media or action space.
 
 ## Invariants
 
-- I1. An empty result cannot retain a selected project.
+- I1. A search never changes the project in Default.
 
 ## Scenarios
 
 ```gherkin
 Feature: Empty — Styled component
-  Rule: An empty result cannot retain a selected project
-    Scenario: Recover from an empty search
-      Given the search returns no projects
-      When I inspect the empty search in a narrow view
-      Then No projects found and Clear search remain readable together
+  Rule: Each example keeps its own state
+    Scenario: Read the narrow panel
+      Given I open Empty with Archive in Search
+      When I read the text below 还没有共享文件
+      Then the full description wraps above 添加文件…
 
-    Scenario: The empty view contains a long message
-      Given the empty view contains a long message
-      When I narrow the layout
-      Then the message does not cover Clear search
+    Scenario: Omit optional parts
+      Given I open Empty with Archive in Search
+      When I read Minimal
+      Then No recent activity sits above New activity will appear here. without an icon or action
 ```
 
 ## Verification

@@ -42,3 +42,5 @@ The active fill follows the selected interval.
 Inspect the themed view in light and dark themes at wide and narrow widths.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/02-styled-component.md).
+
+Use 25 and 75 only in the isolated example. Compare the gallery at 12 and 45 with [Section measurements and visual checks](../checks/04-acceptance/visuals.md).

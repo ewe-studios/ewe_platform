@@ -1,11 +1,16 @@
 Feature: TimeField in the component gallery
 
+  Background:
+    Given I use a fresh English gallery in Local or signed Server mode
+
   Scenario: Open TimeField
     Given I have the component gallery open
     When I open TimeField
     Then Default starts at 09:30, With seconds shows 09:30:00 and the twelve-hour example shows 09:30 AM
     And the report under Default reads “Value: 09:30:00”
-    And Disabled and Invalid are separate examples
+    And the sections are Default, With seconds, 12-hour clock, Disabled and Invalid in order
+    And the size button reads “Size: Medium”
+    And no field shows an icon or a reset button
 
   Scenario: Press Up
     Given the minutes of Default have focus at 09:30
@@ -16,12 +21,13 @@ Feature: TimeField in the component gallery
   Scenario: Press Down
     Given the minute segment reads 30
     When I press Down
-    Then the minute reads 29
+    Then Default shows 09:29 and the report reads “Value: 09:29:00”
 
   Scenario: Type 14
     Given the hour segment is selected
     When I type 14
     Then the hour reads 14 and focus advances to minutes
+    And the report reads “Value: 14:30:00”
 
   Scenario: Enter 45
     Given With seconds has its seconds segment active and Default reads 09:30
@@ -31,7 +37,7 @@ Feature: TimeField in the component gallery
   Scenario: Type p in the period segment
     Given the twelve-hour example shows AM
     When I type p in the period segment
-    Then the period changes to PM without changing 9:30
+    Then the period changes to PM without changing 09:30
 
   Scenario: Type a in the period segment
     Given the period is PM
@@ -41,12 +47,18 @@ Feature: TimeField in the component gallery
   Scenario: Try to increment its hour
     Given the disabled time shows 09:30
     When I try to increment its hour
-    Then the displayed time stays unchanged
+    Then the disabled hour refuses focus and the time stays 09:30
+    And no field changes
 
   Scenario: Compare it with Disabled
     Given the invalid example is visible
     When I compare it with Disabled
-    Then the error styling remains distinct from the unavailable treatment
+    Then Invalid has a red border and Disabled has faded text and a neutral border
+
+  Scenario: Edit the invalid time
+    Given Invalid shows 09:30 with a red border
+    When I press Up on the minute in Invalid
+    Then Invalid shows 09:31 with the red border and the Default report still reads “Value: 09:30:00”
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -78,3 +90,9 @@ Feature: TimeField in the component gallery
     Given the hour segment has focus
     When I press Right in Default
     Then the minute segment gains focus without a value change
+
+  Scenario: Change the size of all five fields
+    Given With seconds reads 09:30:01 after I step its seconds once
+    When I choose XSmall, Small, Large and Medium in sequence
+    Then each choice updates the size label and all five field heights
+    And With seconds stays at 09:30:01 and all other times stay at 09:30

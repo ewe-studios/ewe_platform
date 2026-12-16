@@ -1,6 +1,6 @@
 # Sheet — base behavior plan
 
-The owner approves this plan on 15 December 2026.
+The previous plan records approval on 15 December 2026. Product work stays paused for review of these changes.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -21,6 +21,9 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 2. Preserve this rule. The sheet keeps the same opener across direction changes.
 3. Run the acceptance cases again. Add unit tests for every covered branch.
 4. Test the boundaries between layers where applicable.
+
+Check that Escape and permitted outside presses request closure before notification.
+Reject both events for a blocked backdrop or title bar press.
 
 ## Evidence
 

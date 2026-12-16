@@ -3,10 +3,12 @@ Feature: Toggle in the component gallery
   Scenario: Open Toggle
     Given I have the component gallery open
     When I open Toggle
-    Then Preview starts selected and the favorite icon starts clear
-    And Ghost and Outline are separate treatments
-    And Bold, Italic and Code form a connected group
-    And Week is selected among Day, Week and Month and no density is selected
+    Then one Size menu reads "Size: Medium" above Default
+    And Preview starts selected and the Star icon starts clear
+    And Ghost and Outline each show only Bell, Inbox and Check in that order
+    And Bold, Italic and Code form a connected text group without a summary
+    And Week alone is selected in the joined Day, Week and Month row
+    And Compact, Comfortable and Spacious form a separate clear row
 
   Scenario: Activate Preview
     Given Preview is selected

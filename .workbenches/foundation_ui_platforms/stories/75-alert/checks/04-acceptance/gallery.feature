@@ -18,10 +18,11 @@ Feature: Alert in the component gallery
     And the error lists card details, funds and billing address checks
 
   Scenario: Close Scheduled maintenance
-    Given the maintenance alert is visible
+    Given the maintenance alert is visible and I have already dismissed reporting
     When I close Scheduled maintenance
     Then the maintenance message stays visible without a new on-screen message
     And the other variants keep their texts
+    And reporting stays absent and the four remaining banners keep their order
 
   Scenario: Scroll to Banner
     Given the initial alerts are visible
@@ -29,16 +30,25 @@ Feature: Alert in the component gallery
     Then five wide strips show reporting, a desktop update, 1,284 imported records, key expiry and disconnected live updates
     And the key expires in 6 days
     And the expiry banner names August 19
+    And only the first banner has Close
+    And the ordered symbols and messages are
+      | Symbol | Message |
+      | Info | Reporting is read-only while the nightly ledger closes. |
+      | Info | A new desktop update will install after you restart. |
+      | CircleCheck | All 1,284 records finished importing. |
+      | TriangleAlert | Your API key expires in 6 days. Rotate it before August 19. |
+      | CircleX | Live updates are disconnected. Changes may be delayed. |
 
   Scenario: Dismiss the reporting banner
     Given the first banner has a close control
     When I dismiss the reporting banner
-    Then only the reporting banner disappears and the four remaining banners retain their order and the payment error stays visible
+    Then the desktop update takes the first position and reporting has no remaining close control
+    And the four remaining banners retain their order and the payment error stays visible
 
   Scenario: Scroll to Custom icon
     Given Banner is visible
     When I scroll to Custom icon
-    Then the calendar warning says Two events overlap by 30 minutes
+    Then the neutral calendar notice says Two events overlap by 30 minutes
     And its longer details wrap without covering the icon
 
   Scenario: Read the workspace details
@@ -62,23 +72,18 @@ Feature: Alert in the component gallery
     And the bullets read Check your card details, Ensure sufficient funds and Verify billing address in order
 
   Scenario: Read the scheduling conflict
-    Given the calendar warning is visible
+    Given the neutral calendar notice is visible
     When I read the scheduling conflict
     Then the quarterly planning review overlaps with the APAC operations call
     And the advice reads “Move one event or invite another owner before sending the agenda.”
 
-  Scenario Outline: Set the sample size to <size>
+  Scenario: Change the sample size and restore Medium
     Given Size offers XSmall, Small, Medium and Large in order with Medium initially checked
-    When I choose <size>
-    Then the toolbar reads Size: <size> and only that size is checked
+    When I choose Small, XSmall, Large and Medium in sequence
+    Then each selection updates the Size label and checks only the selected option
     And all visible alerts use that size and keep their text and icons
 
-    Examples:
-      | size |
-      | XSmall |
-      | Small |
-      | Medium |
-      | Large |
+    And the original banner spacing returns at Medium
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -90,14 +95,3 @@ Feature: Alert in the component gallery
       | Variants | Info, success, warning, and error states. |
       | Banner | Full-width and closable alerts. |
       | Custom icon | Custom icon and long content. |
-
-  Scenario: Read the banners from top to bottom
-    Given all five banners are visible
-    When I read the banners from top to bottom
-    Then only the first banner has a close cross and the following symbols precede these messages
-      | Symbol | Message |
-      | Info | Reporting is read-only while the nightly ledger closes. |
-      | Info | A new desktop update will install after you restart. |
-      | CircleCheck | All 1,284 records finished importing. |
-      | TriangleAlert | Your API key expires in 6 days. Rotate it before August 19. |
-      | CircleX | Live updates are disconnected. Changes may be delayed. |

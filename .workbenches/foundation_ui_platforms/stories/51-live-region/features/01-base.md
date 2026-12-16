@@ -38,3 +38,6 @@ I1. Updates do not move focus into the status region.
 ## Verification
 
 Drive the state through its public contract. Read the result and count emitted effects where the case specifies a count. See the [proposed plan](../plans/01-base.md).
+
+Keep each region identity stable. Distinguish a changed value from a spoken message.
+An empty value clears the region silently. A second Save changes the count and must produce a new update.

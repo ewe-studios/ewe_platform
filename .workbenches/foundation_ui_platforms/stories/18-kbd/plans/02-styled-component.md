@@ -1,6 +1,6 @@
 # Plan for Styled Kbd
 
-The owner approves this plan on 15 December 2026.
+The original plan records approval on 15 December 2026. The revised checks await review. Product work remains paused.
 
 ## Implementation
 
@@ -20,3 +20,10 @@ The owner approves this plan on 15 December 2026.
 Use the [source evidence](../research/01-source.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Visible states
+
+Compare all eight plain hints with the [Kit measurements](../checks/04-acceptance/visuals.md).
+Outline both letter shortcuts and Enter in the second group. Keep their text unchanged.
+In Label, outline only Enter / Tab. Preserve the range and both arrows.
+Check the muted fill, one-pixel borders, centered text and complete hints after wrapping.

@@ -1,17 +1,16 @@
 # Plan for Form · Gallery story
 
-The owner approves this plan on 15 December 2026. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
+The previous plan records approval on 15 December 2026. This revision awaits review. Product work stays paused. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
-1. Set up the example so that the Form example has horizontal labels and edited Email and Bio drafts.
-2. I change the column count.
-3. Verify that the drafts remain and the Email label still names the same control.
+Use [the gallery cases](../checks/04-acceptance/gallery.feature) and [the measured layout](../checks/04-acceptance/visuals.md).
+Compare [light](../../../design/explorer-review/reference/light/30-form.jpg) and [dark](../../../design/explorer-review/reference/dark/30-form.jpg) in Local and signed Server modes.
 
-Open the matching example in the gallery. Run the case in Local and signed Server modes where supported.
+Run the thirteen linked scenarios and the additional size check in both modes.
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the gallery story to the outcome in the feature.
-3. Run the case and record the observed result.
+1. Open the detail through Components. Use the Kit defaults and both Options commands.
+2. Check each menu order, edit, date choice, red swatch and linked state. Reverse both layout options.
+3. Record results separately for each mode. Leave unverified observations open.

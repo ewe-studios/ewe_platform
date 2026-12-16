@@ -95,3 +95,10 @@ See the [proposed plan](../plans/03-story.md) for the test and production bounda
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+## Gallery comparison
+
+Use the [section measurements](../checks/04-acceptance/visuals.md) and [nine scenarios](../checks/04-acceptance/gallery.feature).
+Size starts at Medium. Only one choice has a check mark.
+Image, Fallback and Group change together. Both custom portraits retain their dimensions and source images.
+Keep the preview actions outside the detail page.

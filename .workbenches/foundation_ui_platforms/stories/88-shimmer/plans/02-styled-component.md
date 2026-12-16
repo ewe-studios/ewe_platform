@@ -1,10 +1,13 @@
 # Shimmer — styled component plan
 
-The owner approves this plan on 15 December 2026.
+The earlier plan records approval on 15 December 2026. These revisions await review. Product implementation stays paused.
 
 [Feature](../features/02-styled-component.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
 ## test plan
+
+Check each [section layout](../checks/04-acceptance/visuals.md). Measure the 24 rem wrapping region at wide and narrow widths.
+Compare the line breaks before and after reduced motion. Check that only the processing title moves in Attachment.
 
 1. Write all acceptance scenarios first. Give each case separate data.
 2. Prepare the first case. The animated label wraps across two lines.

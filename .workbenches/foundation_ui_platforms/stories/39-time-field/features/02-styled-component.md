@@ -40,3 +40,6 @@ I1. A focus move preserves the time value.
 Render the case with the configured theme. Compare the output and inspect the accessibility tree where the case specifies it. See the [proposed plan](../plans/02-styled-component.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+Use the [measured Kit sections](../checks/04-acceptance/visuals.md) for the resting state.
+Check the selection fill and focus ring after moving focus.

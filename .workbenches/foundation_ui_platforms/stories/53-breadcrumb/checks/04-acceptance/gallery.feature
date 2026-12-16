@@ -56,3 +56,26 @@ Feature: Breadcrumb in the component gallery
       | Page | A breadcrumb navigation element that shows the current location in a hierarchy. |
       | Default | Shows the current location in a hierarchy. |
       | Interactive | Earlier levels can respond to navigation clicks. |
+
+  Scenario: Read the available links
+    Given both paths are visible
+    When I inspect the link names
+    Then only Interactive exposes links named Documents, Projects and Current
+    And neither section shows a Reset button
+
+  Scenario: Choose Home in Default
+    Given no selection report appears
+    When I click Home in Default
+    Then no report appears
+
+  Scenario: Choose Projects in Default
+    Given no selection report appears
+    When I click Projects in Default
+    Then no report appears
+
+  Scenario: Switch the theme
+    Given I see both paths
+    When I change the theme
+    Then each path stays centered in its own frame
+    And only Projects in Default and Current in Interactive use the foreground color
+    And muted chevrons point to the next label

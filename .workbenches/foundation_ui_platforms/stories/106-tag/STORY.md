@@ -16,7 +16,9 @@ I can recognize a status across tag styles. A style change preserves the status 
 
 ## Start
 
-A Danger tag identifies an alert.
+A Danger tag identifies an alert. The gallery starts at Medium.
+Compare fixed styles side by side. The size menu is the only Tag action.
+The caller selects shape and fill in the base examples.
 
 ## Behaviours
 

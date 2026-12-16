@@ -12,8 +12,6 @@ Inspect the themed rendering against the source record. Repeat at both review wi
 
 ## Implementation plan
 
-1. Identify the public behavior or example in the linked Kit source.
-2. Connect the themed component to the outcome in the feature.
-3. Run the case and record the observed result.
-
-[Kit visual references](../research/01-source.md#reference-images)
+1. Render one accessible node per region. Keep the message visible beside its trigger.
+2. Check polite and assertive priorities before failure, during failure and after recovery.
+3. Compare the [light capture and measured rows](../checks/04-acceptance/visuals.md). Record missing theme evidence separately.

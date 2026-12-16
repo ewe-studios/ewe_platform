@@ -1,6 +1,6 @@
 # Plan for Styled Combobox
 
-The owner approves this plan on 15 December 2026.
+Product work remains paused. These revisions await owner review.
 
 ## Implementation
 
@@ -20,3 +20,10 @@ The owner approves this plan on 15 December 2026.
 Use the [source evidence](../research/01-source.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Gallery verification
+
+Compare the closed states with both local images. Check the industry icons and selected mark after opening the list.
+Keep the count separate from removable badges. Compare the centered triggers and the left edges of the four reports.
+
+[Cases](../checks/04-acceptance/gallery.feature) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)

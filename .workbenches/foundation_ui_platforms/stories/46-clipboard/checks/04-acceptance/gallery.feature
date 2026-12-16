@@ -4,6 +4,8 @@ Feature: Clipboard in the component gallery
     Given I have the component gallery open
     When I open Clipboard
     Then Default offers Copy value and With Input shows https://github.com in an editable field
+    And Default precedes With Input with a centered Copy value action and a centered 480 by 32 pixel field
+    And both actions show Copy without a notification or a reset action
 
   Scenario: Choose Copy value
     Given the clipboard contains previous text
@@ -13,7 +15,7 @@ Feature: Clipboard in the component gallery
   Scenario: Copy With Input
     Given the field contains https://github.com
     When I copy With Input
-    Then pasting gives the complete address and the notification contains that same address
+    Then pasting gives exactly https://github.com and the notification reads “Copied value: https://github.com”
 
   Scenario: Copy the edited value
     Given the field now contains “Résumé 42”

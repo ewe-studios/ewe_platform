@@ -5,18 +5,24 @@ Feature: Welcome in the component gallery
     When I open Introduction
     Then the centered Kit logo and title precede language choices, badges, description and documentation link
     And the introductory example precedes Features
+    And the article needs no second open action, reset or zoom control
 
   Scenario: Scroll to Framework Architecture
     Given Introduction shows Features
     When I scroll to Framework Architecture
     Then the three columns name gpui-component, gpui-base and gpui-shell in order
     And they describe styled components, unstyled behavior and a JavaScript runtime hosted by Rust
+    And the table has these rows
+      | gpui-component | gpui-base | gpui-shell |
+      | Complete, styled components | Unstyled behavior and infrastructure | JavaScript runtime hosted by Rust |
+      | Productive defaults with theming | Full control over structure and visual design | Capabilities granted one at a time |
+      | Best for building applications | Best for building design systems | Best for plugins and scripted applications |
     And the diagram connects the application to its presentation layers above the base and core
     And the next comparison pairs desktop and web concepts
 
   Scenario: Select part of the paragraph
     Given a paragraph is visible
-    When I select part of the paragraph
+    When I select from “a comprehensive” through “editing capabilities” in the first paragraph
     Then only the chosen text is highlighted and it stays readable across line breaks
 
   Scenario: Scroll back to the start
@@ -45,7 +51,7 @@ Feature: Welcome in the component gallery
   Scenario: Read the ecosystem comparison
     Given Framework Architecture is visible
     When I read the ecosystem comparison
-    Then GPUI corresponds to HTML + Tailwind CSS, gpui-base to Base UI and gpui-component to shadcn’s styled component layer
+    Then GPUI corresponds to HTML + Tailwind CSS, gpui-base to Base UI and gpui-component to shadcn's styled component layer
 
   Scenario: Scroll the selected heading into the middle
     Given I selected “Desktop Gallery (Story)” near the bottom
@@ -53,14 +59,15 @@ Feature: Welcome in the component gallery
     Then only Desktop Gallery (Story) remains selected
 
   Scenario: Return to Introduction
-    Given another page is active after visiting Introduction
+    Given I return to the gallery after visiting Introduction
     When I return to Introduction
     Then one Introduction article appears without a zoom control
 
   Scenario: Read Features in order
     Given Introduction is open
     When I scroll through Features
-    Then the entries appear in this order
+    Then each label has its exact Kit description
+    And the entries appear in this order
       | Position | Label |
       | 1 | 75+ Components and Primitives |
       | 2 | Production Ready |
@@ -90,10 +97,13 @@ Feature: Welcome in the component gallery
       | 5 | Compare to others |
       | 6 | Related project: Native Shell |
       | 7 | License |
+    And Usage groups GPUI Fast, Basic Example and Icons in order
+    And Skills for AI Coding Agents contains Claude Code plugin
+    And Development groups Desktop Gallery (Story) and Examples in order
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | UI components for building fantastic desktop application by using GPUI. |
+      | Introduction | UI components for building fantastic desktop application by using GPUI. |

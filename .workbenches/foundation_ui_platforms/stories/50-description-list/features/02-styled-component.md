@@ -13,7 +13,7 @@ Feature: DescriptionList Themed component
 
     Scenario: Show a wide value in stacked layout
       Given the list has three columns and one wide description
-      When I select stacked layout
+      When I enable Vertical
       Then the wide description spans its available row and its label stays visible
 ```
 

@@ -872,3 +872,55 @@ The specification lock still reports differences in 84 feature records. The orig
 A separate simulated desktop run for Avatar passes 27 checks and fails 10.
 Both delivery modes fail the same five checks for portrait identity, grouping, overlap and overflow.
 [Issue 2579](https://github.com/ewe-studios/ewe_platform/issues/2579) remains open. Product changes and desktop migration remain separate.
+
+## Desktop review on 16 December 2026
+
+The document checks cover 118 stories, 84 gallery pages, 1,631 scenarios and 138 reference images.
+The Mac runs the new gallery with grouped navigation, search and a theme control.
+Ten focused desktop checks pass in Local and in-process Server modes.
+These checks cover Avatar groups, Diff navigation and text, List companies and Button navigation.
+Six integration checks pass for Diff, Editor, EditorDiff and message actions.
+Six more checks pass for preview layout and return navigation.
+
+The live Avatar page shows three portraits above five after a theme change.
+The initial view shows empty circles. The light theme gives the fallback icons low contrast.
+EditorDiff fails the column check at both widths. [Issue 2446](https://github.com/ewe-studios/ewe_platform/issues/2446) tracks the correction.
+The full component runs and the live visual review remain open.
+
+## Acceptance review only
+
+The owner pauses product implementation. The first 48 reviewers each own one gallery component.
+The [review instructions](tasks/01-component-stories/task.md#acceptance-review-on-16-december-2026) define the visual evidence and executable checks.
+The current Breadcrumb page shows one path and Reset. Kit shows Default and Interactive.
+The Bubble workflow expects a reaction change. The Kit gallery keeps the two counts unchanged.
+The previous document checks do not prove live behavior.
+
+### Visual evidence for all gallery components
+
+The first group covers 48 components. The second group covers the remaining 36 components.
+Each of the 84 gallery features links to its own visual guide. The guides reference all 138 assigned Kit images.
+The source mapping check covers 118 stories. The gallery check accepts 1,655 examples at this stage.
+The visual guides state relative positions, measurements and visible states. Some cases need a manual comparison.
+The executable checks remain under review. Keep the application changes on hold.
+
+### Desktop acceptance evidence on 16 December 2026
+
+The native control suite lists 434 tests. The simulated suite lists 5,086 tests before the latest shared workflow changes.
+These counts describe registrations. They do not describe passes.
+The following checks fail in both Local and in-process Server modes on the Mac.
+
+| Example | Observed result | Required Kit result |
+| --- | --- | --- |
+| [Breadcrumb](stories/53-breadcrumb/checks/04-acceptance/visuals.md) | Selected: Home appears on entry. | No selection appears before input. |
+| [Bubble](stories/78-bubble/checks/04-acceptance/visuals.md) | The first grouped reply and the disclosure action are absent. | Show the four replies in two pairs. Show more expands the review. |
+| [Badge](stories/100-badge/checks/04-acceptance/visuals.md) | The description refers to the Inbox command. | Explain the red dot and unread count. |
+
+The first native Dock check times out in Local and signed Server modes.
+The revised driver reaches the panel in both modes. Both runs report the missing Editor group before the style action.
+The combined build lists 5,099 simulated tests, 434 native control tests and 57 integration tests.
+Seven of nine focused integration checks pass. Bubble lacks the disclosure action.
+The Checkbox detail connects All files to Notes and Photos. Kit connects it to README.md, Cargo.toml and main.rs.
+[Issue 2595](https://github.com/ewe-studios/ewe_platform/issues/2595) tracks the Checkbox mismatch.
+The visual checker accepts the three controls and rejects all 15 altered records.
+The document checks do not establish a live visual match.
+See [Breadcrumb](https://github.com/ewe-studios/ewe_platform/issues/2588), [Bubble](https://github.com/ewe-studios/ewe_platform/issues/2592) and [Dock](https://github.com/ewe-studios/ewe_platform/issues/2593).

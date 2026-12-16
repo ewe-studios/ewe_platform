@@ -40,3 +40,5 @@ python3 -B checks/visual-reference/check.py --story 46-clipboard
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Compare [frame sizes, text, icon positions and negative cases](../04-acceptance/visuals.md). Only the initial light capture exists.

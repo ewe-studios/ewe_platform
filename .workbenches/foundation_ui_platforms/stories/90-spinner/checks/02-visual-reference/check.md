@@ -15,16 +15,14 @@ Open the [styled component feature](../../features/02-styled-component.md).
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
 | Recognize an ongoing task | the task is already busy | I replace the default spinning icon with LoaderCircle | the circular icon rotates and the same task name remains |
-| A task is already busy | a task is already busy | I change the rotation speed | the status name stays unchanged |
+| A task is already busy | a task is already busy | I change the easing curve | the status name stays unchanged |
 
 ## Gallery
 
 Open the [gallery feature](../../features/03-story.md).
 
-| Example | Set up | Do | Check |
-| --- | --- | --- | --- |
-| Recognize an ongoing task | both icon examples represent the same task | I compare both icon examples during loading | the symbols differ and both expose the same loading status |
-| The task has already announced its start | the task has already announced its start | the animation repeats without a task change | no additional start announcement occurs |
+Check the [five cases](../04-acceptance/gallery.feature) against the [measured layout](../04-acceptance/visuals.md).
+Compare Default with Icon. Both Icon rings share the same shape and differ in color.
 
 ## Record the result
 

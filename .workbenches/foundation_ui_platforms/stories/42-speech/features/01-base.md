@@ -38,3 +38,5 @@ I1. Cancel preserves the draft.
 ## Verification
 
 Drive the state through its public contract. Read the result and count emitted effects where the case specifies a count. See the [proposed plan](../plans/01-base.md).
+
+Reject a late final result after cancellation. Stop commits a nonempty result once. Failure preserves the draft.

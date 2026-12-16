@@ -1,6 +1,6 @@
 # Alert — base behavior plan
 
-The owner approves this plan on 15 December 2026.
+The prior plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -26,3 +26,8 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 
 Record the host, inputs, observed results and action counts. Attach captures for visible changes.
 Run the [writing check](../checks/01-coverage/check.md) separately.
+
+## Revised checks
+
+Keep the focused input and count in the base fixture. Check a second close request against the absent banner.
+Verify that maintenance can notify its listener without changing visibility.

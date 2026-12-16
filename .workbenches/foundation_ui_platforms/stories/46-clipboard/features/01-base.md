@@ -15,6 +15,14 @@ Feature: Clipboard Base behavior
       Given the current field value changes from first to second
       When I activate copy
       Then the clipboard receives second once
+
+    Scenario: Ignore a second activation on the same action
+      Given I copy Résumé 42 and change the field to Revised
+      When I activate the suffix before two seconds pass
+      Then the writer still has one write of Résumé 42
+      And the copy callback has one call
+      When I activate the suffix after two seconds
+      Then the next write contains Revised
 ```
 
 ## Verbs (actions)
@@ -38,3 +46,7 @@ I1. Copy leaves the source text intact.
 ## Verification
 
 Drive the state through its public contract. Read the result and count emitted effects where the case specifies a count. See the [proposed plan](../plans/01-base.md).
+
+## Independent actions
+
+Each action reads its own provider. Preserve empty strings, Unicode and spaces. Editing alone emits no write.

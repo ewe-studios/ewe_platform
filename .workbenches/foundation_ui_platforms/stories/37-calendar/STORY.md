@@ -7,7 +7,7 @@ I use Calendar to select an available calendar day. The [workbench goal](../../G
 ## Product goals
 
 - Let me select an available calendar day.
-- Keep the same outcome in Local and signed Server modes where the gallery supports them.
+- Keep the same outcome in Local and signed Server modes.
 
 ## Owner's outcome
 
@@ -15,7 +15,7 @@ I can select an available calendar day and verify the result in the component ga
 
 ## Start
 
-I open the Calendar example or its shared host in the gallery.
+I open the Calendar example in the gallery.
 
 ## Behaviours
 
@@ -27,13 +27,13 @@ I open the Calendar example or its shared host in the gallery.
 
 ### Example Reject disabled weekdays
 
-I try to select Saturday. Friday stays selected and no change is emitted.
+I try to select Saturday 19 December. Tuesday stays selected and no change is emitted.
 
 #### Narratives
 
-1. Friday is selected and Saturday and Sunday are disabled.
-2. I try to select Saturday.
-3. Friday stays selected and no change is emitted.
+1. Tuesday 15 December 2026 is selected and Sundays, Wednesdays and Saturdays are disabled.
+2. I try to select Saturday 19 December.
+3. Tuesday stays selected and no change is emitted.
 
 #### Activities
 
@@ -41,13 +41,13 @@ I try to select Saturday. Friday stays selected and no change is emitted.
 
 ### Example Show the accepted date in its month
 
-I select 4 March. Only 4 March uses the selected style.
+I select 15 December. Only 15 December uses the selected style and 16 December keeps the today marker.
 
 #### Narratives
 
-1. A two-month calendar shows February and March.
-2. I select 4 March.
-3. Only 4 March uses the selected style.
+1. Single month shows December 2026 and today is 16 December.
+2. I select 15 December.
+3. Only 15 December uses the selected style and 16 December keeps the today marker.
 
 #### Activities
 
@@ -55,13 +55,13 @@ I select 4 March. Only 4 March uses the selected style.
 
 ### Example Navigate the three-month calendar
 
-I select the first available day in April. The selected day is shown in April and other examples keep their own selections.
+I scroll horizontally to February 2027. February 2027 fits inside the viewport and the other examples keep their positions.
 
 #### Narratives
 
-1. The Multiple months example has scrolled from February to April.
-2. I select the first available day in April.
-3. The selected day is shown in April and other examples keep their own selections.
+1. The Multiple months example starts at December 2026 and clips February 2027.
+2. I scroll horizontally to February 2027.
+3. February 2027 fits inside the viewport and the other examples keep their positions.
 
 #### Activities
 
@@ -73,7 +73,7 @@ Visible month, selected date, and disabled-date rule. The gallery connects these
 
 ## End
 
-I can check that the selected day is shown in April and other examples keep their own selections.
+I can check that February 2027 fits inside the viewport and the other examples keep their positions.
 
 ## Checks
 

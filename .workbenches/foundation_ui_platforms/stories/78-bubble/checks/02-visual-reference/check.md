@@ -24,7 +24,7 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| React to a single reply | I reached the thumbs-up reaction with Tab | I press Space | the reaction shows its selected state after one action |
+| React to a single reply | I move focus to the thumbs-up button with Tab | I press Space | the counts stay at 👍 2 and ✨ 1 without a selection change |
 | The reaction starts unselected | the reaction starts unselected | I move focus to the reaction without activating it | the selection and count stay unchanged |
 
 ## Record the result

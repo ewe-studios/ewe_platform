@@ -6,43 +6,44 @@ I use the component explorer to learn how GroupBox works.
 
 ## Product goals
 
-- Read related choices as a single group.
-- Make this result observable. Product updates changes and its neighbor choices stay as they are.
+I compare five groups and change one setting without changing another group.
 
 ## Owner's outcome
 
-As an application user, I want to read related choices as a single group.
+As an application user, I can tell which choices belong together, even when two switches share a label.
 
 ## Start
 
-The Default example shows Email notifications.
+Open GroupBox. All three email choices start clear. Both profile switches start on.
+Private contributions starts off. Appearance starts at System.
 
 ## Behaviours
 
-- The other two choices keep their values.
-- Only the outlined fixture has a visible outline and both keep their headings.
+- Each checkbox and switch changes independently.
+- Appearance selects one option. It does not set the gallery theme.
+- Neither save button changes the settings, opens a dialog or confirms a save.
 
 ## Examples
 
 ### Narratives
 
-1. The Default example shows Email notifications.
-2. Toggle Product updates.
-3. Product updates changes and its neighbor choices stay as they are.
+1. Select Product updates and press Save preferences. Only Product updates stays checked.
+2. Enable private contributions. Turn off the untitled profile switch. The Filled profile switch stays on.
+3. Select Dark. Select System with the keyboard. The email choices stay unchanged.
 
 ### Activities
 
-- Check the main interaction from the explorer.
-- The Without Title example keeps its content and omits title space.
+Compare Default, Filled, Outlined, Without Title and Custom Style in order.
+Read the Filled footer. Compare the untitled outline with the custom title and inset border.
 
 ## Entities and aggregates
 
-- The example owns its inputs and reports the visible result.
-- GroupBox groups the state used in the example. A group contains three notification choices.
+The story owns three email values, three switch values and one appearance selection.
+The group supplies an optional title, a content area and an optional footer.
 
 ## End
 
-Product updates changes and its neighbor choices stay as they are.
+The controls show my choices. The headings, footer and custom explanation stay in place.
 
 ## Checks
 

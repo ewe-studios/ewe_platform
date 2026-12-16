@@ -18,7 +18,9 @@ Render the stated variant and compare the named visual result in both themes.
 
 ## Invariants
 
-- Restoring a layout uses the saved arrangement.
+- PanelBottomOpen replaces PanelBottom when the bottom dock closes.
+- Clearing Collapsed bottom tab bar hides the strip. Reopening restores the active body.
+- Turning off Split divider lines keeps both widths and the resize action.
 
 ## Scenarios
 
@@ -30,6 +32,8 @@ Rule: The content retracts and the bottom tab strip stays available
     When I collapse the bottom dock
     Then The content retracts and the bottom tab strip stays available
 ```
+
+Compare the [light image and measurements](../checks/04-acceptance/visuals.md). No dark Dock image is available.
 
 ## Verification
 

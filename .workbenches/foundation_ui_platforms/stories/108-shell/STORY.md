@@ -81,3 +81,12 @@ The application owns the data. The gallery owns its examples. The theme controls
 - [Story](features/03-story.md) · [Proposed plan](plans/03-story.md)
 
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+
+## Desktop examples
+
+I watch Apple from either board. Both boards mark one row. I can watch all ten or clear all marks.
+I pause Rust at tick zero. At tick one JavaScript shows Apple at 214.46 while Rust still shows 214.29.
+Resume restores the same tick on both sides. Repaint alone preserves prices while frames continue.
+Changing motion policy leaves the card still. Run motion moves it independently of the feed.
+
+[Compare each section](checks/04-acceptance/visuals.md) · [Run all 15 examples](checks/04-acceptance/gallery.feature)

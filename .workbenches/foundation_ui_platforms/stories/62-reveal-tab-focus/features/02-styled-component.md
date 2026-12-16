@@ -10,7 +10,7 @@ Check the rendered layout and state.
 
 ## Scope
 
-Render the stated variant and compare the named visual result in both themes.
+Use the [Kit geometry](../checks/04-acceptance/visuals.md). Only the light theme has a reference capture.
 
 ## Laws
 
@@ -26,8 +26,8 @@ Render the stated variant and compare the named visual result in both themes.
 Rule: Field 8 appears with focus inside both scroll areas
 
   Scenario: Field 8 appears with focus inside both scroll areas
-    Given Field 9 has focus inside the inner scroll area
-    When I press Shift+Tab to reach a clipped Field 8
+    Given Field 9 has focus and the inner viewport clips Field 8 above it
+    When I press Shift+Tab
     Then Field 8 appears with focus inside both scroll areas
 ```
 

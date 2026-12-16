@@ -6,7 +6,7 @@
 
 - [light/57-resizable.jpg](../../../../design/explorer-review/reference/light/57-resizable.jpg)
 
-Compare the same example and theme. Record which visible details agree and which differ.
+Use the [visual measurements](../04-acceptance/visuals.md). Only the first two sections have a light reference. Record which visible details agree and which differ.
 
 ## Styled component
 
@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| The left pane grows and the right pane shrinks | Two horizontal panes share a divider | I drag the divider to the right | The left pane grows and the right pane shrinks |
+| The left pane grows and the right pane shrinks | Left 2 starts at 200 pixels | Drag 70 pixels right | Left 2 reaches 270 and Right (Grow) loses 70 |
 
 ## Gallery
 
@@ -22,8 +22,8 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| The left pane returns to 200 pixels | The Programmatic Resize example has a 100 pixel left pane | I choose “Reset left → 200” | The left pane returns to 200 pixels |
-| The right pane measures 80 pixels | The Programmatic Resize example has a right pane | I choose “Compact right → 80” | The right pane measures 80 pixels |
+| The left pane returns to 200 pixels | Choose Compact left first | I choose “Reset left → 200” | The left pane returns to 200 pixels |
+| The right pane measures 80 pixels | Right starts at 200 pixels | I choose “Compact right → 80” | The right pane measures 80 pixels |
 
 Use the gallery acceptance checks for these examples.
 

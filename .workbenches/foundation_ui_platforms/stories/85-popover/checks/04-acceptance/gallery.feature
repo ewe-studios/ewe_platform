@@ -3,18 +3,22 @@ Feature: Popover in the component gallery
   Scenario: Open Popover
     Given I have the component gallery open
     When I open Popover
-    Then Default Open initially displays its explanatory text
+    Then only Default Open displays “This popover is open by default when first rendered.”
+    And Popover sits left of Default Open without a Close button
     And Form, List, Right click, Custom style, Async submenu, Boundary and Anchor have separate triggers
 
   Scenario: Open the default trigger
     Given the regular popover is closed
     When I open the default trigger
-    Then the panel reads Hello, this is a Popover. beside the trigger
+    Then the 400 pixel panel reads “Hello, this is a Popover.” above a horizontal divider
+    And below it I read “You can put any content here, including text,buttons, forms, and more.”
 
   Scenario: Choose Popup Form
     Given the form is closed
     When I choose Popup Form
-    Then the focused form explains that Submit dismisses it
+    Then “This is a form container.” precedes “Click submit to dismiss the popover.”
+    And the input has focus above the primary Submit button
+    And Escape keeps my draft without submission when I reopen the form
 
   Scenario: Choose Submit
     Given the form is open
@@ -29,32 +33,36 @@ Feature: Popover in the component gallery
   Scenario: Right-click Right Click Popover
     Given the secondary trigger is visible
     When I right-click Right Click Popover
-    Then the panel opens at the bottom right and offers Dismiss
+    Then the panel opens below the trigger with their left edges aligned when space permits
+    And “Hello, this is a Popover on the Bottom Right.” precedes a divider and Dismiss
+    And a primary click on the closed trigger does not open it
 
   Scenario: Choose Dismiss
     Given the secondary panel is open
     When I choose Dismiss
-    Then the panel closes and dismissal feedback appears once
+    Then the panel closes and “You have clicked dismiss via DismissEvent.” appears once
 
   Scenario: Choose Style Popover
     Given the custom trigger is visible
     When I choose Style Popover
-    Then the colored background, text, rounded corners and shadow distinguish the panel
+    Then I read “A styled Popover with custom background and text color.”
+    And the panel uses primary fill, primary foreground, half the theme radius and shadow_2xl
 
   Scenario: Enter Async Submenu
-    Given Async Menu is open
+    Given Async Menu shows Copy, a separator and Async Submenu in order
     When I enter Async Submenu
-    Then Loading... gives way to the numbered loaded items without reopening the parent
+    Then Loading... rejects activation until one second after the parent opens
+    And late entry after that second shows the three choices immediately
 
   Scenario: Choose Open under With boundary
     Given the bounded trigger is near its pane edge
     When I choose Open under With boundary
-    Then the wide panel remains inside that pane
+    Then the panel reads “Opens leftward from the trigger, wider than the room.” inside all four pane edges
 
   Scenario: Choose Open under Without
     Given the unbounded example is near the pane edge
     When I choose Open under Without
-    Then the panel can extend beyond the pane within the window
+    Then the same panel extends left of the pane but stays inside the window
 
   Scenario: Choose an anchor
     Given Arrow is enabled
@@ -79,7 +87,8 @@ Feature: Popover in the component gallery
   Scenario: Read its entire list
     Given the List popover is open
     When I read its entire list
-    Then Item 0 through Item 9 appear in ascending order
+    Then exactly Item 0 through Item 9 appear in ascending order
+    And typing 7 keeps all ten rows and search focus
 
   Scenario: Choose Item 7
     Given Item 7 is visible
@@ -87,7 +96,7 @@ Feature: Popover in the component gallery
     Then the popover closes without a selected item report
 
   Scenario: Wait one second
-    Given Async Submenu reads Loading...
+    Given I enter Async Submenu immediately after opening Async Menu
     When I wait one second
     Then Loaded Item 1, Loaded Item 2 and Loaded Item 3 replace Loading... in order
 

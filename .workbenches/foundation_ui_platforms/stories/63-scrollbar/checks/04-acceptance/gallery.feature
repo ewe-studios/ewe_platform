@@ -6,11 +6,15 @@ Feature: Scrollbar in the component gallery
     Then Options sits above a bordered scrolling region
     And Item 0 starts the sequence of evenly spaced gray rows
     And the numbers increase by one without gaps
+    And at 1141 by 1399 pixels the frame measures 854 by 1162 pixels
+    And Item 0 through Item 22 fit above the clipped next strip
 
   Scenario: Open Dataset
     Given Options is open
     When I open Dataset
-    Then Standard is checked and Wide, Stress and Short are available
+    Then Standard is checked and Wide, Stress and Short are available in that order
+    And Dataset and Placement each have a right chevron
+    And only BottomRight has a check in Placement
 
   Scenario: Scroll to the last row
     Given Wide is selected
@@ -34,7 +38,7 @@ Feature: Scrollbar in the component gallery
     And horizontal scrolling remains available
 
   Scenario: Change Placement to TopLeft
-    Given a wide and tall list is open
+    Given Wide and BottomRight are selected
     When I change Placement to TopLeft
     Then the horizontal bar moves to the top and the vertical bar moves left
 
@@ -59,7 +63,7 @@ Feature: Scrollbar in the component gallery
     When I read the descriptions below their headings
     Then each heading has this text
       | Heading | Description |
-      | Page | Add scrollbar to a scrollable element. |
+      | Scrollbar | Add scrollbar to a scrollable element. |
 
   Scenario: Compare horizontal travel
     Given the viewport has the same width for each dataset

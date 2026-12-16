@@ -14,7 +14,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Replay a single sweep | the animated label wraps across two lines | I enable reduced motion on a wrapping label | the highlight stops and the text keeps its line breaks |
+| Keep line breaks when motion stops | the animated label wraps across two lines | I enable reduced motion on a wrapping label | the highlight stops and the text keeps its line breaks |
 | The label spans two lines | the label spans two lines | I disable animation | the text does not collapse onto a single line |
 
 ## Gallery
@@ -42,3 +42,5 @@ python3 -B checks/visual-reference/check.py --story 88-shimmer
 
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
+
+Use the [measured anchors and source dimensions](../04-acceptance/visuals.md). The light capture ends after Play once.

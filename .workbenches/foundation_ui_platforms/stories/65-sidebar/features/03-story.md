@@ -44,19 +44,23 @@ Rule: The same primary destination is selected after reopening
 
 ## Gallery acceptance checks
 
+Use the [section measurements and manual checks](../checks/04-acceptance/visuals.md).
+Run all 18 gallery scenarios in local and in-process server modes.
+
+
 - **Sidebar options**. Compare the three collapse modes and the placement, opening and children options below. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L108)
-- **Navigation content**. Check the named route and project actions below. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L151)
+- **Navigation content**. Check the named route and project actions below. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L440-L455)
 - **Icon mode**. Collapse to an icon rail. Its destination stays reachable. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L108)
 - **Offcanvas mode**. Collapse off screen. The toggle restores the same destination. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L108)
 - **Fixed mode**. Check that fixed mode keeps the sidebar visible. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L108)
 - **Right side**. Place the sidebar on the right and check that the selected destination stays the same. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L108)
 - **Click to open**. Activate a parent and check that its children open when the option is enabled. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L108)
-- **Dynamic children**. Expand the generated children and check their labels and destinations. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L108)
+- **Dynamic children**. Check Child A then Child B under Design Engineering. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L620-L634)
 - **Primary items**. Choose a primary item and check the breadcrumb updates. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550)
 - **Nested items**. Choose a nested item and check the breadcrumb shows its parent and child. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550)
-- **Generated child selection**. Select one generated child and check that its name appears in the breadcrumb. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550)
-- **Nested switch**. Toggle the nested switch and check its value without changing the active route. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550)
-- **New project**. Open New project and check that the name prompt appears. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L550)
+- **Generated child selection**. Activate each generated child. Neither changes the breadcrumb. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L620-L634)
+- **Nested switch**. Toggle History. Genesis shares its value. Neither switch selects a route. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L569-L598)
+- **New project**. Hover over Plus for New Project. Activation leaves the route unchanged and opens no prompt. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs#L605-L614)
 
 ## Kit sections and images
 
