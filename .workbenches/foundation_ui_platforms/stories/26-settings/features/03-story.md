@@ -213,6 +213,25 @@ Searching for `settings` leaves only **Settings**. Keep the heading and status n
 The search field uses [Search](../../../design/kit-icons/search.svg). A reset action uses [Undo2](../../../design/kit-icons/undo-2.svg).
 
 Kit source under `crates/component/src` — `setting/page.rs`, `setting/settings.rs`.
+
+### Live Kit observation on Mac
+
+General starts open under Preferences. The children read Appearance, Font and Other.
+Application contains Software Update and About. Dark Mode and Auto Switch Theme start off. The resettable switch starts on.
+Group Variant reads Outline. Group Size reads Medium. Font Family reads Arial. Font Size reads 14 and Line Height reads 12.
+Disable Settings and Foo start off. Repository... precedes Comfortable and Compact. The path reads `/usr/local/bin/bash`.
+
+```gherkin
+Scenario: Search settings without changing the gallery page
+  Given General shows Appearance, Font and Other
+  When I choose Search "update"
+  Then the settings search field contains "update"
+  And the result reads "Showing: Software Update"
+  And only Software Update remains under Application
+  And Enable Notifications and Auto Update both show on
+  And the gallery still selects Settings
+```
+
 <!-- kit-reference-end -->
 
 ## Context

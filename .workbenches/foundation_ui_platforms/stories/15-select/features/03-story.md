@@ -443,6 +443,13 @@ Kit sources — `crates/story/src/fixtures/countries.json` and `crates/story/src
 Show [Check](../../../design/kit-icons/check.svg) for a selected option. The default empty list uses [Inbox](../../../design/kit-icons/inbox.svg). Preserve custom empty content where the example supplies it.
 
 Kit source under `crates/component/src` — `searchable_list/item.rs`, `select.rs`, `combobox.rs`.
+
+### Live Kit observation on Mac
+
+At Medium, Argentina has a separate Clear action. Two controls read “Please select”. The second one is disabled.
+Two successive controls read “UI: GPUI”. Programming language has the value “Language”.
+Another “Please select” precedes the country code CN, the empty “Your phone number” field and Send.
+
 <!-- kit-reference-end -->
 
 ## Context

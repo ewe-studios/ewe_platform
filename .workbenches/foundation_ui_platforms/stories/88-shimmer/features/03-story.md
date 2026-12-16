@@ -86,6 +86,11 @@ Scenario: Keep text fixed while highlights move
 
 The desktop sidebar places **Shimmer** at position 65, counting Introduction as the first page.
 Searching for `shimmer` leaves only **Shimmer**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Replay is the only named action in the example area. Keep it distinct from the moving highlights.
+
 <!-- kit-reference-end -->
 
 ## Context

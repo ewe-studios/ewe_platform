@@ -125,6 +125,15 @@ The ring contracts when the thumb loses focus and the press ends. Its growth lea
 The default spring response is 180 milliseconds. The final fraction of the movement can continue past that time.
 
 Kit sources under `crates` — `component/src/slider.rs`, `component/src/theme/motion.rs`, `base/src/motion.rs`.
+
+### Live Kit observation on Mac
+
+Options precedes Output volume at 75. Price range reports 45 for the upper end.
+Keep both handles. Kit sets the lower end to 12 in `slider_story.rs`.
+Storage remaining and Duration (months) each start at 5. Color temperature starts at 3600.
+Copy precedes Hue at 0.38, Saturation at 0.5, Lightness at 0.5 and Alpha at 0.5.
+Speed starts at 1. Level starts at 0.
+
 <!-- kit-reference-end -->
 
 ## Units

@@ -1,5 +1,11 @@
 # Progress
 
+## Gallery controls and drawn examples
+
+The live review now covers the initial state or controls on 81 pages.
+Input, Shell and Theme Colors still need direct visual review. Issue 2441 explains the Mac crash.
+The review does not establish all interaction sequences or motion.
+
 ## Live gallery review
 
 The Mac gallery supplies direct observations for 53 of 84 pages. These include three open Menu states.

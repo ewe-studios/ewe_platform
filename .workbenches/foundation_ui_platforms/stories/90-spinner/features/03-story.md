@@ -98,6 +98,13 @@ Scenario: Preserve the center during rotation
 
 The desktop sidebar places **Spinner** at position 70, counting Introduction as the first page.
 Searching for `spinner` leaves only **Spinner**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+At Medium the dark spoke symbol centers at (698,264). Blue and green spokes sit at x=686 and 710 at y=401.
+The large dark example centers at (698,562). The two open rings sit at x=686 and 710 at y=723.
+The first ring is dark and the second is blue-green. The final three spoke symbols center at x=674, 698 and 722 at y=860.
+
 <!-- kit-reference-end -->
 
 ## Context

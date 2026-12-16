@@ -74,6 +74,11 @@ Scenario: Keep shape separate from meaning
 
 The desktop sidebar places **Tag** at position 76, counting Introduction as the first page.
 Searching for `tag` leaves only **Tag**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The page starts at Size: Medium. The gallery exposes this size menu separately from the tag drawings.
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -118,6 +118,14 @@ Scenario: Reverse before the thumb reaches the other side
 The default spring response is 280 milliseconds. The final fraction of the movement can continue past that time.
 
 Kit sources under `crates` — `component/src/switch.rs`, `component/src/theme/motion.rs`, `base/src/motion.rs`.
+
+### Live Kit observation on Mac
+
+At Medium, the first two switches start on and off, respectively.
+“Automatically transcribe downloaded episodes” starts off. “Automatically download new episodes” stays on and disabled.
+The next unnamed switch and Airplane mode also stay on and disabled.
+Success starts on. Destructive starts off. Disabled stays on.
+
 <!-- kit-reference-end -->
 
 ## Context

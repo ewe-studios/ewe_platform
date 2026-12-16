@@ -142,6 +142,13 @@ The left toggle uses [PanelLeftOpen](../../../design/kit-icons/panel-left-open.s
 Menu branches use [ChevronRight](../../../design/kit-icons/chevron-right.svg) or [ChevronLeft](../../../design/kit-icons/chevron-left.svg) according to the reading direction.
 
 Kit source under `crates/component/src` — `sidebar/mod.rs`, `sidebar/menu.rs`.
+
+### Live Kit observation on Mac
+
+Platform starts with Playground selected and expanded. Its children read History, Starred and Settings. The switch beside History starts off.
+Models, Documentation and another Settings follow as separate branches.
+Projects offers New Project before Design Engineering and Sales and Marketing.
+
 <!-- kit-reference-end -->
 
 ## Context

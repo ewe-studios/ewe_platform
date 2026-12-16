@@ -94,6 +94,12 @@ Scenario: Change the period without changing the minutes
 
 The desktop sidebar places **TimeField** at position 79, counting Introduction as the first page.
 Searching for `timefield` leaves only **TimeField**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+At Medium the five time values read “09:30”, “09:30:00”, “09:30 AM”, “09:30” and “09:30”.
+Only the fourth field reports disabled. The fifth retains its value despite the error appearance.
+
 <!-- kit-reference-end -->
 
 ## Context

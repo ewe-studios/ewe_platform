@@ -69,9 +69,14 @@ Scenario: Keep literal key labels intact
 The desktop sidebar places **Kbd** at position 38, counting Introduction as the first page.
 Searching for `kbd` leaves only **Kbd**. Keep the heading and status name equal to the selected row.
 
-### Mac observation limits
 
-The gallery selects Kbd. The Mac reports no separate controls in the example area. Use the image for the visible content.
+### Live Kit observation on Mac
+
+The three groups display 8, 3 and 4 key labels. Their vertical centers sit at y=228, 378 and 529.
+Default uses pale filled labels. The order is ⇧⌘P, ⌃⌘T, ⌘-, ⌘+, Escape, Backspace, slash and Return.
+Show the key symbols for Escape, Backspace and Return. Outlined repeats ⇧⌘P, ⌃⌘T and Return with thin borders.
+Label shows “Esc”, “⌘1–9”, “↑↓” and “Enter / Tab”. Only the last label has an outline.
+The Mac exposes no separate action for these labels.
 
 <!-- kit-reference-end -->
 

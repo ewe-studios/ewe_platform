@@ -105,6 +105,12 @@ Scenario: Choose StatusBar among matching titles
   And the sidebar search still contains "bar"
   And the body shows the StatusBar example
 ```
+
+### Live Kit observation on Mac
+
+The branch reads “main” with help “Git branch”. The cursor reads “Ln 12, Col 34” with help “Go to Line/Column”.
+“UTF-8” and “Rust” follow. Progress reads 45. The final button reads “3” with help “3 notifications”.
+
 <!-- kit-reference-end -->
 
 ## Context

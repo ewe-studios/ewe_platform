@@ -118,6 +118,12 @@ Kit sources under `crates` — `component/src/sheet.rs`.
 The optional dismiss button uses [Close](../../../design/kit-icons/close.svg). Keep its two diagonals distinct from a circled error symbol.
 
 Kit source under `crates/component/src` — `sheet.rs`.
+
+### Live Kit observation on Mac
+
+Options precedes Left Sheet..., Top Sheet..., Right Sheet..., Bottom Sheet... and Scrollable Sheet... in that order.
+The next field reads “For test focus back on dialog close.” Test Action follows the field.
+
 <!-- kit-reference-end -->
 
 ## Context

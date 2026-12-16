@@ -76,6 +76,11 @@ After the last scroll, drag or hover, the thumb stays visible for two seconds. I
 Returning the pointer during the idle period keeps the thumb visible.
 
 Kit sources under `crates` — `component/src/theme/mod.rs`, `base/src/scrollbar.rs`.
+
+### Live Kit observation on Mac
+
+The page exposes Options. The scroll areas have no separate named buttons in the Mac reading.
+
 <!-- kit-reference-end -->
 
 ## Context

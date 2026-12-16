@@ -68,6 +68,14 @@ Scenario: Pulse without resizing the placeholders
 
 The desktop sidebar places **Skeleton** at position 67, counting Introduction as the first page.
 Searching for `skeleton` leaves only **Skeleton**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Text contains a 48-pixel circle centered at (542,244). Leave 12 pixels before the two bars at x=578.
+The upper bar spans 300 pixels at y=224. The lower bar spans 200 pixels at y=248. Both are 16 pixels high.
+Card contains a 200 by 180 pixel block at (598,401). Two 200 by 16 pixel bars start at y=589 and 613.
+All three share the left edge at x=598. Keep an eight-pixel gap between adjacent blocks.
+
 <!-- kit-reference-end -->
 
 ## Context

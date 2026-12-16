@@ -78,6 +78,13 @@ Scenario: Keep rules aligned with their content
 
 The desktop sidebar places **Separator** at position 61, counting Introduction as the first page.
 Searching for `separator` leaves only **Separator**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Keep the visible sentence and punctuation exactly as shown.
+
+> GPUI Component is a Rust GUI components for building fantastic cross-platform desktop application by using GPUI.
+
 <!-- kit-reference-end -->
 
 ## Context
