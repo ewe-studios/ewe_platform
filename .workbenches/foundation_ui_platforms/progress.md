@@ -1,5 +1,9 @@
 # Progress
 
+## Acceptance scenarios for three gallery pages
+
+Seven scenarios record the measured layouts and interaction results in the three gallery feature files.
+
 ## Popover placement and two dismissal examples
 
 Ten Mac preview images record Popover, Tooltip and AlertDialog. The preview uses the graphics setting from issue #2441.

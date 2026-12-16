@@ -1,5 +1,9 @@
 # Findings
 
+## Acceptance scenarios for three gallery pages
+
+A panel can point up while it sits below a button. Record the panel and pointer positions separately.
+
 ## Popover placement and two dismissal examples
 
 The Popover message describes a preferred direction. The measured pane edges determine the visible result. Restore button also restores the original help text.
