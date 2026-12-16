@@ -63,7 +63,7 @@ Keep issues for branch-only fixes open until master verification passes. Issues 
 | [#923](https://github.com/ewe-studios/ewe_platform/issues/923) | low | Closed | Draft grace tests passed | foundation_sandbox: the terminate grace is a fixed 1 second in two drivers |
 | [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Closed | Pin contract verified | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
 | [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Closed | Draft ARM64 verification passed | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
-| [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Open | Existing fix verified | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
+| [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Open | Signals use the request identifier. The first event still lacks it. | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
 | [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Closed | Closed on master | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
 | [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Closed | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
 | [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Closed | Closed after native Linux serial tests | The Linux test run with --test-threads=1 hangs at the first slave test |

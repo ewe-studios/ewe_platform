@@ -3579,3 +3579,22 @@ Stable Cargo rejects these settings before compilation. Install the checksum-ver
 Use the release toolchain for the linked operator.
 
 [Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+
+## Wake sources on 16 December 2026
+
+Two ready events can share one wake. Separate the events with independent barriers to check two wake notifications.
+An immediate error never exercises a waiting source without a wake callback.
+The native operator uses a queue with wake support. The Worker uses an asynchronous channel.
+A custom source can wait without wake support. Distinguish that case from an executor with runnable work.
+
+## Linux streaming evidence on 16 December 2026
+
+The forced pipe readiness test covers unread data on the guest process pipe.
+The original failure involves the response stream on a network connection.
+Repeated successful guest tests cannot prove that the connection always wakes after a readiness change.
+
+## Linux tunnel request types on 16 December 2026
+
+The Linux tunnel control request type depends on the target C library.
+The portable implementation uses `libc::Ioctl`. The static guest build does not enable the tunnel feature.
+The automated check must select that feature explicitly.

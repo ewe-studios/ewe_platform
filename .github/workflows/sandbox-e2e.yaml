@@ -165,6 +165,12 @@ jobs:
           # profile never restores here.
           key: sandbox-e2e-${{ runner.os }}-agent
 
+      - name: Check the musl TUN data plane
+        if: ${{ !inputs.krun_only }}
+        run: >-
+          cargo check --locked -p foundation_nativeapis --no-default-features
+          --target x86_64-unknown-linux-musl --features netstack,tun
+
       # Spec 92 feature 00 T5: the Vault Transit test against the dev server of
       # the local-services compose file. Docker is present on this runner. The
       # step runs before the microVM steps, so an emulation failure there cannot

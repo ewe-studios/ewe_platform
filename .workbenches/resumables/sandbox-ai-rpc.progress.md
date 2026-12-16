@@ -5,9 +5,9 @@
 Use `$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream` for all Sandbox worker tasks.
 The local branch tracks `origin/fix/sandbox-release-verification`.
 The [current assignments](../../.agentbench/sandbox-agent-closure/agents.json) take precedence over old worktree names and issue owners below.
-GitHub confirms 43 open and 195 closed issues in the 238-issue register.
-The open issues include 3 high, 20 medium, and 20 low.
-The closed issues include 49 high, 78 medium, 67 low, and 1 with no severity label.
+GitHub confirms 40 open and 198 closed issues in the 238-issue register.
+The open issues include 3 high, 19 medium, and 18 low.
+The closed issues include 49 high, 79 medium, 69 low, and 1 with no severity label.
 [#2462](https://github.com/ewe-studios/ewe_platform/issues/2462) is a separate open high-severity issue for personal Cloudflare identity.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
@@ -389,7 +389,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | --- | --- | --- | --- | --- | --- |
 | [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Closed | `agent_specs` | GitHub closed this issue. See the report for its disposition. | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
 | [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Closed | `agent_specs` | GitHub closed this issue. See the report for its disposition. | Cloudflare product stream test times out during the sandbox proof |
-| [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Open | `agent_specs` | Needs current Linux proof | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
+| [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Open | `agent_specs` | All five Linux suites pass. The transport wake race still needs a targeted check. | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Closed | `agent_specs` | Closed on master | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Closed | `agent_specs` | Verified unary transport cancellation on master through #2169. Accepted background work is separate. | Stop pending ConnectRPC unary calls when the caller cancels |
 | [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Closed | `agent_specs` | GitHub closed the issue. See the linked report for its disposition. | foundation_sandbox: the port client send and send_sse methods return unsupported |
@@ -503,7 +503,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | unspecified | Closed | `host_specs` | The [tagged release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) includes the linked host. The [installed Firecracker boot](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) passes and the guest answers the local capability request. Earlier checkpoint · Local linked boot passed | Build a self-contained sandbox host with vendored Firecracker source |
 | [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) | low | Closed | `sandbox-recovery` | Dark Tower and hosted AMD64 pass the named restart test, including recovery of two guests. | Firecracker cannot reattach an existing guest after a daemon restart |
 | [#1430](https://github.com/ewe-studios/ewe_platform/issues/1430) | medium | Closed | `host_specs` | Linked route supersedes helper | foundation_sandbox: the test host cannot find the agent-fc-net binary |
-| [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Open | `host_specs` | Tower kernel tests passed | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
+| [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Closed | `host_specs` | [Named kernels](https://github.com/ewe-studios/ewe_platform/commit/56cac7fd5) pass all nine Linux checks, including the pinned default and changed cache rejection. | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Closed | `host_specs` | The [runner prerequisite fix](https://github.com/ewe-studios/ewe_platform/commit/c9be94f63) selects Ubuntu 24.04 and separate Linux header inputs. Tagged package builds pass on [x86-64](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/152979769920) and [Arm64](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/152979769884). Earlier checkpoint · Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Open | `host_specs` | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
 | [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Closed | `host_specs` | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
@@ -520,7 +520,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#1594](https://github.com/ewe-studios/ewe_platform/issues/1594) | medium | Open | `host_specs` | Legacy gap confirmed | Legacy native enrollment helper omits the required nonce |
 | [#1967](https://github.com/ewe-studios/ewe_platform/issues/1967) | low | Open | `host_specs` | Gap confirmed | Host credentials reuse the error-message size limit |
 | [#1808](https://github.com/ewe-studios/ewe_platform/issues/1808) | medium | Open | `host_specs` | Check evidence | WireGuard Create stream can miss the ready guest update |
-| [#1250](https://github.com/ewe-studios/ewe_platform/issues/1250) | medium | Open | `host_specs` | Mac readiness tests passed | create_with_progress has no readiness, so the create stream waits on a timer |
+| [#1250](https://github.com/ewe-studios/ewe_platform/issues/1250) | medium | Open | `host_specs` | Two delayed wakes pass on Linux. A waiting custom source without wake support still polls immediately. | create_with_progress has no readiness, so the create stream waits on a timer |
 | [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794) | medium | Open | `host_specs` | Check evidence | Diagnose intermittent saved WireGuard probe timeout |
 
 ### WireGuard transport
@@ -528,9 +528,9 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | Issue | Severity | GitHub | Owner | Work state | Source title |
 | --- | --- | --- | --- | --- | --- |
 | [#2095](https://github.com/ewe-studios/ewe_platform/issues/2095) | low | Closed | `host_specs` | Draft profiles passed | foundation_wireguard reports unused native dependencies without features |
-| [#1249](https://github.com/ewe-studios/ewe_platform/issues/1249) | low | Open | `host_specs` | Tower musl build passed | foundation_nativeapis: the TUN data plane does not build for musl (ioctl request type) |
+| [#1249](https://github.com/ewe-studios/ewe_platform/issues/1249) | low | Open | `host_specs` | Linux musl build passes. The automated tunnel check remains open. | foundation_nativeapis: the TUN data plane does not build for musl (ioctl request type) |
 | [#529](https://github.com/ewe-studios/ewe_platform/issues/529) | medium | Open | `host_specs` | Native Windows failure reproduced | foundation_wireguard: does not compile on Windows (Unix-only fd and socket paths) |
-| [#331](https://github.com/ewe-studios/ewe_platform/issues/331) | low | Open | `host_specs` | Mac data-plane check passed | foundation_wireguard dataplane_tests has unused imports on non-Linux hosts |
+| [#331](https://github.com/ewe-studios/ewe_platform/issues/331) | low | Closed | `host_specs` | [Merged import fix](https://github.com/ewe-studios/ewe_platform/commit/2d8637f568) gates all three Linux imports. The Mac data plane check passes. | foundation_wireguard dataplane_tests has unused imports on non-Linux hosts |
 | [#225](https://github.com/ewe-studios/ewe_platform/issues/225) | low | Open | `host_specs` | Gap confirmed | wireguard poll timeouts are constants instead of configuration |
 | [#224](https://github.com/ewe-studios/ewe_platform/issues/224) | low | Open | `host_specs` | Gap confirmed | wireguard RelayFrame encode panics on a payload over 2048 bytes |
 | [#222](https://github.com/ewe-studios/ewe_platform/issues/222) | low | Open | `host_specs` | Warning absent on Mac | foundation_wireguard build reports an irrefutable if let warning in netio |
@@ -650,7 +650,7 @@ Issue #2295 is outside this sandbox and dependency handoff.
 | [#2308](https://github.com/ewe-studios/ewe_platform/issues/2308) | medium | Closed | `agent_specs` | [Registry evidence](../sandbox-agent-closure/workers/agent_specs/progress.md) and package verification pass. | Authentication package needs storage built with the same Context version |
 | [#2309](https://github.com/ewe-studios/ewe_platform/issues/2309) | high | Closed | `agent_specs` | The Cloudflare package compatibility issue is closed in GitHub. | Cloudflare generated clients need a compatible version line for new NetIO types |
 | [#2310](https://github.com/ewe-studios/ewe_platform/issues/2310) | high | Closed | `agent_specs` | The Tasks package compatibility issue is closed in GitHub. | Tasks 0.1.2 changes the public Context type under an existing caret pin |
-| [#2311](https://github.com/ewe-studios/ewe_platform/issues/2311) | medium | Open | `agent_specs` | `agent_specs` owns the catalog package compatibility check. | Sandbox catalog 0.1.1 changes legacy catalog decoding under the same caret line |
+| [#2311](https://github.com/ewe-studios/ewe_platform/issues/2311) | medium | Closed | `agent_specs` | The registry withdrew 0.1.1. The [strict reader](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#catalog-registry-on-16-december-2026) ships as 0.2.0. | Sandbox catalog 0.1.1 changes legacy catalog decoding under the same caret line |
 | [#2320](https://github.com/ewe-studios/ewe_platform/issues/2320) | high | Closed | `agent_specs` | WireGuard 0.0.12 publication, the integrated operator pin, and the registry-backed Sandbox 0.0.10 package are verified. | Sandbox operator package needs WireGuard with matching NetIO traits |
 | [#2314](https://github.com/ewe-studios/ewe_platform/issues/2314) | high | Closed | `tower_checks` | Exact master `ff0e58a2` resolves the versioned dependency and linked metadata. | Duplicate ext4-view patch blocks linked Firecracker dependency resolution |
 | [#2317](https://github.com/ewe-studios/ewe_platform/issues/2317) | high | Closed | `host_specs` | GitHub now reports this issue closed. Earlier checkpoint · Both integration locks select the published authentication upgrades and crypto-bigint 0.7.12. Master verification and the integration audit remain pending. | Update the elliptic curve dependencies that retain crypto-bigint 0.5.5 in both sandbox graphs |
@@ -666,7 +666,7 @@ Issue #2295 is outside this sandbox and dependency handoff.
 | [#923](https://github.com/ewe-studios/ewe_platform/issues/923) | low | Closed | `tower_checks` | Draft grace tests passed | foundation_sandbox: the terminate grace is a fixed 1 second in two drivers |
 | [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Closed | `tower_checks` | Pin contract verified | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
 | [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Closed | `tower_checks` | Draft ARM64 verification passed | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
-| [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Open | `tower_checks` | Existing fix verified | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
+| [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Open | `tower_checks` | Signals use the request identifier. The first event still lacks it. | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
 | [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Closed | `tower_checks` | Closed on master | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
 | [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Closed | `tower_checks` | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
 | [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Closed | `tower_checks` | Closed after native Linux serial tests | The Linux test run with --test-threads=1 hangs at the first slave test |

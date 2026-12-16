@@ -111,6 +111,8 @@ Omit the option to size a fresh image from its input. A build from a stored imag
 The build prints `local-meta`. The list shows the new image key and its Sandboxfile source.
 The `builds` directory contains `guest.ext4`, `guest.json`, and `guest.sha256`.
 The manifest names `packet-capture`. Install that kernel before booting an image that uses it.
+On 16 December 2026, Dark Tower passed nine kernel checks.
+The operator resolves the local name and rejects changed kernel bytes. The default still selects the pinned kernel.
 
 ```sh
 ewe_sandbox image rm local-meta

@@ -3085,3 +3085,27 @@ The hosted job now installs the pinned protocol compiler without the nightly Car
 The hosted kernel builds still need verification.
 
 [Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+
+## Catalog registry on 16 December 2026
+
+[Issue 2311](https://github.com/ewe-studios/ewe_platform/issues/2311) closes.
+Each downloaded catalog archive matches the checksum in the public registry index.
+All five tracked lockfiles select 0.2.0.
+
+| Version | Registry state | Version 4 flat presets |
+| --- | --- | --- |
+| 0.1.0 | Available | The original fixture requires migration to version 6. |
+| 0.1.1 | Withdrawn from new selections | The reader rejects the old shape. |
+| 0.2.0 | Available | The strict reader rejects both old shapes. |
+
+An existing lockfile can retain 0.1.1. Clients that need migration can select 0.1.0 explicitly.
+The [earlier fixture checks](../../.workbenches/sandbox-agent-closure/workers/agent_specs/progress.md#catalog-registry-compatibility-version) cover both behaviors.
+
+## Cloudflare registry simulation on 16 December 2026
+
+A private test registry supplies a candidate Workers 0.3.0 package.
+Stable Cargo checks the extracted default deployment package with all 44 Cloudflare packages.
+The test uses one published Types 0.1.5 package.
+The creation request serializes only the name. Edit requests and responses retain the published type.
+The fixture also checks the shared Access type.
+No package is published. [Issue 2586](https://github.com/ewe-studios/ewe_platform/issues/2586) remains open.

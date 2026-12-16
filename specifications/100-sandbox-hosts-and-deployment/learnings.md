@@ -1837,3 +1837,9 @@ The second handler reads the active claim from storage before it can start anoth
 Reconnecting a client leaves the original host process alive.
 The new test waits for that process to exit before it starts a second listener.
 A successful upload after rejection shows that the second listener can still deploy a workload.
+
+## Transfer measurements on 16 December 2026
+
+A receiver can process the first chunk while the sender waits for an acknowledgment.
+This proves early delivery. The sender itself limits outstanding bytes in this test.
+Use an independent source counter to detect reads that continue when the consumer stops.

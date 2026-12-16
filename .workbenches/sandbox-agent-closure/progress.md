@@ -991,3 +991,24 @@ The hosted job now installs the pinned protocol compiler without the nightly Car
 The hosted kernel builds still need verification.
 
 [Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+
+## Registry checks on 16 December 2026
+
+The [catalog checks](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#catalog-registry-on-16-december-2026) close #2311.
+The original register now has 196 closed and 42 open issues.
+The [Cloudflare simulation](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-registry-simulation-on-16-december-2026) passes.
+The public default package check still needs the corrected Workers dependency.
+
+## Native verification on 16 December 2026
+
+[Commit 2d8637f568](https://github.com/ewe-studios/ewe_platform/commit/2d8637f568) limits the three WireGuard imports to Linux.
+The shared selection type stays available on macOS. The Mac check passes. Issue #331 closes.
+The original register has 197 closed and 41 open entries.
+Dark Tower passes five complete guest command suites. [Issue 866](https://github.com/ewe-studios/ewe_platform/issues/866) remains open for the transport wake race.
+
+[Issue 981](https://github.com/ewe-studios/ewe_platform/issues/981) closes after nine Linux kernel checks.
+The register has 198 closed and 40 open issues.
+The Linux musl tunnel build passes. The automated guard for #1249 remains open.
+
+The Ubuntu Sandbox job now checks the Linux musl tunnel feature for #1249.
+The local compile, workflow lint and shell syntax checks pass. Hosted verification remains open.

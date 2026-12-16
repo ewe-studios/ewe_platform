@@ -2761,3 +2761,17 @@ The parent test runs the child helper twice. The normal test list skips this hel
 Both processes use the same host identity, socket and storage directories.
 The second process rejects the old receipt before another upload. Its new receipt starts the workload.
 The check uses normal random numbers. It does not force the collision in [#2578](https://github.com/ewe-studios/ewe_platform/issues/2578).
+
+## Transfer evidence review on 16 December 2026
+
+The [storage checklist](../../.workbenches/sandbox-agent-closure/tasks/07-deployment-storage/task.md#transfer-evidence-review-on-16-december-2026) identifies two verification gaps.
+The database checks need a full download and digest under repeated consumer stalls.
+The Worker checks need to verify cleanup before activation after a failed transfer.
+The two checks have separate owners and test files.
+
+## Database downloads on 16 December 2026
+
+All 22 [database contract checks](../../backends/foundation_db/tests/blob_contract_tests.rs) pass on macOS.
+The wrapper reads the full object with at most one 64 kibibyte window outstanding.
+The native R2 loopback check verifies all bytes and the digest under a sender limit.
+[Issue 2589](https://github.com/ewe-studios/ewe_platform/issues/2589) retains the distinction between progress and an independent native read limit.

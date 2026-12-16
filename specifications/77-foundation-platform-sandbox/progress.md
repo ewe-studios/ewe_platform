@@ -2871,3 +2871,34 @@ The hosted job now installs the pinned protocol compiler without the nightly Car
 The hosted kernel builds still need verification.
 
 [Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+
+## Create and command event checks on 16 December 2026
+
+Dark Tower checks revision `4898d56a5` for [issue 1250](https://github.com/ewe-studios/ewe_platform/issues/1250).
+Three service tests, two temporary probes and the manager progress order test pass.
+The two delayed progress events each wake the consumer with heartbeats disabled.
+A custom source without wake support polls again immediately. The requested timer fallback remains open.
+
+For [issue 891](https://github.com/ewe-studios/ewe_platform/issues/891), the service keeps the command identifier for signals.
+The first event lacks this identifier. The signal test does not verify event contents.
+
+## Linux guest streaming on 16 December 2026
+
+Dark Tower runs the full guest command suite five times on revision `4898d56a5`.
+All 79 tests pass each time with normal concurrency and no extra tracing.
+Each run includes `exec_output_property` and `input_model`.
+The 395 passes do not reproduce [issue 866](https://github.com/ewe-studios/ewe_platform/issues/866).
+
+## Named kernel checks on 16 December 2026
+
+Dark Tower passes nine [kernel selection checks](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#record-a-kernel-name-for-a-local-image).
+The operator resolves a local name, rejects changed bytes and preserves the pinned default.
+An explicit kernel takes precedence. The [published guest](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) boots with the named release kernel.
+[Commit 56cac7fd5](https://github.com/ewe-studios/ewe_platform/commit/56cac7fd5) is on master. Issue #981 closes.
+
+## Linux tunnel compile check on 16 December 2026
+
+Dark Tower compiles `foundation_nativeapis` for `x86_64-unknown-linux-musl` with only `netstack,tun` enabled.
+The [Sandbox workflow](../../.github/workflows/sandbox-e2e.yaml) adds this check to the existing Ubuntu job for [issue 1249](https://github.com/ewe-studios/ewe_platform/issues/1249).
+Workflow lint and shell syntax checks pass. The check skips dedicated libkrun runs.
+The existing path filters exclude pull requests that change only the native tunnel source.

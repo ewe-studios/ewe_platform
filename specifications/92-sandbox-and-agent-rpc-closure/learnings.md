@@ -2070,3 +2070,13 @@ Stable Cargo rejects these settings before compilation. Install the checksum-ver
 Use the release toolchain for the linked operator.
 
 [Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+
+## Registry compatibility on 16 December 2026
+
+Withdrawing a package prevents new selections. It leaves existing lockfiles unchanged.
+Check both the registry index and each tracked lockfile before closing a compatibility report.
+The strict catalog reader has a separate version line.
+
+The Worker creation request and the edit request previously shared a generated type.
+Changing the creation schema can rename the type used by edits and responses.
+Check the request bytes and assignments to existing public types in the same consumer.

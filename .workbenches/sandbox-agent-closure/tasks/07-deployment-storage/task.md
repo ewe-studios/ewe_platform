@@ -252,3 +252,25 @@ The [personal Agent restart check](../../../../backends/foundation_sandbox/docs/
 The owner recovers the original session after pairing and restart. A foreign binding fails at the original object.
 The production Agent opens the file store. Only adapter checks exercise its file operations.
 The Sandbox Worker uses its own paired file store for workload parts.
+
+## Transfer evidence review on 16 December 2026
+
+- [Issue 2589](https://github.com/ewe-studios/ewe_platform/issues/2589) tracks the full download through the database wrapper and native R2.
+  The original cancellation case stops after one byte. Keep it separate from full digest verification.
+  A server that waits for acknowledgments proves progress. Measure reader demand independently before drawing conclusions about buffering.
+- [Issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590) tracks Worker transfer and cleanup checks.
+  A rejected upload must leave no active workload or reusable partial file.
+  Verify that a later valid upload can use the same name.
+
+The Agent service opens its own repository and filesystem pair.
+The restart fixture covers the repository. The file checks use the adapter directly.
+The service does not expose a deployment file command.
+
+### Database download checks on 16 December 2026
+
+All 22 [blob contract tests](../../../../backends/foundation_db/tests/blob_contract_tests.rs) pass on macOS with the native R2 feature.
+Each new case reads one mebibyte in 16 windows. Both verify every byte and the final digest.
+The wrapper reads from an ungated source. During consumer stalls the source counter stays at the last window.
+The largest observed difference between bytes requested and bytes consumed is 64 kibibytes.
+The native R2 test server waits for each acknowledgment. This verifies progress across every window.
+The native transport has no public ingress counter. This test cannot establish its independent buffering limit.
