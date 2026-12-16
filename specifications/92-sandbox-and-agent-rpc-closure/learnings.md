@@ -2062,3 +2062,11 @@ The disk builder starts a guest to add files. Configure the jail before building
 Bind the empty storage directories before installation writes assets.
 
 [Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
+
+## Linux libkrun and stable Cargo on 16 December 2026
+
+The [hosted reader build](https://github.com/ewe-studios/ewe_platform/actions/runs/49707480764) loads nightly compiler settings from mise.
+Stable Cargo rejects these settings before compilation. Install the checksum-verified protocol compiler separately.
+Use the release toolchain for the linked operator.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)

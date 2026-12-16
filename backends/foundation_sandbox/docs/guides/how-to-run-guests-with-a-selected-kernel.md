@@ -83,7 +83,9 @@ Here the libkrun profile output is in a separate directory. The checked kernel r
 On 16 December 2026, Dark Tower verified the rebuilt operator, guest program and disk with a previously verified Linux 6.1.155 kernel.
 Both Firecracker agents streamed replies. The second agent answered again after the first stopped.
 The operator removed both run directories. The original disk checksum stayed the same.
-This check covers the two-agent run. It does not verify a new kernel build.
+The same disk passes the two-agent check with libkrun 1.19.8 on Fedora 44 and Linux 6.12.62.
+The second agent completes another turn after the first stops. Both guests leave the original disk unchanged.
+These runs reuse verified kernels. Fresh kernel builds need a separate check.
 It waits for the managed control plane to answer `list` before starting either guest.
 A local operator fixture verifies that a delayed or unresponsive control plane cannot trigger an early Create.
 

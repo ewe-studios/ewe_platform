@@ -3075,3 +3075,13 @@ Both run directories disappear. The disk checksum stays the same.
 The hosted two-agent check for #1686 remains open.
 
 [Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
+
+## Linux libkrun and stable Cargo on 16 December 2026
+
+Dark Tower verifies the same guest disk on Fedora 44 with libkrun 1.19.8 and Linux 6.12.62.
+Both agents stream their own replies. The second responds after the first stops.
+Both run directories disappear. The original disk checksum stays unchanged.
+The hosted job now installs the pinned protocol compiler without the nightly Cargo environment.
+The hosted kernel builds still need verification.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)

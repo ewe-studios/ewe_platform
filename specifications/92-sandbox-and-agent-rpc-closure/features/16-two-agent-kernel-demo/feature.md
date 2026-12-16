@@ -63,3 +63,13 @@ The hosted two-agent check for #1686 remains open.
 The Linux check uses a separate Docker image tag and verified Firecracker source inputs.
 The compiler cache reports 1,213 hits and zero errors on the clean Docker repeat.
 The disk checksum before and after the test is `6db621735bdcaf83eb1d4f31e47ed9d9e4d91c8dc3a9c9718b2f1845670451e0`.
+
+## Linux libkrun and stable Cargo on 16 December 2026
+
+Dark Tower verifies the same guest disk on Fedora 44 with libkrun 1.19.8 and Linux 6.12.62.
+Both agents stream their own replies. The second responds after the first stops.
+Both run directories disappear. The original disk checksum stays unchanged.
+The hosted job now installs the pinned protocol compiler without the nightly Cargo environment.
+The hosted kernel builds still need verification.
+
+[Agent guest guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
