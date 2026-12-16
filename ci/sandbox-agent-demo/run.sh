@@ -17,7 +17,7 @@ digest() {
 
 driver=$1
 bundle=$(cd -- "$2" && pwd)
-cli=${AGENT_SANDBOX:-agent_sandbox}
+cli=${AGENT_SANDBOX:-ewe_sandbox}
 case "$(uname -s):$(uname -m):$driver" in
     Darwin:arm64:libkrun | Linux:aarch64:libkrun | Linux:aarch64:firecracker)
         arch=aarch64
@@ -72,13 +72,17 @@ print(kernel["release"])
 PYTHON
 )
 test -n "$release"
-if [[ -f "$bundle/agent_sandbox-$arch" ]]; then
+if [[ -f "$bundle/ewe_sandbox_slave-$arch" ]]; then
+    export EWE_SANDBOX_SLAVE="$bundle/ewe_sandbox_slave-$arch"
+elif [[ -f "$bundle/agent_sandbox-$arch" ]]; then
     export EWE_SANDBOX_SLAVE="$bundle/agent_sandbox-$arch"
 fi
 export EWE_SANDBOX_DRIVERS="$driver"
 unset EWE_SANDBOX_TOKEN EWE_SANDBOX_CONNECT
 
-work=$(mktemp -d /tmp/ewe-agent-demo.XXXXXX)
+work=$(mktemp -d "${TMPDIR:-/tmp}/ewe-agent-demo.XXXXXX")
+export EWE_SANDBOX_CONFIG_DIR="$work/config"
+export EWE_SANDBOX_REGISTRY_DIR="$work/registry"
 export EWE_SANDBOX_STATE_DIR="$work/state"
 export EWE_SANDBOX_CACHE_DIR=${EWE_SANDBOX_CACHE_DIR:-"$work/cache"}
 address="unix:$work/control.sock"
@@ -142,6 +146,12 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+if [[ $driver == firecracker && -n ${EWE_SANDBOX_JAIL_ROOT:-} && -z ${EWE_FIRECRACKER:-} ]]; then
+    sandbox image list >/dev/null
+    sandbox install --driver firecracker
+    sandbox doctor --driver firecracker
+fi
 
 printf 'Verified exported guest disk: %s\n' "$image_digest"
 "$cli" serve --listen "$address" --driver-order "$driver" >"$work/control.log" 2>&1 &

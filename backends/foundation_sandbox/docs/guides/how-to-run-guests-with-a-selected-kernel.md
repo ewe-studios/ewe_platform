@@ -50,10 +50,23 @@ The recorded demo check uses a managed control plane and verifies the additional
 
 ## Start an agent guest
 
-Use the [agent demo recipes](../../examples/sandbox-agent-demo/README.md) to prepare the matching disk and kernel.
-The image includes an agent fixture that supplies deterministic replies without a model account.
+On the Linux host, use the [agent demo recipes](../../examples/sandbox-agent-demo/README.md) from a clean checkout.
+Install Docker and the Linux kernel build tools. Enable read and write access to `/dev/kvm`.
+The preview build uses the committed source for the Docker images.
+The disk build needs administrator access because it starts a jailed virtual machine to add files.
 
 ```sh
+cd backends/foundation_sandbox/examples/sandbox-agent-demo
+./build.sh
+```
+
+Use the [linked Firecracker guide](how-to-run-linked-firecracker.md) to configure the protected host operator and its control group.
+Use the matching `builds/tools/ewe_sandbox` as the operator in that protected location.
+Keep the separate guest program available on the host.
+The guest returns predictable replies without a model account.
+
+```sh
+export EWE_SANDBOX_SLAVE="$PWD/builds/tools/ewe_sandbox_slave"
 ewe_sandbox run --driver firecracker --kernel ./builds/amd64/vmlinux \
   --rootfs ./builds/guest.ext4 -- /opt/agent-demo/start-service.sh example
 ```
@@ -67,7 +80,10 @@ ewe_sandbox run --driver libkrun --kernel ./builds/libkrun/amd64/vmlinux \
 ```
 
 Here the libkrun profile output is in a separate directory. The checked kernel reports Linux 6.12.62.
-The agent acceptance check verifies streamed replies and teardown in two guests.
+On 16 December 2026, Dark Tower verified the rebuilt operator, guest program and disk with a previously verified Linux 6.1.155 kernel.
+Both Firecracker agents streamed replies. The second agent answered again after the first stopped.
+The operator removed both run directories. The original disk checksum stayed the same.
+This check covers the two-agent run. It does not verify a new kernel build.
 It waits for the managed control plane to answer `list` before starting either guest.
 A local operator fixture verifies that a delayed or unresponsive control plane cannot trigger an early Create.
 

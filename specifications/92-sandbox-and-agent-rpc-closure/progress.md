@@ -3050,3 +3050,28 @@ No generated source or test expectations change.
 
 The default build resolves all 44 client packages. The published Workers client still requires server fields during creation.
 [Issue 2586](https://github.com/ewe-studios/ewe_platform/issues/2586) blocks the default registry check for #2301.
+
+## Transport archive checks on 16 December 2026
+
+Stable Cargo verifies the WireGuard 0.0.12 archive against Reactor 0.0.8 and Native APIs 0.0.19 on macOS.
+The dry run uploads nothing. Issue #2298 closes.
+All 44 Cloudflare clients compile against the published transport dependencies.
+The [earlier body stream and client checks](../../.workbenches/sandbox-agent-closure/workers/agent_specs/progress.md) cover the common helper and generated clients.
+Issues #2304 and #2307 close. The Worker creation request mismatch in #2586 still blocks the deployment archive.
+
+## Public Linux sample on 16 December 2026
+
+[Run 49704645862](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862) verifies the released guest and kernel.
+Firecracker returns `Hello from the sandbox.`
+The signed version 0.0.10 installation passes on Linux. Website change 2 still awaits merge.
+
+## Two-agent Firecracker check on 16 December 2026
+
+Dark Tower builds the linked operator and separate guest program from the preview source.
+The jailed build adds all five files and exports a 384 mebibyte disk.
+The check reuses a verified Linux 6.1.155 kernel.
+Both Firecracker agents stream two text events each. The second agent answers again after the first stops.
+Both run directories disappear. The disk checksum stays the same.
+The hosted two-agent check for #1686 remains open.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)

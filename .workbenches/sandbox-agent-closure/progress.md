@@ -962,3 +962,22 @@ The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-run-li
 The [registry consumer review](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#registry-consumers-on-16-december-2026) closes eight issues. GitHub confirms 191 closed and 47 open register entries.
 
 The [Cloudflare archive check](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-deployment-archive-on-16-december-2026) passes without default features. The default registry build still needs #2586.
+
+The [transport archive checks](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#transport-archive-checks-on-16-december-2026) close #2298, #2304 and #2307. The register has 194 closed and 44 open entries.
+
+## Public Linux sample on 16 December 2026
+
+[Run 49704645862](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862) verifies the released guest and kernel.
+Firecracker returns `Hello from the sandbox.`
+Issue #1840 closes. The original register has 195 closed and 43 open entries.
+
+## Two-agent Firecracker check on 16 December 2026
+
+Dark Tower builds the linked operator and separate guest program from the preview source.
+The jailed build adds all five files and exports a 384 mebibyte disk.
+The check reuses a verified Linux 6.1.155 kernel.
+Both Firecracker agents stream two text events each. The second agent answers again after the first stops.
+Both run directories disappear. The disk checksum stays the same.
+The hosted two-agent check for #1686 remains open.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)

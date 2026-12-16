@@ -2850,3 +2850,14 @@ The missing command case verifies cleanup. Issue #2287 closes.
 
 The [linked Firecracker guide](../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md) selects the same socket for nine control calls in #2582.
 Dark Tower Linux verifies the address before and after listener restart. The private socket test starts no guest.
+
+## Two-agent Firecracker check on 16 December 2026
+
+Dark Tower builds the linked operator and separate guest program from the preview source.
+The jailed build adds all five files and exports a 384 mebibyte disk.
+The check reuses a verified Linux 6.1.155 kernel.
+Both Firecracker agents stream two text events each. The second agent answers again after the first stops.
+Both run directories disappear. The disk checksum stays the same.
+The hosted two-agent check for #1686 remains open.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)

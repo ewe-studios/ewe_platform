@@ -3562,3 +3562,12 @@ The hosted release command supplies an explicit program. The simulated guest tes
 ## Explicit recovery socket on 16 December 2026
 
 The named operator can ignore the legacy address variable. Use `--connect` to select a custom socket for each control call.
+
+## Two-agent Firecracker check on 16 December 2026
+
+The [failed hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49700324346/job/153095795665) sent the example directory to Docker.
+Cargo needs the root workspace to resolve inherited settings. Export tracked workspace inputs from the selected commit.
+The disk builder starts a guest to add files. Configure the jail before building the disk.
+Bind the empty storage directories before installation writes assets.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)

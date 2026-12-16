@@ -58,3 +58,9 @@ A clean Apple silicon installation verifies the operator signature, version, cat
 The [Linux check](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49702399560/job/153102675164) verifies the user installation and Docker reply.
 The privileged installer rejects the private home as a package directory.
 [Website change 2](https://github.com/ewe-studios/ewe-sandbox/pull/2) separates the package directories from that home.
+
+## Public Linux sample on 16 December 2026
+
+[Run 49704645862](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862) verifies the released guest and kernel.
+Firecracker returns `Hello from the sandbox.`
+Issue #1840 closes. The workflow repair remains in [website change 2](https://github.com/ewe-studios/ewe-sandbox/pull/2).

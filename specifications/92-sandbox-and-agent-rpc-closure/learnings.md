@@ -2045,3 +2045,20 @@ The registry build verifies the published dependency versions together. The earl
 The generated module requires the shared client feature. Each adapter also needs its own client group.
 A workspace build can use generated source that differs from the published archive at the same version.
 Check the generated request alias and the edit request type together before changing package versions.
+
+The registry build compiles the client crates before the deployment adapter. A later adapter failure can identify a separate request type mismatch.
+
+## Public Linux sample on 16 December 2026
+
+[Run 49704645862](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862) verifies the released guest and kernel.
+Firecracker returns `Hello from the sandbox.`
+The privileged installer checks package directory ownership. Separate the package paths from the private home and keep its permissions.
+
+## Two-agent Firecracker check on 16 December 2026
+
+The [failed hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49700324346/job/153095795665) sent the example directory to Docker.
+Cargo needs the root workspace to resolve inherited settings. Export tracked workspace inputs from the selected commit.
+The disk builder starts a guest to add files. Configure the jail before building the disk.
+Bind the empty storage directories before installation writes assets.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)

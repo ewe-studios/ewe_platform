@@ -48,3 +48,18 @@ The guests kept distinct data at the same path. Each agent streamed its reply.
 The second agent streamed again after the first stopped. Both run directories
 were removed. The exported disk digest stayed the same.
 [Nested host guide](../../../../ci/sandbox-agent-demo/nested-arm64.md) · [Run record](https://github.com/ewe-studios/ewe_platform/issues/1636)
+
+## Two-agent Firecracker check on 16 December 2026
+
+Dark Tower builds the linked operator and separate guest program from the preview source.
+The jailed build adds all five files and exports a 384 mebibyte disk.
+The check reuses a verified Linux 6.1.155 kernel.
+Both Firecracker agents stream two text events each. The second agent answers again after the first stops.
+Both run directories disappear. The disk checksum stays the same.
+The hosted two-agent check for #1686 remains open.
+
+[Agent guest guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
+
+The Linux check uses a separate Docker image tag and verified Firecracker source inputs.
+The compiler cache reports 1,213 hits and zero errors on the clean Docker repeat.
+The disk checksum before and after the test is `6db621735bdcaf83eb1d4f31e47ed9d9e4d91c8dc3a9c9718b2f1845670451e0`.
