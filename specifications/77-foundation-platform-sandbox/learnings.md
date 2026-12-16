@@ -3533,3 +3533,6 @@ Check the named service and the container port separately. Verify the response b
 
 Use the catalog, guest disks, kernel and preset disk from one production run.
 The earlier version 3 staging check cannot verify the agent preset in the version 6 cache.
+
+The same guest capability request verifies the packaged agent on Linux Firecracker and macOS libkrun.
+A local capability reply verifies the installed service without a live model request.

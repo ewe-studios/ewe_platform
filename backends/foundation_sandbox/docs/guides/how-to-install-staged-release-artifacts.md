@@ -199,7 +199,7 @@ A manual package run without `sandbox-preset-inputs` cannot verify the complete 
 On 15 December 2026, eight macOS handoff tests pass with simulated build commands and agent replies.
 They cover separate Worker delivery, missing inputs, stale source records, and manifest changes.
 They verify Docker digest selection and reject an index whose image digests differ from the producer digests.
-The protected upload and installation still need verification on the release runners.
+The tagged run passes the protected Worker upload and the staged Linux installation. [Production release run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875)
 
 A stable Sandbox tag needs these repository settings:
 
@@ -238,7 +238,7 @@ One local staging upload completed on 14 December 2026.
 The image used source `570a25b7c9dec17cfca52b58b7384f33ff431dbd` and tag `staging-2321-570a25b7c9de-20261214`.
 The registry returned digest `sha256:f56dc61b86e9fc25c13c65dce3bc7e54bb6c66df95675cf6cc24c526d962f9b0`.
 The protected environment holds a temporary login with a local deadline of 14 March 2027.
-This staging upload did not create a release or deploy a Worker. The version 6 catalog still needs verification.
+The local staging upload verifies only the registry push. The tagged run verifies the version 6 catalog separately.
 
 A manual branch run can build and inspect packages without registry credentials.
 It does not push an image or create a version 6 catalog.
@@ -268,7 +268,23 @@ It prints `Installed agent returned release-probe-model.` and stops the service 
 The command uses a simulated model credential. It does not contact a provider.
 The release workflow also checks the same request in each source container before it exports the preset disk.
 On Apple Silicon with macOS 27.2.1, the request passes against a native agent executable.
-The installed Firecracker guest check needs a full same-revision release candidate on Linux.
+On 16 December 2026 at 01:25:12 UTC, the installed AMD64 Firecracker guest returns `release-probe-model` over guest loopback.
+The job compares the cached catalog with the staged production version 6 catalog and confirms an exact match. [Linux release verification](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688)
+
+On Apple Silicon, use the [staged version 6 libkrun installation](#staged-macos-install-with-the-version-6-catalog).
+From the source of the tagged release, run these commands with the same private profile:
+
+```sh
+ewe_sandbox doctor --driver libkrun
+ewe_sandbox run --driver libkrun --image ewe/agent-rpc:0.0.5 --network none --read-only -- \
+  /bin/bash -c "$(cat ci/check_sandbox_preset_agent.sh)" release-agent-probe \
+  /usr/local/bin/ai_agentrpc 7443
+```
+
+On Apple M5 with macOS 27.2.1, doctor reports `libkrun: ok`.
+The tagged operator boots the verified Arm64 preset with networking disabled.
+The agent answers the capabilities request on guest loopback and the probe prints `Installed agent returned release-probe-model.`
+The service and guest stop after the check. [Production release run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875)
 
 ### Install the signed preview package
 
@@ -312,4 +328,4 @@ The [installer fix](https://github.com/ewe-studios/ewe_platform/issues/2532) acc
 Controlled installation directories and all other ancestors still require root ownership and mode 0755.
 The 40 isolated installer checks pass on Dark Tower Linux AMD64. The verification keeps host permissions unchanged.
 A separate diagnostic starts a jailed guest with a verified copy of the operator. It reports kernel `6.1.155` and Alpine `3.22.8`.
-The signed privileged installation and installed version 6 agent preset checks remain open.
+The tagged Linux job passes the privileged installation with a disposable signing key and boots the installed version 6 agent preset. [Linux release verification](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688)

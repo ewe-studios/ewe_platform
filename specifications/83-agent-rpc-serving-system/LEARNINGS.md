@@ -1727,3 +1727,6 @@ See [issue #2549](https://github.com/ewe-studios/ewe_platform/issues/2549).
 
 The legacy migration fixture has no personal plane binding. It cannot verify the personal Agent storage pair.
 Keep the object name fixed during a binding change. Otherwise a different object can hide an ownership error.
+
+The class fixture and the private service fixture use different request paths.
+Use the class fixture to check retries after a lost creation response and cleanup of its proxy containers.

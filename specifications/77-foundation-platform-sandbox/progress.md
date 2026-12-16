@@ -2793,3 +2793,14 @@ The [Mac installation](../../backends/foundation_sandbox/docs/guides/how-to-inst
 The cached catalog and checksum match the production artifacts byte for byte.
 The guest disks, preset disk, kernel, configuration, firmware and embedded guest match their source files.
 The libkrun diagnostic passes. This check does not boot the version 6 guest.
+
+## Linux version 6 installation on 16 December 2026
+
+The [Linux installation job](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) passes.
+The agent in the Firecracker guest returns `release-probe-model` from its capabilities call.
+The installed catalog matches the input bytes. The Firecracker and libkrun diagnostics pass.
+The [staged installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) distinguishes these checks from published installation.
+
+The same tagged agent preset also boots on Apple M5 through libkrun.
+The read-only guest uses no external network. Its capabilities reply names `release-probe-model`.
+The check removes the private profile after it verifies that no test processes or sockets remain.

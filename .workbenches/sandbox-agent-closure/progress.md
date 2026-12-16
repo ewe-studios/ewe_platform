@@ -910,3 +910,6 @@ Seven transport cancellation tests pass. A pending information request stops whe
 Dark Tower Linux passes the activation and receipt checks.
 The [personal Agent](../../specifications/83-agent-rpc-serving-system/progress.md#personal-agent-storage-on-16-december-2026) recovers the same session across restart.
 The [staged version 6 installation](../../specifications/77-foundation-platform-sandbox/progress.md#staged-version-6-installation-on-16-december-2026) passes on Apple M5.
+
+The [installed agents](../../specifications/77-foundation-platform-sandbox/progress.md#linux-version-6-installation-on-16-december-2026) answer the capability check on Linux and macOS.
+The [updated creation fixture](../../specifications/83-agent-rpc-serving-system/progress.md#local-creation-recovery-on-16-december-2026) passes the Kiri rerun without residual containers or tags.
