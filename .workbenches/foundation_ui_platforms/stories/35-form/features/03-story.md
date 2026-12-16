@@ -34,6 +34,13 @@ Scenario: Reflow the form without losing input
   Then both values stay with their labels
   And the full-width field still spans the form
 ```
+
+### Open Form from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/30-form.jpg)
+
+The desktop sidebar places **Form** at position 30, counting Introduction as the first page.
+Searching for `form` leaves only **Form**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

@@ -163,6 +163,22 @@ Scenario: Replace pending metric suggestions
   Then the suggestions read cpu.load, cpu.temperature and disk.cpu_wait in order
   And the older memory results never replace those suggestions
 ```
+
+### Open Input from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/36-input-visual-only.jpg)
+
+The desktop sidebar places **Input** at position 36, counting Introduction as the first page.
+The filter `input` returns Input, Input Group, NumberInput, OtpInput in that order. Initially it opens Input.
+
+```gherkin
+Scenario: Choose Input among matching titles
+  Given the sidebar search contains "input"
+  When I choose the row named "Input"
+  Then the highlighted row, heading and status name all read "Input"
+  And the sidebar search still contains "input"
+  And the body shows the Input example
+```
 <!-- kit-reference-end -->
 
 ## Context

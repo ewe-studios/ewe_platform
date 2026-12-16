@@ -64,6 +64,22 @@ Scenario: Edit the time without a second confirmation
 
 Inside the calendar, arrows move by day horizontally and by week vertically. Home and End select the focus position within the week.
 Page Up and Page Down move by month. Add Shift to move by year. Enter or Space activates the focused day.
+
+### Open DatePicker from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/21-datepicker.jpg)
+
+The desktop sidebar places **DatePicker** at position 21, counting Introduction as the first page.
+The filter `picker` returns ColorPicker, DatePicker in that order. Initially it opens ColorPicker.
+
+```gherkin
+Scenario: Choose DatePicker among matching titles
+  Given the sidebar search contains "picker"
+  When I choose the row named "DatePicker"
+  Then the highlighted row, heading and status name all read "DatePicker"
+  And the sidebar search still contains "picker"
+  And the body shows the DatePicker example
+```
 <!-- kit-reference-end -->
 
 ## Context

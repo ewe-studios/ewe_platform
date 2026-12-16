@@ -39,6 +39,13 @@ Scenario: Keep focus visible across nested scrolling
   Then Field 9 receives focus
   And its focus indicator is visible inside both scroll areas
 ```
+
+### Open Reveal Tab Focus from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)
+
+The desktop sidebar places **Reveal Tab Focus** at position 58, counting Introduction as the first page.
+Searching for `reveal tab focus` leaves only **Reveal Tab Focus**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

@@ -56,6 +56,22 @@ Scenario: Keep sender metadata on the correct side
   And You, 10:25 AM and Delivered align with that reply
   And Read stays with Alice
 ```
+
+### Open Message from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/45-message.jpg)
+
+The desktop sidebar places **Message** at position 45, counting Introduction as the first page.
+The filter `message` returns Message, MessageScroller in that order. Initially it opens Message.
+
+```gherkin
+Scenario: Choose Message among matching titles
+  Given the sidebar search contains "message"
+  When I choose the row named "Message"
+  Then the highlighted row, heading and status name all read "Message"
+  And the sidebar search still contains "message"
+  And the body shows the Message example
+```
 <!-- kit-reference-end -->
 
 ## Context

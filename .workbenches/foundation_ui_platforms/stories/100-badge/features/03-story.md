@@ -50,6 +50,13 @@ Scenario: Cap counts without changing dot markers
   Then the counts still read 3 and 99+
   And the dot examples contain no digits
 ```
+
+### Open Badge from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/07-badge.jpg)
+
+The desktop sidebar places **Badge** at position 7, counting Introduction as the first page.
+Searching for `badge` leaves only **Badge**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

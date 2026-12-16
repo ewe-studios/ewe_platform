@@ -53,6 +53,13 @@ Scenario: Create a project from the empty state
   Then the project area shows Untitled project
   And the empty prompt disappears
 ```
+
+### Open Empty from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/29-empty.jpg)
+
+The desktop sidebar places **Empty** at position 29, counting Introduction as the first page.
+Searching for `empty` leaves only **Empty**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

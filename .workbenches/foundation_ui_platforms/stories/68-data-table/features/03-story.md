@@ -53,6 +53,35 @@ Scenario: Finish a lazy batch
   Then loading ends with 6,000 stocks
   And scrolling to the end again adds no stocks
 ```
+
+### Open DataTable from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/20-datatable.jpg)
+
+The desktop sidebar places **DataTable** at position 20, counting Introduction as the first page.
+The filter `table` returns DataTable, Table in that order. Initially it opens DataTable.
+
+```gherkin
+Scenario: Choose DataTable among matching titles
+  Given the sidebar search contains "table"
+  When I choose the row named "DataTable"
+  Then the highlighted row, heading and status name all read "DataTable"
+  And the sidebar search still contains "table"
+  And the body shows the DataTable example
+```
+
+### Keep the table position during a theme preview
+
+[Open the theme picker](../../98-welcome/features/03-story.md#preview-and-restore-a-gallery-theme) above a scrolled table.
+The [light picker](../../98-welcome/features/images/palette.jpg) and [dark preview](../../98-welcome/features/images/palette-dark.jpg) leave the same rows in place.
+
+![DataTable after restoring Default Light](../../98-welcome/features/images/theme-restored.jpg)
+
+The example has 5,000 rows and 45 columns. Its range reads “Current · rows 226..259 · columns 0..5”.
+Row 226 is partly visible below the headers. The first complete row is 227. Row 258 is partly visible at the bottom.
+In this capture, row 230 shows US, NetEase Inc. ADR, NTES.US, +9.17, +0.02%, 3.40M and 401.10.
+Use the values present before preview in a new session. The generated companies and prices can differ.
+The price column stays at the right edge. Keep positive changes green and negative changes red in both themes.
 <!-- kit-reference-end -->
 
 ## Context

@@ -34,6 +34,108 @@ Scenario: Read and select the introduction
   Then only that text is selected
   And the document remains scrollable
 ```
+
+### Gallery navigation and search
+
+The desktop gallery has 84 pages. Shell requires a desktop host.
+The sidebar is 255 pixels wide. Its header pairs a 32-pixel [gallery mark](../../../design/kit-icons/gallery-vertical-end.svg) with GPUI Component above Component showcase.
+The rounded search field below it says “Search…”. The selected row, main heading and bottom status name refer to one page.
+
+The detail header uses 16 pixels of padding. A four-pixel gap separates the semibold title and the muted description.
+Scroll the body vertically while the header and status strip stay in place.
+The bottom strip shows the total page count, a vertical rule and the current page.
+The other end shows the theme name, version and [repository icon](../../../design/kit-icons/github.svg).
+
+| Input | Visible result |
+| --- | --- |
+| Edit Search… | Ignore outer spaces and letter case. Keep titles containing the query in their original order. Select the first matching page. |
+| Clear Search… | Restore every row and select Introduction. |
+| Click a matching row | Change the highlighted row, heading, description, body and status name together. Keep the search text. |
+| Up or Down in the sidebar | Move focus one enabled row. Stop at either end. The page stays selected until activation. |
+| Home or End in the sidebar | Focus the first or last enabled result. |
+| Enter or Space on a focused row | Open that page once. Holding the key does not repeat activation. |
+| Control+Shift+P | Open the component picker. Focus “Search components...”. Its maximum height is 400 pixels. |
+| Control+Shift+P with the picker open | Return focus to that picker. Keep its query. |
+| Confirm a component | Close the picker, clear the sidebar query and select that component in the full list. |
+| Command+K on macOS or Control+K elsewhere | Open the theme picker. |
+| Slash outside a text input | Show “You have toggled search.” Typing in an input suppresses this notice. |
+| [Hide sidebar](../../../design/kit-icons/panel-left-close.svg) | Hide the entire sidebar. Change the button to [Show sidebar](../../../design/kit-icons/panel-left-open.svg). Preserve selection and filter. |
+| Show sidebar | Restore the sidebar and its previous filter. |
+| Activate the repository icon | Open https://github.com/longbridge/gpui-kit. The hint reads “GPUI Component GitHub repository”. |
+
+```gherkin
+Scenario: Remove stale detail when the sidebar has no match
+  Given I am reading Icon
+  When I enter "zz-no-such-panel" in the sidebar search
+  Then the sidebar contains no story rows
+  And the header has no title or description
+  And the body has no selected example
+  And the status strip still says "84 components" without a page name
+
+Scenario: Pick a component outside the current filter
+  Given the sidebar search contains "Bubble"
+  And I open the component picker with Control+Shift+P
+  When I confirm Editor in the picker
+  Then the picker closes
+  And the sidebar search is empty
+  And Editor is selected between Editor Diff and Empty
+  And the heading and status name both read "Editor"
+```
+
+Kit sources under `crates` are `story/src/gallery.rs` lines 55–67, 172–256 and 265–469.
+See also `story/src/lib.rs` lines 258–273, 982–996 and 1121–1209, and `component/src/sidebar/menu.rs` lines 177–275.
+
+### Preview and restore a gallery theme
+
+The gallery theme picker changes the entire window. The Theme Colors page has a separate search field for individual colors.
+Use Command+K on macOS or Control+K on other desktops. The input receives focus. A second shortcut returns focus to the same picker.
+
+![Light themes over the scrolled DataTable](images/palette.jpg)
+
+In this 1141 × 1399 image, the picker extends from approximately x=347 to 794 and y=140 to 574.
+Its center aligns with the window center horizontally. A thin divider below the search field crosses y=173.
+The [search lens](../../../design/kit-icons/search.svg) precedes “Search themes...”. The Light heading starts near x=360, y=189.
+The highlighted row spans x=352–789 and y=209–243. Each row advances 35 pixels.
+Place the [palette](../../../design/kit-icons/palette.svg) at x=368 and the label at x=384.
+The active Default Light row has a trailing [check](../../../design/kit-icons/check.svg) near x=776.
+The next visible rows are Aurora Light, Ayu Light, Catppuccin Latte, Everforest Light and Flexoki Light.
+Gruvbox Light, Hybrid Light, macOS Classic Light and Mellifluous Light follow.
+The list scrolls. It groups light themes before dark themes. The picker has no close button.
+
+![A single Default Dark result changes the entire window](images/palette-dark.jpg)
+
+Filtering to Default Dark leaves one row under Dark. The bottom edge rises to y=248.
+Keep the top, search divider, row spacing and width fixed. The highlighted row has no trailing check in this preview.
+The sidebar, table, header and status strip all preview the dark colors. The query stays visible and the picker stays open.
+
+```gherkin
+Scenario: Cancel a theme preview
+  Given Default Light is active on DataTable
+  And the theme picker previews Default Dark
+  When I press Escape
+  Then the picker disappears
+  And Default Light returns across the window
+  And the selected page and table scroll position stay unchanged
+
+Scenario: Keep the preview
+  Given the theme picker highlights Default Dark
+  When I press Enter
+  Then the picker closes
+  And the window keeps Default Dark
+
+Scenario: Reopen after confirmation
+  Given I confirmed Default Dark and closed the picker
+  When I open the theme picker again
+  Then the search field is empty and focused
+  And the active check belongs to Default Dark
+```
+
+![The restored light window retains DataTable at row 226](images/theme-restored.jpg)
+
+The restored frame shows the expected appearance after returning to Default Light. It cannot identify which key restored it.
+All three images come from the original Mac Kit review on 15 December 2026.
+The confirmation and cancellation rules come from `crates/story/src/lib.rs` lines 998–1119.
+The grouping and check marks come from `crates/story/src/themes.rs` lines 184–227.
 <!-- kit-reference-end -->
 
 ## Context

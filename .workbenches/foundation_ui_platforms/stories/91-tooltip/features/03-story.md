@@ -64,6 +64,13 @@ Scenario: Move between active hints
   Then the hint switches to "Shows after 1 second." without another delay
   And the previous hint disappears
 ```
+
+### Open Tooltip from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/82-tooltip.jpg)
+
+The desktop sidebar places **Tooltip** at position 82, counting Introduction as the first page.
+Searching for `tooltip` leaves only **Tooltip**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

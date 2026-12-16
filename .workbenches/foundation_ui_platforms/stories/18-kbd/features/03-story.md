@@ -41,6 +41,13 @@ Scenario: Keep literal key labels intact
   Then I see “Esc”, “⌘1–9”, “↑↓” and “Enter / Tab”
   And the range and the choice each occupy a single keycap
 ```
+
+### Open Kbd from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/38-kbd.jpg)
+
+The desktop sidebar places **Kbd** at position 38, counting Introduction as the first page.
+Searching for `kbd` leaves only **Kbd**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

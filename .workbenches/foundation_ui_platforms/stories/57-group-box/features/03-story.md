@@ -43,6 +43,22 @@ Scenario: Change only the appearance choice
   Then Dark alone is selected among Light, Dark and System
   And the notification choices stay unchanged
 ```
+
+### Open GroupBox from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/32-groupbox.jpg)
+
+The desktop sidebar places **GroupBox** at position 32, counting Introduction as the first page.
+The filter `group` returns GroupBox, Input Group in that order. Initially it opens GroupBox.
+
+```gherkin
+Scenario: Choose GroupBox among matching titles
+  Given the sidebar search contains "group"
+  When I choose the row named "GroupBox"
+  Then the highlighted row, heading and status name all read "GroupBox"
+  And the sidebar search still contains "group"
+  And the body shows the GroupBox example
+```
 <!-- kit-reference-end -->
 
 ## Context

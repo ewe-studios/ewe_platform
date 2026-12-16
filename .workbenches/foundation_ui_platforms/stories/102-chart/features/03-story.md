@@ -56,6 +56,13 @@ Scenario: Read the stacked visitor series
   Then the card identifies Desktop and Mobile
   And the caption uses visitors over the last three months
 ```
+
+### Open Chart from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/13-chart.jpg)
+
+The desktop sidebar places **Chart** at position 13, counting Introduction as the first page.
+Searching for `chart` leaves only **Chart**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

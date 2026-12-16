@@ -53,6 +53,22 @@ Scenario: Grow one reply as words arrive
   Then the words extend the same reply with spaces between words
   And a wrapped line increases the height of that reply without covering the next item
 ```
+
+### Open MessageScroller from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/46-messagescroller.jpg)
+
+The desktop sidebar places **MessageScroller** at position 46, counting Introduction as the first page.
+The filter `message` returns Message, MessageScroller in that order. Initially it opens Message.
+
+```gherkin
+Scenario: Choose MessageScroller among matching titles
+  Given the sidebar search contains "message"
+  When I choose the row named "MessageScroller"
+  Then the highlighted row, heading and status name all read "MessageScroller"
+  And the sidebar search still contains "message"
+  And the body shows the MessageScroller example
+```
 <!-- kit-reference-end -->
 
 ## Context

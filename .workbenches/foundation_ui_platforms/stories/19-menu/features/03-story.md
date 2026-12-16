@@ -75,6 +75,22 @@ Scenario: Dispatch a menu command by keyboard
   When I press Command+Shift+F
   Then the feedback reads "You have clicked search all"
 ```
+
+### Open Menu from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/43-menu.jpg)
+
+The desktop sidebar places **Menu** at position 43, counting Introduction as the first page.
+The filter `menu` returns Menu, NativeMenu in that order. Initially it opens Menu.
+
+```gherkin
+Scenario: Choose Menu among matching titles
+  Given the sidebar search contains "menu"
+  When I choose the row named "Menu"
+  Then the highlighted row, heading and status name all read "Menu"
+  And the sidebar search still contains "menu"
+  And the body shows the Menu example
+```
 <!-- kit-reference-end -->
 
 ## Context

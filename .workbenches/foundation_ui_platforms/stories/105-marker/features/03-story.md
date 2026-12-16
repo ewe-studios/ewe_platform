@@ -54,6 +54,13 @@ Scenario: Distinguish sweep speed from width
   Then the band repeats after 900 milliseconds
   And the text and separator stay stationary
 ```
+
+### Open Marker from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/44-marker.jpg)
+
+The desktop sidebar places **Marker** at position 44, counting Introduction as the first page.
+Searching for `marker` leaves only **Marker**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

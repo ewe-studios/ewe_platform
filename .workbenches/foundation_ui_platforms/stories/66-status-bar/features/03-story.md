@@ -48,6 +48,22 @@ Scenario: Activate the cursor position
   Then the notification reads "Go to Line/Column"
   And the branch remains main
 ```
+
+### Open StatusBar from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/71-statusbar.jpg)
+
+The desktop sidebar places **StatusBar** at position 71, counting Introduction as the first page.
+The filter `bar` returns Scrollbar, Sidebar, StatusBar, Toolbar in that order. Initially it opens Scrollbar.
+
+```gherkin
+Scenario: Choose StatusBar among matching titles
+  Given the sidebar search contains "bar"
+  When I choose the row named "StatusBar"
+  Then the highlighted row, heading and status name all read "StatusBar"
+  And the sidebar search still contains "bar"
+  And the body shows the StatusBar example
+```
 <!-- kit-reference-end -->
 
 ## Context

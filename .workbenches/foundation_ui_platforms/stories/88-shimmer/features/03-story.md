@@ -48,6 +48,13 @@ Scenario: Keep text fixed while highlights move
   Then Quick completes four sweeps, Default completes two and Relaxed completes one
   And the letters keep the same positions and remain legible
 ```
+
+### Open Shimmer from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/65-shimmer.jpg)
+
+The desktop sidebar places **Shimmer** at position 65, counting Introduction as the first page.
+Searching for `shimmer` leaves only **Shimmer**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

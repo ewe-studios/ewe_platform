@@ -41,6 +41,22 @@ Scenario: Resolve the review on the modified line
   And Reopen replaces Resolve
   And the source change stays in place
 ```
+
+### Open Diff from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/24-diff.jpg)
+
+The desktop sidebar places **Diff** at position 24, counting Introduction as the first page.
+The filter `diff` returns Diff, Editor Diff in that order. Initially it opens Diff.
+
+```gherkin
+Scenario: Choose Diff among matching titles
+  Given the sidebar search contains "diff"
+  When I choose the row named "Diff"
+  Then the highlighted row, heading and status name all read "Diff"
+  And the sidebar search still contains "diff"
+  And the body shows the Diff example
+```
 <!-- kit-reference-end -->
 
 ## Context

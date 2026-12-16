@@ -34,6 +34,22 @@ Scenario: Keep horizontal overflow for a short dataset
   Then Item 0 through Item 4 fit vertically
   And horizontal scrolling still exposes the rest of each row
 ```
+
+### Open Scrollbar from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/59-scrollbar.jpg)
+
+The desktop sidebar places **Scrollbar** at position 59, counting Introduction as the first page.
+The filter `bar` returns Scrollbar, Sidebar, StatusBar, Toolbar in that order. Initially it opens Scrollbar.
+
+```gherkin
+Scenario: Choose Scrollbar among matching titles
+  Given the sidebar search contains "bar"
+  When I choose the row named "Scrollbar"
+  Then the highlighted row, heading and status name all read "Scrollbar"
+  And the sidebar search still contains "bar"
+  And the body shows the Scrollbar example
+```
 <!-- kit-reference-end -->
 
 ## Context

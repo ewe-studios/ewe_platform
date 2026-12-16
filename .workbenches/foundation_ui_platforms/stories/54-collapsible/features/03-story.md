@@ -51,6 +51,13 @@ Scenario: Preserve the order summary during disclosure
   Then Shipping address reads "100 Market St, San Francisco"
   And Items reads "2x Studio Headphones"
 ```
+
+### Open Collapsible from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/16-collapsible.jpg)
+
+The desktop sidebar places **Collapsible** at position 16, counting Introduction as the first page.
+Searching for `collapsible` leaves only **Collapsible**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

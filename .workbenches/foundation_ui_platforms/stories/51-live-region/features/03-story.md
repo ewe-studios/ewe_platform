@@ -41,6 +41,13 @@ Scenario: Recover after a failed save
   And the status announces "Saved 2 times" after current speech
   And focus stays on Save
 ```
+
+### Open LiveRegion from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/42-liveregion.jpg)
+
+The desktop sidebar places **LiveRegion** at position 42, counting Introduction as the first page.
+Searching for `liveregion` leaves only **LiveRegion**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

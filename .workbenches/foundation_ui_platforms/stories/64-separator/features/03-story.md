@@ -41,6 +41,13 @@ Scenario: Keep rules aligned with their content
   Then the dashes stop before the lettering and resume beyond it
   And both parts share the same height on the page
 ```
+
+### Open Separator from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/61-separator.jpg)
+
+The desktop sidebar places **Separator** at position 61, counting Introduction as the first page.
+Searching for `separator` leaves only **Separator**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

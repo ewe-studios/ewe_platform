@@ -1,5 +1,13 @@
 # Progress
 
+## Gallery routes and theme preview
+
+Each desktop gallery page now identifies its position and search results.
+[Introduction](stories/98-welcome/features/03-story.md#gallery-navigation-and-search) records the shared controls.
+Three additional Mac images show the theme picker, filtered dark preview and restored light table.
+The archive provides 141 distinct Kit images in total. These include the original 138.
+The live capture issue remains open. Product comparison stays on hold.
+
 ## Kit reference pass on 16 December 2026
 
 The owner stops all workers and puts product changes on hold.

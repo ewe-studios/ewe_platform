@@ -48,6 +48,13 @@ Scenario: Move the single period selection
   Then Month alone is selected in the period group
   And Preview stays on and the star stays off
 ```
+
+### Open Toggle from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/80-toggle.jpg)
+
+The desktop sidebar places **Toggle** at position 80, counting Introduction as the first page.
+Searching for `toggle` leaves only **Toggle**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

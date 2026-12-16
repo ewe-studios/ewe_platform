@@ -57,6 +57,13 @@ Scenario: Search inside the open sheet
   Then that item remains among the results
   And every remaining item contains the same text regardless of case
 ```
+
+### Open Sheet from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/64-sheet.jpg)
+
+The desktop sidebar places **Sheet** at position 64, counting Introduction as the first page.
+Searching for `sheet` leaves only **Sheet**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

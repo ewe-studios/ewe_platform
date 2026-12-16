@@ -51,6 +51,22 @@ Scenario: Dismiss only the ledger banner
   And the success message still reports 1,284 records
   And the expiry warning and disconnected message stay below it
 ```
+
+### Open Alert from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/03-alert.jpg)
+
+The desktop sidebar places **Alert** at position 3, counting Introduction as the first page.
+The filter `alert` returns Alert, AlertDialog in that order. Initially it opens Alert.
+
+```gherkin
+Scenario: Choose Alert among matching titles
+  Given the sidebar search contains "alert"
+  When I choose the row named "Alert"
+  Then the highlighted row, heading and status name all read "Alert"
+  And the sidebar search still contains "alert"
+  And the body shows the Alert example
+```
 <!-- kit-reference-end -->
 
 ## Context

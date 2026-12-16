@@ -51,6 +51,13 @@ Scenario: Show a partial file selection
   And the dash disappears from All files
   And Remember this device stays checked
 ```
+
+### Open Checkbox from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/14-checkbox.jpg)
+
+The desktop sidebar places **Checkbox** at position 14, counting Introduction as the first page.
+Searching for `checkbox` leaves only **Checkbox**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

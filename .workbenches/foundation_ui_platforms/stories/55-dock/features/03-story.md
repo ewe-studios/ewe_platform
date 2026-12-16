@@ -33,6 +33,13 @@ Scenario: Move a tab into an existing group
   Then Explorer and Editor share a tab strip
   And choosing either tab reveals its own content
 ```
+
+### Open Dock from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/25-dock.jpg)
+
+The desktop sidebar places **Dock** at position 25, counting Introduction as the first page.
+Searching for `dock` leaves only **Dock**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

@@ -59,6 +59,13 @@ Scenario: Keep the earlier selection after an inert click
 ### Pointer and keyboard behavior
 
 Use the right chevron between items in a left-to-right window. Use the left chevron for a right-to-left window. Separators have no action.
+
+### Open Breadcrumb from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)
+
+The desktop sidebar places **Breadcrumb** at position 8, counting Introduction as the first page.
+Searching for `breadcrumb` leaves only **Breadcrumb**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

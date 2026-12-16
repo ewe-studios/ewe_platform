@@ -59,6 +59,22 @@ Scenario: Keep a multiline payment method in one invoice
   And the amount is $450.00 and the date is 2024-03-01
   And INV005 starts below both method lines
 ```
+
+### Open Table from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/74-table.jpg)
+
+The desktop sidebar places **Table** at position 74, counting Introduction as the first page.
+The filter `table` returns DataTable, Table in that order. Initially it opens DataTable.
+
+```gherkin
+Scenario: Choose Table among matching titles
+  Given the sidebar search contains "table"
+  When I choose the row named "Table"
+  Then the highlighted row, heading and status name all read "Table"
+  And the sidebar search still contains "table"
+  And the body shows the Table example
+```
 <!-- kit-reference-end -->
 
 ## Context

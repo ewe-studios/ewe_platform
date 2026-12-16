@@ -48,6 +48,13 @@ Scenario: Distinguish prefix and substring highlights
   Then only the two matching characters are highlighted
   And the surrounding Latin letters stay visible
 ```
+
+### Open Label from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/39-label.jpg)
+
+The desktop sidebar places **Label** at position 39, counting Introduction as the first page.
+Searching for `lab` leaves only **Label**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

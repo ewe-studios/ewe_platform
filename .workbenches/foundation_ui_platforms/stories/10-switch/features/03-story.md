@@ -48,6 +48,13 @@ Scenario: Enable security alerts independently
 ### Pointer and keyboard behavior
 
 Use a primary click or keyboard activation. The thumb slides with a spring. Toggle again during motion to reverse from the current position.
+
+### Open Switch from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/73-switch.jpg)
+
+The desktop sidebar places **Switch** at position 73, counting Introduction as the first page.
+Searching for `switch` leaves only **Switch**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

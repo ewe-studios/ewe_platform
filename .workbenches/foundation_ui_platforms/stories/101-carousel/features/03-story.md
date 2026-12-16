@@ -61,6 +61,13 @@ Scenario: Wrap only the looping slides
   Then the first slide returns
   And the selected slide in Controlled stays unchanged
 ```
+
+### Open Carousel from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/12-carousel.jpg)
+
+The desktop sidebar places **Carousel** at position 12, counting Introduction as the first page.
+Searching for `carousel` leaves only **Carousel**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

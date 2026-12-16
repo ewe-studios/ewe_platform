@@ -57,6 +57,13 @@ Scenario: Select an existing tree item
   Then the selected item information identifies an existing entry
   And the choice can vary on the next activation
 ```
+
+### Open Tree from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/83-tree.jpg)
+
+The desktop sidebar places **Tree** at position 83, counting Introduction as the first page.
+Searching for `tree` leaves only **Tree**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

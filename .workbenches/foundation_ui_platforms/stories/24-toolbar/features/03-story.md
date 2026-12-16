@@ -51,6 +51,22 @@ Scenario: Keep the command icons distinct
 
 In a horizontal toolbar, Right moves forward and Left moves back. Reverse the two in a right-to-left layout.
 Up and Down move within vertical toolbars. Wrap within the toolbar. Keep focus in place if no other command is reachable.
+
+### Open Toolbar from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/81-toolbar.jpg)
+
+The desktop sidebar places **Toolbar** at position 81, counting Introduction as the first page.
+The filter `bar` returns Scrollbar, Sidebar, StatusBar, Toolbar in that order. Initially it opens Scrollbar.
+
+```gherkin
+Scenario: Choose Toolbar among matching titles
+  Given the sidebar search contains "bar"
+  When I choose the row named "Toolbar"
+  Then the highlighted row, heading and status name all read "Toolbar"
+  And the sidebar search still contains "bar"
+  And the body shows the Toolbar example
+```
 <!-- kit-reference-end -->
 
 ## Context

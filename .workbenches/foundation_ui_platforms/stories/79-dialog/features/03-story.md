@@ -67,6 +67,22 @@ Scenario: Return from a nested dialog
   Then Other Dialog appears above Basic Dialog
   And the foreground message reads "This is another dialog."
 ```
+
+### Open Dialog from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/23-dialog.jpg)
+
+The desktop sidebar places **Dialog** at position 23, counting Introduction as the first page.
+The filter `dialog` returns AlertDialog, Dialog in that order. Initially it opens AlertDialog.
+
+```gherkin
+Scenario: Choose Dialog among matching titles
+  Given the sidebar search contains "dialog"
+  When I choose the row named "Dialog"
+  Then the highlighted row, heading and status name all read "Dialog"
+  And the sidebar search still contains "dialog"
+  And the body shows the Dialog example
+```
 <!-- kit-reference-end -->
 
 ## Context

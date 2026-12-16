@@ -40,6 +40,13 @@ Scenario: Center the remote artwork
   Then the 96-pixel-high artwork sits at the horizontal and vertical center of the 180-pixel-high panel
   And the artwork retains its proportions
 ```
+
+### Open Image from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/35-image.jpg)
+
+The desktop sidebar places **Image** at position 35, counting Introduction as the first page.
+Searching for `image` leaves only **Image**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

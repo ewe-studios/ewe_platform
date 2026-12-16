@@ -48,6 +48,13 @@ Scenario: Keep the order icons paired with their steps
   Then the active step carries the Frame icon
   And Shipping still uses Inbox and Finish still uses Info
 ```
+
+### Open Stepper from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/72-stepper.jpg)
+
+The desktop sidebar places **Stepper** at position 72, counting Introduction as the first page.
+Searching for `stepper` leaves only **Stepper**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

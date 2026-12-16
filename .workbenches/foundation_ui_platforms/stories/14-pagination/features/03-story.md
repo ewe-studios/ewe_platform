@@ -42,6 +42,13 @@ Scenario: Isolate page navigation
   Then Default indicates 6
   And the other examples still indicate 1, 3 and 4 respectively
 ```
+
+### Open Pagination from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/51-pagination.jpg)
+
+The desktop sidebar places **Pagination** at position 51, counting Introduction as the first page.
+Searching for `pagination` leaves only **Pagination**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

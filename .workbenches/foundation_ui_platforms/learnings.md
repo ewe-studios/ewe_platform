@@ -1,5 +1,12 @@
 # Findings
 
+## Search and destination
+
+A title search can select a longer title first. The sidebar preserves the gallery order.
+For example, searching for Editor first displays Editor Diff. Clicking Editor displays the standalone editor.
+The component picker clears the sidebar filter on confirmation. Clicking a sidebar row retains that filter.
+Theme selection previews the highlighted theme before confirmation. Escape restores the starting theme.
+
 ## Kit gallery evidence on 16 December 2026
 
 The number of supplied items can differ from the number on screen.

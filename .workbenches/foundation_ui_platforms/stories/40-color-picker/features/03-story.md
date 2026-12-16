@@ -51,6 +51,22 @@ Scenario: Preview an accent color
   Then the swatch and Selected color text describe the same color
   And the empty Color Select still says "Pick a color"
 ```
+
+### Open ColorPicker from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/17-colorpicker.jpg)
+
+The desktop sidebar places **ColorPicker** at position 17, counting Introduction as the first page.
+The filter `picker` returns ColorPicker, DatePicker in that order. Initially it opens ColorPicker.
+
+```gherkin
+Scenario: Choose ColorPicker among matching titles
+  Given the sidebar search contains "picker"
+  When I choose the row named "ColorPicker"
+  Then the highlighted row, heading and status name all read "ColorPicker"
+  And the sidebar search still contains "picker"
+  And the body shows the ColorPicker example
+```
 <!-- kit-reference-end -->
 
 ## Context

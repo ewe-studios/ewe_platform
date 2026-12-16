@@ -102,6 +102,13 @@ Scenario: Keep the last menu result during loading
 ### Pointer and keyboard behavior
 
 Click Search or focus it and use Enter or Space. The adjacent Searching button stays busy. Use the arrow keys in the open Actions menu.
+
+### Open Icon from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/34-icon.jpg)
+
+The desktop sidebar places **Icon** at position 34, counting Introduction as the first page.
+Searching for `icon` leaves only **Icon**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context

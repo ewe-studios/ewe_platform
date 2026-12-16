@@ -35,6 +35,22 @@ Scenario: Keep labels paired when changing orientation
   And License stays paired with Apache-2.0
   And the borders remain visible
 ```
+
+### Open DescriptionList from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/22-descriptionlist.jpg)
+
+The desktop sidebar places **DescriptionList** at position 22, counting Introduction as the first page.
+The filter `list` returns DescriptionList, List, VirtualList in that order. Initially it opens DescriptionList.
+
+```gherkin
+Scenario: Choose DescriptionList among matching titles
+  Given the sidebar search contains "list"
+  When I choose the row named "DescriptionList"
+  Then the highlighted row, heading and status name all read "DescriptionList"
+  And the sidebar search still contains "list"
+  And the body shows the DescriptionList example
+```
 <!-- kit-reference-end -->
 
 ## Context

@@ -65,6 +65,13 @@ Scenario: Preserve both portrait groups at every size
   And the upper row shows three portraits and no marker
   And the lower row shows five portraits followed by an ellipsis without a numeric count
 ```
+
+### Open Avatar from the gallery
+
+[Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/06-avatar.jpg)
+
+The desktop sidebar places **Avatar** at position 6, counting Introduction as the first page.
+Searching for `avatar` leaves only **Avatar**. Keep the heading and status name equal to the selected row.
 <!-- kit-reference-end -->
 
 ## Context
