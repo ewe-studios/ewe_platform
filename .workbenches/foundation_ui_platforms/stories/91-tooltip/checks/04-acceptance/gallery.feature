@@ -122,3 +122,17 @@ Feature: Tooltip in the component gallery
     Given Removed trigger shows Remove me
     When I hover over Remove me
     Then the hint reads “Clicking this button removes the trigger.”
+
+  Scenario: Replace the trigger without moving its center
+    Given the window measures 728 by 881 points with the sidebar hidden
+    And the pale red Remove me button measures about 96 points across
+    When I choose Remove me
+    Then a neutral Restore button measures about 118 points across
+    And its center stays 364 points from the window left
+    And it has no removal hint
+
+  Scenario: Read the hint again after restoration
+    Given I restore Remove me with Restore button
+    When I hover over the restored Remove me button
+    Then the hint reads “Clicking this button removes the trigger.”
+    And only one hint appears

@@ -227,3 +227,19 @@ Feature: AlertDialog in the component gallery
       | Keyboard | Disable keyboard dismissal when required. |
       | Confirm mode | Provide standard OK and Cancel actions. |
       | Prevent close | Callbacks can keep the dialog open. |
+
+  Scenario: Read the sync warning above the last gallery rows
+    Given the window measures 728 by 881 points with the sidebar hidden
+    And Review Notice, Open Confirmation and Close During Sync occupy separate centered rows
+    When I choose Close During Sync
+    Then the white dialog measures about 448 points across
+    And its left edge sits about 140 points from the window left
+    And the second message line reads “syncing finishes.”
+    And the cross sits at the upper right
+    And the outlined Wait button precedes the dark Close button at the lower right
+
+  Scenario: Keep the warning available after a blocked close
+    Given I see Sync in progress over the dimmed gallery
+    When I choose the dark Close button
+    Then “Cannot close: Process still running” appears near the upper right
+    And the warning stays in place with both actions available
