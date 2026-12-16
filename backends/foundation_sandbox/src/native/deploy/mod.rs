@@ -56,8 +56,12 @@ pub enum CloudflareDeploymentError {
     #[display("invalid Cloudflare deployment input: {_0}")]
     Input(#[error(not(source))] &'static str),
     /// The provider fails to complete the deployment.
-    #[display("Cloudflare deployment of {worker} failed: {source}")]
+    #[display("Cloudflare account {account}{}, Worker {worker}: {source}", plane.as_ref().map_or_else(String::new, |name| format!(", plane {name}")))]
     Deploy {
+        /// Selected provider account.
+        account: String,
+        /// Personal plane when the operation has a verified personal identity.
+        plane: Option<String>,
         /// Name to use to inspect any resources created.
         worker: String,
         /// Provider error for the failed step.
@@ -72,7 +76,7 @@ pub enum CloudflareDeploymentError {
         source: DeployError,
     },
     /// The Worker exists. The application has no verified healthy placement.
-    #[display("Cloudflare deployment {} exists at {} but its container is not ready", outcome.id, outcome.worker_url)]
+    #[display("Cloudflare deployment {} exists at {} but its container is not ready{}", outcome.id, outcome.worker_url, source.as_ref().map_or_else(String::new, |error| format!(": {error}")))]
     ContainerNotReady {
         /// Deployment that the operator can inspect or remove.
         outcome: DeploymentOutcome,
@@ -80,10 +84,12 @@ pub enum CloudflareDeploymentError {
         source: Option<DeployError>,
     },
     /// The provider reports a deployment, but the control plane check fails.
-    #[display("Cloudflare deployment {} exists at {} but sandbox list failed", outcome.id, outcome.worker_url)]
+    #[display("Cloudflare deployment {} exists at {} but control-plane verification failed: {reason}", outcome.id, outcome.worker_url)]
     Verify {
         /// Deployment that the operator can inspect or remove.
         outcome: DeploymentOutcome,
+        /// A diagnostic that contains no provider response body.
+        reason: &'static str,
     },
 }
 
@@ -161,12 +167,14 @@ pub async fn cloudflare(
         .deploy(deploy_ctx, plan)
         .await
         .map_err(|source| CloudflareDeploymentError::Deploy {
+            account: request.identity.account().to_owned(),
+            plane: Some(request.identity.name().to_owned()),
             worker: worker.clone(),
             source,
         })?;
 
-    if outcome.worker_url == expected_url
-        && verify_personal_control_plane(
+    let verified = if outcome.worker_url == expected_url {
+        check_personal_control_plane(
             ctx,
             http,
             &request.identity,
@@ -175,10 +183,12 @@ pub async fn cloudflare(
             limits,
         )
         .await
-    {
-        Ok(outcome)
     } else {
-        Err(CloudflareDeploymentError::Verify { outcome })
+        Err("Cloudflare returned an unexpected Worker address")
+    };
+    match verified {
+        Ok(()) => Ok(outcome),
+        Err(reason) => Err(CloudflareDeploymentError::Verify { outcome, reason }),
     }
 }
 
@@ -191,6 +201,19 @@ pub async fn verify_personal_control_plane(
     token: Secret,
     limits: SandboxLimits,
 ) -> bool {
+    check_personal_control_plane(ctx, http, key, address, token, limits)
+        .await
+        .is_ok()
+}
+
+pub(crate) async fn check_personal_control_plane(
+    ctx: &Ctx,
+    http: DynNetClient,
+    key: &PersonalHostKey,
+    address: &str,
+    token: Secret,
+    limits: SandboxLimits,
+) -> Result<(), &'static str> {
     let worker = personal_worker_name(key);
     let account = address
         .strip_prefix("https://")
@@ -203,19 +226,19 @@ pub async fn verify_personal_control_plane(
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
     }) {
-        return false;
+        return Err("the Worker address does not match the selected personal plane");
     }
     let identity = worker_host_identity(key.account(), &worker);
     verify_control_plane_probe(ctx, http, address, token, limits, Some((key, &identity))).await
 }
 
-pub(crate) async fn verify_control_plane_address(
+pub(crate) async fn check_control_plane_address(
     ctx: &Ctx,
     http: DynNetClient,
     address: &str,
     token: Secret,
     limits: SandboxLimits,
-) -> bool {
+) -> Result<(), &'static str> {
     verify_control_plane_probe(ctx, http, address, token, limits, None).await
 }
 
@@ -226,7 +249,7 @@ async fn verify_control_plane_probe(
     token: Secret,
     limits: SandboxLimits,
     expected: Option<(&PersonalHostKey, &HostIdentity)>,
-) -> bool {
+) -> Result<(), &'static str> {
     let deadline = ctx.clock().now() + limits.boot_timeout;
     let retry = limits.start_retry_backoff;
     let transport = Arc::new(H1Transport::new(http));
@@ -246,11 +269,26 @@ async fn verify_control_plane_probe(
         }
         .await;
         match result {
-            Ok(verified) => return verified,
+            Ok(true) => return Ok(()),
+            Ok(false) => return Err("the Worker reported a different personal identity"),
             Err(error) if matches!(error.current_context(), SandboxError::Unauthorized) => {
-                return false;
+                return Err(
+                    "the control plane rejected its token; verify the selected token and retry",
+                );
             }
-            Err(_) if ctx.clock().now() >= deadline => return false,
+            Err(error)
+                if matches!(
+                    error.current_context(),
+                    SandboxError::Rpc { code, .. } if code == "unauthenticated" || code == "permission_denied"
+                ) =>
+            {
+                return Err(
+                    "the control-plane check was denied; verify the selected credential and retry",
+                );
+            }
+            Err(_) if ctx.clock().now() >= deadline => {
+                return Err("sandbox list did not succeed before the verification deadline");
+            }
             Err(_) => foundation_context::timer::sleep_for(retry, ctx).await,
         }
     }

@@ -295,3 +295,10 @@ The limit covers application reads in this configuration. It excludes operating 
 
 Windows Server 2022 on Dark Tower passes all 23 cases on commit `6d6b4671c`.
 The compiler cache reports 202 Rust hits and zero errors. The run removes its temporary files.
+
+## Host records on 16 December 2026
+
+The owner approves both records in the verified storage for the selected host.
+The [receipt history](../../../../specifications/100-sandbox-hosts-and-deployment/features/04-project-deployment/plan.md#permanent-receipt-history-for-issue-2578) prevents a second activation.
+The [provisioning record](../../../../specifications/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#resume-provisioning-for-one-host) tracks confirmed steps across restarts.
+Keep an incomplete deployment separate from the last verified result. Do not store provider secrets in these records.

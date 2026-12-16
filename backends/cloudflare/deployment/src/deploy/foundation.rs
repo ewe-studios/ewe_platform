@@ -141,19 +141,30 @@ impl FoundationCloudflareDeployer {
             None => api.stage_worker_in(&ctx, &plan, &values).await?,
         };
 
+        let with_first_deployment = |source| match &version {
+            StagedWorker::FirstDeployment(deployment) => DeployError::PartialDeployment {
+                deployment: deployment.clone(),
+                source: Box::new(source),
+            },
+            _ => source,
+        };
+
         // A first upload creates the namespace before the application can bind to it.
         // On updates, keep the old guest image until the Worker promotion succeeds.
         let update_after_promotion = matches!(version, StagedWorker::ExistingDeployment(_));
         if !update_after_promotion {
             for (container, tag) in plan.containers.iter().zip(&container_tags) {
                 api.ensure_container_in(&ctx, &plan.worker.name, container, tag)
-                    .await?;
+                    .await
+                    .map_err(&with_first_deployment)?;
             }
         }
 
         // Step 7: set the routes.
         for route in &plan.routes {
-            api.set_route(&plan.worker.name, route).await?;
+            api.set_route(&plan.worker.name, route)
+                .await
+                .map_err(&with_first_deployment)?;
         }
 
         // Step 8: promote the version. This is the traffic switch. The first

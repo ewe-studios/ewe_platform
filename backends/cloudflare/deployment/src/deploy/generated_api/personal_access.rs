@@ -62,19 +62,23 @@ impl PersonalWorkerReservation<'_> {
             self.api.http.clone(),
             &DeleteWorkerArgs {
                 account_id: self.api.account_id.clone(),
-                worker_id: self.id,
+                worker_id: self.id.clone(),
             },
             &self.api.base_url,
             Some(self.api.auth()),
         )
         .await
-        .map_err(|error| super::stage_error("release empty personal Worker", &error))?;
-        if !response.body.success || !response.body.errors.is_empty() {
-            return Err(identity_error(
-                "the provider did not release the empty Worker",
-            ));
-        }
-        Ok(())
+        .map_err(|error| {
+            self.api
+                .operation_error("release empty personal Worker", &self.id, &error)
+        })?;
+        self.api.check_response(
+            "release empty personal Worker",
+            &self.id,
+            response.status,
+            response.body.success,
+            &response.body.errors,
+        )
     }
 }
 
@@ -106,15 +110,23 @@ impl GeneratedCloudflareApi {
         )
         .await
         .map_err(|error| match error {
-            super::ApiError::HttpStatus { code: 409, .. } => {
-                identity_error("the personal Worker name is already occupied")
-            }
-            other => super::stage_error("reserve personal Worker", &other),
+            conflict @ super::ApiError::HttpStatus { code: 409, .. } => self
+                .access_operation_error(
+                    "reserve personal Worker: the personal Worker name is already occupied",
+                    &self.worker_name,
+                    &conflict,
+                ),
+            other => self.operation_error("reserve personal Worker", &self.worker_name, &other),
         })?;
+        self.check_response(
+            "reserve personal Worker",
+            &self.worker_name,
+            response.status,
+            response.body.success,
+            &response.body.errors,
+        )?;
         let worker = response.body.result;
-        if !response.body.success
-            || !response.body.errors.is_empty()
-            || worker.name != self.worker_name
+        if worker.name != self.worker_name
             || !valid_worker_id(&worker.id)
             || worker.deployed_on.is_some()
         {
@@ -146,13 +158,16 @@ impl GeneratedCloudflareApi {
             Some(self.auth()),
         )
         .await
-        .map_err(|error| super::stage_error("verify personal Worker", &error))?;
+        .map_err(|error| self.operation_error("verify personal Worker", id, &error))?;
+        self.check_response(
+            "verify personal Worker",
+            id,
+            response.status,
+            response.body.success,
+            &response.body.errors,
+        )?;
         let worker = response.body.result;
-        if !response.body.success
-            || !response.body.errors.is_empty()
-            || worker.id != id
-            || worker.name != self.worker_name
-        {
+        if worker.id != id || worker.name != self.worker_name {
             return Err(identity_error("the personal Worker identity changed"));
         }
         Ok(worker.deployed_on.is_some())
@@ -187,19 +202,32 @@ impl GeneratedCloudflareApi {
         bootstrap.secrets.clear();
         bootstrap.routes.clear();
         set_access_bindings(&mut bootstrap, None);
-        if !matches!(
-            self.stage_prepared_worker(ctx, &bootstrap, bundle, &[])
-                .await?,
-            StagedWorker::FirstDeployment(_)
-        ) {
+        let StagedWorker::FirstDeployment(deployment) = self
+            .stage_prepared_worker(ctx, &bootstrap, bundle, &[])
+            .await?
+        else {
             return Err(identity_error(
                 "the reserved personal Worker is already present",
             ));
+        };
+        let partial = |source| DeployError::PartialDeployment {
+            deployment: deployment.clone(),
+            source: Box::new(source),
+        };
+        if self
+            .worker_tag(&plan.worker.name)
+            .await
+            .map_err(&partial)?
+            .as_deref()
+            != Some(expected)
+        {
+            return Err(partial(identity_error(
+                "the staged Worker identity changed",
+            )));
         }
-        if self.worker_tag(&plan.worker.name).await?.as_deref() != Some(expected) {
-            return Err(identity_error("the staged Worker identity changed"));
-        }
-        self.set_personal_url(&plan.worker.name, false).await?;
+        self.set_personal_url(&plan.worker.name, false)
+            .await
+            .map_err(partial)?;
         Ok(expected.to_owned())
     }
 
@@ -314,10 +342,84 @@ impl GeneratedCloudflareApi {
             Some(self.auth()),
         )
         .await
-        .map_err(|_| identity_error("Cloudflare refused to create the Access application"))?;
+        .map_err(|error| {
+            self.access_operation_error("create the Access application", name, &error)
+        })?;
+        self.check_response(
+            "create the Access application",
+            name,
+            response.status,
+            response.body.success,
+            &response.body.errors,
+        )?;
         let selected = confirmed_application(response.body.result, worker_tag)?;
         self.verify_personal_access(&selected).await?;
         Ok(selected)
+    }
+
+    /// Check whether the selected account permits listing Access applications.
+    ///
+    /// # Errors
+    /// Returns a provider error if the read fails. This check uses no token policy access.
+    pub async fn check_personal_access(&self, name: &str) -> Result<(), DeployError> {
+        self.list_personal_access(name).await.map(|_| ())
+    }
+
+    /// Verify that no Access application occupies the proposed fresh name.
+    ///
+    /// # Errors
+    /// Returns an error if the read fails or the exact name is occupied.
+    pub async fn check_personal_access_name(&self, name: &str) -> Result<(), DeployError> {
+        if !self.list_personal_access(name).await?.is_empty() {
+            return Err(identity_error(
+                "an Access application already occupies the personal name",
+            ));
+        }
+        Ok(())
+    }
+
+    async fn list_personal_access(
+        &self,
+        name: &str,
+    ) -> Result<Vec<AccessAppResponse>, DeployError> {
+        let response = access_applications_list_access_applications_request(
+            self.http.clone(),
+            &AccessApplicationsListAccessApplicationsArgs {
+                account_id: self.account_id.clone(),
+                name: Some(name.to_owned()),
+                exact: Some(true),
+                ..Default::default()
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|error| self.access_operation_error("list Access applications", name, &error))?;
+        self.check_response(
+            "list Access applications",
+            name,
+            response.status,
+            response.body.success,
+            &response.body.errors,
+        )?;
+        Ok(response.body.result.unwrap_or_default())
+    }
+
+    pub(super) fn access_operation_error(
+        &self,
+        operation: &str,
+        resource: &str,
+        error: &super::ApiError,
+    ) -> DeployError {
+        match self.operation_error(operation, resource, error) {
+            DeployError::Api {
+                status: 409,
+                message,
+            } => DeployError::Conflict {
+                message: format!("HTTP 409: {message}"),
+            },
+            error => error,
+        }
     }
 
     /// Recover the Access application of a reserved Worker after an interrupted create.
@@ -329,22 +431,9 @@ impl GeneratedCloudflareApi {
         name: &str,
         worker_tag: &str,
     ) -> Result<Option<PersonalAccessApplication>, DeployError> {
-        let response = access_applications_list_access_applications_request(
-            self.http.clone(),
-            &AccessApplicationsListAccessApplicationsArgs {
-                account_id: self.account_id.clone(),
-                search: Some(name.into()),
-                ..Default::default()
-            },
-            &self.base_url,
-            Some(self.auth()),
-        )
-        .await
-        .map_err(|_| {
-            identity_error("Cloudflare refused to inspect the reserved Access application")
-        })?;
+        let applications = self.list_personal_access(name).await?;
         let mut selected = None;
-        for app in response.body.result.unwrap_or_default() {
+        for app in applications {
             let AccessAppResponse::AccessPersonalWorkerResponse(ref candidate) = app else {
                 return Err(identity_error(
                     "the reserved Access application has an unexpected type",
@@ -354,14 +443,17 @@ impl GeneratedCloudflareApi {
                 matches!(destination, AccessDestination::AccessWorkerDestination(destination)
                     if destination.worker_id == worker_tag)
             });
-            if attaches_worker {
-                if selected.is_some() {
-                    return Err(identity_error(
-                        "multiple Access applications match the Worker",
-                    ));
-                }
-                selected = Some(confirmed_application(Some(app), worker_tag)?);
+            if !attaches_worker {
+                return Err(identity_error(
+                    "the reserved Access application protects a different Worker",
+                ));
             }
+            if selected.is_some() {
+                return Err(identity_error(
+                    "multiple Access applications match the Worker",
+                ));
+            }
+            selected = Some(confirmed_application(Some(app), worker_tag)?);
         }
         if let Some(selected) = &selected {
             self.verify_personal_access(selected).await?;
@@ -387,7 +479,16 @@ impl GeneratedCloudflareApi {
             Some(self.auth()),
         )
         .await
-        .map_err(|_| identity_error("Cloudflare refused to read the Access application"))?;
+        .map_err(|error| {
+            self.access_operation_error("read the Access application", &selected.app_id, &error)
+        })?;
+        self.check_response(
+            "read the Access application",
+            &selected.app_id,
+            response.status,
+            response.body.success,
+            &response.body.errors,
+        )?;
         let actual = confirmed_application(response.body.result, &selected.worker_tag)?;
         if &actual != selected {
             return Err(identity_error("the Access application identity changed"));
@@ -396,7 +497,7 @@ impl GeneratedCloudflareApi {
     }
 
     async fn set_personal_url(&self, name: &str, enabled: bool) -> Result<(), DeployError> {
-        worker_script_post_subdomain_request(
+        let response = worker_script_post_subdomain_request(
             self.http.clone(),
             &WorkerScriptPostSubdomainArgs {
                 account_id: self.account_id.clone(),
@@ -410,8 +511,16 @@ impl GeneratedCloudflareApi {
             Some(self.auth()),
         )
         .await
-        .map_err(|_| identity_error("Cloudflare refused to set the personal Worker address"))?;
-        Ok(())
+        .map_err(|error| {
+            self.access_operation_error("set the personal Worker address", name, &error)
+        })?;
+        self.check_response(
+            "set the personal Worker address",
+            name,
+            response.status,
+            response.body.success,
+            &response.body.errors,
+        )
     }
 }
 

@@ -641,3 +641,184 @@ fn delete_only_the_configured_script_and_accept_its_absence() {
         ));
     }
 }
+
+#[test]
+fn provider_denials_keep_codes_and_hide_response_details() {
+    use foundation_deployment_cloudflare::generated::workers::CcImageRegistryCredentialsConfiguration;
+
+    let _pool = initialize_pool(25, Some(3));
+    let sensitive = "fixture-secret-in-provider-response";
+    let denial =
+        format!(r#"{{"success":false,"errors":[{{"code":10000,"message":"{sensitive}"}}]}}"#);
+    let (address, server) = mock_server(vec![
+        (403, denial.clone()),
+        (403, denial.clone()),
+        (401, denial),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new(sensitive),
+    );
+    let cases = block_on_future(async move {
+        [
+            (
+                api.put_secret("ewe-sandbox", "version", "EXAMPLE", &Secret::new(sensitive))
+                    .await
+                    .expect_err("the Worker secret write is denied"),
+                "write a Worker secret",
+                "ewe-sandbox",
+                403,
+            ),
+            (
+                api.ensure_container("ewe-sandbox", &container(), "tag")
+                    .await
+                    .expect_err("the container list is denied before create"),
+                "list container applications",
+                "ewe-sandbox",
+                403,
+            ),
+            (
+                api.registry_credentials(
+                    "registry.cloudflare.com",
+                    CcImageRegistryCredentialsConfiguration::default(),
+                )
+                .await
+                .expect_err("the registry credential request is denied"),
+                "generate container registry credentials",
+                "registry.cloudflare.com",
+                401,
+            ),
+        ]
+    });
+    for (error, operation, resource, status) in cases {
+        let text = error.to_string();
+        assert!(text.contains(&status.to_string()));
+        assert!(text.contains(operation));
+        assert!(text.contains("account account, Worker ewe-sandbox"));
+        assert!(text.contains(resource));
+        assert!(text.contains("10000"));
+        assert!(text.contains("then retry"));
+        assert!(!format!("{error:?}").contains(sensitive));
+    }
+    let requests = server.join().expect("join the API test server");
+    assert!(requests[0].starts_with("PUT /accounts/account/workers/scripts/ewe-sandbox/secrets "));
+    assert!(requests[1].starts_with("GET /accounts/account/containers/applications?"));
+    assert!(requests[2].starts_with(
+        "POST /accounts/account/containers/registries/registry.cloudflare.com/credentials "
+    ));
+}
+
+fn failed_envelope(result: &str) -> String {
+    format!(
+        r#"{{"success":false,"errors":[{{"code":10000,"message":"fake-sensitive-provider-field"}}],"messages":[],"result":{result}}}"#
+    )
+}
+
+#[test]
+fn confirmed_deployments_keep_their_ids_after_address_denial() {
+    use foundation_deployment_cloudflare::deploy::host::StagedWorker;
+    use foundation_deployment_cloudflare::deploy::DeployError;
+
+    let (address, server) = mock_server(vec![
+        (200, envelope(r#"{"id":"promoted-id"}"#)),
+        (403, failed_envelope(r#"{"subdomain":"example"}"#)),
+        (200, envelope(r#"{"subdomain":"example"}"#)),
+        (
+            200,
+            failed_envelope(r#"{"enabled":true,"previews_enabled":false}"#),
+        ),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(25, Some(3));
+    let (promotion_error, first_error) = block_on_future(async move {
+        let promotion_error = api
+            .promote("ewe-sandbox", "v1", None)
+            .await
+            .expect_err("the provider denied the address read after promotion");
+        let first_error = api
+            .activate_worker(
+                "ewe-sandbox",
+                StagedWorker::FirstDeployment(DeploymentId::new("first-id")),
+                None,
+            )
+            .await
+            .expect_err("the address enable response reports a failure");
+        (promotion_error, first_error)
+    });
+    for (error, expected, status) in [
+        (promotion_error, "promoted-id", 403),
+        (first_error, "first-id", 200),
+    ] {
+        let DeployError::PartialDeployment { deployment, source } = error else {
+            panic!("the error must preserve the confirmed deployment");
+        };
+        assert_eq!(deployment.as_str(), expected);
+        assert!(matches!(*source, DeployError::Api { status: value, .. } if value == status));
+        assert!(source.to_string().contains("10000"));
+        assert!(!format!("{source:?}").contains("fake-sensitive-provider-field"));
+    }
+    let requests = server.join().expect("join the API test server");
+    assert!(
+        requests[0].starts_with("POST /accounts/account/workers/scripts/ewe-sandbox/deployments ")
+    );
+    assert!(requests[1].starts_with("GET /accounts/account/workers/subdomain "));
+    assert!(requests[2].starts_with("GET /accounts/account/workers/subdomain "));
+    assert!(
+        requests[3].starts_with("POST /accounts/account/workers/scripts/ewe-sandbox/subdomain ")
+    );
+}
+
+#[test]
+fn failed_envelopes_stop_promotion_and_report_cleanup_failure() {
+    let (address, server) = mock_server(vec![
+        (200, failed_envelope(r#"{"id":"unconfirmed"}"#)),
+        (200, failed_envelope("null")),
+        (200, failed_envelope("null")),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(25, Some(3));
+    let errors = block_on_future(async move {
+        [
+            api.promote("ewe-sandbox", "v1", None)
+                .await
+                .expect_err("promotion failed"),
+            api.delete_configured_script()
+                .await
+                .expect_err("candidate cleanup failed"),
+            api.rollback(&DeploymentId::new("owned"))
+                .await
+                .expect_err("rollback failed"),
+        ]
+    });
+    for (error, operation) in errors.iter().zip([
+        "promote the Worker version",
+        "delete a Worker candidate",
+        "delete the Worker deployment",
+    ]) {
+        assert!(error.to_string().contains(operation));
+        assert!(error.to_string().contains("10000"));
+        assert!(!format!("{error:?}").contains("fake-sensitive-provider-field"));
+    }
+    let requests = server.join().expect("join the API test server");
+    assert!(
+        requests[0].starts_with("POST /accounts/account/workers/scripts/ewe-sandbox/deployments ")
+    );
+    assert!(requests[1].starts_with("DELETE /accounts/account/workers/scripts/ewe-sandbox "));
+    assert!(requests[2]
+        .starts_with("DELETE /accounts/account/workers/scripts/ewe-sandbox/deployments/owned "));
+}

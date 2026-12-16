@@ -1,6 +1,6 @@
 //! Update a scheduler-backed application and check the image before promotion.
 
-use super::{operation_error, DeployError, GeneratedCloudflareApi};
+use super::{DeployError, GeneratedCloudflareApi};
 use crate::generated::workers::{
     public_create_sandbox_rollout_request, public_get_sandbox_rollout_request,
     public_list_sandbox_rollouts_request, CcPublicApplication, CcSandboxApplicationConfiguration,
@@ -35,7 +35,9 @@ impl GeneratedCloudflareApi {
             Some(self.auth()),
         )
         .await
-        .map_err(|error| operation_error("read the container rollouts", error))?
+        .map_err(|error| {
+            self.operation_error("read the container rollouts", &application.id, &error)
+        })?
         .body
         .result;
         let active = history
@@ -80,7 +82,9 @@ impl GeneratedCloudflareApi {
                 Some(self.auth()),
             )
             .await
-            .map_err(|error| operation_error("start the container rollout", error))?
+            .map_err(|error| {
+                self.operation_error("start the container rollout", &application.id, &error)
+            })?
             .body
             .result
         };
@@ -109,7 +113,9 @@ impl GeneratedCloudflareApi {
                 Some(self.auth()),
             )
             .await
-            .map_err(|error| operation_error("check the container rollout", error))?
+            .map_err(|error| {
+                self.operation_error("check the container rollout", &args.rollout_id, &error)
+            })?
             .body
             .result;
             if state.id != args.rollout_id
@@ -141,7 +147,7 @@ impl GeneratedCloudflareApi {
                 status => {
                     return Err(DeployError::Conflict {
                         message: format!("container rollout ended with status {status}"),
-                    })
+                    });
                 }
             }
             let now = ctx.clock().now();

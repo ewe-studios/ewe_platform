@@ -2823,3 +2823,14 @@ Issue #2462 remains open. These local checks do not verify Cloudflare account pe
 
 The account check reads the Workers subdomain. That response cannot confirm permission for every deployment operation.
 The [creation plan](features/05-cloud-hosts/plan.md) requires verification before any change to the account.
+
+## Cloudflare permission checks on 16 December 2026
+
+The [permission checks](features/05-cloud-hosts/plan.md#permission-checks-on-16-december-2026) use the existing credentials.
+The provider reports the operation, resource and numeric error when available.
+The client checks known resources before upload and retains confirmed deployment identifiers in partial failure reports.
+The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#correct-a-permission-error) explains the corrective action.
+On macOS, 76 default provider tests and 32 tests with reduced features pass.
+All 23 focused sandbox deployment and project tests pass with simulated provider responses.
+These checks do not establish live account permissions or recovery after a restart.
+The owner approves [persistent progress](features/05-cloud-hosts/plan.md#resume-provisioning-for-one-host) and [receipt history](features/04-project-deployment/plan.md#permanent-receipt-history-for-issue-2578).

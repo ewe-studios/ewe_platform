@@ -1870,3 +1870,9 @@ On Windows, the portable WireGuard tests exclude native mesh code. They cannot v
 The saved account, owner and plane select the database and file storage.
 The Worker checks a separately supplied credential. Separate storage does not guarantee separate credentials.
 The local check confirms that each plane needs its own token value.
+
+## Cloudflare errors on 16 December 2026
+
+An account read cannot establish write access. A successful transport status can carry a provider rejection.
+Check the provider result before the next operation. Keep the first confirmed deployment identifier when a later step fails.
+A diagnostic can report a partial deployment. Recovery after restart also requires the verified host record.

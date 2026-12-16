@@ -105,6 +105,14 @@ pub enum DeployError {
         /// The failed container update.
         source: Box<DeployError>,
     },
+    /// A deployment exists, but a required follow-up step failed.
+    #[display("Worker deployment {deployment} exists: {source}")]
+    PartialDeployment {
+        /// The deployment identifier confirmed by the provider.
+        deployment: DeploymentId,
+        /// The required step that failed.
+        source: Box<DeployError>,
+    },
     /// A file or program call failed.
     #[display("I/O failed in {op}: {message}")]
     Io {

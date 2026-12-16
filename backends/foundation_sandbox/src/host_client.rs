@@ -267,6 +267,16 @@ pub enum NamedHostError {
         "the Cloudflare Access sign-in cannot be renewed; register this host again to sign in"
     )]
     PersonalSignInRequired,
+    /// Cloudflare or the control plane rejected the registration probe.
+    #[display("cannot verify Cloudflare host {name} for registration{}: {reason}", scope.as_deref().unwrap_or_default())]
+    CloudflareRegistrationRejected {
+        /// The requested local alias.
+        name: HostName,
+        /// The account and plane when a provisioning request supplies them.
+        scope: Option<String>,
+        /// The authentication or authorization diagnosis.
+        reason: &'static str,
+    },
     /// The legacy bearer registration must complete Access enrollment.
     #[display(
         "this Cloudflare host uses a legacy bearer; register its endpoint with Cloudflare Access"

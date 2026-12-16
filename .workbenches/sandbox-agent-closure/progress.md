@@ -1082,3 +1082,8 @@ The test rejects missing prerequisites and verifies guest output byte for byte.
 The [Linux and macOS checks](../../specifications/77-foundation-platform-sandbox/progress.md#docker-imports-without-a-default-command-on-16-december-2026) pass for #2599.
 The Linux size check rejects the oversized Docker image and leaves no temporary resources.
 Issue #2602 tracks the separate cache behavior.
+
+## Host permission checks on 16 December 2026
+
+The [offline checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#cloudflare-permission-checks-on-16-december-2026) cover explicit provider denials and partial failures.
+The owner approves separate host records for deployment progress and single-use receipts.

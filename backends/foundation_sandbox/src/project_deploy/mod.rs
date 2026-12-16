@@ -465,11 +465,13 @@ pub struct PartialProviderResources {
 
 /// A provider failure with safe information about partial changes.
 #[derive(Clone, Debug, Display, Error, Eq, PartialEq)]
-#[display("deployment provider failed during {stage}")]
+#[display("deployment provider failed during {stage}{}{}", diagnostic.as_ref().map_or_else(String::new, |detail| format!(": {detail}")), if partial.is_some() { ". Inspect the registered resources before retrying" } else { "" })]
 pub struct ProviderFailure {
     /// The stage that failed, without credentials or provider response text.
     pub stage: &'static str,
-    /// The resources that the provider knows it changed.
+    /// The provider's sanitized operation and recovery diagnostic.
+    pub diagnostic: Option<String>,
+    /// The resources observed after the failure, with no claim of ownership.
     pub partial: Option<PartialProviderResources>,
 }
 

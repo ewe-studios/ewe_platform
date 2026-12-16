@@ -7,27 +7,27 @@ use crate::shared::personal_host::PersonalHostKey;
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::generated_api::PersonalAccessApplication;
 use foundation_deployment_cloudflare::deploy::wrangler::{
-    prepare_wrangler_output, WranglerOutputLimits,
+    WranglerOutputLimits, prepare_wrangler_output,
 };
 use foundation_deployment_cloudflare::deploy::{
-    validate, Binding, ContainerImage, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
-    SecretStore,
+    Binding, ContainerImage, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
+    SecretStore, validate,
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_netio::DynNetClient;
 use serde::{Deserialize, Serialize};
 
-use super::{ensure_dir, FileRegistry, REGISTRY};
+use super::{FileRegistry, REGISTRY, ensure_dir};
 use crate::host_client::HOST_IDENTITY_BINDING;
 use crate::native::deploy::{
-    cloudflare_project_host, worker_host_identity, CloudflareAccount, CloudflareDeploymentError,
+    CloudflareAccount, CloudflareDeploymentError, cloudflare_project_host, worker_host_identity,
 };
 use crate::project_deploy::{
-    storage::{DeploymentManager, DeploymentStore, DeploymentStoreProvider},
     DeploymentKey, RegistryError,
+    storage::{DeploymentManager, DeploymentStore, DeploymentStoreProvider},
 };
-use crate::shared::{ids::SandboxId, limits::SandboxLimits, Secret};
+use crate::shared::{Secret, ids::SandboxId, limits::SandboxLimits};
 
 const RECEIPT_FILE: &str = "personal.toml";
 
@@ -77,6 +77,16 @@ pub enum PersonalWorkerError {
     },
     /// The Cloudflare deployment operation failed.
     Deploy(DeployError),
+    /// Provisioning failed for the selected account and plane.
+    #[display("Cloudflare account {account}, plane {plane}: {source}")]
+    Scoped {
+        /// The account selected for this operation.
+        account: String,
+        /// The personal plane selected for this operation.
+        plane: String,
+        /// The original failure and any recovery detail.
+        source: Box<PersonalWorkerError>,
+    },
     /// The container host could not verify its provider resources.
     Host(Box<CloudflareDeploymentError>),
 }
@@ -105,11 +115,32 @@ impl FileRegistry<NativeFs> {
     ///
     /// # Errors
     /// Returns an error if the plan, provider resources, or Access identity cannot be verified.
+    pub async fn provision_personal_worker(
+        &self,
+        ctx: &Ctx,
+        request: PersonalWorkerRequest<'_>,
+    ) -> Result<(String, Option<Secret>), PersonalWorkerError> {
+        let account = request.host.account().to_owned();
+        let plane = request.host.name().to_owned();
+        self.provision_personal_worker_inner(ctx, request)
+            .await
+            .map_err(|source| match source {
+                PersonalWorkerError::Deploy(_)
+                | PersonalWorkerError::Host(_)
+                | PersonalWorkerError::Rollback { .. } => PersonalWorkerError::Scoped {
+                    account,
+                    plane,
+                    source: Box::new(source),
+                },
+                other => other,
+            })
+    }
+
     #[expect(
         clippy::too_many_lines,
         reason = "the provisioning steps must stay ordered for the saved receipt"
     )]
-    pub async fn provision_personal_worker(
+    async fn provision_personal_worker_inner(
         &self,
         ctx: &Ctx,
         request: PersonalWorkerRequest<'_>,
@@ -206,12 +237,24 @@ impl FileRegistry<NativeFs> {
 
         let deployed = if let Some(tag) = &record.worker_tag {
             let deployed = host.api.personal_worker_deployed(tag).await?;
-            if !deployed && (expected_endpoint.is_some() || record.access.is_some()) {
+            if !deployed && expected_endpoint.is_some() {
                 return Err(invalid("the registered Worker has no deployment"));
             }
             deployed
         } else {
             false
+        };
+        if host.api.application(&worker_name).await?.is_some() && record.worker_tag.is_none() {
+            return Err(invalid(
+                "a container already occupies the personal deployment name",
+            ));
+        }
+        let existing_access = if with_cf_access {
+            repository
+                .verify_existing_personal_access(&host.api, &directory, &mut record, deployed)
+                .await?
+        } else {
+            None
         };
 
         let mut control_token = None;
@@ -261,12 +304,18 @@ impl FileRegistry<NativeFs> {
         };
         let api = Arc::new(host.api.with_personal_worker(tag.clone()));
         let access = if with_cf_access {
-            if !deployed {
+            let (access, policy) = if let Some(existing) = existing_access {
+                existing
+            } else {
                 api.stage_personal_worker(ctx, &plan, &bundle).await?;
-            }
-            let (access, policy) = repository
-                .access_for_worker(&host.api, &directory, &mut record, &tag, owner.owner())
-                .await?;
+                let access = host
+                    .api
+                    .create_personal_access(&worker_name, &tag, owner.owner())
+                    .await?;
+                repository
+                    .save_verified_personal_access(&host.api, &directory, &mut record, access, &tag)
+                    .await?
+            };
             set_plain_binding(
                 &mut plan,
                 "EWE_SANDBOX_ACCESS_APPLICATION",
@@ -293,14 +342,22 @@ impl FileRegistry<NativeFs> {
             .await
             .map_err(Box::new)?;
         if outcome.worker_url != host.worker_url {
-            return Err(invalid("Cloudflare returned an unexpected Worker address"));
+            return Err(Box::new(CloudflareDeploymentError::Verify {
+                outcome,
+                reason: "Cloudflare returned an unexpected Worker address",
+            })
+            .into());
         }
         if let Some(access) = access {
             host.api
                 .enable_personal_worker(&record.worker_name, &access)
-                .await?;
+                .await
+                .map_err(|source| DeployError::PartialDeployment {
+                    deployment: outcome.id.clone(),
+                    source: Box::new(source),
+                })?;
         } else if let Some(token) = &control_token {
-            if !crate::native::deploy::verify_personal_control_plane(
+            crate::native::deploy::check_personal_control_plane(
                 ctx,
                 verify_http,
                 owner,
@@ -309,42 +366,65 @@ impl FileRegistry<NativeFs> {
                 (*limits).clone(),
             )
             .await
-            {
-                return Err(invalid(
-                    "the deployed Worker did not accept the control-plane token",
-                ));
-            }
+            .map_err(|reason| {
+                Box::new(CloudflareDeploymentError::Verify {
+                    outcome: outcome.clone(),
+                    reason,
+                })
+            })?;
         }
         drop(stage);
         Ok((outcome.worker_url, control_token))
     }
-    async fn access_for_worker(
+    async fn verify_existing_personal_access(
         &self,
         api: &foundation_deployment_cloudflare::GeneratedCloudflareApi,
         directory: &str,
         record: &mut PersonalRecord,
+        deployed: bool,
+    ) -> Result<Option<(PersonalAccessApplication, String)>, PersonalWorkerError> {
+        let Some(tag) = record.worker_tag.clone() else {
+            api.check_personal_access_name(&record.worker_name).await?;
+            return Ok(None);
+        };
+        let selected = match &record.access {
+            Some(saved) => Some(saved.clone()),
+            None => {
+                api.recover_personal_access(&record.worker_name, &tag)
+                    .await?
+            }
+        };
+        match selected {
+            Some(access) => self
+                .save_verified_personal_access(api, directory, record, access, &tag)
+                .await
+                .map(Some),
+            None if deployed || record.managed_policy_id.is_some() => Err(invalid(
+                "the personal Worker has no verified Access application",
+            )),
+            None => Ok(None),
+        }
+    }
+
+    async fn save_verified_personal_access(
+        &self,
+        api: &foundation_deployment_cloudflare::GeneratedCloudflareApi,
+        directory: &str,
+        record: &mut PersonalRecord,
+        access: PersonalAccessApplication,
         tag: &str,
-        email: &str,
     ) -> Result<(PersonalAccessApplication, String), PersonalWorkerError> {
-        let access = if let Some(selected) = &record.access {
-            selected.clone()
-        } else {
-            let selected = match api
-                .recover_personal_access(&record.worker_name, tag)
-                .await?
-            {
-                Some(selected) => selected,
-                None => {
-                    api.create_personal_access(&record.worker_name, tag, email)
-                        .await?
-                }
-            };
-            record.access = Some(selected.clone());
+        if access.worker_tag != tag {
+            return Err(invalid(
+                "the saved Access application names a different Worker",
+            ));
+        }
+        if record.access.is_none() {
+            record.access = Some(access.clone());
             self.storage
                 .write_file(directory, RECEIPT_FILE, record)
                 .await?;
-            selected
-        };
+        }
         let policy = api.personal_policy_id(&access).await?;
         if record
             .managed_policy_id
@@ -384,7 +464,7 @@ impl FileRegistry<NativeFs> {
                     "the saved personal deployment identity does not match",
                 ));
             }
-            if observed_tag.is_some() && record.worker_tag.as_deref() != observed_tag {
+            if record.worker_tag.as_deref() != observed_tag {
                 return Err(invalid("the saved Worker identity changed"));
             }
             return Ok(record);
@@ -450,8 +530,9 @@ fn validate_personal_inputs(
     plan: &DeploymentPlan,
 ) -> Result<(), PersonalWorkerError> {
     if with_cf_access
-        && (!foundation_deployment_cloudflare::GeneratedCloudflareApi::is_exact_personal_email(email)
-            || team.is_empty()
+        && (!foundation_deployment_cloudflare::GeneratedCloudflareApi::is_exact_personal_email(
+            email,
+        ) || team.is_empty()
             || team.starts_with('-')
             || team.ends_with('-')
             || !team

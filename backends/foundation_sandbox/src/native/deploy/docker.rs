@@ -3,26 +3,23 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use base64::{engine::general_purpose::URL_SAFE, Engine as _};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE};
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
     CloudflareDeployHost, ContainerImage, DeployError, DeployFuture, DeploymentOutcome,
     GeneratedCloudflareApi, ImageBuilder,
 };
-use foundation_deployment_cloudflare::generated::workers::{
-    generate_image_registry_credentials_request, CcImageRegistryCredentialsConfiguration,
-    GenerateImageRegistryCredentialsArgs,
-};
+use foundation_deployment_cloudflare::generated::workers::CcImageRegistryCredentialsConfiguration;
 use foundation_deployment_docker::client::DockerClient;
 use foundation_deployment_docker::error::DockerError;
 use foundation_deployment_docker::generated::auth::AuthConfig;
-use foundation_netio::{DynNetClient, PreparedRequestBuilder};
+use foundation_netio::DynNetClient;
 
 use super::{
-    cloudflare, personal_worker_name, valid_token, CloudflareDeployment, CloudflareDeploymentError,
+    CloudflareDeployment, CloudflareDeploymentError, cloudflare, personal_worker_name, valid_token,
 };
 use crate::native::driver_files::{files, path_exists};
-use crate::shared::{limits::SandboxLimits, Secret};
+use crate::shared::{Secret, limits::SandboxLimits};
 
 const REGISTRY: &str = "registry.cloudflare.com";
 const API: &str = "https://api.cloudflare.com/client/v4";
@@ -99,26 +96,24 @@ pub async fn cloudflare_with_docker(
         ));
     }
     let name = personal_worker_name(&request.identity);
-    let prepared = cloudflare_project_host(engine, http.clone(), account, &name, image).await?;
-    if prepared
-        .api
-        .worker_tag(&name)
+    let prepared = cloudflare_project_host(engine, http.clone(), account, &name, image)
         .await
-        .map_err(|source| CloudflareDeploymentError::Deploy {
-            worker: name.clone(),
-            source,
-        })?
-        .is_some()
-    {
-        return Err(CloudflareDeploymentError::Input(
-            "a Worker already occupies the personal deployment name",
-        ));
-    }
+        .map_err(|mut error| {
+            if let CloudflareDeploymentError::Deploy { plane, .. } = &mut error {
+                *plane = Some(request.identity.name().to_owned());
+            }
+            error
+        })?;
+    require_unoccupied_personal_names(&prepared.api, &request.identity, &name)
+        .await
+        .map_err(|error| *error)?;
     let reservation = prepared
         .api
         .reserve_personal_worker()
         .await
         .map_err(|source| CloudflareDeploymentError::Deploy {
+            account: request.identity.account().to_owned(),
+            plane: Some(request.identity.name().to_owned()),
             worker: name.clone(),
             source,
         })?;
@@ -139,7 +134,13 @@ pub async fn cloudflare_with_docker(
     let outcome = match outcome {
         Ok(outcome) => outcome,
         // A readiness failure already carries the deployed Worker.
-        Err(error @ CloudflareDeploymentError::Verify { .. }) => return Err(error),
+        Err(
+            error @ (CloudflareDeploymentError::Verify { .. }
+            | CloudflareDeploymentError::Deploy {
+                source: DeployError::PartialDeployment { .. } | DeployError::PostPromotion { .. },
+                ..
+            }),
+        ) => return Err(error),
         Err(error) => {
             if let Err(source) = reservation.release_if_empty().await {
                 return Err(CloudflareDeploymentError::Rollback {
@@ -153,6 +154,32 @@ pub async fn cloudflare_with_docker(
     prepared
         .wait_for_placement(ctx, &name, outcome, &limits)
         .await
+}
+
+async fn require_unoccupied_personal_names(
+    api: &GeneratedCloudflareApi,
+    identity: &crate::shared::personal_host::PersonalHostKey,
+    name: &str,
+) -> Result<(), Box<CloudflareDeploymentError>> {
+    let failed = |source| {
+        Box::new(CloudflareDeploymentError::Deploy {
+            account: identity.account().to_owned(),
+            plane: Some(identity.name().to_owned()),
+            worker: name.to_owned(),
+            source,
+        })
+    };
+    if api.worker_tag(name).await.map_err(failed)?.is_some() {
+        return Err(Box::new(CloudflareDeploymentError::Input(
+            "a Worker already occupies the personal deployment name",
+        )));
+    }
+    if api.application(name).await.map_err(failed)?.is_some() {
+        return Err(Box::new(CloudflareDeploymentError::Input(
+            "a container already occupies the personal deployment name",
+        )));
+    }
+    Ok(())
 }
 
 /// Provider services and placement checks for a project deployment.
@@ -320,6 +347,8 @@ pub async fn cloudflare_project_host_for_image(
         api.account_worker_url()
             .await
             .map_err(|source| CloudflareDeploymentError::Deploy {
+                account: account.id.clone(),
+                plane: None,
                 worker: worker_name.to_string(),
                 source,
             })?;
@@ -360,8 +389,8 @@ pub async fn cloudflare_project_host_for_image(
                 ))?;
             let builder = Arc::new(DockerImagePublisher {
                 engine,
-                http: http.clone(),
-                account,
+                api: Arc::clone(&api),
+                account_id: account.id,
                 image_id: image_id.to_string(),
             });
             host = host.with_images(builder);
@@ -402,13 +431,13 @@ fn registry_reference(tag: &str, digest: Option<&str>) -> bool {
 struct DockerImagePublisher {
     engine: DockerClient,
     image_id: String,
-    http: DynNetClient,
-    account: CloudflareAccount,
+    api: Arc<GeneratedCloudflareApi>,
+    account_id: String,
 }
 
 impl ImageBuilder for DockerImagePublisher {
     fn reference(&self, tag: &str) -> String {
-        format!("{REGISTRY}/{}/{tag}:{}", self.account.id, self.image_id)
+        format!("{REGISTRY}/{}/{tag}:{}", self.account_id, self.image_id)
     }
 
     fn build(&self, _dockerfile: &Path, _tag: &str) -> DeployFuture<'_, Result<(), DeployError>> {
@@ -451,26 +480,17 @@ impl ImageBuilder for DockerImagePublisher {
 
 impl DockerImagePublisher {
     async fn registry_auth(&self, image: &str) -> Result<Secret, DeployError> {
-        let result = generate_image_registry_credentials_request(
-            self.http.clone(),
-            &GenerateImageRegistryCredentialsArgs {
-                account_id: self.account.id.clone(),
-                domain: REGISTRY.to_string(),
-                body: CcImageRegistryCredentialsConfiguration {
+        let result = self
+            .api
+            .registry_credentials(
+                REGISTRY,
+                CcImageRegistryCredentialsConfiguration {
                     expiration_minutes: 15,
                     permissions: vec!["push".to_string(), "pull".to_string()],
                 },
-            },
-            API,
-            Some(|builder: &mut PreparedRequestBuilder| {
-                builder.set_bearer_token(self.account.token.expose());
-            }),
-        )
-        .await
-        .map_err(|_| publication_failure(image, "Cloudflare refused registry credentials"))?
-        .body
-        .result;
-        if result.account_id != self.account.id || result.registry_host != REGISTRY {
+            )
+            .await?;
+        if result.account_id != self.account_id || result.registry_host != REGISTRY {
             return Err(publication_failure(
                 image,
                 "Cloudflare returned credentials for another registry",

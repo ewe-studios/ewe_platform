@@ -320,3 +320,118 @@ fn release_only_the_new_empty_worker_by_immutable_identifier() {
         1
     );
 }
+
+#[test]
+fn access_preflight_denial_keeps_status_and_code_without_provider_text() {
+    let _pool = initialize_pool(4, None);
+    let sensitive = "fixture-access-secret";
+    let denial = format!(
+        r#"{{"success":false,"errors":[{{"code":10000,"message":"{sensitive}"}}],"messages":[],"result":null}}"#
+    );
+    let (address, server) = mock_server(vec![
+        (403, denial.clone()),
+        (200, denial.clone()),
+        (403, denial),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "fixture-account",
+        "personal-fixture",
+        format!("http://{address}"),
+        Secret::new(sensitive),
+    );
+    let cases = block_on_future(async move {
+        [
+            (
+                api.check_personal_access("personal-fixture")
+                    .await
+                    .expect_err("the Access read is denied"),
+                403,
+                "list Access applications",
+            ),
+            (
+                api.check_personal_access("personal-fixture")
+                    .await
+                    .expect_err("a failed envelope cannot authorize the Access read"),
+                200,
+                "list Access applications",
+            ),
+            (
+                api.create_personal_access("personal-fixture", "worker-tag", "owner@example.test")
+                    .await
+                    .expect_err("the Access write is denied"),
+                403,
+                "create the Access application",
+            ),
+        ]
+    });
+    for (error, status, operation) in cases {
+        let text = error.to_string();
+        assert!(text.contains(operation));
+        assert!(text.contains("fixture-account"));
+        assert!(text.contains("personal-fixture"));
+        assert!(text.contains(&status.to_string()));
+        assert!(text.contains("10000"));
+        if status == 403 {
+            assert!(text.contains("then retry"));
+        }
+        assert!(!format!("{error:?}").contains(sensitive));
+    }
+    let requests = server.join().expect("mock API completed");
+    assert_eq!(requests.len(), 3);
+    for request in &requests[..2] {
+        assert!(request.starts_with("GET /accounts/fixture-account/access/apps?"));
+    }
+    assert!(requests[2].starts_with("POST /accounts/fixture-account/access/apps "));
+}
+
+#[test]
+fn exact_access_name_preflight_detects_an_occupied_name() {
+    let _pool = initialize_pool(4, None);
+    let (address, server) = mock_server(vec![
+        (200, envelope("[]")),
+        (
+            200,
+            envelope(r#"[{"type":"self_hosted","name":"personal-fixture"}]"#),
+        ),
+        (
+            200,
+            envelope(
+                r#"[{"type":"self_hosted","name":"personal-fixture","id":"app","aud":"aud","destinations":[{"type":"worker","worker_id":"other-worker"}],"oauth_configuration":{"enabled":true}}]"#,
+            ),
+        ),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "personal-fixture",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let (error, foreign) = block_on_future(async move {
+        api.check_personal_access_name("personal-fixture")
+            .await
+            .expect("the name is free");
+        let error = api
+            .check_personal_access_name("personal-fixture")
+            .await
+            .expect_err("the name is occupied");
+        let foreign = api
+            .recover_personal_access("personal-fixture", "owned-worker")
+            .await
+            .expect_err("the exact application protects a different Worker");
+        (error, foreign)
+    });
+    assert!(matches!(
+        error,
+        foundation_deployment_cloudflare::deploy::DeployError::Conflict { .. }
+    ));
+    assert!(foreign.to_string().contains("protects a different Worker"));
+    let requests = server.join().expect("mock API completed");
+    for request in requests {
+        let line = request.lines().next().expect("request line");
+        assert!(line.starts_with("GET /accounts/account/access/apps?"));
+        assert!(line.contains("name=personal-fixture"));
+        assert!(line.contains("exact=true"));
+    }
+}

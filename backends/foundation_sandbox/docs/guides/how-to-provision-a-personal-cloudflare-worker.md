@@ -95,6 +95,20 @@ Access mode removes the token reference before it reads secrets.
 Change who can connect in the Cloudflare Access dashboard.
 Redeploy preserves the dashboard policy.
 
+### Correct a permission error
+
+Use the preview operator with the permission checks on the client machine.
+Check the reported account, resource and operation. Keep any reported deployment identifier.
+For an authentication failure, check the selected credential and account.
+For a permission denial, ask the account administrator to grant access to the reported operation.
+Do not grant token management access only to inspect permissions.
+Keep the host registration and deployment records. Check the existing resources before retrying the same command.
+If the operator reports an ownership mismatch, stop and verify the selected host.
+Never delete a resource solely because its name matches.
+
+The macOS checks on 16 December 2026 use simulated Cloudflare responses.
+A denied container read stops deployment before any write. A later failure retains the known deployment identifier in the error.
+
 ### Recover after a creation conflict
 
 The client reserves the Worker name before it publishes an image or script.
