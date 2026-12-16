@@ -435,12 +435,13 @@ impl Stream for ResponseTurn {
     type Item = AgentRpcResult<pb::TurnEvent>;
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        use pb::__buffa::oneof::turn_event::Event;
+
         let this = self.get_mut();
         let Some(inner) = &mut this.inner else {
             return Poll::Ready(None);
         };
         let next = inner.as_mut().poll_next(cx);
-        use pb::__buffa::oneof::turn_event::Event;
         let ended = match &next {
             Poll::Ready(Some(Ok(event))) => {
                 matches!(&event.event, Some(Event::Done(_) | Event::Failed(_)))

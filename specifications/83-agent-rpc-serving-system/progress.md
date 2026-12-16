@@ -792,3 +792,8 @@ The Worker uses source `f5e4090d2`. The WebAssembly digest is `9328e6e6ebc09946f
 Both classes return the expected replies. The Worker rejects an unknown image and a retry with the wrong class.
 The original sandbox identifier survives a lost response, two retries and cancellation of a different request.
 All three cleanup tests pass. No containers or image tags remain for run `67574-324be855b323ad56`.
+
+## Native listener checks on 16 December 2026
+
+The host checks its listener configuration before startup. All five strict lint profiles pass on macOS for #2619.
+Nine stream tests, five native configuration tests and five terminal response tests pass.

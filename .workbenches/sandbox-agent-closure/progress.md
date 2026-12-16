@@ -1127,3 +1127,7 @@ The original intermittent reports remain open. Issue #2617 tracks a separate ker
 
 The [package checks](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#package-compatibility-on-16-december-2026) verify candidate Workers 0.3.0 with published Types 0.1.5.
 Publication and the clean Firecracker dependency check remain open.
+
+## Native agent lint on 16 December 2026
+
+All five strict lint profiles and 19 focused tests pass on macOS for #2619.
