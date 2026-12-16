@@ -10,6 +10,24 @@ Read the label and value pairs in DescriptionList. Keep wrapped text within its 
 [Kit source and scope](../research/01-source.md)
 
 ![text in the Kit gallery, 22-descriptionlist with light theme](../../../design/explorer-review/reference/light/22-descriptionlist.jpg)
+
+### Text and emphasis in the shared summary
+
+The DescriptionList example has three columns and a maximum width of 720 pixels.
+Name has the value GPUI Component. Description spans all three columns.
+Preserve the three paragraphs below. User interface (UI) names the controls a person sees.
+
+> UI components for building fantastic desktop application by using GPUI.
+>
+> Contains a lot of useful UI components, such as **Button**, **Input**, **Table**, **List**, **Select**, **DatePicker** ...
+>
+> You can easily create your native desktop application by using GPUI Component.
+
+The next row pairs Version with 0.1.0, License with Apache-2.0 and Author with Longbridge.
+A separator precedes Repository. The repository address occupies two columns and reads `https://github.com/longbridge/gpui-kit`.
+Category reads “UI, Desktop, Framework”. The last label reads “This is a long label for Platform”.
+Its value reads “macOS, Windows, Linux”. Wrapping must keep that value with its own label.
+
 <!-- shared-kit-end -->
 
 ## Context

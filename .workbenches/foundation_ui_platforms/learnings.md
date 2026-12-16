@@ -1,5 +1,10 @@
 # Findings
 
+## Color selection and shared control references
+
+The empty color field adds its hexadecimal preview after a color becomes available. This changes the panel height.
+A blue preview can coexist with a red selection until the user accepts a new color.
+
 ## Shared controls and exact Command searches
 
 The stock query “a” returns nine matches. The initial visible rows omit the final two until scrolling.

@@ -93,6 +93,16 @@ Scenario: Choose ColorPicker among matching titles
 ### Live Kit observation on Mac
 
 The page exposes Size: Medium and three color triggers. Identify the swatch and both framed triggers by their positions.
+
+### Initial color and independent fields
+
+In the 1141 × 1399 light image, the Accent color card spans x 478–917 and y 268–510.
+A 32-pixel indigo square centers at (885, 311). The larger preview spans x 496–899 and y 355–450.
+The footer shows Selected color at the left and #6366F1 at the right.
+The first Color Select field repeats #6366F1. The second starts empty.
+The [two fields and open palette](../../41-color-select/features/03-story.md#field-and-palette-measurements) have independent values.
+Choosing a color in either field leaves the Accent color preview unchanged.
+
 <!-- kit-reference-end -->
 
 ## Context

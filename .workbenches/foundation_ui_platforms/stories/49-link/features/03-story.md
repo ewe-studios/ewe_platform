@@ -10,6 +10,23 @@ Use the underlined documentation link below the guide sentence. The adjacent Ope
 [Kit source and scope](../research/01-source.md)
 
 ![link in the Kit gallery, 09-bubble-page2 with light theme](../../../design/explorer-review/reference/light/09-bubble-page2.jpg)
+
+### Two distinct targets in Links and buttons
+
+The outlined bubble starts with “The implementation guide is available online.”
+Eight pixels below it, the link reads “Open the component documentation”. Its destination is `https://gpui-kit.com/`.
+The next bubble starts 12 pixels below the first. It uses a muted background.
+“The generated report is ready.” and the small Open report button share a row with a 12-pixel gap.
+Open report has no documentation destination. The Kit example assigns no report action.
+
+```gherkin
+Scenario: Keep report and documentation actions separate
+  Given the pointer rests on Open report
+  When I press that button
+  Then the browser receives no documentation request
+  And both bubbles keep their original text
+```
+
 <!-- shared-kit-end -->
 
 ## Context
