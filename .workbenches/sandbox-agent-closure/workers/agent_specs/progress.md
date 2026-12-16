@@ -634,7 +634,7 @@ The signed assets are staged in private draft release 481109904. The updated wor
 
 | Issue | Owner | Current state |
 |---|---|---|
-| [#2286](https://github.com/ewe-studios/ewe_platform/issues/2286) | Agent specifications | Apply the pinned formatter to the reactor completion match in a separate change. |
+| [#2286](https://github.com/ewe-studios/ewe_platform/issues/2286) | Agent specifications | The reactor package passes with the fix in `1422e3ed4`. Await merge of #2544. |
 | [#2287](https://github.com/ewe-studios/ewe_platform/issues/2287) | Agent specifications | Verify local image command fallback and cleanup with the operator fixture. |
 | [#2288](https://github.com/ewe-studios/ewe_platform/issues/2288) | Tower checks | Verify the published disk packages and the public signed timestamp reader with the sandbox consumer. |
 | [#2289](https://github.com/ewe-studios/ewe_platform/issues/2289) | Agent specifications | Verify core and macros together at 0.0.28, and native APIs at 0.0.19. |
@@ -1065,3 +1065,15 @@ Three added regressions cover create ordering, failed reattachment, and cleanup 
 The test snapshot uses the matching driver interface.
 The recovery worker owns the Linux process, socket, and port-release proof.
 [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580)
+
+## Google Cloud recovery on 16 December 2026
+
+The [full suite](../../../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#google-cloud-ownership-recovery-on-16-december-2026) passes all eight tests on macOS at `640170dce`.
+The emulator stops both instances. The simulated provider retains confirmed ownership after a failed write and rollback.
+Issue #2363 awaits the merge of #2544. The separate live check in #2362 remains open.
+
+## Pinned formatter on 16 December 2026
+
+The pinned formatter from 20 September 2026 passes the package checks for #2273, #2283 and #2286 at `640170dce`.
+On master `8c1d9cbe6`, the reactor check rejects the completion match and test import order.
+The other checks reject the wire adapter and Worker storage imports outside the original reports.

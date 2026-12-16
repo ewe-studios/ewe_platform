@@ -1060,3 +1060,10 @@ All seven [offline ownership tests](../../specifications/92-sandbox-and-agent-rp
 The provider retains an uncertain request and retries cleanup only for confirmed versions.
 
 The [owner image fixture](../../specifications/77-foundation-platform-sandbox/progress.md#owner-image-isolation-on-16-december-2026) now passes on Dark Tower with separate source and sandbox storage.
+
+## Cloud checks on 16 December 2026
+
+The [Google Cloud package suite](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#google-cloud-ownership-recovery-on-16-december-2026) passes all eight tests, including the two local emulators.
+The hosted client check also passes. The live account check remains separate.
+The [four local Worker instances](../../specifications/100-sandbox-hosts-and-deployment/progress.md#local-token-isolation-on-16-december-2026) reject all 12 mismatched requests with distinct tokens.
+Issue #2462 remains open for credential isolation and permission checks before deployment.

@@ -1864,3 +1864,9 @@ The provider can omit the error type header. Check the bounded provider message 
 
 Local route tests verify propagation retries. Task 05 also requires two independent owners on the hosted service.
 On Windows, the portable WireGuard tests exclude native mesh code. They cannot verify the default socket implementation.
+
+## Token selection on 16 December 2026
+
+The saved account, owner and plane select the database and file storage.
+The Worker checks a separately supplied credential. Separate storage does not guarantee separate credentials.
+The local check confirms that each plane needs its own token value.

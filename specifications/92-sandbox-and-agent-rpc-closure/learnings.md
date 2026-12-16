@@ -2099,3 +2099,7 @@ The original provider also kept both versions in memory until the last write.
 When that write and cleanup failed, a new client found no record and sent no cleanup request.
 Reserve the record first. Record the next intent with the confirmed version.
 A persistent storage failure can prevent confirmation from reaching disk. Keep the earlier intent and report the errors.
+
+The hosted client job and the provider suite exercise different boundaries.
+The provider suite verifies that stopping one emulator leaves a second instance available.
+The hosted client job checks communication with the emulator.

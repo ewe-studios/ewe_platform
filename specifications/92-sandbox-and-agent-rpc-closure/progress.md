@@ -3141,3 +3141,16 @@ A failed first checkpoint and failed cleanup retain the exact version for a new 
 After a lost second reply, the provider refuses another deployment and checks only the first version.
 An older record without a pending request still permits cleanup.
 These tests use simulated responses. The live Google Cloud test in #2362 remains separate.
+
+The complete suite passes on Apple Silicon macOS at [640170dce](https://github.com/ewe-studios/ewe_platform/commit/640170dce).
+All eight tests run. The emulator test starts two instances on separate ports.
+Stopping the first leaves the second available. Both processes exit after cleanup.
+The strict package lint check passes.
+
+```sh
+cargo +stable test --locked --offline -p foundation_deployment_gcp --test kms_tests
+cargo +stable clippy --locked --offline -p foundation_deployment_gcp --all-targets --no-deps -- -D warnings
+```
+
+The [hosted Google Cloud emulator job](https://github.com/ewe-studios/ewe_platform/actions/runs/49714542091/job/153142990338) passes at the same revision.
+It verifies the client against the local service. It does not contact a billed project.

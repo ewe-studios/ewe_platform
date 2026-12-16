@@ -2813,3 +2813,13 @@ All 52 portable tests pass with default features disabled.
 The default build reports 24 diagnostics for Unix socket and file descriptor interfaces. No default tests run. Issue #529 remains open.
 Only `web-sys` uses the compiler directly with a response file because the expanded command exceeds the Windows limit.
 The compiler cache records 218 hits and zero errors for the other crates. The guest returns to its stopped state.
+
+## Local token isolation on 16 December 2026
+
+On macOS at `640170dce`, four local Worker instances use separate synthetic credentials.
+All four matching requests succeed. The Workers reject all 12 requests for a different plane.
+The [personal plane guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) requires a different token for each plane.
+Issue #2462 remains open. These local checks do not verify Cloudflare account permissions or hosted Access.
+
+The account check reads the Workers subdomain. That response cannot confirm permission for every deployment operation.
+The [creation plan](features/05-cloud-hosts/plan.md) requires verification before any change to the account.

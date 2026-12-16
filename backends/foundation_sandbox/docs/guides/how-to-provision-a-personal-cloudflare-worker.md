@@ -71,8 +71,10 @@ ewe_sandbox stop --host work-dev --name web
 ```
 
 Creation requires the owner email in both authentication modes.
-The default command uses the control-plane token `SANDBOX_TOKEN`. Use a distinct token for each plane.
-It makes no Cloudflare Access request.
+The default command uses the control-plane token `SANDBOX_TOKEN`. It makes no Cloudflare Access request.
+Use a distinct private token for each plane, including planes in separate accounts.
+The command uses the value you supply. A different host alias or storage directory does not change that value.
+Keep each token in its own private file for later registration.
 Set `CLOUDFLARE_API_TOKEN` and `SANDBOX_TOKEN` before you run it.
 The client saves the verified endpoint under the alias. If you omit `--host`, the alias is the plane name.
 Use the saved alias for later operations. Only creation needs the owner email.
