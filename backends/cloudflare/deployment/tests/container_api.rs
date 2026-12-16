@@ -149,6 +149,16 @@ fn rollout(state: &str, image: &str) -> String {
 }
 
 fn update_image(responses: Vec<(u16, String)>) -> (bool, Vec<String>) {
+    let (result, requests) = update_image_result(responses);
+    (result.is_ok(), requests)
+}
+
+fn update_image_result(
+    responses: Vec<(u16, String)>,
+) -> (
+    Result<(), foundation_deployment_cloudflare::DeployError>,
+    Vec<String>,
+) {
     let (address, server) = mock_server(responses);
     let api = GeneratedCloudflareApi::new(
         HttpClientBuilder::new().build(),
@@ -166,7 +176,7 @@ fn update_image(responses: Vec<(u16, String)>) -> (bool, Vec<String>) {
         api.ensure_container_in(&ctx, "ewe-sandbox", &container(), "tag-2")
             .await
     });
-    (result.is_ok(), server.join().expect("the server thread"))
+    (result, server.join().expect("the server thread"))
 }
 
 #[test]
@@ -363,6 +373,52 @@ fn set_route_creates_the_route() {
     assert!(requests[0].starts_with("POST /zones/zone-1/workers/routes "));
     assert!(requests[0].contains(r#""pattern":"sandbox.example.com/*""#));
     assert!(requests[0].contains(r#""script":"ewe-sandbox""#));
+}
+
+#[test]
+fn route_read_denial_occurs_before_any_route_write() {
+    use foundation_deployment_cloudflare::deploy::DeployError;
+
+    let (address, server) = mock_server(vec![
+        (403, failed_envelope("[]")),
+        (200, envelope("[]")),
+        (
+            200,
+            envelope(
+                r#"{"id":"route-1","pattern":"sandbox.example.com/*","script":"ewe-sandbox"}"#,
+            ),
+        ),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(20, Some(3));
+    let route = Route {
+        pattern: "sandbox.example.com/*".into(),
+        zone: Some("zone-1".into()),
+    };
+    block_on_future(async move {
+        let denial = api
+            .set_route_tracked("ewe-sandbox", &route, None)
+            .await
+            .unwrap_err();
+        assert!(matches!(denial, DeployError::MutationRejected { source }
+            if matches!(*source, DeployError::Api { status: 403, .. })));
+        assert_eq!(
+            api.set_route_tracked("ewe-sandbox", &route, None)
+                .await
+                .unwrap(),
+            "route-1"
+        );
+    });
+    let requests = server.join().expect("the server thread");
+    assert!(requests[0].starts_with("GET /zones/zone-1/workers/routes "));
+    assert!(requests[1].starts_with("GET /zones/zone-1/workers/routes "));
+    assert!(requests[2].starts_with("POST /zones/zone-1/workers/routes "));
 }
 
 /// The traffic switch posts the version at 100 percent, then reads the account
@@ -821,4 +877,82 @@ fn failed_envelopes_stop_promotion_and_report_cleanup_failure() {
     assert!(requests[1].starts_with("DELETE /accounts/account/workers/scripts/ewe-sandbox "));
     assert!(requests[2]
         .starts_with("DELETE /accounts/account/workers/scripts/ewe-sandbox/deployments/owned "));
+}
+
+#[test]
+fn explicit_rollout_rejections_fail_even_when_a_result_is_present() {
+    let active = rollout("progressing", "tag-2");
+    let list = format!("[{active}]");
+    let histories = [
+        (
+            vec![(200, failed_envelope(&list))],
+            "read the container rollouts",
+        ),
+        (
+            vec![(200, envelope("[]")), (201, failed_envelope(&active))],
+            "start the container rollout",
+        ),
+        (
+            vec![(200, envelope(&list)), (200, failed_envelope(&active))],
+            "check the container rollout",
+        ),
+    ];
+    for (history, operation) in histories {
+        let expected_requests = history.len() + 1;
+        let mut responses = vec![(200, list_with_application("ewe-sandbox", "tag-1"))];
+        responses.extend(history);
+        let (result, requests) = update_image_result(responses);
+        let error = result.expect_err("failed envelope must prevent using its result");
+        assert!(error.to_string().contains(operation), "{error}");
+        assert!(error.to_string().contains("10000"));
+        assert!(!format!("{error:?}").contains("fake-sensitive-provider-field"));
+        assert_eq!(requests.len(), expected_requests);
+    }
+}
+
+#[test]
+fn rollout_tracking_accepts_result_only_list_and_detail_responses() {
+    let list = format!(r#"{{"result":[{}]}}"#, rollout("progressing", "tag-2"));
+    let detail = format!(r#"{{"result":{}}}"#, rollout("completed", "tag-2"));
+    let (ok, requests) = update_image(vec![
+        (200, list_with_application("ewe-sandbox", "tag-1")),
+        (200, list),
+        (200, detail),
+        (
+            200,
+            list_with_application("ewe-sandbox", "tag-2")
+                .replace(r#""healthy":0"#, r#""healthy":1"#),
+        ),
+    ]);
+    assert!(ok);
+    assert_eq!(requests.len(), 4);
+    assert!(requests.iter().all(|request| request.starts_with("GET ")));
+}
+
+#[test]
+fn create_worker_only_sends_address_controls_when_supplied() {
+    use foundation_deployment_cloudflare::generated::workers::{
+        CreateWorkerRequest, WorkersSandboxCreateSubdomain,
+    };
+    use serde_json::json;
+
+    let mut request = CreateWorkerRequest {
+        name: "fixture".into(),
+        subdomain: None,
+    };
+    assert_eq!(
+        serde_json::to_value(&request).unwrap(),
+        json!({ "name": "fixture" })
+    );
+    request.subdomain = Some(WorkersSandboxCreateSubdomain {
+        enabled: Some(false),
+        previews_enabled: Some(false),
+    });
+    assert_eq!(
+        serde_json::to_value(&request).unwrap(),
+        json!({
+            "name": "fixture",
+            "subdomain": { "enabled": false, "previews_enabled": false }
+        })
+    );
 }

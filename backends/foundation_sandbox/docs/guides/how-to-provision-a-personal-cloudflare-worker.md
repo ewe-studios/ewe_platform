@@ -115,14 +115,27 @@ The client reserves the Worker name before it publishes an image or script.
 If two independent clients request the same plane, only one can reserve the name.
 The other client stops. It cannot replace the first client's Worker.
 
-On the original client, repeat the same project command after an interrupted upload.
-Keep the project records. They bind the owner and account to the immutable Worker identifier.
-If the receipt write fails, the client tries to release only its new, empty Worker.
-If the creation reply is lost, check the selected account with its administrator.
-Do not remove a Worker based on its name alone.
+On the original client, repeat the same provisioning command with the original inputs.
+Use the same account, owner, plane, Worker modules, and local guest image.
+For a project deployment, retain the project records. For a direct deployment, retain the configured host registry.
+The operator records confirmed identifiers before later provider changes.
+The incomplete attempt stays separate from the last verified deployment.
+Cloudflare Access must cover the selected Worker and its owner binding before the operator enables the protected address.
+Complete sign-in on the original client so the operator can verify the owner registration.
+
+If a provider reply is missing, check the reported operation in the selected account.
+An unconfirmed step stops the retry before another provider change.
+Ask the account administrator to identify the resource by its immutable identifier.
+Keep the receipt and the existing resources during this check.
+If a receipt write fails, the operator reports the confirmed identifier when the provider returned one.
+Never remove a Worker or container application based on its name alone.
 Use the [registration steps](how-to-deploy-a-remote-workload.md) to connect another client to the verified deployment.
 
-The [macOS checks](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#concurrent-personal-creation-for-2462) exercise this conflict with a local provider fixture.
+The [macOS retry check](../../tests/deploy/preset_engine/provisioning_resume.rs) uses simulated provider responses.
+It denies Access application creation after the bootstrap upload.
+A fresh client context reopens the receipt and creates the application without another Worker upload.
+A follow-up read failure leaves the application identifier available for retry.
+The deployment remains incomplete until the client verifies the owner registration.
 Live creation and recovery still need verification on an approved account.
 
 ## Give another user access

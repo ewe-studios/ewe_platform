@@ -435,3 +435,38 @@ fn exact_access_name_preflight_detects_an_occupied_name() {
         assert!(line.contains("exact=true"));
     }
 }
+
+#[test]
+fn protected_reservation_requests_both_addresses_disabled() {
+    let _pool = initialize_pool(4, None);
+    let mut result: Value =
+        serde_json::from_str(&worker_response("protected", "reserved-id")).unwrap();
+    result["result"]["subdomain"] = json!({ "enabled": false, "previews_enabled": false });
+    let (address, server) = mock_server(vec![(200, result.to_string())]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "protected",
+        format!("http://{address}"),
+        Secret::new("test-token"),
+    );
+    let id = block_on_future(async move {
+        api.reserve_protected_personal_worker()
+            .await
+            .unwrap()
+            .id()
+            .to_owned()
+    });
+    assert_eq!(id, "reserved-id");
+    let requests = server.join().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].starts_with("POST /accounts/account/workers/workers "));
+    let body: Value = serde_json::from_str(requests[0].split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!(
+        body,
+        json!({
+            "name": "protected",
+            "subdomain": { "enabled": false, "previews_enabled": false }
+        })
+    );
+}

@@ -6,22 +6,25 @@ use foundation_context::Ctx;
 
 use crate::deploy::host::StagedWorker;
 use crate::deploy::{
-    validate, Binding, DeployError, DeploymentApi, DeploymentPlan, PreparedWorkerBundle,
+    Binding, DeployError, DeploymentApi, DeploymentId, DeploymentPlan, PreparedWorkerBundle,
+    validate,
 };
 use crate::generated::access::{
+    AccessAppRequest, AccessAppResponse, AccessApplicationsAddAnApplicationArgs,
+    AccessApplicationsGetAnAccessApplicationArgs, AccessApplicationsListAccessApplicationsArgs,
+    AccessDestination, AccessExactEmail, AccessExactEmailSelector,
+    AccessPersonalOauthConfiguration, AccessPersonalOauthRegistration, AccessPersonalWorkerPolicy,
+    AccessPersonalWorkerRequest, AccessPolicySelector, AccessWorkerDestination,
     access_applications_add_an_application_request,
     access_applications_get_an_access_application_request,
-    access_applications_list_access_applications_request, AccessAppRequest, AccessAppResponse,
-    AccessApplicationsAddAnApplicationArgs, AccessApplicationsGetAnAccessApplicationArgs,
-    AccessApplicationsListAccessApplicationsArgs, AccessDestination, AccessExactEmail,
-    AccessExactEmailSelector, AccessPersonalOauthConfiguration, AccessPersonalOauthRegistration,
-    AccessPersonalWorkerPolicy, AccessPersonalWorkerRequest, AccessPolicySelector,
-    AccessWorkerDestination,
+    access_applications_list_access_applications_request,
 };
 use crate::generated::workers::{
-    create_worker_request, delete_worker_request, get_worker_request,
-    worker_script_post_subdomain_request, CreateWorkerArgs, CreateWorkerRequest, DeleteWorkerArgs,
-    GetWorkerArgs, WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
+    CreateWorkerArgs, CreateWorkerRequest, DeleteWorkerArgs, GetWorkerArgs,
+    WorkerScriptGetSubdomainArgs, WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
+    WorkerVersionsGetVersionDetailArgs, create_worker_request, delete_worker_request,
+    get_worker_request, worker_script_get_subdomain_request, worker_script_post_subdomain_request,
+    worker_versions_get_version_detail_request,
 };
 
 use super::GeneratedCloudflareApi;
@@ -55,8 +58,15 @@ impl PersonalWorkerReservation<'_> {
     /// # Errors
     /// Returns an error if the Worker changed or the provider refuses cleanup.
     pub async fn release_if_empty(self) -> Result<(), DeployError> {
+        self.release_confirmed_empty().await.map(|_| ())
+    }
+
+    /// Delete the recorded empty reservation and report whether the provider confirmed deletion.
+    /// # Errors
+    /// Returns an error if the Worker changed or the provider refuses cleanup.
+    pub async fn release_confirmed_empty(self) -> Result<bool, DeployError> {
         if self.api.personal_worker_deployed(&self.id).await? {
-            return Ok(());
+            return Ok(false);
         }
         let response = delete_worker_request(
             self.api.http.clone(),
@@ -78,7 +88,8 @@ impl PersonalWorkerReservation<'_> {
             response.status,
             response.body.success,
             &response.body.errors,
-        )
+        )?;
+        Ok(true)
     }
 }
 
@@ -97,12 +108,34 @@ impl GeneratedCloudflareApi {
     pub async fn reserve_personal_worker(
         &self,
     ) -> Result<PersonalWorkerReservation<'_>, DeployError> {
+        self.reserve_personal_worker_with_protection(false).await
+    }
+
+    /// Reserve a personal Worker with both its public and preview addresses disabled.
+    /// # Errors
+    /// Returns an error if the provider refuses the reservation.
+    pub async fn reserve_protected_personal_worker(
+        &self,
+    ) -> Result<PersonalWorkerReservation<'_>, DeployError> {
+        self.reserve_personal_worker_with_protection(true).await
+    }
+
+    async fn reserve_personal_worker_with_protection(
+        &self,
+        protect: bool,
+    ) -> Result<PersonalWorkerReservation<'_>, DeployError> {
         let response = create_worker_request(
             self.http.clone(),
             &CreateWorkerArgs {
                 account_id: self.account_id.clone(),
                 body: CreateWorkerRequest {
                     name: self.worker_name.clone(),
+                    subdomain: protect.then_some(
+                        crate::generated::workers::WorkersSandboxCreateSubdomain {
+                            enabled: Some(false),
+                            previews_enabled: Some(false),
+                        },
+                    ),
                 },
             },
             &self.base_url,
@@ -116,7 +149,11 @@ impl GeneratedCloudflareApi {
                     &self.worker_name,
                     &conflict,
                 ),
-            other => self.operation_error("reserve personal Worker", &self.worker_name, &other),
+            other => super::tracked::classify_mutation_error(self.operation_error(
+                "reserve personal Worker",
+                &self.worker_name,
+                &other,
+            )),
         })?;
         self.check_response(
             "reserve personal Worker",
@@ -145,6 +182,39 @@ impl GeneratedCloudflareApi {
     /// # Errors
     /// Missing and renamed Workers cannot authorize a new upload.
     pub async fn personal_worker_deployed(&self, id: &str) -> Result<bool, DeployError> {
+        Ok(self.read_personal_worker(id).await?.deployed_on.is_some())
+    }
+
+    /// Confirm that the reserved Worker disables previews before any upload.
+    /// A Worker without verified Access coverage must also disable its public address.
+    /// # Errors
+    /// Returns an error for an unverified Worker or unsafe provider address settings.
+    pub async fn verify_personal_address_gate(
+        &self,
+        id: &str,
+        access_verified: bool,
+    ) -> Result<(), DeployError> {
+        let worker = self.read_personal_worker(id).await?;
+        let enabled = worker
+            .subdomain
+            .get("enabled")
+            .and_then(serde_json::Value::as_bool);
+        let previews = worker
+            .subdomain
+            .get("previews_enabled")
+            .and_then(serde_json::Value::as_bool);
+        if previews != Some(false) || (!access_verified && enabled != Some(false)) {
+            return Err(identity_error(
+                "the personal Worker has an unverified public or preview address",
+            ));
+        }
+        Ok(())
+    }
+
+    async fn read_personal_worker(
+        &self,
+        id: &str,
+    ) -> Result<crate::generated::workers::WorkersWorker, DeployError> {
         if !valid_worker_id(id) {
             return Err(identity_error("invalid personal Worker identifier"));
         }
@@ -170,7 +240,7 @@ impl GeneratedCloudflareApi {
         if worker.id != id || worker.name != self.worker_name {
             return Err(identity_error("the personal Worker identity changed"));
         }
-        Ok(worker.deployed_on.is_some())
+        Ok(worker)
     }
 
     /// Require this immutable identifier when staging a personal Worker.
@@ -194,22 +264,11 @@ impl GeneratedCloudflareApi {
         plan: &DeploymentPlan,
         bundle: &PreparedWorkerBundle,
     ) -> Result<String, DeployError> {
-        validate(plan)?;
-        let Some(expected) = self.personal_worker.as_deref() else {
-            return Err(identity_error("reserve the personal Worker before staging"));
-        };
-        let mut bootstrap = plan.clone();
-        bootstrap.secrets.clear();
-        bootstrap.routes.clear();
-        set_access_bindings(&mut bootstrap, None);
-        let StagedWorker::FirstDeployment(deployment) = self
-            .stage_prepared_worker(ctx, &bootstrap, bundle, &[])
-            .await?
-        else {
-            return Err(identity_error(
-                "the reserved personal Worker is already present",
-            ));
-        };
+        let deployment = self.upload_personal_bootstrap(ctx, plan, bundle).await?;
+        let expected = self
+            .personal_worker
+            .as_deref()
+            .ok_or_else(|| identity_error("reserve the personal Worker before staging"))?;
         let partial = |source| DeployError::PartialDeployment {
             deployment: deployment.clone(),
             source: Box::new(source),
@@ -229,6 +288,49 @@ impl GeneratedCloudflareApi {
             .await
             .map_err(partial)?;
         Ok(expected.to_owned())
+    }
+
+    /// Upload the closed bootstrap deployment so its ID can be saved before later writes.
+    /// # Errors
+    /// Returns an invalid reservation or upload error.
+    pub async fn upload_personal_bootstrap(
+        &self,
+        ctx: &Ctx,
+        plan: &DeploymentPlan,
+        bundle: &PreparedWorkerBundle,
+    ) -> Result<DeploymentId, DeployError> {
+        validate(plan)?;
+        if self.personal_worker.is_none() {
+            return Err(identity_error("reserve the personal Worker before staging"));
+        }
+        let mut bootstrap = plan.clone();
+        bootstrap.secrets.clear();
+        bootstrap.routes.clear();
+        set_access_bindings(&mut bootstrap, None);
+        let StagedWorker::FirstDeployment(deployment) = self
+            .stage_prepared_worker(ctx, &bootstrap, bundle, &[])
+            .await?
+        else {
+            return Err(identity_error(
+                "the reserved personal Worker is already present",
+            ));
+        };
+        Ok(deployment)
+    }
+
+    /// Verify the confirmed bootstrap and keep its address disabled.
+    /// # Errors
+    /// Returns an error when the recorded bootstrap no longer selects the Worker.
+    pub async fn close_personal_bootstrap(
+        &self,
+        name: &str,
+        deployment: &DeploymentId,
+    ) -> Result<(), DeployError> {
+        let staged = StagedWorker::FirstDeployment(deployment.clone());
+        self.verify_staged_selection(name, &staged).await?;
+        self.select_tracked_promotion(name, &staged, Some(deployment))
+            .await?;
+        self.ensure_personal_url(name, false).await
     }
 
     /// Prepare a project plan for the saved Access application.
@@ -277,6 +379,129 @@ impl GeneratedCloudflareApi {
         self.set_personal_url(name, true).await
     }
 
+    /// Publish only the active version that has the saved Access and owner bindings.
+    /// # Errors
+    /// Returns an error if the selected version, binding, policy or address cannot be verified.
+    pub async fn enable_verified_personal_worker(
+        &self,
+        name: &str,
+        deployment: &DeploymentId,
+        staged: Option<&StagedWorker>,
+        access: &PersonalAccessApplication,
+        owner_bindings: &[(&str, &str)],
+        policy: Option<&str>,
+    ) -> Result<(), DeployError> {
+        let staged =
+            staged.ok_or_else(|| identity_error("the verified Worker version is missing"))?;
+        let version = match staged {
+            StagedWorker::Version(version) | StagedWorker::ExistingDeployment(version) => version,
+            StagedWorker::FirstDeployment(_) => {
+                return Err(identity_error(
+                    "the protected Worker still has only the bootstrap version",
+                ));
+            }
+        };
+        self.select_tracked_promotion(name, staged, Some(deployment))
+            .await?;
+        if self.worker_tag(name).await?.as_deref() != Some(&access.worker_tag) {
+            return Err(identity_error("the protected Worker identifier changed"));
+        }
+        if Some(self.personal_policy_id(access).await?.as_str()) != policy {
+            return Err(identity_error("the managed policy identity changed"));
+        }
+        self.verify_personal_version_bindings(name, version, owner_bindings, access)
+            .await?;
+        self.ensure_personal_url(name, true).await
+    }
+
+    async fn verify_personal_version_bindings(
+        &self,
+        name: &str,
+        version: &str,
+        owner_bindings: &[(&str, &str)],
+        access: &PersonalAccessApplication,
+    ) -> Result<(), DeployError> {
+        let response = worker_versions_get_version_detail_request(
+            self.http.clone(),
+            &WorkerVersionsGetVersionDetailArgs {
+                account_id: self.account_id.clone(),
+                script_name: name.into(),
+                version_id: version.into(),
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|error| {
+            self.operation_error("read the protected Worker bindings", version, &error)
+        })?;
+        self.check_response(
+            "read the protected Worker bindings",
+            version,
+            response.status,
+            response.body.success,
+            &response.body.errors,
+        )?;
+        if response.body.result.id.as_deref() != Some(version) {
+            return Err(identity_error(
+                "the protected Worker version identifier changed",
+            ));
+        }
+        let bindings = response
+            .body
+            .result
+            .resources
+            .get("bindings")
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(|| identity_error("Cloudflare omitted the protected Worker bindings"))?;
+        for (name, value) in owner_bindings.iter().copied().chain([
+            ("EWE_SANDBOX_ACCESS_MODE", "personal"),
+            ("EWE_SANDBOX_ACCESS_APPLICATION", access.app_id.as_str()),
+            ("EWE_SANDBOX_ACCESS_AUDIENCE", access.audience.as_str()),
+        ]) {
+            let mut matching = bindings.iter().filter(|binding| {
+                binding.get("name").and_then(serde_json::Value::as_str) == Some(name)
+            });
+            let valid = matching.next().is_some_and(|binding| {
+                binding.get("type").and_then(serde_json::Value::as_str) == Some("plain_text")
+                    && binding.get("text").and_then(serde_json::Value::as_str) == Some(value)
+            });
+            if !valid || matching.next().is_some() {
+                return Err(identity_error(
+                    "the protected Worker owner or Access binding changed",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    async fn ensure_personal_url(&self, name: &str, enabled: bool) -> Result<(), DeployError> {
+        let response = worker_script_get_subdomain_request(
+            self.http.clone(),
+            &WorkerScriptGetSubdomainArgs {
+                account_id: self.account_id.clone(),
+                script_name: name.into(),
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|error| {
+            self.access_operation_error("read the personal Worker address", name, &error)
+        })?;
+        self.check_response(
+            "read the personal Worker address",
+            name,
+            response.status,
+            response.body.success,
+            &response.body.errors,
+        )?;
+        if response.body.result.enabled == enabled && !response.body.result.previews_enabled {
+            return Ok(());
+        }
+        self.set_personal_url(name, enabled).await
+    }
+
     /// Read the immutable tag of one Worker. Access uses this tag as its destination.
     ///
     /// # Errors
@@ -300,6 +525,22 @@ impl GeneratedCloudflareApi {
     /// # Errors
     /// Returns an error if the application cannot be created or verified.
     pub async fn create_personal_access(
+        &self,
+        name: &str,
+        worker_tag: &str,
+        email: &str,
+    ) -> Result<PersonalAccessApplication, DeployError> {
+        let selected = self
+            .create_personal_access_unverified(name, worker_tag, email)
+            .await?;
+        self.verify_personal_access(&selected).await?;
+        Ok(selected)
+    }
+
+    /// Create a scoped Access application and return its confirmed ID before a follow-up read.
+    /// # Errors
+    /// Returns an error if Cloudflare refuses creation or reports an unexpected identity.
+    pub async fn create_personal_access_unverified(
         &self,
         name: &str,
         worker_tag: &str,
@@ -343,7 +584,11 @@ impl GeneratedCloudflareApi {
         )
         .await
         .map_err(|error| {
-            self.access_operation_error("create the Access application", name, &error)
+            super::tracked::classify_mutation_error(self.access_operation_error(
+                "create the Access application",
+                name,
+                &error,
+            ))
         })?;
         self.check_response(
             "create the Access application",
@@ -352,9 +597,7 @@ impl GeneratedCloudflareApi {
             response.body.success,
             &response.body.errors,
         )?;
-        let selected = confirmed_application(response.body.result, worker_tag)?;
-        self.verify_personal_access(&selected).await?;
-        Ok(selected)
+        confirmed_application(response.body.result, worker_tag)
     }
 
     /// Check whether the selected account permits listing Access applications.

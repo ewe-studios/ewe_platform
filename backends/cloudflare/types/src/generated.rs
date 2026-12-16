@@ -2144,7 +2144,7 @@ pub struct AigConfigCreateEvaluationsResponseResultResultsItemEnvelope<T> {
     pub total_logs: f64,
 }
 
-/// Response envelope shared by 808 endpoints; `T` is the type of `result`.
+/// Response envelope shared by 809 endpoints; `T` is the type of `result`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct ApiEnvelope<T> {
     /// `errors` property.
@@ -6732,7 +6732,7 @@ pub struct MutationIdObject {
     pub mutation_id: Option<serde_json::Value>,
 }
 
-/// A shape 8 generated types share.
+/// A shape 7 generated types share.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct NameObject {
     /// `name` property.

@@ -10,18 +10,22 @@ use foundation_deployment_cloudflare::deploy::wrangler::{
     WranglerOutputLimits, prepare_wrangler_output,
 };
 use foundation_deployment_cloudflare::deploy::{
-    Binding, ContainerImage, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
-    SecretStore, validate,
+    Binding, ContainerImage, DeployError, DeploymentId, DeploymentPlan,
+    FoundationCloudflareDeployer, SecretStore, validate,
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_netio::DynNetClient;
 use serde::{Deserialize, Serialize};
 
-use super::{FileRegistry, REGISTRY, ensure_dir};
+use super::{
+    FileRegistry, REGISTRY, ensure_dir,
+    provisioning::{PersonalMutation, ProvisioningJournal},
+};
 use crate::host_client::HOST_IDENTITY_BINDING;
 use crate::native::deploy::{
-    CloudflareAccount, CloudflareDeploymentError, cloudflare_project_host, worker_host_identity,
+    CloudflareAccount, CloudflareDeploymentError, cloudflare_project_host,
+    provisioning_fingerprint, worker_host_identity,
 };
 use crate::project_deploy::{
     DeploymentKey, RegistryError,
@@ -68,8 +72,10 @@ pub enum PersonalWorkerError {
     /// The project registry could not complete the operation.
     Registry(RegistryError),
     /// The provider cannot release an empty Worker after the receipt write fails.
-    #[display("cannot save the Worker receipt ({write}) or release its reservation ({source})")]
+    #[display("cannot save Worker {id} ({write}) or complete reservation recovery ({source})")]
     Rollback {
+        /// The confirmed Worker identifier.
+        id: String,
         /// The local write error.
         write: RegistryError,
         /// The provider cleanup error.
@@ -77,6 +83,16 @@ pub enum PersonalWorkerError {
     },
     /// The Cloudflare deployment operation failed.
     Deploy(DeployError),
+    /// A confirmed provider resource cannot be saved in the local receipt.
+    #[display("cannot record the confirmed {resource} {id}: {source}")]
+    Checkpoint {
+        /// The provider resource kind.
+        resource: &'static str,
+        /// The provider resource identifier.
+        id: String,
+        /// The failed storage operation.
+        source: RegistryError,
+    },
     /// Provisioning failed for the selected account and plane.
     #[display("Cloudflare account {account}, plane {plane}: {source}")]
     Scoped {
@@ -104,6 +120,17 @@ struct PersonalRecord {
     managed_policy_id: Option<String>,
 }
 
+pub(crate) struct PersonalWorkerCandidate {
+    pub(crate) endpoint: String,
+    pub(crate) control_token: Option<Secret>,
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) deployment: DeploymentId,
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    host: PersonalHostKey,
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    provider: foundation_deployment_cloudflare::GeneratedCloudflareApi,
+}
+
 fn record_directory(owner: &PersonalHostKey) -> String {
     format!("{REGISTRY}/{}", owner.digest())
 }
@@ -120,6 +147,17 @@ impl FileRegistry<NativeFs> {
         ctx: &Ctx,
         request: PersonalWorkerRequest<'_>,
     ) -> Result<(String, Option<Secret>), PersonalWorkerError> {
+        let candidate = self
+            .provision_personal_worker_candidate(ctx, request)
+            .await?;
+        Ok((candidate.endpoint, candidate.control_token))
+    }
+
+    pub(crate) async fn provision_personal_worker_candidate(
+        &self,
+        ctx: &Ctx,
+        request: PersonalWorkerRequest<'_>,
+    ) -> Result<PersonalWorkerCandidate, PersonalWorkerError> {
         let account = request.host.account().to_owned();
         let plane = request.host.name().to_owned();
         self.provision_personal_worker_inner(ctx, request)
@@ -144,7 +182,7 @@ impl FileRegistry<NativeFs> {
         &self,
         ctx: &Ctx,
         request: PersonalWorkerRequest<'_>,
-    ) -> Result<(String, Option<Secret>), PersonalWorkerError> {
+    ) -> Result<PersonalWorkerCandidate, PersonalWorkerError> {
         let PersonalWorkerRequest {
             key,
             host: owner,
@@ -235,6 +273,9 @@ impl FileRegistry<NativeFs> {
             )
             .await?;
 
+        let journal =
+            ProvisioningJournal::open(ctx, repository, &directory, owner, &worker_name).await?;
+        let bootstrap = journal.bootstrap().await;
         let deployed = if let Some(tag) = &record.worker_tag {
             let deployed = host.api.personal_worker_deployed(tag).await?;
             if !deployed && expected_endpoint.is_some() {
@@ -244,14 +285,21 @@ impl FileRegistry<NativeFs> {
         } else {
             false
         };
-        if host.api.application(&worker_name).await?.is_some() && record.worker_tag.is_none() {
-            return Err(invalid(
-                "a container already occupies the personal deployment name",
-            ));
+        if let Some(application) = host.api.application(&worker_name).await? {
+            if journal.known_container(&worker_name).await.as_deref() != Some(&application.id) {
+                return Err(invalid(
+                    "a container already occupies the personal deployment name without a verified receipt; inspect the provider resource before retrying",
+                ));
+            }
         }
         let existing_access = if with_cf_access {
             repository
-                .verify_existing_personal_access(&host.api, &directory, &mut record, deployed)
+                .verify_existing_personal_access(
+                    &host.api,
+                    &directory,
+                    &mut record,
+                    deployed && bootstrap.is_none(),
+                )
                 .await?
         } else {
             None
@@ -283,11 +331,22 @@ impl FileRegistry<NativeFs> {
             WranglerOutputLimits::default(),
         )
         .await?;
+        let fingerprint =
+            provisioning_fingerprint(ctx, &plan, host.image_id.as_deref(), Some(&bundle)).await?;
+        let resume = journal.begin(fingerprint).await?;
         let tag = if let Some(saved) = &record.worker_tag {
             saved.clone()
         } else {
             // The provider rejects a second creator even when the clients use separate stores.
-            let reservation = host.api.reserve_personal_worker().await?;
+            let reservation = journal
+                .mutate(PersonalMutation::ReserveWorker, async {
+                    if with_cf_access {
+                        host.api.reserve_protected_personal_worker().await
+                    } else {
+                        host.api.reserve_personal_worker().await
+                    }
+                })
+                .await?;
             let tag = reservation.id().to_owned();
             record.worker_tag = Some(tag.clone());
             if let Err(write) = repository
@@ -295,26 +354,93 @@ impl FileRegistry<NativeFs> {
                 .write_file(&directory, RECEIPT_FILE, &record)
                 .await
             {
-                if let Err(source) = reservation.release_if_empty().await {
-                    return Err(PersonalWorkerError::Rollback { write, source });
+                let cleanup = match reservation.release_confirmed_empty().await {
+                    Ok(true) => journal
+                        .finish_mutation(PersonalMutation::ReserveWorker)
+                        .await
+                        .map_err(|error| DeployError::Io {
+                            op: "record the confirmed reservation deletion".into(),
+                            message: error.to_string(),
+                        }),
+                    Ok(false) => Ok(()),
+                    Err(error) => Err(error),
+                };
+                if let Err(source) = cleanup {
+                    return Err(PersonalWorkerError::Rollback {
+                        id: tag,
+                        write,
+                        source,
+                    });
                 }
-                return Err(write.into());
+                return Err(PersonalWorkerError::Checkpoint {
+                    resource: "Worker reservation",
+                    id: tag,
+                    source: write,
+                });
             }
             tag
         };
-        let api = Arc::new(host.api.with_personal_worker(tag.clone()));
+        journal.reserve(&tag).await?;
+        let mut provider = host.api.with_personal_worker(tag.clone());
         let access = if with_cf_access {
+            provider = provider.defer_public_address();
+            provider
+                .verify_personal_address_gate(&tag, existing_access.is_some())
+                .await?;
             let (access, policy) = if let Some(existing) = existing_access {
+                journal
+                    .finish_mutation(PersonalMutation::CreateAccess)
+                    .await?;
                 existing
             } else {
-                api.stage_personal_worker(ctx, &plan, &bundle).await?;
-                let access = host
-                    .api
-                    .create_personal_access(&worker_name, &tag, owner.owner())
+                let deployment = if let Some(saved) = bootstrap {
+                    saved
+                } else {
+                    let id = journal
+                        .mutate(
+                            PersonalMutation::UploadBootstrap,
+                            provider.upload_personal_bootstrap(ctx, &plan, &bundle),
+                        )
+                        .await?;
+                    journal.save_bootstrap(&id).await.map_err(|error| {
+                        DeployError::PartialDeployment {
+                            deployment: id.clone(),
+                            source: Box::new(DeployError::Io {
+                                op: "save the Access bootstrap deployment".into(),
+                                message: error.to_string(),
+                            }),
+                        }
+                    })?;
+                    id
+                };
+                provider
+                    .close_personal_bootstrap(&worker_name, &deployment)
                     .await?;
-                repository
+                journal
+                    .verify_closed_bootstrap(&deployment)
+                    .await
+                    .map_err(|source| PersonalWorkerError::Checkpoint {
+                        resource: "closed Access bootstrap",
+                        id: deployment.to_string(),
+                        source,
+                    })?;
+                let access = journal
+                    .mutate(
+                        PersonalMutation::CreateAccess,
+                        host.api.create_personal_access_unverified(
+                            &worker_name,
+                            &tag,
+                            owner.owner(),
+                        ),
+                    )
+                    .await?;
+                let confirmed = repository
                     .save_verified_personal_access(&host.api, &directory, &mut record, access, &tag)
-                    .await?
+                    .await?;
+                journal
+                    .finish_mutation(PersonalMutation::CreateAccess)
+                    .await?;
+                confirmed
             };
             set_plain_binding(
                 &mut plan,
@@ -333,9 +459,15 @@ impl FileRegistry<NativeFs> {
             None
         };
         let deployment_ctx = ctx.fork();
-        deployment_ctx.store(host.deployment.clone().with_api(api).with_secrets(secrets));
+        deployment_ctx.store(resume);
+        deployment_ctx.store(
+            host.deployment
+                .clone()
+                .with_api(Arc::new(provider.clone()))
+                .with_secrets(secrets),
+        );
         let outcome = FoundationCloudflareDeployer::new()
-            .deploy_prepared(deployment_ctx, plan, bundle)
+            .deploy_prepared(deployment_ctx.clone(), plan, bundle)
             .await?;
         let outcome = host
             .wait_for_placement(ctx, &record.worker_name, outcome, limits)
@@ -349,8 +481,23 @@ impl FileRegistry<NativeFs> {
             .into());
         }
         if let Some(access) = access {
-            host.api
-                .enable_personal_worker(&record.worker_name, &access)
+            let progress = deployment_ctx
+                .get::<foundation_deployment_cloudflare::deploy::DeploymentResume>()
+                .ok_or_else(|| invalid("the scoped deployment progress is missing"))?
+                .snapshot();
+            provider
+                .enable_verified_personal_worker(
+                    &record.worker_name,
+                    &outcome.id,
+                    progress.worker.as_ref(),
+                    &access,
+                    &[
+                        ("EWE_SANDBOX_ACCOUNT_ID", record.host.account()),
+                        ("EWE_SANDBOX_HOST_NAME", record.host.name()),
+                        ("EWE_SANDBOX_OWNER_EMAIL", record.host.owner()),
+                    ],
+                    record.managed_policy_id.as_deref(),
+                )
                 .await
                 .map_err(|source| DeployError::PartialDeployment {
                     deployment: outcome.id.clone(),
@@ -374,8 +521,97 @@ impl FileRegistry<NativeFs> {
             })?;
         }
         drop(stage);
-        Ok((outcome.worker_url, control_token))
+        if with_cf_access {
+            journal.await_registration(&outcome).await?;
+        } else {
+            journal.verify(&outcome).await?;
+        }
+        Ok(PersonalWorkerCandidate {
+            endpoint: outcome.worker_url,
+            control_token,
+            #[cfg(feature = "deploy-cloudflare-cli")]
+            deployment: outcome.id,
+            #[cfg(feature = "deploy-cloudflare-cli")]
+            host: owner.clone(),
+            #[cfg(feature = "deploy-cloudflare-cli")]
+            provider,
+        })
     }
+
+    /// Check that the selected host still has this deployment awaiting registration.
+    /// # Errors
+    /// Returns an error for a different host, address or deployment.
+    pub async fn check_personal_worker_candidate(
+        &self,
+        ctx: &Ctx,
+        key: &DeploymentKey,
+        owner: &PersonalHostKey,
+        endpoint: &str,
+        deployment: &DeploymentId,
+    ) -> Result<(), PersonalWorkerError> {
+        let (journal, _lock) = self.open_personal_registration(ctx, key, owner).await?;
+        journal.registration_candidate(endpoint, deployment).await?;
+        Ok(())
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn confirm_personal_worker_registration(
+        &self,
+        ctx: &Ctx,
+        key: &DeploymentKey,
+        owner: &PersonalHostKey,
+        candidate: &PersonalWorkerCandidate,
+    ) -> Result<(), PersonalWorkerError> {
+        if &candidate.host != owner {
+            return Err(invalid(
+                "the registration belongs to a different personal host",
+            ));
+        }
+        let (journal, _lock) = self.open_personal_registration(ctx, key, owner).await?;
+        let outcome = journal
+            .registration_candidate(&candidate.endpoint, &candidate.deployment)
+            .await?;
+        let worker = crate::native::deploy::personal_worker_name(owner);
+        candidate
+            .provider
+            .verify_recorded_deployment(&worker, &candidate.deployment)
+            .await?;
+        journal.verify(&outcome).await?;
+        Ok(())
+    }
+
+    async fn open_personal_registration(
+        &self,
+        ctx: &Ctx,
+        key: &DeploymentKey,
+        owner: &PersonalHostKey,
+    ) -> Result<
+        (
+            Arc<ProvisioningJournal>,
+            foundation_nativeapis::native::vfs::native_fs::NativeFileLock,
+        ),
+        PersonalWorkerError,
+    > {
+        self.check_key(key)?;
+        if key.name() != owner.name() {
+            return Err(invalid("the registration names a different personal plane"));
+        }
+        let manager = DeploymentManager::client(
+            ctx,
+            key.project(),
+            self.storage.files.clone(),
+            owner.clone(),
+        )?;
+        let paired = manager.open(owner.clone()).await?;
+        let repository = paired.repository();
+        let directory = record_directory(owner);
+        let lock = repository.storage.lock(&directory, ".lock").await?;
+        let worker = crate::native::deploy::personal_worker_name(owner);
+        let journal =
+            ProvisioningJournal::open(ctx, repository, &directory, owner, &worker).await?;
+        Ok((journal, lock))
+    }
+
     async fn verify_existing_personal_access(
         &self,
         api: &foundation_deployment_cloudflare::GeneratedCloudflareApi,
@@ -387,12 +623,11 @@ impl FileRegistry<NativeFs> {
             api.check_personal_access_name(&record.worker_name).await?;
             return Ok(None);
         };
-        let selected = match &record.access {
-            Some(saved) => Some(saved.clone()),
-            None => {
-                api.recover_personal_access(&record.worker_name, &tag)
-                    .await?
-            }
+        let selected = if let Some(saved) = &record.access {
+            Some(saved.clone())
+        } else {
+            api.check_personal_access_name(&record.worker_name).await?;
+            None
         };
         match selected {
             Some(access) => self
@@ -423,7 +658,12 @@ impl FileRegistry<NativeFs> {
             record.access = Some(access.clone());
             self.storage
                 .write_file(directory, RECEIPT_FILE, record)
-                .await?;
+                .await
+                .map_err(|source| PersonalWorkerError::Checkpoint {
+                    resource: "Access application",
+                    id: access.app_id.clone(),
+                    source,
+                })?;
         }
         let policy = api.personal_policy_id(&access).await?;
         if record
@@ -437,7 +677,12 @@ impl FileRegistry<NativeFs> {
             record.managed_policy_id = Some(policy.clone());
             self.storage
                 .write_file(directory, RECEIPT_FILE, record)
-                .await?;
+                .await
+                .map_err(|source| PersonalWorkerError::Checkpoint {
+                    resource: "Access policy",
+                    id: policy.clone(),
+                    source,
+                })?;
         }
         Ok((access, policy))
     }

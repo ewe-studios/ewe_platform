@@ -1901,3 +1901,10 @@ The local image identifier and the published manifest digest identify different 
 A Docker push can report its manifest digest in an auxiliary object or in a status message.
 The client must read through the last item because the daemon can report a later error.
 Check the registry against the confirmed digest. A tag alone can select another manifest later.
+
+## Personal provisioning recovery on 16 December 2026
+
+A denied read before a change and a missing reply after a change require different actions.
+A known refusal permits retry. A lost reply can leave an unknown resource. Stop until the operator can verify its identity.
+Save each confirmed identifier before another request. Keep the most recent verified release separate during recovery.
+A Worker address can serve successive deployments. A delayed sign-in must confirm only its original deployment identifier.

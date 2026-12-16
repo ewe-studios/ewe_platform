@@ -1112,3 +1112,9 @@ The [parallel macOS run](../../specifications/100-sandbox-hosts-and-deployment/p
 
 The [Docker stream tests](../../specifications/100-sandbox-hosts-and-deployment/progress.md#docker-push-verification-on-16-december-2026) verify both completion formats for #2615.
 A deployment can save the returned manifest digest before the registry check.
+
+## Personal provisioning recovery on 16 December 2026
+
+The [macOS checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-provisioning-recovery-on-16-december-2026) cover retries after a confirmed refusal.
+A fresh client reuses its Worker and records the Access application before the next read.
+The client refuses an ambiguous provider change or a stale registration. Hosted verification remains open under #2462.

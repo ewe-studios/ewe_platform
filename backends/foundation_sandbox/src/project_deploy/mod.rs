@@ -12,6 +12,12 @@ mod files;
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
 pub mod storage;
 
+#[cfg(all(
+    not(target_family = "wasm"),
+    feature = "deployment-registry-files",
+    feature = "deploy-cloudflare"
+))]
+pub(crate) use files::provisioning::{PersonalMutation, ProvisioningJournal};
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
 pub use files::{DeploymentFileLocks, FileRegistry};
 #[cfg(all(
@@ -31,15 +37,15 @@ pub(crate) use files::RegistryFiles;
 mod template;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
-pub use template::{setup_project, ProjectTemplateReport};
+pub use template::{ProjectTemplateReport, setup_project};
 
 #[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
 mod cloudflare;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
 pub use cloudflare::{
-    connect_cloudflare_host, verify_deployment_address, CloudflareRegistryCredentials,
-    CloudflareRegistryProvider, DeploymentVerification,
+    CloudflareRegistryCredentials, CloudflareRegistryProvider, DeploymentVerification,
+    connect_cloudflare_host, verify_deployment_address,
 };
 
 /// Map a resolved Cloudflare preset to the project deployer inputs.

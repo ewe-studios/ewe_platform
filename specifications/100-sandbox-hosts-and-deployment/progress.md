@@ -2873,3 +2873,20 @@ The Docker client reads each progress item and keeps the confirmed manifest dige
 The client rejects a missing result, a different tag, conflicting results and a later daemon failure.
 On macOS, 12 stream tests and 10 image tests pass. Regeneration produces the same Docker source files.
 The tests use simulated responses. They do not publish an image.
+
+## Personal provisioning recovery on 16 December 2026
+
+The [personal Worker guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) describes how to retry a denied operation.
+Direct creation and personal project creation use separate repositories for the verified account, owner and plane.
+The operator saves each confirmed step separately from the last verified release.
+A retry checks saved resource identifiers and stops on a mismatch or an uncertain provider change.
+A protected reservation disables both public and preview addresses. The client verifies Access before enabling the protected address.
+The client checks the owner and exact deployment identifier before confirming registration.
+Existing registered application deployments retain their separate workflow.
+
+On macOS, both provider configurations pass 37 adapter tests and 22 deployment tests each.
+The generated client checks explicit rollout failures for #2609. It still accepts result-only reads.
+The sandbox passes 55 deployment tests. Strict lint passes for the provider and the sandbox test target.
+The Access test denies application creation and reopens the repository in a new client context.
+The client reuses the Worker upload and creates the application. It saves the identifier before a simulated read denial.
+The release stays unverified. Issue #2462 remains open for hosted creation, sign-in and recovery.

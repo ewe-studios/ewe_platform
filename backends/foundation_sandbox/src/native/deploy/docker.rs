@@ -13,7 +13,11 @@ use foundation_deployment_cloudflare::generated::workers::CcImageRegistryCredent
 use foundation_deployment_docker::client::DockerClient;
 use foundation_deployment_docker::error::DockerError;
 use foundation_deployment_docker::generated::auth::AuthConfig;
+use foundation_deployment_docker::generated::json::{
+    DistributionInspectArgs, distribution_inspect_request,
+};
 use foundation_netio::DynNetClient;
+use foundation_netio::shared::http::SimpleHeader;
 
 use super::{
     CloudflareDeployment, CloudflareDeploymentError, cloudflare, personal_worker_name, valid_token,
@@ -104,82 +108,153 @@ pub async fn cloudflare_with_docker(
             }
             error
         })?;
-    require_unoccupied_personal_names(&prepared.api, &request.identity, &name)
+    provision_direct(ctx, prepared, http, request, limits).await
+}
+
+#[expect(
+    clippy::result_large_err,
+    reason = "the public error preserves the outcome"
+)]
+async fn provision_direct(
+    ctx: &Ctx,
+    prepared: CloudflareProjectHost,
+    http: DynNetClient,
+    request: CloudflareDeployment,
+    limits: SandboxLimits,
+) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
+    use crate::project_deploy::ProvisioningJournal;
+
+    let name = personal_worker_name(&request.identity);
+    let host_key = request.identity.clone();
+    let failed = |source| CloudflareDeploymentError::Deploy {
+        account: host_key.account().to_owned(),
+        plane: Some(host_key.name().to_owned()),
+        worker: name.clone(),
+        source,
+    };
+    let storage_error = |error: crate::project_deploy::RegistryError| DeployError::Io {
+        op: "open or update the verified provisioning receipt".into(),
+        message: error.to_string(),
+    };
+    let observed = prepared.api.worker_tag(&name).await.map_err(&failed)?;
+    let application = prepared.api.application(&name).await.map_err(&failed)?;
+    if observed.is_none() && application.is_some() {
+        return Err(CloudflareDeploymentError::Input(
+            "a container already occupies the personal deployment name",
+        ));
+    }
+    let host = crate::shared::host::SandboxHost::from_ctx(ctx)
+        .map_err(|_| CloudflareDeploymentError::Input("the configured sandbox host is missing"))?;
+    let files = files(ctx).map_err(|_| {
+        CloudflareDeploymentError::Input("the native sandbox filesystem is missing")
+    })?;
+    let registry = files
+        .open_owned_directory_async(host.config.registry_dir.clone(), true, 0o077)
+        .await
+        .map_err(|_| CloudflareDeploymentError::Input("cannot open the private host registry"))?
+        .ok_or(CloudflareDeploymentError::Input(
+            "the private host registry is missing",
+        ))?;
+    let (journal, _lock) =
+        ProvisioningJournal::open_direct(ctx, registry, &host_key, &name, observed.is_some())
+            .await
+            .map_err(storage_error)
+            .map_err(&failed)?;
+    let live = prepared.api.worker_tag(&name).await.map_err(&failed)?;
+    let saved = journal.reservation().await;
+    if live != saved {
+        return Err(CloudflareDeploymentError::Input(
+            "the Worker name has no matching verified reservation",
+        ));
+    }
+    if let Some(application) = application {
+        if journal.known_container(&name).await.as_deref() != Some(&application.id) {
+            return Err(CloudflareDeploymentError::Input(
+                "the container application has no verified identifier in the receipt",
+            ));
+        }
+    }
+    let tag = reconcile_direct_reservation(&prepared.api, &journal, &host_key, &name, saved)
         .await
         .map_err(|error| *error)?;
-    let reservation = prepared
-        .api
-        .reserve_personal_worker()
-        .await
-        .map_err(|source| CloudflareDeploymentError::Deploy {
-            account: request.identity.account().to_owned(),
-            plane: Some(request.identity.name().to_owned()),
-            worker: name.clone(),
-            source,
-        })?;
-    let api = Arc::new(
-        prepared
-            .api
-            .with_personal_worker(reservation.id().to_owned()),
-    );
+    let api = Arc::new(prepared.api.with_personal_worker(tag));
+    let deploy_ctx = ctx.fork();
+    deploy_ctx.store(super::DirectProvisioning {
+        journal: journal.clone(),
+        image_id: prepared.image_id.clone(),
+        api: api.clone(),
+    });
     let outcome = cloudflare(
-        ctx,
+        &deploy_ctx,
         prepared.deployment.clone().with_api(api),
         http,
         request,
         &prepared.worker_url,
         limits.clone(),
     )
-    .await;
-    let outcome = match outcome {
-        Ok(outcome) => outcome,
-        // A readiness failure already carries the deployed Worker.
-        Err(
-            error @ (CloudflareDeploymentError::Verify { .. }
-            | CloudflareDeploymentError::Deploy {
-                source: DeployError::PartialDeployment { .. } | DeployError::PostPromotion { .. },
-                ..
-            }),
-        ) => return Err(error),
-        Err(error) => {
-            if let Err(source) = reservation.release_if_empty().await {
-                return Err(CloudflareDeploymentError::Rollback {
-                    error: Box::new(error),
-                    source,
-                });
-            }
-            return Err(error);
-        }
-    };
-    prepared
+    .await?;
+    let outcome = prepared
         .wait_for_placement(ctx, &name, outcome, &limits)
-        .await
+        .await?;
+    journal.verify(&outcome).await.map_err(failed)?;
+    Ok(outcome)
 }
 
-async fn require_unoccupied_personal_names(
+async fn reconcile_direct_reservation(
     api: &GeneratedCloudflareApi,
-    identity: &crate::shared::personal_host::PersonalHostKey,
+    journal: &crate::project_deploy::ProvisioningJournal,
+    host: &crate::shared::personal_host::PersonalHostKey,
     name: &str,
-) -> Result<(), Box<CloudflareDeploymentError>> {
-    let failed = |source| {
-        Box::new(CloudflareDeploymentError::Deploy {
-            account: identity.account().to_owned(),
-            plane: Some(identity.name().to_owned()),
-            worker: name.to_owned(),
-            source,
-        })
+    saved: Option<String>,
+) -> Result<String, Box<CloudflareDeploymentError>> {
+    use crate::project_deploy::PersonalMutation;
+    let failed = |source| CloudflareDeploymentError::Deploy {
+        account: host.account().to_owned(),
+        plane: Some(host.name().to_owned()),
+        worker: name.to_owned(),
+        source,
     };
-    if api.worker_tag(name).await.map_err(failed)?.is_some() {
-        return Err(Box::new(CloudflareDeploymentError::Input(
-            "a Worker already occupies the personal deployment name",
-        )));
-    }
-    if api.application(name).await.map_err(failed)?.is_some() {
-        return Err(Box::new(CloudflareDeploymentError::Input(
-            "a container already occupies the personal deployment name",
-        )));
-    }
-    Ok(())
+    let tag = if let Some(saved) = saved {
+        api.personal_worker_deployed(&saved)
+            .await
+            .map_err(|source| Box::new(failed(source)))?;
+        saved
+    } else {
+        let reservation = journal
+            .mutate(
+                PersonalMutation::ReserveWorker,
+                api.reserve_personal_worker(),
+            )
+            .await
+            .map_err(|source| Box::new(failed(source)))?;
+        let tag = reservation.id().to_owned();
+        if let Err(write) = journal.reserve(&tag).await {
+            let error = failed(DeployError::Io {
+                op: "save the Worker reservation".into(),
+                message: format!("Worker {tag}: {write}"),
+            });
+            let cleanup = match reservation.release_confirmed_empty().await {
+                Ok(true) => journal
+                    .finish_mutation(PersonalMutation::ReserveWorker)
+                    .await
+                    .map_err(|error| DeployError::Io {
+                        op: "record the confirmed reservation deletion".into(),
+                        message: error.to_string(),
+                    }),
+                Ok(false) => Ok(()),
+                Err(error) => Err(error),
+            };
+            if let Err(source) = cleanup {
+                return Err(Box::new(CloudflareDeploymentError::Rollback {
+                    error: Box::new(error),
+                    source,
+                }));
+            }
+            return Err(Box::new(error));
+        }
+        tag
+    };
+    Ok(tag)
 }
 
 /// Provider services and placement checks for a project deployment.
@@ -189,6 +264,7 @@ pub struct CloudflareProjectHost {
     /// Public Worker address in the selected account.
     pub worker_url: String,
     pub(crate) api: Arc<GeneratedCloudflareApi>,
+    pub(crate) image_id: Option<String>,
 }
 
 impl CloudflareProjectHost {
@@ -353,6 +429,7 @@ pub async fn cloudflare_project_host_for_image(
                 source,
             })?;
     let mut host = CloudflareDeployHost::new().with_api(api.clone());
+    let mut prepared_image_id = None;
     match image {
         ContainerImage::LocalImage(image) => {
             if image.trim().is_empty() {
@@ -387,6 +464,7 @@ pub async fn cloudflare_project_host_for_image(
                 .ok_or(CloudflareDeploymentError::Input(
                     "Docker Engine returned no guest image digest",
                 ))?;
+            prepared_image_id = Some(image_id.to_owned());
             let builder = Arc::new(DockerImagePublisher {
                 engine,
                 api: Arc::clone(&api),
@@ -412,6 +490,7 @@ pub async fn cloudflare_project_host_for_image(
         deployment: host,
         worker_url,
         api,
+        image_id: prepared_image_id,
     })
 }
 
@@ -465,28 +544,142 @@ impl ImageBuilder for DockerImagePublisher {
     fn push(&self, tag: &str) -> DeployFuture<'_, Result<(), DeployError>> {
         let tag = tag.to_string();
         Box::pin(async move {
-            let (repository, label) = split_tag(&tag)?;
-            let auth = self.registry_auth(&tag).await?;
-            self.engine
-                .image_push(repository, Some(label), Some(auth.expose()))
-                .await
-                .map_err(|error| push_failure(&tag, "starting the Docker push", error))?
+            self.start_push(&tag)
+                .await?
                 .finish()
                 .await
                 .map_err(|error| push_failure(&tag, "reading Docker push progress", error))
         })
     }
+
+    fn push_tracked(&self, tag: &str) -> DeployFuture<'_, Result<String, DeployError>> {
+        let tag = tag.to_owned();
+        Box::pin(async move {
+            let (repository, label) = split_tag(&tag)?;
+            let digest = self
+                .start_push(&tag)
+                .await?
+                .push_digest(label)
+                .await
+                .map_err(|error| push_failure(&tag, "verifying Docker push completion", error))?;
+            Ok(format!("{repository}@{digest}"))
+        })
+    }
+
+    fn confirm_image(
+        &self,
+        tag: &str,
+        saved_reference: Option<&str>,
+    ) -> DeployFuture<'_, Result<String, DeployError>> {
+        let tag = tag.to_owned();
+        let saved_reference = saved_reference.map(str::to_owned);
+        Box::pin(async move {
+            let (repository, _) = split_tag(&tag)?;
+            let auth = self.registry_auth(&tag, false).await?;
+            let endpoint = self
+                .engine
+                .api_url()
+                .await
+                .map_err(|error| push_failure(&tag, "opening the Docker Engine", error))?;
+            let response = distribution_inspect_request(
+                self.engine.api(),
+                &DistributionInspectArgs { name: tag.clone() },
+                &endpoint,
+                Some(|builder: &mut foundation_netio::PreparedRequestBuilder| {
+                    builder.set_header(SimpleHeader::custom("X-Registry-Auth"), auth.expose());
+                }),
+            )
+            .await
+            .map_err(|_| {
+                publication_failure(&tag, "could not verify the published registry image")
+            })?;
+            if !(200..300).contains(&response.status) {
+                return Err(publication_failure(
+                    &tag,
+                    "the registry denied the image lookup",
+                ));
+            }
+            let digest = response
+                .body
+                .descriptor
+                .digest
+                .as_deref()
+                .filter(|digest| registry_reference(repository, Some(digest)))
+                .ok_or_else(|| {
+                    publication_failure(&tag, "the registry did not return an immutable digest")
+                })?;
+            let verified = format!("{repository}@{digest}");
+            if saved_reference
+                .as_deref()
+                .is_some_and(|saved| saved != verified)
+            {
+                return Err(publication_failure(
+                    &tag,
+                    "the registry image digest changed",
+                ));
+            }
+            let source = format!("sha256:{}", self.image_id);
+            let image =
+                self.engine.image_inspect(&source).await.map_err(|error| {
+                    push_failure(&tag, "checking the pushed Docker image", error)
+                })?;
+            if image.id.as_deref() != Some(&source)
+                || !image.repo_digests.unwrap_or_default().contains(&verified)
+            {
+                return Err(publication_failure(
+                    &tag,
+                    "the registry digest does not identify the pushed image",
+                ));
+            }
+            Ok(verified)
+        })
+    }
 }
 
 impl DockerImagePublisher {
-    async fn registry_auth(&self, image: &str) -> Result<Secret, DeployError> {
+    async fn start_push(
+        &self,
+        tag: &str,
+    ) -> Result<
+        foundation_deployment_docker::client::body::ProgressStream<
+            foundation_deployment_docker::generated::push::PushImageInfo,
+        >,
+        DeployError,
+    > {
+        let (repository, label) = split_tag(tag)?;
+        let auth = self.registry_auth(tag, true).await.map_err(|source| {
+            if matches!(
+                source,
+                DeployError::Api {
+                    status: 401 | 403,
+                    ..
+                }
+            ) {
+                DeployError::MutationRejected {
+                    source: Box::new(source),
+                }
+            } else {
+                source
+            }
+        })?;
+        self.engine
+            .image_push(repository, Some(label), Some(auth.expose()))
+            .await
+            .map_err(|error| push_failure(tag, "starting the Docker push", error))
+    }
+
+    async fn registry_auth(&self, image: &str, push: bool) -> Result<Secret, DeployError> {
+        let mut permissions = vec!["pull".to_string()];
+        if push {
+            permissions.insert(0, "push".to_string());
+        }
         let result = self
             .api
             .registry_credentials(
                 REGISTRY,
                 CcImageRegistryCredentialsConfiguration {
                     expiration_minutes: 15,
-                    permissions: vec!["push".to_string(), "pull".to_string()],
+                    permissions,
                 },
             )
             .await?;

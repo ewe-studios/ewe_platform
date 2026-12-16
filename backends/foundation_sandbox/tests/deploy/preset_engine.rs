@@ -42,7 +42,9 @@ use sha2::{Digest, Sha256};
 const ACCOUNT: &str = "a0123456789abcdef0123456789abcde";
 const WORKER: &str = "project-preview";
 
-/// A Cloudflare API that answers only the Worker subdomain lookup.
+type RequestHook = dyn Fn(&str, &str) + Send + Sync;
+
+/// A scripted Cloudflare API for the deployment tests.
 #[derive(Default)]
 struct Api {
     requests: AtomicUsize,
@@ -52,6 +54,7 @@ struct Api {
     deny_container_read: bool,
     deny_list: bool,
     steps: Option<Mutex<VecDeque<ProviderStep>>>,
+    step_hook: Option<Arc<RequestHook>>,
 }
 
 struct ProviderStep {
@@ -116,6 +119,9 @@ impl HttpClient for Api {
                 "{method} {path}, expected {}",
                 step.path
             );
+            if let Some(hook) = &self.step_hook {
+                hook(&method, path);
+            }
             let ok = step.status == Status::OK;
             return Ok(SimpleResponse::new(
                 step.status,
@@ -618,22 +624,34 @@ fn image_inspection_engine() -> (
     foundation_deployment_docker::client::DockerClient,
     std::thread::JoinHandle<()>,
 ) {
+    image_registry_engine(Vec::new())
+}
+
+fn image_registry_engine(
+    replies: Vec<(&'static str, &'static str, serde_json::Value)>,
+) -> (
+    foundation_deployment_docker::client::DockerClient,
+    std::thread::JoinHandle<()>,
+) {
     use foundation_deployment_docker::client::DockerClient;
     use std::io::{BufRead, BufReader, Write};
 
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let engine = DockerClient::connect_tcp(&listener.local_addr().unwrap().to_string());
     let fixture = std::thread::spawn(move || {
-        for (path, body) in [
+        let preparation = [
             (
                 "/version",
+                "200 OK",
                 serde_json::json!({"ApiVersion":"1.47","MinAPIVersion":"1.24"}),
             ),
             (
                 "/json",
+                "200 OK",
                 serde_json::json!({"Id": format!("sha256:{}", "a".repeat(64)), "Os":"linux","Architecture":"amd64"}),
             ),
-        ] {
+        ];
+        for (path, status, body) in preparation.into_iter().chain(replies) {
             let (mut stream, _) = listener.accept().unwrap();
             stream
                 .set_read_timeout(Some(std::time::Duration::from_secs(3)))
@@ -646,7 +664,7 @@ fn image_inspection_engine() -> (
                 }
             }
             let body = body.to_string();
-            write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+            write!(stream, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
         }
     });
     (engine, fixture)
@@ -915,3 +933,390 @@ fn saved_access_preflight(worker: &str, tag: &str, target: &str) -> VecDeque<Pro
     }
     steps
 }
+
+fn direct_reservation_attempt(
+    root: &std::path::Path,
+    owner: &PersonalHostKey,
+    response: Option<Status>,
+    valid_receipt: bool,
+) -> String {
+    let scripts = || step("GET", "/workers/scripts", serde_json::json!([]));
+    let mut steps = VecDeque::from([
+        step(
+            "GET",
+            "/workers/subdomain",
+            serde_json::json!({"subdomain": "test"}),
+        ),
+        scripts(),
+        step("GET", "/containers/applications", serde_json::json!([])),
+    ]);
+    if valid_receipt {
+        steps.push_back(scripts());
+    }
+    if let Some(status) = response {
+        steps.push_back(ProviderStep {
+            method: "POST",
+            path: "/workers/workers".into(),
+            status,
+            result: serde_json::Value::Null,
+        });
+    }
+    let api = Arc::new(Api {
+        steps: Some(Mutex::new(steps)),
+        ..Api::default()
+    });
+    run_direct_provisioning(root, owner, &api)
+}
+
+fn run_direct_provisioning(
+    root: &std::path::Path,
+    owner: &PersonalHostKey,
+    api: &Arc<Api>,
+) -> String {
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::native::deploy::{CloudflareDeployment, cloudflare_with_docker};
+    use foundation_sandbox::shared::control::testing::{
+        FakeProcessSpawner, ScriptedSlave, in_memory_connector,
+    };
+    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+
+    let ctx = Ctx::host();
+    ctx.store(NativeFs::for_host(root).unwrap());
+    ctx.store(SandboxHost {
+        processes: Arc::new(FakeProcessSpawner::new()),
+        connector: in_memory_connector(Arc::new(ScriptedSlave::new())),
+        config: Arc::new(HostConfig {
+            registry_dir: root.join("registry"),
+            ..HostConfig::default()
+        }),
+    });
+    let (engine, fixture) = image_inspection_engine();
+    let error = crate::pool::block_on(cloudflare_with_docker(
+        &ctx,
+        engine,
+        api.client(),
+        account(),
+        CloudflareDeployment {
+            identity: owner.clone(),
+            worker_main: root.join("index.js"),
+            image: ContainerImage::LocalImage("guest:latest".into()),
+            sandbox_token: Secret::new("fixture-control-token"),
+            program_runtime: None,
+        },
+        SandboxLimits::default(),
+    ))
+    .expect_err("the fixture stops after the Worker reservation step");
+    assert!(api.steps.as_ref().unwrap().lock().unwrap().is_empty());
+    fixture.join().unwrap();
+    let diagnostic = error.to_string();
+    assert!(!diagnostic.contains("fixture-secret"), "{diagnostic}");
+    diagnostic
+}
+
+/// [Recover after a creation conflict](../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
+#[test]
+fn direct_provisioning_reopens_denials_and_rejects_unconfirmed_reservations() {
+    let scratch = tempfile::tempdir().unwrap();
+    std::fs::write(scratch.path().join("index.js"), "export default {};").unwrap();
+    let owner = PersonalHostKey::new(ACCOUNT, "owner@example.test", "test-plane").unwrap();
+    let other = PersonalHostKey::new(ACCOUNT, "other@example.test", "test-plane").unwrap();
+    let first = direct_reservation_attempt(scratch.path(), &owner, Some(Status::Forbidden), true);
+    assert!(first.contains("403"), "{first}");
+    // Each call starts again against the same private host registry.
+    let denied_retry = direct_reservation_attempt(
+        scratch.path(),
+        &owner,
+        Some(Status::ServiceUnavailable),
+        true,
+    );
+    assert!(denied_retry.contains("503"), "{denied_retry}");
+    let uncertain_retry = direct_reservation_attempt(scratch.path(), &owner, None, true);
+    assert!(
+        uncertain_retry.contains("unconfirmed ReserveWorker"),
+        "{uncertain_retry}"
+    );
+    let unrelated =
+        direct_reservation_attempt(scratch.path(), &other, Some(Status::Forbidden), true);
+    assert!(unrelated.contains("403"), "{unrelated}");
+}
+
+/// [Recover after a creation conflict](../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
+#[test]
+fn direct_provisioning_refuses_foreign_and_unreadable_progress_without_changes() {
+    let scratch = tempfile::tempdir().unwrap();
+    std::fs::write(scratch.path().join("index.js"), "export default {};").unwrap();
+    let owner = PersonalHostKey::new(ACCOUNT, "owner@example.test", "test-plane").unwrap();
+    let foreign = PersonalHostKey::new(ACCOUNT, "other@example.test", "test-plane").unwrap();
+    direct_reservation_attempt(scratch.path(), &owner, Some(Status::Forbidden), true);
+    let journal = scratch
+        .path()
+        .join("registry/personal-deployments/direct-client/personal")
+        .join(owner.digest())
+        .join("repository/provisioning/provisioning.json");
+    let mut changed: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&journal).unwrap()).unwrap();
+    changed["host"] = serde_json::to_value(foreign).unwrap();
+    let foreign_record = serde_json::to_vec(&changed).unwrap();
+    for bytes in [foreign_record.as_slice(), b"{"] {
+        std::fs::write(&journal, bytes).unwrap();
+        let refused = direct_reservation_attempt(scratch.path(), &owner, None, false);
+        assert!(
+            refused.contains("verified provisioning receipt"),
+            "{refused}"
+        );
+        assert_eq!(std::fs::read(&journal).unwrap(), bytes);
+    }
+}
+
+#[test]
+fn registry_confirmation_rejects_denied_or_changed_image_descriptors() {
+    let observed = format!("sha256:{}", "b".repeat(64));
+    let saved = format!(
+        "registry.cloudflare.com/{ACCOUNT}/guest@sha256:{}",
+        "c".repeat(64)
+    );
+    for (status, diagnostic) in [
+        (
+            "403 Forbidden",
+            "could not verify the published registry image",
+        ),
+        ("200 OK", "the registry image digest changed"),
+    ] {
+        let (engine, fixture) = image_registry_engine(vec![(
+            "/distribution/",
+            status,
+            serde_json::json!({"Descriptor": {"digest": observed}, "Platforms": []}),
+        )]);
+        let api = Arc::new(Api {
+            steps: Some(Mutex::new(VecDeque::from([
+                step(
+                    "GET",
+                    "/workers/subdomain",
+                    serde_json::json!({"subdomain":"test"}),
+                ),
+                step(
+                    "POST",
+                    "/containers/registries/registry.cloudflare.com/credentials",
+                    serde_json::json!({"account_id": ACCOUNT, "registry_host": "registry.cloudflare.com",
+                        "password": "fixture-registry-secret", "username":"fixture"}),
+                ),
+            ]))),
+            ..Api::default()
+        });
+        let error = crate::pool::block_on(async {
+            let project = cloudflare_project_host_for_image(
+                Some(engine),
+                api.client(),
+                account(),
+                WORKER,
+                &ContainerImage::LocalImage("guest:latest".into()),
+            )
+            .await
+            .expect("prepare the guest image");
+            let images = project
+                .deployment
+                .images
+                .expect("the Docker image publisher");
+            images
+                .confirm_image(&images.reference("guest"), Some(&saved))
+                .await
+                .expect_err("the recorded registry digest is required")
+        });
+        assert!(error.to_string().contains(diagnostic), "{error}");
+        assert!(
+            !error.to_string().contains("fixture-registry-secret"),
+            "{error}"
+        );
+        assert!(api.steps.as_ref().unwrap().lock().unwrap().is_empty());
+        fixture.join().unwrap();
+    }
+}
+
+/// [Recover after a creation conflict](../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
+#[cfg(unix)]
+#[test]
+fn stale_owner_registration_cannot_confirm_a_new_candidate_at_the_same_address() {
+    use foundation_deployment_cloudflare::deploy::DeploymentId;
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::project_deploy::{
+        DeploymentKey, FileRegistry, storage::DeploymentManager,
+    };
+    use std::os::unix::fs::PermissionsExt;
+
+    let scratch = tempfile::tempdir().unwrap();
+    let ctx = Ctx::host();
+    let owner = PersonalHostKey::new(ACCOUNT, "owner@example.test", "test-plane").unwrap();
+    let key = DeploymentKey::new("example", owner.name()).unwrap();
+    let files = NativeFs::for_host(scratch.path()).unwrap();
+    let registry = FileRegistry::new(&ctx, key.project(), files.clone()).unwrap();
+    crate::pool::block_on(
+        DeploymentManager::client(&ctx, key.project(), files, owner.clone())
+            .unwrap()
+            .initialize(),
+    )
+    .expect("initialize the verified project pair");
+    let receipt = scratch
+        .path()
+        .join("personal-deployments/client/example")
+        .join(owner.digest())
+        .join("repository/deploy/cf/sandboxes")
+        .join(owner.digest())
+        .join("provisioning.json");
+    std::fs::create_dir_all(receipt.parent().unwrap()).unwrap();
+    let endpoint = "https://test-plane.workers.dev";
+    let release = |deployment: &str| {
+        serde_json::json!({
+            "fingerprint": deployment, "deployment": deployment, "address": endpoint,
+            "images": [], "deployed_unix_ms": 1, "progress": {},
+        })
+    };
+    let publish = |attempt: serde_json::Value, last: serde_json::Value| {
+        let bytes = serde_json::to_vec(&serde_json::json!({
+            "host": owner, "worker": format!("ewe-ph-{}", &owner.digest()[..56]),
+            "reservation": "worker-id", "bootstrap": null, "attempt": attempt,
+            "last_verified": last,
+        }))
+        .unwrap();
+        std::fs::write(&receipt, &bytes).unwrap();
+        std::fs::set_permissions(&receipt, std::fs::Permissions::from_mode(0o600)).unwrap();
+        bytes
+    };
+    let check = |deployment: &str| {
+        let id = DeploymentId::new(deployment);
+        crate::pool::block_on(
+            registry.check_personal_worker_candidate(&ctx, &key, &owner, endpoint, &id),
+        )
+    };
+    publish(
+        serde_json::json!({"fingerprint":"first", "provider":{}, "candidate": release("first")}),
+        serde_json::Value::Null,
+    );
+    check("first").expect("the first caller can begin registration");
+    publish(serde_json::Value::Null, release("first"));
+    check("first").expect("a retry can verify the same completed deployment");
+    let newer = publish(
+        serde_json::json!({"fingerprint":"second", "provider":{}, "candidate": release("second")}),
+        release("first"),
+    );
+    let stale =
+        check("first").expect_err("the earlier owner check cannot select the newer deployment");
+    assert!(
+        stale.to_string().contains("current candidate deployment"),
+        "{stale}"
+    );
+    check("second").expect("the current candidate still passes");
+    assert_eq!(std::fs::read(receipt).unwrap(), newer);
+}
+
+/// [Recover after a creation conflict](../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
+#[test]
+fn confirmed_reservation_cleanup_after_a_failed_write_allows_retry() {
+    let scratch = tempfile::tempdir().unwrap();
+    std::fs::write(scratch.path().join("index.js"), "export default {};").unwrap();
+    let owner = PersonalHostKey::new(ACCOUNT, "owner@example.test", "test-plane").unwrap();
+    let worker = format!("ewe-ph-{}", &owner.digest()[..56]);
+    let journal = scratch
+        .path()
+        .join("registry/personal-deployments/direct-client/personal")
+        .join(owner.digest())
+        .join("repository/provisioning/provisioning.json");
+    let worker_row = serde_json::json!({
+        "id":"reserved-worker", "name": worker, "created_on": "2026-12-16T00:00:00Z",
+        "updated_on": "2026-12-16T00:00:00Z", "deployed_on": null, "logpush":false,
+        "observability":{}, "references":{}, "subdomain":{}, "tags":[], "tail_consumers":[]
+    });
+    let scripts = || step("GET", "/workers/scripts", serde_json::json!([]));
+    let steps = VecDeque::from([
+        step(
+            "GET",
+            "/workers/subdomain",
+            serde_json::json!({"subdomain": "test"}),
+        ),
+        scripts(),
+        step("GET", "/containers/applications", serde_json::json!([])),
+        scripts(),
+        step("POST", "/workers/workers", worker_row.clone()),
+        step("GET", "/workers/workers/reserved-worker", worker_row),
+        step(
+            "DELETE",
+            "/workers/workers/reserved-worker",
+            serde_json::Value::Null,
+        ),
+    ]);
+    let api = Arc::new(Api {
+        steps: Some(Mutex::new(steps)),
+        step_hook: Some(Arc::new(move |method, _| {
+            let saved = journal.with_extension("saved");
+            if method == "POST" {
+                std::fs::rename(&journal, &saved).unwrap();
+                std::fs::create_dir(&journal).unwrap();
+            }
+            if method == "DELETE" {
+                std::fs::remove_dir(&journal).unwrap();
+                std::fs::rename(&saved, &journal).unwrap();
+            }
+        })),
+        ..Api::default()
+    });
+    let failed = run_direct_provisioning(scratch.path(), &owner, &api);
+    assert!(
+        failed.contains("save the Worker reservation") && failed.contains("reserved-worker"),
+        "{failed}"
+    );
+    let restarted =
+        direct_reservation_attempt(scratch.path(), &owner, Some(Status::Forbidden), true);
+    assert!(restarted.contains("403"), "{restarted}");
+}
+
+#[test]
+fn registry_credential_denial_leaves_the_docker_push_unstarted() {
+    use foundation_deployment_cloudflare::deploy::DeployError;
+
+    let (engine, fixture) = image_inspection_engine();
+    let api = Arc::new(Api {
+        steps: Some(Mutex::new(VecDeque::from([
+            step(
+                "GET",
+                "/workers/subdomain",
+                serde_json::json!({"subdomain": "test"}),
+            ),
+            ProviderStep {
+                method: "POST",
+                path: "/containers/registries/registry.cloudflare.com/credentials".into(),
+                status: Status::Forbidden,
+                result: serde_json::Value::Null,
+            },
+        ]))),
+        ..Api::default()
+    });
+    let error = crate::pool::block_on(async {
+        let project = cloudflare_project_host_for_image(
+            Some(engine),
+            api.client(),
+            account(),
+            WORKER,
+            &ContainerImage::LocalImage("guest:latest".into()),
+        )
+        .await
+        .expect("prepare the Docker image without push access");
+        let images = project
+            .deployment
+            .images
+            .expect("the Docker image publisher");
+        images
+            .push_tracked(&images.reference("guest"))
+            .await
+            .expect_err("the provider must deny credentials before a Docker push")
+    });
+    assert!(
+        matches!(error, DeployError::MutationRejected { .. }),
+        "{error}"
+    );
+    assert!(error.to_string().contains("403"), "{error}");
+    assert!(!error.to_string().contains("fixture-secret"), "{error}");
+    assert!(api.steps.as_ref().unwrap().lock().unwrap().is_empty());
+    fixture.join().unwrap();
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+mod provisioning_resume;

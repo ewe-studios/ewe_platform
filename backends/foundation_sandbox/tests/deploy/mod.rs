@@ -126,3 +126,34 @@ mod preset_task;
 
 #[cfg(feature = "deployment-project-task")]
 mod preset_engine;
+
+#[test]
+fn direct_cloudflare_operation_refuses_to_mutate_without_a_verified_receipt() {
+    let _pool = foundation_core::valtron::initialize_pool(69, Some(2));
+    let ctx = Ctx::host();
+    let error = block_on_future(async move {
+        cloudflare(
+            &ctx,
+            CloudflareDeployHost::new(),
+            foundation_netio::HttpClientBuilder::new().build(),
+            CloudflareDeployment {
+                identity: PersonalHostKey::new(&"a".repeat(32), "owner@example.test", "dev")
+                    .unwrap(),
+                worker_main: PathBuf::from("index.js"),
+                image: ContainerImage::LocalImage("guest:latest".into()),
+                sandbox_token: Secret::new("fixture-token"),
+                program_runtime: None,
+            },
+            "https://unused.example.test",
+            SandboxLimits::default(),
+        )
+        .await
+    })
+    .expect_err("the operation cannot send an unjournaled mutation");
+    assert!(
+        error
+            .to_string()
+            .contains("verified direct provisioning receipt"),
+        "{error}"
+    );
+}

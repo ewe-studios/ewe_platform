@@ -14,8 +14,9 @@ use crate::deploy::plan::{
 };
 
 use crate::deploy::{
-    deployed_unix_ms, host_from, CloudflareDeployer, DeployError, DeployFuture,
-    PreparedWorkerBundle,
+    deployed_unix_ms, host_from, CloudflareDeployHost, CloudflareDeployer, DeployError,
+    DeployFuture, DeploymentApi, DeploymentCheckpoint, DeploymentPending, DeploymentProgress,
+    DeploymentResume, PreparedWorkerBundle,
 };
 
 /// The primary deploy adapter.
@@ -77,27 +78,17 @@ impl FoundationCloudflareDeployer {
         }
         let host = host_from(&ctx)?;
         let api = require(host.api.clone(), "api")?;
+        if let Some(resume) = ctx.get::<DeploymentResume>() {
+            return tracked_deploy(&ctx, &host, &*api, &resume, &plan, bundle.as_ref()).await;
+        }
+
         let secrets = if bundle.is_some() && plan.secrets.is_empty() {
             None
         } else {
             Some(require(host.secrets.clone(), "secrets")?)
         };
 
-        // Step 2: build the Worker, or use the wasm module that the plan names.
-        if bundle.is_none() {
-            if let Some(commands) = &host.commands {
-                build_worker(&**commands, &plan.worker, None).await?;
-            } else if !plan.worker.main.is_file() {
-                return Err(DeployError::Build {
-                    step: "worker module".to_string(),
-                    code: None,
-                    message: format!(
-                        "the Worker entry module {} is absent",
-                        plan.worker.main.display()
-                    ),
-                });
-            }
-        }
+        prepare_deployment_worker(&host, &plan, bundle.as_ref()).await?;
 
         // Step 3: build and push each container image.
         let mut container_tags = Vec::with_capacity(plan.containers.len());
@@ -225,6 +216,456 @@ impl CloudflareDeployer for FoundationCloudflareDeployer {
             api.rollback(&id).await
         })
     }
+}
+
+async fn tracked_deploy(
+    ctx: &Ctx,
+    host: &CloudflareDeployHost,
+    api: &dyn DeploymentApi,
+    resume: &DeploymentResume,
+    plan: &DeploymentPlan,
+    bundle: Option<&PreparedWorkerBundle>,
+) -> Result<DeploymentOutcome, DeployError> {
+    let _running = resume.begin()?;
+    let progress = resume.snapshot();
+    if let Some(step) = progress.pending.as_ref() {
+        if !matches!(step, DeploymentPending::ContainerRead(_)) {
+            return Err(DeployError::PendingMutation { step: step.clone() });
+        }
+    }
+    verify_progress(ctx, host, api, plan, &progress).await?;
+    let progress = if let Some(DeploymentPending::ContainerRead(name)) = &progress.pending {
+        recover_container_read(ctx, api, resume, plan, &progress, name).await?;
+        resume.snapshot()
+    } else {
+        progress
+    };
+    let container_tags = tracked_images(host, resume, plan, &progress).await?;
+    let staged = if let Some(staged) = progress.worker.clone() {
+        staged
+    } else {
+        let staged = tracked_stage(ctx, host, api, resume, plan, bundle).await?;
+        resume
+            .checkpoint(DeploymentCheckpoint::Worker(staged.clone()))
+            .await?;
+        staged
+    };
+    let update_after_promotion = matches!(staged, StagedWorker::ExistingDeployment(_));
+    if !update_after_promotion {
+        tracked_containers(ctx, api, resume, plan, &progress, &container_tags).await?;
+    }
+    for route in &plan.routes {
+        if !progress.routes.contains_key(&route.pattern) {
+            let saved = progress
+                .route_owners
+                .get(&route.pattern)
+                .map(String::as_str);
+            let id = if let Some(saved) = saved {
+                saved.to_owned()
+            } else {
+                resume
+                    .run_step(DeploymentPending::Route(route.pattern.clone()), async {
+                        api.set_route_tracked(&plan.worker.name, route, None).await
+                    })
+                    .await?
+            };
+            resume
+                .checkpoint(DeploymentCheckpoint::Route {
+                    pattern: route.pattern.clone(),
+                    id,
+                })
+                .await?;
+        }
+    }
+    let deployment = if let Some(deployment) = progress.promotion.clone() {
+        deployment
+    } else {
+        let deployment = resume
+            .run_step(DeploymentPending::Promotion, async {
+                api.promote_tracked(&plan.worker.name, &staged, None).await
+            })
+            .await?;
+        resume
+            .checkpoint(DeploymentCheckpoint::Promotion(deployment.clone()))
+            .await?;
+        deployment
+    };
+    if update_after_promotion {
+        tracked_containers(ctx, api, resume, plan, &progress, &container_tags).await?;
+    }
+    let worker_url = if let Some(address) = progress.address {
+        address
+    } else {
+        let address = resume
+            .run_step(DeploymentPending::Address, async {
+                api.address_tracked(
+                    &plan.worker.name,
+                    &staged,
+                    &deployment,
+                    plan.routes.first(),
+                    None,
+                )
+                .await
+            })
+            .await?;
+        resume
+            .checkpoint(DeploymentCheckpoint::Address(address.clone()))
+            .await?;
+        address
+    };
+    Ok(DeploymentOutcome {
+        id: deployment,
+        worker_url,
+        container_tags,
+        deployed_unix_ms: deployed_unix_ms(ctx),
+    })
+}
+
+async fn verify_progress(
+    ctx: &Ctx,
+    host: &CloudflareDeployHost,
+    api: &dyn DeploymentApi,
+    plan: &DeploymentPlan,
+    progress: &DeploymentProgress,
+) -> Result<(), DeployError> {
+    let mismatch = || DeployError::Conflict {
+        message: "the saved progress does not match the plan".into(),
+    };
+    let container_exists = |name: &String| {
+        plan.containers
+            .iter()
+            .any(|container| &container.name == name)
+    };
+    if progress
+        .images
+        .keys()
+        .chain(progress.containers.keys())
+        .chain(progress.rollouts.keys())
+        .any(|name| !container_exists(name))
+        || progress
+            .routes
+            .keys()
+            .any(|pattern| !plan.routes.iter().any(|route| &route.pattern == pattern))
+        || (progress.promotion.is_some() && progress.worker.is_none())
+        || (progress.address.is_some() && progress.promotion.is_none())
+    {
+        return Err(mismatch());
+    }
+    api.verify_provisioning_worker(&plan.worker.name).await?;
+    verify_saved_worker(api, plan, progress).await?;
+    for container in &plan.containers {
+        let previous = progress.container_owners.get(&container.name);
+        if let Some(id) = previous {
+            api.verify_container_owner(&plan.worker.name, container, id)
+                .await?;
+        }
+        if let Some(rollout) = progress.rollouts.get(&container.name) {
+            let application = progress
+                .containers
+                .get(&container.name)
+                .or(previous)
+                .ok_or_else(mismatch)?;
+            api.verify_container_rollout(&plan.worker.name, container, application, rollout)
+                .await?;
+        }
+        let image = if let Some(reference) = progress.images.get(&container.name) {
+            let confirmed =
+                tracked_image(host, None, &plan.worker.name, container, Some(reference)).await?;
+            if &confirmed != reference {
+                return Err(mismatch());
+            }
+            Some(reference)
+        } else {
+            None
+        };
+        if let Some(id) = progress.containers.get(&container.name) {
+            let image = image.ok_or_else(mismatch)?;
+            let confirmed = api
+                .ensure_container_tracked(ctx, &plan.worker.name, container, image, Some(id))
+                .await?;
+            if &confirmed != id {
+                return Err(mismatch());
+            }
+        }
+    }
+    for route in &plan.routes {
+        if let Some(id) = progress
+            .routes
+            .get(&route.pattern)
+            .or_else(|| progress.route_owners.get(&route.pattern))
+        {
+            let confirmed = api
+                .set_route_tracked(&plan.worker.name, route, Some(id))
+                .await?;
+            if &confirmed != id {
+                return Err(mismatch());
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn verify_saved_worker(
+    api: &dyn DeploymentApi,
+    plan: &DeploymentPlan,
+    progress: &DeploymentProgress,
+) -> Result<(), DeployError> {
+    let mismatch = || DeployError::Conflict {
+        message: "the provider reported a different deployment or address".into(),
+    };
+    if let Some(staged) = &progress.worker {
+        api.verify_staged_worker(&plan.worker.name, staged).await?;
+        if let Some(deployment) = &progress.promotion {
+            let confirmed = api
+                .promote_tracked(&plan.worker.name, staged, Some(deployment))
+                .await?;
+            if &confirmed != deployment {
+                return Err(mismatch());
+            }
+            if let Some(address) = &progress.address {
+                let confirmed = api
+                    .address_tracked(
+                        &plan.worker.name,
+                        staged,
+                        deployment,
+                        plan.routes.first(),
+                        Some(address),
+                    )
+                    .await?;
+                if &confirmed != address {
+                    return Err(mismatch());
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn tracked_images(
+    host: &CloudflareDeployHost,
+    resume: &DeploymentResume,
+    plan: &DeploymentPlan,
+    progress: &DeploymentProgress,
+) -> Result<Vec<String>, DeployError> {
+    let mut references = Vec::with_capacity(plan.containers.len());
+    for container in &plan.containers {
+        let reference = if let Some(saved) = progress.images.get(&container.name) {
+            saved.clone()
+        } else {
+            tracked_image(host, Some(resume), &plan.worker.name, container, None).await?
+        };
+        references.push(reference);
+    }
+    Ok(references)
+}
+
+async fn tracked_image(
+    host: &CloudflareDeployHost,
+    resume: Option<&DeploymentResume>,
+    worker: &str,
+    container: &ContainerDeployment,
+    saved: Option<&str>,
+) -> Result<String, DeployError> {
+    if let ContainerImage::Registry {
+        tag,
+        digest: Some(digest),
+    } = &container.image
+    {
+        let reference = super::plan::registry_reference(tag, Some(digest));
+        if let Some(resume) = resume {
+            checkpoint_image(resume, container, &reference).await?;
+        }
+        return Ok(reference);
+    }
+    let images = require(host.images.clone(), "images")?;
+    let tag = match &container.image {
+        ContainerImage::Registry { tag, .. } => tag.clone(),
+        _ => images.reference(&container_tag(worker, container)),
+    };
+    if let Some(saved) = saved {
+        return verify_image_reference(&*images, &tag, saved).await;
+    }
+    let resume = resume.ok_or_else(|| DeployError::HostNotConfigured {
+        entry: "deployment progress".into(),
+    })?;
+    match &container.image {
+        ContainerImage::Registry { .. } => {
+            let reference = validated_image_reference(images.confirm_image(&tag, None).await?)?;
+            checkpoint_image(resume, container, &reference).await?;
+            return Ok(reference);
+        }
+        ContainerImage::Dockerfile(path) => images.build(path, &tag).await?,
+        ContainerImage::LocalImage(name) => images.tag_local(name, &tag).await?,
+    }
+    let reference = validated_image_reference(
+        resume
+            .run_step(DeploymentPending::Image(container.name.clone()), async {
+                images.push_tracked(&tag).await
+            })
+            .await?,
+    )?;
+    checkpoint_image(resume, container, &reference).await?;
+    verify_image_reference(&*images, &tag, &reference).await
+}
+
+async fn checkpoint_image(
+    resume: &DeploymentResume,
+    container: &ContainerDeployment,
+    reference: &str,
+) -> Result<(), DeployError> {
+    resume
+        .checkpoint(DeploymentCheckpoint::Image {
+            name: container.name.clone(),
+            reference: reference.to_owned(),
+        })
+        .await
+}
+
+async fn verify_image_reference(
+    images: &dyn crate::deploy::ImageBuilder,
+    tag: &str,
+    expected: &str,
+) -> Result<String, DeployError> {
+    let reference = validated_image_reference(images.confirm_image(tag, Some(expected)).await?)?;
+    if reference != expected {
+        return Err(DeployError::Conflict {
+            message: "the published image digest changed".into(),
+        });
+    }
+    Ok(reference)
+}
+
+fn validated_image_reference(reference: String) -> Result<String, DeployError> {
+    if !reference
+        .rsplit_once("@sha256:")
+        .is_some_and(|(name, digest)| {
+            !name.is_empty()
+                && digest.len() == 64
+                && digest
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
+        })
+    {
+        return Err(DeployError::Conflict {
+            message: "the provider did not confirm an immutable image digest".into(),
+        });
+    }
+    Ok(reference)
+}
+
+async fn prepare_deployment_worker(
+    host: &CloudflareDeployHost,
+    plan: &DeploymentPlan,
+    bundle: Option<&PreparedWorkerBundle>,
+) -> Result<(), DeployError> {
+    if bundle.is_some() {
+        return Ok(());
+    }
+    if let Some(commands) = &host.commands {
+        return build_worker(&**commands, &plan.worker, None).await;
+    }
+    if !plan.worker.main.is_file() {
+        return Err(DeployError::Build {
+            step: "worker module".to_string(),
+            code: None,
+            message: format!(
+                "the Worker entry module {} is absent",
+                plan.worker.main.display()
+            ),
+        });
+    }
+    Ok(())
+}
+
+async fn tracked_stage(
+    ctx: &Ctx,
+    host: &CloudflareDeployHost,
+    api: &dyn DeploymentApi,
+    resume: &DeploymentResume,
+    plan: &DeploymentPlan,
+    bundle: Option<&PreparedWorkerBundle>,
+) -> Result<StagedWorker, DeployError> {
+    prepare_deployment_worker(host, plan, bundle).await?;
+    let mut values = Vec::with_capacity(plan.secrets.len());
+    if !plan.secrets.is_empty() {
+        let secrets = require(host.secrets.clone(), "secrets")?;
+        for secret in &plan.secrets {
+            values.push((
+                secret.name.clone(),
+                secrets.get(&secret.name, &secret.source).await?,
+            ));
+        }
+    }
+    resume
+        .run_step(DeploymentPending::Worker, async {
+            match bundle {
+                Some(bundle) => api.stage_prepared_worker(ctx, plan, bundle, &values).await,
+                None => api.stage_worker_in(ctx, plan, &values).await,
+            }
+        })
+        .await
+}
+
+async fn recover_container_read(
+    ctx: &Ctx,
+    api: &dyn DeploymentApi,
+    resume: &DeploymentResume,
+    plan: &DeploymentPlan,
+    progress: &DeploymentProgress,
+    name: &str,
+) -> Result<(), DeployError> {
+    let mismatch = || DeployError::Conflict {
+        message: "the saved container creation does not match the plan".into(),
+    };
+    let container = plan
+        .containers
+        .iter()
+        .find(|container| container.name == name)
+        .ok_or_else(mismatch)?;
+    let id = progress.container_owners.get(name).ok_or_else(mismatch)?;
+    let image = progress.images.get(name).ok_or_else(mismatch)?;
+    let verified = api
+        .ensure_container_tracked(ctx, &plan.worker.name, container, image, Some(id))
+        .await?;
+    if &verified != id {
+        return Err(mismatch());
+    }
+    resume
+        .checkpoint(DeploymentCheckpoint::Container {
+            name: name.into(),
+            id: verified,
+        })
+        .await
+}
+
+async fn tracked_containers(
+    ctx: &Ctx,
+    api: &dyn DeploymentApi,
+    resume: &DeploymentResume,
+    plan: &DeploymentPlan,
+    progress: &DeploymentProgress,
+    images: &[String],
+) -> Result<(), DeployError> {
+    for (container, image) in plan.containers.iter().zip(images) {
+        if !progress.containers.contains_key(&container.name) {
+            let id = resume
+                .run_step(
+                    DeploymentPending::Container(container.name.clone()),
+                    async {
+                        api.ensure_container_tracked(ctx, &plan.worker.name, container, image, None)
+                            .await
+                    },
+                )
+                .await?;
+            resume
+                .checkpoint(DeploymentCheckpoint::Container {
+                    name: container.name.clone(),
+                    id,
+                })
+                .await?;
+        }
+    }
+    Ok(())
 }
 
 /// The image tag of one container: the Worker name and the container name.
