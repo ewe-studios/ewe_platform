@@ -63,6 +63,17 @@ Scenario: Read the stacked visitor series
 
 The desktop sidebar places **Chart** at position 13, counting Introduction as the first page.
 Searching for `chart` leaves only **Chart**. Keep the heading and status name equal to the selected row.
+
+### Follow the first chart drawing
+
+For charts with the standard entrance, the data draws over one second on first display.
+The drawing advances quickly at the start and slows near the final shape. Keep labels, axes and bounds stable during the reveal.
+
+Kit sources under `crates` — `component/src/theme/mod.rs`, `base/src/plot/appear.rs`.
+
+### Live Kit observation on Mac
+
+Replay is the page action. The drawn chart elements need the image and pointer observations for label placement.
 <!-- kit-reference-end -->
 
 ## Context

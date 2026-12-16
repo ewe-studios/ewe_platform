@@ -55,6 +55,22 @@ Use a primary click or keyboard activation. The thumb slides with a spring. Togg
 
 The desktop sidebar places **Switch** at position 73, counting Introduction as the first page.
 Searching for `switch` leaves only **Switch**. Keep the heading and status name equal to the selected row.
+
+### Reverse a moving switch
+
+The thumb moves horizontally within the track. Its movement responds to a new selection before the first movement ends.
+
+```gherkin
+Scenario: Reverse before the thumb reaches the other side
+  Given Product updates starts on
+  And I switch it off
+  When I switch it on again during travel
+  Then the thumb turns back from its current position
+  And it settles at the on end without moving the track
+```
+The default spring response is 280 milliseconds. The final fraction of the movement can continue past that time.
+
+Kit sources under `crates` — `component/src/switch.rs`, `component/src/theme/motion.rs`, `base/src/motion.rs`.
 <!-- kit-reference-end -->
 
 ## Context

@@ -41,6 +41,11 @@ Scenario: Reflow the form without losing input
 
 The desktop sidebar places **Form** at position 30, counting Introduction as the first page.
 Searching for `form` leaves only **Form**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The title starts at Mr. and the name reads Jason Lee. The multiline field contains “Hello 世界，this is GPUI component.”
+Subscribe our newsletter starts off.
 <!-- kit-reference-end -->
 
 ## Context

@@ -40,6 +40,10 @@ Scenario: Move a tab into an existing group
 
 The desktop sidebar places **Dock** at position 25, counting Introduction as the first page.
 Searching for `dock` leaves only **Dock**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Save layout starts enabled. Restore layout starts disabled. Options follows both controls. Tab groups expose separate Close and Collapse actions.
 <!-- kit-reference-end -->
 
 ## Context

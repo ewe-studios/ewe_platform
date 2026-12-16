@@ -47,6 +47,26 @@ Scenario: Copy the edited field value
 
 The desktop sidebar places **Clipboard** at position 15, counting Introduction as the first page.
 Searching for `clipboard` leaves only **Clipboard**. Keep the heading and status name equal to the selected row.
+
+### Keep the copied state for two seconds
+
+Replace the Copy symbol with Check immediately after copying. During those two seconds, clicking the same button does not copy again.
+Return to Copy when the two seconds end. Preserve the current input and the button position.
+
+```gherkin
+Scenario: Avoid a second copy during confirmation
+  Given I copy the field value "alpha"
+  And I change the field to "beta" while the check mark remains
+  When I press the same copy button before the two seconds end
+  Then the clipboard still contains "alpha"
+  And no second copy notice appears
+```
+
+Kit sources under `crates` — `component/src/clipboard.rs`.
+
+### Live Kit observation on Mac
+
+The first control reads Copy value. The editable address starts at https://github.com and its trailing control reads Copy.
 <!-- kit-reference-end -->
 
 ## Context

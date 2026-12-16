@@ -56,6 +56,22 @@ Scenario: Replace a repeated unique notification
 
 The desktop sidebar places **Notification** at position 48, counting Introduction as the first page.
 Searching for `notification` leaves only **Notification**. Keep the heading and status name equal to the selected row.
+
+### Pause automatic dismissal
+
+Use 400 milliseconds for entry and 200 milliseconds for exit. An automatic notice has five seconds of visible time.
+Hover or focus expands the stack and pauses the countdown. Resume the remaining time after both leave.
+Manual notices remain until dismissal.
+
+```gherkin
+Scenario: Keep an automatic notice while reading it
+  Given the automatic notice has entered and remains visible
+  When I hover over its stack for six seconds
+  Then the notice stays visible throughout the hover
+  And the stack stays expanded
+```
+
+Kit sources under `crates` — `component/src/notification.rs`, `base/src/toast.rs`.
 <!-- kit-reference-end -->
 
 ## Context

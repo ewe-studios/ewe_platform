@@ -83,6 +83,20 @@ Scenario: Choose Dialog among matching titles
   And the sidebar search still contains "dialog"
   And the body shows the Dialog example
 ```
+
+### Open and dismiss the dialog
+
+The default dialog slides down as the surface becomes opaque. Allow 250 milliseconds in either direction.
+The default top offset is one tenth of the viewport height unless the example supplies another position.
+Reversing the transition keeps the same movement curve. Reduced motion removes the transition.
+An explicit entrance of None has no movement. Other animated entrances use the normal 180-millisecond theme duration.
+
+Kit sources under `crates` — `component/src/dialog/dialog.rs`, `component/src/root.rs`.
+
+### Live Kit observation on Mac
+
+Options precedes Open Dialog, Custom Buttons, Scrollable Dialog, Table Dialog, Dialog without Title and Custom Paddings.
+Custom Dialog Style, Custom Width (400px) and TextView Dialog follow. The final text field says “Type before opening a dialog” before Run Action.
 <!-- kit-reference-end -->
 
 ## Context

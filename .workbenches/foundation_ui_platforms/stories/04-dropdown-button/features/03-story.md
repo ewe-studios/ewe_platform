@@ -72,6 +72,10 @@ Scenario: Choose DropdownButton among matching titles
   And the sidebar search still contains "button"
   And the body shows the DropdownButton example
 ```
+
+### Live Kit observation on Mac
+
+Each of Export, Save and Open latest has its own More options button. Save has the help text “Save the current document”.
 <!-- kit-reference-end -->
 
 ## Context

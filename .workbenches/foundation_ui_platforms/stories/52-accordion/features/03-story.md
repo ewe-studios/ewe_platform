@@ -69,6 +69,18 @@ Scenario: Keep the other group open while changing questions
 
 The desktop sidebar places **Accordion** at position 2, counting Introduction as the first page.
 Searching for `accordion` leaves only **Accordion**. Keep the heading and status name equal to the selected row.
+
+### Interrupt the opening movement
+
+Reverse a disclosure while its answer expands. The visible height changes direction without first reaching the full height.
+The next heading follows the bottom edge of the moving answer. The chevron turns through half a rotation.
+The default spring response is 180 milliseconds. The final fraction of the movement can continue past that time.
+
+Kit sources under `crates` — `component/src/accordion.rs`, `component/src/theme/motion.rs`, `base/src/motion.rs`.
+
+### Live Kit observation on Mac
+
+The toolbar exposes Size: Medium and Options. Four headings precede the three custom headings. The disabled heading has no active button.
 <!-- kit-reference-end -->
 
 ## Context

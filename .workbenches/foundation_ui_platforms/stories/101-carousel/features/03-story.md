@@ -68,6 +68,21 @@ Scenario: Wrap only the looping slides
 
 The desktop sidebar places **Carousel** at position 12, counting Introduction as the first page.
 Searching for `carousel` leaves only **Carousel**. Keep the heading and status name equal to the selected row.
+
+### Release a horizontal drag
+
+Press the primary button and drag. Movement of two pixels or less does not lock an axis.
+If vertical movement dominates initially, leave vertical scrolling to the surrounding page. Otherwise follow the horizontal drag.
+In Looping, pull outward from the first slide by at least one quarter of the viewport width to wrap to the last.
+Release from the current offset. The slide settles at its destination without jumping back to the start.
+The default spring response is 280 milliseconds. The final fraction of the movement can continue past that time.
+
+Kit sources under `crates` — `component/src/carousel/carousel.rs`, `component/src/carousel/state.rs`, `component/src/theme/motion.rs`, `base/src/motion.rs`.
+
+### Live Kit observation on Mac
+
+The first carousel exposes three slides. Previous slide starts disabled and Next slide starts enabled.
+Its pagination controls read Go to slide 1, Go to slide 2 and Go to slide 3.
 <!-- kit-reference-end -->
 
 ## Context

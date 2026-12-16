@@ -67,6 +67,10 @@ Scenario: Choose ColorPicker among matching titles
   And the sidebar search still contains "picker"
   And the body shows the ColorPicker example
 ```
+
+### Live Kit observation on Mac
+
+The page exposes Size: Medium and three color triggers. Identify the swatch and both framed triggers by their positions.
 <!-- kit-reference-end -->
 
 ## Context

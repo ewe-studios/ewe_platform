@@ -59,6 +59,10 @@ Scenario: Choose GroupBox among matching titles
   And the sidebar search still contains "group"
   And the body shows the GroupBox example
 ```
+
+### Live Kit observation on Mac
+
+All activity, Product updates and Account activity start clear above Save preferences. In the next group the first switch starts on and the second starts off.
 <!-- kit-reference-end -->
 
 ## Context

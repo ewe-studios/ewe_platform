@@ -85,6 +85,14 @@ Scenario: Choose Select among matching titles
   And the sidebar search still contains "sel"
   And the body shows the Select example
 ```
+
+### Position the open dropdown
+
+The default popup leaves six pixels between the trigger and the surface. It starts eight pixels above its final position.
+It moves down and fades in over 150 milliseconds. Motion slows near the end. The shadow becomes visible after the surface starts to appear.
+Closing removes the surface immediately. Reduced motion shows the final position on the first frame.
+
+Kit sources under `crates` — `component/src/searchable_list/state.rs`, `component/src/popover.rs`.
 <!-- kit-reference-end -->
 
 ## Context

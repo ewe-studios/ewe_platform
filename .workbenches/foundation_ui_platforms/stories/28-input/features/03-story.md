@@ -179,6 +179,13 @@ Scenario: Choose Input among matching titles
   And the sidebar search still contains "input"
   And the body shows the Input example
 ```
+
+### Follow the insertion point
+
+With the default blink setting, the focused insertion point is one pixel wide. It alternates visible and hidden phases every 500 milliseconds.
+The default setting has no idle cutoff. With steady display, the focused insertion point stays visible.
+
+Kit sources under `crates` — `base/src/input/base/blink_cursor.rs`.
 <!-- kit-reference-end -->
 
 ## Context

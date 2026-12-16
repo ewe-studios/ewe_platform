@@ -109,6 +109,11 @@ Click Search or focus it and use Enter or Space. The adjacent Searching button s
 
 The desktop sidebar places **Icon** at position 34, counting Introduction as the first page.
 Searching for `icon` leaves only **Icon**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The action order is Search, Searching, Actions, three unnamed heart buttons and the counter 10.
+The seven standalone symbols in Icons do not add seven more actions. Use the image to distinguish the three hearts.
 <!-- kit-reference-end -->
 
 ## Context

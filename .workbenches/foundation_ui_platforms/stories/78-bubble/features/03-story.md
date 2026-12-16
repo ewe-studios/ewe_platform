@@ -66,6 +66,22 @@ Scenario: Expand the review without changing its neighbors
 
 The desktop sidebar places **Bubble** at position 9, counting Introduction as the first page.
 Searching for `bubble` leaves only **Bubble**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The live image shows seven variant messages. The dark theme uses a light outgoing bubble and a dark incoming bubble.
+The first reaction exposes “👍 2” with the help text “Like this message”. The sparkle has no separate action.
+After scrolling, Show more changes to Show less. Show error details opens a dialog. Escape removes that dialog and leaves Show less visible.
+
+```gherkin
+Scenario: Close error details without folding the review
+  Given I expand the accessibility review
+  And I open Show error details
+  When I press Escape
+  Then the error popup closes
+  And Show less still appears below the expanded details
+  And the thumbs-up count stays at two
+```
 <!-- kit-reference-end -->
 
 ## Context

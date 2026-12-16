@@ -58,6 +58,10 @@ Scenario: Preserve the order summary during disclosure
 
 The desktop sidebar places **Collapsible** at position 16, counting Introduction as the first page.
 Searching for `collapsible` leaves only **Collapsible**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+The initial open settings show Push notifications on. Email notifications and SMS notifications start off. The progress indicator reports 90 percent.
 <!-- kit-reference-end -->
 
 ## Context

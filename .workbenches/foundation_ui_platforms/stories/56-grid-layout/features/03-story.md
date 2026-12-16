@@ -67,6 +67,10 @@ Scenario: Keep the pinned tile in place
 
 The desktop sidebar places **GridLayout** at position 31, counting Introduction as the first page.
 Searching for `gridlayout` leaves only **GridLayout**. Keep the heading and status name equal to the selected row.
+
+### Live Kit observation on Mac
+
+Vertical starts selected. Horizontal and Free start clear. Prevent collision and One column both start off.
 <!-- kit-reference-end -->
 
 ## Context

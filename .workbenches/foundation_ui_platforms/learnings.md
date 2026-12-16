@@ -1,5 +1,12 @@
 # Findings
 
+## Check the visible state and the control value independently
+
+The Mac accessibility tree reports a boolean value for All files when the image shows a dash.
+The visible mark distinguishes a partial selection from a complete selection.
+For Editor Diff, both text areas expose all four changed lines. The plain Editor opens one text area under Code.
+Kit spring response times describe how movement feels. Fixed durations describe when an animation ends.
+
 ## Search and destination
 
 A title search can select a longer title first. The sidebar preserves the gallery order.
