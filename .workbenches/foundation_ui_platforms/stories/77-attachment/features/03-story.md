@@ -178,6 +178,24 @@ Kit source under `crates/component/src` — `attachment.rs`.
 | --- | --- |
 | Composer, oversized file hint | Max file size is 20 MB · Remove to send |
 
+
+### Preview card and child action
+
+Scalable Vector Graphics (SVG) identifies the preview format. The caption reads “SVG · 1280 × 720”.
+
+```gherkin
+Scenario: Activate the preview surface
+  Given the preview shows sdk-preview.svg
+  When I press the picture away from Open
+  Then the notification reads "Opening sdk-preview.svg…"
+
+Scenario: Use the action over the picture
+  Given the same preview has Open at its upper trailing corner
+  When I press Open
+  Then the notification reads "Opened sdk-preview.svg"
+  And the surface does not issue a second notification
+```
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -139,6 +139,36 @@ Arrow starts off. The eight positions read TopLeft, TopCenter, TopRight, LeftCen
 Submit dismisses the form. Use the secondary mouse button for the Right click example.
 The Boundary example opens to the left of its trigger.
 
+
+### Delayed menu and right-click results
+
+Async Menu contains Copy, a separator and Async Submenu. The submenu starts with “Loading...”.
+One second after the menu starts loading, three choices replace that line.
+
+| Choice | Message under the example |
+| --- | --- |
+| Copy | You have clicked copy |
+| Loaded Item 1 | You have clicked info: 1 |
+| Loaded Item 2 | You have clicked info: 2 |
+| Loaded Item 3 | You have clicked info: 3 |
+
+Open Right Click Popover with the secondary mouse button.
+An 80-pixel primary Dismiss button sits below a separator.
+Pressing it closes the popover and shows “You have clicked dismiss via DismissEvent.”
+
+
+### Results when the Popover story receives a shortcut
+
+The shortcut must reach the story. An editing field can consume a shortcut first.
+Read the result below Async Menu. The submenu itself contains only the three loaded choices.
+
+| Mac | Other desktops | Message |
+| --- | --- | --- |
+| Command+C | Control+C | You have clicked copy |
+| Command+X | Control+X | You have clicked cut |
+| Command+V | Control+V | You have clicked paste |
+| Command+Shift+F | Control+Shift+F | You have clicked search all |
+
 <!-- kit-reference-end -->
 
 ## Context

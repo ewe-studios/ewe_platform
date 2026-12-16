@@ -108,6 +108,14 @@ Kit source under `crates/component/src` — `input/otp_input.rs`.
 
 The page exposes Size: Medium followed by Options. The two controls precede the code entry examples.
 
+
+### Masking and cell capacity
+
+The Custom size sample supplies 654321 to four cells. With masking off, the visible digits are 6543.
+Keep the four 55-pixel cells together. The last two digits do not create extra cells.
+The two Grouping examples reveal 123456 in one group and 012345 in three groups.
+Disabled reveals 123456 and rejects typing. Changing the mask affects all five examples together.
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -134,6 +134,18 @@ Storage remaining and Duration (months) each start at 5. Color temperature start
 Copy precedes Hue at 0.38, Saturation at 0.5, Lightness at 0.5 and Alpha at 0.5.
 Speed starts at 1. Level starts at 0.
 
+
+### Copy the current color
+
+```gherkin
+Scenario: Copy a changed color
+  Given I change a channel in Color Picker
+  And the subtitle shows the new color value
+  When I use the copy control beside that value
+  Then the clipboard contains the displayed value
+  And a notification reads "Color copied to clipboard."
+```
+
 <!-- kit-reference-end -->
 
 ## Units

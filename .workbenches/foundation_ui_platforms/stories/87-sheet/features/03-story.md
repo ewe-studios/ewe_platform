@@ -144,6 +144,12 @@ Confirmation closes the dialog and shows “You have pressed ok.”
 Cancellation closes the dialog and shows “You have pressed cancel.”
 Each occurrence of “This is a scrollable sheet.” ends with a line break.
 
+
+### Action after the sheet closes
+
+In Focus back test, activate Test Action after dismissal.
+The notification reads “You have clicked the TestAction.” This result identifies the action outside the sheet.
+
 <!-- kit-reference-end -->
 
 ## Context

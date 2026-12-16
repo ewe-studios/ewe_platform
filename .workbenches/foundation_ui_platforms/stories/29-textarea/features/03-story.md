@@ -316,6 +316,36 @@ Scenario: Keep increasing the attachment number
   Then the attachment reads "pasted-image-2.png"
 ```
 
+
+### Original editing samples
+
+The No Wrap example has six rows in a 200-pixel frame.
+The following three lines each occupy one logical line. A final line break follows the third line.
+Use horizontal scrolling to reach their ends.
+
+```text
+This is a very long line of text to test if the horizontal scrolling function is working properly, and it should not wrap automatically but display a horizontal scrollbar.
+The second line is also very long text, used to test the horizontal scrolling effect under multiple lines, and you can input more content to test.
+The third line: Here you can input other long text content that requires horizontal scrolling.
+```
+
+Auto Grow starts with the following text. It grows from one to five rows and permits wrapping.
+
+```text
+Hello 世界 this is a very long line of text to test if the horizontal scrolling function is working properly, and it should not wrap automatically but display a horizontal scrollbar.
+The second line is also very long text, used to test the horizontal scrolling effect under multiple lines, and you can input more content to test.
+The third line: Here you can input other long text content that requires horizontal scrolling.
+```
+
+Auto Grow with No Wrap starts with “Hello 世界，this is GPUI component.”
+It has the same row limits. A long line scrolls horizontally.
+
+Spell Check starts with this deliberate misspelling.
+
+> Teh words this spell checker does not know are underlined; right-click one for what it guesses.
+
+Use the secondary pointer button on an underlined word to inspect suggestions. Keep the original text until a replacement applies.
+
 <!-- kit-reference-end -->
 
 ## Context

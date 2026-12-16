@@ -519,6 +519,13 @@ Scenario: Keep the two field decorations after clearing the value
   And the adjacent field with only Info retains its own value
 ```
 
+
+### Reveal the sample password
+
+The example supplies the demonstration text `this-is-password-中文🚀🎉`.
+The field starts masked. Reveal shows the two Chinese characters and both emoji after the final hyphen.
+Masking again keeps that text. Clearing the value reveals the password prompt.
+
 <!-- kit-reference-end -->
 
 ## Context
