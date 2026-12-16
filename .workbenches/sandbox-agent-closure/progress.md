@@ -930,3 +930,6 @@ Issues #2443, #2274 and #1598 close. Both pinned formatter commands pass on the 
 The [published release](RELEASE.md) passes independent signature and inventory checks. The Mac public installer caches the verified catalog.
 The [issue register](../resumables/sandbox-ai-rpc.progress.md) contains 174 closed and 64 open issues after #2138 closes.
 The register excludes newer reports, including #2462 and #2577.
+
+The hosted Linux network test and linked operator builds close #1430 and #1663. The register now has 176 closed and 62 open issues.
+The pinned reactor formatter passes for #2286. No assertion changes.

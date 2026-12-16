@@ -5,9 +5,9 @@
 Use `$HOME/Dev/ewe_platform/.worktrees/sandbox-workstream` for all Sandbox worker tasks.
 The local branch tracks `origin/fix/sandbox-release-verification`.
 The [current assignments](../../.agentbench/sandbox-agent-closure/agents.json) take precedence over old worktree names and issue owners below.
-GitHub confirms 64 open and 174 closed issues in the 238-issue register.
-The open issues include 3 high, 35 medium, and 26 low.
-The closed issues include 49 high, 63 medium, 61 low, and 1 with no severity label.
+GitHub confirms 62 open and 176 closed issues in the 238-issue register.
+The open issues include 3 high, 34 medium, and 25 low.
+The closed issues include 49 high, 64 medium, 62 low, and 1 with no severity label.
 [#2462](https://github.com/ewe-studios/ewe_platform/issues/2462) is a separate open high-severity issue for personal Cloudflare identity.
 Each row names a workbench owner. This is separate from a GitHub assignee.
 The table uses original GitHub titles. Each link opens the source report.
@@ -37,7 +37,7 @@ git show origin/fix/sandbox-release-verification:.workbenches/resumables/sandbox
 ## Shared delivery
 
 Pull request #2544 targets master from `fix/sandbox-release-verification`.
-GitHub reports that #2544 is open and its merge state is blocked at `fea285c4e`.
+GitHub reports no merge conflict at `4dbb34a87`. Hosted checks remain in progress.
 Earlier pull request #2492 combines identity, storage, Worker reader, authentication, and coordination changes.
 Its signed integration merge is `f683d88bf`.
 See the [closure checklist](../sandbox-agent-closure/closure-checklist.md) for the remaining acceptance gates.
@@ -492,7 +492,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Closed | `sandbox-recovery` | Closed after exact-master Linux AMD64 diagnosis and guest boot. A signed fixture proves the private transitive dependency loads by absolute path, fails on a missing sibling, and repairs offline. [Task 01 evidence](../../.workbenches/sandbox-agent-closure/tasks/01-private-libkrun/task.md#dark-tower-shared-runtime-verification) | Use the trusted private libkrun library directory during the host probe |
 | [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Closed | `host_specs` | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1666#issuecomment-7663539915) | Released v0.0.8 guest rejects Sandboxfile ADD |
 | [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Closed | `host_specs` | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1665#issuecomment-7663539176) | Let automated sandbox installs authenticate release metadata |
-| [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Open | `host_specs` | Unused helper absent | Firecracker build reports an unused network error helper |
+| [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Closed | `host_specs` | Unused helper absent | Firecracker build reports an unused network error helper |
 | [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Closed | `host_specs` | Exact master installer profile passes. | Gate the SandboxHost CLI import for macOS installer builds |
 | [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Closed | `host_specs` | Exact master native host profile passes. | Gate the sandbox host import by its command users |
 
@@ -502,7 +502,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | --- | --- | --- | --- | --- | --- |
 | [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | unspecified | Closed | `host_specs` | The [tagged release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) includes the linked host. The [installed Firecracker boot](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/153053413688) passes and the guest answers the local capability request. Earlier checkpoint · Local linked boot passed | Build a self-contained sandbox host with vendored Firecracker source |
 | [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) | low | Closed | `sandbox-recovery` | Dark Tower and hosted AMD64 pass the named restart test, including recovery of two guests. | Firecracker cannot reattach an existing guest after a daemon restart |
-| [#1430](https://github.com/ewe-studios/ewe_platform/issues/1430) | medium | Open | `host_specs` | Linked route supersedes helper | foundation_sandbox: the test host cannot find the agent-fc-net binary |
+| [#1430](https://github.com/ewe-studios/ewe_platform/issues/1430) | medium | Closed | `host_specs` | Linked route supersedes helper | foundation_sandbox: the test host cannot find the agent-fc-net binary |
 | [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Open | `host_specs` | Tower kernel tests passed | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Closed | `host_specs` | The [runner prerequisite fix](https://github.com/ewe-studios/ewe_platform/commit/c9be94f63) selects Ubuntu 24.04 and separate Linux header inputs. Tagged package builds pass on [x86-64](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/152979769920) and [Arm64](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875/job/152979769884). Earlier checkpoint · Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Open | `host_specs` | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |

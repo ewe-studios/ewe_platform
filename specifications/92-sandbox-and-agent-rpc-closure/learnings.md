@@ -2011,3 +2011,8 @@ The local capability check needs no model provider credential.
 A successful update of one unrelated package does not test the security update for the workspace.
 The linked operator requires the prepared Firecracker and utility crate paths before Cargo can resolve dependencies.
 The unmodified upstream source lacks the local patches.
+
+## Reactor formatting on 16 December 2026
+
+The pinned formatter orders the channel import before the shared pointer import in the lost-read test.
+It also removes the trailing comma after the empty cancellation arm.

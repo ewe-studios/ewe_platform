@@ -2994,3 +2994,8 @@ The [workspace job](https://github.com/ewe-studios/ewe_platform/actions/runs/487
 The current workspace still has the Deno and libSQL constraints in [feature 15](features/15-open-high-issues/feature.md#remaining-dependency-verification).
 The operator job cannot fetch the generated Firecracker manifest. [Issue 2577](https://github.com/ewe-studios/ewe_platform/issues/2577) tracks this failure.
 Both release builds use the verified prepared sources. The dependency updater needs those sources before resolution.
+
+## Reactor formatting on 16 December 2026
+
+The macOS check for #2286 passes with `cargo +nightly-2026-09-20 fmt --check -p foundation_reactor`.
+The change removes one comma and orders two imports. All test expectations stay the same.

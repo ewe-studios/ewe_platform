@@ -2818,3 +2818,10 @@ The release uses `4ccd0f2fd`. It excludes the later storage migration and deploy
 
 [Issue 1792](https://github.com/ewe-studios/ewe_platform/issues/1792) closes after [two](https://github.com/ewe-studios/ewe_platform/actions/runs/49656475150/job/152943134306) [master builds](https://github.com/ewe-studios/ewe_platform/actions/runs/49665039913/job/153004327657).
 Both jobs install the dependencies from Ubuntu sources and build the Firecracker kernel and Python guest image.
+
+## Firecracker issue review on 16 December 2026
+
+The [hosted Linux test](https://github.com/ewe-studios/ewe_platform/actions/runs/49656475150/job/152943134870) passes the required host network check for #1430.
+The operator supplies the network helper. Commit `c3963b5ed` removes the unused function in #1663.
+Both tagged Linux operator builds pass. The historical combined feature command has no separate result.
+Both issues are closed. The hosted two-agent boot check for #1686 remains open.

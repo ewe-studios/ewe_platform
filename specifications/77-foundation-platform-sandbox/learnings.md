@@ -3540,3 +3540,8 @@ A local capability reply verifies the installed service without a live model req
 The public bootstrap script runs the operator installation before it returns.
 A separate operator installation checks reuse of the private runtime and cache.
 The release contains a manifest and signature in addition to the 23 payloads and their checksums.
+
+## Firecracker issue review on 16 December 2026
+
+The test uses Cargo’s operator path. Searching for the former network executable misses the linked implementation.
+The hosted runner can open the virtualization device after the image build. This alone does not prove guest startup.
