@@ -203,6 +203,18 @@ Kit sources — `crates/story/src/stories/combobox_story.rs` and `crates/compone
 Show [Check](../../../design/kit-icons/check.svg) for a selected option. The default empty list uses [Inbox](../../../design/kit-icons/inbox.svg). Preserve custom empty content where the example supplies it.
 
 Kit source under `crates/component/src` — `searchable_list/item.rs`, `select.rs`, `combobox.rs`.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Featured option | Featured |
+| Multiple, description | Select more than one option. |
+| Check icon, description | Replace the default selection mark. |
+| Footer, description | Add an action below the option list. |
+| Footer, empty field | Select university |
+| Count, description | Summarize selections as a count. |
+
 <!-- kit-reference-end -->
 
 ## Context

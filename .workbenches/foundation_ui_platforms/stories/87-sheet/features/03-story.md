@@ -124,6 +124,26 @@ Kit source under `crates/component/src` — `sheet.rs`.
 Options precedes Left Sheet..., Top Sheet..., Right Sheet..., Bottom Sheet... and Scrollable Sheet... in that order.
 The next field reads “For test focus back on dialog close.” Test Action follows the field.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Sheet heading | Sheet Title |
+| Notification content | Test Notification |
+| Confirmation body | Confirm dialog opened from sheet. |
+| Scrollable Sheet, repeated line | This is a scrollable sheet. |
+| Focus back test, selection prefix | You have selected: |
+
+
+### Sheet actions and notifications
+
+Test Notification shows “Hello this is message from Sheet.”
+Open Confirm Dialog shows “Confirm dialog opened from sheet.”
+Confirmation closes the dialog and shows “You have pressed ok.”
+Cancellation closes the dialog and shows “You have pressed cancel.”
+Each occurrence of “This is a scrollable sheet.” ends with a line break.
+
 <!-- kit-reference-end -->
 
 ## Context

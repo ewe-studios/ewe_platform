@@ -171,6 +171,13 @@ The two transferring examples each report 62 percent. The failed document expose
 Use [Close](../../../design/kit-icons/close.svg) for Remove and [RefreshCw](../../../design/kit-icons/refresh-cw.svg) for Retry. The default unavailable attachment mark is [Ban](../../../design/kit-icons/ban.svg). Keep the retry and removal targets separate.
 
 Kit source under `crates/component/src` — `attachment.rs`.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Composer, oversized file hint | Max file size is 20 MB · Remove to send |
+
 <!-- kit-reference-end -->
 
 ## Context

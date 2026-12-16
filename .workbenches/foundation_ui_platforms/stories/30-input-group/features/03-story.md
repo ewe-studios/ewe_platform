@@ -142,6 +142,72 @@ The drawings below use a common preview size. The Kit image gives the final prop
 | <img src="../../../design/kit-icons/copy.svg" width="24" height="24" alt="copy"> | Use two overlapping sheets for the address copy action. |
 | <img src="../../../design/kit-icons/arrow-up.svg" width="24" height="24" alt="arrow-up"> | Place the upward arrow on Submit opposite Plain text. Disable Submit when only white space remains. |
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Validation and disabled, empty email | you@example.com |
+| Keyboard shortcut and loading, empty search | Searching… |
+| Chat textarea, empty message | Write a message… |
+| Text, currency suffix | USD |
+| Loading, status | Please wait… |
+| Disabled invalid field, error | The error remains visible while editing is unavailable. |
+| Textarea toolbars, pointer hint | Copy script |
+| Chat textarea, pointer hint | Toggle sample attachment |
+
+The disabled invalid row retains “Invalid saved value” and its error together.
+Keep the inactive “Unavailable” field separate. Neither field accepts typed changes.
+
+
+### Search counts, validation and chat boundaries
+
+Search components uses these twelve names in the example.
+Button, Input, Textarea, Input Group, Select, Combobox, Checkbox, Radio, Slider, Switch, Calendar and Color Picker.
+Match a substring anywhere in the name. Ignore letter case. Keep the magnifying glass at the start and the count at the end.
+
+```gherkin
+Scenario Outline: Count matching names inside the search field
+  Given I open the Default example
+  When I replace the query with "<query>"
+  Then the trailing text reads "<count>"
+
+  Examples:
+    | query | count      |
+    |       | 12 results |
+    | InPuT | 2 results  |
+    | box   | 2 results  |
+    | radio | 1 results  |
+    | xyz   | 0 results  |
+
+Scenario: Show an incomplete email address
+  Given the email field is empty
+  When I enter "a@b"
+  Then the field shows an error
+  And the warning reads "Enter an email address such as you@example.com."
+
+Scenario: Clear the email warning
+  Given the email field shows an error
+  When I clear the address
+  Then the warning disappears
+  And muted text reads "Validation comes from the application's field value."
+
+Scenario: Send a message with the sample attachment
+  Given I type "Hello" in Message
+  And I press Plus to show notes.txt above the draft
+  And the counter reads "5/280"
+  When I choose Send
+  Then the receipt reads "Sent: Hello"
+  And the attachment disappears
+  And the empty field has focus
+  And the counter reads "0/280"
+  And Send is unavailable
+```
+
+A nonempty email needs both an at sign and a period to clear the warning.
+The message limit includes spaces. A blank draft cannot send.
+At 280 nonblank characters Send remains available. At 281 the frame shows an error and Send becomes unavailable.
+
 <!-- kit-reference-end -->
 
 ## Context

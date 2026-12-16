@@ -232,6 +232,13 @@ The search controls use [CaseSensitive](../../../design/kit-icons/case-sensitive
 Use [ChevronLeft](../../../design/kit-icons/chevron-left.svg) and [ChevronRight](../../../design/kit-icons/chevron-right.svg) for match navigation.
 
 Kit source under `crates/component/src` — `input/search.rs`.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Comparison toolbar | Gutter layout |
+
 <!-- kit-reference-end -->
 
 ## Context

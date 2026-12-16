@@ -163,6 +163,37 @@ Ten launch actions appear in this order.
 Use [Close](../../../design/kit-icons/close.svg) where the example includes a close button. Omit the icon and its target when the example hides that button.
 
 Kit source under `crates/component/src` — `dialog/dialog.rs`.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Without title, body | Continue with this action? |
+| Custom content, heading | Update Available |
+| Keyboard, title | Important Notice |
+| Confirm mode, title | Are you sure? |
+| Prevent close, description | Your changes are still syncing. The dialog remains open until syncing finishes. |
+
+The first prompt has no title. Important Notice blocks keyboard dismissal.
+The sync message appears under “Sync in progress”. A close attempt keeps that dialog visible while syncing.
+
+
+### Close During Sync
+
+```gherkin
+Scenario Outline: Keep the sync warning open
+  Given I open Close During Sync
+  And the heading reads "Sync in progress"
+  When I choose "<action>"
+  Then a notification reads "<message>"
+  And the dialog stays open with both actions available
+
+  Examples:
+    | action | message                              |
+    | Close  | Cannot close: Process still running |
+    | Wait   | Waiting...                          |
+```
+
 <!-- kit-reference-end -->
 
 ## Context

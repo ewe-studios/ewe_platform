@@ -91,6 +91,13 @@ Searching for `shimmer` leaves only **Shimmer**. Keep the heading and status nam
 
 Replay is the only named action in the example area. Keep it distinct from the moving highlights.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Marker, loading text | Generating an answer… |
+
 <!-- kit-reference-end -->
 
 ## Context

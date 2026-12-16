@@ -90,6 +90,31 @@ Searching for `hovercard` leaves only **HoverCard**. Keep the heading and status
 ### Live Kit observation on Mac
 
 The first timed buttons say Fast Open (200ms) and Slow Open (1000ms). The placement buttons use Top then Bottom, each with Left, Center and Right.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Default, heading | This is a hover card |
+| Default, body | You can display rich content when hovering over a trigger element. |
+| Rich Content, trigger | @huacnlee |
+| Rich Content, profile | Jason Lee |
+| Rich Content, description | The author of GPUI Component. |
+| Rich Content, text after name |  to see their profile |
+| Long Content, signature | pub fn open_delay(self, delay: Duration) -> Self |
+| Long Content, before link | See |
+| Timing, short delay | This hover card opens after 200ms |
+| Timing, long delay | This hover card opens after 1000ms |
+| Position, upper left | Positioned at Top Left |
+| Position, upper center | Positioned at Top Center |
+| Position, upper right | Positioned at Top Right |
+| Position, lower left | Positioned at Bottom Left |
+| Position, lower center | Positioned at Bottom Center |
+| Position, lower right | Positioned at Bottom Right |
+
+The two Timing examples have delays of 200 and 1000 milliseconds.
+Each Position example names its own placement. Read the top row from left to right before the bottom row.
+
 <!-- kit-reference-end -->
 
 ## Context

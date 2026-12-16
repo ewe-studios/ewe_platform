@@ -1,5 +1,10 @@
 # Findings
 
+## Exact example text in 35 Kit features
+
+A screenshot of a populated field does not show its empty prompt. A custom command row can display a different label from its search key.
+The Kit story supplies both distinctions.
+
 ## Chart card order and pointer results
 
 A repeated title can identify different plots. Page Views reverses direction between cards 17 and 21.

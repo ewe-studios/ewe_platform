@@ -184,6 +184,20 @@ Kit source under `crates/component/src` — `notification.rs`.
 Placement starts at TopRight. Max items starts at 10. Show Notification precedes two separate sets of Info, Success, Warning and Error.
 The next actions read Unique Notification, A Notification, B Notification, Notification with Title and Click vs Close.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Title and description, first | All changes saved |
+| Title and description, second | Payment received |
+| Title and description, third | Connection unstable |
+| Title and description, fourth | Request failed |
+| Action, heading | Uh oh! Something went wrong. |
+| Action, message | There was a problem with your request. |
+| Lifecycle, heading | on_click vs on_close |
+| System notification, heading | Build finished |
+
 <!-- kit-reference-end -->
 
 ## Context

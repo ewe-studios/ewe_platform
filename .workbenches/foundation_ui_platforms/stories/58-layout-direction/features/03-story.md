@@ -105,6 +105,17 @@ The action reads Switch to Right to Left. الحساب starts selected. المل
 الاسم الكامل starts with مرحبا بالعالم. بحث… starts empty. The switch starts on, the slider at 30 and تذكرني off.
 The action row includes حفظ, إلغاء and التالي.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Arabic Form, heading | الإشعارات |
+| Arabic Form, description | تلقي التحديثات حول نشاط حسابك. |
+| Arabic Form, volume | مستوى الصوت |
+
+Read the Arabic labels from right to left. Keep the notification description with its heading and the volume label with its control.
+
 <!-- kit-reference-end -->
 
 acceptance-source: backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/layout_direction/spec.rs

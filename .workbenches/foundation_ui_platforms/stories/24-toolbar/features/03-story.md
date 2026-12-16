@@ -113,6 +113,13 @@ At Medium, Document groups New and Save. History groups Undo and Redo.
 Formatting shows B on, I off and U off. Inter follows the three choices.
 The second toolbar starts with Search and All markets. An unnamed menu precedes Refresh and Configure columns.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Default, empty font field | Font |
+
 <!-- kit-reference-end -->
 
 ## Context

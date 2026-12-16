@@ -136,6 +136,27 @@ Kit sources under `crates` — `base/src/questionnaire/state.rs`.
 
 The initial page exposes Submit. The window does not expose the individual question choices as separate named controls.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Previous action | Back |
+| Deferral action | Not now |
+| Next action | Continue |
+| Final action | Finish |
+| Questionnaire title | Workspace access |
+| Compact indicator | Compact |
+| Compact description | A custom indicator and composed description. |
+| Dialog trigger | Open Questionnaire Dialog |
+| Dialog heading | Workspace setup |
+| Dialog description | Questionnaire validates the answer; the Dialog host owns close and cancel. |
+| Dialog dismissal | Cancel |
+| Validation and external errors, apply | Apply server error |
+| Validation and external errors, clear | Clear error |
+| Shortcuts and keyboard, navigation | Up/Down: move through choices and the freeform input; text editing keeps native arrow behavior. |
+| Shortcuts and keyboard, activation | A–Z or 1–9: activate enabled choices. While input is focused, typed characters edit the draft and are not intercepted. |
+
 <!-- kit-reference-end -->
 
 ## Context

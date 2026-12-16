@@ -111,6 +111,16 @@ Scenario: Choose StatusBar among matching titles
 The branch reads “main” with help “Git branch”. The cursor reads “Ln 12, Col 34” with help “Go to Line/Column”.
 “UTF-8” and “Rust” follow. Progress reads 45. The final button reads “3” with help “3 notifications”.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Alignment, center alone | Center only → start-aligned |
+| Alignment, left and center | Center → end (only left) |
+| Alignment, center and right | Center → start (only right) |
+| Alignment, all three | Center → centered (left + right) |
+
 <!-- kit-reference-end -->
 
 ## Context

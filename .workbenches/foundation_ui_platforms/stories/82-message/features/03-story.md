@@ -175,6 +175,20 @@ Scenario: Choose Message among matching titles
 The actions read Copy message, Like message, Save message, Retry and Open.
 The separate reaction reads “👍 2”. Its help text reads “Like this response”.
 
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Header and footer, sender | Support |
+| Header and footer, time | 10:42 AM |
+| Header and footer, reply header | You · Just now |
+| Header and footer, reply | Thank you for the quick update. |
+| Attachment, request | Can you use this image on the cover? |
+| Multiple bubbles, sender | Assistant |
+| Multiple bubbles, response | Keep lifecycle state on the attachment, preserve the sender's alignment, and expose every action as an existing semantic Button. |
+| Group, draft | I attached the draft. |
+
 <!-- kit-reference-end -->
 
 ## Context

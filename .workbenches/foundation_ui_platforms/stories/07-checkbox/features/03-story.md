@@ -128,6 +128,22 @@ Kit sources under `crates` — `component/src/checkbox.rs`, `component/src/theme
 
 Product updates starts off. Remember this device and README.md start on. The Mac reports a boolean value for All files.
 Use the visible dash to distinguish a partial selection from a complete selection.
+
+### Text by example and state
+
+| Example or state | Exact Kit text |
+| --- | --- |
+| Disabled, after Checked | Unchecked |
+| Labels, first row | Automatic updates |
+| Labels, second row | Notify me when a new device signs in to my account |
+| Labels, third row | Accept the terms |
+
+Read Checked before Unchecked in Disabled. Each retains its original mark.
+The three label blocks each span 320 pixels. Keep the long account label intact when it wraps.
+Under Automatic updates, show “Download updates when the application is idle.” in smaller muted text.
+Under Accept the terms, show “Read the terms of service before continuing.” Make only “terms of service” a link.
+Each choice has its own mark.
+
 <!-- kit-reference-end -->
 
 ## Context

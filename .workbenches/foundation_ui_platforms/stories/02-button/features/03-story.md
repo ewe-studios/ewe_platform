@@ -284,6 +284,39 @@ With Loading active, the observed row centers at y 727 after the scroll position
 All six horizontal centers stay fixed. Open rings occupy the ends. Four spoke spinners fill the middle.
 The custom Heart also becomes a spoke spinner.
 
+
+### Button order within each section
+
+Read across a row before continuing on the next line. Preserve the order when the available width changes.
+
+| Section | Controls from first to last |
+| --- | --- |
+| Pressed style | Press me |
+| Variants | Default, Primary, Secondary, Danger, Warning, Success, Info, Ghost, Link, Text |
+| Icons | Confirm, Abort, Maximize, Custom Child, Confirm, Link, Text Button |
+| Progress | Four copies of Installing... with 25%, 35%, 68% and 85% progress |
+| Outline | Primary Button, Normal Button, Danger Button, Warning Button, Success Button, Info Button, Ghost Button, Link Button, Text Button |
+| Dropdown | Primary Button, Default Button, Secondary Button, Ghost Button, Link Button, Small Button |
+| Horizontal group | One, Two, Three from left to right |
+| Vertical group | One, Two, Three from top to bottom |
+| Selection group | Disabled, Loading, Selected, Compact |
+| Custom color | Custom Button, Outline Button, Icon Button |
+
+The first three Icons controls use Check, Close and Maximize respectively.
+Custom Child has a downward chevron after the text and an eye after the chevron.
+The last three controls use Check. The two Confirm examples remain separate.
+The first progress button has a primary background. The next three have normal backgrounds.
+The percentages describe the circular marks. All four captions read “Installing...”.
+
+```gherkin
+Scenario: Distinguish the two Confirm examples
+  Given I open Button with Loading off
+  When I read the Icons row
+  Then Confirm appears in positions one and five
+  And the fourth control shows Custom Child followed by a downward chevron and an eye
+  And the last two controls show a check before Link and Text Button respectively
+```
+
 <!-- kit-reference-end -->
 
 ## Context
