@@ -215,6 +215,30 @@ Kit source under `crates/component/src` — `searchable_list/item.rs`, `select.r
 | Footer, empty field | Select university |
 | Count, description | Summarize selections as a count. |
 
+
+### Pair the five industry names with their drawings
+
+Icons starts with Select industry category. The open list offers Search… and these choices in order.
+
+| Choice | Original Kit symbol |
+| --- | --- |
+| Information Technology | [Cpu](../../../design/kit-icons/cpu.svg) |
+| Healthcare | [Heart](../../../design/kit-icons/heart.svg) |
+| Finance | [Globe](../../../design/kit-icons/globe.svg) |
+| Education | [BookOpen](../../../design/kit-icons/book-open.svg) |
+| Entertainment | [Star](../../../design/kit-icons/star.svg) |
+
+```gherkin
+Scenario: Carry a matching industry icon into the closed field
+  Given I search for Education in Icons
+  When I choose Education as the only value
+  Then the trigger shows a small muted open book before Education
+  And eight pixels separate the symbol from its text
+  And the trigger no longer shows Select industry category
+```
+
+For multiple selections the trigger uses the count followed by “selected” and omits a single industry icon.
+
 <!-- kit-reference-end -->
 
 ## Context

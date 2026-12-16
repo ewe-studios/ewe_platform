@@ -198,6 +198,27 @@ The next actions read Unique Notification, A Notification, B Notification, Notif
 | Lifecycle, heading | on_click vs on_close |
 | System notification, heading | Build finished |
 
+
+### Compare notification destinations
+
+Kit `notification_story.rs` uses the title Build finished for both commands.
+Use a desktop that permits system notifications. The operating system controls the appearance of its notification center.
+
+```gherkin
+Scenario: Deliver to the system alone
+  Given the notification center accepts deliveries
+  When I choose System only
+  Then Build finished says “Delivered straight to the notification center.”
+  And no in-app toast appears
+
+Scenario: Deliver to both surfaces
+  Given the notification center accepts deliveries
+  When I choose In-app and system
+  Then both surfaces show Build finished
+  And both read “Shown as a toast and in the notification center.”
+  And the in-app toast stays visible until dismissed
+```
+
 <!-- kit-reference-end -->
 
 ## Context

@@ -1,5 +1,10 @@
 # Progress
 
+## Menu alternatives and example values
+
+Dialog includes No animation. DatePicker covers fixed day offsets and Tabs covers all three closing commands.
+Chart now records the December comparison before and after rounding.
+
 ## Kit menus, chart names and live focus return
 
 The Mac preview reconnected. Field 11 returns to Field 10 without moving the outer form.

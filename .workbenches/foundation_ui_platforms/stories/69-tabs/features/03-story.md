@@ -213,6 +213,32 @@ Scenario: Select the second position through an enabled tab
   And Dynamic Tabs still selects Tab 0
 ```
 
+
+### Close dynamic tabs relative to the chosen tab
+
+Open the secondary menu on a tab in Dynamic Tabs. Kit `tabs_story.rs` uses the clicked position after any reorder.
+
+```gherkin
+Scenario Outline: Apply a closing command to the middle tab
+  Given the dynamic strip contains Tab 0, Tab 1 and Tab 2 in that order
+  And the secondary menu belongs to Tab 1
+  When I choose <command>
+  Then the strip retains <tabs> in order
+
+  Examples:
+    | command            | tabs         |
+    | Close              | Tab 0, Tab 2 |
+    | Close Others       | Tab 1        |
+    | Close to the Right | Tab 0, Tab 1 |
+
+Scenario: Close only tabs to the right after a reorder
+  Given I drag Tab 2 before Tab 0
+  And I open the secondary menu on Tab 0
+  When I choose Close to the Right
+  Then Tab 2 remains before Tab 0
+  And Tab 1 disappears
+```
+
 <!-- kit-reference-end -->
 
 ## Context

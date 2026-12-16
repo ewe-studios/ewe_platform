@@ -132,6 +132,18 @@ The initial open settings show Push notifications on. Email notifications and SM
 Kit `collapsible_story.rs` pairs the extra-small Jason Lee avatar with @huacnlee.
 The adjacent handle uses medium weight and small text. The name identifies the avatar and does not replace the handle.
 
+
+### Read the usage breakdown and environment rows
+
+The expanded usage list in Kit `collapsible_story.rs` spaces the four rows eight pixels apart.
+Read Requests $210.84, Active CPU $21.95, Events $21.20 and Storage $20.45 in order.
+CPU means central processing unit. Keep the separate $18.08 / $20 and $200 figures above this list.
+
+API Keys starts open. API means application programming interface. The Plus button has the tooltip Add key.
+Read Production, Development and Staging in order. Each name occupies 80 pixels beside a 20-pixel marker.
+The marker contains Asterisk. The sample value follows the name and Ellipsis sits at the row end.
+Closing this section hides the three rows together.
+
 <!-- kit-reference-end -->
 
 ## Context

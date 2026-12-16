@@ -1,5 +1,10 @@
 # Findings
 
+## Menu alternatives and example values
+
+A single menu can mix options, separators and commands. Read all alternatives in source order.
+Chart uses the unrounded monthly values to calculate the percentage.
+
 ## Kit menus, chart names and live focus return
 
 Menu entries, chart series and portrait names can differ from visible headings.
