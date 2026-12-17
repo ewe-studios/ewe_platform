@@ -6724,7 +6724,7 @@ dependencies = [
  "swc_ecma_transforms_base",
  "swc_ecma_transforms_module",
  "swc_ecma_visit",
- "syn 2.0.119",
+ "syn 3.0.10",
  "tempfile",
  "toml 0.9.6",
  "walkdir",
@@ -6746,7 +6746,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
- "syn 2.0.119",
+ "syn 3.0.10",
  "tempfile",
  "toml 0.9.6",
  "toml_edit 0.22.27",
@@ -7441,7 +7441,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
- "syn 2.0.119",
+ "syn 3.0.10",
  "tempfile",
  "toml 0.9.6",
  "unic-langid",
@@ -7615,7 +7615,7 @@ dependencies = [
  "serde_json",
  "serde_yaml_ng",
  "sha2 0.11.1",
- "syn 2.0.119",
+ "syn 3.0.10",
  "synstructure 0.13.2",
  "tempfile",
  "trybuild",
@@ -7767,7 +7767,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
- "syn 2.0.119",
+ "syn 3.0.10",
  "toml_edit 0.22.27",
  "tracing",
 ]
@@ -8121,7 +8121,7 @@ dependencies = [
  "pathdiff",
  "proc-macro2",
  "semver",
- "syn 2.0.119",
+ "syn 3.0.10",
  "tempfile",
  "toml_edit 0.22.27",
  "tracing",
@@ -8448,7 +8448,7 @@ version = "0.0.1"
 dependencies = [
  "foundation_ui_traits",
  "proc-macro2",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
