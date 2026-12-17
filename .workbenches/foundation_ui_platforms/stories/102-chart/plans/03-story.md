@@ -14,15 +14,17 @@ Use the [pointer examples](../features/03-story.md#read-values-with-the-pointer)
 2. Match each card by group, position and variant. Several cards share a title.
 3. Preserve the [first row](../../../design/explorer-review/reference/light/13-chart.jpg) and [last row](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
 4. Apply the same layout rules to all intermediate rows.
-5. Keep Replay above the scrolling cards. Repeat the entrance at the current position.
+5. Keep Replay above the scrolling cards. Replay animated charts at the current position. Keep the device stacks fully visible.
 6. Preserve values when the number of columns changes.
+7. Draw Desktop and Mobile from one baseline in [Visitors](../../../design/explorer-review/reference/light/13-chart.jpg). Add the two counts only for the footer.
+8. Stack Desktop, Mobile, Tablet and Watch in [Visitors by Device](../../../design/explorer-review/reference/light/13-chart-page4.jpg).
 
 ## Acceptance tests first
 
 Use an independent fixture for each scenario in `tests/acceptance/`.
 The scenario calls named steps. A driver supplies the input and returns the observation.
 
-- B4. Start with this condition. The Chart gallery starts with Visitors. I scroll from Visitors to Traffic Sources. Confirm that a pie follows the stacked area display.
+- B4. Start with this condition. The Chart gallery starts with Visitors. I scroll from Visitors to Traffic Sources. Confirm that a pie follows the Visitors area display.
 - B5. Start with this condition. The candle cards are visible. I scroll past the candle examples. Confirm that the income statement flows follow the four candle cards.
 
 ## Implementation

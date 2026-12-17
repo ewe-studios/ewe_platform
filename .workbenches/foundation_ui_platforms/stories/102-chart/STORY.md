@@ -31,7 +31,7 @@ A report contains cash flow and product scores.
 - B1. The application changes one product score. The summary reports the new score.
 - B2. I read the report without a pointer. The signed cash flow remains available in the summary.
 - B3. I compare the surplus and deficit bars. The bars extend on opposite sides of zero.
-- B4. I scroll from Visitors to Traffic Sources. A pie follows the stacked area display.
+- B4. I scroll from Visitors to Traffic Sources. A pie follows the Visitors area display.
 - B5. I scroll past the candle examples. The income statement flows follow the four candle cards.
 
 ## Examples
@@ -45,8 +45,10 @@ A report contains cash flow and product scores.
 
 #### Activities
 
+- In Visitors, I read Desktop and Mobile from the same baseline. Each area shows its own count.
 - I scroll from Visitors to Traffic Sources.
-- I confirm that a pie follows the stacked area display.
+- I confirm that a pie follows the Visitors area display.
+- In Visitors by Device, I see four segments in each daily bar. Their heights add to the daily total.
 
 ### Example 2 — I read the report without a pointer
 

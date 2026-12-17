@@ -1,5 +1,12 @@
 # Progress
 
+## Correct six Kit interaction records
+
+The review adds 51 gallery scenario declarations across Editor, Editor Diff, Button, Bubble, Chart and Carousel.
+The count includes the three local Button outlines for icon positions.
+The Kit window stays on Editor when the reviewer selects Editor Diff. The new interaction examples still need live confirmation.
+Keep product implementation paused.
+
 ## Review forty gallery headings and the Editor tabs
 
 Three reviews cover 15 pages. Existing frames show 16 flagged headings. New frames show the other 24.

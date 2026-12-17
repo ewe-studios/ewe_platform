@@ -29,7 +29,6 @@ Each preview uses 24 pixels. Use the section measurements for the final size and
 | <img src="../../../design/kit-icons/plus.svg" width="24" height="24" alt="Plus"> | Plus | 24 × 24 | 2 |
 | <img src="../../../design/kit-icons/case-sensitive.svg" width="24" height="24" alt="CaseSensitive"> | CaseSensitive | 24 × 24 | 2 |
 | <img src="../../../design/kit-icons/whole-word.svg" width="24" height="24" alt="WholeWord"> | WholeWord | 24 × 24 | 2 |
-| <img src="../../../design/kit-icons/replace.svg" width="24" height="24" alt="Replace"> | Replace | 24 × 24 | 2 |
 | <img src="../../../design/kit-icons/close.svg" width="24" height="24" alt="Close"> | Close | 24 × 24 | 2 |
 | <img src="../../../design/kit-icons/chevron-left.svg" width="24" height="24" alt="ChevronLeft"> | ChevronLeft | 24 × 24 | 2 |
 | <img src="../../../design/kit-icons/chevron-right.svg" width="24" height="24" alt="ChevronRight"> | ChevronRight | 24 × 24 | 2 |
@@ -81,7 +80,10 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 ### Keyboard commands by focus context
 
-A command applies while its control has focus and the action is available.
+This table lists shared input shortcuts. Both documents allow selection, copying, folding and Find.
+Neither document accepts insertion, deletion, cut, paste or replacement.
+The Find field accepts a query. Editing that query never changes the source.
+The Replace shortcut opens Find in the focused pane. Both panes omit the replacement field.
 Kit can assign different actions to the same key in different contexts.
 Read each source location from the Kit `crates` directory.
 
@@ -223,15 +225,16 @@ Kit sources under `crates` — `base/src/input/base/blink_cursor.rs`.
 
 ### Live Kit observation on Mac
 
-The Mac exposes two editable text areas. The original has 72, the schedule sentence and two gap_3 calls.
+The Mac exposes two text areas. Both documents are read-only. The original has 72, the schedule sentence and two gap_3 calls.
 The modified text has 84, the milestone sentence and two gap_4 calls. Each pane contains the complete document.
 
 ### Symbols by state
 
-The search controls use [CaseSensitive](../../../design/kit-icons/case-sensitive.svg) and [WholeWord](../../../design/kit-icons/whole-word.svg) for match options, [Replace](../../../design/kit-icons/replace.svg) for replacement and [Close](../../../design/kit-icons/close.svg) for dismissal.
+The search controls use [CaseSensitive](../../../design/kit-icons/case-sensitive.svg) and [WholeWord](../../../design/kit-icons/whole-word.svg) for match options and [Close](../../../design/kit-icons/close.svg) for dismissal.
 Use [ChevronLeft](../../../design/kit-icons/chevron-left.svg) and [ChevronRight](../../../design/kit-icons/chevron-right.svg) for match navigation.
 
-Kit source under `crates/component/src` — `input/search.rs`.
+Neither pane shows a Replace button. Check each Find row independently.
+See `crates/base/src/input/editor/search.rs` lines 166–168 and `crates/component/src/input/search.rs` lines 432–444.
 
 ### Text by example and state
 
@@ -257,7 +260,7 @@ The Modified gutter stays fixed. The original text now starts near x 342.
 
 ```gherkin
 Scenario: Find a word in Original alone
-  Given Both on left is active and I focus Original
+  Given Both on left is active and Original has focus without a selection or a previous query
   When I press Command+F
   Then a Find row opens below the Original heading only
   And the empty counter reads 0/0 with both arrows dimmed
@@ -281,6 +284,32 @@ Scenario: Restore vertical alignment
 ```
 
 The temporary height difference belongs to the Find row. Keep all four change markers associated with their source lines.
+
+### Compare search results in the two documents
+
+Use Command+F on Mac or Control+F on other desktops.
+Find starts with the selected text. With no selection, it can reuse the previous query.
+Return moves forward. Shift+Return moves backward. Escape closes Find and returns focus to its pane.
+The expected counts below come from the two documents. Start with both match options off.
+
+| Query | Original | Modified | After changing one option |
+| --- | --- | --- | --- |
+| schedule | 1 | 0 | |
+| milestone | 0 | 1 | |
+| gap_3 | 2 | 0 | |
+| gap_4 | 0 | 2 | |
+| progress | 8 | 8 | Case-sensitive matching leaves six in each document. |
+| project | 4 | 4 | Whole Word leaves only “Project” on line 37. |
+
+### Compare scrolling with both panes unfolded
+
+Moving the Original gutter moves the numbers, change signs and fold controls together.
+The vertical scrollbar stays opposite that gutter. Modified keeps its own gutter and scrollbar.
+Scroll vertically with both Find rows closed to compare line positions.
+Long lines never wrap. Each pane keeps its own horizontal position.
+At the lower limit, blank space follows the closing brace on line 64.
+Kit reserves half the visible editor height or three line heights, whichever is larger.
+See `crates/base/src/input/base/element.rs` lines 106 and 1138–1156.
 
 <!-- kit-reference-end -->
 
