@@ -6005,7 +6005,7 @@ dependencies = [
  "portable-atomic",
  "rand_core 0.6.4",
  "ring",
- "socket2 0.4.10",
+ "socket2 0.6.5",
  "thiserror 1.0.69",
  "tracing",
  "tracing-subscriber",
@@ -17127,16 +17127,6 @@ dependencies = [
  "rustc_version",
  "sha2 0.11.1",
  "subtle",
-]
-
-[[package]]
-name = "socket2"
-version = "0.4.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f7916fc008ca5542385b89a3d3ce689953c143e9304a9bf8beec1de48994c0d"
-dependencies = [
- "libc",
- "winapi",
 ]
 
 [[package]]

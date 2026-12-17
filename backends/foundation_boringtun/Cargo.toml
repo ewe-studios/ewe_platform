@@ -112,7 +112,7 @@ features = ["getrandom"]
 version = "0.17"
 
 [dependencies.socket2]
-version = "0.4.7"
+version = "0.6.5"
 features = ["all"]
 optional = true
 
