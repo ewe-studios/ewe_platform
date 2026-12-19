@@ -3207,3 +3207,9 @@ The existing device test requires privileges and remains outside the run.
 Only the control feature uses the verified cache lookup. Other builds use native files directly.
 The Firecracker-only strict check and nine artifact store tests pass on macOS.
 Linux runs the named kernel tests. All five sandbox WebAssembly profiles pass after the clock repair.
+
+## Independent deployment tests for #2646
+
+The direct provisioning tests now use a registry fixture that rejects process starts and sandbox connections.
+Both tests pass with only `deployment-project-task` enabled.
+The strict checks for that profile and `deploy-cloudflare-cli` pass. All 15 named profiles pass on the Mac.

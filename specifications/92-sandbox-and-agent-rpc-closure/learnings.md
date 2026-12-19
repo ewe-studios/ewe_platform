@@ -2146,3 +2146,8 @@ Both the data plane and its callers must use the clock abstraction to keep the d
 
 The Firecracker feature can build without the control feature. The previous fallback method always returned an empty result.
 Selecting the lookup at compile time keeps the native path and removes the unused method receiver.
+
+## Deployment test dependencies
+
+The deployment features omit the optional control test module. A registry test can supply its own host interfaces.
+The Access setup helper needs the same feature condition as its only test.

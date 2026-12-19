@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use foundation_connectrpc::shared::transport::Transport;
 use foundation_context::Ctx;
 use foundation_core::valtron::{TaskIterator, TaskStatus};
 use foundation_deployment_cloudflare::deploy::ContainerImage;
@@ -29,8 +30,15 @@ use foundation_sandbox::native::deploy::{
 };
 use foundation_sandbox::project_deploy::tasks::PresetForm;
 use foundation_sandbox::project_deploy::{verify_deployment_address, DeploymentVerification};
+use foundation_sandbox::shared::driver::SlaveEndpoint;
+use foundation_sandbox::shared::error::SandboxResult;
+#[cfg(unix)]
+use foundation_sandbox::shared::host::{ChildProcess, ProcessSpawner, ProcessSpec};
+use foundation_sandbox::shared::host::{HostConfig, SandboxHost, SlaveConnector};
 #[cfg(unix)]
 use foundation_sandbox::shared::ids::SandboxId;
+#[cfg(unix)]
+use foundation_sandbox::shared::BoxFuture;
 use foundation_sandbox::shared::{
     limits::SandboxLimits,
     personal_host::PersonalHostKey,
@@ -889,6 +897,7 @@ fn personal_project_checks_the_saved_access_app_and_policy_before_upload() {
     }
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 fn saved_access_preflight(worker: &str, tag: &str, target: &str) -> VecDeque<ProviderStep> {
     let scripts = || {
         step(
@@ -968,6 +977,31 @@ fn direct_reservation_attempt(
     run_direct_provisioning(root, owner, &api)
 }
 
+/// The provisioning fixture uses only the local registry.
+struct RegistryOnlyHost;
+
+impl SlaveConnector for RegistryOnlyHost {
+    fn connect(
+        &self,
+        _ctx: &Ctx,
+        _endpoint: &SlaveEndpoint,
+        _limits: &SandboxLimits,
+    ) -> SandboxResult<Arc<dyn Transport>> {
+        panic!("provisioning must not connect to a sandbox");
+    }
+}
+
+#[cfg(unix)]
+impl ProcessSpawner for RegistryOnlyHost {
+    fn spawn(&self, _spec: ProcessSpec) -> BoxFuture<'_, SandboxResult<Box<dyn ChildProcess>>> {
+        panic!("provisioning must not start a host process");
+    }
+
+    fn is_running(&self, _pid: u32) -> bool {
+        panic!("provisioning must not check a host process");
+    }
+}
+
 fn run_direct_provisioning(
     root: &std::path::Path,
     owner: &PersonalHostKey,
@@ -975,16 +1009,13 @@ fn run_direct_provisioning(
 ) -> String {
     use foundation_nativeapis::native::vfs::NativeFs;
     use foundation_sandbox::native::deploy::{cloudflare_with_docker, CloudflareDeployment};
-    use foundation_sandbox::shared::control::testing::{
-        in_memory_connector, FakeProcessSpawner, ScriptedSlave,
-    };
-    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 
     let ctx = Ctx::host();
     ctx.store(NativeFs::for_host(root).unwrap());
     ctx.store(SandboxHost {
-        processes: Arc::new(FakeProcessSpawner::new()),
-        connector: in_memory_connector(Arc::new(ScriptedSlave::new())),
+        #[cfg(unix)]
+        processes: Arc::new(RegistryOnlyHost),
+        connector: Arc::new(RegistryOnlyHost),
         config: Arc::new(HostConfig {
             registry_dir: root.join("registry"),
             ..HostConfig::default()

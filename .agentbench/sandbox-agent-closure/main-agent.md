@@ -244,3 +244,7 @@ Accept the network clock repair after direct WebAssembly and native checks. Cont
 ## 58 · active
 
 Accept the artifact lookup repair for #2645. Nine artifact store tests and all five WebAssembly profiles pass. The Linux kernel tests still need the hosted runner.
+
+## 59 · active
+
+The #2646 fixture repair passes both deployment profiles and two provisioning tests. Repeat the single-feature sweep on the final code before accepting the full matrix.
