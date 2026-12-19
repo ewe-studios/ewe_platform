@@ -9,7 +9,7 @@ use foundation_nativeapis::shared::vfs::OpenMode;
 use serde::{Deserialize, Serialize};
 
 use crate::native::publication::{
-    FilePublication, file_error, hash_output, publication_lease, write_output,
+    file_error, hash_output, publication_lease, write_output, FilePublication,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 #[cfg(unix)]
@@ -19,7 +19,7 @@ pub use crate::shared::release_catalog::KernelDriver;
 use crate::shared::release_name::ReleaseKernelName;
 use crate::shared::spec::GuestArch;
 
-use super::{ArtifactStore, fetch, invalid};
+use super::{fetch, invalid, ArtifactStore};
 
 const PROFILE_REVISION: &str = "7db02adc28eaeb5f54a0d4a8c312e7e9954070b6";
 const PROFILE_SHA: &str = "391d8d498f89e56b391be5ea4a7501ebc44e6d094331ecaabdefed1da6b28a96";
@@ -550,7 +550,10 @@ impl ArtifactStore {
         driver: KernelDriver,
         arch: GuestArch,
     ) -> SandboxResult<Option<(PathBuf, KernelRecord)>> {
+        #[cfg(feature = "control")]
         let verified = self.verified_cache_files().await?;
+        #[cfg(not(feature = "control"))]
+        let verified: Option<NativeFs> = None;
         let files = match &verified {
             Some(cache) => Arc::new(cache.clone()),
             None => self.native_files()?,
@@ -715,6 +718,7 @@ impl ArtifactStore {
         if options.jobs == 0 {
             return Err(invalid("kernel build", "use at least one job"));
         }
+        #[cfg(feature = "control")]
         self.verified_cache_files().await?;
         let cache = self.root.join("kernel-build");
         let stage = self.temp_beside(&cache.join("build"))?;

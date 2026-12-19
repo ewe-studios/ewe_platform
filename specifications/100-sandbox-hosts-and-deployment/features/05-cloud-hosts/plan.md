@@ -456,3 +456,32 @@ A retry checks each saved resource before it continues.
 - Keep a protected endpoint unavailable until Access and the owner binding pass verification.
 - Reopen after a failed Access or container operation. Resume only the missing step after checking ownership.
 - Test interrupted writes, repeated attempts, mismatched identities and isolated hosts with simulated provider responses.
+
+## Two new personal Workers for issue #2636
+
+The owner approves both new deployments on 19 December 2026.
+Keep both earlier Workers, storage, credentials and policies unchanged. This operation has no visual interface changes.
+
+1. Verify the selected account, owner and logical name against each approved project record.
+2. Derive each new provider name from the current version 2 identity. Stop on a conflict.
+3. Provision each new Worker with separate storage and owner access. Keep private receipts outside Git.
+4. Verify the protected endpoint and both identity fields. Register each owner in a separate client directory.
+5. Verify each owner's workload list. Run the two-project deployment checks with distinct responses.
+6. Verify that one owner cannot change the other deployment. Remove only test workloads from this run.
+7. Keep both new Workers for future use. Record any missing publication service or container prerequisite.
+
+## Proposed recovery for issue #2656
+
+The owner approves recovery of the first project on 19 December 2026.
+The namespace read failed before the operator sent a creation request.
+The subsequent provider check found no matching application. Absence alone cannot prove that a write never occurred.
+This command-line change needs no screenshots or design assets.
+
+1. Keep the existing journal and all confirmed receipts. Preserve both earlier deployments.
+2. Distinguish failed preliminary reads from uncertain writes. Keep automatic retries blocked for uncertain writes.
+3. Require explicit confirmation of the failed preliminary read for the affected pending step.
+4. Verify the original account, owner, plane, plan, Worker, deployment, image and namespace again.
+5. Stop on any existing application, conflicting receipt, failed read or ambiguous result.
+6. Record the recovery before resuming the normal creation path. Keep the original evidence.
+7. Test read failure, recovery, conflicting application, identity mismatch, interrupted writes and ordinary retries.
+8. Update the provisioning guide. Verify both approved projects with separate clients on the Mac.

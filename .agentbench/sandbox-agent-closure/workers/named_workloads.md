@@ -1,6 +1,6 @@
 # named_workloads
 
-Worktree: .worktrees/sandbox-workstream
+Worktree: .worktrees/sandbox-agent-closure
 
 Workbench: sandbox-agent-closure
 
@@ -35,3 +35,107 @@ Evidence: The check verifies separate registries, interrupted cleanup, failed fi
 Local preparation, Python services, signed authorization and cleanup tests pass. Both approved client registrations remain unavailable locally.
 
 Evidence: The two-project guide records local coverage. Do not place personal Access sign-ins in hosted jobs.
+
+## 6 · blocked
+
+The current Worker build passes the offline fixture on the Mac. The shared account case keeps owner bindings and receipts separate. Kiri cannot list images. Hosted acceptance still needs two approved client registrations.
+
+Evidence: At 442bc3a94, offline worker-build --release --no-opt completed in 66 seconds. Node syntax and the local fixture with Wrangler 4.170.0 passed. The fixture rejects cross-owner session and activation requests in one account. The named workload guide links the local check and describes hosted cleanup. Kiri reports version 27.5.1, but says /Volumes/MacSSD/Kiri is unavailable when listing images. No hosted calls.
+
+## 7 · blocked
+
+Find the two saved sandbox test registrations on MacSSD and verify the supported recovery path.
+
+## 8 · active
+
+The owner requests a MacSSD check and registration recovery. Verify test project paths first.
+
+## 9 · blocked
+
+Both owner sign-ins reach the registration check. Neither control plane reports the required identity. Issue #2636 tracks the blocker. Do not repeat sign-in until the endpoint supports both identities.
+
+Evidence: Both commands exit with code 125 before the extended timeout. Both new registries remain empty. The configured account owns the recorded subdomain. Both latest deployments predate the identity change in #2491. No deployment changes.
+
+## 10 · blocked
+
+Owner approves updating the two hosted Workers while preserving data. Verify deployment compatibility and identity first. Wait for review before publishing.
+
+## 11 · active
+
+Verify current build and independent project records against both deployments before updating.
+
+## 12 · blocked
+
+Both live Workers lack the account binding and use previous names. Keep them and their data unchanged. New projects require separate owner approval.
+
+Evidence: The provider returns 200 for both original names and 404 for both current names. Account, owner and plane match the original provisioning records. The existing fingerprints match only the earlier names. No provider writes occur.
+
+## 13 · blocked
+
+Provision both approved version 2 Workers under #2636. Preserve all earlier resources. Verify registration and deployment.
+
+## 14 · active
+
+Provision both approved version 2 Workers under #2636. Preserve all earlier resources. Verify registration and deployment.
+
+## 15 · blocked
+
+Prepared both private project bundles and two Python services. Kiri cannot inspect the required local image. Dark Tower does not respond. Await engine access before provisioning.
+
+Evidence: Two offline package checks pass with separate owner bindings and project names. Kiri reports the storage folder unavailable. No provider changes occur.
+
+## 16 · blocked
+
+Kiri can list images again. Resume approved provisioning and registration for both new Workers. Preserve the earlier deployments.
+
+## 17 · active
+
+The owner restores Kiri. The Mac can list images. Resume both approved project deployments.
+
+## 18 · blocked
+
+The generated namespace response rejects null diagnostic lists. Resume the first registration after #2655.
+
+Evidence: The provider returns both required namespace records. Public and preview access stay disabled.
+
+## 19 · active
+
+Rebuild the Mac operator with the new namespace schema. Wait for focused tests before the live retry.
+
+## 20 · active
+
+Check the second project without writes. The first project needs explicit recovery of a pending container step.
+
+Evidence: The first namespace read failed before creation. A later application list showed no match. Both addresses remain disabled.
+
+## 21 · active
+
+The second project passes independent readiness checks. Continue its approved registration. Keep the first journal unchanged.
+
+## 22 · blocked
+
+The second project needs the same pre-write recovery and a namespace page count fix. Keep both journals unchanged.
+
+Evidence: The second Worker passes image verification. Both public and preview addresses remain disabled.
+
+## 23 · active
+
+Build the operator and verify the original receipts on the Mac. Wait for provider checks before recovery.
+
+## 24 · active
+
+Both owners complete registration. Verify separate Python services with the same name and remove the test workloads.
+
+Evidence: Both projects pass recovery. The second sign-in succeeds on a normal retry after the provider offers its challenge.
+
+## 25 · waiting
+
+Both owners register and pass hosted Python checks. Signed cross-owner access and three other formats remain unverified.
+
+Evidence: On macOS, distinct replies use one service name. Both clients reject the foreign alias. Anonymous listing fails. Stopping the first service leaves the second available. Both final lists are empty.
+
+## 26 · waiting
+
+Both owners register and run separate Python services. The hosted Cloudflare check passes. Keep the signed cross-owner request and three publication checks open.
+
+Evidence: Job 155824635484 passes on commit 0a4651364 in pull request #2654. The live clients reject unknown aliases. A signed cross-owner check needs another sign-in. JavaScript, WebAssembly and Rust need approved publication endpoints.

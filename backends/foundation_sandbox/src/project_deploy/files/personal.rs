@@ -7,11 +7,11 @@ use crate::shared::personal_host::PersonalHostKey;
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::generated_api::PersonalAccessApplication;
 use foundation_deployment_cloudflare::deploy::wrangler::{
-    WranglerOutputLimits, prepare_wrangler_output,
+    prepare_wrangler_output, WranglerOutputLimits,
 };
 use foundation_deployment_cloudflare::deploy::{
-    Binding, ContainerImage, DeployError, DeploymentId, DeploymentPlan,
-    FoundationCloudflareDeployer, SecretStore, validate,
+    validate, Binding, ContainerImage, DeployError, DeploymentId, DeploymentPlan,
+    FoundationCloudflareDeployer, SecretStore,
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
@@ -19,19 +19,20 @@ use foundation_netio::DynNetClient;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    FileRegistry, REGISTRY, ensure_dir,
+    ensure_dir,
     provisioning::{PersonalMutation, ProvisioningJournal},
+    FileRegistry, REGISTRY,
 };
 use crate::host_client::HOST_IDENTITY_BINDING;
 use crate::native::deploy::{
-    CloudflareAccount, CloudflareDeploymentError, cloudflare_project_host,
-    provisioning_fingerprint, worker_host_identity,
+    cloudflare_project_host, provisioning_fingerprint, worker_host_identity, CloudflareAccount,
+    CloudflareDeploymentError,
 };
 use crate::project_deploy::{
-    DeploymentKey, RegistryError,
     storage::{DeploymentManager, DeploymentStore, DeploymentStoreProvider},
+    DeploymentKey, RegistryError,
 };
-use crate::shared::{Secret, ids::SandboxId, limits::SandboxLimits};
+use crate::shared::{ids::SandboxId, limits::SandboxLimits, Secret};
 
 const RECEIPT_FILE: &str = "personal.toml";
 
@@ -148,7 +149,25 @@ impl FileRegistry<NativeFs> {
         request: PersonalWorkerRequest<'_>,
     ) -> Result<(String, Option<Secret>), PersonalWorkerError> {
         let candidate = self
-            .provision_personal_worker_candidate(ctx, request)
+            .provision_personal_worker_candidate(ctx, request, None)
+            .await?;
+        Ok((candidate.endpoint, candidate.control_token))
+    }
+
+    /// Resume a protected Worker after confirming that a preliminary container read failed.
+    ///
+    /// The caller must confirm the failed read for this exact application from the original attempt.
+    ///
+    /// # Errors
+    /// Returns an error if the attempt, application, or provider state cannot be verified.
+    pub async fn recover_personal_worker_container(
+        &self,
+        ctx: &Ctx,
+        request: PersonalWorkerRequest<'_>,
+        name: &str,
+    ) -> Result<(String, Option<Secret>), PersonalWorkerError> {
+        let candidate = self
+            .provision_personal_worker_candidate(ctx, request, Some(name))
             .await?;
         Ok((candidate.endpoint, candidate.control_token))
     }
@@ -157,10 +176,11 @@ impl FileRegistry<NativeFs> {
         &self,
         ctx: &Ctx,
         request: PersonalWorkerRequest<'_>,
+        recovery: Option<&str>,
     ) -> Result<PersonalWorkerCandidate, PersonalWorkerError> {
         let account = request.host.account().to_owned();
         let plane = request.host.name().to_owned();
-        self.provision_personal_worker_inner(ctx, request)
+        self.provision_personal_worker_inner(ctx, request, recovery)
             .await
             .map_err(|source| match source {
                 PersonalWorkerError::Deploy(_)
@@ -182,6 +202,7 @@ impl FileRegistry<NativeFs> {
         &self,
         ctx: &Ctx,
         request: PersonalWorkerRequest<'_>,
+        recovery: Option<&str>,
     ) -> Result<PersonalWorkerCandidate, PersonalWorkerError> {
         let PersonalWorkerRequest {
             key,
@@ -205,6 +226,11 @@ impl FileRegistry<NativeFs> {
         validate_personal_inputs(with_cf_access, owner.owner(), team, &plan)?;
         let digest = owner.digest();
         let worker_name = format!("ewe-ph-{}", &digest[..56]);
+        if recovery.is_some_and(|name| !with_cf_access || name != worker_name) {
+            return Err(invalid(
+                "confirm the exact protected Worker container application",
+            ));
+        }
         plan.worker.name.clone_from(&worker_name);
         let [container] = plan.containers.as_mut_slice() else {
             return Err(invalid(
@@ -219,6 +245,11 @@ impl FileRegistry<NativeFs> {
         let host = cloudflare_project_host(engine, http, account, &worker_name, image)
             .await
             .map_err(Box::new)?;
+        if recovery.is_some() && host.image_id.is_none() {
+            return Err(invalid(
+                "container recovery needs the original immutable local image",
+            ));
+        }
         if expected_endpoint.is_some_and(|expected| expected != host.worker_url) {
             return Err(invalid(
                 "this client alias belongs to a different control plane",
@@ -234,7 +265,7 @@ impl FileRegistry<NativeFs> {
 
         self.check_key(key)?;
         let observed = host.api.worker_tag(&worker_name).await?;
-        if expected_endpoint.is_some() && observed.is_none() {
+        if (recovery.is_some() || expected_endpoint.is_some()) && observed.is_none() {
             return Err(invalid("the saved Worker identity changed"));
         }
         let manager = DeploymentManager::client(
@@ -276,6 +307,15 @@ impl FileRegistry<NativeFs> {
         let journal =
             ProvisioningJournal::open(ctx, repository, &directory, owner, &worker_name).await?;
         let bootstrap = journal.bootstrap().await;
+        if recovery.is_some()
+            && (record.worker_tag.is_none()
+                || record.access.is_none()
+                || record.managed_policy_id.is_none())
+        {
+            return Err(invalid(
+                "recovery requires the saved Worker and Access receipts",
+            ));
+        }
         let deployed = if let Some(tag) = &record.worker_tag {
             let deployed = host.api.personal_worker_deployed(tag).await?;
             if !deployed && expected_endpoint.is_some() {
@@ -286,6 +326,11 @@ impl FileRegistry<NativeFs> {
             false
         };
         if let Some(application) = host.api.application(&worker_name).await? {
+            if recovery.is_some() {
+                return Err(invalid(
+                    "a container application already occupies the recovery name",
+                ));
+            }
             if journal.known_container(&worker_name).await.as_deref() != Some(&application.id) {
                 return Err(invalid(
                     "a container already occupies the personal deployment name without a verified receipt; inspect the provider resource before retrying",
@@ -333,7 +378,14 @@ impl FileRegistry<NativeFs> {
         .await?;
         let fingerprint =
             provisioning_fingerprint(ctx, &plan, host.image_id.as_deref(), Some(&bundle)).await?;
-        let resume = journal.begin(fingerprint).await?;
+        let (resume, recovery_deployment) = if let Some(name) = recovery {
+            let (resume, deployment) = journal
+                .begin_container_recovery(&fingerprint, name, record.worker_tag.as_deref())
+                .await?;
+            (resume, Some(deployment))
+        } else {
+            (journal.begin(fingerprint).await?, None)
+        };
         let tag = if let Some(saved) = &record.worker_tag {
             saved.clone()
         } else {
@@ -466,7 +518,13 @@ impl FileRegistry<NativeFs> {
                 .with_api(Arc::new(provider.clone()))
                 .with_secrets(secrets),
         );
-        let outcome = FoundationCloudflareDeployer::new()
+        let deployer = FoundationCloudflareDeployer::new();
+        if let (Some(name), Some(deployment)) = (recovery, recovery_deployment) {
+            deployer
+                .recover_container_prewrite(&deployment_ctx, &plan, name, &deployment)
+                .await?;
+        }
+        let outcome = deployer
             .deploy_prepared(deployment_ctx.clone(), plan, bundle)
             .await?;
         let outcome = host

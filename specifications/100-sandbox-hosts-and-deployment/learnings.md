@@ -1913,3 +1913,41 @@ A Worker address can serve successive deployments. A delayed sign-in must confir
 
 A second build can replace the operator during invitation expiry. Keep a private copy for each replay.
 A readiness callback wakes the Create stream when progress arrives. Unsupported sources terminate without a polling fallback.
+
+## Personal Worker registration on 19 December 2026
+
+Both original Workers lack the account binding. Their physical names differ from the current identity format.
+Changing only the code cannot make the existing names valid. A new name selects separate storage.
+Each upload must match the final project bindings and container name.
+A successful Kiri version check does not prove that the engine can inspect the local guest image.
+
+## Cloudflare deployment identifiers
+
+The initial upload returns a compact version identifier in the deployment field.
+The deployment detail operation accepts a separate identifier. Adding dashes to the version identifier still returns status 404.
+The active deployment lists the exact uploaded version at 100 percent. Check that relationship before continuing.
+
+## Published guest verification
+
+The first Worker retry retains the upload receipt and checks the active version before continuing.
+Kiri returns the saved repository digest for the published tag and an empty list for the local image identifier.
+Both references select the same image. Check both the image identifier and repository digest on the published tag.
+
+The live retry confirms the published tag. Tests reject a moved tag, missing digests, and a digest from another repository.
+
+## Namespace diagnostics and container recovery
+
+Cloudflare can return null diagnostic lists for a successful namespace request. Only that operation needs a schema change.
+A failed preliminary read can leave a pending container step. An empty application list cannot prove that no write occurred.
+
+## Namespace page counts and pending writes
+
+Cloudflare returns the record total and page size without a page total. Validate the counts across all pages.
+The operator reserves each write after the preliminary reads. A lost write response blocks recovery.
+The recovery command requires evidence that a preliminary read failed before the original creation request.
+
+## Live registration after recovery
+
+The second Worker initially offers no managed sign-in challenge. Issue #2660 tracks the diagnostic.
+After the challenge appears, the original command completes registration without another recovery confirmation.
+An unknown alias tests local routing. It cannot prove how a remote endpoint handles a signed request from another owner.

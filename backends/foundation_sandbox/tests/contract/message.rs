@@ -483,7 +483,9 @@ fn workload_status_is_registered_as_a_unary_procedure() {
 
     let mut router = Router::new();
     register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));
-    let receipt = WorkloadReceipt { id: "fixture-receipt".into() };
+    let receipt = WorkloadReceipt {
+        id: "fixture-receipt".into(),
+    };
     let request = SimpleIncomingRequest::builder()
         .with_parsed_url("http://test/ewe.sandbox.control.v1.SandboxService/WorkloadStatus")
         .with_proto(Proto::HTTP11)
@@ -492,7 +494,8 @@ fn workload_status_is_registered_as_a_unary_procedure() {
         .with_body(SendSafeBody::Bytes(serde_json::to_vec(&receipt).unwrap()))
         .build()
         .expect("build the unary status request");
-    let response = crate::pool::block_on(router.into_handler().dispatch(Ctx::host(), request));
+    let response =
+        futures::executor::block_on(router.into_handler().dispatch(Ctx::host(), request));
     assert_eq!(response.status, Status::NotImplemented);
 }
 

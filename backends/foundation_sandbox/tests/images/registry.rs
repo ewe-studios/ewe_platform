@@ -11,15 +11,15 @@ use std::time::Duration;
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::artifacts::sha256_hex;
-use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::native::images::import::{
     ImageImporter, ImageSource, ImportOptions, ImportReport,
 };
 use foundation_sandbox::native::images::registry::{
-    OciDescriptor, OciReference, RegistryClient, RegistryOptions, digest_hex,
+    digest_hex, OciDescriptor, OciReference, RegistryClient, RegistryOptions,
 };
+use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::control::testing::{
-    FakeProcessSpawner, ScriptedSlave, SimDriver, in_memory_connector,
+    in_memory_connector, FakeProcessSpawner, ScriptedSlave, SimDriver,
 };
 use foundation_sandbox::shared::control::{
     ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider,
@@ -30,9 +30,9 @@ use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
 use foundation_sandbox::shared::spec::GuestArch;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
-use super::registry_server::{BlobBody, FakeRegistry, tar_with};
+use super::registry_server::{tar_with, BlobBody, FakeRegistry};
 use super::support::TempDir;
 
 /// The media type of an uncompressed layer.

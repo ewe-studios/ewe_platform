@@ -693,7 +693,10 @@ fn personal_token_cannot_cross_account_or_endpoint() {
             host,
         };
         let selected = endpoint(host.clone(), url);
-        assert_eq!(credentials.read_for(&selected, &reference).await.unwrap(), token);
+        assert_eq!(
+            credentials.read_for(&selected, &reference).await.unwrap(),
+            token
+        );
         for wrong in [
             endpoint(other, url),
             endpoint(host, "https://another.example.test"),

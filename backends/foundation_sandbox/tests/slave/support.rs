@@ -343,7 +343,9 @@ impl Caller {
         &self,
         request: ExecRequest,
     ) -> Result<ServerStream<ExecEventMsg>, ErrorTrace<ConnectError>> {
-        self.client.exec(Self::rpc_ctx(), Request::new(request)).await
+        self.client
+            .exec(Self::rpc_ctx(), Request::new(request))
+            .await
     }
 
     /// Reads the retained events of a completed background command.

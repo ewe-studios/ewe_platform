@@ -17,7 +17,8 @@
 
 use std::io;
 use std::net::SocketAddr;
-use std::time::Instant;
+
+use foundation_core::valtron::ReadinessInstant;
 
 use super::netstack::{OverlayListener, OverlayStream, OverlayUdp};
 use super::DataPlane;
@@ -620,7 +621,7 @@ impl DataPlane for TunDataPlane {
         }
     }
 
-    fn poll(&mut self, _now: Instant) -> Option<Instant> {
+    fn poll(&mut self, _now: ReadinessInstant) -> Option<ReadinessInstant> {
         // The kernel drives all timers; nothing to advance in-process.
         None
     }

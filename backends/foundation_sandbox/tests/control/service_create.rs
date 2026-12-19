@@ -344,8 +344,8 @@ fn create_stream_waits_for_each_progress_point_without_self_waking() {
     };
     let stream = CreateStream::new(Box::new(SendWrapper::new(source)), None);
     let mut stream = StreamParkingFutureStream::new(stream).with_progress();
-    let wakes = Arc::new(WakeCount::default());
-    let waker = futures::task::waker(wakes.clone());
+    let wake_count = Arc::new(WakeCount::default());
+    let waker = futures::task::waker(wake_count.clone());
     let mut context = Context::from_waker(&waker);
 
     for (index, expected) in [CreateProgress::Preparing, CreateProgress::SubstrateStarted]
@@ -353,14 +353,14 @@ fn create_stream_waits_for_each_progress_point_without_self_waking() {
         .enumerate()
     {
         assert!(Pin::new(&mut stream).poll_next(&mut context).is_pending());
-        assert_eq!(wakes.0.load(Ordering::SeqCst), index);
+        assert_eq!(wake_count.0.load(Ordering::SeqCst), index);
         available.store(index + 1, Ordering::SeqCst);
         parked
             .lock()
             .unwrap()
             .take()
             .expect("readiness was registered")();
-        assert_eq!(wakes.0.load(Ordering::SeqCst), index + 1);
+        assert_eq!(wake_count.0.load(Ordering::SeqCst), index + 1);
         assert!(matches!(
             Pin::new(&mut stream).poll_next(&mut context),
             Poll::Ready(Some(Stream::Pending(observed))) if observed == expected
@@ -374,5 +374,5 @@ fn create_stream_waits_for_each_progress_point_without_self_waking() {
         Pin::new(&mut stream).poll_next(&mut context),
         Poll::Ready(None)
     ));
-    assert_eq!(wakes.0.load(Ordering::SeqCst), 2);
+    assert_eq!(wake_count.0.load(Ordering::SeqCst), 2);
 }

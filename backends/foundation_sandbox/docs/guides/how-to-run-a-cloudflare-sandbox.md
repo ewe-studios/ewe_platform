@@ -186,6 +186,17 @@ Both RPC paths return an error with no service bytes.
 A direct Hypertext Transfer Protocol (HTTP) request to the same service path returns status 404.
 The fixture stops both temporary workloads after the check.
 
+The check passes on 19 December 2026 on Apple silicon macOS with Kiri and Wrangler 4.156.2.
+A local test change adds a second case with two owners in one account.
+Both owners use the same workload name. Each owner receives the correct Python reply through both service paths.
+The Worker rejects anonymous requests and requests from the other owner.
+Each workload stays active after the Worker denies a stop request.
+
+Kiri lists seven stopped guests and eight running proxies after this run.
+Compare the new container names with the exact names in the test log.
+Stop only the matching proxies. Remove only the new containers that match the log.
+The final container and image lists match the original lists. See issue #2649.
+
 ### Check a rejected upload
 
 On the Mac, use the preview Worker module and Wrangler from the class check.

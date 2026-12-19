@@ -4,10 +4,10 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use foundation_connectrpc::shared::transport::Transport;
 use foundation_context::Ctx;
 use foundation_core::valtron::{TaskIterator, TaskStatus};
-use foundation_deployment_cloudflare::deploy::ContainerImage;
-use foundation_netio::DynNetClient;
+use foundation_deployment_cloudflare::deploy::{ContainerImage, DeployError};
 use foundation_netio::shared::client::http_client::{
     BoxedSseFutureStream, BoxedSseIterator, HttpClient,
 };
@@ -23,19 +23,27 @@ use foundation_netio::websocket::shared::client::{
 };
 use foundation_netio::websocket::shared::connector::{WebSocketConnector, WsExchangeTask};
 use foundation_netio::websocket::shared::error::WebSocketError;
+use foundation_netio::DynNetClient;
 use foundation_sandbox::native::deploy::{
-    CloudflareAccount, CloudflareDeploymentError, cloudflare_project_host_for_image,
-    verify_personal_control_plane,
+    cloudflare_project_host_for_image, verify_personal_control_plane, CloudflareAccount,
+    CloudflareDeploymentError,
 };
 use foundation_sandbox::project_deploy::tasks::PresetForm;
-use foundation_sandbox::project_deploy::{DeploymentVerification, verify_deployment_address};
+use foundation_sandbox::project_deploy::{verify_deployment_address, DeploymentVerification};
+use foundation_sandbox::shared::driver::SlaveEndpoint;
+use foundation_sandbox::shared::error::SandboxResult;
+#[cfg(unix)]
+use foundation_sandbox::shared::host::{ChildProcess, ProcessSpawner, ProcessSpec};
+use foundation_sandbox::shared::host::{HostConfig, SandboxHost, SlaveConnector};
 #[cfg(unix)]
 use foundation_sandbox::shared::ids::SandboxId;
+#[cfg(unix)]
+use foundation_sandbox::shared::BoxFuture;
 use foundation_sandbox::shared::{
-    Secret,
     limits::SandboxLimits,
     personal_host::PersonalHostKey,
     rpc::messages::{ListResponse, ProbeResponse},
+    Secret,
 };
 use sha2::{Digest, Sha256};
 
@@ -628,7 +636,7 @@ fn image_inspection_engine() -> (
 }
 
 fn image_registry_engine(
-    replies: Vec<(&'static str, &'static str, serde_json::Value)>,
+    replies: Vec<(String, &'static str, serde_json::Value)>,
 ) -> (
     foundation_deployment_docker::client::DockerClient,
     std::thread::JoinHandle<()>,
@@ -641,12 +649,12 @@ fn image_registry_engine(
     let fixture = std::thread::spawn(move || {
         let preparation = [
             (
-                "/version",
+                "/version".into(),
                 "200 OK",
                 serde_json::json!({"ApiVersion":"1.47","MinAPIVersion":"1.24"}),
             ),
             (
-                "/json",
+                "/images/guest:latest/json".into(),
                 "200 OK",
                 serde_json::json!({"Id": format!("sha256:{}", "a".repeat(64)), "Os":"linux","Architecture":"amd64"}),
             ),
@@ -657,7 +665,7 @@ fn image_registry_engine(
                 .set_read_timeout(Some(std::time::Duration::from_secs(3)))
                 .unwrap();
             let mut lines = BufReader::new(&mut stream).lines();
-            assert!(lines.next().unwrap().unwrap().contains(path));
+            assert!(lines.next().unwrap().unwrap().contains(&path));
             for line in lines {
                 if line.unwrap().is_empty() {
                     break;
@@ -673,7 +681,7 @@ fn image_registry_engine(
 #[test]
 fn a_fresh_personal_worker_never_adopts_an_occupied_container_name() {
     use foundation_nativeapis::native::vfs::NativeFs;
-    use foundation_sandbox::native::deploy::{CloudflareDeployment, cloudflare_with_docker};
+    use foundation_sandbox::native::deploy::{cloudflare_with_docker, CloudflareDeployment};
 
     let scratch = tempfile::tempdir().unwrap();
     let (engine, fixture) = image_inspection_engine();
@@ -813,7 +821,7 @@ fn personal_project_checks_the_saved_access_app_and_policy_before_upload() {
     };
     use foundation_nativeapis::native::vfs::NativeFs;
     use foundation_sandbox::project_deploy::{
-        DeploymentKey, FileRegistry, PersonalWorkerRequest, storage::DeploymentManager,
+        storage::DeploymentManager, DeploymentKey, FileRegistry, PersonalWorkerRequest,
     };
 
     struct NoSecrets;
@@ -889,6 +897,7 @@ fn personal_project_checks_the_saved_access_app_and_policy_before_upload() {
     }
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 fn saved_access_preflight(worker: &str, tag: &str, target: &str) -> VecDeque<ProviderStep> {
     let scripts = || {
         step(
@@ -968,23 +977,45 @@ fn direct_reservation_attempt(
     run_direct_provisioning(root, owner, &api)
 }
 
+/// The provisioning fixture uses only the local registry.
+struct RegistryOnlyHost;
+
+impl SlaveConnector for RegistryOnlyHost {
+    fn connect(
+        &self,
+        _ctx: &Ctx,
+        _endpoint: &SlaveEndpoint,
+        _limits: &SandboxLimits,
+    ) -> SandboxResult<Arc<dyn Transport>> {
+        panic!("provisioning must not connect to a sandbox");
+    }
+}
+
+#[cfg(unix)]
+impl ProcessSpawner for RegistryOnlyHost {
+    fn spawn(&self, _spec: ProcessSpec) -> BoxFuture<'_, SandboxResult<Box<dyn ChildProcess>>> {
+        panic!("provisioning must not start a host process");
+    }
+
+    fn is_running(&self, _pid: u32) -> bool {
+        panic!("provisioning must not check a host process");
+    }
+}
+
 fn run_direct_provisioning(
     root: &std::path::Path,
     owner: &PersonalHostKey,
     api: &Arc<Api>,
 ) -> String {
     use foundation_nativeapis::native::vfs::NativeFs;
-    use foundation_sandbox::native::deploy::{CloudflareDeployment, cloudflare_with_docker};
-    use foundation_sandbox::shared::control::testing::{
-        FakeProcessSpawner, ScriptedSlave, in_memory_connector,
-    };
-    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+    use foundation_sandbox::native::deploy::{cloudflare_with_docker, CloudflareDeployment};
 
     let ctx = Ctx::host();
     ctx.store(NativeFs::for_host(root).unwrap());
     ctx.store(SandboxHost {
-        processes: Arc::new(FakeProcessSpawner::new()),
-        connector: in_memory_connector(Arc::new(ScriptedSlave::new())),
+        #[cfg(unix)]
+        processes: Arc::new(RegistryOnlyHost),
+        connector: Arc::new(RegistryOnlyHost),
         config: Arc::new(HostConfig {
             registry_dir: root.join("registry"),
             ..HostConfig::default()
@@ -1068,6 +1099,69 @@ fn direct_provisioning_refuses_foreign_and_unreadable_progress_without_changes()
     }
 }
 
+fn confirm_registry_image(
+    replies: Vec<(String, &'static str, serde_json::Value)>,
+    saved: &str,
+) -> Result<String, DeployError> {
+    let (engine, fixture) = image_registry_engine(replies);
+    let api = Arc::new(Api {
+        steps: Some(Mutex::new(VecDeque::from([
+            step(
+                "GET",
+                "/workers/subdomain",
+                serde_json::json!({"subdomain":"test"}),
+            ),
+            step(
+                "POST",
+                "/containers/registries/registry.cloudflare.com/credentials",
+                serde_json::json!({"account_id": ACCOUNT, "registry_host": "registry.cloudflare.com",
+                    "password": "fixture-registry-secret", "username":"fixture"}),
+            ),
+        ]))),
+        ..Api::default()
+    });
+    let result = crate::pool::block_on(async {
+        let project = cloudflare_project_host_for_image(
+            Some(engine),
+            api.client(),
+            account(),
+            WORKER,
+            &ContainerImage::LocalImage("guest:latest".into()),
+        )
+        .await
+        .expect("prepare the guest image");
+        let images = project
+            .deployment
+            .images
+            .expect("the Docker image publisher");
+        images
+            .confirm_image(&images.reference("guest"), Some(saved))
+            .await
+    });
+    if let Err(error) = &result {
+        assert!(
+            !error.to_string().contains("fixture-registry-secret"),
+            "{error}"
+        );
+    }
+    assert!(api.steps.as_ref().unwrap().lock().unwrap().is_empty());
+    fixture.join().unwrap();
+    result
+}
+
+fn registry_descriptor(digest: String) -> serde_json::Value {
+    use foundation_deployment_docker::generated::json::{DistributionInspect, OCIDescriptor};
+
+    serde_json::to_value(DistributionInspect {
+        descriptor: OCIDescriptor {
+            digest: Some(digest),
+            ..OCIDescriptor::default()
+        },
+        platforms: Vec::new(),
+    })
+    .unwrap()
+}
+
 #[test]
 fn registry_confirmation_rejects_denied_or_changed_image_descriptors() {
     let observed = format!("sha256:{}", "b".repeat(64));
@@ -1082,53 +1176,75 @@ fn registry_confirmation_rejects_denied_or_changed_image_descriptors() {
         ),
         ("200 OK", "the registry image digest changed"),
     ] {
-        let (engine, fixture) = image_registry_engine(vec![(
-            "/distribution/",
-            status,
-            serde_json::json!({"Descriptor": {"digest": observed}, "Platforms": []}),
-        )]);
-        let api = Arc::new(Api {
-            steps: Some(Mutex::new(VecDeque::from([
-                step(
-                    "GET",
-                    "/workers/subdomain",
-                    serde_json::json!({"subdomain":"test"}),
-                ),
-                step(
-                    "POST",
-                    "/containers/registries/registry.cloudflare.com/credentials",
-                    serde_json::json!({"account_id": ACCOUNT, "registry_host": "registry.cloudflare.com",
-                        "password": "fixture-registry-secret", "username":"fixture"}),
-                ),
-            ]))),
-            ..Api::default()
-        });
-        let error = crate::pool::block_on(async {
-            let project = cloudflare_project_host_for_image(
-                Some(engine),
-                api.client(),
-                account(),
-                WORKER,
-                &ContainerImage::LocalImage("guest:latest".into()),
-            )
-            .await
-            .expect("prepare the guest image");
-            let images = project
-                .deployment
-                .images
-                .expect("the Docker image publisher");
-            images
-                .confirm_image(&images.reference("guest"), Some(&saved))
-                .await
-                .expect_err("the recorded registry digest is required")
-        });
+        let error = confirm_registry_image(
+            vec![(
+                "/distribution/".into(),
+                status,
+                registry_descriptor(observed.clone()),
+            )],
+            &saved,
+        )
+        .expect_err("the recorded registry digest is required");
         assert!(error.to_string().contains(diagnostic), "{error}");
-        assert!(
-            !error.to_string().contains("fixture-registry-secret"),
-            "{error}"
+    }
+}
+
+#[test]
+fn registry_confirmation_checks_source_and_exact_digest_on_published_tag() {
+    use foundation_deployment_docker::generated::json::ImageInspect;
+
+    let source = "a".repeat(64);
+    let digest = format!("sha256:{}", "b".repeat(64));
+    let repository = format!("registry.cloudflare.com/{ACCOUNT}/guest");
+    let tag = format!("{repository}:{source}");
+    let saved = format!("{repository}@{digest}");
+    let moved_tag_id = format!("sha256:{}", "c".repeat(64));
+    let source_id = format!("sha256:{source}");
+    let other_repository = format!("{repository}-other@{digest}");
+
+    for (name, id, repo_digests, expected) in [
+        ("matching tag", &source_id, Some(vec![saved.clone()]), true),
+        ("moved tag", &moved_tag_id, Some(vec![saved.clone()]), false),
+        ("absent digests", &source_id, None, false),
+        ("empty digests", &source_id, Some(Vec::new()), false),
+        (
+            "other repository",
+            &source_id,
+            Some(vec![other_repository]),
+            false,
+        ),
+    ] {
+        let image = ImageInspect {
+            id: Some(id.clone()),
+            repo_digests,
+            ..ImageInspect::default()
+        };
+        let result = confirm_registry_image(
+            vec![
+                (
+                    format!("/distribution/{tag}/json"),
+                    "200 OK",
+                    registry_descriptor(digest.clone()),
+                ),
+                (
+                    format!("/images/{tag}/json"),
+                    "200 OK",
+                    serde_json::to_value(image).unwrap(),
+                ),
+            ],
+            &saved,
         );
-        assert!(api.steps.as_ref().unwrap().lock().unwrap().is_empty());
-        fixture.join().unwrap();
+        if expected {
+            assert_eq!(result.unwrap(), saved, "{name}");
+        } else {
+            let error = result.expect_err(name);
+            assert!(
+                error
+                    .to_string()
+                    .contains("the registry digest does not identify the pushed image"),
+                "{name}: {error}"
+            );
+        }
     }
 }
 
@@ -1139,7 +1255,7 @@ fn stale_owner_registration_cannot_confirm_a_new_candidate_at_the_same_address()
     use foundation_deployment_cloudflare::deploy::DeploymentId;
     use foundation_nativeapis::native::vfs::NativeFs;
     use foundation_sandbox::project_deploy::{
-        DeploymentKey, FileRegistry, storage::DeploymentManager,
+        storage::DeploymentManager, DeploymentKey, FileRegistry,
     };
     use std::os::unix::fs::PermissionsExt;
 

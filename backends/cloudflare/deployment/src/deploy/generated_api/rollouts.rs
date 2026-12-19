@@ -102,8 +102,11 @@ impl GeneratedCloudflareApi {
             }
             active.clone()
         } else {
-            self.start_rollout(&application_id, desired.clone(), tracker.is_some())
-                .await?
+            self.run_container_mutation(
+                &application.name,
+                self.start_rollout(&application_id, desired.clone(), tracker.is_some()),
+            )
+            .await?
         };
         if let Some(tracker) = tracker {
             if rollout.id.is_empty() {

@@ -702,7 +702,7 @@ fn late_admission_preserves_execution_budget_and_complete_retention() {
         ));
         advance(2);
         assert!(!slot.expire(&ctx).await.unwrap());
-        assert!(storage.keys().is_empty());
+        assert_eq!(storage.keys(), Vec::<String>::new());
         assert!(slot.claim(&ctx, &caller).await.is_err());
     });
 }
@@ -862,7 +862,7 @@ fn reopened_slot_rejects_replay_after_activation_aborts() {
         original.abort(&caller).await.unwrap();
         drop(original);
 
-        assert!(storage.keys().is_empty());
+        assert_eq!(storage.keys(), Vec::<String>::new());
         let replay = open()
             .claim_for_activation(&ctx, &caller, budget, || {
                 panic!("an aborted claim must not run again")

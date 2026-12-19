@@ -31,14 +31,14 @@ mod real {
     use foundation_deployment_docker::DockerClient;
     use foundation_sandbox::native::docker::api::DockerApi;
     use foundation_sandbox::native::firecracker::driver::FirecrackerDriver;
-    use foundation_sandbox::native::images::ImageStore;
-    use foundation_sandbox::native::images::build::BuildOptions;
     use foundation_sandbox::native::images::build::executor::{
         BuildEvent, BuildProgress, ImageBuilder,
     };
+    use foundation_sandbox::native::images::build::BuildOptions;
     use foundation_sandbox::native::images::import::{ImageImporter, ImageSource, ImportOptions};
     use foundation_sandbox::native::images::registry::RegistryOptions;
     use foundation_sandbox::native::images::sandboxfile::Sandboxfile;
+    use foundation_sandbox::native::images::ImageStore;
     use foundation_sandbox::shared::command::Command;
     use foundation_sandbox::shared::control::{
         ManagerConfig, MemoryRecordStore, SandboxHandle, SandboxManager, SandboxProvider,
@@ -712,11 +712,9 @@ mod real {
         assert_ne!(image.tag, "ewe-e2e-owners:1");
         assert!(image.exists().expect("inspect the owner image tag"));
         image.remove().expect("remove the owner image tag");
-        assert!(
-            !image
-                .exists()
-                .expect("confirm the owner image tag is absent")
-        );
+        assert!(!image
+            .exists()
+            .expect("confirm the owner image tag is absent"));
     }
 
     /// Writes one sparse tar with the file `big` of `size` bytes.
@@ -1063,11 +1061,11 @@ mod krun {
 
     use foundation_context::Ctx;
     use foundation_core::env;
-    use foundation_sandbox::native::images::ImageStore;
-    use foundation_sandbox::native::images::build::BuildOptions;
     use foundation_sandbox::native::images::build::executor::ImageBuilder;
+    use foundation_sandbox::native::images::build::BuildOptions;
     use foundation_sandbox::native::images::import::ImageImporter;
     use foundation_sandbox::native::images::sandboxfile::Sandboxfile;
+    use foundation_sandbox::native::images::ImageStore;
     use foundation_sandbox::native::libkrun::driver::LibkrunDriver;
     use foundation_sandbox::shared::control::{
         ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider,

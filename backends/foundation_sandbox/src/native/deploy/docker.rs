@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use base64::{Engine as _, engine::general_purpose::URL_SAFE};
+use base64::{engine::general_purpose::URL_SAFE, Engine as _};
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
     CloudflareDeployHost, ContainerImage, DeployError, DeployFuture, DeploymentOutcome,
@@ -14,16 +14,16 @@ use foundation_deployment_docker::client::DockerClient;
 use foundation_deployment_docker::error::DockerError;
 use foundation_deployment_docker::generated::auth::AuthConfig;
 use foundation_deployment_docker::generated::json::{
-    DistributionInspectArgs, distribution_inspect_request,
+    distribution_inspect_request, DistributionInspectArgs,
 };
-use foundation_netio::DynNetClient;
 use foundation_netio::shared::http::SimpleHeader;
+use foundation_netio::DynNetClient;
 
 use super::{
-    CloudflareDeployment, CloudflareDeploymentError, cloudflare, personal_worker_name, valid_token,
+    cloudflare, personal_worker_name, valid_token, CloudflareDeployment, CloudflareDeploymentError,
 };
 use crate::native::driver_files::{files, path_exists};
-use crate::shared::{Secret, limits::SandboxLimits};
+use crate::shared::{limits::SandboxLimits, Secret};
 
 const REGISTRY: &str = "registry.cloudflare.com";
 const API: &str = "https://api.cloudflare.com/client/v4";
@@ -620,7 +620,7 @@ impl ImageBuilder for DockerImagePublisher {
             }
             let source = format!("sha256:{}", self.image_id);
             let image =
-                self.engine.image_inspect(&source).await.map_err(|error| {
+                self.engine.image_inspect(&tag).await.map_err(|error| {
                     push_failure(&tag, "checking the pushed Docker image", error)
                 })?;
             if image.id.as_deref() != Some(&source)

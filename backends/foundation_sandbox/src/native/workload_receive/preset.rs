@@ -3,8 +3,8 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use foundation_context::Ctx;
+use foundation_sandbox_release::preset::{resolve_preset, PresetArtifacts, PresetReference};
 use foundation_sandbox_release::KernelDriver;
-use foundation_sandbox_release::preset::{PresetArtifacts, PresetReference, resolve_preset};
 
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{WorkloadKind, WorkloadRequirements};
@@ -47,9 +47,9 @@ impl WorkloadStartupSecrets {
     #[must_use]
     pub fn new(
         resolve: impl Fn(SlaveName, PresetStartup, String) -> BoxFuture<'static, SandboxResult<Secret>>
-        + Send
-        + Sync
-        + 'static,
+            + Send
+            + Sync
+            + 'static,
     ) -> Self {
         Self(Arc::new(resolve))
     }

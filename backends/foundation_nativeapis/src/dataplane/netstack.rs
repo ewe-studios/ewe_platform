@@ -22,9 +22,10 @@ use std::collections::{BTreeMap, VecDeque};
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use foundation_context::Ctx;
+use foundation_core::valtron::ReadinessInstant;
 use smoltcp::iface::{Config, Interface, SocketHandle, SocketSet};
 use smoltcp::phy::{Checksum, Device, DeviceCapabilities, Medium};
 use smoltcp::socket::{tcp, udp};
@@ -210,8 +211,8 @@ struct Inner {
     device: TunnDevice,
     iface: Interface,
     sockets: SocketSet<'static>,
-    /// Base wall-clock instant that smoltcp's monotonic clock is measured from.
-    base: Instant,
+    /// Monotonic instant that marks the start of the smoltcp clock.
+    base: ReadinessInstant,
     /// Next ephemeral local port for outbound connections.
     next_port: u16,
     /// One-shot wakers fired when a socket becomes readable.
@@ -249,7 +250,7 @@ struct ListenQueue {
 }
 
 impl Inner {
-    fn smol_now(&self, now: Instant) -> SmolInstant {
+    fn smol_now(&self, now: ReadinessInstant) -> SmolInstant {
         let elapsed = now.saturating_duration_since(self.base);
         // smoltcp keeps time as signed microseconds. Saturate rather than wrap: an
         // elapsed time above `i64::MAX` microseconds is far beyond any session lifetime.
@@ -257,7 +258,7 @@ impl Inner {
         SmolInstant::from_micros(micros)
     }
 
-    fn to_instant(&self, instant: SmolInstant) -> Instant {
+    fn to_instant(&self, instant: SmolInstant) -> ReadinessInstant {
         // `max(0)` removes the sign before the widening conversion, so the value fits.
         let micros = u64::try_from(instant.total_micros().max(0)).unwrap_or(0);
         self.base + Duration::from_micros(micros)
@@ -615,7 +616,7 @@ impl DataPlane for NetStack {
             .push_back(packet.to_vec());
     }
 
-    fn poll(&mut self, now: Instant) -> Option<Instant> {
+    fn poll(&mut self, now: ReadinessInstant) -> Option<ReadinessInstant> {
         let mut guard = self.inner.lock().expect("netstack mutex poisoned");
         let inner = &mut *guard;
         let timestamp = inner.smol_now(now);

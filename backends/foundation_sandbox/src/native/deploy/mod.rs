@@ -3,8 +3,8 @@
 mod docker;
 
 pub use docker::{
-    CloudflareAccount, CloudflareProjectHost, cloudflare_on_native_host, cloudflare_project_host,
-    cloudflare_project_host_for_image, cloudflare_with_docker,
+    cloudflare_on_native_host, cloudflare_project_host, cloudflare_project_host_for_image,
+    cloudflare_with_docker, CloudflareAccount, CloudflareProjectHost,
 };
 
 use std::path::PathBuf;
@@ -19,12 +19,12 @@ use foundation_deployment_cloudflare::deploy::{
 };
 use sha2::{Digest, Sha256};
 
-use crate::host_client::{HOST_IDENTITY_BINDING, HostIdentity};
-use crate::shared::Secret;
+use crate::host_client::{HostIdentity, HOST_IDENTITY_BINDING};
 use crate::shared::control::{SandboxProvider, SandboxRpcClient};
 use crate::shared::error::SandboxError;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::personal_host::PersonalHostKey;
+use crate::shared::Secret;
 use foundation_netio::{DynNetClient, HttpClientBuilder};
 
 struct DirectProvisioning {

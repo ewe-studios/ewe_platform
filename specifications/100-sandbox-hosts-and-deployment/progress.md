@@ -2897,3 +2897,55 @@ On macOS and Dark Tower Linux, 36 contract tests and nine readiness and WireGuar
 The router exposes exactly 28 methods. The test for #2616 sends one request to WorkloadStatus and verifies unary dispatch.
 The replay for #2618 uses one operator build across fresh processes and the original 120-second expiry.
 The progress stream delivers two events in order without waking itself. Issues #1794 and #1808 remain open.
+
+## Personal Worker preparation on 19 December 2026
+
+The owner approves two new personal Workers under #2636. Both previous deployments remain unchanged.
+The [deployment plan](features/05-cloud-hosts/plan.md#two-new-personal-workers-for-issue-2636) keeps their storage separate.
+Both private upload packages pass offline checks on the Mac. Each project has its own empty client registry.
+Kiri cannot inspect the required local Linux image. Dark Tower does not answer the connection request.
+No provider write occurs. Verify the guest image before provisioning or requesting another sign-in.
+
+## Private Python services and hosted setup on 19 December 2026
+
+Kiri now reads the guest image. The local [private service check](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services) passes with both owners in one account.
+The extra case uses the local test edit. Issue #2649 tracks cleanup of the remaining containers.
+The first new Worker exists with its public and preview addresses disabled.
+Issue #2650 blocks verification of the bootstrap deployment. Preserve the saved receipt and retry after verification.
+The second deployment waits for the first recovery check.
+
+## Bootstrap recovery for #2650
+
+The Mac passes 40 provider tests and 20 sandbox preset tests.
+The live retry verifies the saved upload without another upload. The project records the Access application and its policy.
+Issue #2652 blocks the image check. The first registration remains incomplete. The second project waits.
+
+## Image confirmation for #2652
+
+All 18 preset engine tests pass on the Mac. Strict package Clippy passes. Issue #2653 tracks a dependency warning.
+The first live project passes the image check. The container namespace read fails before sign-in.
+
+## Namespace verification for #2655
+
+The Mac passes all 42 container tests. The generator check and formatting pass.
+The first project records a pending container operation before the namespace read fails. No matching application appears.
+The owner approves the recovery plan for #2656. The second project passes the initial checks.
+
+## Container recovery for #2656 and #2657
+
+Both projects stop during namespace reads before the operator sends a container creation request.
+The operator now verifies the pending application, deployment, namespace and image. It records recovery before creation.
+The Mac passes two command tests, 22 preset tests, four pagination tests and seven existing deployment tracking tests.
+Provider tests cover missing applications, conflicting evidence, failed reads and uncertain writes. Strict provider Clippy passes.
+Live recovery and both client registrations remain open.
+
+## Live recovery and Python verification on 19 December 2026
+
+Both projects pass recovery on macOS. Each operator records one confirmation and keeps the original receipts.
+Both owners register and list workloads with separate clients. Both new Workers remain available.
+The [provisioning guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) describes recovery and registration.
+
+The [named deployment check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) uses one Python service name.
+Each client receives a distinct response. Each client rejects the other alias. The second Worker denies an anonymous list request.
+The second service stays available when the first stops. Both lists are empty after cleanup.
+The live check excludes signed cross-owner requests and publication of JavaScript, WebAssembly and Rust workloads.

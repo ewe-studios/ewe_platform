@@ -11,7 +11,7 @@
 #[cfg(target_os = "linux")]
 fn main() {
     use foundation_sandbox::native::slave::{
-        ListenAddr, SlaveArgs, SlaveRuntimeConfig, block_sigchld, run,
+        block_sigchld, run, ListenAddr, SlaveArgs, SlaveRuntimeConfig,
     };
 
     block_sigchld().expect("the slave blocks SIGCHLD");
@@ -57,11 +57,15 @@ fn install_launch_gate(ctx: &foundation_context::Ctx, directory: std::path::Path
         Box::pin(async move {
             let pending = directory.join("child-pid.tmp");
             std::fs::write(&pending, pid.to_string()).expect("write the launch gate process");
-            std::fs::rename(pending, directory.join("child-pid")).expect("announce the launch gate");
+            std::fs::rename(pending, directory.join("child-pid"))
+                .expect("announce the launch gate");
             let clock = ctx.clock();
             let deadline = clock.now() + Duration::from_secs(10);
             while !directory.join("release-launch").is_file() {
-                assert!(clock.now() < deadline, "the test must release the launch gate");
+                assert!(
+                    clock.now() < deadline,
+                    "the test must release the launch gate"
+                );
                 foundation_core::valtron::timer::sleep_until(
                     clock.now() + Duration::from_millis(2),
                     &ctx,

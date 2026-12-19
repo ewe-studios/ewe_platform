@@ -2,12 +2,10 @@
 
 This workbench continues the closure work from specifications 77, 83, and 92.
 
-All Sandbox workers share `.worktrees/sandbox-workstream` on local branch `sandbox-workstream`.
-The local branch tracks `origin/fix/sandbox-release-verification`.
-Use [pull request #2544](https://github.com/ewe-studios/ewe_platform/pull/2544) for delivery.
-Read the [assignment register](../../.agentbench/sandbox-agent-closure/agents.json) and [restart instructions](../resumables/sandbox-ai-rpc.progress.md#restart-the-coordinator).
-Coordinate file ownership before editing. The coordinator reviews, commits and pushes each verified change.
-Push with `git push origin HEAD:refs/heads/fix/sandbox-release-verification`.
+All sandbox workers share `.worktrees/sandbox-agent-closure` on branch `sandbox-agent-closure`.
+Pull requests #2544 and #2607 already form part of `master`.
+Read the [assignment register](../../.agentbench/sandbox-agent-closure/agents.json) before editing.
+The coordinator reviews each change and publishes verified work to `origin/sandbox-agent-closure`.
 
 | Item | Outcome | Next decision |
 | --- | --- | --- |

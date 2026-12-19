@@ -1,6 +1,6 @@
 # matrix_review
 
-Worktree: .worktrees/sandbox-workstream
+Worktree: .worktrees/sandbox-agent-closure
 
 Workbench: sandbox-agent-closure
 
@@ -55,3 +55,41 @@ Evidence: Dark Tower passes 48 tests. macOS passes 17 container tests and strict
 Dark Tower passes strict full operator and guest checks for #2563.
 
 Evidence: 43 host and enrollment tests and 28 guest tests pass. Windows tagged package passes five checks.
+
+## 9 · blocked
+
+The package checks fail on pull request 2607 and master. Issues #2632 and #2633 track the fixes. Dependency issues #2577 and #447 remain open.
+
+Evidence: Run 49785645260 checks 8aaec53e. The Worker has an unused helper without default features. The sandbox package fails formatting and lint checks. Master run 50254630647 fails both packages at 677b68b5e.
+
+## 10 · blocked
+
+Confirm current diagnostic evidence for issues #2632 and #2633. Check package commands and affected files. No implementation.
+
+## 11 · active
+
+Recheck both failing package jobs on master for the repair plan. Keep source files unchanged.
+
+## 12 · waiting
+
+The master review confirms both package failures. Await approval of the Feature 11 repair plan.
+
+Evidence: Jobs 155001047513 and 155001056216 show the missing executor, similar binding names, long function and unused Worker helper.
+
+## 13 · waiting
+
+Implement #2633 only in backends/foundation_sandbox. Verify all affected profiles per specification 92 Feature 11.
+
+## 14 · active
+
+Implement #2633 only in backends/foundation_sandbox. Verify all affected profiles per specification 92 Feature 11.
+
+## 15 · waiting
+
+The review confirms the failing profiles. The worker stops without edits. Transfer the repair to sandbox_lint.
+
+## 16 · completed
+
+The review identifies the original package failures. The implementation workers complete the approved local repairs. Track hosted results on pull request #2644.
+
+Evidence: The Worker passes all five build and lint combinations. The sandbox passes all 38 feature selections on the Mac. External dependency issues #2577 and #447 remain open.

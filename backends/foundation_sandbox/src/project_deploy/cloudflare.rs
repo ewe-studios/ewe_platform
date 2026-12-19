@@ -12,15 +12,15 @@ use foundation_deployment_docker::client::DockerClient;
 use foundation_netio::DynNetClient;
 
 use super::{
-    DURABLE_OBJECT_LOCATION_HINT_BINDING, DeploymentDefinition, PartialProviderResources,
-    ProjectDeploymentProvider, ProviderFailure, ProviderResources, VerifiedDeployment,
+    DeploymentDefinition, PartialProviderResources, ProjectDeploymentProvider, ProviderFailure,
+    ProviderResources, VerifiedDeployment, DURABLE_OBJECT_LOCATION_HINT_BINDING,
 };
-use crate::host_client::{HOST_IDENTITY_BINDING, HostIdentity, HostSession, NamedHostError};
+use crate::host_client::{HostIdentity, HostSession, NamedHostError, HOST_IDENTITY_BINDING};
 use crate::native::deploy::{
-    CloudflareAccount, CloudflareProjectHost, check_control_plane_address,
-    cloudflare_project_host_for_image, valid_token, worker_host_identity,
+    check_control_plane_address, cloudflare_project_host_for_image, valid_token,
+    worker_host_identity, CloudflareAccount, CloudflareProjectHost,
 };
-use crate::shared::{Secret, limits::SandboxLimits};
+use crate::shared::{limits::SandboxLimits, Secret};
 
 /// Probe and authenticate an existing Cloudflare sandbox control plane.
 ///
