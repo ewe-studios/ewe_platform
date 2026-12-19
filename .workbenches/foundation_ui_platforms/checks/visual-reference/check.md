@@ -40,7 +40,17 @@ The file check verifies the references and their digests. The running example su
 Each dedicated gallery feature embeds every matching Kit image once.
 The heading names the theme and the visible sections. The image opens its full-size original.
 The check compares the paths with the story inventory. It checks the theme and the link to the detailed scenarios.
+Button, Accordion, Breadcrumb and Icon each have one additional detail image.
+The checker verifies its assigned capture and exact alternative text.
 A reviewer checks the section names, controls, colors, icon shapes and visible values against the original images.
+
+## Check state captures, theme frames and icons
+
+Each state capture records a separate view of an example.
+The checker validates 41 state captures, three Kit theme frames and 87 Kit icons against their inventories.
+Each assigned story must link its assets. A link in a different story fails the check.
+The checker counts those assets separately from the 138 captioned light and dark captures.
+Use Kit assets from this workbench. External images and unassigned assets fail the check.
 
 ## Check the measured visual records
 
@@ -70,6 +80,7 @@ Check states outside the image against the source. Test the application separate
     python3 -B checks/visual-reference/check.py --self-test
 
 This command changes example strings in memory. It leaves the workbench files intact.
-Three controls cover a direct image link, a reference link and a later control size.
+The controls cover direct and reference links, a later control size, and assigned state captures and icons.
 The negative examples cover the wrong page, missing or incorrect links, missing captures and unrelated images.
 They also cover incorrect dimensions, absent measurements, missing headings and a section name that appears only in a link destination.
+The negative examples also cover missing assigned assets and links to external images.

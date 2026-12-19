@@ -41,6 +41,8 @@ flowchart TD
 
 - Keep all 138 [light](../design/explorer-review/reference/light/) and [dark](../design/explorer-review/reference/dark/) captures in their current assignments.
 - Check the 41 [state captures](../design/explorer-review/reference/states/) separately. Each capture needs its own dimensions, checksum and story links.
+- Check the [light picker](../stories/98-welcome/features/images/palette.jpg), [dark preview](../stories/98-welcome/features/images/palette-dark.jpg) and [restored theme](../stories/98-welcome/features/images/theme-restored.jpg) in Welcome and DataTable.
+- Keep the four detail images in Button, Icon, Accordion and Breadcrumb separate from the required gallery captions.
 - Check the 87 [Kit icons](../design/kit-icons/README.md) against the source revision. A checksum identifies the exact file contents.
 - For example, compare the [vertical Carousel](../design/explorer-review/reference/states/kit-carousel-vertical.png) with the [initial page](../design/explorer-review/reference/light/12-carousel.jpg).
 - Use the [Editor completion window](../design/explorer-review/reference/states/kit-editor-completions.png) only for the completion example.

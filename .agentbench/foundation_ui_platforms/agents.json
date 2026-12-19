@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 691,
+  "revision": 698,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -6361,9 +6361,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Implement approved state and icon inventory checks in checks/visual-reference/assets.py and assets.tsv. Verify source and story assignments.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -6390,9 +6390,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Integrate approved visual asset ownership checks and correct the Chart reference list. Verify original and negative cases.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -6412,6 +6412,35 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "golden_negative": {
+      "name": "golden_negative",
+      "record": "workers/golden_negative.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify the approved visual checks independently against altered state captures, icons, links and assignments. Keep mutations in private copies.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_negative",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -6421,7 +6450,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 104,
+    "revision": 106,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -6462,10 +6491,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 332,
-    "last_event": 116,
-    "reviewed_through": 116,
-    "remaining_work": "ready",
+    "sequence": 336,
+    "last_event": 119,
+    "reviewed_through": 119,
+    "remaining_work": "blocked",
     "events": []
   }
 }

@@ -11,6 +11,13 @@ See the [workbench goal](GOAL.md), [Kit source map](source-map.md) and [componen
 - 34 stories use shared examples or supporting tools. The compiled case total counts each direct file once.
 - 240 rule gaps. Each gap is a Gherkin block with a scenario before a named `Rule`. Counts follow the [story coverage check](checks/story-coverage/check.py).
 
+## Reference files
+
+The [visual check](checks/visual-reference/check.md) covers 182 Kit screenshots and 87 icons.
+The [original inventory](design/explorer-review/images.tsv) lists 138 gallery captures under `reference/light` and `reference/dark`.
+The [additional inventory](checks/visual-reference/assets.tsv) lists 41 state captures, three theme captures and 87 icons.
+Button, Icon, Accordion and Breadcrumb reuse one gallery image each to show a detail. Count each original file once.
+
 ## Live checks on the Mac
 
 Start the KitGalleryReview executable with the exact page name as the first argument.

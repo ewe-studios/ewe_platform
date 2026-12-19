@@ -1,5 +1,15 @@
 # Progress
 
+## Visual verification on 19 December 2026
+
+The Mac check passes for all 118 stories. It covers 138 original captures, 41 state captures, three theme captures and 87 icons.
+The [review index](golden-set.md) lists the committed 2,015 gallery cases. The independent check confirms 52 Chart line breaks.
+The asset worker verifies eleven incorrect inputs. An independent worker verifies fifteen incorrect inputs in a private copy.
+All checks reject the incorrect inputs. The restored copy passes.
+
+The story check reports 240 example blocks without a named rule. The lock check reports 275 changed feature files.
+Keep these checks open. The original lock stays unchanged.
+
 ## Specification review on 19 December 2026
 
 The local gallery check compiles 2,031 cases across 84 pages with zero errors.

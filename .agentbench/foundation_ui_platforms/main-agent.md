@@ -464,3 +464,11 @@ The index covers 118 components. The committed gallery has 2015 cases. The 16 ad
 ## 104 · active
 
 The owner approves the visual verification changes. The committed check verifies 2015 cases and all 52 Chart line breaks. The live and archived Vertical frames show no arrows at rest. Focus changes prevent a reliable hover and keyboard result. Keep issue 2623 open. Two workers verify additional assets and story assignments.
+
+## 105 · active
+
+The asset inventory verifies 41 state captures, three theme captures and 87 icons. All icons match the pinned source. The Mac image tool confirms all 44 capture sizes. Eleven negative tests pass. Check the combined verifier independently next.
+
+## 106 · active
+
+The complete visual check passes in the worktree and an independent export. All fifteen negative cases fail as expected. Keep issue 2634 open for the missing rule headings and lock review. Await owner direction on the headings. Preserve the hold on product changes.

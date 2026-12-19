@@ -1,5 +1,12 @@
 # Findings
 
+## Separate gallery captions from details
+
+Welcome stores the three theme frames in its feature directory. DataTable uses the same files.
+The two stories need all three links. Check the files once and verify both sets of links.
+Four stories repeat a gallery image to show a detail. A detail cannot replace the original captioned image.
+The Chart comparison already links two original frames. Repeating them in its reference list counts each frame twice.
+
 ## Kit navigation and specification checks on 19 December 2026
 
 Start the existing KitGalleryReview executable with the exact story name as its first argument.
