@@ -18,17 +18,7 @@ Bold, Italic and Code start clear. Each can change independently.
 Week starts selected between Day and Month. Selecting the current period again clears the period.
 The density row has Compact, Comfortable and Spacious. It starts clear.
 
-```gherkin
-Rule: Changes stay within the active toggle group
-Scenario: Clear one group without changing the others
-  Given I select Bold and Code
-  And I choose Comfortable
-  And Week remains selected
-  When I select Week again
-  Then Day, Week and Month all appear clear
-  And Bold and Code remain selected with Italic clear
-  And Comfortable remains the only selected density
-```
+[See the scenarios for Changes stay within the active toggle group](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -53,6 +43,22 @@ Feature: Toggle Group gallery example
       Given Month is pressed in the Single selection example
       When I activate Month again
       Then the period group ends with no selection and the density choice is unchanged
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Changes stay within the active toggle group
+
+```gherkin
+Rule: Changes stay within the active toggle group
+Scenario: Clear one group without changing the others
+  Given I select Bold and Code
+  And I choose Comfortable
+  And Week remains selected
+  When I select Week again
+  Then Day, Week and Month all appear clear
+  And Bold and Code remain selected with Italic clear
+  And Comfortable remains the only selected density
 ```
 
 ## Verbs (actions)

@@ -13,6 +13,12 @@ I use the component explorer to learn how Scrollbar works.
 
 As an application user, I want to reach all corners of content and see where I am.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Options and the scrollable Item list](../../design/explorer-review/reference/light/59-scrollbar.jpg)](../../design/explorer-review/reference/light/59-scrollbar.jpg)
+
+Light theme. Options and the scrollable Item list. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I start with Standard and BottomRight. I open Options and choose Wide from Dataset.
@@ -32,7 +38,7 @@ I start with Standard and BottomRight. I open Options and choose Wide from Datas
 
 ### Activities
 
-- Open Options. Compare Dataset and Placement with the [twelve examples](checks/04-acceptance/gallery.feature).
+- Open Options. Compare Dataset and Placement with the [twelve examples](features/03-story.md#scenarios).
 - Drag to Item 99 on Wide, Item 4999 on Standard and Item 499999 on Stress.
 - Compare all four corners. Keep both offsets and the dataset when the tracks move.
 - Switch to Short and check that any fitting axis has no draggable thumb.

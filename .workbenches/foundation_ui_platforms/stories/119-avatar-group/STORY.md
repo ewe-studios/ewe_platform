@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can identify people in a limited group. The visible members form the first part of the ordered group.
 
+<!-- story-kit-preview-start -->
+[![avatar group in the Kit gallery, 06-avatar with light theme](../../design/explorer-review/reference/light/06-avatar.jpg)](../../design/explorer-review/reference/light/06-avatar.jpg)
+
+avatar group in the Kit gallery, 06-avatar with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Six people share a group limited to three.

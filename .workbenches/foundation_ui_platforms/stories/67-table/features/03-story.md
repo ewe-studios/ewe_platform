@@ -1,9 +1,31 @@
 # Table — Story
 
+## Context
+
+Follow a visible example from the component explorer.
+
+The gallery registers [TableStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L141). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/table_story.rs#L64).
+
+## Verbs (actions)
+
+- Compare INV001 in both sections.
+
+## Scope
+
+Use the controls and examples named below in the component explorer or the linked shared example.
+
+## Laws
+
+- Both show Credit Card and $250.00. Only Bordered labels the Method column.
+
+## Invariants
+
+- Each invoice value remains in its original column.
+
 <!-- kit-reference-start -->
 ## Kit reference for Table
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/table_story.rs`.
@@ -95,15 +117,7 @@ Read each source location from the Kit `crates` directory.
 
 The first three amounts are $250.00, $150.00 and $350.00. The fourth payment method uses a second line for the card brands.
 
-```gherkin
-Rule: An invoice can contain a multiline payment method
-Scenario: Keep a multiline payment method in one invoice
-  Given I locate INV004
-  When I read across that invoice
-  Then Credit Card appears above Master Card / Visa in the same cell
-  And the amount is $450.00 and the date is 2024-03-01
-  And INV005 starts below both method lines
-```
+[See the scenarios for An invoice can contain a multiline payment method](#scenario-reference-1).
 
 ### Open Table from the gallery
 
@@ -112,15 +126,7 @@ Scenario: Keep a multiline payment method in one invoice
 The desktop sidebar places **Table** at position 74, counting Introduction as the first page.
 The filter `table` returns DataTable, Table in that order. Initially it opens DataTable.
 
-```gherkin
-Rule: The exact Table title opens the invoice tables
-Scenario: Choose Table among matching titles
-  Given the sidebar search contains "table"
-  When I choose the row named "Table"
-  Then the highlighted row, heading and status name all read "Table"
-  And the sidebar search still contains "table"
-  And the body shows the Table example
-```
+[See the scenarios for The exact Table title opens the invoice tables](#scenario-reference-2).
 
 ### Live Kit observation on Mac
 
@@ -147,50 +153,129 @@ Default gives Invoice 150 pixels. Status spans the status and method cells.
 Use extra-small outlined tags with success, warning and danger colors for Paid, Pending and Unpaid respectively.
 Align Amount and Date to the right in both tables. Each row takes the hover color under the pointer.
 
-```gherkin
-Rule: Each invoice table summarizes its own rows
-Scenario: Read the complete invoice summary
-  Given Default shows all seven invoices
-  When I read below INV007
-  Then Total spans the first three columns
-  And $2,250.00 aligns right across the last two columns
-  And the caption reads “A list of your recent invoices.”
-
-Scenario: Read the shorter set
-  Given the Default table ends with its caption
-  When I continue to Bordered
-  Then the rounded one-pixel frame contains INV001 through INV006
-  And the headers read Invoice, Method, Amount and Date
-  And Invoice occupies 100 pixels
-  And rows two, four and six have the alternate background
-  And the table ends after INV006 without a summary or caption
-```
+[See the scenarios for Each invoice table summarizes its own rows](#scenario-reference-3).
 
 <!-- kit-reference-end -->
 
-## Context
-
-Follow a visible example from the component explorer.
-
-The gallery registers [TableStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L141). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/table_story.rs#L64).
-
-## Verbs (actions)
-
-- Compare INV001 in both sections.
-
-## Scope
-
-Use the controls and examples named below in the component explorer or the linked shared example.
-
-## Laws
-
-- Both show Credit Card and $250.00. Only Bordered labels the Method column.
-
-## Invariants
-
-- Each invoice value remains in its original column.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Table in the component gallery
+
+  Rule: Default and Bordered appear in that order below the Medium size control
+
+    Scenario: Open Table
+      Given I have the component gallery open
+      When I open Table
+      Then Default and Bordered appear in that order below the Medium size control
+      And neither table has sort icons, a style switch or a reset button
+      And Default shows Invoice, Status, Amount and Date with Status spanning the status and payment method
+      And the rows appear in this exact order
+        | Invoice | Status | Method | Amount | Date |
+        | INV001 | Paid | Credit Card | $250.00 | 2024-01-15 |
+        | INV002 | Pending | PayPal | $150.00 | 2024-02-01 |
+        | INV003 | Unpaid | Bank Transfer | $350.00 | 2024-02-15 |
+        | INV004 | Paid | Credit Card\nMaster Card / Visa | $450.00 | 2024-03-01 |
+        | INV005 | Paid | PayPal | $550.00 | 2024-03-15 |
+        | INV006 | Pending | Bank Transfer | $200.00 | 2024-04-01 |
+        | INV007 | Unpaid | Credit Card | $300.00 | 2024-04-15 |
+
+  Rule: Paid uses a green outline, Pending uses amber and Unpaid uses red
+
+    Scenario: Read the status and payment columns
+      Given the seven invoices are visible
+      When I read the status and payment columns
+      Then Paid uses a green outline, Pending uses amber and Unpaid uses red
+      And INV004 shows Credit Card above Master Card / Visa without shifting the amount or date
+
+  Rule: Total spans the first three columns and $2,250.00 closes the row
+
+    Scenario: Read the total
+      Given Default shows seven amounts
+      When I read the total
+      Then Total spans the first three columns and $2,250.00 closes the row
+      And the footer has no separate date value
+      And the caption reads “A list of your recent invoices.”
+
+  Rule: The bordered table shows Invoice, Method, Amount and Date only
+
+    Scenario: Read Bordered
+      Given Default is visible
+      When I read Bordered
+      Then the bordered table shows Invoice, Method, Amount and Date only
+      And its six rows match INV001 through INV006 above in order, including the two payment lines
+      And it has no seventh invoice, status tag, total or caption
+
+  Rule: Change the size from start to the selected size. The size control shows the selected size
+
+    Scenario Outline: Change the size from <start> to <choice>
+      Given both tables show their original invoices at <start>
+      And only <start> has a check mark in the size menu
+      When I choose <choice>
+      Then the control reads "Size: <choice>"
+      And only <choice> has a check mark in the size menu
+      And the rows in both tables become <height>
+      And both tables retain every invoice, row order, heading, amount and date
+      And Default retains its total and caption
+
+      Examples:
+        | start  | choice | height  |
+        | Medium | XSmall | shorter |
+        | XSmall | Small  | taller  |
+        | Small  | Medium | taller  |
+        | Medium | Large  | taller  |
+        | Large  | Medium | shorter |
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | A basic table component for directly rendering tabular data. |
+
+  Rule: Only INV002, INV004 and INV006 have #fafafa stripe backgrounds in Default Light
+
+    Scenario: Read alternate row fills
+      Given the bordered table is visible
+      When I read alternate row fills
+      Then only INV002, INV004 and INV006 have #fafafa stripe backgrounds in Default Light
+
+  Rule: Only Default INV004 changes to opaque #f5f5f5 in Default Light
+
+    Scenario: Hover over INV004 in Default
+      Given the pointer is outside both tables
+      When I hover over INV004 in Default
+      Then only Default INV004 changes to opaque #f5f5f5 in Default Light
+
+  Rule: Default recovers its white background and only Bordered INV002 changes to #f5f5f5 in Default Light
+
+    Scenario: Move the pointer to INV002 in Bordered
+      Given INV004 is highlighted in Default
+      When I move the pointer to INV002 in Bordered
+      Then Default recovers its white background and only Bordered INV002 changes to #f5f5f5 in Default Light
+
+  Rule: The requested Invoice widths are 150 pixels in Default and 100 pixels in Bordered
+
+    Scenario: Compare the column geometry
+      Given both tables have room for all columns
+      When I compare the table headers and total
+      Then the requested Invoice widths are 150 pixels in Default and 100 pixels in Bordered
+      And Amount and Date align to the right in both tables
+      And the Default total amount spans the Amount and Date columns
+
+  Rule: The table rows grow while Paid, Pending and Unpaid keep their extra-small tags
+
+    Scenario: Inspect the fixed status size
+      Given the page size is Medium
+      When I choose Large
+      Then the table rows grow while Paid, Pending and Unpaid keep their extra-small tags
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Rule: Both show Credit Card and $250.00. Only Bordered labels the Method column
@@ -210,6 +295,57 @@ Rule: The footer displays $2,250.00 at the right edge
     Then The footer displays $2,250.00 at the right edge
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – An invoice can contain a multiline payment method
+
+```gherkin
+Rule: An invoice can contain a multiline payment method
+Scenario: Keep a multiline payment method in one invoice
+  Given I locate INV004
+  When I read across that invoice
+  Then Credit Card appears above Master Card / Visa in the same cell
+  And the amount is $450.00 and the date is 2024-03-01
+  And INV005 starts below both method lines
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact Table title opens the invoice tables
+
+```gherkin
+Rule: The exact Table title opens the invoice tables
+Scenario: Choose Table among matching titles
+  Given the sidebar search contains "table"
+  When I choose the row named "Table"
+  Then the highlighted row, heading and status name all read "Table"
+  And the sidebar search still contains "table"
+  And the body shows the Table example
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Each invoice table summarizes its own rows
+
+```gherkin
+Rule: Each invoice table summarizes its own rows
+Scenario: Read the complete invoice summary
+  Given Default shows all seven invoices
+  When I read below INV007
+  Then Total spans the first three columns
+  And $2,250.00 aligns right across the last two columns
+  And the caption reads “A list of your recent invoices.”
+
+Scenario: Read the shorter set
+  Given the Default table ends with its caption
+  When I continue to Bordered
+  Then the rounded one-pixel frame contains INV001 through INV006
+  And the headers read Invoice, Method, Amount and Date
+  And Invoice occupies 100 pixels
+  And rows two, four and six have the alternate background
+  And the table ends after INV006 without a summary or caption
+```
+
 ## Gallery acceptance checks
 
 - **Default**. Check the Status span, seven invoice rows and right edge total. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/table_story.rs#L98-L134)
@@ -217,7 +353,7 @@ Rule: The footer displays $2,250.00 at the right edge
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

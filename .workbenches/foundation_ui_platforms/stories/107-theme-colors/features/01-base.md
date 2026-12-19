@@ -4,6 +4,12 @@
 
 This example tracks the preview and active theme. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Theme selector, Set Theme, Options, category search, Global, Primary, Secondary, Accent, Base (partial)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

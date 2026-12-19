@@ -5,7 +5,7 @@ Coordinates start at the upper left. Each range includes both ends.
 Text bounds measure visible ink. Compression changes edge colors slightly.
 Colors below are samples from the images. They are not theme tokens.
 The [Kit article](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/README.md) supplies exact text, punctuation, image sources and links.
-Use the [12 examples](gallery.feature) for the action order and results.
+Use the [12 examples](../../features/03-story.md#scenarios) for the action order and results.
 
 ## Source dimensions
 

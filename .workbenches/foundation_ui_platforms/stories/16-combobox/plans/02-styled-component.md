@@ -26,4 +26,4 @@ Use the [source evidence](../research/01-source.md).
 Compare the closed states with both local images. Check the industry icons and selected mark after opening the list.
 Keep the count separate from removable badges. Compare the centered triggers and the left edges of the four reports.
 
-[Cases](../checks/04-acceptance/gallery.feature) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)
+[Cases](../features/03-story.md#scenarios) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)

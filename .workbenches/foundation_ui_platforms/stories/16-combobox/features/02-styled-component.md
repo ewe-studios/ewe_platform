@@ -8,6 +8,12 @@ The themed control shows the Combobox state with the active theme.
 
 [Kit visual references](../research/01-source.md#reference-images)
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Multiple, Groups, Disabled items, Icons, Check icon, Footer, Custom trigger](../../../design/explorer-review/reference/light/18-combobox.jpg)](../../../design/explorer-review/reference/light/18-combobox.jpg)
+
+Light theme. Default, Multiple, Groups, Disabled items, Icons, Check icon, Footer, Custom trigger. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -19,6 +25,20 @@ Feature: Styled Combobox
       Given the framework chooser contains a selected chip and an open list
       When I move focus to a visible result
       Then the chip remains readable and the result has a visible focus treatment
+```
+
+<a id="scenario-reference-1"></a>
+
+### Gallery verification – Selection marks
+
+```gherkin
+Feature: Selection marks
+  Rule: Only the selected framework has the custom mark
+
+    Scenario: Distinguish the custom mark
+      Given I select Remix in Check icon
+      When I reopen the list
+      Then only Remix shows CircleCheck
 ```
 
 ## Verbs (actions)
@@ -46,14 +66,6 @@ See the [proposed check and implementation plan](../plans/02-styled-component.md
 ## Gallery verification
 
 
-```gherkin
-Feature: Selection marks
-  Rule: Only the selected framework has the custom mark
+[See the scenarios for Selection marks](#scenario-reference-1).
 
-    Scenario: Distinguish the custom mark
-      Given I select Remix in Check icon
-      When I reopen the list
-      Then only Remix shows CircleCheck
-```
-
-[Cases](../checks/04-acceptance/gallery.feature) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)
+[Cases](03-story.md#scenarios) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)

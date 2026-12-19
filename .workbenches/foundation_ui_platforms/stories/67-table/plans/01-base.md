@@ -14,5 +14,5 @@ The original plan records approval on 15 December 2026. These revisions await re
 Use a headless fixture. Exercise the supported operation and read the resulting state.
 Record the scenario evidence against [the feature](../features/01-base.md).
 
-Check all five Default cells and four Bordered cells against [the invoice data](../checks/04-acceptance/gallery.feature).
+Check all five Default cells and four Bordered cells against [the invoice data](../features/03-story.md#scenarios).
 Check the header spans and footer spans separately. Reject an extra status cell or seventh Bordered invoice.

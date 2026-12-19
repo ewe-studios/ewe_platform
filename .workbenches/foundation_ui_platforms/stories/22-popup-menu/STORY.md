@@ -13,6 +13,12 @@ I use Popup Menu in an application to choose an enabled action from a transient 
 
 I can choose an enabled action from a transient list on each supported device.
 
+<!-- story-kit-preview-start -->
+[![popup menu in the Kit gallery, 43-menu with light theme](../../design/explorer-review/reference/light/43-menu.jpg)](../../design/explorer-review/reference/light/43-menu.jpg)
+
+popup menu in the Kit gallery, 43-menu with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Popup Menu control.

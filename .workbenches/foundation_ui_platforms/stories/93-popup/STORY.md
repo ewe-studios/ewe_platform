@@ -13,6 +13,12 @@ A leading corner anchors a popup near the window edge. I want to keep a popup in
 
 The window has limited space on one side. I open the Boundary example beside the window edge. The panel adjusts its position and its commands remain reachable.
 
+<!-- story-kit-preview-start -->
+[![popup in the Kit gallery, 52-popover with light theme](../../design/explorer-review/reference/light/52-popover.jpg)](../../design/explorer-review/reference/light/52-popover.jpg)
+
+popup in the Kit gallery, 52-popover with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 A leading corner anchors a popup near the window edge. For the gallery example, the window has limited space on one side.

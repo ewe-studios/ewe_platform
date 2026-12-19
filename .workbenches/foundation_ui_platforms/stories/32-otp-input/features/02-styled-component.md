@@ -4,6 +4,12 @@
 
 The themed OtpInput presents the state the base feature supplies. The [source record](../research/01-source.md) lists the visual references.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Grouping, Custom size, Disabled](../../../design/explorer-review/reference/light/50-otpinput.jpg)](../../../design/explorer-review/reference/light/50-otpinput.jpg)
+
+Light theme. Default, Grouping, Custom size, Disabled. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

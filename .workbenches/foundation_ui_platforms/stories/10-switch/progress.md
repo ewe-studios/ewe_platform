@@ -1,6 +1,6 @@
 # Switch review progress
 
-The [gallery cases](checks/04-acceptance/gallery.feature) and [visual checks](checks/04-acceptance/visuals.md) use the two original Kit captures.
+The [gallery cases](features/03-story.md#scenarios) and [visual checks](checks/04-acceptance/visuals.md) use the two original Kit captures.
 Both image digests match the manifest. Local links resolve. The Rust formatter accepts the edited files.
 The pending local test mapping lists 32 desktop cases per delivery mode. This documentation update excludes the revised tests. The coordinator owns execution.
 Product work remains paused. Keep acceptance open until both modes and the manual visual checks pass.

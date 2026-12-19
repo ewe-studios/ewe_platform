@@ -4,6 +4,12 @@
 
 The themed view presents the pending decision and its allowed actions. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Imperative API, Icon, Destructive, Without title, Custom footer, Custom content, Keyboard heading and description](../../../design/explorer-review/reference/light/04-alertdialog.jpg)](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+Light theme. Default, Imperative API, Icon, Destructive, Without title, Custom footer, Custom content, Keyboard heading and description. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The discard confirmation is open. I inspect the Discard Draft footer. Check that Discard uses the danger style and Cancel has an outline.

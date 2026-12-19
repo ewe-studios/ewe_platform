@@ -12,6 +12,12 @@ Destructive Actions shows Copy and Search with matching icons, then plain Rename
 A separator precedes Close, Delete and Delete Permanently. Close and Delete use the danger color. Delete Permanently uses the muted color.
 Close uses Close. The final two use Delete. Only the final row rejects activation.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Popup Menu, Context Menu, Scrollable](../../../design/explorer-review/reference/light/43-menu.jpg)](../../../design/explorer-review/reference/light/43-menu.jpg)
+
+Light theme. Popup Menu, Context Menu, Scrollable. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

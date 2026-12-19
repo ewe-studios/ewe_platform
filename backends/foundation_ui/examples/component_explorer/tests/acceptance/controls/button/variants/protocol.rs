@@ -87,7 +87,7 @@ pub(crate) enum Example {
     VerticalTwo,
     VerticalThree,
     Search,
-    DisabledInfo,
+    Info,
     Close,
     SmallSearch,
     OutlineSearch,

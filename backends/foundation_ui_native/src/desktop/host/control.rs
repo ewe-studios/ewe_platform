@@ -309,7 +309,7 @@ impl DesktopControl {
     /// # Errors
     /// The owned window is closed.
     pub fn is_dark(&mut self) -> Result<bool, DesktopError> {
-        self.with_surface(|_, window, _| Ok(super::dark_appearance(window)))
+        self.with_surface(|surface, window, _| Ok(surface.is_dark(window)))
     }
 
     /// Send Enter to the current focus through the window event handler.

@@ -22,7 +22,7 @@ Use the [source evidence](../research/01-source.md).
 ## Four independent examples
 
 1. Open the [Kit layout](../checks/04-acceptance/visuals.md) at Medium with pages 5, 1, 3 and 4.
-2. Run [all eleven cases](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+2. Run [all eleven cases](../features/03-story.md#scenarios) in Local and signed Server modes.
 3. Compare each ordered range, heading, caption, icon, button position and enabled state after each action.
 4. Reject extra items, repeated changes and changes in adjacent examples.
 5. Check Small to Large after moving to pages 6, 50, 1 and 4.

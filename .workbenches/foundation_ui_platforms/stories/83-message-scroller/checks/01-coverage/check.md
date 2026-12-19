@@ -32,5 +32,5 @@ Exit code `1` indicates a record, link or source problem. Exit code `2` indicate
 
 Save the command, revision, output and exit code. This check covers written records only.
 
-Match the 23 [gallery cases](../04-acceptance/gallery.feature) to the local and server registrations in order.
+Match the 23 [gallery cases](../../features/03-story.md#scenarios) to the local and server registrations in order.
 Check the [visual comparison](../04-acceptance/visuals.md) for all seven sections.

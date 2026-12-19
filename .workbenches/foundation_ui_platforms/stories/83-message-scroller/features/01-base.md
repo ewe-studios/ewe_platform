@@ -4,6 +4,12 @@
 
 The headless example tracks the conversation and its visible row without a visual theme. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Conversation, Streaming responses](../../../design/explorer-review/reference/light/46-messagescroller.jpg)](../../../design/explorer-review/reference/light/46-messagescroller.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 I am reading the first message above the latest response. Another part of the latest response arrives. Check that the first message keeps its position and only one response grows.

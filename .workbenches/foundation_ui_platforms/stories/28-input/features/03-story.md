@@ -1,9 +1,13 @@
 # Input · Gallery story
 
+## Context
+
+The Kit registers [InputStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L102) for Input. The [source record](../research/01-source.md) lists the example and its visual references.
+
 <!-- kit-reference-start -->
 ## Kit reference for Input
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/input_story.rs`.
@@ -254,14 +258,7 @@ Read each source location from the Kit `crates` directory.
 Allow 150 milliseconds after the latest query. Match a substring without regard to case. Omit the exact completed metric.
 The other four available names are disk.read_bytes, memory.available, memory.used and network.received_bytes.
 
-```gherkin
-Rule: The latest metric query replaces pending suggestions
-Scenario: Replace pending metric suggestions
-  Given I type memory in the metric input
-  When I replace it with CPU before the suggestions appear
-  Then the suggestions read cpu.load, cpu.temperature and disk.cpu_wait in order
-  And the older memory results never replace those suggestions
-```
+[See the scenarios for The latest metric query replaces pending suggestions](#scenario-reference-1).
 
 ### Open Input from the gallery
 
@@ -270,15 +267,7 @@ Scenario: Replace pending metric suggestions
 The desktop sidebar places **Input** at position 36, counting Introduction as the first page.
 The filter `input` returns Input, Input Group, NumberInput, OtpInput in that order. Initially it opens Input.
 
-```gherkin
-Rule: The exact Input title opens the input gallery
-Scenario: Choose Input among matching titles
-  Given the sidebar search contains "input"
-  When I choose the row named "Input"
-  Then the highlighted row, heading and status name all read "Input"
-  And the sidebar search still contains "input"
-  And the body shows the Input example
-```
+[See the scenarios for The exact Input title opens the input gallery](#scenario-reference-2).
 
 ### Follow the insertion point
 
@@ -302,25 +291,7 @@ The following results keep their original order.
 | bytes | disk.read_bytes, network.received_bytes |
 | network | network.received_bytes |
 
-```gherkin
-Rule: Input suggestions and mirrored fields reflect current text
-Scenario: Replace a partial metric
-  Given the query is "CPU"
-  And the selected suggestion is "disk.cpu_wait"
-  When I confirm the suggestion
-  Then the entire field reads "disk.cpu_wait"
-
-Scenario: Keep the latest suggestions
-  Given I enter "disk" in metric search
-  When I replace it with "memory" before 150 milliseconds pass
-  Then only "memory.available" and "memory.used" appear after the search delay
-
-Scenario: Mirror the second Default field
-  Given the States section shows a disabled field
-  When I enter "name@example.com" in the second Default field
-  Then the disabled field shows "name@example.com"
-  And the disabled field remains unavailable for editing
-```
+[See the scenarios for Input suggestions and mirrored fields reflect current text](#scenario-reference-3).
 
 
 ### Inline references and draft actions
@@ -341,16 +312,7 @@ The readout starts with Text and References. Show Tokens only when references ex
 Send reports the text without outer spaces in quotes and the number of references. Keep duplicate occurrences in the count.
 Save draft reports “Draft saved”. Readonly and Disabled each prevent Restore draft.
 
-```gherkin
-Rule: Restored references retain the text available to copy
-Scenario: Restore named references and their copied text
-  Given I save a draft with Alice and Image 1
-  And I delete both references
-  When I choose Restore draft
-  Then Alice and Image 1 return in their saved positions
-  And the Text row contains "@alice" and "[Image 1]"
-  And Status reads "Draft restored"
-```
+[See the scenarios for Restored references retain the text available to copy](#scenario-reference-4).
 
 
 ### Variable completion
@@ -377,22 +339,7 @@ Enter, Tab or a click accepts the highlighted choice. Replace only the text from
 Add a trailing space and retain focus. Without an active choice, Enter reports the submitted text in quotes.
 The custom editing menu has Custom Action, a divider, Copy and Paste. Custom Action selects all text.
 
-```gherkin
-Rule: Autocomplete ranks prefixes first and keeps surrounding text
-Scenario: Prefer a prefix over a later match
-  Given the variable field is empty
-  When I type "$e"
-  Then EDITOR comes first
-  And HOME, SHELL, TERM and USER follow in that order
-
-Scenario: Preserve the surrounding words
-  Given the field contains "echo $ho"
-  And HOME has the highlight
-  When I press Tab
-  Then the field reads "echo $HOME "
-  And the status reads "Completed $HOME"
-  And the field keeps focus
-```
+[See the scenarios for Autocomplete ranks prefixes first and keeps surrounding text](#scenario-reference-5).
 
 
 ### Initial field contents and hints
@@ -436,24 +383,7 @@ Mask pattern uses `AAA-###-AAA`. A takes a letter. Each number sign takes a lett
 Both masks show “Value” and “Unmask Value” separately.
 Validation accepts a floating-point number. Clear on Escape provides a clear button and the Escape key.
 
-```gherkin
-Rule: Structured inputs apply masks, currency formatting and editing actions
-Scenario: Mix letters and digits in the middle mask group
-  Given Mask pattern is empty
-  When I enter "ABC1D2XYZ"
-  Then the formatted value reads "ABC-1D2-XYZ"
-  And the unmasked value reads "ABC1D2XYZ"
-
-Scenario: Group currency without adding zeroes
-  Given Currency is empty
-  When I enter "1234567.8"
-  Then the field reads "1,234,567.8"
-
-Scenario: Select all from the custom editing menu
-  Given the custom context field contains "one two"
-  When I choose Custom Action from its context menu
-  Then both words and their space have the selection highlight
-```
+[See the scenarios for Structured inputs apply masks, currency formatting and editing actions](#scenario-reference-6).
 
 
 ### Live Kit observation on Mac
@@ -474,25 +404,7 @@ Send follows at the right. The row below contains Save draft, Restore draft, Rea
 The readout gives “person:alice 4..10, image:1 21..30” and places Alice before Image 1.
 The metric field starts at (348,736). The suggestions span x=348–859 and y=772–865. Keep 28 pixels between their centers.
 
-```gherkin
-Rule: Suggestions support interior metric matches and variable completion
-Scenario: Choose a match inside the metric name
-  Given I type "CPU" in List
-  And the menu shows cpu.load, cpu.temperature and disk.cpu_wait in order
-  When I click disk.cpu_wait
-  Then the field reads "disk.cpu_wait"
-  And the three-row menu closes
-
-Scenario: Complete the second visible variable
-  Given I type "$e" in Completion
-  And EDITOR appears above HOME and SHELL
-  And I move down once to HOME
-  When I press Tab
-  Then the field reads "$HOME " with a trailing space
-  And the status reads "Completed $HOME"
-  And the caret follows the space
-  And the metric field still reads "disk.cpu_wait"
-```
+[See the scenarios for Suggestions support interior metric matches and variable completion](#scenario-reference-7).
 
 The completion menu extends below the window at this scroll position. The source gives the full order above.
 The first three rows are visible in the narrow preview.
@@ -518,14 +430,7 @@ The center and right fields start with “Centered Text” and “Right Aligned 
 The account rows start with jane.doe@example.com and disabled.account@example.com. The second row prevents editing.
 The colored field starts with “Custom text color input”.
 
-```gherkin
-Rule: Clearing an input keeps its decorations visible
-Scenario: Keep the two field decorations after clearing the value
-  Given I enter text in the field with Search and Info
-  When I clear that field
-  Then I see "This input have prefix and suffix." between Search and Info
-  And the adjacent field with only Info retains its own value
-```
+[See the scenarios for Clearing an input keeps its decorations visible](#scenario-reference-8).
 
 
 ### Reveal the sample password
@@ -542,11 +447,246 @@ Masking again keeps that text. Clearing the value reveals the password prompt.
 
 <!-- kit-reference-end -->
 
-## Context
-
-The Kit registers [InputStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L102) for Input. The [source record](../research/01-source.md) lists the example and its visual references.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Input in the component gallery
+
+  Background:
+    Given I use English in Local or signed Server mode
+
+  Rule: The first field reads “Hello 世界，this is GPUI component, this is a long text.”
+
+    Scenario: Open Input
+      Given I have the component gallery open
+      When I open Input
+      Then the first field reads “Hello 世界，this is GPUI component, this is a long text.”
+      And its clear control appears before the editable email field with the placeholder “Enter text here...”
+      And States separates disabled, read-only and masked fields
+      And Alignment shows Centered Text centered and Right Aligned Text at the end
+
+  Rule: Reveal the password. The field reads this-is-password-中文🚀🎉 and the same value remains after hiding
+
+    Scenario: Reveal the password
+      Given the password is masked
+      When I reveal the password
+      Then the field reads this-is-password-中文🚀🎉 and the same value remains after hiding
+
+  Rule: Its full text stays unchanged
+
+    Scenario: Try to replace its text
+      Given the read-only input contains This is read-only input
+      When I try to replace its text
+      Then its full text stays unchanged
+
+  Rule: Disabled.account@example.com remains visible
+
+    Scenario: Try to edit the account
+      Given the disabled account field is visible
+      When I try to edit the account
+      Then disabled.account@example.com remains visible
+
+  Rule: Jane Doe, jane.doe, 123456, jane.doe@example.com and +1 415 555 0198 belong to their respective fields
+
+    Scenario: Read their values
+      Given the content examples are open
+      When I read their values
+      Then Jane Doe, jane.doe, 123456, jane.doe@example.com and +1 415 555 0198 belong to their respective fields
+      And the payment examples show 4242 4242 4242 4242, 12/28, a masked three-digit code and 94107
+
+  Rule: The visible value is (415)-555-0198 and the unmasked report is 4155550198
+
+    Scenario: Enter 4155550198
+      Given Phone mask is empty
+      When I enter 4155550198
+      Then the visible value is (415)-555-0198 and the unmasked report is 4155550198
+
+  Rule: Enter ABC123XYZ. The field displays ABC-123-XYZ
+
+    Scenario: Enter ABC123XYZ
+      Given the pattern field is empty
+      When I enter ABC123XYZ
+      Then the field displays ABC-123-XYZ
+
+  Rule: Type punctuation. The value stays A9
+
+    Scenario: Type punctuation
+      Given the alphanumeric input contains A9
+      When I type punctuation
+      Then the value stays A9
+
+  Rule: Only the active example clears
+
+    Scenario: Press Escape
+      Given the clearable example has text
+      When I press Escape
+      Then only the active example clears
+
+  Rule: Focused value shows the active value A9
+
+    Scenario: Enter a different value
+      Given Clear on Escape has focus and contains no text
+      When I enter A9
+      Then Focused value shows the active value A9
+      And the other fields keep their values
+
+  Rule: The readout says “Value: None”
+
+    Scenario: Read the value without a focused input
+      Given no input has focus
+      When I inspect Focused value
+      Then the readout says “Value: None”
+
+  Rule: The first has Search on the left only
+
+    Scenario: Compare the three field decorations
+      Given the three Prefix and suffix fields are empty
+      When I read the fields from top to bottom
+      Then the first has Search on the left only
+      And the second has Search on the left and Info on the right
+      And the third has Info on the right only
+
+  Rule: Custom Action, Copy and Paste appear together
+
+    Scenario: Open its context menu
+      Given the custom field is visible
+      When I open its context menu
+      Then Custom Action, Copy and Paste appear together
+
+  Rule: The query stays cpu with no result rows through 149 milliseconds
+
+    Scenario: Type cpu
+      Given the List field is empty
+      When I type cpu
+      Then the query stays cpu with no result rows through 149 milliseconds
+      And at 150 milliseconds the rows are cpu.load, cpu.temperature and disk.cpu_wait in order
+      And a newer query cancels the pending search
+
+  Rule: The text is “Ask @alice to review  🙂” and the report reads “person:alice 4..10”
+
+    Scenario: Press Backspace after the token
+      Given the text is “Ask @alice to review [Image 1] 🙂” with the caret immediately after [Image 1]
+      When I press Backspace after the token
+      Then the text is “Ask @alice to review  🙂” and the report reads “person:alice 4..10”
+      And the caret stays between the two spaces
+
+  Rule: The text reads “Ask @alice to review x 🙂” and the report stays “person:alice 4..10”
+
+    Scenario: Insert text at the deleted token position
+      Given I just removed [Image 1] from “Ask @alice to review [Image 1] 🙂” with Backspace
+      When I type x
+      Then the text reads “Ask @alice to review x 🙂” and the report stays “person:alice 4..10”
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Capture and validate short-form text, credentials, identifiers, and formatted values. |
+        | Default | Text, email, and clearable inputs. |
+        | States | Disabled, read-only and revealable password inputs. |
+        | Content type | Content types adapt input behavior. |
+        | Alignment | Align text to the center or end. |
+        | Prefix and suffix | Add icons or actions inside the field. |
+        | Composed states | Composed inputs support disabled state. |
+        | Currency | Format currency while retaining its value. |
+        | Phone mask | Expose formatted and raw phone values. |
+        | Mask pattern | Combine letter and number placeholders. |
+        | Validation | Validate values while the user types. |
+        | Clear on Escape | Clear a value with its action or Escape. |
+        | Focused value | Read the value of the focused input. |
+        | Custom appearance | Remove the default field appearance. |
+        | Context menu | Add actions to the editing menu. |
+        | Text color | Apply a semantic text color. |
+        | Atomic inline tokens | References keep their identity through selection, deletion and undo. Copy returns the underlying text. |
+        | List | A list under the field helps type a value without limiting it: any text is accepted. The list searches as you type, here with a simulated remote search. Down and Up highlight a row, Enter accepts it, and Enter with none highlighted submits the text. |
+        | Completion | The application owns the candidates, the menu and the keys it captures; type $ to complete a variable. |
+
+  Rule: The fields have these values and only the two passwords and security code conceal them
+
+    Scenario: Read the twelve field values
+      Given Content type is visible
+      When I read the twelve field values
+      Then the fields have these values and only the two passwords and security code conceal them
+        | Label | Value |
+        | Name | Jane Doe |
+        | Username | jane.doe |
+        | Password | current-password |
+        | New password | new-password |
+        | One-time code | 123456 |
+        | Email | jane.doe@example.com |
+        | Telephone | +1 415 555 0198 |
+        | URL | https://example.com |
+        | Credit card number | 4242 4242 4242 4242 |
+        | Credit card expiration | 12/28 |
+        | Credit card security code | 123 |
+        | Postal code | 94107 |
+
+  Rule: The active row changes without replacing the query
+
+    Scenario: Move down to cpu.temperature
+      Given the List field shows cpu matches
+      When I move down to cpu.temperature
+      Then the active row changes without replacing the query
+
+  Rule: Cpu.load becomes active and the query stays cpu
+
+    Scenario: Move up to cpu.load
+      Given cpu.temperature is highlighted
+      When I move up to cpu.load
+      Then cpu.load becomes active and the query stays cpu
+
+  Rule: The List field reads cpu.load and the suggestions close
+
+    Scenario: Confirm the metric with Enter
+      Given cpu.load is highlighted
+      When I confirm the metric with Enter
+      Then the List field reads cpu.load and the suggestions close
+
+  Rule: The submitted List value is xz
+
+    Scenario: Enter an unlisted value
+      Given the focused List field contains xz
+      And the 150 millisecond search has finished with no matches or highlighted row
+      When I press Enter
+      Then the submitted List value is xz
+      And the List field still reads xz with no suggestion rows
+
+  Rule: I see EDITOR, HOME, LANG, PATH, PWD, SHELL, TERM and USER in order
+
+    Scenario: Type $ in Completion
+      Given Completion is empty
+      When I type $ in Completion
+      Then I see EDITOR, HOME, LANG, PATH, PWD, SHELL, TERM and USER in order
+      And List keeps its value
+
+  Rule: A9 remains unchanged
+
+    Scenario: Paste punctuation into the alphanumeric suffix field
+      Given the alphanumeric suffix field contains A9
+      When I paste punctuation into the alphanumeric suffix field
+      Then A9 remains unchanged
+
+  Rule: The complete text becomes selected
+
+    Scenario: Choose Custom Action
+      Given the custom action menu is open over text
+      When I choose Custom Action
+      Then the complete text becomes selected
+
+  Rule: Read the empty Escape field. It reads “Enter text and clear it by pressing ESC”
+
+    Scenario: Read the empty Escape field
+      Given Clear on Escape contains no text
+      When I inspect its placeholder
+      Then it reads “Enter text and clear it by pressing ESC”
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Input Gallery story
@@ -557,6 +697,153 @@ Feature: Input Gallery story
       Given the Phone mask example is open
       When I type 4155550198
       Then the readouts show (415)-555-0198 and 4155550198
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – The latest metric query replaces pending suggestions
+
+```gherkin
+Rule: The latest metric query replaces pending suggestions
+Scenario: Replace pending metric suggestions
+  Given I type memory in the metric input
+  When I replace it with CPU before the suggestions appear
+  Then the suggestions read cpu.load, cpu.temperature and disk.cpu_wait in order
+  And the older memory results never replace those suggestions
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact Input title opens the input gallery
+
+```gherkin
+Rule: The exact Input title opens the input gallery
+Scenario: Choose Input among matching titles
+  Given the sidebar search contains "input"
+  When I choose the row named "Input"
+  Then the highlighted row, heading and status name all read "Input"
+  And the sidebar search still contains "input"
+  And the body shows the Input example
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Input suggestions and mirrored fields reflect current text
+
+```gherkin
+Rule: Input suggestions and mirrored fields reflect current text
+Scenario: Replace a partial metric
+  Given the query is "CPU"
+  And the selected suggestion is "disk.cpu_wait"
+  When I confirm the suggestion
+  Then the entire field reads "disk.cpu_wait"
+
+Scenario: Keep the latest suggestions
+  Given I enter "disk" in metric search
+  When I replace it with "memory" before 150 milliseconds pass
+  Then only "memory.available" and "memory.used" appear after the search delay
+
+Scenario: Mirror the second Default field
+  Given the States section shows a disabled field
+  When I enter "name@example.com" in the second Default field
+  Then the disabled field shows "name@example.com"
+  And the disabled field remains unavailable for editing
+```
+
+<a id="scenario-reference-4"></a>
+
+### Kit reference – Restored references retain the text available to copy
+
+```gherkin
+Rule: Restored references retain the text available to copy
+Scenario: Restore named references and their copied text
+  Given I save a draft with Alice and Image 1
+  And I delete both references
+  When I choose Restore draft
+  Then Alice and Image 1 return in their saved positions
+  And the Text row contains "@alice" and "[Image 1]"
+  And Status reads "Draft restored"
+```
+
+<a id="scenario-reference-5"></a>
+
+### Kit reference – Autocomplete ranks prefixes first and keeps surrounding text
+
+```gherkin
+Rule: Autocomplete ranks prefixes first and keeps surrounding text
+Scenario: Prefer a prefix over a later match
+  Given the variable field is empty
+  When I type "$e"
+  Then EDITOR comes first
+  And HOME, SHELL, TERM and USER follow in that order
+
+Scenario: Preserve the surrounding words
+  Given the field contains "echo $ho"
+  And HOME has the highlight
+  When I press Tab
+  Then the field reads "echo $HOME "
+  And the status reads "Completed $HOME"
+  And the field keeps focus
+```
+
+<a id="scenario-reference-6"></a>
+
+### Kit reference – Structured inputs apply masks, currency formatting and editing actions
+
+```gherkin
+Rule: Structured inputs apply masks, currency formatting and editing actions
+Scenario: Mix letters and digits in the middle mask group
+  Given Mask pattern is empty
+  When I enter "ABC1D2XYZ"
+  Then the formatted value reads "ABC-1D2-XYZ"
+  And the unmasked value reads "ABC1D2XYZ"
+
+Scenario: Group currency without adding zeroes
+  Given Currency is empty
+  When I enter "1234567.8"
+  Then the field reads "1,234,567.8"
+
+Scenario: Select all from the custom editing menu
+  Given the custom context field contains "one two"
+  When I choose Custom Action from its context menu
+  Then both words and their space have the selection highlight
+```
+
+<a id="scenario-reference-7"></a>
+
+### Kit reference – Suggestions support interior metric matches and variable completion
+
+```gherkin
+Rule: Suggestions support interior metric matches and variable completion
+Scenario: Choose a match inside the metric name
+  Given I type "CPU" in List
+  And the menu shows cpu.load, cpu.temperature and disk.cpu_wait in order
+  When I click disk.cpu_wait
+  Then the field reads "disk.cpu_wait"
+  And the three-row menu closes
+
+Scenario: Complete the second visible variable
+  Given I type "$e" in Completion
+  And EDITOR appears above HOME and SHELL
+  And I move down once to HOME
+  When I press Tab
+  Then the field reads "$HOME " with a trailing space
+  And the status reads "Completed $HOME"
+  And the caret follows the space
+  And the metric field still reads "disk.cpu_wait"
+```
+
+<a id="scenario-reference-8"></a>
+
+### Kit reference – Clearing an input keeps its decorations visible
+
+```gherkin
+Rule: Clearing an input keeps its decorations visible
+Scenario: Keep the two field decorations after clearing the value
+  Given I enter text in the field with Search and Info
+  When I clear that field
+  Then I see "This input have prefix and suffix." between Search and Info
+  And the adjacent field with only Info retains its own value
 ```
 
 ## Verbs (actions)
@@ -579,7 +866,7 @@ I1. Formatting preserves the raw value.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -608,5 +895,5 @@ Run the case in the preview and detail where available. Record each result for L
 ## Named acceptance checks
 
 Use the [visual specification](../checks/04-acceptance/visuals.md) for all 18 sections.
-Run the [24 gallery cases](../checks/04-acceptance/gallery.feature) in each mode.
+Run the [24 gallery cases](#scenarios) in each mode.
 The revised checks await execution. Earlier results do not verify these cases.

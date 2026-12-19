@@ -4,6 +4,12 @@
 
 The headless contract lets a caller edit a field and use its adjacent actions. The base reference defines behavior before the themed component presents it.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Alignment, Icons, Text](../../../design/explorer-review/reference/light/37-input-group.jpg)](../../../design/explorer-review/reference/light/37-input-group.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

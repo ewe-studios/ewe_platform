@@ -22,14 +22,7 @@ Its single row stands 32 pixels high. Give each command 12 pixels of horizontal 
 Full-height vertical lines separate neighbors. Only the outer ends have rounded corners.
 If no command applies, omit the menu. A hidden offscreen knob does not remove selected text.
 
-```gherkin
-Rule: Touch selection survives when one endpoint scrolls out of view
-Scenario: Keep the selection while one end leaves the screen
-  Given I select two words with both handles visible
-  When I scroll until the start handle leaves the visible area
-  Then only the end handle remains visible
-  And copying the selection still gives both words
-```
+[See the scenarios for Touch selection survives when one endpoint scrolls out of view](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -68,6 +61,19 @@ Feature: TouchSelection — Gallery acceptance
       Given I select two words by touch
       When I scroll one handle out of view without dragging it
       Then the range does not shrink
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Touch selection survives when one endpoint scrolls out of view
+
+```gherkin
+Rule: Touch selection survives when one endpoint scrolls out of view
+Scenario: Keep the selection while one end leaves the screen
+  Given I select two words with both handles visible
+  When I scroll until the start handle leaves the visible area
+  Then only the end handle remains visible
+  And copying the selection still gives both words
 ```
 
 ## Verification

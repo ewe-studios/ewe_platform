@@ -7,7 +7,7 @@ These changes remain proposed. Product work stays on hold.
 ## Test plan
 
 1. Open Layout Direction in both delivery modes.
-2. Run the [eight examples](../checks/04-acceptance/gallery.feature) with a fresh application per case.
+2. Run the [eight examples](../features/03-story.md#scenarios) with a fresh application per case.
 3. Verify the direction status, opposite action, mirrored header and both section descriptions where present.
 4. Change each field and reverse direction twice. Verify positions, values and focus.
 5. Activate each bottom button. Reject navigation, result messages and state changes.

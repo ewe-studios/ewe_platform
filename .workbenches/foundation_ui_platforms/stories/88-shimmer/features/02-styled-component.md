@@ -4,6 +4,12 @@
 
 The themed view presents the label and its replay count. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Color, Duration, Spread, Direction, Play once](../../../design/explorer-review/reference/light/65-shimmer.jpg)](../../../design/explorer-review/reference/light/65-shimmer.jpg)
+
+Light theme. Default, Color, Duration, Spread, Direction, Play once. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The animated label wraps across two lines. I enable reduced motion on a wrapping label. Check that the highlight stops and the text keeps its line breaks.

@@ -27,16 +27,7 @@ The left plot spans x 288–579. Moving near (578, 730) marks the upper December
 The white box opens to its left at x 420–570. It reads Dec, 2025 $62K, 2024 $41K and Change +50.0%.
 The change is green. Keep both year rows even when the pointer lies closer to one area.
 
-```gherkin
-Rule: The area chart distinguishes completed and unfinished trading sessions
-Scenario: Cross into the unfinished trading session
-  Given the December comparison is visible
-  When I point to 10:16 in Intraday Price
-  Then the comparison box disappears
-  And a blue dot marks the price curve near (663, 804)
-  And the new box reads 10:16 above Price and 147.65
-  And the area ends before the right edge with room for later prices
-```
+[See the scenarios for The area chart distinguishes completed and unfinished trading sessions](#scenario-reference-1).
 
 The time axis reads 09:30, 11:40 and 13:50. The last painted column is near x 861 with the plot ending near x 920.
 
@@ -62,6 +53,21 @@ Feature: Compare visitor totals over time
       Given the time series gallery is open
       When I inspect Intraday Price
       Then the chart leaves room for the rest of the day
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – The area chart distinguishes completed and unfinished trading sessions
+
+```gherkin
+Rule: The area chart distinguishes completed and unfinished trading sessions
+Scenario: Cross into the unfinished trading session
+  Given the December comparison is visible
+  When I point to 10:16 in Intraday Price
+  Then the comparison box disappears
+  And a blue dot marks the price curve near (663, 804)
+  And the new box reads 10:16 above Price and 147.65
+  And the area ends before the right edge with room for later prices
 ```
 
 ## Verbs (actions)

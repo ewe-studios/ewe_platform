@@ -36,6 +36,6 @@ Compare light and dark themes with the same content.
 Check square slides, the three equal columns and the two rectangular rows. Center each numeral.
 Compare disabled controls, custom labels, selected pages and arrow directions with the reference.
 
-[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../features/03-story.md#scenarios)
 
 Product work remains paused. The previous approval record does not cover these revisions.

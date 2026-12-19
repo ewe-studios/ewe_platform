@@ -4,6 +4,12 @@
 
 The themed view presents the draft file and its current upload attempt. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Composer, Lifecycle, Preview card, Sizes](../../../design/explorer-review/reference/light/05-attachment.jpg)](../../../design/explorer-review/reference/light/05-attachment.jpg)
+
+Light theme. Composer, Lifecycle, Preview card, Sizes. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 An upload failed next to an active upload. I compare the failed tile with an upload at 62 percent. Check that the failed tile offers Retry and the active tile shows 62 percent.
@@ -36,6 +42,21 @@ Feature: Attachment — Styled component
       When I inspect its controls
       Then Remove remains available without a network retry command
 ```
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Foundation application contracts
+
+  Rule: A late upload result cannot restore a removed attachment
+
+    Scenario: Ignore late success after removal during retry
+      Given the file "plan.txt" failed to upload and a retry is in progress
+      When I remove "plan.txt"
+      And the retry returns success for "plan.txt"
+      Then "plan.txt" is absent from the attachment list
+      And no upload success announcement occurs
+```
+<!-- supplemental-cases-end -->
 
 ## Verification
 

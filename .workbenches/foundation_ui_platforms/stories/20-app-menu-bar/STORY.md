@@ -13,6 +13,10 @@ I use App Menu Bar in an application to move between top-level application menus
 
 I can move between top-level application menus on each supported device.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the App Menu Bar control.

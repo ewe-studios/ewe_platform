@@ -16,7 +16,43 @@ use super::{
 /// The desktop renderer with a simulated window and a fixed viewport.
 pub struct HeadlessDesktop(TestAppWindow<Surface>, Rc<RefCell<Vec<String>>>);
 
+pub(super) type PaintedGrids = Rc<RefCell<BTreeMap<String, Vec<Bounds<Pixels>>>>>;
+
+pub(super) type EditorLines = RefCell<BTreeMap<String, Vec<(usize, usize, gpui::TextLayout)>>>;
+
 impl HeadlessDesktop {
+    /// Locate a document byte in the last layout. Folded lines have no text position.
+    #[must_use]
+    pub fn editor_position(&self, name: &str, offset: usize) -> Option<gpui::Point<Pixels>> {
+        self.0.read(|surface, _| {
+            let lines = surface.editor_lines.borrow();
+            let (start, _, layout) = lines
+                .get(name)?
+                .iter()
+                .find(|(start, end, _)| (*start..=*end).contains(&offset))?;
+            let mut point = layout.position_for_index(offset - start)?;
+            point.y += layout.line_height() / 2.;
+            Some(point)
+        })
+    }
+    /// Return the current appearance after the window applies the selected theme.
+    pub fn is_dark(&mut self) -> bool {
+        self.0.update(|surface, window, _| surface.is_dark(window))
+    }
+
+    /// Read the bounds of the dots painted behind a visible stack.
+    #[must_use]
+    pub fn painted_dots(&self, name: &str) -> Vec<Bounds<Pixels>> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_grids
+                .borrow()
+                .get(name)
+                .cloned()
+                .unwrap_or_default()
+        })
+    }
+
     /// Return the last painted path endpoints for a named mark.
     #[must_use]
     pub fn plot_mark_points(&self, plot: &str, mark: &str) -> Option<Vec<gpui::Point<Pixels>>> {

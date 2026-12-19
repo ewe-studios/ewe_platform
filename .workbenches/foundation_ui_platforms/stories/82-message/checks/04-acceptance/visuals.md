@@ -1,6 +1,6 @@
 # Message visual comparison
 
-Use the [English headings and descriptions](gallery.feature) verbatim, in table order.
+Use the [English headings and descriptions](../../features/03-story.md#scenarios) verbatim, in table order.
 The page title is “Message”. Compare Local and signed Server separately at the same scroll position.
 
 ## Measured image pixels
@@ -151,7 +151,7 @@ Reject the custom surface inset, a separate timestamp row or a wrapped footer.
 6. Measure 10 layout pixels below each bubble and 8 between adjacent controls. Retry ends 12 inside the failed bubble.
 7. Hover Copy, Heart and Star separately. Expect only “Copy message”, “Like message” and “Save message”, respectively.
 8. Move away after each hover. Reject a tooltip that remains visible or points to another button.
-9. Start each [Tab example](gallery.feature) at its named source. Press Tab once. Check the single target ring.
+9. Start each [Tab example](../../features/03-story.md#scenarios) at its named source. Press Tab once. Check the single target ring.
 10. Start each Enter example with its named button focused. Press Enter once. Check that the install message, failed response, document and clipboard stay unchanged.
 11. Inspect the document row. Open belongs beside the filename. Reject any button on the cover preview.
 12. Hover “👍 2”. Expect “Like this response”. Its right edge sits 12 layout pixels inside the second bubble.

@@ -13,6 +13,12 @@ I compare seven message treatments. I inspect grouped replies, reactions, links,
 
 I move focus to the thumbs-up button with Tab. I press Space. The counts stay at 👍 2 and ✨ 1 without a selection change.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Variants, Alignment, Reactions, Group](../../design/explorer-review/reference/light/09-bubble.jpg)](../../design/explorer-review/reference/light/09-bubble.jpg)
+
+Light theme. Variants, Alignment, Reactions, Group. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open Bubble and find Reactions. The unselected Like this message button shows 👍 2. The second reply shows ✨ 1 as text.

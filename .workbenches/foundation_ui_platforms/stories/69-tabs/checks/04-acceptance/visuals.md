@@ -24,7 +24,7 @@ These source settings do not define the screenshot coordinates.
 
 The main pane starts at x254. Leave about 16 pixels at both sides.
 The title Tabs starts at x271, y61 in bold black type about 24 pixels high.
-The gray page description starts at y100. Match all three descriptions in [case 16](gallery.feature) exactly.
+The gray page description starts at y100. Match all three descriptions in [case 16](../../features/03-story.md#scenarios) exactly.
 The horizontal divider sits at y135.
 In [view 1](../../../../design/explorer-review/reference/light/75-tabs.jpg), place one joined white toolbar at x799–1125, y152–176.
 Use thin pale borders and dividers at x903 and x1056. Center the dark labels in this order.

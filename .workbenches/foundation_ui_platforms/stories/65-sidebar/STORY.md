@@ -13,6 +13,12 @@ I use the component explorer to learn how Sidebar works.
 
 As an application user, I want to reach the same destination when space or placement changes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Company Name, Platform, Projects, Jason Lee, breadcrumb, Playground, summary cards and Recent activity](../../design/explorer-review/reference/light/66-sidebar.jpg)](../../design/explorer-review/reference/light/66-sidebar.jpg)
+
+Light theme. Company Name, Platform, Projects, Jason Lee, breadcrumb, Playground, summary cards and Recent activity. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The left sidebar starts expanded in Icon mode. Playground is open and selected.

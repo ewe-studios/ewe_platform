@@ -25,4 +25,4 @@ Filter without changing the stored selection. Confirm the only match with Enter.
 Keep Astro when Escape cancels the Remix search. Reject unavailable rows and a third choice.
 Allow a replacement after removal. Keep pinned checks independent of the stored choice.
 
-[Cases](../checks/04-acceptance/gallery.feature) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)
+[Cases](../features/03-story.md#scenarios) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)

@@ -532,3 +532,61 @@ The cached Kit libraries lack a compatible compiler and offscreen test configura
 ## 121 · active
 
 The isolated Mac build confirms Date Picker sizing and reproduces the missing Carousel frame. The coordinator selects the private diagnostic copy. The worker removes it after checking its contents. The original local drafts stay unchanged. The gallery implementation remains on hold. Track the remaining cases in issues 2638, 2639, 2640 and 2643.
+
+## 122 · active
+
+The owner requests completion without a further approval step. Pull request 2635 merges as 06dc95a0f. Three workers review five pending specification drafts, reconcile application and gallery outcomes, and build a headless Kit proof. Keep every product change separate. Use the current instruction as authorization to finalize the specification. Retain the earlier lock in Git history.
+
+## 123 · active
+
+The review accepts the five specification drafts. The full gallery contains 2035 examples across 84 pages. The story and visual checks pass. Continue the application comparison, the combined example check and the Kit build.
+
+## 124 · active
+
+Review the remaining Form and Questionnaire gaps. The gate lists 561 files. Verify the final lock and the headless checks.
+
+## 125 · active
+
+All 3095 examples compile in feature documents. Review the staged inputs, publish the lock and verify its history.
+
+## 126 · active
+
+The specification review is complete. The clean export passes. All 592 lock entries match commit 3f397c0d6. Keep product work on hold.
+
+## 127 · active
+
+The catalog test passes on 84 panels. The signed Info test passes. Verify the remaining Save cases and publish the focused Button correction.
+
+## 128 · active
+
+All focused tests pass. Verify the actual native Explorer against the approved prototype.
+
+## 129 · active
+
+The sidebar tests pass at 840 and 841 points. Check the clean export. The owner prioritizes Editor and EditorDiff.
+
+## 130 · active
+
+The clean gallery passes nine desktop checks and four integration tests. Continue Editor and EditorDiff under issue 2574.
+
+## 131 · active
+
+Editor Diff passes focused desktop checks for both documents, gutter order, copy, folding, Find and scrolling. The combined build and final Editor checks continue.
+
+## 132 · active
+
+Editor passes the pointer edit, undo, font change, Tab, Shift and Tab together, and completion checks. Desktop tests use in-process Server. Signed session checks run separately.
+
+## 133 · active
+
+The clean desktop replay passes six tests. Both signed session tests pass. The open Explorer shows Editor. Issue 2574 tracks remaining decoration and Find checks.
+
+## 134 · active
+
+The remote foundation_ui branch and pull request 2651 contain commit 1669e6ac7. All 62 intended files are present. The locked examples stay unchanged. All three editor workers complete their assigned checks. The clean export matches all 46 implementation files. Six desktop tests and two signed session tests pass. The open Editor window uses an earlier build. Keep it open for the owner. Continue Story 33 under issue 2574. Check the read-only Find filters and the decoration marks after edits.
+
+Evidence: .artefacts/editors-review/clean-replay.log
+
+## 135 · active
+
+Three workers continue the approved Editor checks in the assigned Mac worktree. The editor_find worker owns the read-only Find controls. The editor_marks worker owns the Decorations tab. The editor_audit worker verifies the combined changes in a clean export. Keep the owner's Explorer window open. Do not send input to it.

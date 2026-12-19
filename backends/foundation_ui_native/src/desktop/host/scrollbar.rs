@@ -169,6 +169,10 @@ pub(super) fn attach(
     cx: &Context<Surface>,
 ) -> AnyElement {
     let id = node.id();
+    let paired = has_class(
+        node,
+        foundation_ui::components::editor_diff::PAIRED_SCROLLBARS_CLASS,
+    );
     let measure = handle.clone();
     let weak = cx.entity().downgrade();
     let paint = canvas(
@@ -180,12 +184,31 @@ pub(super) fn attach(
                 } else {
                     px(0.0)
                 };
+            // Each comparison pane has its own thumb. Both move the same rows.
+            let mut first = bounds;
+            if paired {
+                first.size.width = bounds.size.width / 2.;
+            }
             [
                 axes.horizontal
                     .then(|| geometry(&measure, bounds, Axis::Horizontal, axes, corner))
                     .flatten(),
                 axes.vertical
-                    .then(|| geometry(&measure, bounds, Axis::Vertical, axes, corner))
+                    .then(|| geometry(&measure, first, Axis::Vertical, axes, corner))
+                    .flatten(),
+                paired
+                    .then(|| {
+                        geometry(
+                            &measure,
+                            bounds,
+                            Axis::Vertical,
+                            Axes {
+                                left: false,
+                                ..axes
+                            },
+                            corner,
+                        )
+                    })
                     .flatten(),
             ]
         },
@@ -199,10 +222,15 @@ pub(super) fn attach(
                 let start_handle = handle.clone();
                 let move_handle = handle.clone();
                 let up_handle = handle.clone();
+                let mut hit = bar.thumb;
+                if paired {
+                    hit.origin.x -= px(TRACK_PADDING);
+                    hit.size.width += px(2. * TRACK_PADDING);
+                }
                 window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
                     if phase != DispatchPhase::Capture
                         || event.button != MouseButton::Left
-                        || !bar.thumb.contains(&event.position)
+                        || !hit.contains(&event.position)
                     {
                         return;
                     }

@@ -6,6 +6,12 @@ The base control specifies the Checkbox result for a consumer that has no render
 
 [Source evidence](../research/01-source.md)
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Without label, Indeterminate, Disabled, Labels](../../../design/explorer-review/reference/light/14-checkbox.jpg)](../../../design/explorer-review/reference/light/14-checkbox.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

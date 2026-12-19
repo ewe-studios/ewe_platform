@@ -6,7 +6,7 @@ The owner approves this plan on 15 December 2026. Verification remains separate.
 
 ## Test plan
 
-Check each example separately. Use the [complete gallery cases](../checks/04-acceptance/gallery.feature) for all remaining observations.
+Check each example separately. Use the [complete gallery cases](../features/03-story.md#scenarios) for all remaining observations.
 
 - B4. The remote illustration has loaded. I inspect the artwork. A blue Python square appears left of a gold Rust circle with construction lines.
 - B5. The 480 by 180 pixel frame is visible. I inspect the frame. The centered illustration measures 96 pixels high and retains its proportions.

@@ -20,4 +20,4 @@ The previous plan records approval on 15 December 2026. These revisions await re
 Use the [source evidence](../research/01-source.md).
 
 Activate Favorite twice. Verify pressed and then clear. Check Preview after each action.
-Use [the selection cases](../checks/04-acceptance/gallery.feature) to distinguish independent and single choices.
+Use [the selection cases](../features/03-story.md#scenarios) to distinguish independent and single choices.

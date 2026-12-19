@@ -6,6 +6,12 @@ The base control specifies the Native Menu result for a consumer that has no ren
 
 [Source evidence](../research/01-source.md)
 
+<!-- story-kit-preview-start -->
+[![Light theme. Builder API, Menu Items, Dropdown](../../../design/explorer-review/reference/light/47-nativemenu.jpg)](../../../design/explorer-review/reference/light/47-nativemenu.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

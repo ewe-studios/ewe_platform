@@ -6,6 +6,12 @@ The base control specifies the Toggle result for a consumer that has no renderer
 
 [Source evidence](../research/01-source.md)
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Variants, Group, Single selection](../../../design/explorer-review/reference/light/80-toggle.jpg)](../../../design/explorer-review/reference/light/80-toggle.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -18,6 +24,19 @@ Feature: Toggle behavior
       When I activate Favorite
       Then Favorite becomes pressed and Preview stays pressed
 ```
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Foundation application contracts
+
+  Rule: The Preview detail panel reads the updated application state
+
+    Scenario: Clear Preview and open its detail panel
+      Given Preview is pressed and its application detail panel is closed
+      When I clear Preview and open the detail panel
+      Then the detail panel shows Preview as clear
+```
+<!-- supplemental-cases-end -->
 
 ## Verbs (actions)
 
@@ -43,4 +62,4 @@ See the [proposed check and implementation plan](../plans/01-base.md).
 
 A second activation clears Favorite. Neither activation changes Preview.
 The gallery composes independent values and two separate optional single selections.
-See [the selection examples](../checks/04-acceptance/gallery.feature).
+See [the selection examples](03-story.md#scenarios).

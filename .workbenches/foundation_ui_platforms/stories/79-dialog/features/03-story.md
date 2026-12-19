@@ -1,9 +1,30 @@
 # Dialog — Gallery acceptance
 
+## Context
+
+Kit registers `DialogStory` for this component. Use the four Kit captures for the nine sections and desktop focus check. These scenarios describe proposed Foundation outcomes.
+
+## Actions
+
+Open Other Dialog placed a second dialog above the first. I press Escape. Check that only Other Dialog closes and the first dialog remains.
+
+## Scope
+
+The gallery connects the example to user input. It leaves the application data under application control.
+
+## Laws
+
+- L1. I press Escape. Only Other Dialog closes and the first dialog remains.
+- L2. When I press Escape with keyboard dismissal disabled, the form stays open and Cancel remains available.
+
+## Invariants
+
+- I1. Only the top dialog can accept dismissal.
+
 <!-- kit-reference-start -->
 ## Kit reference for Dialog
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/dialog_story.rs`.
@@ -196,14 +217,7 @@ Read each source location from the Kit `crates` directory.
 
 Open Dialog presents Basic Dialog with Date of Birth. Open Other Dialog creates a second surface above it.
 
-```gherkin
-Rule: Closing the nested dialog restores its parent
-Scenario: Return from a nested dialog
-  Given Basic Dialog is open
-  When I choose Open Other Dialog
-  Then Other Dialog appears above Basic Dialog
-  And the foreground message reads "This is another dialog."
-```
+[See the scenarios for Closing the nested dialog restores its parent](#scenario-reference-1).
 
 ### Open Dialog from the gallery
 
@@ -212,15 +226,7 @@ Scenario: Return from a nested dialog
 The desktop sidebar places **Dialog** at position 23, counting Introduction as the first page.
 The filter `dialog` returns AlertDialog, Dialog in that order. Initially it opens AlertDialog.
 
-```gherkin
-Rule: The exact Dialog title opens dialog examples
-Scenario: Choose Dialog among matching titles
-  Given the sidebar search contains "dialog"
-  When I choose the row named "Dialog"
-  Then the highlighted row, heading and status name all read "Dialog"
-  And the sidebar search still contains "dialog"
-  And the body shows the Dialog example
-```
+[See the scenarios for The exact Dialog title opens dialog examples](#scenario-reference-2).
 
 ### Open and dismiss the dialog
 
@@ -270,6 +276,315 @@ Options starts with Overlay, Close on overlay click, Close button and Keyboard c
 Entrance offers Slide down, Fade, Fade and slide, then No animation.
 Kit `dialog/entrance.rs` starts with Slide down. The surface moves from the top of the window while becoming visible.
 
+[See the scenarios for Dialog entrance motion preserves the final position](#scenario-reference-3).
+
+<!-- kit-reference-end -->
+
+## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Dialog in the component gallery
+
+  Rule: Default, Custom actions, Scrollable, Data table and Without title appear in order
+
+    Scenario: Open Dialog
+      Given I have the component gallery open
+      When I open Dialog
+      Then Default, Custom actions, Scrollable, Data table and Without title appear in order
+      And Padding, Custom style, Custom content and Selectable text follow
+      And on desktop Focus return check and Run Action come last
+
+  Rule: Basic Dialog shows Your Name, Please select, Date of Birth, Open Other Dialog, Cancel and Confirm
+
+    Scenario: Choose Open Dialog
+      Given the name, selection and birth date are empty
+      When I choose Open Dialog
+      Then Basic Dialog shows Your Name, Please select, Date of Birth, Open Other Dialog, Cancel and Confirm
+
+  Rule: Other Dialog appears above the original with “This is another dialog.”
+
+    Scenario: Choose Open Other Dialog
+      Given Basic Dialog is open
+      When I choose Open Other Dialog
+      Then Other Dialog appears above the original with “This is another dialog.”
+
+  Rule: The original form returns with the entered name and date intact
+
+    Scenario: Close the top dialog
+      Given Other Dialog is open
+      When I close the top dialog
+      Then the original form returns with the entered name and date intact
+
+  Rule: The dialog closes with “You have pressed confirm.”
+
+    Scenario: Choose Confirm
+      Given I enter “ada” and set the date to 2000-01-01
+      When I choose Confirm
+      Then the dialog closes with “You have pressed confirm.”
+      And the story saves “Hello, ada, date: ” followed by the formatted date without displaying the greeting
+
+  Rule: Focus returns and the draft still reads “keep me”
+
+    Scenario: Close the dialog
+      Given the focus field contains “keep me” and its dialog is open
+      When I close the dialog
+      Then focus returns and the draft still reads “keep me”
+
+  Rule: The feedback reads “You have clicked the TestAction.”
+
+    Scenario: Choose Run Action
+      Given the empty field shows “Type before opening a dialog” before opening and after Cancel
+      And Run Action shows “Verify actions still dispatch after a dialog closes.” on hover both times
+      When I choose Run Action
+      Then the feedback reads “You have clicked the TestAction.”
+
+  Rule: No heading or footer appears
+
+    Scenario: Choose Dialog without Title
+      Given Without title is visible
+      When I choose Dialog without Title
+      Then no heading or footer appears
+      And the body reads “This is a dialog without title, you can use it when the title is not necessary.”
+
+  Rule: The feedback reads “You have pressed later.”
+
+    Scenario: Choose Later
+      Given Custom Buttons shows TriangleAlert above “Update successful, we need to restart the application.”
+      And Later and Restart Now appear in that order
+      When I choose Later
+      Then the feedback reads “You have pressed later.”
+
+  Rule: The feedback reads “You have pressed restart.”
+
+    Scenario: Choose Restart Now
+      Given Custom Buttons shows TriangleAlert above “Update successful, we need to restart the application.”
+      And Later and Restart Now appear in that order
+      When I choose Restart Now
+      Then the feedback reads “You have pressed restart.”
+
+  Rule: The Kit readme scrolls inside the 720 by 600 pixel dialog
+
+    Scenario: Scroll its long text
+      Given Dialog with scrollbar is open
+      When I scroll its long text
+      Then the Kit readme scrolls inside the 720 by 600 pixel dialog
+      And Cancel and Confirm remain reachable without moving the gallery
+
+  Rule: Dialog with Table requests 800 by 600 pixels and shows 200 records
+
+    Scenario: Choose Table Dialog
+      Given the example list is visible
+      When I choose Table Dialog
+      Then Dialog with Table requests 800 by 600 pixels and shows 200 records
+      And the first and last records match
+        | ID | Name | Email | Role | Status |
+        | 0 | User 0 | user-0@mail.com | User | Active |
+        | 199 | User 199 | user-199@mail.com | User | Active |
+
+  Rule: Custom Width measures 400 pixels and shows “This dialog has a custom width of 400px.”
+
+    Scenario: Open Custom Width (400px)
+      Given the custom width example is visible
+      When I open Custom Width (400px)
+      Then Custom Width measures 400 pixels and shows “This dialog has a custom width of 400px.”
+      And Cancel and Done have equal widths
+
+  Rule: Only the first seven characters “This is” are highlighted
+
+    Scenario: Select part of a paragraph
+      Given TextView Dialog shows “This is a dialog with a selectable TextView in it. This text should be selectable.”
+      And the paragraph has no selection
+      And the clipboard contains “before”
+      When I drag from the start of the paragraph to the gap between “This is” and the following space
+      Then only the first seven characters “This is” are highlighted
+      And the following space and the rest of the paragraph remain unselected
+      And neither the heading nor the footer is highlighted
+      And the clipboard still contains “before”
+
+  Rule: The clipboard contains exactly “This is” without a trailing space or newline
+
+    Scenario: Copy the selected paragraph prefix
+      Given TextView Dialog shows “This is a dialog with a selectable TextView in it. This text should be selectable.”
+      And only the first seven characters “This is” are highlighted
+      And the clipboard contains “before”
+      When I press Command+C
+      Then the clipboard contains exactly “This is” without a trailing space or newline
+      And only “This is” remains highlighted in the open dialog
+
+  Rule: Click outside the dialog. Basic Dialog stays open with Cancel available and no confirmation
+
+    Scenario: Click outside the dialog
+      Given Close on overlay click is disabled
+      When I click outside the dialog
+      Then Basic Dialog stays open with Cancel available and no confirmation
+
+  Rule: Press Escape. Basic Dialog stays open with Cancel available and no confirmation
+
+    Scenario: Press Escape
+      Given Keyboard dismissal is disabled
+      When I press Escape
+      Then Basic Dialog stays open with Cancel available and no confirmation
+
+  Rule: Slide down, Fade, Fade and slide and No animation are separate choices
+
+    Scenario: Read Entrance
+      Given the Options menu is open
+      When I read Entrance
+      Then Slide down, Fade, Fade and slide and No animation are separate choices
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Present focused content above the current view. |
+        | Default | Compose form controls and footer actions. |
+        | Custom actions | Replace the default footer actions. |
+        | Scrollable | Keep long content inside a fixed dialog size. |
+        | Data table | Embed a full interactive component. |
+        | Without title | Render content without a heading. |
+        | Padding | Control spacing around dialog content. |
+        | Custom style | Customize color, radius, and foreground. |
+        | Custom content | Compose header, body, and footer explicitly. |
+        | Selectable text | Embed selectable rich text. |
+
+  Rule: The heading reads Custom Dialog Title
+
+    Scenario: Open Custom Paddings
+      Given Padding is visible
+      When I choose Custom Paddings
+      Then the heading reads Custom Dialog Title
+      And the same inset separates all four edges from the content
+      And the body reads
+        """
+        This is a custom dialog content, we can use paddings to control the layout and spacing within the dialog.
+        """
+
+  Rule: Custom Dialog Title appears above “This is a custom dialog content.”
+
+    Scenario: Open Custom Dialog Style
+      Given Custom style is visible
+      When I choose Custom Dialog Style
+      Then Custom Dialog Title appears above “This is a custom dialog content.”
+      And the cyan surface uses the theme’s large corner radius and information foreground color
+
+  Rule: Overlay, Close on overlay click, Close button and Keyboard are checked
+
+    Scenario: Read Dialog Options
+      Given the page has just opened
+      When I read Dialog Options
+      Then Overlay, Close on overlay click, Close button and Keyboard are checked
+      And Entrance starts at Slide down
+
+  Rule: The dialog closes and focus returns to its opener
+
+    Scenario: Press Escape with Keyboard enabled
+      Given Basic Dialog opens with the default settings
+      When I press Escape with Keyboard enabled
+      Then the dialog closes and focus returns to its opener
+
+  Rule: The dialog closes without confirming
+
+    Scenario: Click outside with Close on overlay click enabled
+      Given Basic Dialog opens with the default overlay
+      When I click outside with Close on overlay click enabled
+      Then the dialog closes without confirming
+
+  Rule: No close cross appears and Cancel and Confirm remain available
+
+    Scenario: Open Basic Dialog without a close button
+      Given the Close button setting is clear
+      When I open Basic Dialog without a close button
+      Then no close cross appears and Cancel and Confirm remain available
+
+  Rule: The dialog appears at its final position without moving
+
+    Scenario: Open the fading dialog
+      Given the active entrance is Fade
+      When I open the fading dialog
+      Then the dialog appears at its final position without moving
+
+  Rule: The dialog moves a short distance downward while fading in
+
+    Scenario: Open the short sliding dialog
+      Given the active entrance is Fade and slide
+      When I open the short sliding dialog
+      Then the dialog moves a short distance downward while fading in
+
+  Rule: The complete dialog appears immediately without a slide or fade
+
+    Scenario: Open the static dialog
+      Given No animation is selected
+      When I open the static dialog
+      Then the complete dialog appears immediately without a slide or fade
+
+  Rule: The saved greeting stays empty and the launcher regains focus
+
+    Scenario: Cancel the basic form
+      Given the form has an unsaved name
+      When I cancel the basic form
+      Then the saved greeting stays empty and the launcher regains focus
+      And no confirmation appears
+
+  Rule: Option 1, Option 2 and Option 3 appear in order
+
+    Scenario: Open the selection after Your Name
+      Given Basic Dialog is open
+      When I open the selection after Your Name
+      Then Option 1, Option 2 and Option 3 appear in order
+```
+
+<!-- gallery-cases-end -->
+
+```gherkin
+Feature: Dialog — Gallery acceptance
+  Rule: Only the top dialog can accept dismissal
+    Scenario: Cancel a form without losing work
+      Given Open Other Dialog placed a second dialog above the first
+      When I press Escape
+      Then only Other Dialog closes and the first dialog remains
+
+    Scenario: The form blocks Escape
+      Given the form blocks Escape
+      When I press Escape with keyboard dismissal disabled
+      Then the form stays open and Cancel remains available
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Closing the nested dialog restores its parent
+
+```gherkin
+Rule: Closing the nested dialog restores its parent
+Scenario: Return from a nested dialog
+  Given Basic Dialog is open
+  When I choose Open Other Dialog
+  Then Other Dialog appears above Basic Dialog
+  And the foreground message reads "This is another dialog."
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact Dialog title opens dialog examples
+
+```gherkin
+Rule: The exact Dialog title opens dialog examples
+Scenario: Choose Dialog among matching titles
+  Given the sidebar search contains "dialog"
+  When I choose the row named "Dialog"
+  Then the highlighted row, heading and status name all read "Dialog"
+  And the sidebar search still contains "dialog"
+  And the body shows the Dialog example
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Dialog entrance motion preserves the final position
+
 ```gherkin
 Rule: Dialog entrance motion preserves the final position
 Scenario: Open immediately with motion available
@@ -289,48 +604,9 @@ Scenario: Use a short entrance
   And its travel stays within the available space above the dialog
 ```
 
-<!-- kit-reference-end -->
-
-## Context
-
-Kit registers `DialogStory` for this component. Use the four Kit captures for the nine sections and desktop focus check. These scenarios describe proposed Foundation outcomes.
-
-## Actions
-
-Open Other Dialog placed a second dialog above the first. I press Escape. Check that only Other Dialog closes and the first dialog remains.
-
-## Scope
-
-The gallery connects the example to user input. It leaves the application data under application control.
-
-## Laws
-
-- L1. I press Escape. Only Other Dialog closes and the first dialog remains.
-- L2. When I press Escape with keyboard dismissal disabled, the form stays open and Cancel remains available.
-
-## Invariants
-
-- I1. Only the top dialog can accept dismissal.
-
-## Scenarios
-
-```gherkin
-Feature: Dialog — Gallery acceptance
-  Rule: Only the top dialog can accept dismissal
-    Scenario: Cancel a form without losing work
-      Given Open Other Dialog placed a second dialog above the first
-      When I press Escape
-      Then only Other Dialog closes and the first dialog remains
-
-    Scenario: The form blocks Escape
-      Given the form blocks Escape
-      When I press Escape with keyboard dismissal disabled
-      Then the form stays open and Cancel remains available
-```
-
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -384,6 +660,6 @@ Keep a capture for each layout. The source links identify examples only.
 ## Section measurements
 
 [Compare each section with the original Kit images](../checks/04-acceptance/visuals.md).
-Apply all 30 [gallery examples](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Apply all 30 [gallery examples](#scenarios) in Local and signed Server modes.
 Keep the greeting in story state. Confirm shows only “You have pressed confirm.”
 Run Action shows “You have clicked the TestAction.” after dismissal.

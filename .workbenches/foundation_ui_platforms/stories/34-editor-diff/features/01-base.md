@@ -4,6 +4,12 @@
 
 The headless contract lets a caller compare original and modified lines without losing alignment. The reference composes two Editor controls. The comparison behavior has a story-level source entry.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Options, Original and Modified editor_preview.rs with center-facing gutters](../../../design/explorer-review/reference/light/27-editor-diff.jpg)](../../../design/explorer-review/reference/light/27-editor-diff.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

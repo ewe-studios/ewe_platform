@@ -13,6 +13,10 @@ I use the component explorer to learn how WindowBorder works.
 
 As an application user, I want to resize a desktop window from a free edge or corner.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The desktop host uses a window border with an untiled left edge.

@@ -4,13 +4,19 @@
 
 The header groups media, title and description. Optional actions follow the header.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Outline, Background, Avatar heading and description](../../../design/explorer-review/reference/light/29-empty.jpg)](../../../design/explorer-review/reference/light/29-empty.jpg)
+
+Light theme. Default, Outline, Background, Avatar heading and description. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 Read the text below 还没有共享文件. Read Minimal.
 
 ## Scope
 
-Use the [19 gallery cases](../checks/04-acceptance/gallery.feature) for exact text and actions.
+Use the [19 gallery cases](03-story.md#scenarios) for exact text and actions.
 
 ## Laws
 
@@ -35,6 +41,22 @@ Feature: Empty — Styled component
       When I read Minimal
       Then No recent activity sits above New activity will appear here. without an icon or action
 ```
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Gallery checks for retained outcomes
+
+  Rule: The narrow empty search keeps its recovery action readable
+
+    Scenario: Clear an empty result at the supported narrow width
+      Given the Empty search panel is at its supported narrow width
+      When I search for "Archive" and no project matches
+      Then the full "Clear search" label is visible
+      And the Clear search action is enabled
+      When I activate Clear search
+      Then the query clears and the search panel returns to its reset state
+```
+<!-- supplemental-cases-end -->
 
 ## Verification
 

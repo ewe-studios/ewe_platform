@@ -4,6 +4,12 @@
 
 This example tracks the action name and glyph. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Six Kit Icon sections](../../../design/explorer-review/reference/light/34-icon.jpg)](../../../design/explorer-review/reference/light/34-icon.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

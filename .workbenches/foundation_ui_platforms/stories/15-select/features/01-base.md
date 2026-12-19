@@ -6,6 +6,12 @@ The base control specifies the Select result for a consumer that has no renderer
 
 [Source evidence](../research/01-source.md)
 
+<!-- story-kit-preview-start -->
+[![Light theme. Search and clear, Menu width, Disabled, Title prefix, Menu height, Search, Empty, Custom appearance (heading)](../../../design/explorer-review/reference/light/60-select.jpg)](../../../design/explorer-review/reference/light/60-select.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

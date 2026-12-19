@@ -13,6 +13,12 @@ Both examples stay in the loading state. Separate base and styled fixtures can r
 
 The first bar fills its column and the second spans two thirds.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Text, Card](../../design/explorer-review/reference/light/67-skeleton.jpg)](../../design/explorer-review/reference/light/67-skeleton.jpg)
+
+Light theme. Text, Card. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Text shows a round placeholder.
@@ -59,7 +65,7 @@ Both examples stay in the loading state. Separate base and styled fixtures can r
 
 ## Gallery checks
 
-[Compare five cases](checks/04-acceptance/gallery.feature) in both modes. Use the [measured layout](checks/04-acceptance/visuals.md).
+[Compare five cases](features/03-story.md#scenarios) in both modes. Use the [measured layout](checks/04-acceptance/visuals.md).
 Check each description, the two-second pulse and narrow containment. Clicking a shape leaves the example loading.
 
 ## End

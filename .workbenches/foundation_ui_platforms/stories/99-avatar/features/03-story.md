@@ -1,9 +1,13 @@
 # Feature: Avatar — Story
 
+## Context
+
+This example tracks the portrait and fallback. Kit registers `AvatarStory` for this panel. Compare named and unnamed portraits. Check removal in the base example. The gallery shows the two states together. Check the user and building symbols.
+
 <!-- kit-reference-start -->
 ## Kit reference for Avatar
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/avatar_story.rs`.
@@ -96,15 +100,7 @@ Leave four pixels before that circle. Leave 20 pixels between rows. Earlier port
 
 The two custom portraits keep their 100-pixel boxes. The first has a 20-pixel corner radius. The second has a three-pixel border and small shadow.
 
-```gherkin
-Rule: Portrait groups retain their membership at every avatar size
-Scenario: Preserve both portrait groups at every size
-  Given the two groups use Medium
-  When I choose Large
-  Then each portrait overlaps its neighbor by 24 pixels
-  And the upper row shows three portraits and no marker
-  And the lower row shows five portraits followed by an ellipsis without a numeric count
-```
+[See the scenarios for Portrait groups retain their membership at every avatar size](#scenario-reference-1).
 
 ### Open Avatar from the gallery
 
@@ -176,11 +172,119 @@ The fixed 100-pixel examples retain their size.
 
 <!-- kit-reference-end -->
 
-## Context
-
-This example tracks the portrait and fallback. Kit registers `AvatarStory` for this panel. Compare named and unnamed portraits. Check removal in the base example. The gallery shows the two states together. Check the user and building symbols.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Avatar in the component gallery
+
+  Rule: Image shows circular portraits 5518 and 28998859 in order with a 16 pixel gap
+
+    Scenario: Open Avatar
+      Given I have the component gallery open
+      When I open Avatar
+      Then Image shows circular portraits 5518 and 28998859 in order with a 16 pixel gap
+      And Fallback shows JL for Jason Lee, User and Building2 in order with 16 pixel gaps
+      And Group shows overlapping portraits and a separate limited group
+
+  Rule: I see 5518, 28998859, 20092316, 22312482 and 150917089 in order and the final circle shows an ellipsis
+
+    Scenario: Read the limited group
+      Given the group has eleven portraits with a limit of five
+      When I read the limited group
+      Then I see 5518, 28998859, 20092316, 22312482 and 150917089 in order and the final circle shows an ellipsis
+
+  Rule: Image, fallback and grouped portraits shrink from 48 to 24 pixels
+
+    Scenario: Choose a smaller size
+      Given the adjustable portraits use Medium
+      When I choose Small
+      Then image, fallback and grouped portraits shrink from 48 to 24 pixels
+      And the fixed custom shape keeps its rounded square and the styled portrait retains its border and shadow
+
+  Rule: The first Image portrait inside Custom shape occupies a 100 pixel square with a 20 pixel corner radius
+
+    Scenario: Inspect Custom shape
+      Given the size menu is set to Large
+      When I inspect Custom shape
+      Then the first Image portrait inside Custom shape occupies a 100 pixel square with a 20 pixel corner radius
+
+  Rule: Custom style keeps the third portrait 100 pixels across with a three-pixel border and a small shadow
+
+    Scenario: Inspect Custom style
+      Given the size menu is set to XSmall
+      When I inspect Custom style
+      Then Custom style keeps the third portrait 100 pixels across with a three-pixel border and a small shadow
+
+  Rule: Set the sample size to the selected size. The toolbar shows the selected size and only that size is checked
+
+    Scenario Outline: Set the sample size to <size>
+      Given Size offers XSmall, Small, Medium and Large in order with Medium initially checked
+      When I choose <size>
+      Then the toolbar reads Size: <size> and only that size is checked
+      And Image, Fallback and Group measure <pixels> pixels across and both custom portraits retain their fixed dimensions
+
+      Examples:
+        | size | pixels |
+        | XSmall | 16 |
+        | Small | 24 |
+        | Medium | 48 |
+        | Large | 80 |
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Avatar | Represent a person or organization with an image or fallback. |
+        | Image | Use an image when one is available. |
+        | Fallback | Show initials or an icon when no image is available. |
+        | Group | Groups can limit visible avatars and show overflow. |
+        | Custom shape | Set an explicit size and corner radius. |
+        | Custom style | Add borders and shadows to the image. |
+
+  Rule: The first portrait overlaps the next portrait at the same edge in both groups
+
+    Scenario: Compare the overlap at the starting edge
+      Given both groups are visible
+      When I compare the overlap at the starting edge
+      Then the first portrait overlaps the next portrait at the same edge in both groups
+
+  Rule: The upper row has just the first three of six portraits and no overflow symbol
+
+    Scenario: Compare the complete Group block at Medium
+      Given Avatar shows the original Kit portraits at Medium
+      When I read both centered rows in Group
+      Then the upper row has just the first three of six portraits and no overflow symbol
+      And the lower row repeats them before the yellow portrait, the blue portrait and a separate circle containing ⋯
+      And the portraits overlap their neighbors by three tenths of their diameter
+      And each earlier portrait covers the leading edge of the following portrait
+      And the ellipsis circle has a four pixel gap after the fifth portrait
+      And the two rows have a 20 pixel gap
+      And no initials row, numeric overflow or Toggle overflow button appears inside Group
+
+  Rule: The first settled view shows the two Image portraits and both custom portraits
+
+    Scenario: Inspect the first settled Avatar view
+      Given I start a fresh gallery at Medium with the light theme
+      When I open Avatar without changing the theme or resizing the window
+      Then the first settled view shows the two Image portraits and both custom portraits
+      And all three upper and five lower Group positions show the original pictures
+      And no portrait position shows a blank circle, a loading fill or replacement text
+
+  Rule: Only Custom style has a soft shadow below the continuous three-pixel border
+
+    Scenario: Compare the shadows on the two custom portraits
+      Given both custom portraits appear at Medium in the light theme
+      When I compare their lower edges
+      Then only Custom style has a soft shadow below the continuous three-pixel border
+      And the shadow fades to the white background without a hard second edge
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Recognize a person without a portrait
@@ -203,6 +307,20 @@ Feature: Recognize a person without a portrait
       Then the upper row shows three portraits without an overflow symbol
       And the lower row repeats those portraits before two more portraits and a separate ellipsis
       And each earlier portrait covers three tenths of the next portrait
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Portrait groups retain their membership at every avatar size
+
+```gherkin
+Rule: Portrait groups retain their membership at every avatar size
+Scenario: Preserve both portrait groups at every size
+  Given the two groups use Medium
+  When I choose Large
+  Then each portrait overlaps its neighbor by 24 pixels
+  And the upper row shows three portraits and no marker
+  And the lower row shows five portraits followed by an ellipsis without a numeric count
 ```
 
 ## Verbs (actions)
@@ -228,7 +346,7 @@ I2. Repeating an observation leaves the portrait and fallback unchanged.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -274,7 +392,7 @@ Implementation requires owner approval. [Return to the story](../STORY.md).
 
 ## Gallery comparison
 
-Use the [section measurements](../checks/04-acceptance/visuals.md) and [nine scenarios](../checks/04-acceptance/gallery.feature).
+Use the [section measurements](../checks/04-acceptance/visuals.md) and [nine scenarios](#scenarios).
 Size starts at Medium. Only one choice has a check mark.
 Image, Fallback and Group change together. Both custom portraits retain their dimensions and source images.
 Keep the preview actions outside the detail page.

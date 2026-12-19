@@ -5,6 +5,12 @@
 This example tracks the status meaning and label. Observe the result without a window or theme. The caller sets the shape and fill.
 Compare the same Danger value with full and zero corner radii. Keep the input label unchanged.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Outline, Rounded, Square, Colors](../../../design/explorer-review/reference/light/76-tag.jpg)](../../../design/explorer-review/reference/light/76-tag.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

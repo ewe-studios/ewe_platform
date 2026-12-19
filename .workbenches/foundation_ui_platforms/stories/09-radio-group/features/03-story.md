@@ -26,15 +26,7 @@ Billing cycle spreads Monthly, Yearly and Lifetime across one row. Yearly starts
 In the [Medium example](../../08-radio/features/03-story.md), the delivery circles measure 16 pixels.
 Their centers sit at x 546 on y 265, 313 and 361. Billing centers sit at x 546, 674 and 790 on y 518.
 
-```gherkin
-Rule: An unavailable pickup option preserves the delivery choice
-Scenario: Keep the delivery choice when pickup is unavailable
-  Given I choose Express delivery
-  And I change billing from Yearly to Lifetime
-  When I press Store pickup
-  Then Express delivery remains the only selected delivery
-  And Lifetime remains the only selected billing choice
-```
+[See the scenarios for An unavailable pickup option preserves the delivery choice](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -59,6 +51,20 @@ Feature: Radio Group gallery example
       Given the Delivery and Billing examples have selected options
       When I change the delivery selection
       Then only the Delivery selection changes
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – An unavailable pickup option preserves the delivery choice
+
+```gherkin
+Rule: An unavailable pickup option preserves the delivery choice
+Scenario: Keep the delivery choice when pickup is unavailable
+  Given I choose Express delivery
+  And I change billing from Yearly to Lifetime
+  When I press Store pickup
+  Then Express delivery remains the only selected delivery
+  And Lifetime remains the only selected billing choice
 ```
 
 ## Verbs (actions)

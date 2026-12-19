@@ -13,6 +13,12 @@ The editor knows the source language. I want to read code without changing it.
 
 I edited a Rust keyword in the editor. I copy the edited line. The marked range follows the edit and the copy matches the updated line.
 
+<!-- story-kit-preview-start -->
+[![highlighter in the Kit gallery, 28-editor with light theme](../../design/explorer-review/reference/light/28-editor.jpg)](../../design/explorer-review/reference/light/28-editor.jpg)
+
+highlighter in the Kit gallery, 28-editor with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The editor knows the source language. For the gallery example, I edited a Rust keyword in the editor.

@@ -15,5 +15,5 @@ Open the matching example in the gallery. Run the case in Local and signed Serve
 1. Start five independent fields at 09:30:00. Set the shared size to Medium.
 2. Show seconds only in With seconds. Show a period only in 12-hour clock.
 3. Subscribe only to Default for the value report. Apply size changes without resetting edits.
-4. Use the [Kit layout](../checks/04-acceptance/visuals.md) and [action cases](../checks/04-acceptance/gallery.feature).
+4. Use the [Kit layout](../checks/04-acceptance/visuals.md) and [action cases](../features/03-story.md#scenarios).
 5. Compare Local and signed Server results separately. Record any differences before accepting the gallery.

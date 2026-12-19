@@ -4,6 +4,12 @@
 
 This example tracks the scale and selected point. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Monthly Revenue and regional bars above Visitors by Device and Signups](../../../design/explorer-review/reference/light/13-chart-page4.jpg)](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+
+Monthly Revenue and regional bars above Visitors by Device and Signups. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

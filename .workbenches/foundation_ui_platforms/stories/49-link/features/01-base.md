@@ -4,6 +4,12 @@
 
 The headless contract lets a caller follow an available link and leave unavailable links inactive. The base reference defines behavior before the themed component presents it.
 
+<!-- story-kit-preview-start -->
+[![link in the Kit gallery, 09-bubble-page2 with light theme](../../../design/explorer-review/reference/light/09-bubble-page2.jpg)](../../../design/explorer-review/reference/light/09-bubble-page2.jpg)
+
+Shared Kit page. The image shows the surrounding gallery context. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

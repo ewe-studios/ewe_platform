@@ -13,6 +13,10 @@ I have returned to A after visiting B. I want to return to a previous entry.
 
 I have undone two grouped editor changes. I choose Redo. Both changes return in their original order.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I have returned to A after visiting B. For the gallery example, I have undone two grouped editor changes.

@@ -32,7 +32,7 @@ Run the [writing check](../checks/01-coverage/check.md) separately.
 ## Comparison evidence
 
 Use the [two local Kit captures and measurements](../checks/04-acceptance/visuals.md).
-Apply the [gallery examples](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Apply the [gallery examples](../features/03-story.md#scenarios) in Local and signed Server modes.
 Keep host delivery, callback counts and focus checks separate from still images.
 
 Check the four first-line icons, plain cards, wrapped groups, trailing actions and all eight stack anchors.

@@ -4,6 +4,12 @@
 
 Check the rendered layout and state.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Select Item and File tree](../../../design/explorer-review/reference/light/83-tree.jpg)](../../../design/explorer-review/reference/light/83-tree.jpg)
+
+Light theme. Select Item and File tree. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Select the file.
@@ -31,7 +37,9 @@ Rule: The file has the selection mark and remains indented below its parent
     Then The file has the selection mark and remains indented below its parent
 ```
 
-## Browser example
+<a id="scenario-reference-1"></a>
+
+### Browser example – Keep the displayed parent and full path separate
 
 ```gherkin
 Rule: Keep the displayed parent and full path separate
@@ -44,6 +52,10 @@ Scenario: Select a nested file
   And mod.rs stays at depth 4 with path gpui-component/crates/component/src/list/mod.rs
   And no list folder appears
 ```
+
+## Browser example
+
+[See the scenarios for Keep the displayed parent and full path separate](#scenario-reference-1).
 
 ## Verification
 

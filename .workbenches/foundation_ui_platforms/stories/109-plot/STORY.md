@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can locate a value on a plot. A linear position requires distinct domain endpoints.
 
+<!-- story-kit-preview-start -->
+[![Monthly Revenue and regional bars above Visitors by Device and Signups](../../design/explorer-review/reference/light/13-chart-page4.jpg)](../../design/explorer-review/reference/light/13-chart-page4.jpg)
+
+Monthly Revenue and regional bars above Visitors by Device and Signups. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Values from 1 to 3 map to positions from 100 to 0.

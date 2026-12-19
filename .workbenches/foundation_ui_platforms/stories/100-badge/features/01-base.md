@@ -4,6 +4,12 @@
 
 This example tracks the unread count and display limit. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Icon, Count, Badge icon, Dot, Color, Nested](../../../design/explorer-review/reference/light/07-badge.jpg)](../../../design/explorer-review/reference/light/07-badge.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

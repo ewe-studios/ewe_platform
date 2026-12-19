@@ -4,6 +4,12 @@
 
 This example tracks the source, destination and amount. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Final candles above both annual income statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg)](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+
+Final candles above both annual income statements. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

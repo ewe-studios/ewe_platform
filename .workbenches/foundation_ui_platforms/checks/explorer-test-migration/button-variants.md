@@ -6,6 +6,41 @@ The new [shared specification][spec] checks behavior, and the [renderer tests][r
 The [desktop driver][driver] uses the same named controls and native inputs as the original tests.
 The [Save specification][save] retains its existing coverage.
 
+## Info focus and artwork on 19 December 2026
+
+The [Button feature](../../stories/02-button/features/03-story.md#scenarios) defines Info as the second icon.
+The [reference image](../../design/explorer-review/reference/light/10-button-page2.jpg) shows its normal symbol.
+[Issue 2658](https://github.com/ewe-studios/ewe_platform/issues/2658) records the previous permanent spinner.
+
+| State | Focus | Content | Action |
+| --- | --- | --- | --- |
+| Rest | Shift+Tab leaves Info and Tab returns. | Info | No command |
+| Loading | Shift+Tab leaves Info and Tab returns. | Spinner | No command |
+| After Loading | The control stays enabled. | Info | No command |
+| Disabled | A new focus request fails. | The test checks focus only. | No command |
+
+The [desktop examples](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/button/variants/spec.rs) check focus and activation.
+The [desktop integration checks](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/button_variants_simulated_desktop.rs) locate the symbol and spinner.
+The [signed Server test](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/server_sessions.rs) checks the delivered nodes before, during and after Loading.
+The signed test checks the response. It cannot establish keyboard focus or pixel accuracy.
+
+Run these checks from the assigned Mac worktree with its configured Cargo storage.
+
+```sh
+cargo test --locked -p foundation_ui --features components --test ui_base
+cargo test --locked -p component_explorer --test integration signed_info_icon_restores_after_loading
+CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm cargo test --locked -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- info_icon button::desktop:: --test-threads=4
+```
+
+The Mac test build uses the compiler backend named `llvm` for the native window library.
+The earlier build fails on its assembly instructions with Cranelift.
+Before the fix, six of 12 desktop cases fail. Both modes reject focus at rest and during Loading.
+Both modes also show the spinner at rest.
+After the fix, all 12 cases pass across Local and in-process Server.
+All 43 shared tests and the signed Server case pass.
+All 32 desktop Save checks pass across two widths in Local and in-process Server modes.
+[Issue 2661](https://github.com/ewe-studios/ewe_platform/issues/2661) tracks the Mac compiler settings.
+
 ## Variant actions
 
 The [original action test][actions] checks 10 standard and nine outline variants.

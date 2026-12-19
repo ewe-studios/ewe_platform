@@ -6,7 +6,7 @@ Product implementation stays paused pending review of this revision.
 
 ## test plan
 
-1. Run all [examples](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+1. Run all [examples](../features/03-story.md#scenarios) in Local and signed Server modes.
 2. Check the five frames, nine symbols and absent task controls.
 3. Sample motion across one cycle and its repeat. Compare reduced motion separately.
 4. Keep one gallery open for all four size transitions. Check all centers, gaps, colors and the fixed box after each change.

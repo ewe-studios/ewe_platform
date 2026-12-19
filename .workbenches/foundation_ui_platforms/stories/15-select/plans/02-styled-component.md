@@ -21,6 +21,6 @@ Use the [source evidence](../research/01-source.md).
 
 [Kit visual references](../research/01-source.md#reference-images)
 
-Use the [section checks](../checks/04-acceptance/visuals.md) and [gallery cases](../checks/04-acceptance/gallery.feature).
+Use the [section checks](../checks/04-acceptance/visuals.md) and [gallery cases](../features/03-story.md#scenarios).
 Check the trailing icons and selected mark separately. Verify the 280-pixel trigger, 400-pixel fruit popup and six-rem list limit.
 Check the shared phone border and the long title at narrow widths.

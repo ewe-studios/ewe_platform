@@ -4,6 +4,12 @@
 
 The frame centers one remote illustration. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Remote SVG](../../../design/explorer-review/reference/light/35-image.jpg)](../../../design/explorer-review/reference/light/35-image.jpg)
+
+Light theme. Remote SVG. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -16,6 +22,25 @@ Feature: Center the remote illustration
       When I inspect the loaded remote illustration
       Then the illustration sits centered inside a rounded frame with a border
 ```
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Foundation application contracts
+
+  Rule: An unavailable image keeps its own description and permits navigation
+
+    Scenario: Read the fallback and navigate to the third image
+      Given a collection contains a loaded Bridge, an unavailable Harbor and a loaded Station in that order
+      And Harbor is current
+      Then "Harbor" is visible as fallback text and available as the accessible description
+      When I read the current description twice
+      Then image 2 stays current and both reads return "Harbor"
+      When I choose Next
+      Then image 3 is current and its description is "Station"
+      When I select image 1
+      Then image 1 appears with its own description "Bridge"
+```
+<!-- supplemental-cases-end -->
 
 ## Verbs (actions)
 

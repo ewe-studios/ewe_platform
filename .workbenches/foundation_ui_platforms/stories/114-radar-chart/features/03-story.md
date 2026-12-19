@@ -42,6 +42,36 @@ Kit `chart_story.rs` gives Review Grades a 64-pixel radius and a 25% blue fill.
 Center each semibold grade inside a 24-pixel circle four pixels below its name. Use the Alpha color at 10% for the background.
 Kit `radar_chart.rs` selects the nearest spoke by angle. The pointer can stay between the center and the endpoint.
 
+[See the scenarios for Radar inspection reports scores on the active spoke](#scenario-reference-1).
+
+<!-- shared-kit-end -->
+
+## Context
+
+This example tracks the dimension and product score. This example shares `ChartStory`. Kit has no separate RadarChart registration. Compare Product Score, Alpha vs Beta, Review Grades and Beta Profile. Check the dots on Review Grades.
+
+## Scenarios
+
+```gherkin
+Feature: Compare two product profiles
+
+  Rule: The profile style distinguishes comparisons from an outline
+
+    Scenario: B4 — I open Alpha vs Beta
+      Given the profile cards use two products
+      When I open Alpha vs Beta
+      Then two filled profiles share the labeled spokes
+
+    Scenario: B5 — I open Beta Profile
+      Given the radar group is open
+      When I open Beta Profile
+      Then the outline has no visible interior fill
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Radar inspection reports scores on the active spoke
+
 ```gherkin
 Rule: Radar inspection reports scores on the active spoke
 Scenario Outline: Compare two profiles on the same spoke
@@ -68,30 +98,6 @@ Scenario: Leave the comparison
   When I move the pointer to the card heading
   Then the tooltip and both temporary markers disappear
   And Review Grades still shows six dots
-```
-
-<!-- shared-kit-end -->
-
-## Context
-
-This example tracks the dimension and product score. This example shares `ChartStory`. Kit has no separate RadarChart registration. Compare Product Score, Alpha vs Beta, Review Grades and Beta Profile. Check the dots on Review Grades.
-
-## Scenarios
-
-```gherkin
-Feature: Compare two product profiles
-
-  Rule: The profile style distinguishes comparisons from an outline
-
-    Scenario: B4 — I open Alpha vs Beta
-      Given the profile cards use two products
-      When I open Alpha vs Beta
-      Then two filled profiles share the labeled spokes
-
-    Scenario: B5 — I open Beta Profile
-      Given the radar group is open
-      When I open Beta Profile
-      Then the outline has no visible interior fill
 ```
 
 ## Verbs (actions)

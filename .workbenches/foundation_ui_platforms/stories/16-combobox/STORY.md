@@ -13,6 +13,12 @@ I use Combobox in an application to find and select an option by typing.
 
 I can find and select an option by typing on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Multiple, Groups, Disabled items, Icons, Check icon, Footer, Custom trigger](../../design/explorer-review/reference/light/18-combobox.jpg)](../../design/explorer-review/reference/light/18-combobox.jpg)
+
+Light theme. Default, Multiple, Groups, Disabled items, Icons, Check icon, Footer, Custom trigger. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Combobox control.
@@ -86,4 +92,4 @@ I can add Northbridge College from an empty search and select it.
 I can remove React without losing Angular. The report shows the remaining name.
 I can select React and Angular in Maximum selections. I must remove one before I can add Astro.
 
-[All 34 examples](checks/04-acceptance/gallery.feature) · [Section layout](checks/04-acceptance/visuals.md)
+[All 34 examples](features/03-story.md#scenarios) · [Section layout](checks/04-acceptance/visuals.md)

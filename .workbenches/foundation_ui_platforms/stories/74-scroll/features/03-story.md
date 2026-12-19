@@ -27,16 +27,7 @@ Placement offers TopLeft, TopRight, BottomLeft and BottomRight in that order.
 The first word sets the horizontal track edge. The second sets the vertical track edge.
 Keep the selected dataset when moving the tracks.
 
-```gherkin
-Rule: Wide content scrolls even when the list is short
-Scenario: Scroll a short wide list
-  Given the list area measures 800 pixels wide and 400 pixels high
-  And I choose Short
-  When I scroll to the right
-  Then the row content moves left
-  And the five rows keep their vertical positions
-  And no sixth row appears
-```
+[See the scenarios for Wide content scrolls even when the list is short](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -80,6 +71,21 @@ Rule: The content stays at its initial position
     Given The Short data set fits a viewport on one axis
     When I try to scroll along that axis
     Then The content stays at its initial position
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Wide content scrolls even when the list is short
+
+```gherkin
+Rule: Wide content scrolls even when the list is short
+Scenario: Scroll a short wide list
+  Given the list area measures 800 pixels wide and 400 pixels high
+  And I choose Short
+  When I scroll to the right
+  Then the row content moves left
+  And the five rows keep their vertical positions
+  And no sixth row appears
 ```
 
 ## Verification

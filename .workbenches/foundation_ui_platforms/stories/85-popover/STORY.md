@@ -13,6 +13,12 @@ A form opens from a focused trigger. I want to close a temporary form.
 
 Popup Form contains an unsaved edit. I press Escape. The form closes without submitting and Popup Form regains focus.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Form, List, Right click, Custom style, Async submenu, Boundary (partial)](../../design/explorer-review/reference/light/52-popover.jpg)](../../design/explorer-review/reference/light/52-popover.jpg)
+
+Light theme. Default, Form, List, Right click, Custom style, Async submenu, Boundary (partial). See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 A form opens from a focused trigger. For the gallery example, Popup Form contains an unsaved edit.
@@ -88,4 +94,4 @@ I open Popover. Default Open shows its message before I choose a trigger.
 I compare Default, Form, List, Right click, Custom style, Async submenu, Boundary and Anchor in order.
 I can close a form, choose a row, dismiss a secondary panel and read a menu result.
 I compare the same wide popup in two panes. I switch Arrow on and off for eight positions.
-Use the [19 cases](checks/04-acceptance/gallery.feature) and [visual checks](checks/04-acceptance/visuals.md) in both modes.
+Use the [19 cases](features/03-story.md#scenarios) and [visual checks](checks/04-acceptance/visuals.md) in both modes.

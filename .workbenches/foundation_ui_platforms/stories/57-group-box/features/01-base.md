@@ -4,6 +4,12 @@
 
 Use the [five Kit sections](../checks/04-acceptance/check.md) in their source order.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Filled, Outlined, Without Title, Custom Style](../../../design/explorer-review/reference/light/32-groupbox.jpg)](../../../design/explorer-review/reference/light/32-groupbox.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 Change a checkbox, switch or radio choice.

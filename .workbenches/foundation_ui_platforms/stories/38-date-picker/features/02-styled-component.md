@@ -4,7 +4,13 @@
 
 The themed DatePicker presents the state the base feature supplies. The [source record](../research/01-source.md) lists the visual references.
 
-These scenarios cover the [Foundation application fixture](../checks/04-acceptance/confirmation.feature).
+These scenarios cover the [Foundation application fixture](01-base.md#scenarios).
+
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Date and time, Disabled dates, Date range, Empty range, Year range, Custom style heading](../../../design/explorer-review/reference/light/21-datepicker.jpg)](../../../design/explorer-review/reference/light/21-datepicker.jpg)
+
+Light theme. Default, Date and time, Disabled dates, Date range, Empty range, Year range, Custom style heading. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
 
 ## Scenarios
 

@@ -12,7 +12,7 @@ Compare the same example and theme. Record which visible details agree and which
 ## Foundation application fixture
 
 Use the [styled component feature](../../features/02-styled-component.md) for the footer state.
-Run the [Foundation confirmation cases](../04-acceptance/confirmation.feature) separately. Runtime proof is pending.
+Run the [Foundation confirmation cases](../../features/01-base.md#scenarios) separately. Runtime proof is pending.
 The Kit captures show the gallery. Record a separate observation of the Foundation calendar footer.
 
 | Example | Set up | Do | Check |

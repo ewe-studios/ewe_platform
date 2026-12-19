@@ -27,6 +27,8 @@ pub use picture::Picture;
 
 pub mod charts;
 pub mod dock;
+pub mod editor;
+pub mod editor_diff;
 pub mod language;
 pub mod menus;
 pub mod navigation;

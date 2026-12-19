@@ -14,7 +14,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 
 ## B6 — Compare both groups
 
-Compare the [original Kit image](../features/03-story.md#kit-sections-and-images) with the [group examples](../checks/04-acceptance/gallery.feature).
+Compare the [original Kit image](../features/03-story.md#kit-sections-and-images) with the [group examples](../features/03-story.md#scenarios).
 Use the first three portraits above the first five. Only the lower row has an ellipsis.
 Center both rows. Keep the earlier portrait on top at each overlap.
 Change each portrait, its order, or one group limit independently. Each wrong observation must fail.
@@ -44,7 +44,7 @@ Kit registers `AvatarStory` for this panel. Compare named and unnamed portraits.
 
 ## Gallery verification
 
-Follow the [nine cases](../checks/04-acceptance/gallery.feature) in both modes.
+Follow the [nine cases](../features/03-story.md#scenarios) in both modes.
 Check the exact copy, section order, image bytes, fallback outlines, overlap order and visible limits.
 Select each size and check every diameter. Reject unexpected controls, extra overflow and incorrect menu states.
 Use the [section measurements](../checks/04-acceptance/visuals.md) for the remaining capture checks.

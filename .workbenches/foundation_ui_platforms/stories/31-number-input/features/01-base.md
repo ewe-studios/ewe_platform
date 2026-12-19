@@ -4,6 +4,12 @@
 
 The headless contract lets a caller adjust a quantity within its allowed range. The base reference defines behavior before the themed component presents it.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Disabled, Suffix, Range, Number format, Custom style](../../../design/explorer-review/reference/light/49-numberinput.jpg)](../../../design/explorer-review/reference/light/49-numberinput.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

@@ -13,6 +13,12 @@ I use Toggle in an application to turn a pressed option on or off.
 
 I can turn a pressed option on or off on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Variants, Group, Single selection](../../design/explorer-review/reference/light/80-toggle.jpg)](../../design/explorer-review/reference/light/80-toggle.jpg)
+
+Light theme. Default, Variants, Group, Single selection. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Toggle control.
@@ -83,4 +89,4 @@ See the [source evidence](research/01-source.md).
 I start with Preview and Week pressed. I can change the star and six variant icons independently.
 I can combine Bold, Italic and Code. I can choose or clear one period and one density independently.
 The Size menu changes all controls without changing my choices.
-See [all 18 cases](checks/04-acceptance/gallery.feature) and [the four Kit sections](checks/04-acceptance/visuals.md).
+See [all 18 cases](features/03-story.md#scenarios) and [the four Kit sections](checks/04-acceptance/visuals.md).

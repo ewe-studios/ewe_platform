@@ -13,6 +13,12 @@ I use SpeechButton to start and stop microphone capture with a named control. Th
 
 I can start and stop microphone capture with a named control and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![speech button in the Kit gallery, 69-speech with light theme](../../design/explorer-review/reference/light/69-speech.jpg)](../../design/explorer-review/reference/light/69-speech.jpg)
+
+speech button in the Kit gallery, 69-speech with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the SpeechButton example or its shared host in the gallery.

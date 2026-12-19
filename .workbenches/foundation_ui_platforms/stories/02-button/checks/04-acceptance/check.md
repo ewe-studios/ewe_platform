@@ -1,6 +1,6 @@
 # Button gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs)
 
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 
@@ -17,7 +17,7 @@ Record failures separately from the visual checks. Product verification remains 
 ## Executable coverage
 
 Use the desktop headless target and filter on `button::`. Run each available check in both modes.
-Numbers follow the order in [gallery.feature](gallery.feature). Cases 7–11 and 27 need separate verification. These are the loading, keyboard selection and Heart size examples.
+Numbers follow the order in [gallery cases](../../features/03-story.md#scenarios). Cases 7–11 and 27 need separate verification. These are the loading, keyboard selection and Heart size examples.
 
 | Cases | Executable examples |
 | --- | --- |

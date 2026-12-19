@@ -14,7 +14,7 @@ Buttons have white fills and light outlines. Disabled buttons use pale gray mark
 
 **Source rules for every section.** See [the story](../../research/01-source.md) and
 [the control](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/carousel/carousel.rs).
-Use the [exact heading and description pairs](gallery.feature) in order. The page title is “Carousel”.
+Use the [exact heading and description pairs](../../features/03-story.md#scenarios) in order. The page title is “Carousel”.
 Each medium-weight heading sits above muted extra-small copy. The gap is 0.25 root font units.
 The outlined group clips horizontal overflow. Center the track inside the group. Clip neighboring cards to the viewport.
 Each card has a one-pixel theme border, extra-large corner radius and theme background.

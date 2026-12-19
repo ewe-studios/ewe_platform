@@ -14,6 +14,12 @@ I use Button to start an action once. I compare its states in the Kit gallery.
 I can save a change once on each supported device.
 In the gallery, I can compare the same Button examples in both delivery modes.
 
+<!-- story-kit-preview-start -->
+[![Kit icon-only commands below the selection group](../../design/explorer-review/reference/light/10-button-page2.jpg)](../../design/explorer-review/reference/light/10-button-page2.jpg)
+
+Kit icon-only commands below the selection group. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Button control.
@@ -63,7 +69,7 @@ I open the application and find the Button control.
 #### Activities
 
 - I compare each choice with its check in Options.
-- I compare the [gallery examples](checks/04-acceptance/gallery.feature) with the [Kit captures](research/01-source.md#reference-images).
+- I compare the [gallery examples](features/03-story.md#scenarios) with the [Kit captures](research/01-source.md#reference-images).
 
 ## Entities and aggregates
 

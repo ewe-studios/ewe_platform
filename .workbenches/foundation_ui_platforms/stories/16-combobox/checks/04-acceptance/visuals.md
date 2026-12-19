@@ -54,7 +54,7 @@ The Count circle has height 16, minimum width 16 and text size 10 in logical pix
 Use extra-small text and half-radius corners for badge outlines. Use `gap_1` between overflow chips.
 Place Search… above results. Use small muted Cpu, Heart, Globe, BookOpen and Star in industry order.
 Use an extra-small muted Check before Featured. Show Inbox at 28 logical pixels for empty results.
-Check the [actions and option sets](gallery.feature) separately. Both captures show closed controls.
+Check the [actions and option sets](../../features/03-story.md#scenarios) separately. Both captures show closed controls.
 
 ## Footer review
 

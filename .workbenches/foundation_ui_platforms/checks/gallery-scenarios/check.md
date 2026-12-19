@@ -28,9 +28,9 @@ Open the story, its gallery feature, its acceptance examples and each linked Kit
 6. Check the story, plan and visual check for conflicting instructions.
 7. Ask a different reviewer to repeat the comparison after each correction.
 
-For [List](../../stories/59-list/checks/04-acceptance/gallery.feature), swap the prices of the two Veum Group rows.
+For [List](../../stories/59-list/features/03-story.md#scenarios), swap the prices of the two Veum Group rows.
 The names and section counts still match. The price check must fail in both industries.
-For [Avatar](../../stories/99-avatar/checks/04-acceptance/gallery.feature), replace the lower ellipsis with a number.
+For [Avatar](../../stories/99-avatar/features/03-story.md#scenarios), replace the lower ellipsis with a number.
 The portrait counts still match. The overflow check must fail.
-For [Speech](../../stories/42-speech/checks/04-acceptance/gallery.feature), insert the first sentence before the user stops listening.
+For [Speech](../../stories/42-speech/features/03-story.md#scenarios), insert the first sentence before the user stops listening.
 The final text still matches. The check during dictation must fail.

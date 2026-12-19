@@ -18,4 +18,4 @@ Open the matching example in the gallery. Run the case in Local and signed Serve
 4. Check shortcut isolation, controlled navigation, card answers, dialog closure and custom selection.
 5. Run the manual key checks and record missing evidence separately for each mode.
 
-See [all scenarios](../checks/04-acceptance/gallery.feature) and [visual checks](../checks/04-acceptance/visuals.md).
+See [all scenarios](../features/03-story.md#scenarios) and [visual checks](../checks/04-acceptance/visuals.md).

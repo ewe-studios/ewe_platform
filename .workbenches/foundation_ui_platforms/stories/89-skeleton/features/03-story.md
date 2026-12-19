@@ -1,9 +1,15 @@
 # Skeleton — Gallery acceptance
 
+## Context
+
+Kit registers `SkeletonStory` for this example. See the [source record](../research/01-source.md).
+
+Both examples stay in the loading state. Only separate Foundation fixtures receive profile data.
+
 <!-- kit-reference-start -->
 ## Kit reference for Skeleton
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/skeleton_story.rs`.
@@ -54,14 +60,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Both examples use a 360-pixel section. A 48-pixel circular placeholder sits beside two 16-pixel lines. The lower line spans two thirds of the text area.
 The card reserves 180 pixels for media. Its lower text line spans 200 pixels.
 
-```gherkin
-Rule: Skeleton pulsing preserves placeholder dimensions
-Scenario: Pulse without resizing the placeholders
-  Given the profile and card placeholders are visible
-  When I observe a full two-second cycle
-  Then opacity falls to half its starting level and returns smoothly
-  And the circle, lines and card keep their bounds
-```
+[See the scenarios for Skeleton pulsing preserves placeholder dimensions](#scenario-reference-1).
 
 ### Open Skeleton from the gallery
 
@@ -90,26 +89,68 @@ The change eases in and out. The table describes one uninterrupted cycle before 
 | 1 | 0.5 | 0.5 |
 | 2 | 1 | 1 |
 
-```gherkin
-Rule: Skeleton opacity changes across the pulse
-Scenario: Compare the faint and strong phases
-  Given Text and Card are visible together
-  When the placeholders reach their faintest phase
-  Then the Text circle keeps its 48-pixel diameter
-  And both pairs of text bars retain eight pixels between lines
-  And the Card media area keeps its height of 180 pixels
-  And the next strong phase restores contrast at the same edges
-```
+[See the scenarios for Skeleton opacity changes across the pulse](#scenario-reference-2).
 
 <!-- kit-reference-end -->
 
-## Context
-
-Kit registers `SkeletonStory` for this example. See the [source record](../research/01-source.md).
-
-Both examples stay in the loading state. Only separate Foundation fixtures receive profile data.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Skeleton in the component gallery
+
+  Rule: Text shows a circular avatar placeholder next to text bars of different widths
+
+    Scenario: Open Skeleton
+      Given I have the component gallery open
+      When I open Skeleton
+      Then Text shows a circular avatar placeholder next to text bars of different widths
+      And Card shows a larger media rectangle with text placeholders below
+      And the centered Text row measures 360 pixels with a 48-pixel circle and a 12-pixel gap
+      And both examples have exactly three shapes and no icons or controls
+      And the first text bar fills its column and the next spans two thirds
+
+  Rule: All six shapes keep their sizes and positions
+
+    Scenario: Observe one animation cycle
+      Given the examples are loading
+      When I observe one animation cycle
+      Then all six shapes keep their sizes and positions
+      And each shape keeps its neutral #f5f5f5 fill over white padding
+      And their opacity halves after one second and returns after two seconds
+
+  Rule: The media and text bars stay within the card without covering Text
+
+    Scenario: Read Card
+      Given the window is narrow enough to constrain the Text row
+      When I read Card
+      Then the media and text bars stay within the card without covering Text
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Use to show a placeholder while content is loading. |
+        | Text | Represents an avatar and text while profile content loads. |
+        | Card | Combines media and text placeholders in a content card. |
+
+  Rule: A centered 200-pixel stack starts with a full-width image block 180 pixels high
+
+    Scenario: Compare its three shapes
+      Given the Card section is visible
+      When I compare its three shapes
+      Then a centered 200-pixel stack starts with a full-width image block 180 pixels high
+      And a full-width bar appears above a 200-pixel bar below the image
+      And both bars measure 16 pixels high with 8-pixel gaps between shapes
+      And clicking each shape leaves focus unchanged and sends no action
+      And the card remains a loading example without changing into a profile
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Compare the loading shapes
@@ -127,9 +168,37 @@ Feature: Compare the loading shapes
       Then A 200-by-180-pixel media block sits above two 200-pixel bars
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Skeleton pulsing preserves placeholder dimensions
+
+```gherkin
+Rule: Skeleton pulsing preserves placeholder dimensions
+Scenario: Pulse without resizing the placeholders
+  Given the profile and card placeholders are visible
+  When I observe a full two-second cycle
+  Then opacity falls to half its starting level and returns smoothly
+  And the circle, lines and card keep their bounds
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Skeleton opacity changes across the pulse
+
+```gherkin
+Rule: Skeleton opacity changes across the pulse
+Scenario: Compare the faint and strong phases
+  Given Text and Card are visible together
+  When the placeholders reach their faintest phase
+  Then the Text circle keeps its 48-pixel diameter
+  And both pairs of text bars retain eight pixels between lines
+  And the Card media area keeps its height of 180 pixels
+  And the next strong phase restores contrast at the same edges
+```
+
 ## Scope
 
-Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the remaining sections, values and interactions.
+Use the [full gallery scenarios](#scenarios) for the remaining sections, values and interactions.
 
 ## Invariants
 
@@ -139,7 +208,7 @@ Both examples stay in the loading state. Only separate Foundation fixtures recei
 
 [Measured Text and Card layouts, source dimensions and manual checks](../checks/04-acceptance/visuals.md)
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

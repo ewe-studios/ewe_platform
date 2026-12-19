@@ -37,7 +37,7 @@ Kit registers `IconStory` for this panel. Activate Search and read “Search sel
 ## Gallery comparison
 
 Use the [light image](../../../design/explorer-review/reference/light/34-icon.jpg) and [measured layout](../checks/04-acceptance/visuals.md).
-Run [all examples](../checks/04-acceptance/gallery.feature) through the [desktop checks](../checks/04-acceptance/check.md).
+Run [all examples](../features/03-story.md#scenarios) through the [desktop checks](../checks/04-acceptance/check.md).
 Check the initial state, button selection, menu selection by pointer and Enter, and dismissal after a button selection.
 Try Searching, each heart and 10 separately. Reject any changed report from those controls.
 Check both arrow copies, all seven symbols, the two corner symbols and the three heart colors.

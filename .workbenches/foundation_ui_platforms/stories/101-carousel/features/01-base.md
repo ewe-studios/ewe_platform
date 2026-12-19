@@ -4,6 +4,12 @@
 
 This example tracks the ordered items and current position. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Basic, Custom controls, Multiple items heading and description](../../../design/explorer-review/reference/light/12-carousel.jpg)](../../../design/explorer-review/reference/light/12-carousel.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -61,4 +67,4 @@ Implementation requires owner approval. [Return to the story](../STORY.md).
 Stop at the last full window. Multiple items stops at 3–5. Vertical stops at 2–3. Only Looping wraps.
 Ignore keys on the other axis. Home, End and page choices can skip positions.
 
-[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](03-story.md#scenarios)

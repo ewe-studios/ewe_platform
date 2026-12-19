@@ -1,6 +1,6 @@
 # AlertDialog visual comparison
 
-[Default Light, 1141 × 1399 pixels](../../../../design/explorer-review/reference/light/04-alertdialog.jpg) · [39 scenarios](gallery.feature) · [Kit story](check.md)
+[Default Light, 1141 × 1399 pixels](../../../../design/explorer-review/reference/light/04-alertdialog.jpg) · [39 scenarios](../../features/03-story.md#scenarios) · [Kit story](check.md)
 
 The application programming interface (API) example opens a dialog from the window.
 “OK” is the confirmation label. Coordinates start at the upper left. Boxes give left, top, width and height.

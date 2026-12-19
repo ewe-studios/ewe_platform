@@ -14,7 +14,7 @@ The original plan records approval on 15 December 2026. These revisions remain p
 
 Check all 36 gallery cases, including unchanged routes after company, Plus and generated child actions.
 Compare the [Kit light image](../../../design/explorer-review/reference/light/66-sidebar.jpg) with the [section checks](../checks/04-acceptance/visuals.md).
-Run the [examples](../checks/04-acceptance/gallery.feature) locally and through the in-process server.
+Run the [examples](../features/03-story.md#scenarios) locally and through the in-process server.
 
 ## Implementation plan
 

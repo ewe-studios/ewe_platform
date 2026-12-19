@@ -1,9 +1,13 @@
 # Feature: ThemeColors — Story
 
+## Context
+
+This example tracks the preview and active theme. Kit registers `ThemeColorsStory` for this panel. Compare the preview with the active theme before and after Set Theme. Inspect the active Check in the theme selector. Options controls inheritance and expansion.
+
 <!-- kit-reference-start -->
 ## Kit reference for ThemeColors
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/theme_story/color_theme_story.rs`.
@@ -149,14 +153,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Trim the query and ignore case. Match any part of a category or entry name. A category match keeps all entries in that category.
 For a hexadecimal value, ignore a leading # and match from the start of the digits.
 
-```gherkin
-Rule: A hexadecimal prefix finds matching color values
-Scenario: Search a color by its hexadecimal prefix
-  Given a swatch shows a six-digit hexadecimal color
-  When I enter # followed by its first four digits in Search
-  Then the swatch remains in the results
-  And swatches with the same prefix also remain
-```
+[See the scenarios for A hexadecimal prefix finds matching color values](#scenario-reference-1).
 
 ### Open Theme Colors from the gallery
 
@@ -218,26 +215,7 @@ The notification reads “Copied” followed by the value and “to clipboard”
 Display lowercase hexadecimal digits. Use six digits for an opaque color. Add two opacity digits for a transparent or translucent color.
 The displayed digits omit fractional parts after multiplication by 255. Value matching rounds each channel instead.
 
-```gherkin
-Rule: Theme previews support combined filters before application
-Scenario: Preview a different theme
-  Given the selector marks the active light theme
-  When I select a dark theme for preview
-  Then the right panel uses the dark colors and dark checkerboard
-  And the application still uses the light theme
-
-Scenario: Combine text and value restrictions
-  Given I choose Filter By Value on a color
-  When I enter part of a color name
-  Then the remaining entries match both restrictions
-  And no empty category remains
-
-Scenario: Apply the preview
-  Given a different theme appears in the right panel
-  When I click Set Theme
-  Then the application uses that theme
-  And the selector marks its name with a check
-```
+[See the scenarios for Theme previews support combined filters before application](#scenario-reference-2).
 
 
 ### Live Kit observation on Mac
@@ -263,6 +241,258 @@ Their top edges start near y=300 and advance by 80 pixels.
 
 The sidebar starts with Global, Primary, Secondary, Accent, Base, Chart, Danger, Info, Input and List.
 The remaining groups are Muted, Sidebar, Skeleton, Slider, Success, Switch, Tab, Tab Bar, Table and Warning.
+
+[See the scenarios for Color search supports shared values and categories](#scenario-reference-3).
+
+<!-- kit-reference-end -->
+
+## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: ThemeColors in the component gallery
+
+  Rule: A category panel with Search sits beside the color samples
+
+    Scenario: Open Theme Colors
+      Given I have the component gallery open
+      When I open Theme Colors
+      Then a category panel with Search sits beside the color samples
+      And the first headings are Global, Primary, Secondary, Accent and Base without a Structure heading
+      And Global includes the Background and Foreground entries
+
+  Rule: Nested color names become visible and each swatch retains its value
+
+    Scenario: Choose Expand All
+      Given the categories are collapsed
+      When I choose Expand All
+      Then nested color names become visible and each swatch retains its value
+
+  Rule: Nested rows hide while the parent categories remain available
+
+    Scenario: Choose Collapse All
+      Given the tree is expanded
+      When I choose Collapse All
+      Then nested rows hide while the parent categories remain available
+
+  Rule: Primary keeps Active Background, Background, Foreground and Hover Background
+
+    Scenario: Search for Primary
+      Given the viewer contains Primary colors
+      When I search for Primary
+      Then Primary keeps Active Background, Background, Foreground and Hover Background
+      And Sidebar keeps only Primary Background and Primary Foreground
+      And no other category remains
+
+  Rule: All original color groups return without changing the theme
+
+    Scenario: Clear Search
+      Given the search has text
+      When I clear Search
+      Then all original color groups return without changing the theme
+
+  Rule: Only Global Overlay "#0000000d" and Tab Background "#00000000" remain
+
+    Scenario: Search for a displayed color value
+      Given the value filter is off
+      When I search for "#000000"
+      Then only Global Overlay "#0000000d" and Tab Background "#00000000" remain
+
+  Rule: Only Global Overlay "#0000000d" remains
+
+    Scenario: Search without the leading hash
+      Given the value filter is off
+      When I search for "0000000d"
+      Then only Global Overlay "#0000000d" remains
+
+  Rule: The clipboard reads "#0000000d" and the notification reads "Copied #0000000d to clipboard"
+
+    Scenario: Copy the swatch
+      Given Global Overlay shows "#0000000d"
+      When I copy the swatch
+      Then the clipboard reads "#0000000d" and the notification reads "Copied #0000000d to clipboard"
+
+  Rule: Thumb disappears and only Switch Background "#d4d4d4" remains
+
+    Scenario: Disable Inherited Colors
+      Given I search for switch with Inherited Colors on and see Thumb with a dot
+      When I disable Inherited Colors
+      Then Thumb disappears and only Switch Background "#d4d4d4" remains
+
+  Rule: Global Background reads "#0a0a0a" and the window stays light
+
+    Scenario: Choose a different theme
+      Given the theme menu is open
+      When I choose Default Dark
+      Then Global Background reads "#0a0a0a" and the window stays light
+      And only Default Light has the active Check in the reopened list
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | A color theme viewer to explore colors organized by categories. |
+
+  Rule: The surrounding window adopts the preview and the active mark moves to that theme
+
+    Scenario: Choose Set Theme
+      Given a different theme is in preview
+      When I choose Set Theme
+      Then the surrounding window adopts the preview and the active mark moves to that theme
+
+  Rule: Both choices start clear
+
+    Scenario: Inspect Inherited Colors and Expand All
+      Given the initial options are visible
+      When I inspect Inherited Colors and Expand All
+      Then both choices start clear
+
+  Rule: The menu check disappears and the categories collapse
+
+    Scenario: Clear Expand All
+      Given Expand All is checked
+      When I clear Expand All
+      Then the menu check disappears and the categories collapse
+
+  Rule: A Copy icon appears beside that value
+
+    Scenario: Hover over that swatch
+      Given the right-hand swatch shows a hexadecimal value
+      When I hover over that swatch
+      Then a Copy icon appears beside that value
+
+  Rule: The clipboard reads #ffffff and the icon changes briefly to Check
+
+    Scenario: Activate its Copy icon
+      Given a swatch shows #ffffff
+      When I activate its Copy icon
+      Then the clipboard reads #ffffff and the icon changes briefly to Check
+      And the notification reads Copied #ffffff to clipboard
+
+  Rule: Only Global Overlay "#0000000d" remains and transparent Tab Background is absent
+
+    Scenario: Choose Filter By Value from its context menu
+      Given I select Global Overlay in Default Light
+      When I choose Filter By Value from its context menu
+      Then only Global Overlay "#0000000d" remains and transparent Tab Background is absent
+
+  Rule: All six Global entries return without other categories
+
+    Scenario: Choose Show All Values from the context menu
+      Given I search for Global and filter by the Overlay value
+      When I choose Show All Values from the context menu
+      Then all six Global entries return without other categories
+
+  Rule: The 300 pixel category pane begins with Search and the samples sit on a checkerboard
+
+    Scenario: Compare the category and sample panes
+      Given Default Light is selected at the reference window width
+      When I inspect the two panes
+      Then the 300 pixel category pane begins with Search and the samples sit on a checkerboard
+      And each sample occupies a 220 pixel column with its color name and value
+
+  Rule: Tab Bar, Table and Warning appear in that order
+
+    Scenario: Read the final categories
+      Given Default Light is selected with Inherited Colors off and no filter
+      When I scroll to the bottom of the sample pane
+      Then Tab Bar, Table and Warning appear in that order
+      And Warning contains Background and Foreground
+
+  Rule: Both panes have zero groups and Default Light stays active
+
+    Scenario: Search without matches
+      Given I view Default Light
+      When I search for "zzzzzz"
+      Then both panes have zero groups and Default Light stays active
+
+  Rule: The 20 groups and 81 names and values match visuals.md in reading order
+
+    Scenario: Compare all samples
+      Given I view Default Light with both options clear
+      When I scroll through the sample pane
+      Then the 20 groups and 81 names and values match visuals.md in reading order
+      And no extra group or sample follows
+
+  Rule: The category input has an empty value and the exact placeholder "Search..."
+
+    Scenario: Read the category search prompt
+      Given I have the component gallery open
+      When I open Theme Colors
+      Then the category input has an empty value and the exact placeholder "Search..."
+
+  Rule: Compare exposed checker squares. The same pale gray and white squares alternate across both rows and columns
+
+    Scenario: Compare exposed checker squares
+      Given Default Light shows alternating 12 pixel squares behind Global
+      When I scroll the sample pane to Warning
+      Then the same pale gray and white squares alternate across both rows and columns
+      And the upper left square inside the border stays pale gray
+```
+
+<!-- gallery-cases-end -->
+
+```gherkin
+Feature: Preview colors before applying a theme
+
+  Rule: The active mark follows the applied theme
+
+    Scenario: B4 — I choose Set Theme for the preview
+      Given I preview a theme different from the active one
+      When I choose Set Theme for the preview
+      Then the surrounding window adopts the selected colors
+
+    Scenario: B5 — I reopen the theme list
+      Given I have applied the preview
+      When I reopen the theme list
+      Then the selected theme carries the active mark
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – A hexadecimal prefix finds matching color values
+
+```gherkin
+Rule: A hexadecimal prefix finds matching color values
+Scenario: Search a color by its hexadecimal prefix
+  Given a swatch shows a six-digit hexadecimal color
+  When I enter # followed by its first four digits in Search
+  Then the swatch remains in the results
+  And swatches with the same prefix also remain
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Theme previews support combined filters before application
+
+```gherkin
+Rule: Theme previews support combined filters before application
+Scenario: Preview a different theme
+  Given the selector marks the active light theme
+  When I select a dark theme for preview
+  Then the right panel uses the dark colors and dark checkerboard
+  And the application still uses the light theme
+
+Scenario: Combine text and value restrictions
+  Given I choose Filter By Value on a color
+  When I enter part of a color name
+  Then the remaining entries match both restrictions
+  And no empty category remains
+
+Scenario: Apply the preview
+  Given a different theme appears in the right panel
+  When I click Set Theme
+  Then the application uses that theme
+  And the selector marks its name with a check
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Color search supports shared values and categories
 
 ```gherkin
 Rule: Color search supports shared values and categories
@@ -291,30 +521,6 @@ Scenario: Remove all matching colors
   Then no category and no color copy action remain
 ```
 
-<!-- kit-reference-end -->
-
-## Context
-
-This example tracks the preview and active theme. Kit registers `ThemeColorsStory` for this panel. Compare the preview with the active theme before and after Set Theme. Inspect the active Check in the theme selector. Options controls inheritance and expansion.
-
-## Scenarios
-
-```gherkin
-Feature: Preview colors before applying a theme
-
-  Rule: The active mark follows the applied theme
-
-    Scenario: B4 — I choose Set Theme for the preview
-      Given I preview a theme different from the active one
-      When I choose Set Theme for the preview
-      Then the surrounding window adopts the selected colors
-
-    Scenario: B5 — I reopen the theme list
-      Given I have applied the preview
-      When I reopen the theme list
-      Then the selected theme carries the active mark
-```
-
 ## Verbs (actions)
 
 | Behaviour | Trigger | Effect |
@@ -337,7 +543,7 @@ I2. Repeating an observation leaves the preview and active theme unchanged.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -392,7 +598,7 @@ See the [proposed plan](../plans/03-story.md) for the test and production bounda
 
 ## Kit comparison
 
-Use the [visual comparison](../checks/04-acceptance/visuals.md) and [gallery scenarios](../checks/04-acceptance/gallery.feature).
+Use the [visual comparison](../checks/04-acceptance/visuals.md) and [gallery scenarios](#scenarios).
 Check the exact `Search...` prompt and [adjacent checker squares](../checks/04-acceptance/visuals.md#search-prompt-and-checkerboard-evidence).
 Compare all 20 groups and 81 explicit samples in reading order. Keep the two panes independent during scrolling.
 Use the category context menu for Expand All and Collapse All. Use the leaf menu for value filters.

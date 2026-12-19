@@ -16,7 +16,7 @@ Reject missing, extra or displaced controls.
 
 ## Check the other states
 
-Use the [84 cases](../04-acceptance/gallery.feature) in both delivery modes.
+Use the [84 cases](../../features/03-story.md#scenarios) in both delivery modes.
 Select Source file from Options and Example. Check both disabled arrows and the absence of old marks.
 Compare the two columns in Split. Verify that copying lines 21 and 22 preserves indentation.
 

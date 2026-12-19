@@ -13,6 +13,12 @@ I use ColorPicker to preview a color and commit it only by choosing it. The [wor
 
 I can preview a color and commit it only by choosing it and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Theme Color, Color Select](../../design/explorer-review/reference/light/17-colorpicker.jpg)](../../design/explorer-review/reference/light/17-colorpicker.jpg)
+
+Light theme. Theme Color, Color Select. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the ColorPicker example or its shared host in the gallery.

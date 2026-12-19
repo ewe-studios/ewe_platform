@@ -13,6 +13,12 @@ I use Slider in an application to set a value within a range.
 
 I can set a value within a range on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Range, Reverse, Duration, Color temperature, Color Picker (partial)](../../design/explorer-review/reference/light/68-slider.jpg)](../../design/explorer-review/reference/light/68-slider.jpg)
+
+Light theme. Default, Range, Reverse, Duration, Color temperature, Color Picker (partial). See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Slider control.
@@ -78,4 +84,4 @@ See the [source evidence](research/01-source.md).
 [Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
 
 [Visual checks](checks/04-acceptance/visuals.md) cover Options and all eight examples.
-The [20 gallery scenarios](checks/04-acceptance/gallery.feature) apply to Local and signed Server delivery.
+The [20 gallery scenarios](features/03-story.md#scenarios) apply to Local and signed Server delivery.

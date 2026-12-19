@@ -13,5 +13,5 @@ Open the matching example in the gallery. Run the case in Local and in-process S
 ## Proposed work
 
 1. Open all eight [Kit sections](../checks/04-acceptance/visuals.md) at Medium.
-2. Run the [twenty scenarios](../checks/04-acceptance/gallery.feature) in Local and in-process Server modes.
+2. Run the [twenty scenarios](../features/03-story.md#scenarios) in Local and in-process Server modes.
 3. Complete the [manual observations](../checks/04-acceptance/check.md) for each mode. Record failures separately.

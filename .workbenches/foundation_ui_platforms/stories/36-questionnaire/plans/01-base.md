@@ -18,4 +18,4 @@ Drive the component through a headless test. Use an injected effect recorder for
 4. Skip disabled items when counting progress and building the submission.
 5. Record one Team submission after correction. Check that the main answers stay unchanged.
 
-See [all scenarios](../checks/04-acceptance/gallery.feature) and [visual checks](../checks/04-acceptance/visuals.md).
+See [all scenarios](../features/03-story.md#scenarios) and [visual checks](../checks/04-acceptance/visuals.md).

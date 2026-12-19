@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can identify a command by its symbol. A symbol change preserves the command name.
 
+<!-- story-kit-preview-start -->
+[![Six Kit Icon sections](../../design/explorer-review/reference/light/34-icon.jpg)](../../design/explorer-review/reference/light/34-icon.jpg)
+
+Six Kit Icon sections. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Search shows a magnifying glass. Searching shows a rotating open circle.

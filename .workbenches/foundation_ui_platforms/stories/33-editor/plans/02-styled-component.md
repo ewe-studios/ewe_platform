@@ -1,6 +1,6 @@
 # Plan for Editor · Themed component
 
-The previous plan records approval on 15 December 2026. This revision awaits review. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
+The owner requests implementation and validation on 19 December 2026. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -21,3 +21,11 @@ Inspect the themed rendering against the source record. Repeat at both review wi
 Compare size 11 with size 20. Keep all three lines and the selection.
 Use the [light Code view](../../../design/explorer-review/reference/light/28-editor.jpg) for alignment and syntax colors.
 Use the [visual check](../checks/02-visual-reference/check.md) for gutter marks and range styles.
+
+## Verify the running Explorer
+
+![Kit example](../../../design/explorer-review/reference/light/28-editor.jpg)
+
+Edit 72 to 84. Change the font size. Undo the edit and keep the selected size.
+Compare the named controls and source text in Local and signed Server modes.
+Check the visible layout against the Kit image. Record any difference in [issue 2574](https://github.com/ewe-studios/ewe_platform/issues/2574).

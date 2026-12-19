@@ -4,6 +4,12 @@
 
 The themed view presents the message and its attached file. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Alignment, Avatar, Header and footer, Actions](../../../design/explorer-review/reference/light/45-message.jpg)](../../../design/explorer-review/reference/light/45-message.jpg)
+
+Light theme. Alignment, Avatar, Header and footer, Actions. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The second message is aligned at End. I reverse the reading direction. Check that its avatar and actions move with its text to the left.

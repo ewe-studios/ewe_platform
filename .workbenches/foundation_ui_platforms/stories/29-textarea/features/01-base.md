@@ -4,6 +4,12 @@
 
 The headless contract lets a caller write multiple lines or send a chat draft. The base reference defines behavior before the themed component presents it.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Textarea, No Wrap, Auto Grow, Spell Check, Auto Grow with No Wrap (heading)](../../../design/explorer-review/reference/light/77-textarea.jpg)](../../../design/explorer-review/reference/light/77-textarea.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -44,4 +50,4 @@ L2. Enter submits only a nonblank chat draft. Shift+Enter adds a newline.
 L3. Replace Text changes the selection. Insert Text uses the caret.
 L4. Deleting a selected reference removes its entire span. Undo restores the reference and its range.
 
-Check the [editing and submission examples](../checks/04-acceptance/gallery.feature).
+Check the [editing and submission examples](03-story.md#scenarios).

@@ -6,7 +6,7 @@ Measure from the top left. Each box gives left, top, width and height in pixels.
 The navigation divider sits at x 254. The white content area starts at x 255.
 The bold black StatusBar title starts near (271, 61). Its muted description starts near (271, 100).
 The divider runs across the content at y 135.
-Match the [four exact descriptions](gallery.feature) including punctuation.
+Match the [four exact descriptions](../../features/03-story.md#scenarios) including punctuation.
 
 ## Source dimensions and rules
 
@@ -39,7 +39,7 @@ Green CircleCheck precedes 0 near x 394 and 410. Blue Info precedes 2 near x 426
 Leave the middle empty. Read Ln 12, Col 34 at x 888, a line at 974, UTF-8 at 987 and Rust at 1040.
 Both lines measure about 12 pixels high. Reject swapped counts, extra center text or a missing line.
 Hover main for Git branch. Hover the position for Go to Line/Column.
-Check all four [command results](gallery.feature) separately. Counts stay passive.
+Check all four [command results](../../features/03-story.md#scenarios) separately. Counts stay passive.
 
 ## Application
 

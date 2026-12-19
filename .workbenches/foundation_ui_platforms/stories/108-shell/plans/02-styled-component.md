@@ -5,7 +5,7 @@
 The earlier plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
 
 Compare both column grids and direction colors. Check the watch dot and the motion card at both endpoints.
-[Gallery cases](../checks/04-acceptance/gallery.feature) · [Kit images and measurements](../checks/04-acceptance/visuals.md)
+[Gallery cases](../features/03-story.md#scenarios) · [Kit images and measurements](../checks/04-acceptance/visuals.md)
 
 ## Acceptance tests first
 

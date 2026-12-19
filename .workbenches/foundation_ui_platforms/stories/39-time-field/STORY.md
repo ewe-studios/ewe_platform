@@ -13,6 +13,12 @@ I use TimeField to edit a time segment without replacing the whole time. The [wo
 
 I can edit a time segment without replacing the whole time and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, With seconds, 12-hour clock, Disabled, Invalid](../../design/explorer-review/reference/light/79-timefield.jpg)](../../design/explorer-review/reference/light/79-timefield.jpg)
+
+Light theme. Default, With seconds, 12-hour clock, Disabled, Invalid. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open TimeField in Components. I see Default, With seconds, 12-hour clock, Disabled and Invalid in this order.
@@ -72,7 +78,7 @@ I increment the seconds segment. With seconds shows 09:30:01 and Disabled stays 
 I can change Default from 09:30 to 09:31. The report reads `Value: 09:31:00`.
 I can type 45 in With seconds without changing that report.
 I can switch the period, resize all five fields and edit Invalid while its red border stays visible.
-Disabled refuses edits. The [examples](checks/04-acceptance/gallery.feature) describe each action in Local and signed Server modes.
+Disabled refuses edits. The [examples](features/03-story.md#scenarios) describe each action in Local and signed Server modes.
 
 ## Entities and aggregates
 

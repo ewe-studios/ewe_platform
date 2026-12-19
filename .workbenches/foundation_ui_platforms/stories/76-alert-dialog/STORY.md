@@ -13,6 +13,12 @@ A destructive confirmation protects my draft. I want to keep control of a destru
 
 Discard Draft is open over my unsaved text. I choose Cancel. The prompt closes without a discard action.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Imperative API, Icon, Destructive, Without title, Custom footer, Custom content, Keyboard heading and description](../../design/explorer-review/reference/light/04-alertdialog.jpg)](../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+Light theme. Default, Imperative API, Icon, Destructive, Without title, Custom footer, Custom content, Keyboard heading and description. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 A destructive confirmation protects my draft. For the gallery example, Discard Draft is open over my unsaved text.

@@ -4,6 +4,12 @@
 
 This example tracks the action name and glyph. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Six Kit Icon sections](../../../design/explorer-review/reference/light/34-icon.jpg)](../../../design/explorer-review/reference/light/34-icon.jpg)
+
+Six Kit Icon sections. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

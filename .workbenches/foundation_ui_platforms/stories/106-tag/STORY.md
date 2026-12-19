@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can recognize a status across tag styles. A style change preserves the status meaning.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Outline, Rounded, Square, Colors](../../design/explorer-review/reference/light/76-tag.jpg)](../../design/explorer-review/reference/light/76-tag.jpg)
+
+Light theme. Default, Outline, Rounded, Square, Colors. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 A Danger tag identifies an alert. The gallery starts at Medium.

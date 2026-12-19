@@ -1,9 +1,17 @@
 # Combobox gallery example
 
+## Context
+
+The Kit gallery registers [ComboboxStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L84) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
 <!-- kit-reference-start -->
 ## Kit reference for Combobox
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/combobox_story.rs`.
@@ -146,14 +154,7 @@ Read each source location from the Kit `crates` directory.
 
 Keep Fruits, Vegetables and Beverages separate. Within Vegetables show Carrots, Broccoli and Spinach in order before filtering.
 
-```gherkin
-Rule: Food results stay grouped during selection
-Scenario: Choose from grouped food results
-  Given I open the grouped food list with Broccoli disabled
-  When I try to select Broccoli
-  Then Broccoli remains unselected
-  And the current selection stays unchanged
-```
+[See the scenarios for Food results stay grouped during selection](#scenario-reference-1).
 
 ### Open Combobox from the gallery
 
@@ -188,15 +189,7 @@ The grouped example starts with Apples. The separate Disabled items example also
 | RoC | Vegetables | Broccoli | Broccoli |
 | offee | Beverages | Coffee | Coffee |
 
-```gherkin
-Rule: A typed university can become a new choice
-Scenario: Add the current search as a university
-  Given the university list contains Harvard University, MIT, Stanford and Cambridge
-  And I search for "North Campus"
-  When I press New university
-  Then North Campus appears in the filtered list
-  And the field retains the search text
-```
+[See the scenarios for A typed university can become a new choice](#scenario-reference-2).
 
 Kit sources — `crates/story/src/stories/combobox_story.rs` and `crates/component/src/searchable_list/vec.rs`.
 
@@ -230,15 +223,7 @@ Icons starts with Select industry category. The open list offers Search… and t
 | Education | [BookOpen](../../../design/kit-icons/book-open.svg) |
 | Entertainment | [Star](../../../design/kit-icons/star.svg) |
 
-```gherkin
-Rule: The closed industry field preserves the selected icon
-Scenario: Carry a matching industry icon into the closed field
-  Given I search for Education in Icons
-  When I choose Education as the only value
-  Then the trigger shows a small muted open book before Education
-  And eight pixels separate the symbol from its text
-  And the trigger no longer shows Select industry category
-```
+[See the scenarios for The closed industry field preserves the selected icon](#scenario-reference-3).
 
 Icons accepts one industry at a time. Choosing another industry replaces both the symbol and the name.
 
@@ -261,6 +246,346 @@ The search row has a magnifier on the left. A nonempty query adds a cross on the
 Keep the two spellings Next.js and Nextjs. The lists use different names.
 At the bottom scroll limit, Overflow opens below y 542. Count opens above its trigger from y 309 to 662.
 Both lists keep Search… first and Qwik last.
+
+[See the scenarios for Custom combobox lists keep disabled and new results distinct](#scenario-reference-4).
+
+### Distinguish checks, limits and selection reports
+
+Kit `combobox_story.rs` uses separate selections for these controls.
+The live panel keeps the trigger at x 464–743. The standard check sits near x 727.
+In Rich items the selected Next.js row has its check near x 589 and a dark Featured badge at x 658–716.
+The other four rows have no badge.
+
+[See the scenarios for Combobox variants preserve their selection limits and indicators](#scenario-reference-5).
+
+Use a 16-pixel red circle with a 10-pixel white digit. Leave six pixels before “frameworks selected”.
+With no choices, show “Select frameworks”. Overflow and Count have no trailing chevron.
+Values centers one left-aligned block. Read basic, grouped, multi_badges and multi_count from top to bottom.
+After the changes above, basic remains []. The shorter last row moves the whole block from x 351 to x 389.
+
+<!-- kit-reference-end -->
+
+## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Combobox in the component gallery
+
+  Rule: Default prompts Select framework... and Multiple prompts Select frameworks...
+
+    Scenario: Open Combobox
+      Given I have the component gallery open
+      When I open Combobox
+      Then Default prompts Select framework... and Multiple prompts Select frameworks...
+      And Groups, Disabled items, Icons, Check icon, Footer and Custom trigger follow
+      And Badges, Maximum selections, Pinned items, Rich items, Overflow, Count and Values complete the page
+
+  Rule: Next.js, SvelteKit, Nuxt.js, Remix and Astro appear in order under Search…
+
+    Scenario: Open the framework list
+      Given Default has no choice
+      When I open the framework list
+      Then Next.js, SvelteKit, Nuxt.js, Remix and Astro appear in order under Search…
+
+  Rule: Only SvelteKit remains
+
+    Scenario: Search for sVeLtE
+      Given the framework list is open
+      When I search for sVeLtE
+      Then only SvelteKit remains
+
+  Rule: The list closes and both the trigger and basic value identify SvelteKit
+
+    Scenario: Press Enter
+      Given SvelteKit is the only match
+      When I press Enter
+      Then the list closes and both the trigger and basic value identify SvelteKit
+
+  Rule: Next.js and Remix remain selected together and Default stays independent
+
+    Scenario: Add Remix
+      Given the first choice in Multiple is Next.js
+      When I add Remix
+      Then Next.js and Remix remain selected together and Default stays independent
+
+  Rule: Fruits contains Apples, Bananas and Cherries
+
+    Scenario: Open Groups
+      Given Groups starts with Apples
+      When I open Groups
+      Then Fruits contains Apples, Bananas and Cherries
+      And Vegetables contains Carrots, Broccoli and Spinach
+      And Beverages contains Tea, Coffee and Juice in order
+
+  Rule: The trigger and grouped value both identify Tea
+
+    Scenario: Choose Tea
+      Given the grouped list is open
+      When I choose Tea
+      Then the trigger and grouped value both identify Tea
+
+  Rule: No selection changes and Broccoli also stays unavailable
+
+    Scenario: Choose unavailable Bananas
+      Given Disabled items is open
+      When I choose unavailable Bananas
+      Then no selection changes and Broccoli also stays unavailable
+
+  Rule: Heart precedes Healthcare in the trigger and the selected row
+
+    Scenario: Choose Healthcare
+      Given Icons is open
+      When I choose Healthcare
+      Then Heart precedes Healthcare in the trigger and the selected row
+
+  Rule: Only Remix carries CircleCheck
+
+    Scenario: Reopen Check icon
+      Given I select Remix in Check icon
+      When I reopen Check icon
+      Then only Remix carries CircleCheck
+
+  Rule: The list closes with Harvard University still selected and no clear button
+
+    Scenario: Select Harvard University again
+      Given Footer shows Harvard University with a down arrow and no clear button
+      And the university list is open with only Harvard University checked
+      When I select Harvard University again
+      Then the list closes with Harvard University still selected and no clear button
+
+  Rule: Harvard University, MIT, Stanford and Cambridge precede New university
+
+    Scenario: Read the university choices after confirmation
+      Given Footer is closed after I confirm Harvard University again
+      When I reopen Footer
+      Then Harvard University, MIT, Stanford and Cambridge precede New university
+      And the footer stays separate from the choices
+      And only Harvard University remains checked
+
+  Rule: The list closes and Palette precedes the Remix pill
+
+    Scenario: Choose Remix from the custom trigger
+      Given I open Select framework beside Palette and see the five framework choices
+      When I choose Remix
+      Then the list closes and Palette precedes the Remix pill
+
+  Rule: Angular replaces React, +1 disappears and multi_badges lists only Angular
+
+    Scenario: Remove the first badge
+      Given two badges are selected
+      When I remove the first badge
+      Then Angular replaces React, +1 disappears and multi_badges lists only Angular
+
+  Rule: Only React and Angular remain checked and all eight alternatives stay disabled
+
+    Scenario: Try to add a third
+      Given I select React and Angular under Maximum selections
+      When I try to add Astro
+      Then only React and Angular remain checked and all eight alternatives stay disabled
+
+  Rule: Only React remains checked and all ten choices are available
+
+    Scenario: Remove one choice at the limit
+      Given React and Angular fill both places in Maximum selections
+      When I remove Angular
+      Then only React remains checked and all ten choices are available
+
+  Rule: React and Astro are checked and the other eight options are disabled
+
+    Scenario: Fill the place that Angular occupied
+      Given React remains selected after I remove Angular
+      When I add Astro
+      Then React and Astro are checked and the other eight options are disabled
+
+  Rule: Next.js and SvelteKit remain checked and unavailable
+
+    Scenario: Try to clear Next.js
+      Given Pinned items is open
+      When I try to clear Next.js
+      Then Next.js and SvelteKit remain checked and unavailable
+
+  Rule: Next.js appears first with a Featured badge and no check
+
+    Scenario: Inspect the featured option
+      Given Rich items is open without a selection or a search query
+      When I inspect the featured option
+      Then Next.js appears first with a Featured badge and no check
+      And the other four options have no Featured badge
+
+  Rule: A muted check appears between Next.js and Featured
+
+    Scenario: Inspect the selected featured option
+      Given I selected Next.js in Rich items
+      When I reopen Rich items
+      Then a muted check appears between Next.js and Featured
+
+  Rule: The visible badges retain their order and the additional count equals the number hidden
+
+    Scenario: Read Overflow
+      Given the selections exceed the visible badge limit
+      When I read Overflow
+      Then the visible badges retain their order and the additional count equals the number hidden
+
+  Rule: The summary reports the final selection
+
+    Scenario Outline: Remove <choice> from Count at <start>
+      Given Count shows <start> choices in this order: <before>
+      When I remove <choice>
+      Then the summary reports <end>
+      And multi_count lists only <after> in order
+
+      Examples:
+        | start | before                                     | choice  | end | after                               |
+        | 6     | React, Nextjs, Angular, VueJS, Django, Astro | Astro   | 5   | React, Nextjs, Angular, VueJS, Django |
+        | 5     | React, Nextjs, Angular, VueJS, Django        | Django  | 4   | React, Nextjs, Angular, VueJS         |
+        | 4     | React, Nextjs, Angular, VueJS                | VueJS   | 3   | React, Nextjs, Angular                |
+        | 3     | React, Nextjs, Angular                       | Angular | 2   | React, Nextjs                         |
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | An autocomplete input paired with a searchable dropdown list. |
+        | Default | Search and choose one option. |
+        | Multiple | Select more than one option. |
+        | Groups | Organize results into groups. |
+        | Disabled items | Keep unavailable options visible. |
+        | Icons | Show icons in options and the trigger. |
+        | Check icon | Replace the default selection mark. |
+        | Footer | Add an action below the option list. |
+        | Custom trigger | Render custom trigger content. |
+        | Badges | Show removable selected badges. |
+        | Maximum selections | Limit how many items can be selected. |
+        | Pinned items | Keep required items selected. |
+        | Rich items | Render supporting content in option rows. |
+        | Overflow | Collapse selections after a visible limit. |
+        | Count | Summarize selections as a count. |
+        | Values | Read selected values from each delegate. |
+
+  Rule: Apples is selected and only Broccoli and Coffee are unavailable
+
+    Scenario: Read the initial group selection
+      Given Groups has just opened
+      When I read the initial group selection
+      Then Apples is selected and only Broccoli and Coffee are unavailable
+
+  Rule: Apples remains the only group selection
+
+    Scenario: Try to choose Coffee
+      Given Groups shows Apples
+      When I try to choose Coffee
+      Then Apples remains the only group selection
+
+  Rule: The list closes and the basic report reads Astro
+
+    Scenario: Choose Astro with the keyboard
+      Given Default shows no selection
+      When I choose Astro with the keyboard
+      Then the list closes and the basic report reads Astro
+
+  Rule: New university stays available below the empty results
+
+    Scenario: Search for Northbridge College
+      Given the university field shows Harvard University
+      When I search for Northbridge College
+      Then New university stays available below the empty results
+      And Inbox appears between the query and the action with Plus
+      And the trigger keeps Harvard University without a clear button
+
+  Rule: Northbridge College joins the four universities and can be selected
+
+    Scenario: Activate New university
+      Given Northbridge College is the new university query
+      When I activate New university
+      Then Northbridge College joins the four universities and can be selected
+
+  Rule: Badges shows removable React and a plain +1 while Values lists React and Angular
+
+    Scenario: Compare the badge summaries
+      Given the example is unchanged
+      When I compare the badge summaries
+      Then Badges shows removable React and a plain +1 while Values lists React and Angular
+      And Overflow shows React, Angular and +3 more without a remove control on the count
+      And Overflow also contains Astro, SolidJS and Qwik
+      And Values shows basic, grouped, multi_badges and multi_count in that order
+      And Count reports six choices for React, Nextjs, Angular, VueJS, Django and Astro
+
+  Rule: Astro stays in the closed trigger and basic report
+
+    Scenario: Dismiss Default with Escape
+      Given I select Astro and narrow Default to Remix
+      When I dismiss Default with Escape
+      Then Astro stays in the closed trigger and basic report
+
+  Rule: Apples, Bananas, Cherries, Carrots and Broccoli appear in order with only Bananas and Broccoli unavailable
+
+    Scenario: Open Disabled items
+      Given the standalone Disabled items control is closed
+      When I open Disabled items
+      Then Apples, Bananas, Cherries, Carrots and Broccoli appear in order with only Bananas and Broccoli unavailable
+```
+
+<!-- gallery-cases-end -->
+
+```gherkin
+Feature: Combobox gallery example
+
+  Rule: React and Angular remain selected
+
+    Scenario: Attempt a third selection
+      Given Maximum selections shows React and Angular
+      When I try to add Astro
+      Then React and Angular remain selected
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Food results stay grouped during selection
+
+```gherkin
+Rule: Food results stay grouped during selection
+Scenario: Choose from grouped food results
+  Given I open the grouped food list with Broccoli disabled
+  When I try to select Broccoli
+  Then Broccoli remains unselected
+  And the current selection stays unchanged
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – A typed university can become a new choice
+
+```gherkin
+Rule: A typed university can become a new choice
+Scenario: Add the current search as a university
+  Given the university list contains Harvard University, MIT, Stanford and Cambridge
+  And I search for "North Campus"
+  When I press New university
+  Then North Campus appears in the filtered list
+  And the field retains the search text
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – The closed industry field preserves the selected icon
+
+```gherkin
+Rule: The closed industry field preserves the selected icon
+Scenario: Carry a matching industry icon into the closed field
+  Given I search for Education in Icons
+  When I choose Education as the only value
+  Then the trigger shows a small muted open book before Education
+  And eight pixels separate the symbol from its text
+  And the trigger no longer shows Select industry category
+```
+
+<a id="scenario-reference-4"></a>
+
+### Kit reference – Custom combobox lists keep disabled and new results distinct
 
 ```gherkin
 Rule: Custom combobox lists keep disabled and new results distinct
@@ -311,12 +636,9 @@ Scenario Outline: Keep the original choices in the three custom lists
     | Rich items         | astro | 5     | Next.js | Astro |
 ```
 
-### Distinguish checks, limits and selection reports
+<a id="scenario-reference-5"></a>
 
-Kit `combobox_story.rs` uses separate selections for these controls.
-The live panel keeps the trigger at x 464–743. The standard check sits near x 727.
-In Rich items the selected Next.js row has its check near x 589 and a dark Featured badge at x 658–716.
-The other four rows have no badge.
+### Kit reference – Combobox variants preserve their selection limits and indicators
 
 ```gherkin
 Rule: Combobox variants preserve their selection limits and indicators
@@ -375,34 +697,6 @@ Scenario: Update the count independently
   And Values shows multi_count: ["React", "Nextjs", "VueJS", "Django", "Astro"]
 ```
 
-Use a 16-pixel red circle with a 10-pixel white digit. Leave six pixels before “frameworks selected”.
-With no choices, show “Select frameworks”. Overflow and Count have no trailing chevron.
-Values centers one left-aligned block. Read basic, grouped, multi_badges and multi_count from top to bottom.
-After the changes above, basic remains []. The shorter last row moves the whole block from x 351 to x 389.
-
-<!-- kit-reference-end -->
-
-## Context
-
-The Kit gallery registers [ComboboxStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L84) as the dedicated panel.
-
-[Source evidence](../research/01-source.md)
-
-[Kit visual references](../research/01-source.md#reference-images)
-
-## Scenarios
-
-```gherkin
-Feature: Combobox gallery example
-
-  Rule: React and Angular remain selected
-
-    Scenario: Attempt a third selection
-      Given Maximum selections shows React and Angular
-      When I try to add Astro
-      Then React and Angular remain selected
-```
-
 ## Verbs (actions)
 
 I try to add Astro.
@@ -421,7 +715,7 @@ The limited example holds at most two selected frameworks.
 
 ## Kit sections and images
 
-[Measured section layout](../checks/04-acceptance/visuals.md) · [Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Measured section layout](../checks/04-acceptance/visuals.md) · [Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -470,4 +764,4 @@ Open a fresh Combobox panel for each case in Local and in-process Server modes.
 Check the full row order, disabled and checked states, trigger content and report after each action.
 Compare both scroll positions. Keep the four reports independent.
 
-[Cases](../checks/04-acceptance/gallery.feature) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)
+[Cases](#scenarios) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)

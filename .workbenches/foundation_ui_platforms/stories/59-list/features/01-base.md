@@ -6,6 +6,12 @@ Check the state or output without rendering a window.
 
 
 
+<!-- story-kit-preview-start -->
+[![Light theme. GoTo and Options, Search, industry section headers, company rows and totals](../../../design/explorer-review/reference/light/41-list.jpg)](../../../design/explorer-review/reference/light/41-list.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Select the matching record.
@@ -35,9 +41,9 @@ Rule: The selected record has the matching identity
 
 
 
-## Verification
+<a id="scenario-reference-1"></a>
 
-Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
+### Verification – Preserve row identity and layout
 
 ```gherkin
 Rule: Preserve row identity and layout
@@ -53,3 +59,9 @@ Scenario: Keep the viewport on an invalid jump
   When I request a missing key or slot 3
   Then the same three rows keep their order and selection
 ```
+
+## Verification
+
+Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
+
+[See the scenarios for Preserve row identity and layout](#scenario-reference-1).

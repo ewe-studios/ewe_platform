@@ -14,6 +14,12 @@ The identifier (ID) keeps a stock record distinct when two records have the same
 
 As an application user, I want to sort and navigate records while keeping their identities.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Stock table, column headers, rows and totals footer](../../design/explorer-review/reference/light/20-datatable.jpg)](../../design/explorer-review/reference/light/20-datatable.jpg)
+
+Light theme. Stock table, column headers, rows and totals footer. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The initial table has 5000 rows, 45 columns and two group rows.

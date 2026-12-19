@@ -28,8 +28,16 @@ def check_steps(case):
 
 def check_example(name, story):
     folder = ROOT / "stories" / story / "checks/04-acceptance"
-    path = folder / "gallery.feature"
-    document = Parser().parse(path.read_text(encoding="utf-8"))
+    path = ROOT / "stories" / story / "features/03-story.md"
+    text = path.read_text(encoding="utf-8")
+    blocks = re.findall(
+        r"(?ms)^<!-- gallery-cases-start -->\s*^```gherkin\n(.*?)"
+        r"^```\s*^<!-- gallery-cases-end -->$",
+        text,
+    )
+    if len(blocks) != 1:
+        return 0, ["Expected one marked Gherkin block in the gallery feature."]
+    document = Parser().parse(blocks[0])
     document["uri"] = str(path)
     cases = Compiler().compile(document)
     errors = []
@@ -43,7 +51,7 @@ def check_example(name, story):
             errors.append(f"{case['name']}: {problem}")
     guide = (folder / "check.md").read_text(encoding="utf-8")
     links = re.findall(r"\]\(([^)]+)\)", guide)
-    if "gallery.feature" not in links:
+    if "../../features/03-story.md#scenarios" not in links:
         errors.append("Link the scenario file from the check.")
     for link in links:
         url = urlsplit(link)

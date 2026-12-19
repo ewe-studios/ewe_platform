@@ -1,9 +1,13 @@
 # Feature: Chart — Story
 
+## Context
+
+This example tracks the series and summary. Kit registers `ChartStory` for this panel. Compare the eight groups in source order. Read 38 cards. Replay repeats the animation with the same data. The gallery has no score editor.
+
 <!-- kit-reference-start -->
 ## Kit reference for Chart
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/chart_story/chart_story.rs`.
@@ -390,14 +394,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 The Visitors card covers April – June 2025. Desktop and Mobile are its two series. Keep these separate from the Traffic Source categories.
 
-```gherkin
-Rule: Visitor plots identify both series
-Scenario: Read the two visitor series
-  Given I open the Visitors example
-  When I follow the two series through the period
-  Then the card identifies Desktop and Mobile
-  And the caption uses visitors over the last three months
-```
+[See the scenarios for Visitor plots identify both series](#scenario-reference-1).
 
 ### Open Chart from the gallery
 
@@ -494,47 +491,7 @@ The two circles have centers near (434, 839) and (775, 839).
 Traffic Sources wraps Referral and Email onto a second legend line. Browser Share wraps only Other.
 The first ring starts empty during the entrance. Wait for the final sector before comparing angles.
 
-```gherkin
-Rule: Chart inspection reports the active point without changing the data
-Scenario: Read the two values for one day
-  Given Visitors shows the complete April to June period
-  When I point to May 16
-  Then two dots mark the individual values at the same horizontal position
-  And the box shows May 16 above Desktop 338 and Mobile 169
-  And the upper dot marks 338 and the lower dot marks 169
-
-Scenario: Follow the pointer between plots
-  Given the May 16 box appears
-  When I point inside Organic Search in Traffic Sources
-  Then the May 16 box disappears
-  And the sector extends beyond its neighbors
-  And the other sectors fade
-  And the box shows Visitors 6930 (42.2%)
-
-Scenario: Read a plan without changing its count
-  Given Plan Mix shows four separated sectors
-  When I point inside Free
-  Then the box shows Accounts 6420 (69.0%)
-  And the center stays empty
-
-Scenario: Read the product score
-  Given Product Score shows Performance at the top
-  When I point to Reliability on the upper right
-  Then a dot marks the Alpha vertex
-  And the box shows Reliability and Alpha 81 / 100
-
-Scenario: Read one complete device stack
-  Given Visitors by Device shows eight days
-  When I point inside the first band
-  Then the guide centers on Apr 1
-  And the rows show desktop 222, mobile 111, tablet 67 and watch 28
-  And the last row shows total 428
-
-Scenario: Leave the device plot
-  Given the Apr 1 guide appears
-  When I move into the date label strip
-  Then the guide and the value box disappear
-```
+[See the scenarios for Chart inspection reports the active point without changing the data](#scenario-reference-2).
 
 Kit draws each Visitors series from the baseline. Only its footer combines both counts.
 See `crates/component/src/chart/area_chart.rs` lines 469–486 and 556–560. The first device band shows the total for all four colors.
@@ -543,7 +500,7 @@ See `crates/component/src/chart/area_chart.rs` lines 469–486 and 556–560. Th
 ### Read each pointer target
 
 Use the card numbers in the [ordered chart list](#read-all-38-chart-cards-in-order).
-The [gallery examples](../checks/04-acceptance/gallery.feature) give one pointer target and expected result per card.
+The [gallery examples](#scenarios) give one pointer target and expected result per card.
 These expectations follow Kit source. Check each target with a pointer where the platform supports one.
 Move into the label gutter to dismiss a bar guide. Leave the ring for its center to dismiss a sector value.
 A radar selects the nearest spoke. Review Grades has a badge on the plot and no title in its tooltip.
@@ -571,29 +528,7 @@ The saved light images show the two-column layout. The wider layouts follow the 
 Count only rows with charts. Six separate rules appear before groups three through eight.
 At one column, all 38 cards occupy separate rows. The number of columns can exceed four on wider screens.
 
-```gherkin
-Rule: Chart order and identity survive the two-column layout
-Scenario Outline: Keep the final bars separate from the first line
-  Given I open Chart with all eight groups
-  When I set the panel width to <width> pixels
-  Then I can scroll through <rows> rows of charts
-  And the last bar row contains <bars> from left to right
-  And a rule separates that row from Monthly Recurring Revenue
-  And the last group shows the 2025 statement before the 2024 statement
-
-  Examples:
-    | width | rows | bars                        |
-    | 607   | 38   | Orders                      |
-    | 608   | 20   | Orders                      |
-    | 904   | 17   | Top Products, Sessions, Orders |
-    | 1200  | 11   | Top Products, Sessions, Orders |
-
-Scenario: Distinguish the two Orders charts at the first two-column width
-  Given the Chart panel measures 608 pixels across
-  When I scroll through the bars
-  Then the first Orders card measures 280 pixels across beside Refunds
-  And the diagonal gradient Orders card measures 576 pixels across alone
-```
+[See the scenarios for Chart order and identity survive the two-column layout](#scenario-reference-3).
 
 
 ### Distinguish chart titles from series names
@@ -610,16 +545,7 @@ The Revenue vs Last Year tooltip uses a semibold month above three rows.
 Kit `chart_story.rs` puts 2025 first even though the lighter 2024 area draws first.
 Leave four pixels vertically between rows and 16 pixels between each muted label and its value.
 
-```gherkin
-Rule: Revenue comparison uses values before rounding
-Scenario: Compare December revenue before rounding
-  Given Revenue vs Last Year shows 2025 and 2024
-  When I point to Dec
-  Then the box starts with Dec
-  And the 2025 row shows $62K
-  And the 2024 row shows $41K
-  And Change shows +50.0% in the positive chart color
-```
+[See the scenarios for Revenue comparison uses values before rounding](#scenario-reference-4).
 
 Use 61,500 and 41,000 to calculate the percentage. Rounding the amounts first changes the result.
 
@@ -697,21 +623,7 @@ The artwork table shows the original drawing size.
 
 See the [four circular footers](../../113-pie-chart/features/03-story.md#separate-the-opening-sweep-from-slice-spacing), [four radar footers](../../114-radar-chart/features/03-story.md#read-each-spoke-and-grade) and [two statement footers](../../116-sankey-chart/features/03-story.md#distinguish-the-footer-from-total-revenue).
 
-```gherkin
-Rule: The device chart supports month filters and a wrapping legend
-Scenario: Compare the full year and a single month
-  Given Revenue vs Last Year shows Trending up by 37.2% year over year
-  When I point to December
-  Then the tooltip shows Change +50.0%
-  And the footer retains 37.2% and its green rising icon
-
-Scenario: Wrap the device legend
-  Given Visitors by Device has Desktop, Mobile, Tablet and Watch in one row
-  When I narrow the card until the legend wraps
-  Then each color stays beside its device name
-  And the four entries retain their reading order
-  And the heading retains its width
-```
+[See the scenarios for The device chart supports month filters and a wrapping legend](#scenario-reference-5).
 
 
 ### Follow Replay across chart families
@@ -730,6 +642,516 @@ The default pointer follows a spring without overshoot. Its timing and the hover
 | 12 | Show all four parts of each device stack immediately. This custom plot has no entrance transition. |
 | 33–36 | Reveal bodies and wicks together from the left. Preserve all forty date slots. |
 | 37–38 | Reveal nodes and ribbons from the left. Fade in the labels. |
+
+[See the scenarios for Chart interactions preserve the meaning of bars and flows](#scenario-reference-6).
+
+<!-- kit-reference-end -->
+
+## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Chart in the component gallery
+
+  Background:
+    Given I use the English gallery in Local or signed Server mode
+
+  Rule: The row has the expected number of columns with 16 pixels between adjacent cards
+
+    Scenario Outline: Resize the chart panel to <width> pixels
+      Given the chart gallery has a full row of cards
+      When I resize the panel to <width> pixels
+      Then the row has <columns> columns with 16 pixels between adjacent cards
+      And each card measures 400 pixels high with a 16-pixel outer panel inset
+
+      Examples:
+        | width | columns |
+        | 607 | 1 |
+        | 608 | 2 |
+        | 903 | 2 |
+        | 904 | 3 |
+        | 1199 | 3 |
+        | 1200 | 4 |
+
+  Rule: Visitors shows April through June 2025 with Desktop and Mobile in distinct colors
+
+    Scenario: Open Chart
+      Given I have the component gallery open
+      When I open Chart
+      Then Visitors shows April through June 2025 with Desktop and Mobile in distinct colors
+      And April 1 shows 222 desktop visits and 111 mobile visits and April 2 shows 97 and 48
+      And the footer shows “Trending down by 19.4% this week” followed by TrendingDown
+      And both areas start at the same baseline and keep their individual heights
+
+  Rule: Direct has 4,820 visitors, Organic Search 6,930 and Social 2,140
+
+    Scenario: Read Traffic Sources
+      Given the round charts are visible
+      When I read Traffic Sources
+      Then Direct has 4,820 visitors, Organic Search 6,930 and Social 2,140
+      And Referral has 1,580 visitors and Email has 960
+      And each legend color matches its slice
+
+  Rule: The center shows 63% above Chrome
+
+    Scenario: Read the ring
+      Given Browser Share is visible
+      When I read the ring
+      Then the center shows 63% above Chrome
+      And the headline reads “Chrome leads by 44 points”
+      And the centered note below it reads “Share of sessions by browser family”
+      And the legend follows the slice order Chrome, Safari, Edge, Firefox and Other
+      And the slices represent 63.4%, 19.8%, 7.6%, 5.9% and 3.3% respectively
+
+  Rule: Plan Mix shows four separated sectors with Free at 6,420 accounts
+
+    Scenario: Compare Plan Mix and Revenue by Region
+      Given the pie cards are visible
+      When I compare Plan Mix and Revenue by Region
+      Then Plan Mix shows four separated sectors with Free at 6,420 accounts
+      And Starter has 1,830 accounts, Pro 940 and Enterprise 120
+      And the regional ring shows “Recognized revenue, in US dollars” below “$225K of $334K comes from the two largest regions”
+      And N. America has 128,400, Europe 96,200, APAC 71,500, LatAm 23,800 and Middle East 14,100
+
+  Rule: The six dimensions follow this order with these scores and Alpha grade badges
+
+    Scenario: Compare Product Score, Alpha vs Beta, Review Grades and Beta Profile
+      Given the radar views are visible
+      When I compare Product Score, Alpha vs Beta, Review Grades and Beta Profile
+      Then the six dimensions follow this order with these scores and Alpha grade badges
+        | Dimension | Alpha | Beta | Grade |
+        | Performance | 88 | 72 | A |
+        | Reliability | 81 | 90 | B |
+        | Security | 76 | 84 | B |
+        | Usability | 92 | 68 | A |
+        | Docs | 70 | 79 | B |
+        | Support | 64 | 86 | C |
+      And Product Score reports an average of 78 out of 100
+      And Alpha vs Beta shows two distinct filled outlines and reports Beta leads by 8 points overall
+      And Review Grades places a badge below each dimension and a dot at each Alpha score
+      And Beta Profile shows the Beta outline without fill over five grid rings
+
+  Rule: The revenue bar represents 38,400 and February follows it on the same scale
+
+    Scenario: Inspect January
+      Given Monthly Revenue shows 2025
+      When I inspect January
+      Then the revenue bar represents 38,400 and February follows it on the same scale
+
+  Rule: Revenue by Region has one colored bar per region and no grouped subseries
+
+    Scenario: Compare the regional and stacked examples
+      Given the bar cards are visible
+      When I compare the regional and stacked examples
+      Then Revenue by Region has one colored bar per region and no grouped subseries
+      And its left-aligned note reads “One shade per region” below “N. America ahead of Europe by $32K”
+      And regional colors follow their legend and Visitors by Device shows April 1 through April 8
+      And each stack agrees with the device table and Signups has rounded ends
+
+  Rule: Orders rise from below and refunds descend from above
+
+    Scenario: Compare Orders, Refunds, Top Products and Page Views
+      Given the four directional examples are visible
+      When I compare Orders, Refunds, Top Products and Page Views
+      Then orders rise from below and refunds descend from above
+      And product bars extend from the left and page views from the right
+      And the Pro plan has 3,240 sales and /pricing has 18,400 views
+
+  Rule: The signed value is 9,000 above zero and months with net losses fall below zero
+
+    Scenario: Inspect January 2025
+      Given Net Cash Flow is visible
+      When I inspect January 2025
+      Then the signed value is 9,000 above zero and months with net losses fall below zero
+      And January shows Jan 2025 and Net $9.0K while June shows Jun 2025 and Net -$900
+
+  Rule: Downloads, Refunds, Page Views, Top Products, Sessions and Orders retain their data labels
+
+    Scenario: Read the next six cards
+      Given the gradient examples are visible
+      When I read the next six cards
+      Then Downloads, Refunds, Page Views, Top Products, Sessions and Orders retain their data labels
+      And each gradient follows its own direction without changing the length of a bar
+
+  Rule: Monthly Recurring Revenue starts at 39,206 and Conversion Rate starts at 2.33
+
+    Scenario: Compare the four monthly series
+      Given the line examples are visible
+      When I compare the four monthly series
+      Then Monthly Recurring Revenue starts at 39,206 and Conversion Rate starts at 2.33
+      And Active Subscriptions changes in steps and Deploys marks the monthly points
+
+  Rule: The area fills end at their baselines and the two revenue series stay separate
+
+    Scenario: Compare Active Users, Sessions and Revenue vs Last Year
+      Given the area examples are visible
+      When I compare Active Users, Sessions and Revenue vs Last Year
+      Then the area fills end at their baselines and the two revenue series stay separate
+      And January shows 38,400 against 31,900
+      And its tooltip lists Jan, 2025 $38K, 2024 $32K and Change +20.4%
+
+  Rule: The animated cards repeat their opening motion with the same data and scroll position
+
+    Scenario: Choose Replay
+      Given the visible charts have finished their opening animation
+      And RotateCw precedes Replay on the fixed toolbar
+      When I choose Replay
+      Then the animated cards repeat their opening motion with the same data and scroll position
+      And Visitors by Device keeps all four segments of each stack visible when in view
+
+  Rule: The opening value is 181.36, the high is 185.18, the low is 180.87 and the closing value is 184.10
+
+    Scenario: Inspect June 2
+      Given the four ACME Daily examples are visible
+      When I inspect June 2
+      Then the opening value is 181.36, the high is 185.18, the low is 180.87 and the closing value is 184.10
+      And the four presentations keep the same prices and dates
+      And the widths and label intervals follow this order
+        | Variant | Width as a share of each slot | Sessions between labels |
+        | Daily | 80% | 5 |
+        | Narrow bodies | 50% | 5 |
+        | Wide bodies | 100% | 5 |
+        | Every tenth label | 80% | 10 |
+
+  Rule: Automotive contributes 82,056,000,000 dollars through one band to Total Revenue
+
+    Scenario: Inspect Automotive
+      Given the 2025 income statement is visible
+      When I inspect Automotive
+      Then Automotive contributes 82,056,000,000 dollars through one band to Total Revenue
+      And TSLA Income Statement shows FY 2025 above the diagram
+      And the headline reads “$82056.0M of revenue, down 6.3% year over year”
+
+  Rule: Each year shows its own thirteen categories and matching flow amounts without reusing the other year
+
+    Scenario: Compare the two years
+      Given the 2024 statement is visible
+      When I compare the two years
+      Then each year shows its own thirteen categories and matching flow amounts without reusing the other year
+      And FY 2024 shows “$87604.0M of revenue, down 3.5% year over year”
+
+  Rule: Complete cards move onto later rows without losing legends, dates or the final income statement
+
+    Scenario: Narrow the page
+      Given the cards occupy several columns
+      When I narrow the page
+      Then complete cards move onto later rows without losing legends, dates or the final income statement
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Chart | Beautiful Charts & Graphs. |
+      And there is no score editor, Tuesday update, Reset or zoom control
+
+  Rule: April 8 shows Desktop 409, Mobile 205, Tablet 123 and Watch 51
+
+    Scenario: Read the last stack in Visitors by Device
+      Given the April device chart is visible
+      When I read the last stack in Visitors by Device
+      Then April 8 shows Desktop 409, Mobile 205, Tablet 123 and Watch 51
+
+  Rule: The rounded January bar represents 437 signups
+
+    Scenario: Read January signups
+      Given Signups is visible
+      When I read January signups
+      Then the rounded January bar represents 437 signups
+
+  Rule: The trace starts at 09:30 with 148.39 and ends at 14:41 with 150.00
+
+    Scenario: Compare the trace with the time scale
+      Given Intraday Price is visible
+      When I compare the trace with the time scale
+      Then the trace starts at 09:30 with 148.39 and ends at 14:41 with 150.00
+      And the remaining time range from 14:42 to 16:00 has no price trace
+
+  Rule: Visitors spans its own row
+
+    Scenario: Read two columns of charts
+      Given the panel measures 608 pixels wide
+      When I scroll through the chart groups
+      Then Visitors spans its own row
+      And the final diagonal Orders card fills the unpaired row
+      And each card shows its own exact note immediately below its headline
+      And separators precede the radar, bar, line, area, candlestick and income groups
+
+  Rule: The tooltip shows Automotive and $82.06B without the growth rate
+
+    Scenario: Hover over Automotive
+      Given the 2025 income statement is visible
+      When I hover over Automotive
+      Then the tooltip shows Automotive and $82.06B without the growth rate
+      And the node shows $82.06B, “▼ -6.33%” and Automotive on three lines in order
+      And its connected band stands out and unrelated bands fade
+
+  Rule: The tooltip shows Automotive and $87.60B without a growth figure
+
+    Scenario: Hover over the 2024 Automotive node
+      Given the 2024 income statement is visible
+      When I hover over the 2024 Automotive node
+      Then the tooltip shows Automotive and $87.60B without a growth figure
+      And the node shows $87.60B above Automotive without a third line
+
+  Rule: The tooltip contains exactly this text
+
+    Scenario Outline: Read the pointer value on card <number> in <card>
+      Given the gallery supports a pointer and card <number> shows <card> in gallery order
+      When I point to the <target> inside its plot
+      Then the tooltip contains exactly this text
+        """
+        <lines>
+        """
+
+      Examples:
+        | number | card | target | lines |
+        | 1 | Visitors | Apr 1 date column | Apr 1\nDesktop 222\nMobile 111 |
+        | 2 | Traffic Sources | Direct sector | Visitors 4820 (29.3%) |
+        | 3 | Browser Share | Chrome sector outside the hole | Share 63.4 (63.4%) |
+        | 4 | Plan Mix | Free sector away from the gap | Accounts 6420 (69.0%) |
+        | 5 | Revenue by Region | N. America sector | N. America 128400 (38.4%) |
+        | 6 | Product Score | Reliability spoke | Reliability\nAlpha 81 / 100 |
+        | 7 | Alpha vs Beta | Performance spoke | Performance\nAlpha 88\nBeta 72 |
+        | 8 | Review Grades | Performance spoke | Alpha 88 |
+        | 9 | Beta Profile | Performance spoke | Performance\nBeta 72 |
+        | 10 | Monthly Revenue | Jan column | Jan\nRevenue 38400 |
+        | 11 | Revenue by Region | N. America column | N. America\nRevenue 128400 |
+        | 12 | Visitors by Device | Apr 1 band | Apr 1\ndesktop 222\nmobile 111\ntablet 67\nwatch 28\ntotal 428 |
+        | 13 | Signups | Jan column | Jan\nSignups 437 |
+        | 14 | Orders | Jan column from bottom | Jan\nOrders 1479 |
+        | 15 | Refunds | Jan column from top | Jan\nRefunds 49 |
+        | 16 | Top Products | Pro plan row from left | Pro plan\nUnits 3240 |
+        | 17 | Page Views | /pricing row from right | /pricing\nViews 18400 |
+        | 18 | Net Cash Flow | Jun column below zero | Jun 2025\nNet -$900 |
+        | 19 | Downloads | Jan gradient column from bottom | Jan\nDownloads 2051 |
+        | 20 | Refunds | Jan gradient column from top | Jan\nRefunds 49 |
+        | 21 | Page Views | /pricing gradient row from left | /pricing\nViews 18400 |
+        | 22 | Top Products | Pro plan gradient row from right | Pro plan\nUnits 3240 |
+        | 23 | Sessions | Jan rounded gradient column | Jan\nSessions 29237 |
+        | 24 | Orders | Jan diagonal gradient column | Jan\nOrders 1479 |
+        | 25 | Monthly Recurring Revenue | Jan point | Jan\nMRR $39K |
+        | 26 | Conversion Rate | Jan point | Jan\nConversion % 2.33 |
+        | 27 | Active Subscriptions | Jan point | Jan\nSubscriptions 1208 |
+        | 28 | Deploys | Jan point | Jan\nDeploys 19 |
+        | 29 | Active Users | Jan point | Jan\nActive users 8921 |
+        | 30 | Sessions | Jan point | Jan\nSessions 29237 |
+        | 31 | Revenue vs Last Year | Jan point | Jan\n2025 $38K\n2024 $32K\nChange +20.4% |
+        | 32 | Intraday Price | 09:30 point | 09:30\nPrice 148.39 |
+        | 33 | ACME Daily | Jun 2 slot, 80% body, labels every five | Jun 2\nOpen $181.36\nHigh $185.18\nLow $180.87\nClose $184.10 |
+        | 34 | ACME Daily | Jun 2 slot, 50% body, labels every five | Jun 2\nOpen $181.36\nHigh $185.18\nLow $180.87\nClose $184.10 |
+        | 35 | ACME Daily | Jun 2 slot, 100% body, labels every five | Jun 2\nOpen $181.36\nHigh $185.18\nLow $180.87\nClose $184.10 |
+        | 36 | ACME Daily | Jun 2 slot, 80% body, labels every ten | Jun 2\nOpen $181.36\nHigh $185.18\nLow $180.87\nClose $184.10 |
+        | 37 | TSLA Income Statement | 2025 Automotive rectangle | Automotive $82.06B |
+        | 38 | TSLA Income Statement | 2024 Automotive rectangle | Automotive\n$87.60B |
+
+  Rule: Its bars reach about 68 percent of their final heights after 250 milliseconds of drawing
+
+    Scenario: Compare the opening curve
+      Given Signups has settled with normal motion
+      When I choose Replay
+      Then its bars reach about 68 percent of their final heights after 250 milliseconds of drawing
+      And they reach about 94 percent after 500 milliseconds and full height after one second
+
+  Rule: All revenue bars appear at their final heights without growing from zero
+
+    Scenario: Finish immediately with reduced motion
+      Given reduced motion is active and Monthly Revenue is visible
+      When I choose Replay
+      Then all revenue bars appear at their final heights without growing from zero
+
+  Rule: The guide shows an upper dot at 338 and a lower dot at 169
+
+    Scenario: Read the two Visitors values separately
+      Given the gallery supports a pointer and Visitors shows May 16
+      When I point to May 16
+      Then the guide shows an upper dot at 338 and a lower dot at 169
+      And the tooltip shows Desktop 338 and Mobile 169 without a total
+
+  Rule: A dot marks 88 and the tooltip shows only Alpha 88
+
+    Scenario: Separate the grade badge from the number
+      Given the gallery supports a pointer and Review Grades shows an A under Performance
+      When I point along the top spoke inside the grid
+      Then a dot marks 88 and the tooltip shows only Alpha 88
+
+  Rule: The tooltip shows N. America and Revenue 128400
+
+    Scenario: Compare a printed amount with its raw value
+      Given the gallery supports a pointer and the regional bar chart shows $128K above N. America
+      When I point inside that column
+      Then the tooltip shows N. America and Revenue 128400
+
+  Rule: The guide remains at 14:41 and the tooltip shows Price 150
+
+    Scenario: Inspect the unused time range
+      Given the gallery supports a pointer and the last price point is 14:41
+      When I point inside the empty plot near 16:00
+      Then the guide remains at 14:41 and the tooltip shows Price 150
+      And no new price point appears after 14:41
+
+  Rule: The tooltip disappears and unrelated ribbons recover their original opacity
+
+    Scenario: Leave the node for its ribbon
+      Given Automotive shows a tooltip in the 2025 statement
+      When I move to the middle of its ribbon
+      Then the tooltip disappears and unrelated ribbons recover their original opacity
+
+  Rule: All four parts of each device stack remain visible
+
+    Scenario: Replay beside the custom stack
+      Given Visitors by Device and Signups appear together after all bars settle
+      When I choose Replay
+      Then all four parts of each device stack remain visible
+      And Signups grows again from zero without moving the card or toolbar
+```
+
+<!-- gallery-cases-end -->
+
+```gherkin
+Feature: Read values across chart families
+
+  Rule: Scrolling preserves the order of chart groups
+
+    Scenario: B4 — I scroll from Visitors to Traffic Sources
+      Given the Chart gallery starts with Visitors
+      When I scroll from Visitors to Traffic Sources
+      Then a pie follows the Visitors area display
+
+    Scenario: B5 — I scroll past the candle examples
+      Given the candle cards are visible
+      When I scroll past the candle examples
+      Then the income statement flows follow the four candle cards
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Visitor plots identify both series
+
+```gherkin
+Rule: Visitor plots identify both series
+Scenario: Read the two visitor series
+  Given I open the Visitors example
+  When I follow the two series through the period
+  Then the card identifies Desktop and Mobile
+  And the caption uses visitors over the last three months
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Chart inspection reports the active point without changing the data
+
+```gherkin
+Rule: Chart inspection reports the active point without changing the data
+Scenario: Read the two values for one day
+  Given Visitors shows the complete April to June period
+  When I point to May 16
+  Then two dots mark the individual values at the same horizontal position
+  And the box shows May 16 above Desktop 338 and Mobile 169
+  And the upper dot marks 338 and the lower dot marks 169
+
+Scenario: Follow the pointer between plots
+  Given the May 16 box appears
+  When I point inside Organic Search in Traffic Sources
+  Then the May 16 box disappears
+  And the sector extends beyond its neighbors
+  And the other sectors fade
+  And the box shows Visitors 6930 (42.2%)
+
+Scenario: Read a plan without changing its count
+  Given Plan Mix shows four separated sectors
+  When I point inside Free
+  Then the box shows Accounts 6420 (69.0%)
+  And the center stays empty
+
+Scenario: Read the product score
+  Given Product Score shows Performance at the top
+  When I point to Reliability on the upper right
+  Then a dot marks the Alpha vertex
+  And the box shows Reliability and Alpha 81 / 100
+
+Scenario: Read one complete device stack
+  Given Visitors by Device shows eight days
+  When I point inside the first band
+  Then the guide centers on Apr 1
+  And the rows show desktop 222, mobile 111, tablet 67 and watch 28
+  And the last row shows total 428
+
+Scenario: Leave the device plot
+  Given the Apr 1 guide appears
+  When I move into the date label strip
+  Then the guide and the value box disappear
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Chart order and identity survive the two-column layout
+
+```gherkin
+Rule: Chart order and identity survive the two-column layout
+Scenario Outline: Keep the final bars separate from the first line
+  Given I open Chart with all eight groups
+  When I set the panel width to <width> pixels
+  Then I can scroll through <rows> rows of charts
+  And the last bar row contains <bars> from left to right
+  And a rule separates that row from Monthly Recurring Revenue
+  And the last group shows the 2025 statement before the 2024 statement
+
+  Examples:
+    | width | rows | bars                        |
+    | 607   | 38   | Orders                      |
+    | 608   | 20   | Orders                      |
+    | 904   | 17   | Top Products, Sessions, Orders |
+    | 1200  | 11   | Top Products, Sessions, Orders |
+
+Scenario: Distinguish the two Orders charts at the first two-column width
+  Given the Chart panel measures 608 pixels across
+  When I scroll through the bars
+  Then the first Orders card measures 280 pixels across beside Refunds
+  And the diagonal gradient Orders card measures 576 pixels across alone
+```
+
+<a id="scenario-reference-4"></a>
+
+### Kit reference – Revenue comparison uses values before rounding
+
+```gherkin
+Rule: Revenue comparison uses values before rounding
+Scenario: Compare December revenue before rounding
+  Given Revenue vs Last Year shows 2025 and 2024
+  When I point to Dec
+  Then the box starts with Dec
+  And the 2025 row shows $62K
+  And the 2024 row shows $41K
+  And Change shows +50.0% in the positive chart color
+```
+
+<a id="scenario-reference-5"></a>
+
+### Kit reference – The device chart supports month filters and a wrapping legend
+
+```gherkin
+Rule: The device chart supports month filters and a wrapping legend
+Scenario: Compare the full year and a single month
+  Given Revenue vs Last Year shows Trending up by 37.2% year over year
+  When I point to December
+  Then the tooltip shows Change +50.0%
+  And the footer retains 37.2% and its green rising icon
+
+Scenario: Wrap the device legend
+  Given Visitors by Device has Desktop, Mobile, Tablet and Watch in one row
+  When I narrow the card until the legend wraps
+  Then each color stays beside its device name
+  And the four entries retain their reading order
+  And the heading retains its width
+```
+
+<a id="scenario-reference-6"></a>
+
+### Kit reference – Chart interactions preserve the meaning of bars and flows
 
 ```gherkin
 Rule: Chart interactions preserve the meaning of bars and flows
@@ -755,30 +1177,6 @@ Scenario: Trace the Automotive contribution
   And all nodes keep their previous positions
 ```
 
-<!-- kit-reference-end -->
-
-## Context
-
-This example tracks the series and summary. Kit registers `ChartStory` for this panel. Compare the eight groups in source order. Read 38 cards. Replay repeats the animation with the same data. The gallery has no score editor.
-
-## Scenarios
-
-```gherkin
-Feature: Read values across chart families
-
-  Rule: Scrolling preserves the order of chart groups
-
-    Scenario: B4 — I scroll from Visitors to Traffic Sources
-      Given the Chart gallery starts with Visitors
-      When I scroll from Visitors to Traffic Sources
-      Then a pie follows the Visitors area display
-
-    Scenario: B5 — I scroll past the candle examples
-      Given the candle cards are visible
-      When I scroll past the candle examples
-      Then the income statement flows follow the four candle cards
-```
-
 ## Verbs (actions)
 
 | Behaviour | Trigger | Effect |
@@ -801,7 +1199,7 @@ I2. Repeating an observation leaves the series and summary unchanged.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -958,7 +1356,7 @@ Implementation requires owner approval. [Return to the story](../STORY.md).
 
 ## Gallery contract
 
-[Visual checks for every group](../checks/04-acceptance/visuals.md) · [Values](../checks/04-acceptance/values.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+[Visual checks for every group](../checks/04-acceptance/visuals.md) · [Values](../checks/04-acceptance/values.md) · [Gallery scenarios](#scenarios)
 
 Check 24 scenarios and the four rows of the resize outline in both delivery modes.
 Reject extra controls, missing periods, incorrect data, clipped cards and an incomplete final row.

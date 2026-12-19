@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can read a delivery status. Loading decoration never replaces the message.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Variants, Alignment, Status, With icon, Loading styles](../../design/explorer-review/reference/light/44-marker.jpg)](../../design/explorer-review/reference/light/44-marker.jpg)
+
+Light theme. Variants, Alignment, Status, With icon, Loading styles. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 A busy notice contains a message.
@@ -86,7 +92,7 @@ The application owns the data. The gallery owns its examples. The theme controls
 
 [Section measurements and limits](checks/04-acceptance/visuals.md) · [Light Kit image](../../design/explorer-review/reference/light/44-marker.jpg)
 
-Run all 13 [gallery cases](checks/04-acceptance/gallery.feature) in both modes.
+Run all 13 [gallery cases](features/03-story.md#scenarios) in both modes.
 Compare ten sections and 34 rows. Keep Retry with the failed send only.
 The Status failure has no action. Neither button has a Kit callback.
 The loading examples appear together. Exclude Project files, Start loading and reset controls from detail.

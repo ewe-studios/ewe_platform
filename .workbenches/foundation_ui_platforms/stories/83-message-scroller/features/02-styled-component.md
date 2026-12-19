@@ -4,6 +4,12 @@
 
 The themed view presents the conversation and its visible row. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Conversation, Streaming responses](../../../design/explorer-review/reference/light/46-messagescroller.jpg)](../../../design/explorer-review/reference/light/46-messagescroller.jpg)
+
+Light theme. Conversation, Streaming responses. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The last reply is growing. I scroll away from the latest reply during a stream. Check that the jump button appears without covering the current text.
