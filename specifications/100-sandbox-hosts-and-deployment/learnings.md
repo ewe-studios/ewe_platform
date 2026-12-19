@@ -1791,3 +1791,125 @@ Windows rejects the Unix permission operation before the first read.
 Check the staging result before measuring the largest chunk. This reports the cause of a failed upload.
 Native stores now set owner access when they create the directory.
 The staging task keeps responsibility for cleanup when a caller cancels the request.
+
+## Test discovery on 16 December 2026
+
+Cargo also compiles a top-level test source as an independent target.
+The shared test pool only exists inside the registered target.
+Moving the source into a module directory preserves the tests and removes the extra target.
+
+## Deployment receipts and status
+
+A deployment receipt authorizes one activation. The owner permits read-only status checks with the same receipt.
+The native interface currently accepts the receipt only for activation. Use the deployment list for recovery.
+
+The caller's response stream previously drove native activation. Dropping that stream also dropped the activation future.
+The host now runs the activation independently. A slow client can miss progress updates without blocking the final result.
+The host logs the error code if execution fails after the client leaves.
+
+The Worker reads the caller deadline but needs a timer to end the response wait.
+A container creation limit alone does not cover program installation and service readiness.
+The upload lifetime controls admission. The host execution limit controls accepted work. The result lifetime starts at completion.
+One alarm serves the container and the receipt. Schedule the earlier deadline without changing the stored container expiry.
+
+Dropping the outer activation future cannot retract a selection write that another task already schedules.
+The host checks its deadline after it obtains the write lock and verifies the expected deployment.
+Once the write starts, the host must observe the actual result to avoid a false timeout.
+
+## Receipt replay on 16 December 2026
+
+A test can pause kernel preparation after the host claims a receipt.
+A second client then tests concurrent reuse without a timed sleep.
+After a forced failure, an empty deployment list alone cannot prove that only one attempt ran.
+The preparation counter verifies that condition.
+
+The Worker script already serializes termination with activation. Container termination used the generic control handler without that lock.
+The container path now holds the activation lock through the control response for that object.
+
+## Receipt storage checks on 16 December 2026
+
+The offline test gives each handler a separate lock and alarm.
+Only the simulated storage stays the same.
+The second handler reads the active claim from storage before it can start another activation.
+
+## Native receipt restart on 16 December 2026
+
+Reconnecting a client leaves the original host process alive.
+The new test waits for that process to exit before it starts a second listener.
+A successful upload after rejection shows that the second listener can still deploy a workload.
+
+## Transfer measurements on 16 December 2026
+
+A receiver can process the first chunk while the sender waits for an acknowledgment.
+This proves early delivery. The sender itself limits outstanding bytes in this test.
+Use an independent source counter to detect reads that continue when the consumer stops.
+
+## Worker upload cleanup on 16 December 2026
+
+Check the stored prefix before releasing the next part. Compare storage keys after rejection and after the cleanup alarm.
+A rejected request alone cannot prove that the service removed the partial file.
+
+## Native R2 source counters on 16 December 2026
+
+A counter at the application read boundary can detect a complete download before the first consumer poll.
+Subtract the response header and keep each chunk outstanding until the caller verifies its bytes.
+The parser can retain a partial batch across consumer polls. Include its fill size when checking the maximum.
+
+## Initial route errors on 16 December 2026
+
+The provider and the application can both return status 404.
+The provider can omit the error type header. Check the bounded provider message and ray header before retrying.
+
+## Verification scope on 16 December 2026
+
+Local route tests verify propagation retries. Task 05 also requires two independent owners on the hosted service.
+On Windows, the portable WireGuard tests exclude native mesh code. They cannot verify the default socket implementation.
+
+## Token selection on 16 December 2026
+
+The saved account, owner and plane select the database and file storage.
+The Worker checks a separately supplied credential. Separate storage does not guarantee separate credentials.
+The local check confirms that each plane needs its own token value.
+
+## Cloudflare errors on 16 December 2026
+
+An account read cannot establish write access. A successful transport status can carry a provider rejection.
+Check the provider result before the next operation. Keep the first confirmed deployment identifier when a later step fails.
+A diagnostic can report a partial deployment. Recovery after restart also requires the verified host record.
+
+## Receipt identity and deployment identity on 16 December 2026
+
+A receipt authorizes one activation. Its identifier can differ from the identifier of the selected deployment.
+An existing compatible deployment can satisfy a new request. Store both the receipt association and the exact result.
+Keep the reservation when the upload expires or the host removes temporary files.
+A read checks the authenticated owner and the stored deployment. It cannot start a workload.
+The status of a stopped deployment stays inactive even if another deployment uses its name.
+A host cannot reconstruct receipts that it discarded before the upgrade.
+Programs can share the same sandbox identifier. Use the receipt association to distinguish the current program from its predecessor.
+A shared replay check verifies status, activation rejection and reservation rejection for each terminal state.
+
+## WireGuard invitation and response timing on 16 December 2026
+
+Invitation expiry and a saved host connection have separate lifetimes.
+Use a fresh client process for each check before and after invitation expiry.
+A delayed final response and a silent connection require different checks. The client must accept the first and time out on the second.
+A test waiting for the shared pool cannot start its service. Start the service watchdog after the pool becomes available.
+
+## Docker push completion on 16 December 2026
+
+The local image identifier and the published manifest digest identify different objects.
+A Docker push can report its manifest digest in an auxiliary object or in a status message.
+The client must read through the last item because the daemon can report a later error.
+Check the registry against the confirmed digest. A tag alone can select another manifest later.
+
+## Personal provisioning recovery on 16 December 2026
+
+A denied read before a change and a missing reply after a change require different actions.
+A known refusal permits retry. A lost reply can leave an unknown resource. Stop until the operator can verify its identity.
+Save each confirmed identifier before another request. Keep the most recent verified release separate during recovery.
+A Worker address can serve successive deployments. A delayed sign-in must confirm only its original deployment identifier.
+
+## Shared builds on 16 December 2026
+
+A second build can replace the operator during invitation expiry. Keep a private copy for each replay.
+A readiness callback wakes the Create stream when progress arrives. Unsupported sources terminate without a polling fallback.

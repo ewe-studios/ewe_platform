@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::host_client::{HostEndpoint, HostName};
 use crate::native::deploy::CloudflareAccount;
 use crate::project_deploy::{DeploymentKey, FileRegistry, PersonalWorkerRequest, RegistryFiles};
-use crate::shared::{limits::SandboxLimits, personal_host::PersonalHostKey, Secret};
+use crate::shared::{Secret, limits::SandboxLimits, personal_host::PersonalHostKey};
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -140,17 +140,26 @@ async fn grant(
         .await
 }
 
-pub(super) async fn create(
-    ctx: Ctx,
-    name: Option<String>,
-    alias: Option<HostName>,
-    email: Option<String>,
-    account_id: Option<String>,
-    with_cf_access: bool,
-    login_timeout: u64,
-    project_root: PathBuf,
-    limits: SandboxLimits,
-) -> i32 {
+pub(super) struct CreateArgs {
+    pub(super) name: Option<String>,
+    pub(super) alias: Option<HostName>,
+    pub(super) email: Option<String>,
+    pub(super) account_id: Option<String>,
+    pub(super) with_cf_access: bool,
+    pub(super) login_timeout: u64,
+    pub(super) project_root: PathBuf,
+}
+
+pub(super) async fn create(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
+    let CreateArgs {
+        name,
+        alias,
+        email,
+        account_id,
+        with_cf_access,
+        login_timeout,
+        project_root,
+    } = args;
     let Some(name) = name else {
         eprintln!("Personal Cloudflare provisioning needs --name.");
         return 2;
@@ -277,7 +286,7 @@ async fn provision(
     match client.registration(&name).await {
         Ok(record) if known.as_ref() == Some(&record) => {}
         Ok(_) => {
-            return Err(std::io::Error::other("this host alias belongs to another plane").into())
+            return Err(std::io::Error::other("this host alias belongs to another plane").into());
         }
         Err(crate::host_client::NamedHostError::UnknownHost { .. }) => {}
         Err(error) => return Err(error.into()),
@@ -290,8 +299,8 @@ async fn provision(
     let secrets = Arc::new(ProjectSecrets::from_plan(&manifest.plan)?);
     let upload = root.canonicalize_path_async(manifest.worker_upload).await?;
     let registry = FileRegistry::new(ctx, manifest.project, root)?;
-    let (endpoint, control_token) = registry
-        .provision_personal_worker(
+    let mut candidate = registry
+        .provision_personal_worker_candidate(
             ctx,
             PersonalWorkerRequest {
                 key: &key,
@@ -312,22 +321,24 @@ async fn provision(
             },
         )
         .await?;
+    let endpoint = candidate.endpoint.clone();
+    if with_cf_access {
+        registry
+            .check_personal_worker_candidate(ctx, &key, &host, &endpoint, &candidate.deployment)
+            .await?;
+    }
     if let Some(known) = known {
         client.inspect_registration(&known).await?;
     } else if with_cf_access {
         super::hosts::register_cloudflare(
             ctx.clone(),
-            name,
-            endpoint.clone(),
-            true,
-            None,
-            login_timeout,
+            super::hosts::CloudflareRegistration::access(name, endpoint.clone(), login_timeout),
             Some(&host),
             limits,
         )
         .await?;
     } else {
-        let token = control_token.ok_or_else(|| {
+        let token = candidate.control_token.take().ok_or_else(|| {
             std::io::Error::other("SANDBOX_TOKEN is required without --with-cf-access")
         })?;
         super::hosts::register_cloudflare_with_token(
@@ -339,6 +350,11 @@ async fn provision(
             limits,
         )
         .await?;
+    }
+    if with_cf_access {
+        registry
+            .confirm_personal_worker_registration(ctx, &key, &host, &candidate)
+            .await?;
     }
     Ok(endpoint)
 }

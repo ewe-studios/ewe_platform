@@ -29,7 +29,8 @@ Require `--email` for any initial provisioning operation that creates a personal
 This includes direct Cloudflare provisioning and project apply when that operation creates the plane.
 Require it in token mode and Access mode. Access remains optional.
 Use `CLOUDFLARE_ACCOUNT_ID` as the default account. Optional `--account-id` overrides it for this command only.
-Verify that the selected credentials can access that account and perform each requested operation.
+Verify account access. Check available permissions during registration and deployment.
+Follow the [permission checks](plan.md#permission-checks-on-16-december-2026) when the provider cannot verify a permission in advance.
 Fail on a missing or ambiguous account, denied operation, plan conflict, or identity mismatch.
 Token mode records the owner email and authenticates with credentials scoped separately to that plane.
 Access mode must verify the authenticated subject matches the normalized creation email.

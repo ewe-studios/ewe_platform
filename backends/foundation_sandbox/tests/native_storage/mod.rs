@@ -113,7 +113,7 @@ fn fresh_pair_reopens_and_rejects_a_foreign_key() {
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].id, record_id);
         pair.repository().remove(&record_id).await.unwrap();
-        assert!(pair.repository().list().await.unwrap().is_empty());
+        assert_eq!(pair.repository().list().await.unwrap(), [] as [StoredRecord; 0]);
         assert_eq!(std::fs::read(cache.join("guest")).unwrap(), b"saved guest");
         assert!(
             DeploymentStoreProvider::open(&reopened, HostIdentity::new([7; 32]))
@@ -432,5 +432,38 @@ fn enrollment_only_preview_is_read_only_and_pending_binding_recovers() {
         );
         assert_eq!(std::fs::read(&old_file).unwrap(), old_record);
         assert!(resumed.existing_binding().await.unwrap().is_some());
+    });
+}
+
+// See ../../docs/guides/how-to-deploy-a-remote-workload.md#read-a-native-upload-receipt.
+#[cfg(feature = "workload-delivery")]
+#[test]
+fn permanent_workload_receipt_reservation_has_one_winner_and_survives_reopen() {
+    crate::pool::block_on(async {
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let state = root.path().join("state");
+        let cache = root.path().join("cache");
+        let first = open_fixture(&context(root.path(), &state, &cache)).await;
+        let second = open_fixture(&context(root.path(), &state, &cache)).await;
+        let id = "aabbccddeeff0000aabbccddeeff0000";
+        let (one, two) = futures::join!(
+            first.repository().reserve_workload_receipt(id),
+            second.repository().reserve_workload_receipt(id),
+        );
+        assert_ne!(one.is_ok(), two.is_ok());
+        drop((first, second));
+
+        let reopened = open_fixture(&context(root.path(), &state, &cache)).await;
+        assert!(reopened
+            .repository()
+            .reserve_workload_receipt(id)
+            .await
+            .is_err());
+        assert!(reopened
+            .repository()
+            .reserve_workload_receipt("00112233445566778899aabbccddeeff")
+            .await
+            .is_ok());
+        assert_eq!(reopened.repository().list().await.unwrap(), []);
     });
 }

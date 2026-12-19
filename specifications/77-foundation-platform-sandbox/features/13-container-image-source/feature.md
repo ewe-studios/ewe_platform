@@ -363,3 +363,63 @@ Both execution paths use the same result and cleanup handling.
 | The caller omits the program without a local image. | The operator returns usage status 64 before it starts a sandbox. |
 
 [Issue 2287](https://github.com/ewe-studios/ewe_platform/issues/2287)
+
+## Linux Python guest on 16 December 2026
+
+The [Python check](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#run-python-on-linux) passes on Dark Tower with the signed 0.0.10 package.
+Docker supplies a local alias of `python:3.12-slim` with image digest `sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`.
+The operator imports and lists the image. The jailed Firecracker guest prints `1` and exits successfully.
+Cleanup removes the temporary resources and retains the source image. The separate command test covers tag removal.
+
+## Export and archive verification on 16 December 2026
+
+The [counting stream](../../../../backends/foundation_sandbox/tests/images/import.rs) supplies a 200 MiB archive.
+At each delivery, it subtracts the staging file length from the bytes supplied.
+At most 65,536 bytes await a write. The limit is less than 1 MiB.
+The test verifies the published file size, one container removal and an empty staging directory.
+The count excludes copies inside the disk builder and other process allocations.
+The [Linux checks](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) verify the disk limit, Alpine boot and file ownership.
+
+## Required Linux image checks
+
+The [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) describes the user commands.
+The [Linux check](../../../../backends/foundation_sandbox/tests/e2e_images/required-linux.sh) runs them with private storage.
+It exits with an error if the host lacks a prerequisite. A missing kernel fails before launch.
+
+Run from the repository root on a Linux host with hardware virtualization and control groups version 2.
+Use a test host with noninteractive administrator access and local Docker access through `/var/run/docker.sock`.
+Provide absolute paths to the verified operator, guest, jailer and kernel from the same supported release.
+Keep `python:3.12-slim` and `alpine:3.22` in the local Docker store. Allow network access to the Alpine archive.
+
+```sh
+bash backends/foundation_sandbox/tests/e2e_images/required-linux.sh \
+  "$OPERATOR" "$GUEST" "$JAILER" "$KERNEL"
+```
+
+The check verifies the linked Firecracker driver. It rejects an oversized input before publishing an image.
+It checks guest output, imported file permissions and the owner and group numbers.
+It removes the temporary Docker tags, image store, jail and control group before reporting success.
+
+## Commands for individual image tags
+
+On 16 December 2026, the owner approves a separate default command for each tag in issue #2602.
+A local tag selects the shared disk and can store its own command.
+An atomic write replaces the tag record. Existing tags that contain only a disk key remain readable.
+Keep the original disk key, release records and disk manifest unchanged.
+Limit the record size through the image configuration.
+
+```mermaid
+flowchart LR
+    A[Import with a tag] --> B[Resolve the shared disk]
+    B --> C[Save the tag and optional command together]
+    C --> D[Open the tag after restart]
+    D --> E[Use the explicit run command or the tag default]
+```
+
+The operator shares the disk and keeps each tag's default command separate.
+
+- Import the same source twice with different tags and commands. Export the disk only once.
+- Reopen the store. Verify that both tags keep their commands. Verify that the disk key keeps its original command.
+- Require a tag when an import changes the command on an existing disk.
+- An explicit run command overrides the default for that run only.
+- Preserve the existing rules for retagging, removal and concurrent disk publication.

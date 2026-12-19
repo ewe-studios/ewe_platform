@@ -5,22 +5,22 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
-    Binding, CloudflareDeployer, ContainerImage, DeployError, DeploymentPlan,
+    Binding, CloudflareDeployer, ContainerImage, DeployError, DeploymentOutcome, DeploymentPlan,
     FoundationCloudflareDeployer, PreparedWorkerBundle, Route, SecretStore,
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_netio::DynNetClient;
 
 use super::{
-    DeploymentDefinition, PartialProviderResources, ProjectDeploymentProvider, ProviderFailure,
-    ProviderResources, VerifiedDeployment, DURABLE_OBJECT_LOCATION_HINT_BINDING,
+    DURABLE_OBJECT_LOCATION_HINT_BINDING, DeploymentDefinition, PartialProviderResources,
+    ProjectDeploymentProvider, ProviderFailure, ProviderResources, VerifiedDeployment,
 };
-use crate::host_client::{HostIdentity, HostSession, NamedHostError, HOST_IDENTITY_BINDING};
+use crate::host_client::{HOST_IDENTITY_BINDING, HostIdentity, HostSession, NamedHostError};
 use crate::native::deploy::{
-    cloudflare_project_host_for_image, valid_token, verify_control_plane_address,
-    worker_host_identity, CloudflareAccount, CloudflareProjectHost,
+    CloudflareAccount, CloudflareProjectHost, check_control_plane_address,
+    cloudflare_project_host_for_image, valid_token, worker_host_identity,
 };
-use crate::shared::{limits::SandboxLimits, Secret};
+use crate::shared::{Secret, limits::SandboxLimits};
 
 /// Probe and authenticate an existing Cloudflare sandbox control plane.
 ///
@@ -72,10 +72,27 @@ pub async fn verify_deployment_address<F>(verification: DeploymentVerification, 
 where
     F: core::future::Future<Output = bool>,
 {
+    verify_deployment_check(verification, async {
+        probe
+            .await
+            .then_some(())
+            .ok_or("control-plane probe failed")
+    })
+    .await
+    .is_ok()
+}
+
+async fn verify_deployment_check<F>(
+    verification: DeploymentVerification,
+    probe: F,
+) -> Result<(), &'static str>
+where
+    F: core::future::Future<Output = Result<(), &'static str>>,
+{
     if verification.probes_control_plane() {
         probe.await
     } else {
-        true
+        Ok(())
     }
 }
 
@@ -126,6 +143,7 @@ fn registered_container<'plan>(
 ) -> Result<(Option<String>, &'plan ContainerImage), ProviderFailure> {
     let failure = || ProviderFailure {
         stage: "check the registered plan",
+        diagnostic: None,
         partial: None,
     };
     let [container] = plan.containers.as_slice() else {
@@ -197,60 +215,63 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
             image,
         )
         .await
-        .map_err(|_| ProviderFailure {
+        .map_err(|error| ProviderFailure {
             stage: "prepare the provider and image",
+            diagnostic: Some(project_diagnostic(definition, &error)),
             partial: None,
         })?;
 
-        let deployment_ctx = ctx.fork();
-        deployment_ctx.store(
-            host.deployment
-                .clone()
-                .with_secrets(credential.worker_secrets),
-        );
-        let deployer = FoundationCloudflareDeployer::new();
-        let outcome = match &self.prepared {
-            Some(bundle) => {
-                deployer
-                    .deploy_prepared(deployment_ctx, plan, bundle.clone())
-                    .await
-            }
-            None => deployer.deploy(deployment_ctx, plan).await,
-        };
+        let mut known = preflight_resources(&host, definition).await?;
+        let outcome = apply_project_plan(
+            ctx,
+            &host,
+            plan,
+            credential.worker_secrets,
+            self.prepared.as_ref(),
+        )
+        .await;
         let outcome = match outcome {
             Ok(outcome) => outcome,
             Err(error) => {
-                let deployment_id = match error {
-                    DeployError::PostPromotion { deployment, .. } => Some(deployment.to_string()),
+                known.deployment_id = match &error {
+                    DeployError::PostPromotion { deployment, .. }
+                    | DeployError::PartialDeployment { deployment, .. } => {
+                        Some(deployment.to_string())
+                    }
                     _ => None,
                 };
                 return Err(partial_failure(
                     &host,
                     definition,
                     "apply the project plan",
-                    deployment_id,
+                    known,
+                    Some(project_diagnostic(definition, &error)),
                 )
                 .await);
             }
         };
-        let deployment_id = Some(outcome.id.to_string());
-        let Ok(outcome) = host
+        known.deployment_id = Some(outcome.id.to_string());
+        let outcome = match host
             .wait_for_placement(ctx, &definition.container_name, outcome, &self.limits)
             .await
-        else {
-            return Err(partial_failure(
-                &host,
-                definition,
-                "verify container placement",
-                deployment_id,
-            )
-            .await);
+        {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                return Err(partial_failure(
+                    &host,
+                    definition,
+                    "verify container placement",
+                    known,
+                    Some(project_diagnostic(definition, &error)),
+                )
+                .await);
+            }
         };
         let expected = route.as_deref().unwrap_or(&host.worker_url);
-        let verified = outcome.worker_url == expected
-            && verify_deployment_address(
+        let verified = if outcome.worker_url == expected {
+            verify_deployment_check(
                 self.verification,
-                verify_control_plane_address(
+                check_control_plane_address(
                     ctx,
                     self.http.clone(),
                     &outcome.worker_url,
@@ -258,32 +279,109 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
                     self.limits.clone(),
                 ),
             )
-            .await;
-        if !verified {
+            .await
+        } else {
+            Err("Cloudflare returned an unexpected Worker address")
+        };
+        if let Err(reason) = verified {
             let stage = match self.verification {
                 DeploymentVerification::SandboxControlPlane => "verify the selected control plane",
                 DeploymentVerification::PresetWorker => "verify the preset Worker address",
             };
-            return Err(partial_failure(&host, definition, stage, deployment_id).await);
+            return Err(partial_failure(
+                &host,
+                definition,
+                stage,
+                known,
+                Some(project_diagnostic(definition, &reason)),
+            )
+            .await);
         }
-        let resources = observed_resources(&host, definition, deployment_id).await;
-        let (Some(worker_id), Some(container_id)) =
-            (resources.worker_id.clone(), resources.container_id.clone())
-        else {
-            return Err(ProviderFailure {
-                stage: "read verified resource identifiers",
-                partial: Some(resources),
-            });
-        };
-        Ok(VerifiedDeployment {
-            worker_address: outcome.worker_url,
-            resources: ProviderResources {
-                worker_id,
-                container_id,
-                deployment_id: resources.deployment_id,
-            },
-        })
+        verified_resources(&host, definition, outcome.worker_url, known).await
     }
+}
+
+async fn preflight_resources(
+    host: &CloudflareProjectHost,
+    definition: &DeploymentDefinition,
+) -> Result<PartialProviderResources, ProviderFailure> {
+    let access_failure = |stage, error: DeployError| ProviderFailure {
+        stage,
+        diagnostic: Some(project_diagnostic(definition, &error)),
+        partial: None,
+    };
+    let worker_id = host
+        .api
+        .worker_id(&definition.worker_name)
+        .await
+        .map_err(|error| access_failure("read the registered Worker", error))?;
+    let container_id = host
+        .api
+        .container_application_id(&definition.container_name)
+        .await
+        .map_err(|error| access_failure("read the registered container", error))?;
+    Ok(PartialProviderResources {
+        worker_id,
+        container_id,
+        deployment_id: None,
+        inspection_failed: false,
+    })
+}
+
+async fn apply_project_plan(
+    ctx: &Ctx,
+    host: &CloudflareProjectHost,
+    plan: DeploymentPlan,
+    secrets: Arc<dyn SecretStore>,
+    prepared: Option<&PreparedWorkerBundle>,
+) -> Result<DeploymentOutcome, DeployError> {
+    let deployment_ctx = ctx.fork();
+    deployment_ctx.store(host.deployment.clone().with_secrets(secrets));
+    let deployer = FoundationCloudflareDeployer::new();
+    match prepared {
+        Some(bundle) => {
+            deployer
+                .deploy_prepared(deployment_ctx, plan, bundle.clone())
+                .await
+        }
+        None => deployer.deploy(deployment_ctx, plan).await,
+    }
+}
+
+async fn verified_resources(
+    host: &CloudflareProjectHost,
+    definition: &DeploymentDefinition,
+    worker_address: String,
+    known: PartialProviderResources,
+) -> Result<VerifiedDeployment, ProviderFailure> {
+    let resources = observed_resources(host, definition, known.deployment_id.clone()).await;
+    let (Some(worker_id), Some(container_id)) =
+        (resources.worker_id.clone(), resources.container_id.clone())
+    else {
+        return Err(ProviderFailure {
+            stage: "read verified resource identifiers",
+            diagnostic: None,
+            partial: Some(with_known_resources(resources, known)),
+        });
+    };
+    Ok(VerifiedDeployment {
+        worker_address,
+        resources: ProviderResources {
+            worker_id,
+            container_id,
+            deployment_id: resources.deployment_id,
+        },
+    })
+}
+
+fn project_diagnostic(definition: &DeploymentDefinition, error: &impl std::fmt::Display) -> String {
+    format!(
+        "Cloudflare account {}, plane {}, Worker {}, container {}: {error}",
+        definition.account_id,
+        definition.key.name(),
+        definition.worker_name,
+        definition.container_name,
+    )
 }
 
 async fn observed_resources(
@@ -309,11 +407,14 @@ async fn partial_failure(
     host: &CloudflareProjectHost,
     definition: &DeploymentDefinition,
     stage: &'static str,
-    deployment_id: Option<String>,
+    known: PartialProviderResources,
+    diagnostic: Option<String>,
 ) -> ProviderFailure {
-    let partial = observed_resources(host, definition, deployment_id).await;
+    let partial = observed_resources(host, definition, known.deployment_id.clone()).await;
+    let partial = with_known_resources(partial, known);
     ProviderFailure {
         stage,
+        diagnostic,
         partial: (partial.worker_id.is_some()
             || partial.container_id.is_some()
             || partial.deployment_id.is_some()
@@ -329,4 +430,13 @@ fn safe_address(address: &str) -> bool {
             && rest.bytes().all(|byte| byte.is_ascii_graphic())
             && !rest.contains(['@', '?', '#', '*', '\\'])
     })
+}
+
+fn with_known_resources(
+    mut observed: PartialProviderResources,
+    known: PartialProviderResources,
+) -> PartialProviderResources {
+    observed.worker_id = observed.worker_id.or(known.worker_id);
+    observed.container_id = observed.container_id.or(known.container_id);
+    observed
 }

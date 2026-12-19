@@ -21,11 +21,11 @@ out=$(cd -- "$3" && pwd)
 repo=$(cd -- "$demo/../.." && pwd)
 cd "$repo"
 cargo build --locked --profile uat -p foundation_sandbox --no-default-features \
-    --features installer,images,firecracker --bin agent_sandbox
+    --features installer,images,firecracker --bin ewe_sandbox
 target=$(cargo metadata --locked --no-deps --format-version 1 |
     python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 mkdir -p "$out/host"
-install -m 0755 "$target/uat/agent_sandbox" "$out/host/agent_sandbox"
+install -m 0755 "$target/uat/ewe_sandbox" "$out/host/ewe_sandbox"
 if [[ -e "$out/$output" ]]; then
     echo "The export directory already exists: $out/$output" >&2
     exit 1
@@ -37,7 +37,7 @@ if [[ $driver == firecracker ]]; then kernel_recipe="$repo/backends/foundation_s
 cp "$kernel_recipe/"{Kernelfile,demo.config} "$recipe/"
 (
     cd "$recipe"
-    "$out/host/agent_sandbox" kernel build "--$output"
+    "$out/host/ewe_sandbox" kernel build "--$output"
 )
 (
     cd "$recipe/builds/$output"

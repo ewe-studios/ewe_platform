@@ -239,10 +239,15 @@ impl SteeringQueues {
 
     /// Reset the cancel signal after handling.
     pub fn reset_cancel(&self) {
-        CancelCode::reset(&self.cancel_signal);
+        self.reset_session_cancel();
         if let Some(signal) = self.active_abort() {
             signal.set(false);
         }
+    }
+
+    /// Reset shared steering without clearing the active turn's abort.
+    pub(crate) fn reset_session_cancel(&self) {
+        CancelCode::reset(&self.cancel_signal);
     }
 
     /// Consume this turn's abort or a hard abort sent through the shared code.

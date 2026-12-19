@@ -40,7 +40,6 @@ use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
 use crate::shared::images::{IMAGE_SCHEMA, ImageManifest};
-use crate::shared::limits::ImageLimits;
 use crate::shared::spec::{GuestArch, ImageRef};
 use crate::shared::unpack::UnpackOptions;
 
@@ -126,8 +125,7 @@ impl ImageSource {
 pub struct ImportOptions {
     /// The tag that the image gets, when the caller wants one.
     pub tag: Option<String>,
-    /// The size of the work image in mebibytes. `0` uses
-    /// [`ImageLimits::default_size_mib`].
+    /// The exact disk capacity in mebibytes. Use zero for automatic capacity.
     pub size_mib: u32,
     /// A start command that replaces the source's command.
     ///
@@ -143,7 +141,7 @@ impl Default for ImportOptions {
     fn default() -> Self {
         Self {
             tag: None,
-            size_mib: ImageLimits::default().default_size_mib,
+            size_mib: 0,
             cmd: None,
             env: Vec::new(),
             pull: true,
@@ -391,39 +389,75 @@ impl ImageImporter {
                 .await??
         };
 
-        let size_mib = self.size_mib(&options);
-        let key = image_key(&identified.identity, identified.arch, size_mib);
+        let image_limits = &self.host.config.image_limits;
+        let key = if options.size_mib == 0 {
+            key_with_capacity(
+                &identified.identity,
+                identified.arch,
+                &format!(
+                    "auto:{}:{}",
+                    image_limits.default_size_mib, image_limits.auto_reserve_bytes
+                ),
+            )
+        } else {
+            image_key(&identified.identity, identified.arch, options.size_mib)
+        };
 
-        // Step 2: the cache. A hit sets the tag and starts nothing.
-        if let Some(manifest) = self.store.manifest_of(&key).await {
+        let tag_record = options
+            .tag
+            .as_deref()
+            .map(|tag| {
+                self.store
+                    .import_tag_bytes(&key, tag, options.cmd.as_deref())
+                    .map(|record| (tag, record))
+            })
+            .transpose()?;
+        // A cache hit never opens an export stream.
+        let mut report = if let Some(manifest) = self.store.manifest_of(&key).await {
             progress.check_cancelled()?;
             progress.progress(ImportProgress::CacheHit);
-            if let Some(tag) = &options.tag {
-                self.store.set_tag(&key, tag).await?;
-            }
-            return Ok(ImportReport {
-                image: reference_for(&key, options.tag.as_deref()),
+            ImportReport {
+                image: ImageRef::Key(key.clone()),
                 manifest,
                 dropped_config: identified.dropped,
                 cached: true,
-            });
-        }
+            }
+        } else {
+            // The temporary container comes first so every later failure removes it.
+            let mut fill = Fill::new();
+            let outcome = self
+                .run_fill(&identified, &options, &key, &mut fill, &progress)
+                .await;
+            fill.remove_container().await;
+            if outcome.is_err() {
+                fill.discard(&native_files).await;
+            } else if let SourcePlan::Oci(plan) = &identified.plan {
+                self.prune_registry_cache(plan).await;
+            }
+            outcome?
+        };
 
-        // Step 3: open the export stream. The temporary container comes first,
-        // so a failure in a later step still removes it.
-        let mut fill = Fill::new();
-        let outcome = self
-            .run_fill(&identified, &options, size_mib, &key, &mut fill, &progress)
-            .await;
-
-        // Step 6: remove the temporary container on every path.
-        fill.remove_container().await;
-        if outcome.is_err() {
-            fill.discard(&native_files).await;
-        } else if let SourcePlan::Oci(plan) = &identified.plan {
-            self.prune_registry_cache(plan).await;
+        match (tag_record, options.cmd) {
+            (Some((tag, record)), command) => {
+                let command = self
+                    .store
+                    .publish_import_tag(&key, tag, record, command)
+                    .await?;
+                report.image = ImageRef::Tag(tag.to_owned());
+                if let Some(command) = command {
+                    report.manifest.cmd = Some(command);
+                }
+            }
+            (None, Some(command)) if report.manifest.cmd.as_ref() != Some(&command) => {
+                return Err(SandboxError::InvalidSpec {
+                    field: "tag".into(),
+                    reason: "a different command on a cached image requires an explicit tag".into(),
+                }
+                .into());
+            }
+            _ => {}
         }
-        outcome
+        Ok(report)
     }
 
     /// Steps 3 to 5: open the source, fill the work image, commit it.
@@ -431,18 +465,17 @@ impl ImageImporter {
         &self,
         identified: &Identified,
         options: &ImportOptions,
-        size_mib: u32,
         key: &str,
         fill: &mut Fill,
         progress: &ProgressSink,
     ) -> SandboxResult<ImportReport> {
         if let SourcePlan::Oci(plan) = &identified.plan {
             return self
-                .fill_oci(identified, plan, size_mib, key, fill, progress, options)
+                .fill_oci(identified, plan, key, fill, progress, options)
                 .await;
         }
         let layers = self.open_layers(identified, fill, progress).await?;
-        self.build_and_commit(layers, identified, options, size_mib, key, fill, progress)
+        self.build_and_commit(layers, identified, options, key, fill, progress)
             .await
     }
 
@@ -456,7 +489,6 @@ impl ImageImporter {
         &self,
         identified: &Identified,
         plan: &OciPlan,
-        size_mib: u32,
         key: &str,
         fill: &mut Fill,
         progress: &ProgressSink,
@@ -504,7 +536,7 @@ impl ImageImporter {
                 compression,
             ));
         }
-        self.build_and_commit(layers, identified, options, size_mib, key, fill, progress)
+        self.build_and_commit(layers, identified, options, key, fill, progress)
             .await
     }
 
@@ -519,10 +551,15 @@ impl ImageImporter {
                 let (reader, compression) = self.file_layer(path).await?;
                 Ok(vec![Layer::new(reader, compression)])
             }
-            SourcePlan::Docker { name } => {
+            SourcePlan::Docker {
+                name,
+                needs_export_command,
+            } => {
                 let api = self.docker()?;
                 let container = ContainerConfig {
                     image: Some(name.clone()),
+                    // Docker requires a command even when the export container stays stopped.
+                    cmd: needs_export_command.then(|| vec!["/bin/false".to_string()]),
                     labels: Some(json!({ LABEL_IMPORT: "1" })),
                     ..ContainerConfig::default()
                 };
@@ -579,7 +616,6 @@ impl ImageImporter {
         layers: Vec<Layer>,
         identified: &Identified,
         options: &ImportOptions,
-        size_mib: u32,
         key: &str,
         fill: &mut Fill,
         progress: &ProgressSink,
@@ -588,15 +624,21 @@ impl ImageImporter {
         let (output, stage) = self.store.create_builder_output().await?;
         fill.stages.push(stage);
         fill.work = Some(output.clone());
-        let capacity_bytes = u64::from(size_mib)
-            .checked_mul(1024 * 1024)
-            .ok_or_else(|| SandboxError::InvalidSpec {
-                field: "size_mib".into(),
-                reason: "the requested image capacity overflows bytes".into(),
-            })?;
+        let image_limits = &self.host.config.image_limits;
+        let (capacity, capacity_bytes) = if options.size_mib == 0 {
+            (
+                Capacity::Automatic {
+                    reserve_bytes: image_limits.auto_reserve_bytes,
+                },
+                u64::from(image_limits.default_size_mib) * 1024 * 1024,
+            )
+        } else {
+            let bytes = u64::from(options.size_mib) * 1024 * 1024;
+            (Capacity::Exact { bytes }, bytes)
+        };
         let limits = Limits::default()
             .with_capacity_bytes(capacity_bytes)
-            .with_expanded_bytes(self.host.config.image_limits.max_archive_bytes);
+            .with_expanded_bytes(image_limits.max_archive_bytes);
         let cancellation = DiskCancellation::default();
         let verify_cancelled = Arc::new(AtomicBool::new(false));
         let verifier_cancelled = Arc::clone(&verify_cancelled);
@@ -607,9 +649,7 @@ impl ImageImporter {
             BuildRequest {
                 layers,
                 output: output.clone(),
-                capacity: Capacity::Exact {
-                    bytes: capacity_bytes,
-                },
+                capacity,
                 limits: limits.clone(),
                 cancellation: cancellation.clone(),
             },
@@ -629,19 +669,15 @@ impl ImageImporter {
         result.map_err(|error| {
             map_diskimage_error(
                 error,
-                size_mib,
-                self.host.config.image_limits.max_archive_bytes,
+                options.size_mib,
+                capacity_bytes,
+                image_limits.max_archive_bytes,
             )
         })?;
         progress.progress(ImportProgress::Committing);
         let image = self
             .store
-            .commit_keyed(
-                output,
-                identified.manifest.clone(),
-                options.tag.as_deref(),
-                key.into(),
-            )
+            .commit_keyed(output, identified.manifest.clone(), None, key.into())
             .await?;
         fill.work = None;
         let manifest = self
@@ -738,11 +774,16 @@ impl ImageImporter {
                 let image_id = inspect.id.clone().unwrap_or_default();
                 let identity = format!("docker:{name}@{image_id}");
                 let config = inspect.config.clone().unwrap_or_default();
+                let needs_export_command = config.entrypoint.as_ref().is_none_or(Vec::is_empty)
+                    && config.cmd.as_ref().is_none_or(Vec::is_empty);
                 let (manifest, dropped) = config_to_manifest(&config, options, arch, &identity);
                 Ok(Identified {
                     identity,
                     arch,
-                    plan: SourcePlan::Docker { name },
+                    plan: SourcePlan::Docker {
+                        name,
+                        needs_export_command,
+                    },
                     manifest,
                     dropped,
                 })
@@ -921,15 +962,6 @@ impl ImageImporter {
         })
     }
 
-    /// The resolved image size in mebibytes.
-    fn size_mib(&self, options: &ImportOptions) -> u32 {
-        if options.size_mib == 0 {
-            self.host.config.image_limits.default_size_mib
-        } else {
-            options.size_mib
-        }
-    }
-
     /// A fresh random name for one temporary container.
     fn random_name(&self) -> SandboxResult<String> {
         let rng = self.ctx.rng();
@@ -984,7 +1016,10 @@ struct Identified {
 /// How one source gives its file tree.
 enum SourcePlan {
     /// A container of the local Docker daemon.
-    Docker { name: String },
+    Docker {
+        name: String,
+        needs_export_command: bool,
+    },
     /// A tar file on the host.
     File { path: PathBuf },
     /// A container image in a registry (feature 15).
@@ -1149,6 +1184,7 @@ fn import_cancelled() -> ErrorTrace<SandboxError> {
 fn map_diskimage_error(
     error: foundation_diskimage::BuildError,
     size_mib: u32,
+    capacity_bytes: u64,
     max_archive_bytes: u64,
 ) -> ErrorTrace<SandboxError> {
     match error {
@@ -1170,8 +1206,12 @@ fn map_diskimage_error(
             .into()
         }
         foundation_diskimage::BuildError::Space => SandboxError::ArtifactTooLarge {
-            limit: u64::from(size_mib) * 1024 * 1024,
-            message: format!("the image needs more than size_mib = {size_mib}; pass a larger size"),
+            limit: capacity_bytes,
+            message: if size_mib == 0 {
+                format!("the automatically sized image exceeds the configured limit of {capacity_bytes} bytes")
+            } else {
+                format!("the image needs more than size_mib = {size_mib}; pass a larger size")
+            },
         }
         .into(),
         foundation_diskimage::BuildError::Cancelled => import_cancelled(),
@@ -1369,6 +1409,10 @@ async fn spool_docker_export(
 /// first 32 hexadecimal characters.
 #[must_use]
 pub fn image_key(identity: &str, arch: GuestArch, size_mib: u32) -> String {
+    key_with_capacity(identity, arch, &size_mib.to_string())
+}
+
+fn key_with_capacity(identity: &str, arch: GuestArch, capacity: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(KEY_PREFIX.as_bytes());
     hasher.update(b"\n");
@@ -1376,7 +1420,7 @@ pub fn image_key(identity: &str, arch: GuestArch, size_mib: u32) -> String {
     hasher.update(b"\n");
     hasher.update(arch.as_str().as_bytes());
     hasher.update(b"\n");
-    hasher.update(size_mib.to_string().as_bytes());
+    hasher.update(capacity.as_bytes());
     hex_lower(&hasher.finalize())[..32].to_string()
 }
 
@@ -1554,14 +1598,6 @@ fn check_alpine_version(version: &str) -> SandboxResult<()> {
             reason: format!("Alpine {version} is unavailable. Use {pinned} or {short}."),
         }
         .into())
-    }
-}
-
-/// The reference that one import returns.
-fn reference_for(key: &str, tag: Option<&str>) -> ImageRef {
-    match tag {
-        Some(tag) => ImageRef::Tag(tag.to_string()),
-        None => ImageRef::Key(key.to_string()),
     }
 }
 

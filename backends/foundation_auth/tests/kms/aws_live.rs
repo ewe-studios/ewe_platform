@@ -130,3 +130,44 @@ async fn aws_live_seals_opens_refuses_a_wrong_key_and_cleans_up() {
     assert!(refused, "the deleted AWS KMS key still encrypts");
     println!("\nAWS live key service verification passed.");
 }
+
+/// Retry cleanup of the explicitly selected original provider state.
+#[cfg(unix)]
+#[valtron_test(threads = 2, timeout = 600_000)]
+#[ignore = "explicit recovery of live resources from original private state"]
+async fn retry_aws_live_cleanup() {
+    use foundation_db::state::StateStore as _;
+
+    let access_key = has_live_value("AWS_ACCESS_KEY_ID");
+    let secret_key = has_live_value("AWS_SECRET_ACCESS_KEY");
+    assert!(
+        access_key == secret_key
+            && (access_key || std::env::var("EWE_KMS_USE_CLI_CREDENTIALS").as_deref() == Ok("1")),
+        "the selected recovery requires authorized AWS credentials"
+    );
+    let path = std::env::var_os("EWE_KMS_RECOVERY_DIR").expect("select EWE_KMS_RECOVERY_DIR");
+    crate::common::retry_live_cleanup(path.into(), &["ewe-live-aws-kms-"], async |path| {
+        let mut client = foundation_deployment_aws::test_client(&path);
+        Arc::get_mut(&mut client.state_store)
+            .expect("the recovery test owns the state store")
+            .set_state_file_creator(foundation_nativeapis::native::vfs::create_new_owned_file);
+        let (_, env) = test_ctx();
+        client.ctx.store(env);
+        let deployment = AwsKmsDeployment::live(region());
+        let store = deployment.store(&client);
+        if store.get("0").await.map_err(|e| e.to_string())?.is_none() {
+            return Err("the selected provider recovery record is absent".into());
+        }
+        deployment
+            .destroy(0, client)
+            .await
+            .map_err(|e| e.to_string())?;
+        if store.get("0").await.map_err(|e| e.to_string())?.is_some() {
+            return Err("the provider retained owned resources".into());
+        }
+        Ok(())
+    })
+    .await
+    .expect("retry cleanup of the original owned resources");
+    println!("AWS live key service cleanup passed.");
+}

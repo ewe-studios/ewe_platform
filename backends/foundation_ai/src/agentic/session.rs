@@ -720,10 +720,10 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentSession<D, M> {
     }
 
     /// Teardown (Decision 01): drain the steering queues into the message
-    /// log, flush the log to the document store, reset the cancel signal.
+    /// log, flush the log to the document store, and reset shared steering.
     ///
     /// Every step runs even when an earlier one fails, so a failed flush still
-    /// resets the cancel signal; the first error is returned. A record the
+    /// resets shared steering. The first error is returned. A record the
     /// store refused stays buffered, so calling `end()` again retries it.
     /// # Errors
     /// [`AgenticError::MessageStore`] when the document store fails a write.
@@ -753,7 +753,9 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentSession<D, M> {
                 )))
             });
 
-            inner.queues.reset_cancel();
+            // A caller can end immediately after aborting a parked turn.
+            // Keep its abort set until that turn observes it.
+            inner.queues.reset_session_cancel();
             flushed.map(|_| ())
         }
     }

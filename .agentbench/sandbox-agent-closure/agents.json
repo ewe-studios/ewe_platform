@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 235,
+  "revision": 264,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -144,9 +144,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Check the latest hosted release and run the approved local preset checks for issue 2076. Keep publication separate.",
-      "status": "blocked",
-      "revision": 9,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 13,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -188,8 +188,7 @@
       },
       "worktree_history": [],
       "worktree_path": ".worktrees/sandbox-workstream",
-      "worktree_name": "sandbox-workstream",
-      "blocker": "All 12 focused Python tests pass on macOS arm64 at integration revision 2af85dafb. Run 49345326158 uses b9b978b8c and lacks sandbox-preset-inputs. Draft 0.0.10 targets a69e6e61e and has 36 assets without a preset catalog or manifest signature. No newer Release binaries run appears."
+      "worktree_name": "sandbox-workstream"
     },
     "docs_merge": {
       "name": "docs_merge",
@@ -812,9 +811,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Run the Linux release and agent guest proof on Dark Tower using the integrated source and matching signed inputs.",
-      "status": "blocked",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 4,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -833,8 +832,7 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex",
-      "blocker": "EweStore/workspace-tests/foundation-diskimage.erRYisad/preset-v6/tower-release-1cb37713d.LutVwC2L/{focused-complete.log,container-probe-adfff17030d0.log,compat-preview-probe.log}. Existing image sha256:adfff17030d087325b35bb6f8a93d2c21872330fbcb125e2806a1d6a09fa63f6. Docker used no network or pulls and removed the test container."
+      "harness": "codex"
     },
     "tower_usage": {
       "name": "tower_usage",
@@ -951,8 +949,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own specification 77 closure. Verify each remaining requirement on master. Start approved local installation and runtime checks. Record evidence and external dependencies.",
-      "status": "blocked",
-      "revision": 2,
+      "status": "verifying",
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -965,8 +963,7 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex",
-      "blocker": "Issue 2532 tracks the privileged installation check. Issue 2076 still needs the complete version 6 catalog."
+      "harness": "codex"
     },
     "storage_closure": {
       "name": "storage_closure",
@@ -1040,9 +1037,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify both approved image build ownership policies under caller disconnect for specification 77.",
-      "status": "blocked",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-workstream",
@@ -1054,8 +1051,7 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex",
-      "blocker": "Issue #2527 tracks the missing service operation. Task 04 stays open."
+      "harness": "codex"
     },
     "matrix_review": {
       "name": "matrix_review",
@@ -1063,8 +1059,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify the current aggregate plan, hosted matrix and dependency status for specification 92 features 11, 12 and 15.",
-      "status": "blocked",
-      "revision": 4,
+      "status": "verifying",
+      "revision": 8,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1077,8 +1073,7 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex",
-      "blocker": "Hosted jobs remain queued. The local results appear in specification 92."
+      "harness": "codex"
     },
     "release_signing": {
       "name": "release_signing",
@@ -1086,9 +1081,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify the draft source, catalog and release files. Sign matching files with the existing trusted release key. Keep the release in draft.",
-      "status": "blocked",
-      "revision": 3,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 8,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-workstream",
@@ -1100,8 +1095,51 @@
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-      "harness": "codex",
-      "blocker": "Specification 92 records the index and both image digests. The protected upload runs only on release tag push."
+      "harness": "codex"
+    },
+    "command_result": {
+      "name": "command_result",
+      "record": "workers/command_result.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify bounded command result retrieval after disconnect under issue 2525.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
+    },
+    "model_continuation": {
+      "name": "model_continuation",
+      "record": "workers/model_continuation.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement optional model continuation and verify both policies under Task 04.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/sandbox-workstream",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-workstream",
+      "worktree_name": "sandbox-workstream",
+      "branch": "sandbox-workstream",
+      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1116,10 +1154,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 78,
-    "last_event": 44,
-    "reviewed_through": 44,
-    "remaining_work": "blocked",
+    "sequence": 84,
+    "last_event": 50,
+    "reviewed_through": 50,
+    "remaining_work": "ready",
     "events": []
   },
   "main_agent": {
@@ -1128,8 +1166,8 @@
     "parent": null,
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
-    "status": "active",
-    "revision": 39,
+    "status": "verifying",
+    "revision": 43,
     "resume_required": true,
     "pending": false,
     "history": [

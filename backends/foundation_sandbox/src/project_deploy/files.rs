@@ -21,6 +21,8 @@ const REGISTRY: &str = "/deploy/cf/sandboxes";
 #[cfg(feature = "deploy-cloudflare")]
 mod personal;
 #[cfg(feature = "deploy-cloudflare")]
+pub(crate) mod provisioning;
+#[cfg(feature = "deploy-cloudflare")]
 pub use personal::{PersonalWorkerError, PersonalWorkerRequest};
 
 /// An exclusive lock for an operation on a deployment file.

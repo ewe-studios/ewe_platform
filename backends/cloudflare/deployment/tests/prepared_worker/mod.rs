@@ -337,3 +337,63 @@ fn empty_reservation_keeps_initial_migrations_and_rejects_a_replaced_worker() {
     assert!(metadata(&requests[6]).get("migrations").is_none());
     assert_eq!(requests.len(), 8);
 }
+
+#[test]
+fn first_deployment_id_survives_container_create_denial() {
+    let directory = fixture_dir();
+    let bundle = bundle(&directory);
+    let mut plan = plan();
+    let mut container = super::container();
+    container.image = super::ContainerImage::Registry {
+        tag: "registry.example.test/fixture:latest".into(),
+        digest: None,
+    };
+    plan.bindings.push(Binding::DurableObject {
+        name: "SANDBOX".into(),
+        class_name: container.class_name.clone(),
+    });
+    plan.migrations.push(super::DoMigration {
+        tag: "v1".into(),
+        new_sqlite_classes: vec![container.class_name.clone()],
+        renamed_classes: Vec::new(),
+    });
+    plan.containers.push(container);
+    let (address, server) = super::mock_server(vec![
+        (200, envelope("[]")),
+        (
+            200,
+            envelope(r#"{"id":"edge-web","deployment_id":"first","startup_time_ms":1}"#),
+        ),
+        (200, super::no_applications()),
+        (403, super::failed_envelope("null")),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        WORKER,
+        format!("http://{address}"),
+        Secret::new("test-api-token"),
+    );
+    let ctx = Ctx::fixed(Arc::new(SimulatedClock::new(Duration::ZERO)));
+    ctx.store(CloudflareDeployHost::new().with_api(Arc::new(api)));
+    let _pool = initialize_pool(15, Some(3));
+    let error = block_on_future(async move {
+        FoundationCloudflareDeployer::new()
+            .deploy_prepared(ctx, plan, bundle)
+            .await
+    })
+    .expect_err("the provider denied container creation");
+    fs::remove_dir_all(directory).expect("remove the prepared build");
+    let DeployError::PartialDeployment { deployment, source } = error else {
+        panic!("the failure must preserve the first deployment identifier: {error}");
+    };
+    assert_eq!(deployment.as_str(), "first");
+    assert!(matches!(*source, DeployError::Api { status: 403, .. }));
+    assert!(source
+        .to_string()
+        .contains("create the container application"));
+    assert!(source.to_string().contains("10000"));
+    let requests = server.join().expect("join the local API server");
+    assert!(requests[1].starts_with("PUT /accounts/account/workers/scripts/edge-web "));
+    assert!(requests[3].starts_with("POST /accounts/account/containers/applications "));
+}

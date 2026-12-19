@@ -62,6 +62,6 @@ The migration requires no file cleanup. Keep the state, cache, and registry dire
 
 The [native migration command checks](../../tests/cli/storage.rs) pass on Apple Silicon macOS, Linux, and Windows.
 They cover non-interactive confirmation, mismatched values, and file preservation.
-The [native storage tests](../../tests/native_storage.rs) cover distinct identities, interrupted publication, and an enrollment-only upgrade.
+The [native storage tests](../../tests/native_storage/mod.rs) cover distinct identities, interrupted publication, and an enrollment-only upgrade.
 The [listener tests](../../tests/serve/enrollment.rs) reconnect a previously enrolled client after the upgrade on macOS and Linux.
 They verify that the ordinary listener still reports the registry identity.

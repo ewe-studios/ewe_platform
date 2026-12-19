@@ -11,7 +11,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use futures::FutureExt as _;
 
@@ -35,7 +35,9 @@ use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
 use serde_json::json;
 
-use crate::docker::support::{Call, ExportBody, ExportGate, Failure, FakeDockerApi, Op};
+use crate::docker::support::{
+    Call, CountedTar, ExportBody, ExportGate, Failure, FakeDockerApi, Op,
+};
 
 /// The image that the fake daemon has.
 const IMAGE: &str = "python:3.12-slim";
@@ -80,6 +82,38 @@ impl Harness {
         mkfs: Option<&str>,
         shutdown_exits: bool,
     ) -> Self {
+        Self::build_with_limits(
+            seed,
+            driver,
+            slave,
+            docker,
+            mkfs,
+            shutdown_exits,
+            ImageLimits::default(),
+        )
+    }
+
+    fn with_image_limits(seed: u64, limits: ImageLimits) -> Self {
+        Self::build_with_limits(
+            seed,
+            Arc::new(SimDriver::new(DriverId::Firecracker)),
+            &Arc::new(ScriptedSlave::new()),
+            FakeDockerApi::new(),
+            Some("/bin/mkfs.ext4"),
+            true,
+            limits,
+        )
+    }
+
+    fn build_with_limits(
+        seed: u64,
+        driver: Arc<SimDriver>,
+        slave: &Arc<ScriptedSlave>,
+        docker: FakeDockerApi,
+        mkfs: Option<&str>,
+        shutdown_exits: bool,
+        limits: ImageLimits,
+    ) -> Self {
         let (ctx, _clock) = crate::control::support::ctx(seed);
         if shutdown_exits {
             slave.with_shutdown_exit(driver.substrate());
@@ -113,7 +147,7 @@ impl Harness {
             mkfs_ext4_path: mkfs_path.or_else(|| Some(directory.path().join("missing-mkfs"))),
             driver_order: vec![DriverId::Firecracker],
             artifact_limits: ArtifactLimits::default(),
-            image_limits: ImageLimits::default(),
+            image_limits: limits,
         };
         let host = SandboxHost {
             processes: spawner,
@@ -430,6 +464,56 @@ fn import_sim_ok() {
     assert_eq!(harness.driver.launch_calls(), 0, "the host builds the disk");
 }
 
+/// See the [commandless Docker import guide](../../docs/guides/how-to-import-a-sandbox-image.md#import-a-docker-image-without-a-default-command).
+#[test]
+fn docker_export_of_an_image_without_a_command_preserves_the_manifest() {
+    let _serial = crate::control::support::serial();
+    let pairs = [
+        (ImageConfig::default(), None),
+        (
+            ImageConfig {
+                entrypoint: Some(Vec::new()),
+                cmd: Some(Vec::new()),
+                ..ImageConfig::default()
+            },
+            Some(vec![
+                "/usr/bin/service".to_string(),
+                "--foreground".to_string(),
+            ]),
+        ),
+    ];
+    for (offset, (config, command)) in pairs.into_iter().enumerate() {
+        let harness = Harness::new(343 + offset as u64);
+        harness.docker.add_image(IMAGE);
+        harness.docker.set_image_config(IMAGE, config);
+        harness
+            .docker
+            .set_export(ExportBody::Bytes(archive_bytes()));
+        let report = crate::pool::block_on(harness.importer.import(
+            ImageSource::Docker(IMAGE.to_string()),
+            ImportOptions {
+                cmd: command.clone(),
+                ..Harness::options()
+            },
+        ))
+        .expect("a stopped export container can be made without an image command");
+        assert_eq!(report.manifest.cmd, command);
+        let calls = harness.docker.calls();
+        let [
+            Call::ImageInspect(_),
+            Call::Create { body, .. },
+            Call::Export(exported),
+            Call::Remove(removed, true),
+        ] = calls.as_slice()
+        else {
+            panic!("expected inspect, create, export and removal without starting: {calls:?}");
+        };
+        assert_eq!(body["Cmd"], json!(["/bin/false"]));
+        assert_eq!(exported, removed);
+        assert_eq!(harness.driver.launch_calls(), 0);
+    }
+}
+
 #[test]
 fn cancelled_import_never_publishes_the_work_image() {
     let _serial = crate::control::support::serial();
@@ -496,6 +580,173 @@ fn import_cache_hit() {
     );
 }
 
+/// [Keep a different default command for each local tag](../../docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag).
+#[test]
+fn cached_import_preserves_independent_commands_for_two_tags() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new(2602);
+    harness.docker.add_image(IMAGE);
+    harness
+        .docker
+        .set_export(ExportBody::Bytes(archive_bytes()));
+    let first_command = vec!["/bin/echo".to_string(), "first".to_string()];
+    let second_command = vec!["/bin/echo".to_string(), "second".to_string()];
+    crate::pool::block_on(async {
+        let mut options = Harness::options();
+        options.tag = Some("first".into());
+        options.cmd = Some(first_command.clone());
+        let first = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), options.clone())
+            .await
+            .expect("import the first tag");
+        options.tag = Some("second".into());
+        options.cmd = Some(second_command.clone());
+        let second = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), options)
+            .await
+            .expect("reuse the disk for the second tag");
+        assert!(!first.cached);
+        assert!(second.cached);
+        assert_eq!(first.manifest.key, second.manifest.key);
+        assert_eq!(harness.create_calls(), 1);
+        assert_eq!(harness.export_calls(), 1);
+        assert_eq!(harness.driver.launch_calls(), 0);
+
+        let (ctx, _clock) = crate::control::support::ctx(2603);
+        super::support::inject_files(&ctx, &harness.directory);
+        let reopened = ImageStore::new(
+            ctx,
+            super::support::host(&harness.directory, ImageLimits::default()),
+        );
+        let (first_disk, first_saved) = reopened
+            .resolve(&first.image)
+            .await
+            .expect("reopen the first tag");
+        let (second_disk, second_saved) = reopened
+            .resolve(&second.image)
+            .await
+            .expect("reopen the second tag");
+        assert_eq!(first_disk, second_disk);
+        assert_eq!(reopened.list().await.expect("one committed disk").len(), 1);
+        assert_eq!(first_saved.cmd, Some(first_command));
+        assert_eq!(second_saved.cmd, Some(second_command));
+        assert_eq!(second.manifest, second_saved);
+        let key = ImageRef::Key(first.manifest.key);
+        let (_, canonical) = reopened
+            .resolve(&key)
+            .await
+            .expect("read the canonical manifest");
+        assert_eq!(canonical.cmd, first_saved.cmd);
+
+        let mut warm = Harness::options();
+        warm.tag = Some("second".into());
+        warm.cmd = None;
+        let unchanged = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), warm.clone())
+            .await
+            .expect("an omitted command keeps an existing tag default");
+        assert_eq!(unchanged.manifest.cmd, second_saved.cmd);
+        warm.tag = Some("new-tag".into());
+        let inherited = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), warm)
+            .await
+            .expect("a new tag inherits the original disk default");
+        assert_eq!(inherited.manifest.cmd, canonical.cmd);
+
+        let mut untagged = Harness::options();
+        untagged.tag = None;
+        untagged.cmd = Some(vec!["/bin/false".into()]);
+        let refused = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), untagged)
+            .await
+            .expect_err("a changed command needs a tag");
+        assert!(refused.to_string().contains("requires an explicit tag"));
+        assert_eq!(harness.export_calls(), 1);
+
+        reopened
+            .remove(&key)
+            .await
+            .expect("remove the shared disk and both aliases");
+        assert!(
+            !harness
+                .directory
+                .path()
+                .join("cache/images/tags/first")
+                .exists()
+        );
+        assert!(
+            !harness
+                .directory
+                .path()
+                .join("cache/images/tags/second")
+                .exists()
+        );
+    });
+}
+
+/// [Keep a different default command for each local tag](../../docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag).
+#[test]
+fn oversized_tag_record_keeps_the_previous_tag_readable() {
+    let _serial = crate::control::support::serial();
+    let harness =
+        Harness::with_image_limits(2604, ImageLimits::default().with_tag_record_max_bytes(128));
+    harness.docker.add_image(IMAGE);
+    harness
+        .docker
+        .set_export(ExportBody::Bytes(archive_bytes()));
+    crate::pool::block_on(async {
+        let mut options = Harness::options();
+        options.tag = Some("bounded".into());
+        options.cmd = None;
+        let first = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), options.clone())
+            .await
+            .expect("a plain key tag stays supported");
+        // This fits as raw input but exceeds the configured limit when escaped as JSON.
+        options.cmd = Some(vec![r"\".repeat(64)]);
+        let error = harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), options)
+            .await
+            .expect_err("an oversized tag must fail without replacement");
+        assert!(error.to_string().contains("128 bytes"));
+        let (_, saved) = harness
+            .store
+            .resolve(&first.image)
+            .await
+            .expect("keep the plain tag");
+        assert_eq!(saved, first.manifest);
+
+        // A command published under a larger limit remains intact after a limit reduction.
+        let tag = harness.directory.path().join("cache/images/tags/bounded");
+        let larger_record = serde_json::to_vec(&serde_json::json!({
+            "schema": 1, "key": first.manifest.key, "command": ["x".repeat(128)],
+        }))
+        .expect("encode a record that fits the default limit");
+        std::fs::write(&tag, &larger_record).expect("save the record from the previous limit");
+        let mut no_command = Harness::options();
+        no_command.cmd = None;
+        no_command.tag = Some("bounded".into());
+        harness
+            .importer
+            .import(ImageSource::Docker(IMAGE.into()), no_command)
+            .await
+            .expect_err("reject the bounded read without clearing the saved command");
+        assert_eq!(
+            std::fs::read(tag).expect("read the retained tag"),
+            larger_record
+        );
+
+        assert_eq!(harness.export_calls(), 1);
+    });
+}
+
 #[test]
 fn import_arch_mismatch() {
     let _serial = crate::control::support::serial();
@@ -512,6 +763,70 @@ fn import_arch_mismatch() {
     assert!(matches!(error, SandboxError::ImageArchMismatch { .. }));
     assert_eq!(harness.create_calls(), 0, "no container is made");
     assert_eq!(harness.export_calls(), 0, "nothing is exported");
+}
+
+/// See [Import a sandbox image](../../docs/guides/how-to-import-a-sandbox-image.md).
+#[test]
+fn import_streams() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new(305);
+    let archive_size = 200 * 1024 * 1024;
+    let payload_size = archive_size - 3 * 512;
+    let work = harness.directory.path().join("cache/images/work");
+    let mut header = tar::Header::new_gnu();
+    header.set_path("large.bin").expect("a valid file name");
+    header.set_mode(0o644);
+    header.set_uid(0);
+    header.set_gid(0);
+    header.set_mtime(0);
+    header.set_size(payload_size as u64);
+    header.set_cksum();
+    let export = Arc::new(CountedTar::new(
+        work.clone(),
+        header.as_bytes(),
+        archive_size,
+    ));
+    harness.docker.add_image(IMAGE);
+    harness
+        .docker
+        .set_export(ExportBody::CountedTar(Arc::clone(&export)));
+
+    let report = crate::pool::block_on(harness.importer.import(
+        ImageSource::Docker(IMAGE.to_string()),
+        ImportOptions {
+            size_mib: 256,
+            ..Harness::options()
+        },
+    ))
+    .expect("the full Docker export is imported");
+    let (emitted, persisted, peak) = export.counts();
+    assert_eq!(emitted, archive_size);
+    assert_eq!(persisted, archive_size);
+    assert!(
+        peak > 0 && peak < 1024 * 1024,
+        "{peak} bytes await spooling"
+    );
+    println!("Exported {emitted} bytes with at most {peak} bytes awaiting spooling");
+    let (rootfs, _) = crate::pool::block_on(harness.store.resolve(&report.image))
+        .expect("the committed image resolves");
+    let disk = ext4_view::Ext4::load_from_path(&rootfs).expect("the committed disk opens");
+    let file = disk
+        .metadata("/large.bin")
+        .expect("the exported file exists");
+    assert_eq!(file.len(), payload_size as u64);
+    assert_eq!(harness.export_calls(), 1);
+    assert_eq!(
+        harness
+            .docker
+            .count(|call| matches!(call, Call::Remove(_, true))),
+        1
+    );
+    assert!(
+        std::fs::read_dir(&work)
+            .expect("the work directory exists")
+            .next()
+            .is_none()
+    );
 }
 
 #[test]
@@ -645,10 +960,9 @@ fn import_disconnect_discards_incomplete_docker_input() {
     wait_for_import("the temporary container and spool are removed", || {
         import_cleaned_up(&harness, &work)
     });
-    assert!(
-        crate::pool::block_on(harness.store.list())
-            .expect("the image store lists")
-            .is_empty()
+    assert_eq!(
+        crate::pool::block_on(harness.store.list()).expect("the image store lists"),
+        [] as [foundation_sandbox::shared::images::ImageManifest; 0]
     );
     assert_eq!(harness.export_calls(), 1);
 }
@@ -717,9 +1031,10 @@ fn gate_export(harness: &Harness, bytes: Vec<u8>) -> Arc<ExportGate> {
 }
 
 fn wait_for_import(description: &str, mut condition: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let clock = foundation_context::Ctx::host().clock();
+    let deadline = clock.now() + Duration::from_secs(10);
     while !condition() {
-        assert!(Instant::now() < deadline, "{description}");
+        assert!(clock.now() < deadline, "{description}");
         std::thread::sleep(Duration::from_millis(1));
     }
 }
@@ -879,6 +1194,113 @@ fn import_tar_source() {
     assert_eq!(report.manifest.arch, GuestArch::host());
     // A tar source needs no Docker call.
     assert_eq!(harness.export_calls(), 0);
+}
+
+/// See [Import an archive on macOS](../../docs/guides/how-to-import-a-sandbox-image.md#import-an-archive-on-macos).
+#[test]
+fn automatic_import_preserves_reserve_and_separates_cache_keys() {
+    use std::io::{Read as _, Seek as _, SeekFrom};
+
+    let _serial = crate::control::support::serial();
+    let ceiling = 64;
+    let mib = 1024 * 1024;
+    let mut keys = Vec::new();
+    for (seed, reserve) in [(320, 8 * mib), (321, 12 * mib)] {
+        let limits = ImageLimits::default()
+            .with_default_size_mib(ceiling)
+            .with_auto_reserve_bytes(reserve);
+        let harness = Harness::with_image_limits(seed, limits);
+        let tar = harness.directory.path().join("root.tar");
+        std::fs::write(&tar, archive_bytes()).expect("the source archive");
+        let options = ImportOptions {
+            cmd: Some(vec!["/bin/sh".into()]),
+            ..ImportOptions::default()
+        };
+        let import = |options| {
+            crate::pool::block_on(
+                harness
+                    .importer
+                    .import(ImageSource::Tar(tar.clone()), options),
+            )
+            .expect("the archive imports")
+        };
+        let automatic = import(options.clone());
+        assert!(!automatic.cached);
+        assert!(automatic.manifest.rootfs_size < u64::from(ceiling) * mib);
+        let cached = import(options.clone());
+        assert!(cached.cached);
+        assert_eq!(cached.manifest.key, automatic.manifest.key);
+        let (path, _) = crate::pool::block_on(harness.store.resolve(&automatic.image))
+            .expect("the image exists");
+        let mut disk = std::fs::File::open(&path).expect("the image opens");
+        disk.seek(SeekFrom::Start(1024 + 12)).unwrap();
+        let mut free_blocks = [0; 4];
+        disk.read_exact(&mut free_blocks).unwrap();
+        disk.seek(SeekFrom::Start(1024 + 24)).unwrap();
+        let mut log_block_size = [0; 4];
+        disk.read_exact(&mut log_block_size).unwrap();
+        let block_size = 1024_u64 << u32::from_le_bytes(log_block_size);
+        assert!(u64::from(u32::from_le_bytes(free_blocks)) * block_size >= reserve);
+
+        let explicit = import(ImportOptions {
+            size_mib: ceiling,
+            ..options
+        });
+        assert!(!explicit.cached);
+        assert_eq!(explicit.manifest.rootfs_size, u64::from(ceiling) * mib);
+        assert_eq!(
+            explicit.manifest.key,
+            image_key(&explicit.manifest.source, GuestArch::host(), ceiling)
+        );
+        assert_ne!(explicit.manifest.key, automatic.manifest.key);
+        keys.push(automatic.manifest.key);
+    }
+    assert_ne!(keys[0], keys[1]);
+}
+
+/// See [Import an archive on macOS](../../docs/guides/how-to-import-a-sandbox-image.md#import-an-archive-on-macos).
+#[test]
+fn automatic_import_rejects_capacity_over_the_configured_limit() {
+    let _serial = crate::control::support::serial();
+    let limits = ImageLimits::default()
+        .with_default_size_mib(8)
+        .with_auto_reserve_bytes(8 * 1024 * 1024);
+    let harness = Harness::with_image_limits(322, limits);
+    let tar = harness.directory.path().join("too-large.tar");
+    std::fs::write(&tar, archive_bytes()).expect("the source archive");
+    let result = crate::pool::block_on(harness.importer.import(
+        ImageSource::Tar(tar),
+        ImportOptions {
+            tag: Some("too-large".into()),
+            cmd: Some(vec!["/bin/sh".into()]),
+            ..ImportOptions::default()
+        },
+    ));
+    assert!(matches!(
+        crate::control::support::expect_error(result, "image exceeds the limit"),
+        SandboxError::ArtifactTooLarge { limit, .. } if limit == 8 * 1024 * 1024
+    ));
+    assert!(
+        crate::pool::block_on(harness.store.resolve(&ImageRef::Tag("too-large".into()))).is_err()
+    );
+    assert!(
+        std::fs::read_dir(harness.directory.path().join("cache/images/work"))
+            .unwrap()
+            .next()
+            .is_none()
+    );
+}
+
+#[test]
+fn legacy_image_limits_get_the_automatic_reserve_default() {
+    let mut value = serde_json::to_value(ImageLimits::default()).unwrap();
+    value.as_object_mut().unwrap().remove("auto_reserve_bytes");
+    let limits: ImageLimits = serde_json::from_value(value).unwrap();
+    assert_eq!(limits.auto_reserve_bytes, 8 * 1024 * 1024);
+    let configured = limits.with_auto_reserve_bytes(5 * 1024 * 1024);
+    let value = serde_json::to_value(configured).unwrap();
+    let restored: ImageLimits = serde_json::from_value(value).unwrap();
+    assert_eq!(restored.auto_reserve_bytes, 5 * 1024 * 1024);
 }
 
 #[test]

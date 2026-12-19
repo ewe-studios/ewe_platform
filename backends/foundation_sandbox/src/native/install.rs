@@ -160,15 +160,7 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
     .await?;
     let mut host = SandboxHost::from_ctx(ctx)?;
     #[cfg(feature = "images")]
-    let release_store = if !args.check
-        && (args.release_catalog.is_some()
-            || option_env!("FOUNDATION_SANDBOX_RELEASE_TAG").is_some()
-            || super::artifacts::release::embedded_catalog().is_some())
-    {
-        Some(ArtifactStore::for_host(ctx.clone()).await?)
-    } else {
-        None
-    };
+    let release_store = release_store(ctx, args).await?;
     let (files, _lock, stage) = stage_install(ctx, host.config.cache_dir.join("tools")).await?;
     #[cfg(target_os = "linux")]
     let tools = system::SystemTools::discover();
@@ -253,6 +245,22 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
         Err(failure(errors.join("\n")))
     }
     .await
+}
+
+#[cfg(all(feature = "images", any(target_os = "linux", target_os = "macos")))]
+async fn release_store(
+    ctx: &foundation_context::Ctx,
+    args: &LocalInstall,
+) -> InstallResult<Option<ArtifactStore>> {
+    if !args.check
+        && (args.release_catalog.is_some()
+            || option_env!("FOUNDATION_SANDBOX_RELEASE_TAG").is_some()
+            || super::artifacts::release::embedded_catalog().is_some())
+    {
+        Ok(Some(ArtifactStore::for_host(ctx.clone()).await?))
+    } else {
+        Ok(None)
+    }
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]

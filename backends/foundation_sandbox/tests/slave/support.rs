@@ -24,10 +24,10 @@ use foundation_netio::HttpClientBuilder;
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::rpc::messages::{
     Empty, ExecEventKind, ExecEventMsg, ExecInputRequest, ExecInputResponse, ExecRequest,
-    ExecSignalRequest, FileChunk, FileReadRequest, FileWriteAbortRequest, FileWriteBeginRequest,
-    FileWriteBeginResponse, FileWriteChunkRequest, FileWriteChunkResponse, FileWriteCommitRequest,
-    FileWriteCommitResponse, InfoRequest, PrepareRequest, PrepareResponse, ShutdownRequest,
-    SlaveInfo, SlaveLimits,
+    ExecResultEvent, ExecResultRequest, ExecSignalRequest, FileChunk, FileReadRequest,
+    FileWriteAbortRequest, FileWriteBeginRequest, FileWriteBeginResponse, FileWriteChunkRequest,
+    FileWriteChunkResponse, FileWriteCommitRequest, FileWriteCommitResponse, InfoRequest,
+    PrepareRequest, PrepareResponse, ShutdownRequest, SlaveInfo, SlaveLimits,
 };
 use foundation_sandbox::shared::rpc::SlaveServiceClient;
 use foundation_sandbox::shared::spec::{RootMode, RootSetup, RootSource};
@@ -98,7 +98,13 @@ impl SlaveProcess {
         threads: usize,
         socket_mode: u32,
     ) -> Self {
-        Self::start_full(tag, plain_root, threads, socket_mode)
+        Self::start_full(tag, plain_root, threads, socket_mode, None)
+    }
+
+    /// Starts a slave that holds the launch reply after installing the process.
+    #[cfg(feature = "testing")]
+    pub fn start_with_launch_gate(gate: &Path) -> Self {
+        Self::start_full("exec-launch", None, 4, 0o600, Some(gate))
     }
 
     fn start_full(
@@ -106,13 +112,20 @@ impl SlaveProcess {
         plain_root: Option<PathBuf>,
         threads: usize,
         socket_mode: u32,
+        gate: Option<&Path>,
     ) -> Self {
         let directory = TempDir::new(tag);
         let socket = directory.join("slave.sock");
         let plain_root = plain_root.unwrap_or_else(|| PathBuf::from("/"));
         // The driver blocks `SIGCHLD` in `main`, before any thread starts.
         let program = env!("CARGO_BIN_EXE_slave_test_driver");
-        let child = Command::new(program)
+        let mut command = Command::new(program);
+        if let Some(path) = gate {
+            command.env("EWE_TEST_SLAVE_LAUNCH_GATE", path);
+        } else {
+            command.env_remove("EWE_TEST_SLAVE_LAUNCH_GATE");
+        }
+        let child = command
             .env("EWE_SLAVE_SOCKET", &socket)
             .env("EWE_SLAVE_PLAIN_ROOT", &plain_root)
             .env("EWE_SLAVE_THREADS", threads.to_string())
@@ -235,17 +248,25 @@ impl Caller {
     /// # Panics
     /// When the client cannot be built.
     pub fn connect_with_read_timeout(socket: &Path, timeout: Duration) -> Self {
+        Self::connect_with_options(socket, timeout, ClientOptions::new().with_codec("json"))
+    }
+
+    pub fn connect_owned(socket: &Path, owner: &str) -> Self {
+        let options = ClientOptions::new().with_codec("json").with_header(
+            foundation_sandbox::shared::rpc::slave::BACKGROUND_OWNER_HEADER.to_string(),
+            owner.to_string(),
+        );
+        Self::connect_with_options(socket, Self::default_call_timeout(), options)
+    }
+
+    fn connect_with_options(socket: &Path, timeout: Duration, options: ClientOptions) -> Self {
         let http = HttpClientBuilder::new()
             .unix_socket(socket)
             .read_timeout(timeout)
             .build();
         let transport: Arc<dyn Transport> = Arc::new(H1Transport::new(http));
-        let client = SlaveServiceClient::new(
-            transport,
-            "http://slave.local",
-            ClientOptions::new().with_codec("json"),
-        )
-        .expect("the client builds");
+        let client = SlaveServiceClient::new(transport, "http://slave.local", options)
+            .expect("the client builds");
         Self {
             client: Arc::new(client),
         }
@@ -317,6 +338,40 @@ impl Caller {
         block_on(async move { client.exec(Self::rpc_ctx(), Request::new(request)).await })
     }
 
+    #[cfg(feature = "testing")]
+    pub async fn exec_async(
+        &self,
+        request: ExecRequest,
+    ) -> Result<ServerStream<ExecEventMsg>, ErrorTrace<ConnectError>> {
+        self.client.exec(Self::rpc_ctx(), Request::new(request)).await
+    }
+
+    /// Reads the retained events of a completed background command.
+    pub fn exec_result(
+        &self,
+        exec_id: String,
+    ) -> Result<Vec<ExecResultEvent>, ErrorTrace<ConnectError>> {
+        let caller = Self {
+            client: Arc::clone(&self.client),
+        };
+        block_on(async move { caller.exec_result_async(exec_id).await })
+    }
+
+    pub async fn exec_result_async(
+        &self,
+        exec_id: String,
+    ) -> Result<Vec<ExecResultEvent>, ErrorTrace<ConnectError>> {
+        let mut stream = self
+            .client
+            .exec_result(Self::rpc_ctx(), Request::new(ExecResultRequest { exec_id }))
+            .await?;
+        let mut events = Vec::new();
+        while let Some(event) = stream.receive().await? {
+            events.push(event);
+        }
+        Ok(events)
+    }
+
     /// The error of an `Exec` call that must fail.
     ///
     /// A server-streaming call can report the failure at open or at the first
@@ -363,6 +418,17 @@ impl Caller {
                 .await
         })
         .map(|response| response.msg)
+    }
+
+    #[cfg(feature = "testing")]
+    pub async fn exec_signal_async(
+        &self,
+        request: ExecSignalRequest,
+    ) -> Result<Empty, ErrorTrace<ConnectError>> {
+        self.client
+            .exec_signal(Self::rpc_ctx(), Request::new(request))
+            .await
+            .map(|response| response.msg)
     }
 
     /// Calls `FileWriteBegin`.
@@ -495,6 +561,8 @@ pub fn limits() -> SlaveLimits {
         chunk_bytes: 64 * 1024,
         max_exec_sessions: 128,
         output_drain_timeout_ms: 2_000,
+        background_result_max_bytes: 1024 * 1024,
+        background_result_retention_ms: 300_000,
         upload_idle_timeout_ms: 60_000,
         input_queue_bytes: 4 * 64 * 1024,
         input_pipe_bytes: 64 * 1024,

@@ -120,6 +120,17 @@ pub struct SandboxLimits {
     /// Default 2 s.
     #[serde(with = "duration_millis")]
     pub output_drain_timeout: Duration,
+    /// The memory budget for output events from one background command.
+    /// Default 1 MiB, the same as one capture from `run`.
+    #[serde(default = "default_background_result_max_bytes")]
+    pub background_result_max_bytes: usize,
+    /// The time a running guest retains a completed background result.
+    /// Default 5 minutes.
+    #[serde(
+        default = "default_background_result_retention",
+        with = "duration_millis"
+    )]
+    pub background_result_retention: Duration,
     /// The time an upload may stay idle before the slave removes it.
     ///
     /// Default 60 s: the `client_body_timeout` default of nginx.
@@ -230,6 +241,8 @@ impl Default for SandboxLimits {
             max_captured_output: 1024 * 1024,
             max_error_message: 64 * 1024,
             output_drain_timeout: Duration::from_secs(2),
+            background_result_max_bytes: default_background_result_max_bytes(),
+            background_result_retention: default_background_result_retention(),
             upload_idle_timeout: Duration::from_secs(60),
             max_workload_receipts: default_workload_receipts(),
             input_retry_timeout: Duration::from_secs(30),
@@ -411,11 +424,19 @@ pub struct ImageLimits {
     /// The default is 2,048 bytes.
     #[serde(default = "image_verification_receipt_max_bytes")]
     pub verification_receipt_max_bytes: usize,
-    /// The size of a blank work image in mebibytes.
+    /// Maximum bytes in a local image tag record that stores a command.
+    /// Defaults to 32 KiB, one quarter of the Linux limit for one process argument on a 4 KiB page.
+    #[serde(default = "image_tag_record_max_bytes")]
+    pub tag_record_max_bytes: usize,
+    /// The size of a blank work image and the automatic capacity limit in mebibytes.
     ///
     /// Default 4096. The file is sparse, so its disk use is its content; a
     /// guest that fills it gets `ENOSPC` and the error names this limit.
     pub default_size_mib: u32,
+    /// Free filesystem bytes to leave in an automatically sized guest disk.
+    /// The default is 8 mebibytes, as in the disk image builder example.
+    #[serde(default = "image_auto_reserve_bytes")]
+    pub auto_reserve_bytes: u64,
     /// The longest time to format and populate one local image.
     /// Default 5 minutes, the containerd container runtime's default image pull window.
     #[serde(default = "image_format_timeout", with = "duration_millis")]
@@ -456,6 +477,10 @@ pub struct ImageLimits {
     pub blob_cache_min_age: Duration,
 }
 
+fn image_auto_reserve_bytes() -> u64 {
+    8 * 1024 * 1024
+}
+
 fn image_format_timeout() -> Duration {
     Duration::from_mins(5)
 }
@@ -464,12 +489,18 @@ fn image_verification_receipt_max_bytes() -> usize {
     2 * 1024
 }
 
+fn image_tag_record_max_bytes() -> usize {
+    32 * 1024
+}
+
 impl Default for ImageLimits {
     fn default() -> Self {
         Self {
             verification: ImageVerification::default(),
             verification_receipt_max_bytes: image_verification_receipt_max_bytes(),
+            tag_record_max_bytes: image_tag_record_max_bytes(),
             default_size_mib: 4096,
+            auto_reserve_bytes: image_auto_reserve_bytes(),
             format_timeout: image_format_timeout(),
             work_max_age: Duration::from_hours(24),
             pull_timeout: Duration::from_mins(10),
@@ -495,10 +526,24 @@ impl ImageLimits {
         self
     }
 
+    /// Replaces [`Self::tag_record_max_bytes`].
+    #[must_use]
+    pub fn with_tag_record_max_bytes(mut self, value: usize) -> Self {
+        self.tag_record_max_bytes = value;
+        self
+    }
+
     /// A set of limits with every default.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Sets the free space for automatically sized disks.
+    #[must_use]
+    pub fn with_auto_reserve_bytes(mut self, value: u64) -> Self {
+        self.auto_reserve_bytes = value;
+        self
     }
 
     /// Replaces [`Self::default_size_mib`].
@@ -934,6 +979,20 @@ impl SandboxLimits {
         self
     }
 
+    /// Replaces the byte budget for one background result.
+    #[must_use]
+    pub fn with_background_result_max_bytes(mut self, value: usize) -> Self {
+        self.background_result_max_bytes = value;
+        self
+    }
+
+    /// Replaces the retention time for completed background results.
+    #[must_use]
+    pub fn with_background_result_retention(mut self, value: Duration) -> Self {
+        self.background_result_retention = value;
+        self
+    }
+
     /// Replaces [`Self::max_workload_receipts`].
     #[must_use]
     pub fn with_max_workload_receipts(mut self, value: usize) -> Self {
@@ -999,4 +1058,14 @@ impl SandboxLimits {
             && self.max_unpack_bytes > 0
             && self.max_unpack_path_bytes > 0
     }
+}
+
+fn default_background_result_max_bytes() -> usize {
+    super::rpc::messages::default_background_result_max_bytes() as usize
+}
+
+fn default_background_result_retention() -> Duration {
+    Duration::from_millis(u64::from(
+        super::rpc::messages::default_background_result_retention_ms(),
+    ))
 }

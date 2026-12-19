@@ -204,6 +204,11 @@ echo "== local Cloudflare R2 block store =="
 # `wrangler dev --local` gives a real local R2 bucket through Miniflare, so the
 # wasm block store runs with no Cloudflare account. The test also checks the
 # bare-etag `onlyIf` semantics, because older Miniflare versions reversed them.
+# Prepare the same Worker Wrangler uses before the readiness deadline starts.
+(
+  cd "$ROOT/backends/foundation_nativeapis/integration/r2_blocks"
+  worker-build --release -- --locked
+)
 cargo test --profile uat -p foundation_nativeapis --features r2-wrangler --test r2_wrangler
 echo "local R2: the block store round trip passed under wrangler"
 

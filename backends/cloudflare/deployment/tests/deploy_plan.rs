@@ -5,7 +5,7 @@
 use std::fs;
 use std::future::Future;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -13,6 +13,11 @@ use foundation_auth::server_credential::Secret;
 use foundation_context::Ctx;
 use foundation_core::valtron::{block_on_future, SimulatedClock};
 use foundation_deployment_cloudflare::deploy::foundation::plan_shape;
+use foundation_deployment_cloudflare::deploy::host::StagedWorker;
+use foundation_deployment_cloudflare::deploy::{
+    DeployFuture, DeploymentCheckpoint, DeploymentPending, DeploymentProgress, DeploymentRecorder,
+    DeploymentResume,
+};
 use foundation_deployment_cloudflare::{
     default_deployer, validate, validate_plans, Binding, CloudflareDeployHost, CloudflareDeployer,
     CommandOutput, CommandRunner, CommandSpec, ContainerImage, DeployError, DeploymentApi,
@@ -101,6 +106,8 @@ enum ApiCall {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
     EnsureContainer,
+    TrackedContainerLostReply,
+    TrackedContainerReadDenied,
     UploadVersion,
     PutSecret,
     SetRoute,
@@ -112,6 +119,7 @@ enum Step {
 struct FakeApi {
     calls: Arc<Mutex<Vec<ApiCall>>>,
     fail_at: Arc<Mutex<Option<Step>>>,
+    tracked_calls: Arc<Mutex<Vec<&'static str>>>,
 }
 
 impl FakeApi {
@@ -121,6 +129,15 @@ impl FakeApi {
 
     fn fail_at(&self, step: Step) {
         *self.fail_at.lock().expect("the failure cell") = Some(step);
+    }
+
+    fn track<T: Send + 'static>(
+        &self,
+        event: &'static str,
+        result: Result<T, DeployError>,
+    ) -> DeployFuture<'_, Result<T, DeployError>> {
+        self.tracked_calls.lock().unwrap().push(event);
+        Box::pin(async move { result })
     }
 
     fn maybe_fail(&self, step: Step) -> Result<(), DeployError> {
@@ -136,6 +153,150 @@ impl FakeApi {
 }
 
 impl DeploymentApi for FakeApi {
+    fn verify_provisioning_worker(
+        &self,
+        _worker: &str,
+    ) -> DeployFuture<'_, Result<(), DeployError>> {
+        self.track("verify scope", Ok(()))
+    }
+
+    fn verify_container_owner(
+        &self,
+        _worker: &str,
+        _container: &foundation_deployment_cloudflare::ContainerDeployment,
+        id: &str,
+    ) -> DeployFuture<'_, Result<(), DeployError>> {
+        assert!(matches!(id, "prior-app" | "app"));
+        self.track("verify previous container", Ok(()))
+    }
+
+    fn ensure_container_tracked(
+        &self,
+        ctx: &Ctx,
+        _worker: &str,
+        container: &foundation_deployment_cloudflare::ContainerDeployment,
+        _image: &str,
+        saved: Option<&str>,
+    ) -> DeployFuture<'_, Result<String, DeployError>> {
+        let previous = ctx
+            .get::<DeploymentResume>()
+            .unwrap()
+            .snapshot()
+            .container_owners
+            .get(&container.name)
+            .cloned();
+        if saved.is_none()
+            && previous.is_none()
+            && self.maybe_fail(Step::TrackedContainerReadDenied).is_err()
+        {
+            let tracker = ctx.get::<DeploymentResume>().unwrap();
+            let name = container.name.clone();
+            self.tracked_calls.lock().unwrap().push("create container");
+            return Box::pin(async move {
+                tracker
+                    .checkpoint(DeploymentCheckpoint::ContainerOwner {
+                        name,
+                        id: "app".into(),
+                    })
+                    .await?;
+                Err(DeployError::Api {
+                    status: 403,
+                    message: "fixture denied the post-create read".into(),
+                })
+            });
+        }
+        let definite_denial = self
+            .maybe_fail(Step::EnsureContainer)
+            .map_err(|_| DeployError::MutationRejected {
+                source: Box::new(DeployError::Api {
+                    status: 403,
+                    message: "fixture permission denial".into(),
+                }),
+            })
+            .map(|()| {
+                saved
+                    .map(str::to_owned)
+                    .or_else(|| previous.clone())
+                    .unwrap_or_else(|| "app".into())
+            });
+        let value = self
+            .maybe_fail(Step::TrackedContainerLostReply)
+            .and(definite_denial);
+        let action = match (saved, previous) {
+            (Some(_), _) => "verify container",
+            (None, Some(_)) => "update owned container",
+            (None, None) => "create container",
+        };
+        self.track(action, value)
+    }
+
+    fn verify_staged_worker(
+        &self,
+        _worker: &str,
+        staged: &StagedWorker,
+    ) -> DeployFuture<'_, Result<(), DeployError>> {
+        let result = if *staged == StagedWorker::Version("version-1".into()) {
+            Ok(())
+        } else {
+            Err(DeployError::Conflict {
+                message: "unexpected saved Worker version".into(),
+            })
+        };
+        self.track("verify Worker", result)
+    }
+
+    fn set_route_tracked(
+        &self,
+        _worker: &str,
+        _route: &Route,
+        saved: Option<&str>,
+    ) -> DeployFuture<'_, Result<String, DeployError>> {
+        self.track(
+            if saved.is_some() {
+                "verify route"
+            } else {
+                "create route"
+            },
+            Ok(saved.unwrap_or("route").into()),
+        )
+    }
+
+    fn promote_tracked(
+        &self,
+        _worker: &str,
+        _staged: &StagedWorker,
+        saved: Option<&DeploymentId>,
+    ) -> DeployFuture<'_, Result<DeploymentId, DeployError>> {
+        self.track(
+            if saved.is_some() {
+                "verify promotion"
+            } else {
+                "promote"
+            },
+            Ok(saved
+                .cloned()
+                .unwrap_or_else(|| DeploymentId::new("deployment-1"))),
+        )
+    }
+
+    fn address_tracked(
+        &self,
+        _worker: &str,
+        _staged: &StagedWorker,
+        _deployment: &DeploymentId,
+        _route: Option<&Route>,
+        saved: Option<&str>,
+    ) -> DeployFuture<'_, Result<String, DeployError>> {
+        self.track(
+            if saved.is_some() {
+                "verify address"
+            } else {
+                "enable address"
+            },
+            Ok(saved.unwrap_or("https://fixture.example.com").into()),
+        )
+    }
+
     fn ensure_container(
         &self,
         worker_name: &str,
@@ -270,9 +431,57 @@ impl DeploymentApi for FakeApi {
 #[derive(Clone, Default)]
 struct FakeImages {
     calls: Arc<Mutex<Vec<String>>>,
+    push_denied: Arc<AtomicBool>,
+    read_denied: Arc<AtomicBool>,
 }
 
 impl ImageBuilder for FakeImages {
+    fn push_tracked(&self, tag: &str) -> DeployFuture<'_, Result<String, DeployError>> {
+        let denied = self.push_denied.load(Ordering::Acquire);
+        if !denied {
+            self.calls.lock().unwrap().push("tracked push".into());
+        }
+        let tag = tag.to_owned();
+        Box::pin(async move {
+            if denied {
+                return Err(DeployError::MutationRejected {
+                    source: Box::new(DeployError::Api {
+                        status: 403,
+                        message: "registry refused push credentials".into(),
+                    }),
+                });
+            }
+            Ok(format!(
+                "registry.example.test/{tag}@sha256:{}",
+                "a".repeat(64)
+            ))
+        })
+    }
+
+    fn confirm_image(
+        &self,
+        _tag: &str,
+        expected: Option<&str>,
+    ) -> DeployFuture<'_, Result<String, DeployError>> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push("verify pushed digest".into());
+        let expected = expected
+            .expect("the push already provides the digest")
+            .to_owned();
+        let denied = self.read_denied.load(Ordering::Acquire);
+        Box::pin(async move {
+            if denied {
+                return Err(DeployError::Api {
+                    status: 403,
+                    message: "registry refused the digest read".into(),
+                });
+            }
+            Ok(expected)
+        })
+    }
+
     fn build(
         &self,
         dockerfile: &Path,
@@ -936,4 +1145,418 @@ fn sandbox_worker_plan_shape() {
     assert_eq!(plan.secrets[0].name, "SANDBOX_TOKEN");
     assert_eq!(plan.secrets[0].source, SecretSource::WorkerSecret);
     assert_eq!(validate(&plan), Ok(()), "the sandbox plan is valid");
+}
+
+#[derive(Default)]
+struct ProgressRecorder {
+    saved: Mutex<DeploymentProgress>,
+    steps: Mutex<Vec<&'static str>>,
+    reject_container: bool,
+}
+
+impl DeploymentRecorder for ProgressRecorder {
+    fn save<'a>(
+        &'a self,
+        progress: &'a DeploymentProgress,
+    ) -> DeployFuture<'a, Result<(), DeployError>> {
+        Box::pin(async move {
+            if self.reject_container && !progress.containers.is_empty() {
+                return Err(DeployError::Io {
+                    op: "write the verified record".into(),
+                    message: "fixture write failure".into(),
+                });
+            }
+            let mut saved = self.saved.lock().unwrap();
+            let step = if progress.address != saved.address {
+                Some("address")
+            } else if progress.promotion != saved.promotion {
+                Some("promotion")
+            } else if progress.routes != saved.routes {
+                Some("route")
+            } else if progress.containers != saved.containers {
+                Some("container")
+            } else if progress.worker != saved.worker {
+                Some("Worker")
+            } else if progress.images != saved.images {
+                Some("image")
+            } else {
+                None
+            };
+            if let Some(step) = step {
+                self.steps.lock().unwrap().push(step);
+            }
+            *saved = serde_json::from_slice(&serde_json::to_vec(progress).unwrap()).unwrap();
+            Ok(())
+        })
+    }
+}
+
+fn tracked_fixture(directory: &Path) -> DeploymentPlan {
+    let mut plan = sandbox_plan(directory);
+    plan.secrets.clear();
+    plan.containers[0].image = ContainerImage::Registry {
+        tag: "registry.example.test/image".into(),
+        digest: Some(format!("sha256:{}", "a".repeat(64))),
+    };
+    plan
+}
+
+fn resume_fixture(api: &FakeApi, recorder: &Arc<ProgressRecorder>) -> Ctx {
+    let context = context(CloudflareDeployHost::new().with_api(Arc::new(api.clone())));
+    let saved = recorder.saved.lock().unwrap().clone();
+    context.store(DeploymentResume::new(saved, recorder.clone()));
+    context
+}
+
+#[test]
+fn tracked_deploy_resumes_only_missing_changes_after_provider_denial() {
+    let directory = temporary_directory("tracked-resume");
+    let plan = tracked_fixture(&directory);
+    let recorder = Arc::new(ProgressRecorder::default());
+    let api = FakeApi::default();
+    api.fail_at(Step::EnsureContainer);
+    run({
+        let context = resume_fixture(&api, &recorder);
+        let plan = plan.clone();
+        async move {
+            FoundationCloudflareDeployer::new()
+                .deploy(context, plan)
+                .await
+        }
+    })
+    .expect_err("the first container operation is denied");
+    assert_eq!(*recorder.steps.lock().unwrap(), ["image", "Worker"]);
+
+    *api.fail_at.lock().unwrap() = None;
+    for _ in 0..2 {
+        let outcome = run({
+            let context = resume_fixture(&api, &recorder);
+            let plan = plan.clone();
+            async move {
+                FoundationCloudflareDeployer::new()
+                    .deploy(context, plan)
+                    .await
+            }
+        })
+        .expect("resume the same deployment");
+        assert_eq!(outcome.id.as_str(), "deployment-1");
+    }
+    assert_eq!(
+        *recorder.steps.lock().unwrap(),
+        [
+            "image",
+            "Worker",
+            "container",
+            "route",
+            "promotion",
+            "address"
+        ]
+    );
+    assert_eq!(
+        *api.tracked_calls.lock().unwrap(),
+        [
+            "verify scope",
+            "create container",
+            "verify scope",
+            "verify Worker",
+            "create container",
+            "create route",
+            "promote",
+            "enable address",
+            "verify scope",
+            "verify Worker",
+            "verify promotion",
+            "verify address",
+            "verify container",
+            "verify route",
+        ]
+    );
+    assert_eq!(
+        api.calls()
+            .iter()
+            .filter(|call| matches!(call, ApiCall::UploadVersion { .. }))
+            .count(),
+        1
+    );
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn tracked_deploy_stops_on_checkpoint_failure_and_reports_confirmed_id() {
+    let directory = temporary_directory("tracked-write-failure");
+    let plan = tracked_fixture(&directory);
+    let retry_plan = plan.clone();
+    let recorder = Arc::new(ProgressRecorder {
+        reject_container: true,
+        ..Default::default()
+    });
+    let api = FakeApi::default();
+    let context = resume_fixture(&api, &recorder);
+    let error = run(async move {
+        FoundationCloudflareDeployer::new()
+            .deploy(context, plan)
+            .await
+    })
+    .expect_err("the write stops progression");
+    let DeployError::CheckpointWrite { checkpoint, source } = error else {
+        panic!("expected the confirmed resource and write failure");
+    };
+    assert!(matches!(*checkpoint, DeploymentCheckpoint::Container { ref id, .. } if id == "app"));
+    assert!(matches!(*source, DeployError::Io { .. }));
+    assert_eq!(
+        *api.tracked_calls.lock().unwrap(),
+        ["verify scope", "create container"]
+    );
+    assert_eq!(*recorder.steps.lock().unwrap(), ["image", "Worker"]);
+    let context = resume_fixture(&api, &recorder);
+    let retry = run(async move {
+        FoundationCloudflareDeployer::new()
+            .deploy(context, retry_plan)
+            .await
+    })
+    .expect_err("older confirmed progress cannot authorize another provider write");
+    assert!(matches!(
+        retry,
+        DeployError::PendingMutation {
+            step: DeploymentPending::Container(_)
+        }
+    ));
+    assert_eq!(
+        *api.tracked_calls.lock().unwrap(),
+        ["verify scope", "create container"]
+    );
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn tracked_deploy_refuses_a_foreign_saved_worker_before_mutation() {
+    let directory = temporary_directory("tracked-foreign-worker");
+    let plan = tracked_fixture(&directory);
+    let recorder = Arc::new(ProgressRecorder::default());
+    recorder.saved.lock().unwrap().worker = Some(StagedWorker::Version("foreign".into()));
+    let api = FakeApi::default();
+    let context = resume_fixture(&api, &recorder);
+    let error = run(async move {
+        FoundationCloudflareDeployer::new()
+            .deploy(context, plan)
+            .await
+    })
+    .expect_err("the saved Worker is foreign");
+    assert!(matches!(error, DeployError::Conflict { .. }));
+    assert_eq!(
+        *api.tracked_calls.lock().unwrap(),
+        ["verify scope", "verify Worker"]
+    );
+    assert_eq!(api.calls(), []);
+    assert!(recorder.steps.lock().unwrap().is_empty());
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn tracked_deploy_uses_owned_container_on_update_and_reads_it_on_replay() {
+    let directory = temporary_directory("tracked-owned-update");
+    let plan = tracked_fixture(&directory);
+    let recorder = Arc::new(ProgressRecorder::default());
+    let container_name = plan.containers[0].name.clone();
+    recorder
+        .saved
+        .lock()
+        .unwrap()
+        .container_owners
+        .insert(container_name.clone(), "prior-app".into());
+    let api = FakeApi::default();
+    for _ in 0..2 {
+        let context = resume_fixture(&api, &recorder);
+        let plan = plan.clone();
+        run(async move {
+            FoundationCloudflareDeployer::new()
+                .deploy(context, plan)
+                .await
+        })
+        .expect("the original container identity is retained");
+    }
+    assert_eq!(
+        recorder.saved.lock().unwrap().containers[&container_name],
+        "prior-app"
+    );
+    let calls = api.tracked_calls.lock().unwrap();
+    assert_eq!(
+        &calls[..3],
+        [
+            "verify scope",
+            "verify previous container",
+            "update owned container"
+        ]
+    );
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|name| **name == "update owned container")
+            .count(),
+        1
+    );
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|name| **name == "verify container")
+            .count(),
+        1
+    );
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn tracked_container_resumes_the_read_after_confirmed_creation() {
+    let directory = temporary_directory("tracked-container-read");
+    let plan = tracked_fixture(&directory);
+    let name = plan.containers[0].name.clone();
+    let recorder = Arc::new(ProgressRecorder::default());
+    let api = FakeApi::default();
+    api.fail_at(Step::TrackedContainerReadDenied);
+    let first = run({
+        let context = resume_fixture(&api, &recorder);
+        let plan = plan.clone();
+        async move {
+            FoundationCloudflareDeployer::new()
+                .deploy(context, plan)
+                .await
+        }
+    })
+    .expect_err("the provider denied the read after creating the container");
+    assert!(matches!(first, DeployError::Api { status: 403, .. }));
+    {
+        let progress = recorder.saved.lock().unwrap();
+        assert_eq!(
+            progress.pending,
+            Some(DeploymentPending::ContainerRead(name.clone()))
+        );
+        assert_eq!(progress.container_owners[&name], "app");
+        assert!(!progress.containers.contains_key(&name));
+    }
+    *api.fail_at.lock().unwrap() = None;
+    let context = resume_fixture(&api, &recorder);
+    run(async move {
+        FoundationCloudflareDeployer::new()
+            .deploy(context, plan)
+            .await
+    })
+    .expect("the saved identifier is verified without mutation");
+    let progress = recorder.saved.lock().unwrap();
+    assert_eq!(progress.containers[&name], "app");
+    assert!(progress.pending.is_none());
+    let calls = api.tracked_calls.lock().unwrap();
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|call| **call == "create container")
+            .count(),
+        1
+    );
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|call| **call == "verify container")
+            .count(),
+        1
+    );
+    assert!(!calls.contains(&"update owned container"));
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn tracked_deploy_does_not_repeat_a_request_after_a_lost_reply() {
+    let directory = temporary_directory("tracked-lost-reply");
+    let plan = tracked_fixture(&directory);
+    let recorder = Arc::new(ProgressRecorder::default());
+    let api = FakeApi::default();
+    api.fail_at(Step::TrackedContainerLostReply);
+    let first = run({
+        let context = resume_fixture(&api, &recorder);
+        let plan = plan.clone();
+        async move {
+            FoundationCloudflareDeployer::new()
+                .deploy(context, plan)
+                .await
+        }
+    })
+    .expect_err("the result of the first mutation is unknown");
+    assert!(matches!(first, DeployError::Api { status: 500, .. }));
+    *api.fail_at.lock().unwrap() = None;
+    let context = resume_fixture(&api, &recorder);
+    let retry = run(async move {
+        FoundationCloudflareDeployer::new()
+            .deploy(context, plan)
+            .await
+    })
+    .expect_err("the caller must resolve the pending attempt");
+    assert!(matches!(
+        retry,
+        DeployError::PendingMutation {
+            step: DeploymentPending::Container(_)
+        }
+    ));
+    assert_eq!(
+        *api.tracked_calls.lock().unwrap(),
+        ["verify scope", "create container"]
+    );
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn tracked_image_resumes_the_digest_read_without_repeating_the_push() {
+    let directory = temporary_directory("tracked-push-recovery");
+    let mut plan = sandbox_plan(&directory);
+    plan.secrets.clear();
+    let container = plan.containers[0].name.clone();
+    let api = FakeApi::default();
+    let images = FakeImages::default();
+    let recorder = Arc::new(ProgressRecorder::default());
+    let attempt = |plan| {
+        let ctx = resume_fixture(&api, &recorder);
+        ctx.store(
+            CloudflareDeployHost::new()
+                .with_api(Arc::new(api.clone()))
+                .with_images(Arc::new(images.clone())),
+        );
+        run(async move { FoundationCloudflareDeployer::new().deploy(ctx, plan).await })
+    };
+
+    images.push_denied.store(true, Ordering::Release);
+    let denied = attempt(plan.clone()).expect_err("push credentials are denied before upload");
+    assert!(matches!(denied, DeployError::MutationRejected { .. }));
+    assert!(recorder.saved.lock().unwrap().pending.is_none());
+    assert!(recorder.saved.lock().unwrap().images.is_empty());
+
+    images.push_denied.store(false, Ordering::Release);
+    images.read_denied.store(true, Ordering::Release);
+    let denied = attempt(plan.clone()).expect_err("the separate digest verification is denied");
+    assert!(matches!(denied, DeployError::Api { status: 403, .. }));
+    let saved = recorder.saved.lock().unwrap().clone();
+    let reference = &saved.images[&container];
+    assert!(saved.pending.is_none());
+    assert!(saved.worker.is_none());
+    assert!(reference.ends_with(&format!("@sha256:{}", "a".repeat(64))));
+
+    images.read_denied.store(false, Ordering::Release);
+    let outcome = attempt(plan).expect("retry only the digest read");
+    assert_eq!(
+        outcome.container_tags.as_slice(),
+        std::slice::from_ref(reference)
+    );
+    let calls = images.calls.lock().unwrap();
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|step| step.as_str() == "tracked push")
+            .count(),
+        1
+    );
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|step| step.as_str() == "verify pushed digest")
+            .count(),
+        2
+    );
+    fs::remove_dir_all(directory).unwrap();
 }

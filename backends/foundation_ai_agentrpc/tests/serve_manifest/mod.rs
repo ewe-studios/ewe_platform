@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use foundation_ai_agentrpc::cli::serve::ServeManifest;
+use foundation_ai_agentrpc::core::config::ModelDisconnectPolicy;
 use foundation_ai_agentrpc::core::model::{
     ApiModelConfig, Device, ModelCatalog, ModelKind, RemoteCatalog,
 };
@@ -34,6 +35,28 @@ fn manifest(state_dir: &std::path::Path) -> serde_json::Value {
             "api_key_secret": {"kind":"worker_secret","name":"TEST_KEY"}
         }
     })
+}
+
+#[test]
+fn model_continuation_requires_an_explicit_manifest_setting() {
+    let mut declaration = manifest(std::path::Path::new("state"));
+    let config = |value| {
+        serde_json::from_value::<ServeManifest>(value)
+            .expect("valid service manifest")
+            .host_config(&|_| Some("provider-key".into()), &context())
+            .expect("valid host configuration")
+    };
+    assert_eq!(
+        config(declaration.clone()).turns.model_disconnect_policy,
+        ModelDisconnectPolicy::Cancel,
+    );
+    declaration["model_disconnect_policy"] = json!("continue");
+    assert_eq!(
+        config(declaration.clone()).turns.model_disconnect_policy,
+        ModelDisconnectPolicy::Continue,
+    );
+    declaration["model_disconnect_policy"] = json!("always");
+    assert!(serde_json::from_value::<ServeManifest>(declaration).is_err());
 }
 
 #[test]

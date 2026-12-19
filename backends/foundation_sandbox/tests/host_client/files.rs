@@ -82,7 +82,7 @@ fn a_new_file_registry_reopens_the_saved_route() {
             .read(&host.registration.credential)
             .await
             .expect("read the saved host credential");
-        assert_eq!(saved.expose(), token.expose());
+        assert_eq!(saved, token);
         let records = registry.routes(&route.name).await.expect("read routes");
         assert_eq!(registry.host(&route.host).await.expect("read host"), host);
         assert_eq!(records, vec![route]);
@@ -227,7 +227,7 @@ fn the_private_store_reopens_the_host_credential() {
             .read(&reference)
             .await
             .expect("read the credential");
-        assert_eq!(stored.expose(), token.expose());
+        assert_eq!(stored, token);
     });
 }
 
@@ -275,7 +275,7 @@ mod routing {
                 panic!("the registered hosts use HTTPS");
             };
             let (expected_token, session) = &self.hosts[url];
-            assert_eq!(token.expose(), expected_token.as_str());
+            assert_eq!(token, Secret::new(expected_token.clone()));
             Ok(HostSession {
                 identity: session.identity.clone(),
                 probe: session.probe.clone(),
@@ -367,14 +367,7 @@ mod routing {
             };
             assert_ne!(first, second);
 
-            let restarted = Ctx::host();
-            let files = NativeFs::new(&directory.0).expect("reopen the registry");
-            restarted.store(NamedHostServices {
-                registry: Arc::new(FileHostRegistry::new(&restarted, files.clone())),
-                credentials: Arc::new(FileHostCredentials::new(files, &limits)),
-                transport: transport.clone(),
-            });
-            let client = NamedHostClient::from_ctx(&restarted).expect("restart the client");
+            let client = restart_named_client(&directory, &limits, transport.clone());
             let attempts = transport.attempts.load(Ordering::Relaxed);
             let result = client.lookup(None, &name).await;
             assert!(matches!(
@@ -390,6 +383,21 @@ mod routing {
             assert_eq!(transport.attempts.load(Ordering::Relaxed), attempts + 1);
         });
     }
+    fn restart_named_client(
+        directory: &TestDirectory,
+        limits: &SandboxLimits,
+        transport: Arc<Transport>,
+    ) -> NamedHostClient {
+        let restarted = Ctx::host();
+        let files = NativeFs::new(&directory.0).expect("reopen the registry");
+        restarted.store(NamedHostServices {
+            registry: Arc::new(FileHostRegistry::new(&restarted, files.clone())),
+            credentials: Arc::new(FileHostCredentials::new(files, limits)),
+            transport,
+        });
+        NamedHostClient::from_ctx(&restarted).expect("restart the client")
+    }
+
     struct SessionTokens;
     #[async_trait::async_trait]
     impl foundation_sandbox::host_client::HostCredentials for SessionTokens {
@@ -416,6 +424,17 @@ mod routing {
             signed_in: Some(email.to_owned()),
         });
         NamedHostClient::from_ctx(&scope).unwrap()
+    }
+
+    async fn create_named_sandbox(
+        client: &NamedHostClient,
+        host: &foundation_sandbox::host_client::HostName,
+        sandbox: &SlaveName,
+    ) -> foundation_sandbox::shared::control::SandboxHandle {
+        client
+            .create(host.clone(), sandbox.clone(), spec())
+            .await
+            .expect("create the named test sandbox")
     }
 
     #[test]
@@ -498,14 +517,8 @@ mod routing {
             });
             let alice = owner_client(&ctx, "alice@example.test");
             let bob = owner_client(&ctx, "bob@example.test");
-            let first = alice
-                .create(alice_alias.clone(), sandbox.clone(), spec())
-                .await
-                .unwrap();
-            let second = bob
-                .create(bob_alias.clone(), sandbox.clone(), spec())
-                .await
-                .unwrap();
+            let first = create_named_sandbox(&alice, &alice_alias, &sandbox).await;
+            let second = create_named_sandbox(&bob, &bob_alias, &sandbox).await;
             assert_ne!(first.id(), second.id());
             assert!(matches!(
                 alice.inspect(&bob_alias).await,
@@ -592,10 +605,7 @@ fn stale_credential_updates_preserve_the_latest_native_sign_in() {
                 .await,
             Err(NamedHostError::CredentialChanged)
         ));
-        assert_eq!(
-            private.read(&reference).await.expect("read").expose(),
-            next.expose()
-        );
+        assert_eq!(private.read(&reference).await.expect("read"), next);
         private
             .remove_if_current(&ctx, &reference, &next)
             .await
@@ -638,8 +648,8 @@ fn an_obsolete_digest_does_not_open_its_registration_file() {
             "lab",
         )
         .unwrap();
-        assert!(registry.personal_hosts(&key).await.unwrap().is_empty());
-        assert!(registry.hosts().await.unwrap().is_empty());
+        assert_eq!(registry.personal_hosts(&key).await.unwrap().len(), 0);
+        assert_eq!(registry.hosts().await.unwrap().len(), 0);
         assert_eq!(
             std::fs::read_to_string(registry_root.join("registry.toml")).unwrap(),
             old_index
@@ -683,7 +693,7 @@ fn personal_token_cannot_cross_account_or_endpoint() {
             host,
         };
         let selected = endpoint(host.clone(), url);
-        assert!(credentials.read_for(&selected, &reference).await.unwrap() == token);
+        assert_eq!(credentials.read_for(&selected, &reference).await.unwrap(), token);
         for wrong in [
             endpoint(other, url),
             endpoint(host, "https://another.example.test"),
@@ -696,6 +706,6 @@ fn personal_token_cannot_cross_account_or_endpoint() {
                 Err(NamedHostError::CredentialFailure)
             ));
         }
-        assert!(credentials.read(&reference).await.unwrap() == registered);
+        assert_eq!(credentials.read(&reference).await.unwrap(), registered);
     });
 }

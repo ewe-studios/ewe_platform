@@ -33,6 +33,10 @@ pub trait CallsFactory: Send + Sync + 'static {
 }
 
 #[cfg(feature = "control")]
+mod background_exec;
+#[cfg(feature = "control")]
+pub use background_exec::BackgroundExecCaller;
+#[cfg(feature = "control")]
 pub mod create;
 #[cfg(feature = "control")]
 mod create_watch;

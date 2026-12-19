@@ -45,7 +45,16 @@ impl GeneratedCloudflareApi {
                 Some(self.auth()),
             )
             .await
-            .map_err(|_| identity_error("Cloudflare denied the application policy list"))?;
+            .map_err(|error| {
+                self.access_operation_error("list Access application policies", &app.app_id, &error)
+            })?;
+            self.check_response(
+                "list Access application policies",
+                &app.app_id,
+                response.status,
+                response.body.success,
+                &response.body.errors,
+            )?;
             let rows = response
                 .body
                 .result

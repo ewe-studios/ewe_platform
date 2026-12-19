@@ -179,7 +179,7 @@ The diagram shows the path for a container sandbox.
 1. Accept `ewe_sandbox create cloudflare --name alice` for personal provisioning.
 2. Require `--email alice@example.com` when this command creates a personal plane, with or without Access.
 3. Resolve the account from `CLOUDFLARE_ACCOUNT_ID`. Allow `--account-id ID` to override it for this command only.
-4. Verify the selected credentials can access that account and perform every required operation. Fail before mutation on a missing or ambiguous account, denied operation, plan conflict, or mismatch.
+4. Verify account access. Check each permission that the current credentials can show before the first change. Follow the [permission checks](#permission-checks-on-16-december-2026).
 5. Save the versioned, length-prefixed identity `(Cloudflare account identifier, normalized owner email, control-plane name)` in that order.
 6. Use separate credentials and state for each account-owner-plane identity. Never change the environment or silently choose another account.
 7. Use the public deployment library and the project plan. Keep application topology in the project.
@@ -276,7 +276,7 @@ Keep credentials, callback addresses with query parameters, and authorization he
 - Given an existing host, registration authenticates to its endpoint and reads the owner binding.
 - Given `CLOUDFLARE_ACCOUNT_ID`, creation uses that account unless the command supplies `--account-id`.
 - Given an explicit `--account-id`, creation verifies access to that account and changes no environment setting.
-- Given a missing or ambiguous account, denied operation, plan conflict, or identity mismatch, creation fails before mutation.
+- Given a missing or ambiguous account, known denial, plan conflict, or identity mismatch, creation fails before mutation.
 - Given identical owner and plane names in different accounts, storage and credentials remain separate.
 - Given any obsolete key, reject it even when the caller authenticates to the same endpoint.
 - Given a valid current alias, resolve only its verified binding. Never search a previous location on a miss.
@@ -400,3 +400,59 @@ A failed or stale update must preserve the last valid credential.
 Keep provider sign-in and token exchange separate from persistence.
 Verify sign-in and renewal with a replacement credential backend and no native filesystem.
 Run the same credential lifecycle checks with native file storage.
+
+## Permission checks on 16 December 2026
+
+The owner approves this behavior for registration and deployment.
+Verify the host and the selected account with the credentials available for that operation.
+Check permissions before changes when the service supports that check.
+Do not require token policy access. Keep management credentials off the control plane.
+
+```mermaid
+flowchart TD
+    A[Check account and host identity] --> B{Valid identity?}
+    B -->|No| E[Stop and report the cause]
+    B -->|Yes| C{Permission check}
+    C -->|Denied| E
+    C -->|Allowed or unavailable| D[Request the operation]
+    D -->|Denied| F[Report the operation and recovery state]
+    D -->|Success| G[Continue]
+```
+
+Only an unavailable permission check permits the operation to proceed without advance permission evidence.
+
+- Given an explicit denial, stop before the next change. Do not treat a network failure as permission.
+- Given valid credentials without policy access, attempt the requested operation when no separate check exists.
+- Given a provider denial, report the account, plane, operation and affected resource when available.
+- Name a missing permission only when the provider identifies it. Explain the corrective action and retry.
+- Preserve the original error and report cleanup failures. Never include secrets in the error.
+- Preserve existing resources. Remove only resources that the current attempt can prove it owns and can safely remove.
+- Keep recovery records for incomplete work. Do not mark a failed deployment ready.
+
+## Resume provisioning for one host
+
+On 16 December 2026, the owner approves persistent deployment progress in the existing storage for the selected host.
+Use the host's verified `foundation_storage` repository. Keep records separate for each account, owner and plane.
+The client uses its host-specific repository before the new control plane can accept connections.
+The host keeps its own ticket history. Never copy provider credentials into host records.
+
+```mermaid
+flowchart TD
+    A[Open the verified host record] --> B[Check ownership of saved resources]
+    B -->|Mismatch or uncertainty| C[Stop and report the cause]
+    B -->|Verified| D[Perform the next incomplete step]
+    D -->|Confirmed| E[Save the result before another change]
+    E -->|More work| B
+    E -->|Access and identity verified| F[Mark ready]
+    D -->|Denied| G[Keep progress and report corrective action]
+    G -->|Retry| A
+```
+
+A retry checks each saved resource before it continues.
+
+- Save each confirmed resource identifier and step before the next change. Preserve the last verified deployment separately.
+- For a failed write, stop. Report known identifiers, the original failure and any cleanup failure.
+- Never infer ownership from a resource name. Never overwrite a foreign resource.
+- Keep a protected endpoint unavailable until Access and the owner binding pass verification.
+- Reopen after a failed Access or container operation. Resume only the missing step after checking ownership.
+- Test interrupted writes, repeated attempts, mismatched identities and isolated hosts with simulated provider responses.

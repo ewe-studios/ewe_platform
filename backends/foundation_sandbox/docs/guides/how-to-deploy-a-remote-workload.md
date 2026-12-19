@@ -234,6 +234,60 @@ driver and permission to start it.
 Rust applications can call the [async deploy operation](../../src/native/workload.rs).
 Provide the client input filesystem and private staging filesystem to this call.
 
+## Check an activation after the client stops waiting
+
+After the native host accepts activation of a verified upload, it can finish without the original connection.
+The client timeout stops the wait. The host enforces its own execution and artifact idle limits.
+If the host deadline expires before publication starts, the host rejects the candidate.
+The host completes a publication already in progress and reports its actual result to a connected client.
+The client can also disconnect before the host accepts activation. An interrupted upload does not start activation.
+
+Reconnect to the same registered native host and run this command.
+
+```sh
+ewe_sandbox list --host baremetal
+```
+
+Look for a ready entry with the workload name. Record its sandbox identifier.
+For a replacement, compare the identifier with the one from before the deployment.
+If the host lists the previous identifier or no entry, the new activation is not confirmed.
+The host accepts each upload receipt once. Use the list to check success after a lost response.
+Stop the workload by its listed identifier when you finish.
+
+```sh
+ewe_sandbox stop --host baremetal <sandbox-id>
+```
+
+The [native activation tests](../../tests/serve/create_progress.rs) pass on Apple Silicon macOS.
+They cover a lost connection and a caller deadline through a native socket.
+The fresh client verifies the name, sandbox identifier, and deployment digest in its list response.
+A second client cannot reuse the receipt during startup or after activation fails.
+Each test counts one attempt. After failure, start a new upload to try again.
+
+The restart check runs on macOS and Linux with a simulated guest driver.
+It starts a second host process with the same identity and storage directories.
+The second process rejects the original receipt before the next upload.
+A new upload receives a different receipt and starts successfully.
+
+### Read a native upload receipt
+
+Use matching preview client and host builds with the native receipt status method.
+A client that saves a stage receipt can call `SandboxRpcClient::workload_status` on the same host.
+Use the same authenticated identity that staged the upload.
+The method reports whether the receipt is pending, expired, activating, failed, ready, or inactive.
+After a successful activation, it reports the exact sandbox identifier. It never starts a workload.
+An unclaimed receipt expires when the listener restarts. A used receipt cannot start another activation.
+After an interruption, the host checks the saved guest identifier against its deployment records.
+If an interrupted request did not publish a guest, the host reports failure.
+The command-line procedure above uses `ewe_sandbox list` after a lost response.
+
+The [native receipt test](../../tests/serve/workload_staging.rs) uses a simulated guest driver.
+It checks repeated owner reads, foreign rejection, and a stopped workload after listener restart.
+It also checks recovery when the host saved the guest selection without a final receipt response.
+On macOS, the test also replaces one program with another in the same guest.
+The first receipt reports inactive. The second reports ready. Neither lookup runs a command.
+The [repository test](../../tests/native_storage/mod.rs) checks concurrent reservation and storage reopen.
+
 ## Replace a named workload
 
 Run the same command with the same name and the new input.

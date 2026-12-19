@@ -16,7 +16,11 @@ use crate::shared::spec::GuestArch;
 
 use super::{invalid, io, DISK, KERNEL};
 
-pub(super) fn check_begin(begin: &WorkloadBegin, limits: &ArtifactLimits) -> SandboxResult<()> {
+pub(super) fn check_begin(
+    begin: &WorkloadBegin,
+    limits: &ArtifactLimits,
+    require_startup: bool,
+) -> SandboxResult<()> {
     let manifest = &begin.manifest;
     if begin.length == 0 || begin.length > limits.max_download_bytes {
         return Err(invalid("the workload archive length is outside the configured limit").into());
@@ -37,7 +41,11 @@ pub(super) fn check_begin(begin: &WorkloadBegin, limits: &ArtifactLimits) -> San
         }
     }
     match (&begin.requirements.kind, &manifest.guest) {
-        (WorkloadKind::Program { .. }, None) if !manifest.startup.is_empty() => Ok(()),
+        (WorkloadKind::Program { .. }, None)
+            if !require_startup || !manifest.startup.is_empty() =>
+        {
+            Ok(())
+        }
         (WorkloadKind::Guest { .. }, Some(guest))
             if [&guest.disk, &guest.kernel].iter().all(|member| {
                 member.length > 0

@@ -1,3 +1,4 @@
+// Guide: backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-an-agent-session-after-a-restart
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -146,6 +147,148 @@ const current = `
     }
   }
 `;
+
+const personalFixture = `
+  import production, { AgentDo as CurrentAgentDo } from "./index.js";
+
+  export class AgentDo extends CurrentAgentDo {
+    constructor(state, env) {
+      super(state, env);
+      this.sql = state.storage.sql;
+    }
+
+    fetch(request) {
+      if (new URL(request.url).pathname === "/fixture/current-sql") {
+        if (request.method === "POST") {
+          this.sql.exec("DELETE FROM agent_rpc_kv WHERE key = 'deployment-binding'");
+          this.sql.exec("DROP TABLE agent_files_kv");
+        }
+        const instances = this.sql.exec(
+          "SELECT scope, name, session_id, created_ms FROM agent_instances"
+        ).toArray();
+        const filesExist = this.sql.exec(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'agent_files_kv'"
+        ).toArray().length === 1;
+        return Response.json({ instances, filesExist });
+      }
+      return super.fetch(request);
+    }
+  }
+
+  export default class FixtureWorker extends production {
+    fetch(request) {
+      if (new URL(request.url).pathname === "/fixture/current-sql") {
+        return this.env.AGENT_RUNTIME.getByName(this.env.AGENT_RPC_LOCAL_PRINCIPAL).fetch(request);
+      }
+      return super.fetch(request);
+    }
+  }
+`;
+
+function personalBindings(owner = "owner@example.test") {
+  const account = "a".repeat(32);
+  const plane = "migration-fixture";
+  const digest = createHash("sha256").update("ewe-sandbox-personal-host-v2");
+  for (const field of [account, owner, plane]) {
+    const length = Buffer.alloc(8);
+    length.writeBigUInt64BE(BigInt(Buffer.byteLength(field)));
+    digest.update(length).update(field);
+  }
+  const principal = "ewe-ph-" + digest.digest("hex").slice(0, 56);
+  return {
+    EWE_SANDBOX_ACCOUNT_ID: account,
+    EWE_SANDBOX_OWNER_EMAIL: owner,
+    EWE_SANDBOX_HOST_NAME: plane,
+    SANDBOX_HOST_IDENTITY: createHash("sha256").update(account).update(Buffer.of(0)).update(principal).digest("hex"),
+    AGENT_RPC_LOCAL_PRINCIPAL: principal,
+    SANDBOX_TOKEN: "test",
+    AGENT_RPC_PUBLIC_URL: "http://localhost",
+    AGENT_RPC_MODELS: JSON.stringify([{
+      name: "fake", provider: "openrouter", model_id: "fake",
+      api_key_secret: { kind: "worker_secret", name: "TEST_KEY" },
+    }]),
+    TEST_KEY: "test",
+  };
+}
+
+async function checkPersonalRestart() {
+  const personalState = await mkdtemp(join(build, "personal-agent-state-"));
+  const path = join(build, basename(personalState) + ".mjs");
+  const bindings = personalBindings();
+  const headers = { authorization: "Bearer test" };
+  const name = "current-personal-session";
+
+  async function withWorker(check, overrides = {}) {
+    const worker = startWorker({
+      ...common,
+      name: "personal-agent-migration-test",
+      resourcePersistencePath: personalState,
+      modulesRoot: build,
+      modules: [
+        { type: "ESModule", path },
+        { type: "ESModule", path: join(build, "index.js") },
+        { type: "CompiledWasm", path: join(build, "index_bg.wasm") },
+      ],
+      durableObjects: { AGENT_RUNTIME: { className: "AgentDo", useSQLite: true } },
+      bindings: { ...bindings, ...overrides },
+    });
+    try {
+      await check(worker);
+    } finally {
+      await worker.dispose();
+    }
+  }
+
+  async function rows(worker, method = "GET") {
+    const response = await worker.dispatchFetch("http://localhost/fixture/current-sql", { method });
+    assert.equal(response.status, 200, await response.clone().text());
+    return response.json();
+  }
+
+  async function verifyRestored(worker, expected) {
+    const response = await call(worker, "ListInstances", {}, headers);
+    assert.equal(response.status, 200, await response.clone().text());
+    const { instances } = await listResponse(response);
+    assert.deepEqual(instances.map(instance => instance.name), [name]);
+    assert.deepEqual(await rows(worker), { instances: expected, filesExist: true });
+  }
+
+  try {
+    await writeFile(path, personalFixture, { flag: "wx" });
+    let expected;
+    await withWorker(async worker => {
+      const created = await call(worker, "CreateInstance", { name, model: "fake" }, headers);
+      assert.equal(created.status, 200, await created.clone().text());
+      const unpaired = await rows(worker, "POST");
+      assert.equal(unpaired.filesExist, false);
+      expected = unpaired.instances;
+      assert.equal(expected.length, 1);
+      assert.equal(expected[0].name, name);
+      assert.ok(expected[0].session_id);
+    });
+
+    // Start the same object with current unpaired SQL, then restart the verified pair.
+    await withWorker(worker => verifyRestored(worker, expected));
+    await withWorker(worker => verifyRestored(worker, expected));
+
+    // Keep the object name fixed and change the configured owner binding.
+    await withWorker(async worker => {
+      const denied = await call(worker, "ListInstances", {}, headers);
+      assert.equal(denied.status, 503, await denied.clone().text());
+      assert.equal(await denied.text(), "invalid agent storage binding");
+      assert.deepEqual(await rows(worker), { instances: expected, filesExist: true });
+    }, {
+      ...personalBindings("foreign@example.test"),
+      AGENT_RPC_LOCAL_PRINCIPAL: bindings.AGENT_RPC_LOCAL_PRINCIPAL,
+    });
+
+    await withWorker(worker => verifyRestored(worker, expected));
+    console.log("Verified personal Agent session pairing, restart and foreign binding rejection.");
+  } finally {
+    await rm(path, { force: true });
+    await rm(personalState, { recursive: true, force: true });
+  }
+}
 
 async function responseBytes(response) {
   const bytes = Buffer.from(await response.arrayBuffer());
@@ -298,6 +441,7 @@ try {
   await checkRestoredAgent("interrupt");
   await checkRestoredAgent("resume");
   await checkRestoredAgent("restart");
+  if (!legacyDeliveryTable) await checkPersonalRestart();
 } finally {
   await rm(state, { recursive: true, force: true });
   await rm(fixture, { force: true });

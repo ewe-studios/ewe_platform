@@ -12,10 +12,10 @@ use crate::wasm::bindgen::{R2Bucket, R2MultipartUpload, R2Object};
 use foundation_compact::SendWrapper;
 use futures_lite::StreamExt;
 use js_sys::{Array, Uint8Array};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
-use wasm_bindgen::JsCast;
+use std::sync::Arc;
 use wasm_bindgen::prelude::*;
+use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
 // ===========================================================================
@@ -137,7 +137,8 @@ impl R2WasmStorage {
         let Some(body) = self.get_object_body_async(key, None).await? else {
             return Ok(None);
         };
-        let mut chunks = self.body_stream(body, self.max_read_body_bytes);
+        let mut chunks =
+            Self::bounded_body_stream(body, self.max_read_chunk_bytes, self.max_read_body_bytes);
         let mut data = Vec::new();
         while let Some(chunk) = chunks.next().await {
             let chunk = chunk?;
@@ -153,7 +154,11 @@ impl R2WasmStorage {
         let Some(body) = self.get_object_body_async(key, None).await? else {
             return Ok(Box::pin(futures_lite::stream::empty()));
         };
-        Ok(self.body_stream(body, self.max_read_body_bytes))
+        Ok(Self::bounded_body_stream(
+            body,
+            self.max_read_chunk_bytes,
+            self.max_read_body_bytes,
+        ))
     }
 
     async fn get_blob_range_stream_async(
@@ -195,7 +200,11 @@ impl R2WasmStorage {
             .and_then(|length| usize::try_from(length).ok())
             .unwrap_or(self.max_read_body_bytes)
             .min(self.max_read_body_bytes);
-        Ok(self.body_stream(body, max_bytes))
+        Ok(Self::bounded_body_stream(
+            body,
+            self.max_read_chunk_bytes,
+            max_bytes,
+        ))
     }
 
     async fn get_object_body_async(
@@ -230,14 +239,19 @@ impl R2WasmStorage {
         Ok(Some(object.body()))
     }
 
-    fn body_stream(&self, body: web_sys::ReadableStream, max_bytes: usize) -> BlobStream {
+    /// Read an R2 body while limiting each chunk and the total bytes copied.
+    pub fn bounded_body_stream(
+        body: web_sys::ReadableStream,
+        max_chunk_bytes: usize,
+        max_body_bytes: usize,
+    ) -> BlobStream {
         let reader = body
             .get_reader()
             .unchecked_into::<web_sys::ReadableStreamDefaultReader>();
         let state = R2BodyReadState {
             reader: SendWrapper::new(R2BodyReader::new(reader)),
-            max_chunk_bytes: self.max_read_chunk_bytes,
-            max_body_bytes: max_bytes,
+            max_chunk_bytes,
+            max_body_bytes,
             read_bytes: 0,
             finished: false,
         };

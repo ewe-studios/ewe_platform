@@ -165,6 +165,12 @@ jobs:
           # profile never restores here.
           key: sandbox-e2e-${{ runner.os }}-agent
 
+      - name: Check the musl TUN data plane
+        if: ${{ !inputs.krun_only }}
+        run: >-
+          cargo check --locked -p foundation_nativeapis --no-default-features
+          --target x86_64-unknown-linux-musl --features netstack,tun
+
       # Spec 92 feature 00 T5: the Vault Transit test against the dev server of
       # the local-services compose file. Docker is present on this runner. The
       # step runs before the microVM steps, so an emulation failure there cannot
@@ -606,11 +612,34 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           unshare -Urn true
 
+      - name: Install stable Rust and the pinned protoc
+        shell: bash
+        run: |
+          toolchain=$(cat ci/release-rust-toolchain)
+          rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+          version=36.2
+          asset=linux-x86_64
+          sha=121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278
+          dir="$RUNNER_TEMP/protoc-$version"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$version/protoc-$version-$asset.zip"
+          echo "$sha  $dir/protoc.zip" | sha256sum --strict -c -
+          python3 -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$dir/protoc.zip" "$dir"
+          chmod +x "$dir/bin/protoc"
+          "$dir/bin/protoc" --version
+          echo "$dir/bin" >> "$GITHUB_PATH"
+
       - name: Build the reader example
         id: guest-image
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bc bison cpio e2fsprogs flex libelf-dev libssl-dev
+          sudo apt-get install -y --no-install-recommends \
+            bc binutils bison clang cpio e2fsprogs flex gcc libelf-dev libseccomp-dev \
+            libssl-dev lld make musl-tools uidmap xz-utils
+          test -f "$(gcc -print-file-name=libseccomp.so)"
+          test -f "$(gcc -print-file-name=libseccomp.a)"
+          export EWE_SANDBOX_CONFIG_DIR="$RUNNER_TEMP/agent-demo/build-config"
           backends/foundation_sandbox/examples/sandbox-agent-demo/build.sh
 
       - name: Build the explicit libkrun kernel
@@ -621,11 +650,14 @@ jobs:
           for file in guest.ext4 guest.json guest.sha256; do
             cp --sparse=always "$builds/$file" "$bundle/$file"
           done
-          cp "$builds/tools/agent_sandbox-guest" "$bundle/agent_sandbox-x86_64"
+          cp "$builds/tools/ewe_sandbox_slave" "$bundle/ewe_sandbox_slave-x86_64"
+          source=$(mktemp -d "$RUNNER_TEMP/agent-demo/source.XXXXXX")
+          trap 'rm -rf -- "$source"' EXIT
+          ci/sandbox-agent-demo/archive-source.sh | tar -xf - -C "$source"
           docker run --rm -i \
-            --mount "type=bind,source=$PWD,target=/repo,readonly" \
+            --mount "type=bind,source=$source,target=/repo,readonly" \
             --mount "type=bind,source=$bundle,target=/bundle" \
-            --workdir /repo ewestudios/ewe-platform-ci:latest bash -s <<'BUILD'
+            --workdir /repo ewestudios/ewe-platform-ci@sha256:bd8be317652fdca5df0deb7b6d4e1c7768b75a2a220dfd9cf2fbce1c0f27e7f7 bash -s <<'BUILD'
           set -euo pipefail
           apt-get update
           apt-get install -y --no-install-recommends bc bison cpio flex libelf-dev libssl-dev lld
@@ -639,9 +671,8 @@ jobs:
       - name: Boot and check two Firecracker agent services
         run: |
           bundle="$PWD/backends/foundation_sandbox/examples/sandbox-agent-demo/builds"
-          export AGENT_SANDBOX="$bundle/tools/agent_sandbox"
-          export EWE_SANDBOX_SLAVE="$bundle/tools/agent_sandbox-guest"
-          ci/sandbox-agent-demo/run.sh firecracker "$bundle"
+          ci/sandbox-agent-demo/run-jailed.sh "$bundle/tools/ewe_sandbox" \
+            "$bundle/tools/ewe_sandbox_slave" firecracker "$bundle"
 
       - name: Boot and check two libkrun agent services
         if: ${{ !cancelled() && steps.guest-image.outcome == 'success' }}
@@ -651,7 +682,7 @@ jobs:
             --mount "type=bind,source=$bundle,target=/bundle,readonly" \
             --mount "type=bind,source=$PWD/ci/sandbox-agent-demo,target=/demo,readonly" \
             --env EWE_LIBKRUN=/usr/lib64/libkrun.so.1 \
-            --env AGENT_SANDBOX=/bundle/host/agent_sandbox \
+            --env AGENT_SANDBOX=/bundle/host/ewe_sandbox \
             registry.fedoraproject.org/fedora:44 bash -s <<'RUN'
           set -euo pipefail
           dnf -y install libkrun e2fsprogs perl-Digest-SHA python3

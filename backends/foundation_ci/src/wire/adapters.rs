@@ -48,7 +48,11 @@ pub(super) fn typescript(root: &Path) -> TaskResult {
     fs::write(path, text).map_err(TaskError::operation)?;
     let path = root.join("ewe/ui/prop-value.ts");
     let text = fs::read_to_string(&path).map_err(TaskError::operation)?;
-    let mut normalized = text.lines().map(str::trim_end).collect::<Vec<_>>().join("\n");
+    let mut normalized = text
+        .lines()
+        .map(str::trim_end)
+        .collect::<Vec<_>>()
+        .join("\n");
     normalized.push('\n');
     fs::write(path, normalized).map_err(TaskError::operation)
 }

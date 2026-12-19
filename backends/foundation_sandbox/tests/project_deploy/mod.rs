@@ -65,6 +65,7 @@ impl ProjectDeploymentProvider for Provider<'_> {
         if self.fail.swap(false, Ordering::SeqCst) {
             return Err(ProviderFailure {
                 stage: "verify Worker",
+                diagnostic: None,
                 partial: Some(PartialProviderResources {
                     worker_id: Some(resources.worker_id),
                     container_id: Some(resources.container_id),

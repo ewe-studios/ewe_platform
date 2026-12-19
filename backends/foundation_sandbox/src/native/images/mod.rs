@@ -2,7 +2,7 @@
 //!
 //! An image is `<cache_dir>/images/store/<key>/` with `rootfs.ext4` and
 //! `manifest.json`. A tag is a file `<cache_dir>/images/tags/<name>` that holds
-//! a key. A work image is a file in `<cache_dir>/images/work/` that is not an
+//! a key and can store a tag-specific command. A work image is a file in `<cache_dir>/images/work/` that is not an
 //! image yet.
 //!
 //! A committed image never changes (invariant I1). A commit is atomic: the
@@ -29,6 +29,7 @@ use crate::shared::limits::ImageVerification;
 use crate::shared::release_name::ReleaseGuestName;
 use crate::shared::spec::{GuestArch, ImageRef};
 
+mod tag;
 mod verification;
 
 /// The importer that turns a Docker image, a tar file or the Alpine archive
@@ -276,7 +277,7 @@ impl ImageStore {
     /// Creates and commits an ext4 image from a host directory.
     ///
     /// The formatter copies the directory into the image without mounting it.
-    /// A size of zero uses the configured default.
+    /// A size of zero calculates the capacity from the directory contents.
     ///
     /// # Errors
     /// Returns an error when the directory, formatter, or image store fails.
@@ -287,14 +288,24 @@ impl ImageStore {
         tag: Option<&str>,
     ) -> SandboxResult<ImageRef> {
         let files = files(&self.ctx)?;
-        let metadata = files
-            .stat_path_async(root.to_owned())
-            .await
-            .map_err(|error| file_error("inspect the image root", root, error))?;
-        if !matches!(
-            metadata.file_type,
-            foundation_nativeapis::shared::vfs::VfsFileType::Directory
-        ) {
+        let is_directory = if size_mib == 0 {
+            files
+                .inspect_path_async(root.to_owned())
+                .await
+                .map(|metadata| metadata.is_dir())
+        } else {
+            files
+                .stat_path_async(root.to_owned())
+                .await
+                .map(|metadata| {
+                    matches!(
+                        metadata.file_type,
+                        foundation_nativeapis::shared::vfs::VfsFileType::Directory
+                    )
+                })
+        }
+        .map_err(|error| file_error("inspect the image root", root, error))?;
+        if !is_directory {
             return Err(SandboxError::InvalidSpec {
                 field: "root directory".to_string(),
                 reason: format!("{} is not a directory", root.display()),
@@ -317,6 +328,101 @@ impl ImageStore {
         }
     }
 
+    /// Estimate formatter capacity from the directory without opening its files.
+    async fn automatic_size_mib(&self, root: &Path) -> SandboxResult<u32> {
+        // The estimate budgets full 4 KiB data blocks, the usual 16 KiB
+        // inode ratio, and space for the ext4 journal and block tables.
+        const BLOCK_BYTES: u64 = 4 * 1024;
+        const INODE_RATIO: u64 = 16 * 1024;
+        const MIB: u64 = 1024 * 1024;
+        let limits = self.limits();
+        let maximum = u64::from(limits.default_size_mib) * MIB;
+        let capacity_error = || SandboxError::InvalidSpec {
+            field: "image disk size".into(),
+            reason: format!(
+                "automatic sizing exceeds the {} MiB image limit",
+                limits.default_size_mib
+            ),
+        };
+        let relative_root = PathBuf::from("/");
+        let files = files(&self.ctx)?;
+        let metadata = files
+            .inspect_path_async(root.to_owned())
+            .await
+            .map_err(|error| file_error("inspect the image root for sizing", root, error))?;
+        if !metadata.is_dir() {
+            return Err(SandboxError::InvalidSpec {
+                field: "image root".into(),
+                reason: "automatic sizing requires a directory rather than a symbolic link".into(),
+            }
+            .into());
+        }
+        let files = files
+            .scope_directory_async(root.to_owned())
+            .await
+            .map_err(|error| file_error("open the image root for sizing", root, error))?;
+        let mut directories = vec![
+            files
+                .stream_paths_async(relative_root)
+                .await
+                .map_err(|error| file_error("list the image root", root, error))?,
+        ];
+        let mut bytes = limits
+            .auto_reserve_bytes
+            .checked_add(4 * MIB)
+            .ok_or_else(capacity_error)?;
+        let mut entries_remaining = self.host.config.artifact_limits.max_entries;
+        while let Some(directory) = directories.last_mut() {
+            let Some(path) = directory
+                .next_path_async()
+                .await
+                .map_err(|error| file_error("list the image root", root, error))?
+            else {
+                directories.pop();
+                continue;
+            };
+            entries_remaining =
+                entries_remaining
+                    .checked_sub(1)
+                    .ok_or_else(|| SandboxError::InvalidSpec {
+                        field: "image root".into(),
+                        reason: "the directory exceeds the configured entry limit".into(),
+                    })?;
+            let metadata = files
+                .inspect_path_async(path.clone())
+                .await
+                .map_err(|error| file_error("inspect an image root entry", &path, error))?;
+            let size = if metadata.is_file() || metadata.is_symlink() {
+                metadata.len()
+            } else {
+                0
+            };
+            bytes = size
+                .div_ceil(BLOCK_BYTES)
+                .checked_mul(BLOCK_BYTES)
+                .and_then(|allocated| bytes.checked_add(allocated))
+                .and_then(|total| total.checked_add(INODE_RATIO))
+                .filter(|total| *total <= maximum)
+                .ok_or_else(capacity_error)?;
+            if metadata.is_dir() {
+                directories.push(
+                    files
+                        .stream_paths_async(path.clone())
+                        .await
+                        .map_err(|error| {
+                            file_error("list an image root directory", &path, error)
+                        })?,
+                );
+            }
+        }
+
+        let capacity = bytes
+            .checked_add(bytes.div_ceil(16))
+            .filter(|total| *total <= maximum)
+            .ok_or_else(capacity_error)?;
+        u32::try_from(capacity.div_ceil(MIB)).map_err(|_| capacity_error().into())
+    }
+
     async fn create_work_image(
         &self,
         size_mib: u32,
@@ -331,10 +437,11 @@ impl ImageStore {
         root: Option<&Path>,
         private_directory: Option<&Path>,
     ) -> SandboxResult<PathBuf> {
-        let size_mib = if size_mib == 0 {
-            self.limits().default_size_mib
-        } else {
-            size_mib
+        let automatic_directory = size_mib == 0 && root.is_some();
+        let size_mib = match (size_mib, root) {
+            (0, Some(root)) => self.automatic_size_mib(root).await?,
+            (0, None) => self.limits().default_size_mib,
+            (size, _) => size,
         };
         let files = files(&self.ctx)?;
         self.initialize().await?;
@@ -355,7 +462,14 @@ impl ImageStore {
                 .await
                 .map_err(|error| file_error("create the work image", &path, error))?,
         );
-        let output = self.run_mkfs(&mkfs, &path, size_mib, root).await;
+        let output = async {
+            self.run_mkfs(&mkfs, &path, size_mib, root).await?;
+            if automatic_directory {
+                self.verify_formatter_reserve(&path).await?;
+            }
+            Ok(())
+        }
+        .await;
         match output {
             Ok(()) => Ok(path),
             Err(error) => {
@@ -363,6 +477,58 @@ impl ImageStore {
                 Err(error)
             }
         }
+    }
+
+    async fn verify_formatter_reserve(&self, path: &Path) -> SandboxResult<()> {
+        // Read through the high free-block count in the ext4 superblock.
+        const SUPERBLOCK: usize = 1024;
+        const END: usize = SUPERBLOCK + 0x15c;
+        let metadata = self
+            .cache_files()?
+            .read_file_prefix_async(self.cache_path(path).to_owned(), END as u64)
+            .await
+            .map_err(|error| file_error("read the formatted image capacity", path, error))?;
+        let invalid_metadata = || {
+            file_error(
+                "verify the formatted image capacity",
+                path,
+                "invalid ext4 free-space metadata",
+            )
+        };
+        let superblock = metadata.get(SUPERBLOCK..END).ok_or_else(invalid_metadata)?;
+        if superblock[0x38..0x3a] != [0x53, 0xef] {
+            return Err(invalid_metadata().into());
+        }
+        let word = |offset| {
+            let mut bytes = [0; 4];
+            bytes.copy_from_slice(&superblock[offset..offset + 4]);
+            u32::from_le_bytes(bytes)
+        };
+        let block_shift = word(0x18);
+        if block_shift > 6 {
+            return Err(invalid_metadata().into());
+        }
+        let high_blocks = if word(0x60) & 0x80 == 0 {
+            0
+        } else {
+            word(0x158)
+        };
+        let free_blocks = (u64::from(high_blocks) << 32) | u64::from(word(0x0c));
+        let free_bytes = free_blocks
+            .checked_mul(1024 << block_shift)
+            .ok_or_else(invalid_metadata)?;
+        let free_inodes = word(0x10);
+        let reserve = self.limits().auto_reserve_bytes;
+        if free_bytes < reserve || free_inodes == 0 {
+            return Err(SandboxError::InvalidSpec {
+                field: "image disk size".into(),
+                reason: format!(
+                    "the formatted image has {free_bytes} free bytes and {free_inodes} free inodes; require {reserve} free bytes and at least one free inode"
+                ),
+            }
+            .into());
+        }
+        Ok(())
     }
 
     async fn run_mkfs(
@@ -664,7 +830,7 @@ impl ImageStore {
     }
 
     async fn resolve_entry(&self, image: &ImageRef) -> SandboxResult<(PathBuf, ImageManifest)> {
-        let key = self.key_of(image).await?;
+        let (key, command) = self.reference_record(image).await?;
         let files = self.cache_files()?;
         let store = self.store_dir().join(&key);
         let path = self.cache_path(&store);
@@ -674,9 +840,12 @@ impl ImageStore {
             }
             .into());
         }
-        let manifest = read_manifest(&files, path).await?;
+        let mut manifest = read_manifest(&files, path).await?;
         manifest.check_schema()?;
         check_arch(&manifest)?;
+        if let Some(command) = command {
+            manifest.cmd = Some(command);
+        }
         Ok((store.join("rootfs.ext4"), manifest))
     }
 
@@ -862,10 +1031,10 @@ impl ImageStore {
             .map_err(|error| file_error("remove the image", &store, error))?;
         for directory in [self.tags_dir(), self.root.join(RELEASE_TAGS)] {
             for tag in list_cache_paths(&files, self.cache_path(&directory).to_owned()).await? {
-                let names_key = files
-                    .read_file_prefix_async(tag.clone(), 64)
+                let names_key = self
+                    .read_tag(&tag, directory == self.tags_dir())
                     .await
-                    .is_ok_and(|body| body == key.as_bytes());
+                    .is_ok_and(|(target, _)| target == key);
                 if names_key {
                     files
                         .remove_file_entry_async(tag.clone())
@@ -877,66 +1046,17 @@ impl ImageStore {
         Ok(())
     }
 
-    /// The resolution of one reference, without the arch check.
     async fn key_of(&self, image: &ImageRef) -> SandboxResult<String> {
-        match image {
-            ImageRef::Key(key) => {
-                if is_image_key(key) {
-                    Ok(key.clone())
-                } else {
-                    Err(SandboxError::InvalidSpec {
-                        field: "image".to_string(),
-                        reason: format!(
-                            "an image key is 32 lower-case hexadecimal characters: {key}"
-                        ),
-                    }
-                    .into())
-                }
-            }
-            ImageRef::Tag(name) => {
-                let path = if let Some(release) = ReleaseGuestName::parse(name) {
-                    self.release_tag(release)
-                } else if valid_tag(name) {
-                    self.tags_dir().join(name)
-                } else {
-                    return Err(SandboxError::InvalidSpec {
-                        field: "image".to_string(),
-                        reason: format!(
-                            "use a plain local tag or a versioned release name: {name}"
-                        ),
-                    }
-                    .into());
-                };
-                let body = self
-                    .cache_files()?
-                    .read_file_prefix_async(self.cache_path(&path).to_owned(), 64)
-                    .await
-                    .map_err(|_| SandboxError::NotFound {
-                        what: format!("image tag {name}"),
-                    })?;
-                let key = String::from_utf8_lossy(&body).trim().to_string();
-                if is_image_key(&key) {
-                    Ok(key)
-                } else {
-                    Err(SandboxError::Io {
-                        op: "read an image tag".to_string(),
-                        message: format!("the tag {name} does not name a key"),
-                    }
-                    .into())
-                }
-            }
-        }
+        self.reference_record(image).await.map(|(key, _)| key)
     }
 
     /// Writes one tag through a temporary file and a rename.
     async fn write_tag(&self, name: &str, key: &str) -> SandboxResult<()> {
-        if !valid_tag(name) {
-            return Err(SandboxError::InvalidSpec {
-                field: "tag".to_string(),
-                reason: format!("a tag is a plain file name: {name}"),
-            }
-            .into());
-        }
+        self.publish_tag(name, key.as_bytes().to_vec()).await
+    }
+
+    async fn publish_tag(&self, name: &str, bytes: Vec<u8>) -> SandboxResult<()> {
+        tag::validate_local_name(name)?;
         let files = self.cache_files()?;
         let directory = self.cache_path(&self.tags_dir()).to_owned();
         let target = directory.join(name);
@@ -951,7 +1071,7 @@ impl ImageStore {
             .map_err(|error| file_error("stage the image tag", &target, error))?;
         let staged_files = files.with_staging_lifetime(&stage);
         let record = temporary.join("tag");
-        write_output(&staged_files, &record, key.as_bytes().to_vec()).await?;
+        write_output(&staged_files, &record, bytes).await?;
         staged_files
             .rename_entry_async(record, target.clone())
             .await

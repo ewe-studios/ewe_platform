@@ -71,8 +71,10 @@ ewe_sandbox stop --host work-dev --name web
 ```
 
 Creation requires the owner email in both authentication modes.
-The default command uses the control-plane token `SANDBOX_TOKEN`. Use a distinct token for each plane.
-It makes no Cloudflare Access request.
+The default command uses the control-plane token `SANDBOX_TOKEN`. It makes no Cloudflare Access request.
+Use a distinct private token for each plane, including planes in separate accounts.
+The command uses the value you supply. A different host alias or storage directory does not change that value.
+Keep each token in its own private file for later registration.
 Set `CLOUDFLARE_API_TOKEN` and `SANDBOX_TOKEN` before you run it.
 The client saves the verified endpoint under the alias. If you omit `--host`, the alias is the plane name.
 Use the saved alias for later operations. Only creation needs the owner email.
@@ -93,20 +95,47 @@ Access mode removes the token reference before it reads secrets.
 Change who can connect in the Cloudflare Access dashboard.
 Redeploy preserves the dashboard policy.
 
+### Correct a permission error
+
+Use the preview operator with the permission checks on the client machine.
+Check the reported account, resource and operation. Keep any reported deployment identifier.
+For an authentication failure, check the selected credential and account.
+For a permission denial, ask the account administrator to grant access to the reported operation.
+Do not grant token management access only to inspect permissions.
+Keep the host registration and deployment records. Check the existing resources before retrying the same command.
+If the operator reports an ownership mismatch, stop and verify the selected host.
+Never delete a resource solely because its name matches.
+
+The macOS checks on 16 December 2026 use simulated Cloudflare responses.
+A denied container read stops deployment before any write. A later failure retains the known deployment identifier in the error.
+
 ### Recover after a creation conflict
 
 The client reserves the Worker name before it publishes an image or script.
 If two independent clients request the same plane, only one can reserve the name.
 The other client stops. It cannot replace the first client's Worker.
 
-On the original client, repeat the same project command after an interrupted upload.
-Keep the project records. They bind the owner and account to the immutable Worker identifier.
-If the receipt write fails, the client tries to release only its new, empty Worker.
-If the creation reply is lost, check the selected account with its administrator.
-Do not remove a Worker based on its name alone.
+On the original client, repeat the same provisioning command with the original inputs.
+Use the same account, owner, plane, Worker modules, and local guest image.
+For a project deployment, retain the project records. For a direct deployment, retain the configured host registry.
+The operator records confirmed identifiers before later provider changes.
+The incomplete attempt stays separate from the last verified deployment.
+Cloudflare Access must cover the selected Worker and its owner binding before the operator enables the protected address.
+Complete sign-in on the original client so the operator can verify the owner registration.
+
+If a provider reply is missing, check the reported operation in the selected account.
+An unconfirmed step stops the retry before another provider change.
+Ask the account administrator to identify the resource by its immutable identifier.
+Keep the receipt and the existing resources during this check.
+If a receipt write fails, the operator reports the confirmed identifier when the provider returned one.
+Never remove a Worker or container application based on its name alone.
 Use the [registration steps](how-to-deploy-a-remote-workload.md) to connect another client to the verified deployment.
 
-The [macOS checks](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#concurrent-personal-creation-for-2462) exercise this conflict with a local provider fixture.
+The [macOS retry check](../../tests/deploy/preset_engine/provisioning_resume.rs) uses simulated provider responses.
+It denies Access application creation after the bootstrap upload.
+A fresh client context reopens the receipt and creates the application without another Worker upload.
+A follow-up read failure leaves the application identifier available for retry.
+The deployment remains incomplete until the client verifies the owner registration.
 Live creation and recovery still need verification on an approved account.
 
 ## Give another user access
@@ -205,3 +234,22 @@ Both deployments stream a distinct reply for the same instance name.
 The check destroys both instances and confirms their removal.
 Remove both disposable deployments and their Access applications from the approved provider account.
 Verify that neither application or Worker remains. Remove the two local credential files.
+
+## Verify an agent session after a restart
+
+Use the Mac with Node.js, the project version of Wrangler, and the local preview Worker build.
+The [migration check](../../../../infrastructure/sandbox_worker/test/agent_migration.mjs) uses synthetic credentials and a local Durable Object.
+From `infrastructure/sandbox_worker`, run the following command. Set `EWE_WRANGLER_BIN` to the Wrangler JavaScript entry file.
+
+```sh
+node test/agent_migration.mjs build
+```
+
+The check sends an authenticated request to create an instance.
+It uses the saved Structured Query Language (SQL) record from before the storage pair is present.
+The authenticated owner sees the same session after the Worker binds the storage and after a second restart.
+A different owner binding on the original object cannot read that session.
+The original owner can still read the session when the verified binding returns.
+The check removes its local storage and makes no changes to a Cloudflare account.
+
+The check passed on Apple silicon with the local release Worker build and Wrangler 4.170.0.

@@ -30,6 +30,22 @@ The `loopback_plaintext` policy accepts callers on a loopback address.
 The `mtls` policy requires mutual Transport Layer Security (TLS).
 The `signed_access` policy also accepts a signed access token.
 
+### Continue a model turn after disconnect
+
+The default `cancel` policy stops an unfinished turn when the caller disconnects.
+Set `"model_disconnect_policy": "continue"` in the native service manifest to keep accepted turns running.
+For a Worker, set `AGENT_RPC_MODEL_DISCONNECT_POLICY` to `continue` in its configuration.
+The setting applies to both `Chat` and `ChatStream`.
+
+Submit a turn, wait until it starts, and disconnect the client.
+The same instance can accept its next turn after the current turn ends.
+The next turn reads the completed answer from the existing conversation.
+The default native host keeps conversations in process memory.
+The Worker keeps conversation history in the instance's Durable Object storage.
+Execution limits and `DestroyInstance` still stop an active turn.
+Native service shutdown stops turns that outlast the shutdown grace period.
+The [local checks](tests/connect_stream_tests.rs) use a controlled model and a loopback listener.
+
 ### Migrate model secret references
 
 Use the same reference object in a native service manifest and in the

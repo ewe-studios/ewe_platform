@@ -41,12 +41,12 @@ use crate::shared::host::{GuestMounts, GuestPower, SlaveHost};
 use crate::shared::ids::ExecId;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::{
-    Empty, ExecEventMsg, ExecInputRequest, ExecInputResponse, ExecRequest, ExecSignalRequest,
-    FileChunk, FileReadRequest, FileWriteAbortRequest, FileWriteBeginRequest,
-    FileWriteBeginResponse, FileWriteChunkRequest, FileWriteChunkResponse, FileWriteCommitRequest,
-    FileWriteCommitResponse, InfoRequest, PrepareRequest, PrepareResponse, ShutdownRequest,
-    SlaveInfo, UnpackAbortRequest, UnpackBeginRequest, UnpackBeginResponse, UnpackChunkRequest,
-    UnpackChunkResponse, UnpackCommitRequest, UnpackCommitResponse,
+    Empty, ExecEventMsg, ExecInputRequest, ExecInputResponse, ExecRequest, ExecResultEvent,
+    ExecResultRequest, ExecSignalRequest, FileChunk, FileReadRequest, FileWriteAbortRequest,
+    FileWriteBeginRequest, FileWriteBeginResponse, FileWriteChunkRequest, FileWriteChunkResponse,
+    FileWriteCommitRequest, FileWriteCommitResponse, InfoRequest, PrepareRequest, PrepareResponse,
+    ShutdownRequest, SlaveInfo, UnpackAbortRequest, UnpackBeginRequest, UnpackBeginResponse,
+    UnpackChunkRequest, UnpackChunkResponse, UnpackCommitRequest, UnpackCommitResponse,
 };
 use crate::shared::rpc::SlaveService;
 
@@ -636,7 +636,8 @@ impl SlaveService for Slave {
         let max = self.max_error_message();
         let prepared = to_connect(self.prepared(), max)?;
         let started = if request.msg.background {
-            self.start_background(&prepared, request.into_message())
+            let owner = to_connect(Self::background_owner(&request), max)?;
+            self.start_background(&prepared, request.into_message(), owner)
                 .await
         } else {
             exec::start(
@@ -654,6 +655,24 @@ impl SlaveService for Slave {
         }
     }
 
+    async fn exec_result(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<ExecResultRequest>,
+    ) -> ConnectResult<Pin<Box<dyn Stream<Item = ConnectResult<ExecResultEvent>> + Send>>> {
+        let max = self.max_error_message();
+        to_connect(self.prepared(), max)?;
+        let id = to_connect(Self::parse_exec_id(&request.msg.exec_id), max)?;
+        let owner = to_connect(Self::background_owner(&request), max)?;
+        let result = to_connect(
+            self.sessions
+                .result(&id, &self.ctx, owner.as_deref())
+                .and_then(|result| result.ok_or_else(|| Self::unknown_session(&id))),
+            max,
+        )?;
+        Ok(Box::pin(result.map(Ok)))
+    }
+
     async fn start_workload_program(
         &self,
         _ctx: RpcCtx,
@@ -664,7 +683,7 @@ impl SlaveService for Slave {
         let mut request = request.into_message();
         request.stdin = false;
         request.background = true;
-        let (_, events) = to_connect(self.start_background(&prepared, request).await, max)?;
+        let (_, events) = to_connect(self.start_background(&prepared, request, None).await, max)?;
         drop(events);
         Ok(Response::new(Empty {}))
     }
@@ -675,7 +694,8 @@ impl SlaveService for Slave {
         request: Request<ExecInputRequest>,
     ) -> ConnectResult<Response<ExecInputResponse>> {
         let max = self.max_error_message();
-        let answer = self.exec_input_inner(&request.msg);
+        let owner = to_connect(Self::background_owner(&request), max)?;
+        let answer = self.exec_input_inner(&request.msg, owner.as_deref());
         to_connect(answer, max).map(Response::new)
     }
 
@@ -685,7 +705,8 @@ impl SlaveService for Slave {
         request: Request<ExecSignalRequest>,
     ) -> ConnectResult<Response<Empty>> {
         let max = self.max_error_message();
-        let answer = self.exec_signal_inner(&request.msg);
+        let owner = to_connect(Self::background_owner(&request), max)?;
+        let answer = self.exec_signal_inner(&request.msg, owner.as_deref());
         to_connect(answer, max).map(|()| Response::new(Empty {}))
     }
 
@@ -928,8 +949,9 @@ impl Slave {
         &self,
         prepared: &PrepareRecord,
         request: ExecRequest,
+        owner: Option<String>,
     ) -> SandboxResult<(Arc<exec::Session>, SessionStream)> {
-        let reservation = exec::reserve_request(prepared, &self.sessions, &request)?;
+        let reservation = exec::reserve_request(prepared, &self.sessions, &request, owner)?;
         let ctx = self.ctx.clone();
         let children = Arc::clone(&self.children);
         let prepared = prepared.clone();
@@ -950,7 +972,11 @@ impl Slave {
     }
 
     /// The `exec_input` body.
-    fn exec_input_inner(&self, request: &ExecInputRequest) -> SandboxResult<ExecInputResponse> {
+    fn exec_input_inner(
+        &self,
+        request: &ExecInputRequest,
+        owner: Option<&str>,
+    ) -> SandboxResult<ExecInputResponse> {
         let prepared = self.prepared()?;
         if request.data.len() > prepared.limits().chunk_bytes as usize {
             return Err(slave_error(
@@ -963,7 +989,10 @@ impl Slave {
             ));
         }
         let exec_id = Self::parse_exec_id(&request.exec_id)?;
-        let session = self.session(&exec_id)?;
+        let session = self
+            .sessions
+            .input_session(&exec_id, owner)?
+            .ok_or_else(|| Self::unknown_session(&exec_id))?;
         let next_seq = match session.feed(request.seq, request.data.clone(), request.eof)? {
             exec::InputOutcome::Applied(next) | exec::InputOutcome::Duplicate(next) => next,
         };
@@ -971,7 +1000,11 @@ impl Slave {
     }
 
     /// The `exec_signal` body.
-    fn exec_signal_inner(&self, request: &ExecSignalRequest) -> SandboxResult<()> {
+    fn exec_signal_inner(
+        &self,
+        request: &ExecSignalRequest,
+        owner: Option<&str>,
+    ) -> SandboxResult<()> {
         self.prepared()?;
         if !(1..=64).contains(&request.signal) {
             return Err(slave_error(
@@ -981,9 +1014,12 @@ impl Slave {
             ));
         }
         let exec_id = Self::parse_exec_id(&request.exec_id)?;
-        match self.sessions.signal(&exec_id, request.signal) {
+        match self.sessions.signal_owned(&exec_id, request.signal, owner) {
             Ok(true) => Ok(()),
             Ok(false) => Err(Self::unknown_session(&exec_id)),
+            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+                Err(SandboxError::Unauthorized.into())
+            }
             // A program that ended already accepts the call and does nothing.
             Err(error) if error.raw_os_error() == Some(libc::ESRCH) => Ok(()),
             Err(error) => Err(slave_error(
@@ -994,10 +1030,20 @@ impl Slave {
         }
     }
 
-    fn session(&self, exec_id: &ExecId) -> SandboxResult<Arc<exec::Session>> {
-        self.sessions
-            .get(exec_id)
-            .ok_or_else(|| Self::unknown_session(exec_id))
+    fn background_owner<T>(request: &Request<T>) -> SandboxResult<Option<String>> {
+        use crate::shared::rpc::slave::BACKGROUND_OWNER_HEADER;
+        use foundation_netio::shared::http::SimpleHeader;
+
+        match request
+            .headers()
+            .get(&SimpleHeader::from(BACKGROUND_OWNER_HEADER.to_string()))
+        {
+            None => Ok(None),
+            Some(values) => match values.as_slice() {
+                [owner] if !owner.is_empty() => Ok(Some(owner.clone())),
+                _ => Err(SandboxError::Unauthorized.into()),
+            },
+        }
     }
 
     fn unknown_session(exec_id: &ExecId) -> foundation_errstacks::ErrorTrace<SandboxError> {

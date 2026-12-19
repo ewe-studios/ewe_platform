@@ -56,38 +56,7 @@ impl NativeHost {
     /// [`AgentRpcError::ModelLoad`] when `preload` is on and a model cannot
     /// load; [`AgentRpcError::Transport`] when an address cannot be bound.
     pub async fn start(config: NativeHostConfig, ctx: Ctx) -> AgentRpcResult<RunningServer> {
-        // Invariant I2: the insecure mode refuses a non-loopback bind before
-        // the host binds anything.
-        if config.security == NativeSecurity::InsecurePlaintext && !is_loopback_bind(&config.bind) {
-            return Err(state_error(format!(
-                "InsecurePlaintext refuses the non-loopback bind {:?}: it accepts any caller. \
-                 Bind a loopback address (127.0.0.1 or ::1), or use mTLS",
-                config.bind
-            )));
-        }
-
-        if config.unix_socket.is_some()
-            && (!cfg!(unix) || config.security != NativeSecurity::InsecurePlaintext)
-        {
-            return Err(state_error(
-                "the private Unix socket requires a Unix host and loopback_plaintext",
-            ));
-        }
-
-        if config.ingress_http1 && !matches!(config.security, NativeSecurity::IngressBearer { .. })
-        {
-            return Err(state_error(
-                "ingress_http1 requires the ingress bearer policy",
-            ));
-        }
-
-        if let NativeSecurity::IngressBearer { token } = &config.security {
-            if token.is_empty() || !token.expose().bytes().all(|byte| byte.is_ascii_graphic()) {
-                return Err(state_error(
-                    "ingress bearer token must contain visible ASCII",
-                ));
-            }
-        }
+        validate_listener_config(&config)?;
 
         let catalog = if let Some(catalog) = config.catalog.clone() {
             catalog
@@ -112,7 +81,7 @@ impl NativeHost {
         )?);
 
         let registry_trait: Arc<dyn crate::core::registry::InstanceRegistry> = registry.clone();
-        let service = Arc::new(AgentRpcService::new(
+        let service = AgentRpcService::new(
             registry_trait,
             catalog,
             config.registry.clone(),
@@ -124,7 +93,15 @@ impl NativeHost {
             }
             .into()],
             "native",
-        ));
+        )
+        .with_turn_spawner(Arc::new(|future| {
+            use foundation_core::valtron::{from_future, send};
+            send(from_future(future)).map_err(|error| {
+                AgentRpcError::Inference(format!("cannot schedule the accepted turn: {error}"))
+                    .into()
+            })
+        }));
+        let service = Arc::new(service);
 
         let keys = match &config.security {
             NativeSecurity::InsecurePlaintext => listener::HostKeys::Insecure,
@@ -164,6 +141,41 @@ impl NativeHost {
 
         listener::serve(&config, service, keys, &ctx, registry)
     }
+}
+
+fn validate_listener_config(config: &NativeHostConfig) -> AgentRpcResult<()> {
+    // Invariant I2: the insecure mode refuses a non-loopback bind before
+    // the host binds anything.
+    if config.security == NativeSecurity::InsecurePlaintext && !is_loopback_bind(&config.bind) {
+        return Err(state_error(format!(
+            "InsecurePlaintext refuses the non-loopback bind {:?}: it accepts any caller. \
+             Bind a loopback address (127.0.0.1 or ::1), or use mTLS",
+            config.bind
+        )));
+    }
+
+    if config.unix_socket.is_some()
+        && (!cfg!(unix) || config.security != NativeSecurity::InsecurePlaintext)
+    {
+        return Err(state_error(
+            "the private Unix socket requires a Unix host and loopback_plaintext",
+        ));
+    }
+
+    if config.ingress_http1 && !matches!(config.security, NativeSecurity::IngressBearer { .. }) {
+        return Err(state_error(
+            "ingress_http1 requires the ingress bearer policy",
+        ));
+    }
+
+    if let NativeSecurity::IngressBearer { token } = &config.security {
+        if token.is_empty() || !token.expose().bytes().all(|byte| byte.is_ascii_graphic()) {
+            return Err(state_error(
+                "ingress bearer token must contain visible ASCII",
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Why a host part failed to build.

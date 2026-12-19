@@ -9,7 +9,7 @@
 //! isolate. A bad or missing var stops the first request with a
 //! [`AgentRpcError::Config`] that names the var, never a secret value.
 
-use crate::core::config::{EnrollConfig, RegistryConfig, TurnLimits};
+use crate::core::config::{EnrollConfig, ModelDisconnectPolicy, RegistryConfig, TurnLimits};
 use crate::core::cors::CorsConfig;
 use crate::core::model::ApiModelConfig;
 use crate::error::{AgentRpcError, AgentRpcResult};
@@ -157,9 +157,7 @@ impl WorkerHostConfig {
         let public_url = required_var(bindings, "AGENT_RPC_PUBLIC_URL")?;
         let models: Vec<ApiModelConfig> = match optional_var(bindings, "AGENT_RPC_MODELS") {
             Some(json) => serde_json::from_str(&json).map_err(|error| {
-                AgentRpcError::Config(format!(
-                    "invalid AGENT_RPC_MODELS: {error}"
-                ))
+                AgentRpcError::Config(format!("invalid AGENT_RPC_MODELS: {error}"))
             })?,
             None => Vec::new(),
         };
@@ -179,10 +177,22 @@ impl WorkerHostConfig {
                 signing_key_secret: name,
                 enroll: EnrollConfig::default(),
             });
+        let disconnect_policy =
+            match optional_var(bindings, "AGENT_RPC_MODEL_DISCONNECT_POLICY").as_deref() {
+                None | Some("cancel") => ModelDisconnectPolicy::Cancel,
+                Some("continue") => ModelDisconnectPolicy::Continue,
+                Some(_) => {
+                    return Err(AgentRpcError::Config(
+                        "AGENT_RPC_MODEL_DISCONNECT_POLICY must be cancel or continue".into(),
+                    )
+                    .into());
+                }
+            };
         Ok(Self {
             public_url,
             models,
             registry,
+            turns: TurnLimits::default().with_model_disconnect_policy(disconnect_policy),
             cors,
             enrollment,
             binding_model: optional_var(bindings, "AGENT_RPC_BINDING_MODEL"),

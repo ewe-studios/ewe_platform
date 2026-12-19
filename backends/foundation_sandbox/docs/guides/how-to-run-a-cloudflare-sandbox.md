@@ -179,7 +179,70 @@ The program returns a reply for this run only after it receives the readiness pr
 The fixture uses two local projects and test assertions.
 Both projects activate the same name and return different service replies.
 The name lookup selects the current sandbox in each project.
-The fixture denies anonymous and foreign access. It stops both temporary workloads after the check.
+On macOS with Kiri, both owners also receive their exact reply through the authenticated `ContainerService/Fetch` remote procedure call (RPC).
+Anonymous requests and requests from another subject or project fail for both RPC paths.
+Each owner also uses its own identity with the other project's sandbox identifier.
+Both RPC paths return an error with no service bytes.
+A direct Hypertext Transfer Protocol (HTTP) request to the same service path returns status 404.
+The fixture stops both temporary workloads after the check.
+
+### Check a rejected upload
+
+On the Mac, use the preview Worker module and Wrangler from the class check.
+The [local upload check](../../../../infrastructure/sandbox_worker/test/access-workload.mjs) runs without a guest image.
+Leave `EWE_PRIVATE_SERVICE_FIXTURE_IMAGE` unset for this check. Run from the repository root.
+
+```sh
+node infrastructure/sandbox_worker/test/access-workload.mjs
+```
+
+Expect one error and no receipt for each oversized part, incorrect digest or incomplete upload.
+The next upload uses the same name and a valid 64 kibibyte part. Expect one receipt.
+The local check disposes of the Worker. It does not start a workload or create cloud resources.
+This check passed on Apple silicon with the release Worker module.
+On Dark Tower Linux, all 13 [workload checks](../../tests/cloudflare/workload.rs) pass with simulated storage.
+The service removes rejected parts and receipts. An interrupted upload cannot activate and expires at the cleanup alarm.
+The same storage accepts a valid replacement after cleanup.
+
+For a deployment, correct the file and follow the [remote workload guide](how-to-deploy-a-remote-workload.md).
+Use the new receipt for that upload. A status lookup must never start a second deployment.
+
+### Read a workload receipt
+
+Use the same authenticated control plane session that uploaded the workload.
+Send the original receipt to the `WorkloadStatus` remote procedure call (RPC).
+A pending result permits one activation before expiry. An activating result means the host accepted it.
+A ready result includes the selected deployment identifier.
+After Stop, the same request returns the saved result as inactive. It does not start the workload.
+The host rejects another `WorkloadActivate` request with the same receipt.
+A different user cannot read the result.
+
+Run the local [Worker check](../../../../infrastructure/sandbox_worker/test/access-workload.mjs) on the Mac.
+It checks status with the original owner. It also verifies cleanup and rejects a forced identifier collision.
+Use Kiri to include the program activation and Stop checks.
+
+### Check activation after the client disconnects
+
+Use the Mac, Kiri, and the local Worker check above.
+The check stages a program that waits four seconds before it starts listening.
+It reads acceptance, closes the response stream, and finds the original deployment by name.
+The authenticated owner also reads the completed result with the original receipt.
+The service returns the same startup marker before and after the receipt readback.
+After the stop, the same receipt returns the saved result and the name stays available.
+A second activation uses a two-second Connect deadline for the observer.
+The client reads acceptance and then receives a `deadline_exceeded` response.
+The host continues within its configured execution limit and selects the original receipt.
+The same startup marker and post-stop readback checks pass for this activation.
+Both checks passed on Apple silicon with Kiri, Wrangler 4.170.0, and the release Worker build.
+
+The same local check sends `Stop` and `Kill` in separate runs after acceptance and before selection.
+Each command waits for that activation to finish, then removes the workload.
+Both commands succeed on the Mac with Kiri. The name has no selected workload after each command.
+
+The [offline receipt checks](../../tests/cloudflare/workload.rs) reopen the same simulated storage on macOS.
+A new handler rejects a second request to activate the same upload during startup or after a failure.
+Only the original caller in the original project can read the saved result.
+These checks use local storage. They do not restart a hosted Worker.
 
 ## Filesystem snapshots
 

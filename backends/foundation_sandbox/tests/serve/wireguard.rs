@@ -33,6 +33,12 @@ use foundation_wireguard::native::overlay_connector::OverlayConnector;
 use foundation_wireguard::native::{WgConfig, WgHandle, WgNode};
 use foundation_wireguard::WgSeed;
 
+#[cfg(all(feature = "native-wireguard", feature = "deploy-cloudflare-cli"))]
+#[path = "wireguard_saved.rs"]
+mod saved;
+#[path = "wireguard_terminal.rs"]
+mod terminal;
+
 const CERT: &[u8] = include_bytes!("../../../foundation_netio/tests/fixtures/quic_cert.pem");
 const KEY: &[u8] = include_bytes!("../../../foundation_netio/tests/fixtures/quic_key.pem");
 const CA: &str = include_str!("../../../foundation_netio/tests/fixtures/quic_ca.pem");

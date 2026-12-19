@@ -6,6 +6,8 @@
 pub(crate) mod support;
 
 mod control;
+#[cfg(all(target_os = "linux", feature = "images"))]
+mod directory;
 /// The libkrun disk tests need the libkrun driver and its simulation helpers.
 #[cfg(all(unix, feature = "libkrun"))]
 mod disks;

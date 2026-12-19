@@ -3465,3 +3465,204 @@ The caller test cannot verify continued service work after a disconnect.
 The offline installer needs every matching guest archive from the catalog, including Python.
 A diagnostic boot with a copied operator cannot verify the privileged installation path.
 The production key rejects the temporary signature. The version 6 catalog remains mandatory for release.
+
+## Portable demo contents
+
+A producer storage binding belongs to its original host. The downloaded demo needs its own binding.
+The installer prepares tools. The image list command initializes local storage before the demo copies verified payloads.
+Only image data, kernel entries, tags and the recipe lock belong in the portable cache.
+
+## Service operation recovery on 16 December 2026
+
+An image recipe can omit its startup command. A deployment still needs one.
+Both paths verify the archive before acceptance. Only the image builder accepts a recipe without a startup command.
+The guest retains command output and its verified owner together. A host restart can then reconnect to a surviving guest.
+An operator-only lookup table loses that binding at restart.
+
+## Firecracker test storage
+
+Staging assets before binding the host leaves the cache outside the selected storage pair.
+Use the host's artifact store. Give both recovery processes the same set of private registry, state and cache directories.
+
+The guest lifecycle check looks for the text of a blocking read call.
+Name the in-memory operation for the event it returns. Keep the check for file reads.
+
+Dark Tower uses mode 0555 for its root directory. Only a root-owned Linux filesystem root ancestor can use this mode.
+The controlled prefix and all other ancestors still require mode 0755 and root ownership.
+
+The reduced operator omits Cloudflare deployment. Compile the deployment fields only with that feature.
+Keep the preset payloads on the heap to reduce the size of the selection value.
+
+Compare the credential objects directly in tests. Their debug output hides the contents if an assertion fails.
+Reopen the named host registry with a fresh context to exercise the restart path.
+
+A package checksum covers the archive. Compare the standalone guest with the embedded bytes to check that both deliver the same guest.
+Verify the signed catalog and installed behavior separately.
+
+A successful lookup cannot show whether the operator reads the full disk.
+Count full reads and check the saved record after each repeated lookup.
+Use the explicit verification command to detect damage in manual mode.
+
+## Automatic capacity and isolated operator tests
+
+Automatic capacity and exact capacity need different cache keys. Include the reserve and ceiling in the automatic key.
+The concurrent build fixture must derive its expected key from the options it supplies.
+The operator checks the formatted disk before it publishes a directory image.
+A private home directory alone does not isolate a startup test. The operator also checks the runtime directory for existing installations.
+
+## Command launch timing
+
+The process collector reads the same clock as the executor. A clock read cannot identify the launch step reliably.
+The testing feature injects a callback after registration and before the launch reply.
+The test waits for the callback and sends cancellation on a separate connection.
+
+On Windows, default diagnosis opens the local state directory. The explicit libkrun checks use the platform capability report directly.
+Use a fresh profile per command to measure these effects independently.
+
+The reduced operator build omits the personal registration path. Run strict checks with the full operator features.
+The grouped request preserves the identity fields. The original registration method keeps its signature with one argument-count lint exception.
+
+The release stores the preset kernels in separate recipe archives.
+Compare each manifest entry with its recipe archive and check the kernel inside that archive.
+
+The preset input archive contains the Docker index reference. The assembly job compares the actual index with both platform digests.
+Check the job result and the archive together.
+
+A successful service lookup does not prove that the owner can fetch a reply through a specific port.
+Check the named service and the container port separately. Verify the response bytes on both paths.
+
+Use the catalog, guest disks, kernel and preset disk from one production run.
+The earlier version 3 staging check cannot verify the agent preset in the version 6 cache.
+
+The same guest capability request verifies the packaged agent on Linux Firecracker and macOS libkrun.
+A local capability reply verifies the installed service without a live model request.
+
+The public bootstrap script runs the operator installation before it returns.
+A separate operator installation checks reuse of the private runtime and cache.
+The release contains a manifest and signature in addition to the 23 payloads and their checksums.
+
+## Firecracker issue review on 16 December 2026
+
+The test uses Cargo’s operator path. Searching for the former network executable misses the linked implementation.
+The hosted runner can open the virtualization device after the image build. This alone does not prove guest startup.
+
+## Public Linux installation on 16 December 2026
+
+The 150-second limit interrupts active disk preparation. The full run exits within two seconds of the final message.
+The next process can lock the existing guard file. This run does not exclude the intermittent shutdown problem in #2139.
+
+## Master verification on 16 December 2026
+
+The context export test checks both output files and excludes an extra directory at the provider root.
+The size test uses a valid receipt one byte above the configured limit.
+The store must read the disk again before it can replace that receipt.
+
+The hosted release command supplies an explicit program. The simulated guest tests also check command selection when the caller omits it.
+
+## Explicit recovery socket on 16 December 2026
+
+The named operator can ignore the legacy address variable. Use `--connect` to select a custom socket for each control call.
+
+## Two-agent Firecracker check on 16 December 2026
+
+The [failed hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49700324346/job/153095795665) sent the example directory to Docker.
+Cargo needs the root workspace to resolve inherited settings. Export tracked workspace inputs from the selected commit.
+The disk builder starts a guest to add files. Configure the jail before building the disk.
+Bind the empty storage directories before installation writes assets.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
+
+## Linux libkrun and stable Cargo on 16 December 2026
+
+The [hosted reader build](https://github.com/ewe-studios/ewe_platform/actions/runs/49707480764) loads nightly compiler settings from mise.
+Stable Cargo rejects these settings before compilation. Install the checksum-verified protocol compiler separately.
+Use the release toolchain for the linked operator.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+
+## Wake sources on 16 December 2026
+
+Two ready events can share one wake. Separate the events with independent barriers to check two wake notifications.
+An immediate error never exercises a waiting source without a wake callback.
+The native operator uses a queue with wake support. The Worker uses an asynchronous channel.
+A custom source can wait without wake support. Distinguish that case from an executor with runnable work.
+
+## Linux streaming evidence on 16 December 2026
+
+The forced pipe readiness test covers unread data on the guest process pipe.
+The original failure involves the response stream on a network connection.
+Repeated successful guest tests cannot prove that the connection always wakes after a readiness change.
+
+## Linux tunnel request types on 16 December 2026
+
+The Linux tunnel control request type depends on the target C library.
+The portable implementation uses `libc::Ioctl`. The static guest build does not enable the tunnel feature.
+The automated check must select that feature explicitly.
+
+## Firecracker build libraries on 16 December 2026
+
+The build script links the shared system call filter library. The static operator needs the archive.
+Check both paths before compiling the linked operator.
+
+## Image command verification on 16 December 2026
+
+The operator owns image command dispatch. Its test uses the current parser and a simulated guest.
+The separate importer test verifies Docker cleanup. A physical guest boot requires an independent check.
+
+## Docker import cleanup on 16 December 2026
+
+A Docker ancestor filter includes unrelated containers from the same image.
+Check the exact container identifier and the unique source alias before cleanup.
+A guest command can consume input from the script that runs it. Redirect empty input for a noninteractive check.
+
+## Image test isolation on 16 December 2026
+
+The image test can return early when it cannot find an external Firecracker executable.
+A successful test process alone cannot prove that the linked operator ran a jailed guest.
+Use a unique Docker source tag. The fixed ownership tag already exists on Dark Tower.
+
+The first generated archive lacked numeric ownership fields. The disk builder rejected it.
+Set the user number, group number and timestamp before computing the header checksum.
+The counting stream measures outstanding input bytes. It cannot measure total heap use.
+
+A temporary Docker tag alone does not isolate the imported sandbox image.
+The ownership test uses private registry, state and cache directories as well.
+
+## Installer timing on 16 December 2026
+
+Measure first installation time separately from the time between the success message and process exit.
+On Dark Tower, the signed operator still extracted the agent disk after five minutes.
+A 150-second limit on the entire command cannot distinguish that work from a shutdown failure.
+
+Shell command substitution removes trailing newlines. Compare guest output files with the expected bytes.
+A missing private Docker socket permits a negative control without changing the host daemon.
+
+## Docker export on 16 December 2026
+
+Docker requires a command when it creates the export container, even when the container never starts.
+Use a temporary command only when the source has no entry point or command.
+Build the image manifest from the original configuration and the explicit import options.
+A second import with the same source and capacity can reuse the first manifest. Test this case separately.
+
+## Local image tag defaults on 16 December 2026
+
+A disk key identifies the source, architecture, and capacity. The command has no effect on the disk contents.
+A shared immutable manifest keeps the first disk command. A local tag can specify a different command.
+The store reads the key and command from one record. An atomic replacement keeps readers from seeing a partial update.
+A no-command reimport keeps an existing tag command only when the tag still selects the same disk.
+The image removal scan reads both plain keys and versioned records so it removes each alias of the shared disk.
+The streaming test checks the spool length with a checked conversion. The test fails if the size exceeds the process range.
+
+## Firecracker installation timing on 16 December 2026
+
+Measure shutdown from the final asset message. A cached installation can still spend several minutes on extraction before that message.
+
+## Jail input permissions on 16 December 2026
+
+The file creation mask can remove read access for the jail monitor. Set the intended permissions through the new file descriptor.
+
+## One-command installation on 16 December 2026
+
+Bash reads the public command from a pipe. The release installer needs its own file path and a public key beside it.
+The site script creates a private directory for both files. It checks both digests and starts the installer from that directory.
+The release installer checks the signature and the package contents. The user supplies no key.

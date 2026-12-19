@@ -10,7 +10,10 @@ mod verify;
 
 pub(crate) use activate::remember_selected_stop;
 pub use activate::NativeWorkloads;
-pub(crate) use pending::{activation_events, PendingWorkloads, WorkloadCaller};
+pub(crate) use pending::{
+    activation_events, observe_activation, save_receipt_status, ActivationBudget, PendingWorkloads,
+    WorkloadCaller,
+};
 pub use preset::WorkloadStartupSecrets;
 
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
@@ -99,7 +102,31 @@ pub async fn stage_workload<F: AsyncVfsFileSystem + 'static>(
     rpc_limits: &SandboxLimits,
     artifact_limits: &ArtifactLimits,
 ) -> SandboxResult<StagedWorkload<F>> {
-    verify::check_begin(begin, artifact_limits)?;
+    stage_archive(ctx, fs, begin, input, rpc_limits, artifact_limits, true).await
+}
+
+#[cfg(feature = "images")]
+pub(crate) async fn stage_image_context<F: AsyncVfsFileSystem + 'static>(
+    ctx: &Ctx,
+    fs: Arc<F>,
+    begin: &WorkloadBegin,
+    input: DecodedUpload<'_>,
+    rpc_limits: &SandboxLimits,
+    artifact_limits: &ArtifactLimits,
+) -> SandboxResult<StagedWorkload<F>> {
+    stage_archive(ctx, fs, begin, input, rpc_limits, artifact_limits, false).await
+}
+
+async fn stage_archive<F: AsyncVfsFileSystem + 'static>(
+    ctx: &Ctx,
+    fs: Arc<F>,
+    begin: &WorkloadBegin,
+    input: DecodedUpload<'_>,
+    rpc_limits: &SandboxLimits,
+    artifact_limits: &ArtifactLimits,
+    require_startup: bool,
+) -> SandboxResult<StagedWorkload<F>> {
+    verify::check_begin(begin, artifact_limits, require_startup)?;
     let directory = format!("/upload-{}", SandboxId::generate(ctx));
     let mut stage = start_stage(fs, directory).await?;
     receive_archive(ctx, &stage, begin, input, rpc_limits).await?;

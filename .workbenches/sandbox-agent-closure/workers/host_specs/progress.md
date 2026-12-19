@@ -402,7 +402,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | Unspecified | Open | Local linked boot passed | Build a self-contained sandbox host with vendored Firecracker source |
 | [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) | low | Open | Task 03 checks the surviving monitor and both socket owners. Linux Arm64 tests pass. Live restart proof remains open. | Firecracker cannot reattach an existing guest after a daemon restart |
 | [#1430](https://github.com/ewe-studios/ewe_platform/issues/1430) | medium | Open | Linked route supersedes helper | foundation_sandbox: the test host cannot find the agent-fc-net binary |
-| [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Open | Tower kernel tests passed | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
+| [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Closed | All nine named kernel checks pass on Linux. | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Open | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Open | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
 | [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
@@ -431,7 +431,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2095](https://github.com/ewe-studios/ewe_platform/issues/2095) | low | Closed | Draft profiles passed | foundation_wireguard reports unused native dependencies without features |
 | [#1249](https://github.com/ewe-studios/ewe_platform/issues/1249) | low | Open | Tower musl build passed | foundation_nativeapis: the TUN data plane does not build for musl (ioctl request type) |
 | [#529](https://github.com/ewe-studios/ewe_platform/issues/529) | medium | Open | Native Windows failure reproduced | foundation_wireguard: does not compile on Windows (Unix-only fd and socket paths) |
-| [#331](https://github.com/ewe-studios/ewe_platform/issues/331) | low | Open | Mac data-plane check passed | foundation_wireguard dataplane_tests has unused imports on non-Linux hosts |
+| [#331](https://github.com/ewe-studios/ewe_platform/issues/331) | low | Closed | Linux imports are conditional on master. The Mac data plane check passes. | foundation_wireguard dataplane_tests has unused imports on non-Linux hosts |
 | [#225](https://github.com/ewe-studios/ewe_platform/issues/225) | low | Open | Gap confirmed | wireguard poll timeouts are constants instead of configuration |
 | [#224](https://github.com/ewe-studios/ewe_platform/issues/224) | low | Open | Gap confirmed | wireguard RelayFrame encode panics on a payload over 2048 bytes |
 | [#222](https://github.com/ewe-studios/ewe_platform/issues/222) | low | Open | Warning absent on Mac | foundation_wireguard build reports an irrefutable if let warning in netio |

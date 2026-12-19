@@ -55,6 +55,14 @@ async fn invoke(ctx: &Ctx, args: &[&str]) -> i32 {
 const IMAGE_COMMAND: &[&str] = &["/bin/echo", "from the image"];
 
 fn image_harness(seed: u64, exit: i32) -> (Harness, Arc<ScriptedSlave>) {
+    image_harness_for_driver(seed, exit, SimDriver::new(DriverId::Firecracker))
+}
+
+fn image_harness_for_driver(
+    seed: u64,
+    exit: i32,
+    driver: SimDriver,
+) -> (Harness, Arc<ScriptedSlave>) {
     assert!(
         std::env::var_os("EWE_SANDBOX_CONNECT").is_none(),
         "the local CLI fixture must have no remote endpoint"
@@ -69,7 +77,7 @@ fn image_harness(seed: u64, exit: i32) -> (Harness, Arc<ScriptedSlave>) {
     ]);
     let harness = Harness::build(
         seed,
-        Arc::new(SimDriver::new(DriverId::Firecracker)),
+        Arc::new(driver),
         &slave,
         FakeDockerApi::new(),
         Some("/bin/mkfs.ext4"),
@@ -205,6 +213,76 @@ fn cli_run_uses_the_manifest_command() {
             .any(|call| matches!(call, SlaveCall::Exec { argv, .. } if argv == IMAGE_COMMAND)));
         assert_eq!(slave.call_count("shutdown"), 1);
         assert_eq!(invoke(&harness.ctx, &["image", "rm", TAG]).await, 0);
+    });
+}
+
+/// [Keep a different default command for each local tag](../../../docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag).
+#[test]
+fn cli_run_dispatches_the_selected_tag_command_and_one_run_override() {
+    let _serial = crate::control::support::serial();
+    let driver = SimDriver::new(DriverId::Firecracker).with_fresh_substrate();
+    let (harness, slave) = image_harness_for_driver(2605, 9, driver);
+    slave.with_repeating_shutdown_exit(harness.driver.substrate());
+    for _ in 0..3 {
+        slave.with_exec_events(vec![
+            ExecEventKind::Started { pid: 42 },
+            ExecEventKind::Exit {
+                code: Some(9),
+                signal: None,
+            },
+        ]);
+    }
+    let source = format!("docker:{IMAGE}");
+    crate::pool::block_on(async {
+        for (tag, command) in [
+            ("first", r#"["/bin/echo","first"]"#),
+            ("second", r#"["/bin/echo","second"]"#),
+        ] {
+            let arguments = [
+                "image",
+                "import",
+                &source,
+                "--tag",
+                tag,
+                "--guest-disk-size-mib",
+                "64",
+                "--cmd",
+                command,
+            ];
+            assert_eq!(invoke(&harness.ctx, &arguments).await, 0);
+        }
+
+        for (tag, extra) in [
+            ("first", &[][..]),
+            ("second", &[][..]),
+            ("second", &["--", "/bin/echo", "override"][..]),
+            ("second", &[][..]),
+        ] {
+            let mut args = vec!["run", "--image", tag, "--network", "none"];
+            args.extend_from_slice(extra);
+            assert_eq!(invoke(&harness.ctx, &args).await, 9);
+        }
+
+        let commands = slave
+            .calls()
+            .into_iter()
+            .filter_map(|call| match call {
+                SlaveCall::Exec { argv, .. } => Some(argv),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            commands,
+            [
+                ["/bin/echo", "first"],
+                ["/bin/echo", "second"],
+                ["/bin/echo", "override"],
+                ["/bin/echo", "second"],
+            ]
+        );
+        assert_eq!(slave.call_count("shutdown"), 4);
+        assert_eq!(harness.export_calls(), 1);
+        assert_eq!(invoke(&harness.ctx, &["image", "rm", "first"]).await, 0);
     });
 }
 

@@ -165,9 +165,12 @@ pub async fn handle_authenticated(mut request: Request, env: Env) -> worker::Res
     if let Err(error) = authorize(header.as_deref(), &token) {
         return connect_error_response(&request, &[], error.current_context().clone());
     }
-    if request.headers().has(WORKLOAD_OWNER_HEADER)? {
+    let exec_caller = foundation_sandbox::shared::cloudflare::routing::EXEC_CALLER_HEADER;
+    if request.headers().has(WORKLOAD_OWNER_HEADER)? || request.headers().has(exec_caller)? {
         request = request.clone_mut()?;
-        request.headers_mut()?.delete(WORKLOAD_OWNER_HEADER)?;
+        let headers = request.headers_mut()?;
+        headers.delete(WORKLOAD_OWNER_HEADER)?;
+        headers.delete(exec_caller)?;
     }
     handle_authorized(request, env, None).await
 }
@@ -280,6 +283,17 @@ async fn handle_authorized(
                 }
             }
             forward(&env, binding, id.as_str(), &request, &body, Some(&id)).await
+        }
+        RouteTarget::WorkloadStatus(id) => {
+            forward(
+                &env,
+                SANDBOX_BINDING,
+                id.as_str(),
+                &request,
+                &body,
+                Some(&id),
+            )
+            .await
         }
         RouteTarget::WorkloadActivate(id)
         | RouteTarget::Sandbox(id)

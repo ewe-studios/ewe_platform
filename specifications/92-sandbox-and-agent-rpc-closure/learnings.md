@@ -1879,7 +1879,7 @@ At 30 days, the two versions cost approximately USD 0.1184 before test operation
 ## First ownership write in Google Cloud provisioning
 
 The test-state guard retains files that exist on failure.
-The Google Cloud provider first saves ownership after provisioning.
+Before the repair, the Google Cloud provider first saved ownership after provisioning.
 If this save and direct rollback both fail, the guard has no durable record to retain.
 [#2363](https://github.com/ewe-studios/ewe_platform/issues/2363) tracks the provider fix.
 
@@ -1973,3 +1973,146 @@ The test now uses the same bytes on all systems.
 The native Arm64 builder in Kiri uses a Linux compiler cache wrapper.
 The Mac wrapper cannot run inside that container. A command-specific setting preserves the shared host configuration.
 Check each child digest in the remote image index after upload.
+
+## Block range reads
+
+The Cloudflare object metadata does not carry the response body.
+Use the object body stream after checking for a missing object.
+Limit the stream to the requested length. Report a short range separately from a missing object.
+
+## Worker startup time
+
+The original timeout also measured the first optimized compilation.
+Prepare the Worker before the test starts. Keep the runtime readiness deadline unchanged.
+
+## Native cloud test selection
+
+The existing live workflow exercises the web service backend. The native client needs an independent selector and certificate bundle.
+A skipped test can exit successfully. Record the two owned key version states before accepting a live result.
+
+## Recovery from retained key service state
+
+The file store keeps a lock next to the resource directory.
+The first replay check rejects this valid layout before it reaches the fake provider.
+Check the lock type, owner, length and permissions. Reject unknown entries.
+Remove the lock only after the provider confirms that the original record is absent.
+
+## Rename checks
+
+The implementation commit changes the negative example in scenario B6 along with the package references.
+Compare negative examples with the original goal table after a package rename.
+
+The original files in both formatter reports already pass. Check each full package with the pinned formatter.
+A method chain in the wire adapter and imports in the Worker storage module still fail on the candidate.
+
+The public version 6 catalog and Worker archive come from the same signed release.
+The local capability check needs no model provider credential.
+
+A successful update of one unrelated package does not test the security update for the workspace.
+The linked operator requires the prepared Firecracker and utility crate paths before Cargo can resolve dependencies.
+The unmodified upstream source lacks the local patches.
+
+## Reactor formatting on 16 December 2026
+
+The pinned formatter orders the channel import before the shared pointer import in the lost-read test.
+It also removes the trailing comma after the empty cancellation arm.
+
+## Provider fixture on 16 December 2026
+
+A zero processor limit rejects the request before root validation. One virtual processor lets the test reach the expected root error.
+
+## Signed installation guide on 16 December 2026
+
+The installer needs a file path, a trusted public key and an explicit tag.
+Sending its contents directly to Bash loses the path to the public key.
+The former site path returns status 404. The current site still serves an earlier installer.
+A successful installation from a release archive alone does not verify the website.
+
+## Registry package verification on 16 December 2026
+
+The package dry run builds the archive against registry dependencies. Workspace tests alone can use a local method before its release.
+The nested example and test locks do not select packages for the signed Sandbox release.
+
+## Public website on 16 December 2026
+
+The privileged installer checks each parent of its package directory. The runtime home uses mode 0700.
+Use separate package and binary directories under the root-owned prefix. Keep the runtime home and jail private.
+
+The registry build verifies the published dependency versions together. The earlier grouped test results do not provide a separate count for each adapter version.
+
+## Cloudflare deployment archive on 16 December 2026
+
+The generated module requires the shared client feature. Each adapter also needs its own client group.
+A workspace build can use generated source that differs from the published archive at the same version.
+Check the generated request alias and the edit request type together before changing package versions.
+
+The registry build compiles the client crates before the deployment adapter. A later adapter failure can identify a separate request type mismatch.
+
+## Public Linux sample on 16 December 2026
+
+[Run 49704645862](https://github.com/ewe-studios/ewe-sandbox/actions/runs/49704645862) verifies the released guest and kernel.
+Firecracker returns `Hello from the sandbox.`
+The privileged installer checks package directory ownership. Separate the package paths from the private home and keep its permissions.
+
+## Two-agent Firecracker check on 16 December 2026
+
+The [failed hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49700324346/job/153095795665) sent the example directory to Docker.
+Cargo needs the root workspace to resolve inherited settings. Export tracked workspace inputs from the selected commit.
+The disk builder starts a guest to add files. Configure the jail before building the disk.
+Bind the empty storage directories before installation writes assets.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
+
+## Linux libkrun and stable Cargo on 16 December 2026
+
+The [hosted reader build](https://github.com/ewe-studios/ewe_platform/actions/runs/49707480764) loads nightly compiler settings from mise.
+Stable Cargo rejects these settings before compilation. Install the checksum-verified protocol compiler separately.
+Use the release toolchain for the linked operator.
+
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+
+## Registry compatibility on 16 December 2026
+
+Withdrawing a package prevents new selections. It leaves existing lockfiles unchanged.
+Check both the registry index and each tracked lockfile before closing a compatibility report.
+The strict catalog reader has a separate version line.
+
+The Worker creation request and the edit request previously shared a generated type.
+Changing the creation schema can rename the type used by edits and responses.
+Check the request bytes and assignments to existing public types in the same consumer.
+
+## Firecracker build libraries on 16 December 2026
+
+The build script links the shared system call filter library. The static operator needs the archive.
+Check both paths before compiling the linked operator.
+
+## Cloudflare package checks on 16 December 2026
+
+A workspace test uses the local generated clients. An extracted package resolves published dependencies.
+The same deployment source can pass all workspace tests and fail archive compilation.
+A consumer that passes a group object between two clients detects a split in their shared type versions.
+
+## Partial ownership on 16 December 2026
+
+A list of confirmed versions alone cannot distinguish a rejected second request from a lost response.
+The original provider also kept both versions in memory until the last write.
+When that write and cleanup failed, a new client found no record and sent no cleanup request.
+Reserve the record first. Record the next intent with the confirmed version.
+A persistent storage failure can prevent confirmation from reaching disk. Keep the earlier intent and report the errors.
+
+The hosted client job and the provider suite exercise different boundaries.
+The provider suite verifies that stopping one emulator leaves a second instance available.
+The hosted client job checks communication with the emulator.
+
+The linked operator needs generated manifests before Cargo can read its local dependencies.
+A prepared checkout can pass the locked dependency check while a clean update stops before resolution.
+
+## Published type names on 16 December 2026
+
+The first request in a group can change when one operation receives its own type.
+Keep the published name of the shared type for the remaining operations.
+Cargo needs the real source targets for dependency resolution. Copying only the manifests does not prepare a clean checkout.
+
+## Authentication profiles on 16 December 2026
+
+The native route fixture checks the relying party domain during startup. The standard server-test profile skips this initialization.
