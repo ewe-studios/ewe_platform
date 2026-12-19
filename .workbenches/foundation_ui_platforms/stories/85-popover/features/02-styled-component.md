@@ -4,6 +4,12 @@
 
 The themed view presents the trigger and its temporary form. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Form, List, Right click, Custom style, Async submenu, Boundary (partial)](../../../design/explorer-review/reference/light/52-popover.jpg)](../../../design/explorer-review/reference/light/52-popover.jpg)
+
+Light theme. Default, Form, List, Right click, Custom style, Async submenu, Boundary (partial). See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 A trigger sits near the window edge. I open a popover near the window boundary. Check that the body and dismissal control stay within reach.

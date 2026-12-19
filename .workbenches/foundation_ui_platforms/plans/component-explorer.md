@@ -49,6 +49,18 @@ flowchart TD
 - For example, compare the [vertical Carousel](../design/explorer-review/reference/states/kit-carousel-vertical.png) with the [initial page](../design/explorer-review/reference/light/12-carousel.jpg).
 - Use the [Editor completion window](../design/explorer-review/reference/states/kit-editor-completions.png) only for the completion example.
 
+### Where to find an example
+
+Read the [Settings story](../stories/26-settings/STORY.md) for the user outcome.
+Compare the [styled control](../stories/26-settings/features/02-styled-component.md) with the original Kit images.
+Read the [gallery scenarios](../stories/26-settings/features/03-story.md#scenarios) for the expected results.
+Use the [check](../stories/26-settings/checks/04-acceptance/check.md) for the steps to collect evidence.
+
+Keep each rule and its examples in the same numbered feature document.
+Show the assigned Kit views beside the story outcome and the visual requirements.
+Identify shared pages. State when no capture shows the requested state.
+Use the base preview only to identify the component. Check its behavior without a renderer.
+
 ### Acceptance
 
 1. Check each component story, its three features, plans, source notes and assigned images.
@@ -70,7 +82,7 @@ Use the same compiler for Kit and its graphics dependencies. Enable test support
 Compare the visible cards before and after each key. Check focus and pointer targets separately.
 For example, [Vertical Carousel](../stories/101-carousel/checks/04-acceptance/visuals.md#vertical-archive-geometry) shows two cards. The story clips both arrow buttons.
 Use a native window only for checks that require actual operating system input or focus.
-Keep the [Date Picker application](../stories/38-date-picker/checks/04-acceptance/confirmation.feature) separate from the [Kit gallery](../stories/38-date-picker/checks/04-acceptance/gallery.feature).
+Keep the [Date Picker application](../stories/38-date-picker/features/01-base.md#scenarios) separate from the [Kit gallery](../stories/38-date-picker/features/03-story.md#scenarios).
 
 Keep product implementation on hold. A passing document check cannot establish live behavior.
 

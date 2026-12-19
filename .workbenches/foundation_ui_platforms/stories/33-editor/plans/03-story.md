@@ -29,7 +29,7 @@ Compare the desktop detail with the reference image at its original size.
 ## Review the complete example
 
 1. Compare the [Code image measurements](../checks/02-visual-reference/check.md) at the original size.
-2. Run the [gallery cases](../checks/04-acceptance/gallery.feature) in both modes.
+2. Run the [gallery cases](../features/03-story.md#scenarios) in both modes.
 3. Check the full documents, selection, folding, history, indentation, clipboard and Find.
 4. Compare each Options group and checked value before and after changes.
 5. Check all decoration ranges, gutter icons and scrollbar marks after insertion and deletion.

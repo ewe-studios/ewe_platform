@@ -13,6 +13,12 @@ I use Dropdown Button in an application to choose between a primary action and a
 
 I can choose between a primary action and alternate commands on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Last action, Basic split, Inner button options, Inherited styling](../../design/explorer-review/reference/light/26-dropdownbutton.jpg)](../../design/explorer-review/reference/light/26-dropdownbutton.jpg)
+
+Light theme. Last action, Basic split, Inner button options, Inherited styling. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Dropdown Button control.
@@ -84,4 +90,4 @@ I use Export, Save or Open latest directly. Each arrow offers two commands.
 I change appearance without losing the last result.
 I can cancel a menu without running either command.
 
-Use the [26 examples](checks/04-acceptance/gallery.feature) and [measured Kit layout](checks/04-acceptance/visuals.md) in Local and signed Server modes.
+Use the [26 examples](features/03-story.md#scenarios) and [measured Kit layout](checks/04-acceptance/visuals.md) in Local and signed Server modes.

@@ -1,6 +1,6 @@
 # Pagination visual checks
 
-[Light Kit image](../../../../design/explorer-review/reference/light/51-pagination.jpg) · [Scenarios](gallery.feature) · [Source](../../research/01-source.md)
+[Light Kit image](../../../../design/explorer-review/reference/light/51-pagination.jpg) · [Scenarios](../../features/03-story.md#scenarios) · [Source](../../research/01-source.md)
 
 ## Measurements from the image
 

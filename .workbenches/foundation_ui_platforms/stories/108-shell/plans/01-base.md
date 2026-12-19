@@ -5,7 +5,7 @@
 The earlier plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
 
 Check tick zero and the first update for all ten symbols. Test feed replacement, shared watches and independent pauses.
-[Gallery cases](../checks/04-acceptance/gallery.feature) · [Kit images and measurements](../checks/04-acceptance/visuals.md)
+[Gallery cases](../features/03-story.md#scenarios) · [Kit images and measurements](../checks/04-acceptance/visuals.md)
 
 ## Acceptance tests first
 

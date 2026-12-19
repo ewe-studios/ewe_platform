@@ -102,7 +102,7 @@ At smaller widths check order, reachable controls and vertical scrolling. Reject
 - After selection show “You have selected:” followed by the red food name below the last section. Separate them by 0.25 rem.
 - The separate right “Scrollable Sheet” uses 350 pixels of width. Repeat “This is a scrollable sheet.” on 150 lines.
 - Reject form fields or footer actions there. Keep the title and gallery fixed while the body moves.
-- Check the [exact messages](gallery.feature). The nested alert has only OK. Reject a second cancel action inside the alert.
+- Check the [exact messages](../../features/03-story.md#scenarios). The nested alert has only OK. Reject a second cancel action inside the alert.
 
 ## Cancel the nested alert
 

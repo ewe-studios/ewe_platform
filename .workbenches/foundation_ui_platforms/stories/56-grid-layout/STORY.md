@@ -13,6 +13,12 @@ I use the component explorer to learn how GridLayout works.
 
 As an application user, I want to arrange dashboard cards within a grid.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Dashboard, Drag Handle](../../design/explorer-review/reference/light/31-gridlayout.jpg)](../../design/explorer-review/reference/light/31-gridlayout.jpg)
+
+Light theme. Dashboard, Drag Handle. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open Dashboard with Vertical and Editable active. Prevent collision and One column are off.

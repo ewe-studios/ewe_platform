@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can compare visitor totals over time. Each daily total includes only that day’s contributions.
 
+<!-- story-kit-preview-start -->
+[![Visitors above Traffic Sources and Browser Share, with the next row below](../../design/explorer-review/reference/dark/13-chart.jpg)](../../design/explorer-review/reference/dark/13-chart.jpg)
+
+Visitors above Traffic Sources and Browser Share, with the next row below. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 One day has 20 desktop and 10 mobile visitors.

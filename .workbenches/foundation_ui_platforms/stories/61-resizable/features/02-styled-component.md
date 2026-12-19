@@ -4,6 +4,12 @@
 
 Check the rendered layout and state.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Nested Panels, Growing Panel](../../../design/explorer-review/reference/light/57-resizable.jpg)](../../../design/explorer-review/reference/light/57-resizable.jpg)
+
+Light theme. Nested Panels, Growing Panel. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Drag the divider to the right.

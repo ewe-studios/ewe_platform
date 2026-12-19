@@ -13,6 +13,12 @@ I use Clipboard to copy the current field value. The [workbench goal](../../GOAL
 
 I can copy the current field value and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, With Input](../../design/explorer-review/reference/light/15-clipboard.jpg)](../../design/explorer-review/reference/light/15-clipboard.jpg)
+
+Light theme. Default, With Input. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the Clipboard example or its shared host in the gallery.
@@ -102,4 +108,4 @@ Default copies `masked :false`. With Input starts at `https://github.com`.
 I replace the address with `Résumé 42`. Copy sends that exact text and shows `Copied value: Résumé 42`.
 Each action ignores repeat activation during its own two-second check. The other action stays available.
 I can also copy empty text and preserve spaces at both ends.
-See the [eleven examples](checks/04-acceptance/gallery.feature) and [measured layout](checks/04-acceptance/visuals.md).
+See the [eleven examples](features/03-story.md#scenarios) and [measured layout](checks/04-acceptance/visuals.md).

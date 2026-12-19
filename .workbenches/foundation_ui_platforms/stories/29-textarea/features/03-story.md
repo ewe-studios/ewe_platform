@@ -1,9 +1,13 @@
 # Textarea · Gallery story
 
+## Context
+
+The Kit registers [TextareaStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L144) for Textarea. The [source record](../research/01-source.md) lists the example and its visual references.
+
 <!-- kit-reference-start -->
 ## Kit reference for Textarea
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/textarea_story.rs`.
@@ -213,14 +217,7 @@ Read each source location from the Kit `crates` directory.
 
 Shift+Enter inserts a newline. Enter trims leading and trailing whitespace before sending. An empty trimmed message adds nothing.
 
-```gherkin
-Rule: Sending a multiline message records it once
-Scenario: Send a multiline message once
-  Given I type "first", press Shift+Enter and type "second"
-  When I press Enter
-  Then one message appears with first above second
-  And the composer clears
-```
+[See the scenarios for Sending a multiline message records it once](#scenario-reference-1).
 
 ### Open Textarea from the gallery
 
@@ -268,16 +265,7 @@ The readout starts with Text and References. Show Tokens only when references ex
 Send reports the text without outer spaces in quotes and the number of references. Keep duplicate occurrences in the count.
 Save draft reports “Draft saved”. Readonly and Disabled each prevent Restore draft.
 
-```gherkin
-Rule: Restored text area references retain their copied content
-Scenario: Restore named references and their copied text
-  Given I save a draft with Alice and Image 1
-  And I delete both references
-  When I choose Restore draft
-  Then Alice and Image 1 return in their saved positions
-  And the Text row contains "@alice" and "[Image 1]"
-  And Status reads "Draft restored"
-```
+[See the scenarios for Restored text area references retain their copied content](#scenario-reference-2).
 
 
 ### Editor, chat and pasted images
@@ -300,24 +288,7 @@ Start at “pasted-image-0.png”. Increase the number for each image, including
 Use the small FileText drawing and a ghost Close action. Show the image format, a spaced hyphen, the byte count and “bytes”.
 Hover repeats the format and size. A paste without images follows ordinary text editing.
 
-```gherkin
-Rule: Chat preserves line breaks and assigns attachment numbers in order
-Scenario: Keep a line break inside a chat message
-  Given I enter "first", Shift with Enter and "second" in chat
-  When I press Enter
-  Then one message contains both lines in order
-  And the chat field clears
-
-Scenario: Preserve the remaining attachment name
-  Given the composer contains pasted-image-0.png and pasted-image-1.png
-  When I close pasted-image-0.png
-  Then only pasted-image-1.png remains above the field
-
-Scenario: Keep increasing the attachment number
-  Given I remove the first two pasted images
-  When I paste another image
-  Then the attachment reads "pasted-image-2.png"
-```
+[See the scenarios for Chat preserves line breaks and assigns attachment numbers in order](#scenario-reference-3).
 
 
 ### Original editing samples
@@ -351,11 +322,168 @@ Use the secondary pointer button on an underlined word to inspect suggestions. K
 
 <!-- kit-reference-end -->
 
-## Context
-
-The Kit registers [TextareaStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L144) for Textarea. The [source record](../research/01-source.md) lists the example and its visual references.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Textarea in the component gallery
+
+  Rule: The editable field contains the multilingual greeting above Insert Text and Replace Text
+
+    Scenario: Open Textarea
+      Given I have the component gallery open
+      When I open Textarea
+      Then the editable field contains the multilingual greeting above Insert Text and Replace Text
+      And the caret position sits at the right end of the button row
+      And No Wrap, Auto Grow, Spell Check and Auto Grow with No Wrap follow
+      And the remaining examples show Submit on Enter, Paste Images and Atomic inline tokens
+
+  Rule: Choose Insert Text. The value reads aHello 你好b and the position reads 0:9
+
+    Scenario: Choose Insert Text
+      Given the caret separates a and b
+      When I choose Insert Text
+      Then the value reads aHello 你好b and the position reads 0:9
+
+  Rule: Only Hello 你好 remains and the position reads 0:8
+
+    Scenario: Choose Replace Text
+      Given I select the entire previous draft
+      When I choose Replace Text
+      Then only Hello 你好 remains and the position reads 0:8
+
+  Rule: The line scrolls horizontally without a new line break
+
+    Scenario: Narrow the field
+      Given No Wrap has a long line
+      When I narrow the field
+      Then the line scrolls horizontally without a new line break
+
+  Rule: Enter a second line. The field grows and both lines remain visible
+
+    Scenario: Enter a second line
+      Given Auto Grow contains one line
+      When I enter a second line
+      Then the field grows and both lines remain visible
+
+  Rule: The only spelling guess is “the” and the other words stay unchanged
+
+    Scenario: Right-click that word
+      Given the first word in Spell Check reads Teh
+      When I right-click that word
+      Then the only spelling guess is “the” and the other words stay unchanged
+
+  Rule: Insert a line break. The field grows for the new line and long content remains horizontally scrollable
+
+    Scenario: Insert a line break
+      Given Auto Grow with No Wrap contains one long line
+      When I insert a line break
+      Then the field grows for the new line and long content remains horizontally scrollable
+
+  Rule: A new line starts and the draft has not been sent
+
+    Scenario: Press Shift and Enter
+      Given the chat draft reads one
+      When I press Shift and Enter
+      Then a new line starts and the draft has not been sent
+
+  Rule: One message contains “one” and “two” on separate lines and the chat field clears
+
+    Scenario: Press Enter
+      Given the chat draft contains “ one” and “two ” on separate lines
+      When I press Enter
+      Then one message contains “one” and “two” on separate lines and the chat field clears
+
+  Rule: Pasted-image-0.png appears above the composer with FileText, the image format, byte count and Close
+
+    Scenario: Paste a screenshot
+      Given the composer contains text
+      When I paste a screenshot
+      Then pasted-image-0.png appears above the composer with FileText, the image format, byte count and Close
+      And the message text stays intact
+
+  Rule: “ask  to review” remains and the image range becomes 55..64 and the skill range becomes 73..82
+
+    Scenario: Delete the token
+      Given I select @alice after “ask ” in the original text
+      When I delete the token
+      Then “ask  to review” remains and the image range becomes 55..64 and the skill range becomes 73..82
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Input with multi-line mode. |
+        | Paste Images (Composer) | Paste a screenshot, it lands as an attachment pill above. |
+        | Atomic inline tokens | References keep their identity through selection, deletion and undo. Copy returns the underlying text. |
+
+  Rule: Only pasted-image-1.png remains above the unchanged draft with its original byte count
+
+    Scenario: Remove the first of two pasted images
+      Given the composer holds a draft and pasted-image-0.png and pasted-image-1.png
+      When I choose Close on pasted-image-0.png
+      Then only pasted-image-1.png remains above the unchanged draft with its original byte count
+
+  Rule: Submit on Enter shows “Type a message, Enter to send, Shift+Enter for newline”
+
+    Scenario: Read both empty message fields
+      Given the chat and composer drafts are empty
+      When I read their prompts
+      Then Submit on Enter shows “Type a message, Enter to send, Shift+Enter for newline”
+      And Paste Images shows “Paste a screenshot here, it becomes an attachment above”
+
+  Rule: Status reads Draft saved and all four tokens remain
+
+    Scenario: Save the initial token draft
+      Given the initial draft contains /commit-pr, @alice, [Image 1] and $gpui-kit
+      When I choose Save draft
+      Then Status reads Draft saved and all four tokens remain
+
+  Rule: Text loses @alice, References loses person:alice and Tokens loses Alice
+
+    Scenario: Remove a saved reference
+      Given the original draft is saved and the entire @alice token is selected
+      When I press Delete
+      Then Text loses @alice, References loses person:alice and Tokens loses Alice
+      And the other three tokens remain
+
+  Rule: Status reads Draft restored and Text regains @alice between “ask” and “to review”
+
+    Scenario: Restore the saved token draft
+      Given the saved initial draft has four tokens and the editor no longer contains @alice
+      When I choose Restore draft
+      Then Status reads Draft restored and Text regains @alice between “ask” and “to review”
+      And References lists command:commit-pr 0..10, person:alice 44..50, image:1 61..70, skill:gpui-kit 79..88
+      And Tokens shows /commit-pr, Alice, Image 1 and gpui-kit in that order
+
+  Rule: Status shows Sent followed by the quoted draft with an escaped newline and “with 4 references”
+
+    Scenario: Send the original token draft
+      Given Atomic inline tokens contains the initial draft
+      When I choose Send in Atomic inline tokens
+      Then Status shows Sent followed by the quoted draft with an escaped newline and “with 4 references”
+      And the draft and four ranges remain unchanged
+
+  Rule: Prevent restoration with Readonly. Restore draft becomes unavailable and the current draft stays unchanged
+
+    Scenario: Prevent restoration with Readonly
+      Given the draft is editable and Restore draft is available
+      When I check Readonly
+      Then Restore draft becomes unavailable and the current draft stays unchanged
+
+  Rule: Prevent restoration with Disabled. Restore draft becomes unavailable and the current draft stays unchanged
+
+    Scenario: Prevent restoration with Disabled
+      Given the draft is editable and Restore draft is available
+      When I check Disabled
+      Then Restore draft becomes unavailable and the current draft stays unchanged
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Textarea Gallery story
@@ -366,6 +494,57 @@ Feature: Textarea Gallery story
       Given the Textarea and Submit on Enter examples hold separate drafts
       When I press Enter in each example
       Then ordinary editing inserts a newline and the chat emits one submission
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Sending a multiline message records it once
+
+```gherkin
+Rule: Sending a multiline message records it once
+Scenario: Send a multiline message once
+  Given I type "first", press Shift+Enter and type "second"
+  When I press Enter
+  Then one message appears with first above second
+  And the composer clears
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Restored text area references retain their copied content
+
+```gherkin
+Rule: Restored text area references retain their copied content
+Scenario: Restore named references and their copied text
+  Given I save a draft with Alice and Image 1
+  And I delete both references
+  When I choose Restore draft
+  Then Alice and Image 1 return in their saved positions
+  And the Text row contains "@alice" and "[Image 1]"
+  And Status reads "Draft restored"
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Chat preserves line breaks and assigns attachment numbers in order
+
+```gherkin
+Rule: Chat preserves line breaks and assigns attachment numbers in order
+Scenario: Keep a line break inside a chat message
+  Given I enter "first", Shift with Enter and "second" in chat
+  When I press Enter
+  Then one message contains both lines in order
+  And the chat field clears
+
+Scenario: Preserve the remaining attachment name
+  Given the composer contains pasted-image-0.png and pasted-image-1.png
+  When I close pasted-image-0.png
+  Then only pasted-image-1.png remains above the field
+
+Scenario: Keep increasing the attachment number
+  Given I remove the first two pasted images
+  When I paste another image
+  Then the attachment reads "pasted-image-2.png"
 ```
 
 ## Verbs (actions)
@@ -395,7 +574,7 @@ The token composer keeps its own layout. Replace Text changes the selection. Sel
 Chat ignores whitespace. A successful send clears only the chat draft. Token Send reports the content and preserves it.
 
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -428,4 +607,4 @@ Run the case in the preview and detail where available. Record each result for L
 - **Paste Images (Composer).** Open. Paste an image and check that an attachment appears above the draft. [textarea_story.rs:359](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/textarea_story.rs#L359-L445)
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [textarea_story.rs:393](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/textarea_story.rs#L393)
 - **Atomic inline tokens.** Open. Move the caret over a token and check that it moves across the entire token. [textarea_story.rs:447](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/textarea_story.rs#L447-L449)
-- **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/textarea_story.rs#L272)
+- **Panel controls.** Use the [detailed examples](#scenarios) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/textarea_story.rs#L272)

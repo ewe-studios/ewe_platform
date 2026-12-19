@@ -12,6 +12,12 @@ Keep the loading state readable in Local and signed Server modes.
 
 I compare sizes, colors, shapes and motion without changing the task.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Color, Custom size, Icon, Easing](../../design/explorer-review/reference/light/70-spinner.jpg)](../../design/explorer-review/reference/light/70-spinner.jpg)
+
+Light theme. Default, Color, Custom size, Icon, Easing. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The application owns the task. The gallery opens with ongoing motion and Medium size.

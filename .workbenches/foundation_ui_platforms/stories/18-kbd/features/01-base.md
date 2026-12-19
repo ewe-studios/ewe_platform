@@ -6,6 +6,12 @@ The base control specifies the Kbd result for a consumer that has no renderer.
 
 [Source evidence](../research/01-source.md)
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Outlined, Label](../../../design/explorer-review/reference/light/38-kbd.jpg)](../../../design/explorer-review/reference/light/38-kbd.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

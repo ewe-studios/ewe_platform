@@ -13,6 +13,12 @@ I use Editor to revise a document and recover the previous text. The [workbench 
 
 I can revise a document and recover the previous text and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Code, Decorations, Completions and Options toolbar, Code example](../../design/explorer-review/reference/light/28-editor.jpg)](../../design/explorer-review/reference/light/28-editor.jpg)
+
+Light theme. Code, Decorations, Completions and Options toolbar, Code example. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the Editor example or its shared host in the gallery.

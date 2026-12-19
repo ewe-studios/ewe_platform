@@ -13,6 +13,12 @@ I compare editable, protected and formatted fields. I can choose a suggestion or
 
 I can verify what each field accepts, displays and preserves when I change focus or use a keyboard command.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, States, Content type, Alignment heading and description](../../design/explorer-review/reference/light/36-input-visual-only.jpg)](../../design/explorer-review/reference/light/36-input-visual-only.jpg)
+
+Light theme. Default, States, Content type, Alignment heading and description. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the Input example or its shared host in the gallery.
@@ -78,7 +84,7 @@ I type 4155550198. The readouts show (415)-555-0198 and 4155550198.
 #### Activities
 
 - Compare all [18 sections](checks/04-acceptance/visuals.md) and their labels.
-- Check protected fields, masks, selection, token deletion and independent suggestions in [both modes](checks/04-acceptance/gallery.feature).
+- Check protected fields, masks, selection, token deletion and independent suggestions in [both modes](features/03-story.md#scenarios).
 
 ## Entities and aggregates
 

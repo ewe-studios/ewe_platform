@@ -4,7 +4,7 @@ The earlier plan records approval on 15 December 2026. This revision awaits revi
 
 ## Test plan
 
-1. Run the [six examples](../checks/04-acceptance/gallery.feature) locally and through the in-process server.
+1. Run the [six examples](../features/03-story.md#scenarios) locally and through the in-process server.
 2. Compare the English text and order. Reject extra controls, icons and activation.
 3. Check bounds and strokes against the [Kit measurements](../checks/04-acceptance/visuals.md).
 4. Record each remaining visual check in the [review](../checks/04-acceptance/check.md).

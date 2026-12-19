@@ -10,7 +10,7 @@ The image ends before Nested and Profile. No dark image exists for this story.
 The white content pane begins at x 255. The heading Collapsible begins near (271, 60) in large bold black text.
 The muted line at (271, 100) reads “An interactive element that expands/collapses.”
 A horizontal divider crosses y 135. Section headings and descriptions align at x 271.
-Compare the exact seven heading and description pairs in the [gallery table](gallery.feature).
+Compare the exact seven heading and description pairs in the [gallery table](../../features/03-story.md#scenarios).
 Each visible frame extends from x 271 to 1125. The centered example extends from x 518 to 878.
 This leaves 247 pixels on each side and about 17 pixels above and below.
 Reject full-width examples, unequal margins, missing frames, extra sections, reordered sections and clipped content.

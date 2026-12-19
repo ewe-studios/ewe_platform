@@ -3,7 +3,7 @@
 Use the [original light Kit image](../../../../design/explorer-review/reference/light/02-accordion.jpg).
 It measures 1141 × 1399 pixels. Positions below use the top left as zero.
 Image measurements include both end pixels. Text positions describe visible ink, not layout boxes.
-The [Kit story](../../research/01-source.md) defines the layout units and the [gallery cases](gallery.feature) define the actions.
+The [Kit story](../../research/01-source.md) defines the layout units and the [gallery cases](../../features/03-story.md#scenarios) define the actions.
 
 ## Page and toolbar
 

@@ -43,4 +43,4 @@ python3 -B checks/visual-reference/check.py --story 85-popover
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
 
-Use the [section measurements and manual checks](../04-acceptance/visuals.md) for all [19 scenarios](../04-acceptance/gallery.feature). Compare both delivery modes.
+Use the [section measurements and manual checks](../04-acceptance/visuals.md) for all [19 scenarios](../../features/03-story.md#scenarios). Compare both delivery modes.

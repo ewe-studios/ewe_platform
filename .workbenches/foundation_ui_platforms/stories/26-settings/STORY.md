@@ -13,6 +13,12 @@ I use Settings in an application to find and adjust an application setting.
 
 I can find and adjust an application setting on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. General with Appearance, Font and Other (partial), Preferences and Application navigation](../../design/explorer-review/reference/light/62-settings.jpg)](../../design/explorer-review/reference/light/62-settings.jpg)
+
+Light theme. General with Appearance, Font and Other (partial), Preferences and Application navigation. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Settings control.
@@ -88,4 +94,4 @@ See the [source evidence](research/01-source.md).
 ### Activities
 
 - Compare both switch values after each action.
-- Check [the full page](checks/04-acceptance/visuals.md) and [all cases](checks/04-acceptance/gallery.feature).
+- Check [the full page](checks/04-acceptance/visuals.md) and [all cases](features/03-story.md#scenarios).

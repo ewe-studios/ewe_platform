@@ -13,6 +13,12 @@ I use Label to find text in a label while protecting masked values. The [workben
 
 I can find text in a label while protecting masked values and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Highlighting, Layout, Masked](../../design/explorer-review/reference/light/39-label.jpg)](../../design/explorer-review/reference/light/39-label.jpg)
+
+Light theme. Default, Highlighting, Layout, Masked. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the Label example or its shared host in the gallery.
@@ -101,4 +107,4 @@ I read Default, Highlighting, Layout and Masked in order.
 I enter 中文 or system. I select Prefix Match under Options to limit matches to the start.
 I compare the three alignments and the wrapped label.
 I use Mask or the balance eye to hide and restore both examples and the amount.
-The [13 examples](checks/04-acceptance/gallery.feature) and [measured light reference](checks/04-acceptance/visuals.md) define the checks.
+The [13 examples](features/03-story.md#scenarios) and [measured light reference](checks/04-acceptance/visuals.md) define the checks.

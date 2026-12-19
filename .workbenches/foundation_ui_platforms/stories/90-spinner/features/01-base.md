@@ -4,6 +4,12 @@
 
 The headless example tracks the active task and its loading status without a visual theme. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Color, Custom size, Icon, Easing](../../../design/explorer-review/reference/light/70-spinner.jpg)](../../../design/explorer-review/reference/light/70-spinner.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 A named task is idle. The task starts loading. Check that one announcement identifies the busy task.

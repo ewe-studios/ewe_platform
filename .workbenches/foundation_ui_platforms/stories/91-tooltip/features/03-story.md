@@ -1,9 +1,30 @@
 # Tooltip — Gallery acceptance
 
+## Context
+
+Kit registers `TooltipStory` for this component. Compare all nine sections in order. Scroll for the last action. These scenarios describe proposed Foundation outcomes.
+
+## Actions
+
+The tip on Remove me is visible. I remove its trigger. Check that the tip disappears and the next control can receive focus.
+
+## Scope
+
+The gallery connects the example to user input. It leaves the application data under application control.
+
+## Laws
+
+- L1. I remove its trigger. The tip disappears and the next control can receive focus.
+- L2. When the removed trigger reaches its delayed opening time, no orphan hint appears.
+
+## Invariants
+
+- I1. A hint requires a live trigger.
+
 <!-- kit-reference-start -->
 ## Kit reference for Tooltip
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/tooltip_story.rs`.
@@ -106,14 +127,7 @@ Read each source location from the Kit `crates` directory.
 Immediate shows “Shows as soon as the pointer enters.” Default shows “Shows after the application default delay.”
 Slow shows “Shows after 1 second.” Allow one second for a fresh pointer entry into Slow.
 
-```gherkin
-Rule: Moving between hint triggers updates the active tooltip
-Scenario: Move between active hints
-  Given I can see the hint for Immediate
-  When I move directly onto Slow
-  Then the hint switches to "Shows after 1 second." without another delay
-  And the previous hint disappears
-```
+[See the scenarios for Moving between hint triggers updates the active tooltip](#scenario-reference-1).
 
 ### Open Tooltip from the gallery
 
@@ -128,13 +142,7 @@ Default waits 500 milliseconds. The application allows a 300-millisecond interva
 A fresh hint starts four pixels low. It moves up and fades in over 150 milliseconds.
 A direct switch slides horizontally over 200 milliseconds. The box adjusts its width and height to the new message when necessary.
 
-```gherkin
-Rule: Leaving early cancels the pending tooltip
-Scenario: Leave before the initial delay
-  Given no hint is open and the switching interval has ended
-  When I pass over Default for 200 milliseconds and leave
-  Then the hint stays hidden after the original half-second delay
-```
+[See the scenarios for Leaving early cancels the pending tooltip](#scenario-reference-2).
 
 Kit sources under `crates` — `base/src/tooltip.rs`, `component/src/tooltip.rs`.
 
@@ -169,6 +177,250 @@ Show the Info action shortcut for Control+Shift+Delete beside the text using the
 At 728 points wide, the two buttons share the same center at point 364.
 The pale red Remove me button measures about 96 points across. The neutral Restore button measures about 118 points.
 
+[See the scenarios for A tooltip can return when its trigger is restored](#scenario-reference-3).
+
+![Remove me sits below Hover me.](../../../design/explorer-review/reference/states/82-tooltip-end.jpg)
+
+![The wider Restore button occupies the same center.](../../../design/explorer-review/reference/states/82-tooltip-removed.jpg)
+
+<!-- kit-reference-end -->
+
+## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Tooltip in the component gallery
+
+  Rule: Tooltip has the description “Describe a control on hover.”
+
+    Scenario: Open Tooltip
+      Given I have the component gallery open
+      When I open Tooltip
+      Then Tooltip has the description “Describe a control on hover.”
+      And Search, Info and Hover me occupy the first example
+      And Immediate, Default and Slow show separate delay choices
+      And Checkbox, Radio, Switch, Toggle, Clipboard, Custom content and Removed trigger follow
+
+  Rule: Hover over Search. This is a search Button. appears on the preferred left side when space permits
+
+    Scenario: Hover over Search
+      Given the pointer is outside Search
+      When I hover over Search
+      Then This is a search Button. appears on the preferred left side when space permits
+
+  Rule: The hint below Info reads “This is a tooltip with Action for display keybinding.”
+
+    Scenario: Hover over Info
+      Given Info is visible
+      When I hover over Info
+      Then the hint below Info reads “This is a tooltip with Action for display keybinding.”
+      And the shortcut reads Control+Shift+Delete
+
+  Rule: The hint opens on the right with “This tooltip prefers the right side.”
+
+    Scenario: Hover over Hover me
+      Given the right side has room
+      When I hover over Hover me in Button
+      Then the hint opens on the right with “This tooltip prefers the right side.”
+
+  Rule: The tooltip immediately reads “Shows as soon as the pointer enters.”
+
+    Scenario: Enter Immediate
+      Given no other tooltip is open
+      When I enter Immediate
+      Then the tooltip immediately reads “Shows as soon as the pointer enters.”
+
+  Rule: The slow hint remains hidden
+
+    Scenario: Hover over Slow for less than one second
+      Given no other tooltip is open
+      When I hover over Slow for less than one second
+      Then the slow hint remains hidden
+
+  Rule: The hint reads “Shows after 1 second.”
+
+    Scenario: Wait one second
+      Given no hint is open and the pointer enters Slow
+      When I wait one second
+      Then the hint reads “Shows after 1 second.”
+
+  Rule: Only “Shows after 1 second.” appears without waiting
+
+    Scenario: Move directly to another tooltip trigger
+      Given Immediate shows “Shows as soon as the pointer enters.”
+      When I move directly to Slow
+      Then only “Shows after 1 second.” appears without waiting
+
+  Rule: The tooltip reads “This is a tooltip” and Remember me stays checked
+
+    Scenario: Hover over the checkbox
+      Given Remember me starts checked
+      When I hover over the checkbox
+      Then the tooltip reads “This is a tooltip” and Remember me stays checked
+
+  Rule: The tooltip reads This is a radio button and the radio stays checked
+
+    Scenario: Hover over the radio option
+      Given the radio option is checked
+      When I hover over the radio option
+      Then the tooltip reads This is a radio button and the radio stays checked
+
+  Rule: The tooltip reads This is a switch and the value stays unchanged
+
+    Scenario: Hover over the switch
+      Given the switch is visible
+      When I hover over the switch
+      Then the tooltip reads This is a switch and the value stays unchanged
+
+  Rule: The tooltip reads Toggle bold
+
+    Scenario: Hover over Bold
+      Given Bold is visible
+      When I hover over Bold
+      Then the tooltip reads Toggle bold
+
+  Rule: The tooltip reads Toggle favorite
+
+    Scenario: Hover over the icon
+      Given the outline Heart follows Bold
+      When I hover over the icon
+      Then the tooltip reads Toggle favorite
+
+  Rule: The tooltip reads Copy to clipboard without copying the value
+
+    Scenario: Hover over Copy
+      Given Copy shows the overlapping sheets icon
+      When I hover over Copy
+      Then the tooltip reads Copy to clipboard without copying the value
+
+  Rule: The trigger and hint disappear together and Restore button becomes available
+
+    Scenario: Click Remove me
+      Given the removal hint is open
+      When I click Remove me
+      Then the trigger and hint disappear together and Restore button becomes available
+
+  Rule: Remove me returns without a stale tooltip
+
+    Scenario: Choose Restore button
+      Given the trigger is absent
+      When I choose Restore button
+      Then Remove me returns without a stale tooltip
+      And Restore button disappears
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Describe a control on hover. |
+        | Button | Prefer the left, bottom, or right side, with an optional keyboard shortcut hint. |
+        | Show delay | Override the delay per trigger. Moving between triggers switches without waiting again. |
+        | Checkbox | Tooltips work on selection controls. |
+        | Radio | Explain an individual radio option. |
+        | Switch | Add context without extending the visible label. |
+        | Toggle | Describe text and icon-only toggles. |
+        | Clipboard | Clarify the copy action. |
+        | Custom content | Build tooltip content with an action hint. |
+        | Removed trigger | Dismiss cleanly when the trigger leaves the view. |
+
+  Rule: Remember me, Radio with tooltip and the switch all start checked
+
+    Scenario: Read the controls before hovering
+      Given the examples have just opened without a hint
+      When I read the controls before hovering
+      Then Remember me, Radio with tooltip and the switch all start checked
+      And Check appears in the square and circle and the thumb sits on the right
+
+  Rule: The tooltip reads “Shows after the application default delay.”
+
+    Scenario: Read the default delay hint
+      Given no hint is active
+      When I hover over Default for the application delay
+      Then the tooltip reads “Shows after the application default delay.”
+
+  Rule: The hint reads “This is a default tooltip style by GPUI.”
+
+    Scenario: Read the custom action hint
+      Given Custom content is visible
+      When I hover over Hover me in Custom content
+      Then the hint reads “This is a default tooltip style by GPUI.”
+      And the action shortcut is Control+Shift+Delete
+
+  Rule: Read the removal warning. The hint reads “Clicking this button removes the trigger.”
+
+    Scenario: Read the removal warning
+      Given Removed trigger shows Remove me
+      When I hover over Remove me
+      Then the hint reads “Clicking this button removes the trigger.”
+
+  Rule: A neutral Restore button measures about 118 points across
+
+    Scenario: Replace the trigger without moving its center
+      Given the window measures 728 by 881 points with the sidebar hidden
+      And the pale red Remove me button measures about 96 points across
+      When I choose Remove me
+      Then a neutral Restore button measures about 118 points across
+      And its center stays 364 points from the window left
+      And it has no removal hint
+
+  Rule: Read the hint again after restoration. The hint reads “Clicking this button removes the trigger.”
+
+    Scenario: Read the hint again after restoration
+      Given I restore Remove me with Restore button
+      When I hover over the restored Remove me button
+      Then the hint reads “Clicking this button removes the trigger.”
+      And only one hint appears
+```
+
+<!-- gallery-cases-end -->
+
+```gherkin
+Feature: Tooltip — Gallery acceptance
+  Rule: A hint requires a live trigger
+    Scenario: Remove a hint with its control
+      Given the tip on Remove me is visible
+      When I remove its trigger
+      Then the tip disappears and the next control can receive focus
+
+    Scenario: I remove the trigger before its delay expires
+      Given I remove the trigger before its delay expires
+      When the removed trigger reaches its delayed opening time
+      Then no orphan hint appears
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Moving between hint triggers updates the active tooltip
+
+```gherkin
+Rule: Moving between hint triggers updates the active tooltip
+Scenario: Move between active hints
+  Given I can see the hint for Immediate
+  When I move directly onto Slow
+  Then the hint switches to "Shows after 1 second." without another delay
+  And the previous hint disappears
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Leaving early cancels the pending tooltip
+
+```gherkin
+Rule: Leaving early cancels the pending tooltip
+Scenario: Leave before the initial delay
+  Given no hint is open and the switching interval has ended
+  When I pass over Default for 200 milliseconds and leave
+  Then the hint stays hidden after the original half-second delay
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – A tooltip can return when its trigger is restored
+
 ```gherkin
 Rule: A tooltip can return when its trigger is restored
 Scenario: Remove the trigger
@@ -185,49 +437,6 @@ Scenario: Restore the original hint
   And the help text reads “Clicking this button removes the trigger.”
 ```
 
-![Remove me sits below Hover me.](../../../design/explorer-review/reference/states/82-tooltip-end.jpg)
-
-![The wider Restore button occupies the same center.](../../../design/explorer-review/reference/states/82-tooltip-removed.jpg)
-
-<!-- kit-reference-end -->
-
-## Context
-
-Kit registers `TooltipStory` for this component. Compare all nine sections in order. Scroll for the last action. These scenarios describe proposed Foundation outcomes.
-
-## Actions
-
-The tip on Remove me is visible. I remove its trigger. Check that the tip disappears and the next control can receive focus.
-
-## Scope
-
-The gallery connects the example to user input. It leaves the application data under application control.
-
-## Laws
-
-- L1. I remove its trigger. The tip disappears and the next control can receive focus.
-- L2. When the removed trigger reaches its delayed opening time, no orphan hint appears.
-
-## Invariants
-
-- I1. A hint requires a live trigger.
-
-## Scenarios
-
-```gherkin
-Feature: Tooltip — Gallery acceptance
-  Rule: A hint requires a live trigger
-    Scenario: Remove a hint with its control
-      Given the tip on Remove me is visible
-      When I remove its trigger
-      Then the tip disappears and the next control can receive focus
-
-    Scenario: I remove the trigger before its delay expires
-      Given I remove the trigger before its delay expires
-      When the removed trigger reaches its delayed opening time
-      Then no orphan hint appears
-```
-
 ## Kit sections and images
 
 [Visual measurements and review limits](../checks/04-acceptance/visuals.md)
@@ -237,7 +446,7 @@ The first Hover me is a button. The second is plain text with the Info shortcut.
 The last group contains exactly one of Remove me and Restore button.
 The light image ends before these buttons.
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

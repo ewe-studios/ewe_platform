@@ -37,4 +37,4 @@ Observe the result without a window or theme.
 The earlier approval applies to the previous plan. Product changes remain paused.
 Request Introduction twice. Return from the gallery. Count one document and reject a second copy of the opening sentence.
 Use the [original Kit captures and section measurements](../checks/04-acceptance/visuals.md).
-Follow the [gallery cases](../checks/04-acceptance/gallery.feature) and record failures separately for each delivery mode.
+Follow the [gallery cases](../features/03-story.md#scenarios) and record failures separately for each delivery mode.

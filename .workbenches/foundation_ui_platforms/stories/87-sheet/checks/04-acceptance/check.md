@@ -1,6 +1,6 @@
 # Sheet gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sheet_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sheet_story.rs)
 
 Compare the closed page with the [measurements](visuals.md). Check open states against Kit source.
 Run the examples (`backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/sheet/spec.rs`) in Local and in-process Server modes.

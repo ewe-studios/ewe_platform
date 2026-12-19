@@ -5,7 +5,7 @@
 Each image measures 1141 × 1399 pixels. Coordinates start at the upper left and include both edges.
 Use the linked image for each row. Numbers give heading top, outline range and field top in pixels.
 A dash means the capture omits that part. Do not infer a location across scroll positions.
-Use the [heading table and twelve exact label-value pairs](gallery.feature) for every row.
+Use the [heading table and twelve exact label-value pairs](../../features/03-story.md#scenarios) for every row.
 
 All three views keep Input at x271, y62 and its description at y100. Content starts below y135 and ends before y1370.
 The first view shows Size: Medium above Default at the right, near y158.
@@ -109,7 +109,7 @@ Record each mode separately. Compare the whole 1141 × 1399 window at the origin
 13. Expect the whole chip to return. Reject a partial label, duplicate token or change to Alice.
 14. Open a fresh List and type cpu. Inspect the interval before matches arrive using a frame recording.
 15. Keep the query and focus. Reject an empty result panel, skeleton rows and premature results.
-16. Expect the three rows from the [gallery case](gallery.feature). Repeat with cpu.t before the first search finishes.
+16. Expect the three rows from the [gallery case](../../features/03-story.md#scenarios). Repeat with cpu.t before the first search finishes.
 17. Expect only cpu.temperature. Reject a flash of the old three rows.
 
 The [metric delegate](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/input_story.rs#L42-L60) waits 150 milliseconds.

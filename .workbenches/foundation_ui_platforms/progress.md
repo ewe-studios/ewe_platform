@@ -1,5 +1,15 @@
 # Progress
 
+## Component specification review on 19 December 2026
+
+The [golden set](golden-set.md) covers 118 stories and 354 feature documents.
+Each feature keeps its rules and examples under Scenarios. The checks link to those sections.
+The compiler accepts 3,095 cases. The gallery contributes 2,035 cases. The remaining cases include 33 supplemental examples.
+The [comparison](checks/application-contracts/mapping.md) records the earlier review of 275 changed features.
+The story and feature previews use 84 dedicated pages and 26 shared examples. Eight stories have no matching capture.
+The headless Kit check verifies Vertical Carousel focus, arrow keys and the clipped Next target.
+Product work stays on hold. The [Foundation Carousel issue](https://github.com/ewe-studios/ewe_platform/issues/2639) remains open.
+
 ## Headless checks on macOS on 19 December 2026
 
 The headless tests run without a visible window. The private build uses the committed story catalog and excludes the Button icon test registration.

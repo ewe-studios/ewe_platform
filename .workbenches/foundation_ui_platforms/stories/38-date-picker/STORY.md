@@ -14,6 +14,12 @@ I use DatePicker to choose and confirm a date range. The [workbench goal](../../
 
 I can choose and confirm a date range and verify the result in the Foundation application fixture. I can complete a range with the second date in the Kit gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Date and time, Disabled dates, Date range, Empty range, Year range, Custom style heading](../../design/explorer-review/reference/light/21-datepicker.jpg)](../../design/explorer-review/reference/light/21-datepicker.jpg)
+
+Light theme. Default, Date and time, Disabled dates, Date range, Empty range, Year range, Custom style heading. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the separate Foundation application fixture or the DatePicker example in the Kit gallery.
@@ -23,7 +29,7 @@ I open the separate Foundation application fixture or the DatePicker example in 
 - Complete an initially empty range.
 - Show incomplete selection.
 - Confirm a corrected range.
-- Read all seven sections and eleven fields in [the gallery cases](checks/04-acceptance/gallery.feature).
+- Read all seven sections and eleven fields in [the gallery cases](features/03-story.md#scenarios).
 - Choose a preset, clear a value and check the shared report.
 - Reject blocked days and years outside the birthday list.
 
@@ -105,4 +111,4 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 
 The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns both examples and their acceptance checks.
 
-[Kit gallery review](checks/04-acceptance/check.md) and [Foundation confirmation cases](checks/04-acceptance/confirmation.feature) define the two checks.
+[Kit gallery review](checks/04-acceptance/check.md) and [Foundation confirmation cases](features/01-base.md#scenarios) define the two checks.

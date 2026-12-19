@@ -6,7 +6,7 @@ Product implementation remains on hold. These corrections do not grant approval.
 
 ## Test plan
 
-Check each example separately. Use the [complete gallery cases](../checks/04-acceptance/gallery.feature) for all remaining observations.
+Check each example separately. Use the [complete gallery cases](../features/03-story.md#scenarios) for all remaining observations.
 
 - B3. Actions shows “The response could not be sent.”. I inspect its footer. Failed to send and Retry appear together below that response.
 - B4. Attachment shows the sales dashboard reply. I inspect the file. The reply shows sales-dashboard.pdf, “PDF · 2.4 MB” and Open.

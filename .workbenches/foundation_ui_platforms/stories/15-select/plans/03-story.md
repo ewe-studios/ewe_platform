@@ -19,7 +19,7 @@ The previous plan records approval on 15 December 2026. Product work stays pause
 
 Use the [source evidence](../research/01-source.md).
 
-Use the [section checks](../checks/04-acceptance/visuals.md) and [gallery cases](../checks/04-acceptance/gallery.feature).
+Use the [section checks](../checks/04-acceptance/visuals.md) and [gallery cases](../features/03-story.md#scenarios).
 Build nine sections in the listed order. Start with Argentina, two GPUI choices and CN.
 Leave fruit, language, Disabled and Empty unset. Verify all five report lines before and after changes.
 Run all 20 cases in both modes. Record each missing observation separately.

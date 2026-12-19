@@ -13,6 +13,12 @@ I use Command in an application to find and invoke a command.
 
 I can find and invoke a command on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Inline, Dialog, Quick actions, Scrollable](../../design/explorer-review/reference/light/19-command.jpg)](../../design/explorer-review/reference/light/19-command.jpg)
+
+Light theme. Inline, Dialog, Quick actions, Scrollable. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Command control.

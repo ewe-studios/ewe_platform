@@ -4,6 +4,12 @@
 
 The headless contract lets a caller dictate into an editable draft. The reference implements this contract in the component layer. The base feature specifies the result through a headless check.
 
+<!-- story-kit-preview-start -->
+[![Light theme. With a custom recognizer, System recognizer](../../../design/explorer-review/reference/light/69-speech.jpg)](../../../design/explorer-review/reference/light/69-speech.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -16,6 +22,22 @@ Feature: Speech Base behavior
       When I cancel recognition
       Then the draft still contains Plan
 ```
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Foundation application contracts
+
+  Rule: Cancel discards partial dictation
+
+    Scenario: Cancel the custom recognizer without committing text
+      Given the draft contains "Plan" and the microphone is active
+      And the custom recognizer displays "review" as partial text
+      When I cancel recognition
+      Then microphone activity stops
+      And the draft still contains exactly "Plan"
+      And the application receives zero final transcripts
+```
+<!-- supplemental-cases-end -->
 
 ## Verbs (actions)
 

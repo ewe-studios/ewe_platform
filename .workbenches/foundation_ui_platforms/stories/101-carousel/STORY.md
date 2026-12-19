@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can move through a collection. A bounded Previous or Next action moves at most one position.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Basic, Custom controls, Multiple items heading and description](../../design/explorer-review/reference/light/12-carousel.jpg)](../../design/explorer-review/reference/light/12-carousel.jpg)
+
+Light theme. Basic, Custom controls, Multiple items heading and description. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The first of three items is active.
@@ -88,7 +94,7 @@ I see Basic, Custom controls, Multiple items, Vertical, Looping and Controlled i
 Basic and Custom controls each start on 1 of 3. Multiple items shows 1 through 3 of 5.
 Vertical shows 1 above 2 of 3. Looping starts on 1 of 4. Controlled starts on 2 of 3.
 I can move one group without changing the others. I can jump directly to a page or endpoint.
-Use the [section measurements](checks/04-acceptance/visuals.md) and [55 gallery examples](checks/04-acceptance/gallery.feature).
+Use the [section measurements](checks/04-acceptance/visuals.md) and [55 gallery examples](features/03-story.md#scenarios).
 
 ### Keep positions when the size changes
 

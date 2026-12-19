@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 777,
+  "revision": 786,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -6916,9 +6916,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Build and run the pinned Kit headless test harness for the remaining Carousel actions and gallery verification. Isolate artifacts and never take desktop focus.",
-      "status": "verifying",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -6945,9 +6945,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Reconcile changed application requirements and existing Kit outcomes into explicit separate acceptance scenarios. Preserve the historical requirements.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -7003,9 +7003,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Add a repeatable check for golden set completeness and all supplemental examples. Verify case counts, paths, expected lock membership and negative cases.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -7025,6 +7025,35 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "golden_audit": {
+      "name": "golden_audit",
+      "record": "workers/golden_audit.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Audit the final application and gallery reconciliation against pinned sources and original requirements. Verify five changed files, links and compiled examples independently.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_audit",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -7034,7 +7063,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 123,
+    "revision": 125,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -7075,9 +7104,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 374,
-    "last_event": 137,
-    "reviewed_through": 137,
+    "sequence": 379,
+    "last_event": 141,
+    "reviewed_through": 141,
     "remaining_work": "ready",
     "events": []
   }

@@ -1,9 +1,31 @@
 # Alert — Gallery acceptance
 
+## Context
+
+Kit registers `AlertStory` for this component. Compare all four sections in order. Medium starts checked.
+
+## Actions
+
+The reporting and desktop update banners appear together. I close the read-only reporting banner. Check that the reporting banner disappears and the desktop update notice remains.
+
+## Scope
+
+The gallery connects the example to user input. It leaves the application data under application control.
+
+## Laws
+
+- L1. I close the read-only reporting banner. The reporting banner disappears and the desktop update notice remains.
+- L2. When I close Scheduled maintenance, maintenance stays visible and the current banners keep their order.
+- L3. Size changes padding on every visible alert. It preserves each message and symbol.
+
+## Invariants
+
+- I1. Each close action affects only its own banner.
+
 <!-- kit-reference-start -->
 ## Kit reference for Alert
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/alert_story.rs`.
@@ -122,15 +144,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 The five full-width messages concern the ledger, desktop update, import, key expiry and disconnected updates. Keep their order.
 
-```gherkin
-Rule: Dismissing the ledger alert preserves the other banners
-Scenario: Dismiss only the ledger banner
-  Given the first banner says "Reporting is read-only while the nightly ledger closes."
-  When I close that banner
-  Then the update message becomes the first banner
-  And the success message still reports 1,284 records
-  And the expiry warning and disconnected message stay below it
-```
+[See the scenarios for Dismissing the ledger alert preserves the other banners](#scenario-reference-1).
 
 ### Open Alert from the gallery
 
@@ -139,15 +153,7 @@ Scenario: Dismiss only the ledger banner
 The desktop sidebar places **Alert** at position 3, counting Introduction as the first page.
 The filter `alert` returns Alert, AlertDialog in that order. Initially it opens Alert.
 
-```gherkin
-Rule: The exact Alert title opens the banner examples
-Scenario: Choose Alert among matching titles
-  Given the sidebar search contains "alert"
-  When I choose the row named "Alert"
-  Then the highlighted row, heading and status name all read "Alert"
-  And the sidebar search still contains "alert"
-  And the body shows the Alert example
-```
+[See the scenarios for The exact Alert title opens the banner examples](#scenario-reference-2).
 
 ### Live Kit observation on Mac
 
@@ -161,29 +167,146 @@ The first title reads “Workspace settings saved”. The next alert reports “
 
 <!-- kit-reference-end -->
 
-## Context
-
-Kit registers `AlertStory` for this component. Compare all four sections in order. Medium starts checked.
-
-## Actions
-
-The reporting and desktop update banners appear together. I close the read-only reporting banner. Check that the reporting banner disappears and the desktop update notice remains.
-
-## Scope
-
-The gallery connects the example to user input. It leaves the application data under application control.
-
-## Laws
-
-- L1. I close the read-only reporting banner. The reporting banner disappears and the desktop update notice remains.
-- L2. When I close Scheduled maintenance, maintenance stays visible and the current banners keep their order.
-- L3. Size changes padding on every visible alert. It preserves each message and symbol.
-
-## Invariants
-
-- I1. Each close action affects only its own banner.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Alert in the component gallery
+
+  Rule: The Default message reads Workspace settings saved
+
+    Scenario: Open Alert
+      Given I have the component gallery open
+      When I open Alert
+      Then the Default message reads Workspace settings saved
+      And its details say the workspace is ready for the team and 12 members have access
+      And billing remains with the workspace owner
+      And Variants shows maintenance, a transfer, a recovery code warning and a payment error in that order
+
+  Rule: Scheduled maintenance gives Friday at 22:00 UTC
+
+    Scenario: Read the four alerts
+      Given Variants is visible
+      When I read the four alerts
+      Then Scheduled maintenance gives Friday at 22:00 UTC
+      And Transfer submitted describes settlement within one business day
+      And the warning identifies two teammates with recovery codes older than one year
+      And it asks them to generate a fresh set in Security settings
+      And the error lists card details, funds and billing address checks
+
+  Rule: The maintenance message stays visible without a new on-screen message
+
+    Scenario: Close Scheduled maintenance
+      Given the maintenance alert is visible and I have already dismissed reporting
+      When I close Scheduled maintenance
+      Then the maintenance message stays visible without a new on-screen message
+      And the other variants keep their texts
+      And reporting stays absent and the four remaining banners keep their order
+
+  Rule: Five wide strips show reporting, a desktop update, 1,284 imported records, key expiry and disconnected live updates
+
+    Scenario: Scroll to Banner
+      Given the initial alerts are visible
+      When I scroll to Banner
+      Then five wide strips show reporting, a desktop update, 1,284 imported records, key expiry and disconnected live updates
+      And the key expires in 6 days
+      And the expiry banner names August 19
+      And only the first banner has Close
+      And the ordered symbols and messages are
+        | Symbol | Message |
+        | Info | Reporting is read-only while the nightly ledger closes. |
+        | Info | A new desktop update will install after you restart. |
+        | CircleCheck | All 1,284 records finished importing. |
+        | TriangleAlert | Your API key expires in 6 days. Rotate it before August 19. |
+        | CircleX | Live updates are disconnected. Changes may be delayed. |
+
+  Rule: The desktop update takes the first position and reporting has no remaining close control
+
+    Scenario: Dismiss the reporting banner
+      Given the first banner has a close control
+      When I dismiss the reporting banner
+      Then the desktop update takes the first position and reporting has no remaining close control
+      And the four remaining banners retain their order and the payment error stays visible
+
+  Rule: The neutral calendar notice says Two events overlap by 30 minutes
+
+    Scenario: Scroll to Custom icon
+      Given Banner is visible
+      When I scroll to Custom icon
+      Then the neutral calendar notice says Two events overlap by 30 minutes
+      And its longer details wrap without covering the icon
+
+  Rule: An information icon precedes Workspace settings saved
+
+    Scenario: Read the workspace details
+      Given Default is visible
+      When I read the workspace details
+      Then an information icon precedes Workspace settings saved
+      And “Your workspace is ready for the team.” precedes two bullets
+      And the first emphasizes “12 members” before “have access”
+      And the second says “Billing remains with the workspace owner”
+
+  Rule: Information, circled check, warning triangle and circled cross appear in order
+
+    Scenario: Compare the leading symbols
+      Given Variants is visible
+      When I compare the leading symbols
+      Then information, circled check, warning triangle and circled cross appear in order
+      And only Scheduled maintenance offers Close
+
+  Rule: “Unable to process your payment.” precedes “Please verify your billing information and try again.”
+
+    Scenario: Read the payment instructions
+      Given the payment error is visible
+      When I read the payment instructions
+      Then “Unable to process your payment.” precedes “Please verify your billing information and try again.”
+      And the bullets read Check your card details, Ensure sufficient funds and Verify billing address in order
+
+  Rule: The quarterly planning review overlaps with the APAC operations call
+
+    Scenario: Read the scheduling conflict
+      Given the neutral calendar notice is visible
+      When I read the scheduling conflict
+      Then the quarterly planning review overlaps with the APAC operations call
+      And the advice reads “Move one event or invite another owner before sending the agenda.”
+
+  Rule: Change Size from start to the selected size. The toolbar reads “Size: the selected size”
+
+    Scenario Outline: Change Size from <start> to <choice>
+      Given the gallery initially shows eleven alerts with Medium checked
+      And I have recorded the original distance between the update and import messages
+      And the Size menu lists XSmall, Small, Medium and Large in order
+      And only <start> is checked
+      When I choose <choice>
+      Then the toolbar reads “Size: <choice>”
+      And only <choice> is checked in the Size menu
+      And all eleven alerts use <choice> and retain their text, icons and order
+      And the distance between the update and import messages <change>
+      And the icon positions <offset> compared with the original Medium positions
+
+      Examples:
+        | start  | choice | change                                             | offset                 |
+        | Medium | Small  | decreases                                          | move four pixels left  |
+        | Small  | XSmall | decreases                                          | move four pixels left  |
+        | XSmall | Large  | increases                                          | move four pixels right |
+        | Large  | Medium | decreases and returns to the original Medium value | remain unchanged       |
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Communicate important status changes without interrupting the user's workflow. |
+        | Default | Title, icon, and rich text content. |
+        | Variants | Info, success, warning, and error states. |
+        | Banner | Full-width and closable alerts. |
+        | Custom icon | Custom icon and long content. |
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Alert — Gallery acceptance
@@ -199,9 +322,37 @@ Feature: Alert — Gallery acceptance
       Then maintenance stays visible and the four remaining banners keep their order
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Dismissing the ledger alert preserves the other banners
+
+```gherkin
+Rule: Dismissing the ledger alert preserves the other banners
+Scenario: Dismiss only the ledger banner
+  Given the first banner says "Reporting is read-only while the nightly ledger closes."
+  When I close that banner
+  Then the update message becomes the first banner
+  And the success message still reports 1,284 records
+  And the expiry warning and disconnected message stay below it
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact Alert title opens the banner examples
+
+```gherkin
+Rule: The exact Alert title opens the banner examples
+Scenario: Choose Alert among matching titles
+  Given the sidebar search contains "alert"
+  When I choose the row named "Alert"
+  Then the highlighted row, heading and status name all read "Alert"
+  And the sidebar search still contains "alert"
+  And the body shows the Alert example
+```
+
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

@@ -4,6 +4,12 @@
 
 The headless example tracks the open panel and its logical edge without a visual theme. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Placement, Scrollable Sheet, Focus back test](../../../design/explorer-review/reference/light/64-sheet.jpg)](../../../design/explorer-review/reference/light/64-sheet.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 An end sheet opens from a settings button. I press Escape inside the sheet. Check that the sheet closes once and the settings button regains focus.
@@ -48,6 +54,26 @@ Feature: Sheet — Base behavior
       When I choose Done
       Then the panel closes once and focus returns to Open settings
 ```
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Foundation application contracts
+
+  Rule: Cancel returns focus from a sheet at the logical end
+
+    Scenario Outline: Cancel the end sheet when reading <direction>
+      Given the application uses "<direction>" reading direction
+      And I opened the end sheet from its opener
+      Then the sheet appears at the "<edge>" edge
+      When I choose Cancel
+      Then the sheet closes and the opener regains focus
+
+      Examples:
+        | direction     | edge  |
+        | left to right | right |
+        | right to left | left  |
+```
+<!-- supplemental-cases-end -->
 
 ## Verification
 

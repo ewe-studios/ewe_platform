@@ -15,7 +15,7 @@ The section frame starts at row 203. Keep the smaller muted description below th
 
 | Section and original capture | Measured image pixels | Compare appearance and state |
 | --- | --- | --- |
-| [Variants](../../../../design/explorer-review/reference/light/09-bubble.jpg) | Frame rows 203–601. Six filled or framed rows start at 220, 277, 334, 391, 448 and 505. Each measures about 41 high with a 16-pixel gap. Ghost text starts near 359,568. | Compare the seven sentences in the [examples](gallery.feature). Use small text and rounded corners. White on black precedes two light grays, darker tint, thin outline, red on pink and unframed text. |
+| [Variants](../../../../design/explorer-review/reference/light/09-bubble.jpg) | Frame rows 203–601. Six filled or framed rows start at 220, 277, 334, 391, 448 and 505. Each measures about 41 high with a 16-pixel gap. Ghost text starts near 359,568. | Compare the seven sentences in the [examples](../../features/03-story.md#scenarios). Use small text and rounded corners. White on black precedes two light grays, darker tint, thin outline, red on pink and unframed text. |
 | [Alignment](../../../../design/explorer-review/reference/light/09-bubble.jpg) | Incoming spans 358–504 at rows 710–750. Outgoing spans 890–1037 at 763–803. | Place a gray incoming message above a black outgoing message. Both have the same height. The opposite edges align with the message column. |
 | [Reactions](../../../../design/explorer-review/reference/light/09-bubble.jpg) | Frame rows 912–1107. The outline spans 358–610 at 953–993. The thumbs-up extends to row 1010. The sparkle starts at row 1009. The second message ends near 1037,1066. | Place 👍 2 across the lower right edge of the first message. Place ✨ 1 across the upper left of the dark reply. Keep both counts unchanged on activation. |
 | [Group](../../../../design/explorer-review/reference/light/09-bubble.jpg) | Incoming rows 1216–1256 and 1265–1305 start at 358. The first outgoing row spans 1326–1366 and ends at 1037. | The gap increases from 8 to 20 between pairs. The first image ends before the fourth message. Use the source for the final outgoing reply. |
@@ -32,7 +32,7 @@ The pinned [story source](../../research/01-source.md) limits each group to 42.5
 This source length uses the root font size as its unit. It equals 680 logical pixels at a 16-pixel root size.
 The file preview uses the Kit size step 10. The metadata uses the extra-small text setting.
 The component uses small text, horizontal padding step 3 and vertical padding step 2 for ordinary messages.
-The images show closed examples. Check hover text, expanded content, link destinations and dismissal through the [interaction examples](gallery.feature).
+The images show closed examples. Check hover text, expanded content, link destinations and dismissal through the [interaction examples](../../features/03-story.md#scenarios).
 
 ## Reject these differences
 

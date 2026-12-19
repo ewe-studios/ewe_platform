@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can read the unread count. The display limit never changes the unread count.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Icon, Count, Badge icon, Dot, Color, Nested](../../design/explorer-review/reference/light/07-badge.jpg)](../../design/explorer-review/reference/light/07-badge.jpg)
+
+Light theme. Icon, Count, Badge icon, Dot, Color, Nested. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The gallery starts with Size set to Medium. The separate application example contains an inbox with 103 unread messages.

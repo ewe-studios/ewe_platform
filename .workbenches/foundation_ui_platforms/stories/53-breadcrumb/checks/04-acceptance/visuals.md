@@ -42,7 +42,7 @@ The [section](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115
 - Reject a second report after a new selection. The single report belongs below the Interactive path.
 - In right-to-left reading order, reject a Home label on the left or any right-pointing separator.
 
-Check the [interaction cases](gallery.feature) separately. The reference image cannot prove those outcomes.
+Check the [interaction cases](../../features/03-story.md#scenarios) separately. The reference image cannot prove those outcomes.
 
 ## Current location and link contrast
 

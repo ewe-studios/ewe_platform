@@ -4,6 +4,12 @@
 
 This example tracks the status text and busy state. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Variants, Alignment, Status, With icon, Loading styles](../../../design/explorer-review/reference/light/44-marker.jpg)](../../../design/explorer-review/reference/light/44-marker.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

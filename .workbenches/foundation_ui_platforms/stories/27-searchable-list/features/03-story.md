@@ -33,15 +33,7 @@ The grouped example starts with Apples. The separate Disabled items example also
 | RoC | Vegetables | Broccoli | Broccoli |
 | offee | Beverages | Coffee | Coffee |
 
-```gherkin
-Rule: An unmatched university search can add a choice
-Scenario: Add the current search as a university
-  Given the university list contains Harvard University, MIT, Stanford and Cambridge
-  And I search for "North Campus"
-  When I press New university
-  Then North Campus appears in the filtered list
-  And the field retains the search text
-```
+[See the scenarios for An unmatched university search can add a choice](#scenario-reference-1).
 
 Kit sources — `crates/story/src/stories/combobox_story.rs` and `crates/component/src/searchable_list/vec.rs`.
 
@@ -86,6 +78,20 @@ Feature: Searchable List gallery example
       Given the Combobox framework picker shows React as the search result
       When I confirm React
       Then React appears in the picker and the list closes
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – An unmatched university search can add a choice
+
+```gherkin
+Rule: An unmatched university search can add a choice
+Scenario: Add the current search as a university
+  Given the university list contains Harvard University, MIT, Stanford and Cambridge
+  And I search for "North Campus"
+  When I press New university
+  Then North Campus appears in the filtered list
+  And the field retains the search text
 ```
 
 ## Verbs (actions)

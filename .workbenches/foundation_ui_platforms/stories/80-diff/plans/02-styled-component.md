@@ -6,7 +6,7 @@ The previous plan records approval on 15 December 2026. This correction awaits r
 
 ## test plan
 
-1. Start each [gallery case](../checks/04-acceptance/gallery.feature) with fresh data.
+1. Start each [gallery case](../features/03-story.md#scenarios) with fresh data.
 2. I choose Split. Check that the two delay expressions align and the review stays below the modified line.
 3. I choose Unified. Check that no change marks appear beside the source.
 4. Compare the [Kit opening view](../../../design/explorer-review/reference/light/24-diff.jpg) separately from interactive results.

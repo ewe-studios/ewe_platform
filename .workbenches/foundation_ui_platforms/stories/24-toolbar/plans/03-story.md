@@ -10,7 +10,7 @@ The earlier plan records approval on 15 December 2026. These revisions await rev
 
 ## Test
 
-Run all [17 cases](../checks/04-acceptance/gallery.feature) in Local and in-process Server windows.
+Run all [17 cases](../features/03-story.md#scenarios) in Local and in-process Server windows.
 Compare both frames with the [original Kit capture and measurements](../checks/04-acceptance/visuals.md).
 Record external signed Server results separately. Keep all unverified outcomes open.
 

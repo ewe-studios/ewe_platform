@@ -20,7 +20,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 Open the [gallery feature](../../features/03-story.md).
 
-Compare [all six cases](../04-acceptance/gallery.feature) against the [section measurements](../04-acceptance/visuals.md).
+Compare [all six cases](../../features/03-story.md#scenarios) against the [section measurements](../04-acceptance/visuals.md).
 Only the light image exists. Check dark theme tokens separately.
 The source specifies both compact dashed dividers. The image cannot confirm their paint.
 

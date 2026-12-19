@@ -4,6 +4,12 @@
 
 This example tracks the introduction and selection. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Light theme. GPUI Kit, English and Chinese links, documentation, dependency tree, Features through Code Editor](../../../design/explorer-review/reference/light/01-introduction.jpg)](../../../design/explorer-review/reference/light/01-introduction.jpg)
+
+Light theme. GPUI Kit, English and Chinese links, documentation, dependency tree, Features through Code Editor. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

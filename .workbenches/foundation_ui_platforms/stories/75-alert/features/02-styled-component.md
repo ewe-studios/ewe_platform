@@ -5,6 +5,12 @@
 The themed view shows visible notices. Keep the dismissal count outside the page.
 Use the [Kit size and visual checks](../checks/04-acceptance/visuals.md).
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Variants, Banner, Custom icon heading and description](../../../design/explorer-review/reference/light/03-alert.jpg)](../../../design/explorer-review/reference/light/03-alert.jpg)
+
+Light theme. Default, Variants, Banner, Custom icon heading and description. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The overlap and payment notices are visible. I compare a calendar alert with the payment error. Check that the calendar icon accompanies the overlap title and the error keeps its own message.

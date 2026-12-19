@@ -24,7 +24,7 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 
 ## Gallery checks
 
-Run the [21 cases](../checks/04-acceptance/gallery.feature) in order with fresh Local and in-process Server fixtures.
+Run the [21 cases](../features/03-story.md#scenarios) in order with fresh Local and in-process Server fixtures.
 Compare the [nine groups](../checks/04-acceptance/visuals.md) before scrolling.
 Reject a stale popup, a second active hint, or a clipboard write on hover.
 Click Copy. Check the exact greeting and the two second icon change.

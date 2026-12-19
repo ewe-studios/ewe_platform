@@ -13,6 +13,12 @@ I use Switch in an application to turn a setting on or off.
 
 I can turn a setting on or off on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Long labels, Disabled, Color](../../design/explorer-review/reference/light/73-switch.jpg)](../../design/explorer-review/reference/light/73-switch.jpg)
+
+Light theme. Default, Long labels, Disabled, Color. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Switch control.
@@ -88,7 +94,7 @@ I open the application and find the Switch control.
 - Compare [the four sections](checks/04-acceptance/visuals.md) in light and dark themes.
 - Activate each available setting separately. Verify one change per action.
 - Try all four unavailable settings. Verify zero changes.
-- Repeat the [sixteen examples](checks/04-acceptance/gallery.feature) in both delivery modes.
+- Repeat the [sixteen examples](features/03-story.md#scenarios) in both delivery modes.
 
 ## Entities and aggregates
 

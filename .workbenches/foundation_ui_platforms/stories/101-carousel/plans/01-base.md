@@ -37,6 +37,6 @@ Observe the result without a window or theme.
 Stop at the last full window. Multiple items stops at 3–5. Vertical stops at 2–3. Only Looping wraps.
 Ignore keys on the other axis. Home, End and page choices can skip positions.
 
-[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../features/03-story.md#scenarios)
 
 Product work remains paused. The previous approval record does not cover these revisions.

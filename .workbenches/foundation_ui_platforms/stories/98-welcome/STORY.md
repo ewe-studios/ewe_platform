@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can read the introduction. One introduction serves repeated requests.
 
+<!-- story-kit-preview-start -->
+[![Light theme. GPUI Kit, English and Chinese links, documentation, dependency tree, Features through Code Editor](../../design/explorer-review/reference/light/01-introduction.jpg)](../../design/explorer-review/reference/light/01-introduction.jpg)
+
+Light theme. GPUI Kit, English and Chinese links, documentation, dependency tree, Features through Code Editor. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The introduction is open.

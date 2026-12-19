@@ -6,6 +6,12 @@ Check the [measured Kit layout](../checks/04-acceptance/visuals.md) in both them
 Keep ID, Market, Name and Symbol on the left. Keep Price on the right.
 Start without stripes. Enable Striped Rows and compare three consecutive backgrounds.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Stock table, column headers, rows and totals footer](../../../design/explorer-review/reference/light/20-datatable.jpg)](../../../design/explorer-review/reference/light/20-datatable.jpg)
+
+Light theme. Stock table, column headers, rows and totals footer. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Scroll the center columns horizontally.

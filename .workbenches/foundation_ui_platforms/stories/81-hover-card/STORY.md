@@ -13,6 +13,12 @@ The pointer opens a documentation card. I want to read a long preview.
 
 Hover for documentation opened a card above the page. I scroll inside the card. I can read the remaining documentation without moving the parent page.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Rich Content, Long Content, Timing, Position](../../design/explorer-review/reference/light/33-hovercard.jpg)](../../design/explorer-review/reference/light/33-hovercard.jpg)
+
+Light theme. Default, Rich Content, Long Content, Timing, Position. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The pointer opens a documentation card. For the gallery example, Hover for documentation opened a card above the page.
@@ -30,7 +36,7 @@ I compare the fast and slow previews. I check which edge of each card meets its 
 - B3. I scroll inside the card. I can read the remaining documentation without moving the parent page.
 - B4. When I leave a slow trigger before its opening delay expires, no card appears after the delay.
 - B5. I read the default text and Jason Lee’s profile without leaving the page.
-- B6. I compare the two delays and six card positions in the [22 examples](checks/04-acceptance/gallery.feature).
+- B6. I compare the two delays and six card positions in the [22 examples](features/03-story.md#scenarios).
 
 ## Examples
 

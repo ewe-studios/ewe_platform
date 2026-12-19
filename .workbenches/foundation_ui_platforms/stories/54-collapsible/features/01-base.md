@@ -4,6 +4,12 @@
 
 Check independent folder states.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Basic, Row trigger, Bottom trigger, Settings, Row actions](../../../design/explorer-review/reference/light/16-collapsible.jpg)](../../../design/explorer-review/reference/light/16-collapsible.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Open only the outer group.

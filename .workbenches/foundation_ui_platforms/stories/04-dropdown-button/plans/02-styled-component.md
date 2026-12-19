@@ -25,4 +25,4 @@ Use the [source evidence](../research/01-source.md).
 
 Measure the joined halves, frame padding, caret sizes and centers. Compare primary, outline and ghost surfaces.
 Check the shared ghost hover, selection, focus and disabled states. Compare Large and Compact with Medium.
-Use the [gallery cases](../checks/04-acceptance/gallery.feature) and [Kit comparison](../checks/04-acceptance/visuals.md).
+Use the [gallery cases](../features/03-story.md#scenarios) and [Kit comparison](../checks/04-acceptance/visuals.md).

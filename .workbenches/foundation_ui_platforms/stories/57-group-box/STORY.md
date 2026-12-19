@@ -12,6 +12,12 @@ I compare five groups and change one setting without changing another group.
 
 As an application user, I can tell which choices belong together, even when two switches share a label.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Filled, Outlined, Without Title, Custom Style](../../design/explorer-review/reference/light/32-groupbox.jpg)](../../design/explorer-review/reference/light/32-groupbox.jpg)
+
+Light theme. Default, Filled, Outlined, Without Title, Custom Style. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Open GroupBox. All three email choices start clear. Both profile switches start on.

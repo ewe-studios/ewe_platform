@@ -4,6 +4,12 @@
 
 The themed view presents the trigger and its pending hint. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Button, Show delay, Checkbox, Radio, Switch, Toggle, Clipboard, Custom content, Removed trigger (heading and description)](../../../design/explorer-review/reference/light/82-tooltip.jpg)](../../../design/explorer-review/reference/light/82-tooltip.jpg)
+
+Light theme. Button, Show delay, Checkbox, Radio, Switch, Toggle, Clipboard, Custom content, Removed trigger (heading and description). See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The Info control has a shortcut. I focus Info. Check that the hint stays separate from the Info control name.

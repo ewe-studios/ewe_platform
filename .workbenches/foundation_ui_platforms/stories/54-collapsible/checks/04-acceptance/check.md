@@ -1,6 +1,6 @@
 # Collapsible gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/collapsible_story.rs)
 
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 
@@ -8,7 +8,7 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 
 [Visual comparisons](visuals.md) cover the five photographed sections and two source-only sections.
 Run all 28 scenarios on a fresh local desktop and a fresh in-process server desktop.
-The executable cases (`backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/collapsible/spec.rs`) follow gallery.feature in order.
+The executable cases (`backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/collapsible/spec.rs`) follow the [gallery cases](../../features/03-story.md#scenarios) in order.
 After registration, run the desktop_headless test target with the collapsible filter. Expect 56 passing cases.
 The first three cases separate the opening state, page description and frame measurements.
 

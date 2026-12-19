@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can compare shares of a total. A share uses the total across all sources.
 
+<!-- story-kit-preview-start -->
+[![Visitors above Traffic Sources and Browser Share, with the next row below](../../design/explorer-review/reference/dark/13-chart.jpg)](../../design/explorer-review/reference/dark/13-chart.jpg)
+
+Visitors above Traffic Sources and Browser Share, with the next row below. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Two sources have 30 and 70 visitors.

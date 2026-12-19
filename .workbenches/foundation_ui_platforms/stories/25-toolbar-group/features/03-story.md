@@ -19,16 +19,7 @@ History shows two icon buttons. Their hints read Undo and Redo.
 Formatting has B, I and U. Only B starts active.
 The final 160-pixel font field starts at Inter. Its choices are Inter, SF Pro, Helvetica and Georgia.
 
-```gherkin
-Rule: Formatting controls keep independent states
-Scenario: Keep independent formatting choices
-  Given B starts active and I and U start clear
-  And I choose Georgia
-  When I turn on U
-  Then B and U show their active treatment
-  And I stays clear
-  And the font field still reads Georgia
-```
+[See the scenarios for Formatting controls keep independent states](#scenario-reference-1).
 
 The Mixed controls toolbar has its own search, market and order status controls.
 Refresh and Configure columns sit at the far end after flexible space.
@@ -57,6 +48,21 @@ Feature: Toolbar Group gallery example
       Given Bold and Italic are both pressed in Formatting
       When I clear Bold
       Then Italic remains pressed in Formatting
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Formatting controls keep independent states
+
+```gherkin
+Rule: Formatting controls keep independent states
+Scenario: Keep independent formatting choices
+  Given B starts active and I and U start clear
+  And I choose Georgia
+  When I turn on U
+  Then B and U show their active treatment
+  And I stays clear
+  And the font field still reads Georgia
 ```
 
 ## Verbs (actions)

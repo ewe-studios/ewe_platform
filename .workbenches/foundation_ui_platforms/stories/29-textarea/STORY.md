@@ -13,6 +13,12 @@ I use Textarea to write multiple lines or send a chat draft. The [workbench goal
 
 I can write multiple lines or send a chat draft and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Textarea, No Wrap, Auto Grow, Spell Check, Auto Grow with No Wrap (heading)](../../design/explorer-review/reference/light/77-textarea.jpg)](../../design/explorer-review/reference/light/77-textarea.jpg)
+
+Light theme. Textarea, No Wrap, Auto Grow, Spell Check, Auto Grow with No Wrap (heading). See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the Textarea example in the gallery.

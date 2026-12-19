@@ -13,6 +13,12 @@ I use NumberInput to adjust a quantity within its allowed range. The [workbench 
 
 I can adjust a quantity within its allowed range and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Disabled, Suffix, Range, Number format, Custom style](../../design/explorer-review/reference/light/49-numberinput.jpg)](../../design/explorer-review/reference/light/49-numberinput.jpg)
+
+Light theme. Default, Disabled, Suffix, Range, Number format, Custom style. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the NumberInput example or its shared host in the gallery.
@@ -97,7 +103,7 @@ The base feature owns observed state and effects. The themed feature owns presen
 
 ## Gallery examples
 
-I open [six examples](checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+I open [six examples](features/03-story.md#scenarios) in Local and signed Server modes.
 I read the [section descriptions and controls](checks/04-acceptance/visuals.md) in order.
 
 1. I type 8 in Default. I can step to 9 or 7.

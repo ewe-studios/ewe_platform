@@ -4,6 +4,12 @@
 
 The themed view presents the reply and its reaction count. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Variants, Alignment, Reactions, Group](../../../design/explorer-review/reference/light/09-bubble.jpg)](../../../design/explorer-review/reference/light/09-bubble.jpg)
+
+Light theme. Variants, Alignment, Reactions, Group. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The reaction sits at the logical end. I switch to right-to-left text. Check that the reaction moves to the left edge of the same reply.

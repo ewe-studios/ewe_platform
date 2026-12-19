@@ -13,6 +13,12 @@ I use the component explorer to learn how Tree works.
 
 As an application user, I want to explore folders and reach a specific file.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Select Item and File tree](../../design/explorer-review/reference/light/83-tree.jpg)](../../design/explorer-review/reference/light/83-tree.jpg)
+
+Light theme. Select Item and File tree. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Select Item appears above File tree. The browser sample opens gpui-component, crates and ui.

@@ -21,7 +21,7 @@ Use the [source evidence](../research/01-source.md).
 
 ## Gallery coverage
 
-Run the [29 cases](../checks/04-acceptance/gallery.feature) on fresh Local and signed Server fixtures.
+Run the [29 cases](../features/03-story.md#scenarios) on fresh Local and signed Server fixtures.
 Compare the [light image](../../../design/explorer-review/reference/light/43-menu.jpg) at 1141 by 1399 pixels.
 Check section order, descriptions, aligned button pairs and three stacked regions.
 Check the minimum widths of Edit and Destructive Actions at 250 and 220 pixels.

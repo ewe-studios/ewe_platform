@@ -13,6 +13,12 @@ I open a panel from a chosen edge. I want to close it and continue where I worke
 
 I open Right Sheet... from Placement. I choose Cancel. The opener regains focus after each close.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Placement, Scrollable Sheet, Focus back test](../../design/explorer-review/reference/light/64-sheet.jpg)](../../design/explorer-review/reference/light/64-sheet.jpg)
+
+Light theme. Placement, Scrollable Sheet, Focus back test. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Base uses Open settings. The gallery starts closed with Options, Placement, Scrollable Sheet and Focus back test.

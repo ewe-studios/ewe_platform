@@ -12,7 +12,7 @@ Drive the component through a headless test. Use an injected effect recorder for
 
 ## Proposed verification steps
 
-Use the [Kit image](../../../design/explorer-review/reference/light/27-editor-diff.jpg), [measurements](../checks/04-acceptance/visuals.md) and [gallery scenarios](../checks/04-acceptance/gallery.feature).
+Use the [Kit image](../../../design/explorer-review/reference/light/27-editor-diff.jpg), [measurements](../checks/04-acceptance/visuals.md) and [gallery scenarios](../features/03-story.md#scenarios).
 
 1. Keep two independent source values and horizontal offsets.
 2. Move either pane vertically. Compare both offsets before releasing the scroll thumb.

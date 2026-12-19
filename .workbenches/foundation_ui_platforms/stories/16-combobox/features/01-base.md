@@ -6,6 +6,12 @@ The base control specifies the Combobox result for a consumer that has no render
 
 [Source evidence](../research/01-source.md)
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Multiple, Groups, Disabled items, Icons, Check icon, Footer, Custom trigger](../../../design/explorer-review/reference/light/18-combobox.jpg)](../../../design/explorer-review/reference/light/18-combobox.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -17,6 +23,20 @@ Feature: Combobox behavior
       Given the choices are Rust, Ruby and Go
       When I enter the query ru
       Then Rust and Ruby remain available and Go is filtered out
+```
+
+<a id="scenario-reference-1"></a>
+
+### Gallery verification – Selection rules
+
+```gherkin
+Feature: Selection rules
+  Rule: Escape keeps the last confirmed framework
+
+    Scenario: Cancel a filtered search
+      Given I select Astro
+      When I search for Remix and press Escape
+      Then Astro remains selected
 ```
 
 ## Verbs (actions)
@@ -44,14 +64,6 @@ See the [proposed check and implementation plan](../plans/01-base.md).
 ## Gallery verification
 
 
-```gherkin
-Feature: Selection rules
-  Rule: Escape keeps the last confirmed framework
+[See the scenarios for Selection rules](#scenario-reference-1).
 
-    Scenario: Cancel a filtered search
-      Given I select Astro
-      When I search for Remix and press Escape
-      Then Astro remains selected
-```
-
-[Cases](../checks/04-acceptance/gallery.feature) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)
+[Cases](03-story.md#scenarios) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)

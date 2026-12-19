@@ -1,9 +1,17 @@
 # Select gallery example
 
+## Context
+
+The Kit gallery registers [SelectStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L126) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
 <!-- kit-reference-start -->
 ## Kit reference for Select
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/select_story.rs`.
@@ -128,14 +136,7 @@ Read each source location from the Kit `crates` directory.
 Search and clear uses a 280-pixel country trigger. Group countries by their first letter. Its search prompt reads “Search…”.
 Menu width uses a Search symbol on a 280-pixel fruit trigger. The popup spans 400 pixels. Its options include Apple, Orange, Banana, Grape, Pineapple, Watermelon and Avocado.
 
-```gherkin
-Rule: Clearing the country leaves the selected fruit in place
-Scenario: Clear the country without losing the fruit
-  Given I choose Banana under Menu width and select a country under Search and clear
-  When I clear the country
-  Then the country trigger loses its selection
-  And the fruit trigger still reads Banana
-```
+[See the scenarios for Clearing the country leaves the selected fruit in place](#scenario-reference-1).
 
 ### Open Select from the gallery
 
@@ -144,15 +145,7 @@ Scenario: Clear the country without losing the fruit
 The desktop sidebar places **Select** at position 60, counting Introduction as the first page.
 The filter `sel` returns Carousel, Select in that order. Initially it opens Carousel.
 
-```gherkin
-Rule: The exact Select title opens the selection gallery
-Scenario: Choose Select among matching titles
-  Given the sidebar search contains "sel"
-  When I choose the row named "Select"
-  Then the highlighted row, heading and status name all read "Select"
-  And the sidebar search still contains "sel"
-  And the body shows the Select example
-```
+[See the scenarios for The exact Select title opens the selection gallery](#scenario-reference-2).
 
 ### Position the open dropdown
 
@@ -170,21 +163,7 @@ The ninth item in that second A group is Argentina. Show Argentina (AR) and reta
 Match names without regard to case. Use the code for the selected value.
 The Language list offers Rust, Go, C++ and JavaScript in order.
 
-```gherkin
-Rule: Select searches and saved values stay within their fields
-Scenario: Find two fruits that share a word
-  Given I open Menu width
-  When I search for "APPLE"
-  Then Apple precedes Pineapple
-  And the other five fruits disappear
-  And the popup keeps its 400-pixel width
-
-Scenario: Keep a country value separate from the language search
-  Given the initial country is Argentina (AR)
-  When I search for "script" under Language
-  Then JavaScript is the only match
-  And the country still reads Argentina (AR)
-```
+[See the scenarios for Select searches and saved values stay within their fields](#scenario-reference-3).
 
 The exact long fruit title reads “Watermelon & This is a long long long long long long long long long title”.
 Kit sources — `crates/story/src/fixtures/countries.json` and `crates/story/src/stories/select_story.rs`.
@@ -456,6 +435,299 @@ Another “Please select” precedes the country code CN, the empty “Your phon
 
 ### Two distinct Clear actions
 
+[See the scenarios for Country clearing and gallery filtering act on separate targets](#scenario-reference-4).
+
+
+### Compare four sizes with the same choices
+
+Use the [upper examples](../../../design/explorer-review/reference/light/60-select.jpg) and [lower examples](../../../design/explorer-review/reference/light/60-select-page2.jpg) for the initial Medium state.
+The live Mac measurements below use a 953 × 1038 window. The page starts at its upper scroll limit.
+All regular triggers span x 464–743. The first panel starts at y 243. Its field starts at y 260.
+Size and Options share one 24-pixel toolbar at y 152. Only the current size has a check.
+
+| Size | Field height | First panel height | Fruit field top | Distance between field tops |
+| --- | ---: | ---: | ---: | ---: |
+| XSmall | 20 | 54 | 405 | 145 |
+| Small | 24 | 58 | 409 | 149 |
+| Medium | 32 | 66 | 417 | 157 |
+| Large | 44 | 78 | 429 | 169 |
+
+[See the scenarios for Field sizing also applies to inactive selects](#scenario-reference-5).
+
+### Navigate lists of different dimensions
+
+At Medium the fruit trigger spans y 417–448. Its open list spans approximately x 463–864 and y 454–713.
+The 400-pixel menu extends 120 pixels beyond the field on the right. The search row ends at y 487.
+Read Apple, Orange, Banana, Grape, Pineapple, the long Watermelon title and Avocado at 31-pixel intervals.
+Kit `select_story.rs` supplies “Watermelon & This is a long long long long long long long long long title”.
+Clip the sixth label with an ellipsis. Keep Avocado on its own row.
+
+Both framework menus use GPUI, Iced, egui, Makepad, Slint, QT, ImGui, Cocoa and WinUI in that order.
+The shorter popup has 96 pixels inside its border. At the upper scroll limit its outer edges reach y 925 and 1022.
+
+[See the scenarios for Fruit and framework menus keep independent choices](#scenario-reference-6).
+
+### Separate empty results, phone codes and reported values
+
+At the lower scroll limit the Medium language field starts at y 285. Empty starts at y 442.
+Custom appearance has one 280 × 50 border at (464, 599). The prefix occupies the left 140 pixels.
+Its five rows read CN, US, HK, JP and KR. The menu stays under the prefix. Send stays on the right.
+The full phone placeholder reads “Your phone number”. At this width the visible text starts with “Your” and clips.
+
+[See the scenarios for Select lists report empty results and keep their choices separate](#scenario-reference-7).
+
+The Values panel spans y 757–968. Center the five lines as one left-aligned block with 38 pixels between lines.
+The first line moves from x 515 to x 493 when JavaScript becomes the longest entry.
+
+
+### Read the open country list
+
+Open Search and clear with Argentina selected. The field retains “Argentina (AR)” and the clear cross.
+The menu aligns with both field edges. A magnifier precedes “Search…”.
+The muted A heading precedes Albania. The last fully visible row reads “Argentina” with a check at the right.
+Only the field includes the country code. The open menu overlaps the following examples.
+This frame shows an earlier choice of Iced in Title prefix.
+
+![Argentina has the only visible check. The field includes the code.](../../../design/explorer-review/reference/states/60-select-country.jpg)
+
+<!-- kit-reference-end -->
+
+## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Select in the component gallery
+
+  Rule: Search and clear, Menu width, Disabled, Title prefix and Menu height precede Search
+
+    Scenario: Open Select
+      Given I have the component gallery open
+      When I open Select
+      Then Search and clear, Menu width, Disabled, Title prefix and Menu height precede Search
+      And Empty, Custom appearance and Values follow
+      And Country, fruit, UI and Language have separate value reports
+
+  Rule: Only Japan appears under J and the trigger still reads Argentina (AR)
+
+    Scenario: Search for Japan
+      Given the country menu is open
+      And the empty query shows “Search…” before I type
+      When I search for Japan
+      Then only Japan appears under J and the trigger still reads Argentina (AR)
+      And Values still shows Country: Some("AR")
+
+  Rule: Please select and ChevronDown replace Japan (JP) and Close
+
+    Scenario: Use Clear
+      Given Japan and Orange are selected
+      When I use Clear
+      Then Please select and ChevronDown replace Japan (JP) and Close
+      And Values shows Country: None and fruit: Some("Orange")
+
+  Rule: Apple, Orange, Banana, Grape, Pineapple, the long Watermelon entry and Avocado appear in order
+
+    Scenario: Read the fruit order
+      Given the fruit menu is open
+      When I read the fruit order
+      Then Apple, Orange, Banana, Grape, Pineapple, the long Watermelon entry and Avocado appear in order
+
+  Rule: Its label stays within the trigger and the fruit report retains the full title
+
+    Scenario: Choose the long Watermelon entry
+      Given the fruit trigger is 280 logical pixels wide and its menu is 400 logical pixels wide
+      When I choose the long Watermelon entry
+      Then its label stays within the trigger and the fruit report retains the full title
+      And the title reads “Watermelon & This is a long long long long long long long long long title”
+
+  Rule: The trigger reads UI: Slint and Values shows UI: Some("Slint")
+
+    Scenario: Choose Slint
+      Given the UI choices are visible
+      When I choose Slint
+      Then the trigger reads UI: Slint and Values shows UI: Some("Slint")
+      And the UI value report matches without changing Language
+
+  Rule: The choices scroll inside the popup while the trigger remains in place
+
+    Scenario: Scroll to its final option
+      Given the menu has limited height
+      When I scroll to its final option
+      Then the choices scroll inside the popup while the trigger remains in place
+
+  Rule: Rust remains and Go, C++ and JavaScript disappear
+
+    Scenario: Search for Rust
+      Given the language menu is open
+      When I search for Rust
+      Then Rust remains and Go, C++ and JavaScript disappear
+      And Language: None stays in Values until confirmation
+
+  Rule: The closed trigger reads Language: Rust and Values shows Language: Some("Rust")
+
+    Scenario: Confirm the language
+      Given Rust is the only result
+      When I confirm the language
+      Then the closed trigger reads Language: Rust and Values shows Language: Some("Rust")
+
+  Rule: No Data appears without a selectable result
+
+    Scenario: Open Empty
+      Given the empty example is closed
+      When I open Empty
+      Then No Data appears without a selectable result
+
+  Rule: The unframed region shows JP beside 123456 and Send
+
+    Scenario: Choose a dialing region
+      Given the phone control shows CN and contains 123456
+      When I change CN to JP
+      Then the unframed region shows JP beside 123456 and Send
+
+  Rule: The country, fruit, prefix, height, search and Empty controls reject changes and retain their values
+
+    Scenario: Enable Disabled
+      Given Argentina and Orange are selected
+      When I enable Disabled
+      Then the country, fruit, prefix, height, search and Empty controls reject changes and retain their values
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Displays a list of options for the user to pick from—triggered by a button. |
+        | Search and clear | Search options and clear the value. |
+        | Menu width | Set trigger and menu widths independently. |
+        | Disabled | Keep the selected value visible. |
+        | Title prefix | Prefix the selected value. |
+        | Menu height | Limit the popup height. |
+        | Search | Filter options from the popup. |
+        | Empty | Render a custom empty state. |
+        | Custom appearance | Compose an appearance-free select with another control. |
+        | Values | Read selected values from state. |
+
+  Rule: No choices open and the trigger stays empty
+
+    Scenario: Activate its empty trigger
+      Given the separate Disabled example is visible
+      When I activate its empty trigger
+      Then no choices open and the trigger stays empty
+
+  Rule: CN, US, HK, JP and KR appear in order without calling codes
+
+    Scenario: Open the region list
+      Given the phone field contains a number
+      When I open the region list
+      Then CN, US, HK, JP and KR appear in order without calling codes
+
+  Rule: Country: Some("AR") precedes fruit: None
+
+    Scenario: Inspect Values before choosing a new option
+      Given Select has just opened
+      When I read Values from top to bottom
+      Then Country: Some("AR") precedes fruit: None
+      And UI: Some("GPUI") precedes Language: None
+      And the final line reads “This is other text.”
+      And the empty phone input uses the prompt “Your phone number” within its available width
+
+  Rule: GPUI, Iced, egui, Makepad, Slint, QT, ImGui, Cocoa and WinUI appear in order
+
+    Scenario: Read the Title prefix choices
+      Given Title prefix shows UI: GPUI
+      When I open Title prefix
+      Then GPUI, Iced, egui, Makepad, Slint, QT, ImGui, Cocoa and WinUI appear in order
+
+  Rule: The scrollable menu contains GPUI, Iced, egui, Makepad, Slint, QT, ImGui, Cocoa and WinUI in order
+
+    Scenario: Read the limited menu
+      Given Menu height shows UI: GPUI
+      When I open Menu height
+      Then the scrollable menu contains GPUI, Iced, egui, Makepad, Slint, QT, ImGui, Cocoa and WinUI in order
+      And the menu height limit is six times the root font size
+
+  Rule: Menu height reads UI: Cocoa while Title prefix still reads UI: GPUI
+
+    Scenario: Change the limited menu independently
+      Given Title prefix and Menu height both show UI: GPUI
+      When I choose Cocoa in Menu height
+      Then Menu height reads UI: Cocoa while Title prefix still reads UI: GPUI
+      And Values still shows UI: Some("GPUI")
+
+  Rule: The trigger reads Japan (JP) and Values shows Country: Some("JP")
+
+    Scenario: Confirm the country search result
+      Given Japan is the only matching row
+      When I choose Japan
+      Then the trigger reads Japan (JP) and Values shows Country: Some("JP")
+```
+
+<!-- gallery-cases-end -->
+
+```gherkin
+Feature: Select gallery example
+
+  Rule: The popup closes and the trigger shows Language: Rust
+
+    Scenario: Confirm Rust
+      Given the Language example is open with Go selected
+      When I confirm Rust
+      Then the popup closes and the trigger shows Language: Rust
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Clearing the country leaves the selected fruit in place
+
+```gherkin
+Rule: Clearing the country leaves the selected fruit in place
+Scenario: Clear the country without losing the fruit
+  Given I choose Banana under Menu width and select a country under Search and clear
+  When I clear the country
+  Then the country trigger loses its selection
+  And the fruit trigger still reads Banana
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact Select title opens the selection gallery
+
+```gherkin
+Rule: The exact Select title opens the selection gallery
+Scenario: Choose Select among matching titles
+  Given the sidebar search contains "sel"
+  When I choose the row named "Select"
+  Then the highlighted row, heading and status name all read "Select"
+  And the sidebar search still contains "sel"
+  And the body shows the Select example
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Select searches and saved values stay within their fields
+
+```gherkin
+Rule: Select searches and saved values stay within their fields
+Scenario: Find two fruits that share a word
+  Given I open Menu width
+  When I search for "APPLE"
+  Then Apple precedes Pineapple
+  And the other five fruits disappear
+  And the popup keeps its 400-pixel width
+
+Scenario: Keep a country value separate from the language search
+  Given the initial country is Argentina (AR)
+  When I search for "script" under Language
+  Then JavaScript is the only match
+  And the country still reads Argentina (AR)
+```
+
+<a id="scenario-reference-4"></a>
+
+### Kit reference – Country clearing and gallery filtering act on separate targets
+
 ```gherkin
 Rule: Country clearing and gallery filtering act on separate targets
 Scenario: Clear a country without leaving Select
@@ -474,20 +746,9 @@ Scenario: Clear the gallery filter
   And the complete list of pages returns
 ```
 
+<a id="scenario-reference-5"></a>
 
-### Compare four sizes with the same choices
-
-Use the [upper examples](../../../design/explorer-review/reference/light/60-select.jpg) and [lower examples](../../../design/explorer-review/reference/light/60-select-page2.jpg) for the initial Medium state.
-The live Mac measurements below use a 953 × 1038 window. The page starts at its upper scroll limit.
-All regular triggers span x 464–743. The first panel starts at y 243. Its field starts at y 260.
-Size and Options share one 24-pixel toolbar at y 152. Only the current size has a check.
-
-| Size | Field height | First panel height | Fruit field top | Distance between field tops |
-| --- | ---: | ---: | ---: | ---: |
-| XSmall | 20 | 54 | 405 | 145 |
-| Small | 24 | 58 | 409 | 149 |
-| Medium | 32 | 66 | 417 | 157 |
-| Large | 44 | 78 | 429 | 169 |
+### Kit reference – Field sizing also applies to inactive selects
 
 ```gherkin
 Rule: Field sizing also applies to inactive selects
@@ -507,16 +768,9 @@ Scenario: Restore the regular fields
   And all previous choices remain visible
 ```
 
-### Navigate lists of different dimensions
+<a id="scenario-reference-6"></a>
 
-At Medium the fruit trigger spans y 417–448. Its open list spans approximately x 463–864 and y 454–713.
-The 400-pixel menu extends 120 pixels beyond the field on the right. The search row ends at y 487.
-Read Apple, Orange, Banana, Grape, Pineapple, the long Watermelon title and Avocado at 31-pixel intervals.
-Kit `select_story.rs` supplies “Watermelon & This is a long long long long long long long long long title”.
-Clip the sixth label with an ellipsis. Keep Avocado on its own row.
-
-Both framework menus use GPUI, Iced, egui, Makepad, Slint, QT, ImGui, Cocoa and WinUI in that order.
-The shorter popup has 96 pixels inside its border. At the upper scroll limit its outer edges reach y 925 and 1022.
+### Kit reference – Fruit and framework menus keep independent choices
 
 ```gherkin
 Rule: Fruit and framework menus keep independent choices
@@ -543,12 +797,9 @@ Scenario: Confirm the second framework independently
   And Values still shows UI: Some("Iced")
 ```
 
-### Separate empty results, phone codes and reported values
+<a id="scenario-reference-7"></a>
 
-At the lower scroll limit the Medium language field starts at y 285. Empty starts at y 442.
-Custom appearance has one 280 × 50 border at (464, 599). The prefix occupies the left 140 pixels.
-Its five rows read CN, US, HK, JP and KR. The menu stays under the prefix. Send stays on the right.
-The full phone placeholder reads “Your phone number”. At this width the visible text starts with “Your” and clips.
+### Kit reference – Select lists report empty results and keep their choices separate
 
 ```gherkin
 Rule: Select lists report empty results and keep their choices separate
@@ -587,43 +838,6 @@ Scenario: Read all reported choices in order
     | This is other text.        |
 ```
 
-The Values panel spans y 757–968. Center the five lines as one left-aligned block with 38 pixels between lines.
-The first line moves from x 515 to x 493 when JavaScript becomes the longest entry.
-
-
-### Read the open country list
-
-Open Search and clear with Argentina selected. The field retains “Argentina (AR)” and the clear cross.
-The menu aligns with both field edges. A magnifier precedes “Search…”.
-The muted A heading precedes Albania. The last fully visible row reads “Argentina” with a check at the right.
-Only the field includes the country code. The open menu overlaps the following examples.
-This frame shows an earlier choice of Iced in Title prefix.
-
-![Argentina has the only visible check. The field includes the code.](../../../design/explorer-review/reference/states/60-select-country.jpg)
-
-<!-- kit-reference-end -->
-
-## Context
-
-The Kit gallery registers [SelectStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L126) as the dedicated panel.
-
-[Source evidence](../research/01-source.md)
-
-[Kit visual references](../research/01-source.md#reference-images)
-
-## Scenarios
-
-```gherkin
-Feature: Select gallery example
-
-  Rule: The popup closes and the trigger shows Language: Rust
-
-    Scenario: Confirm Rust
-      Given the Language example is open with Go selected
-      When I confirm Rust
-      Then the popup closes and the trigger shows Language: Rust
-```
-
 ## Verbs (actions)
 
 I confirm Rust.
@@ -644,7 +858,7 @@ The trigger value and the selected row agree after confirmation.
 
 [Section measurements, icon positions and manual checks](../checks/04-acceptance/visuals.md)
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

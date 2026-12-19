@@ -4,6 +4,10 @@
 
 The headless contract lets a caller read whether speech recognition is in progress. The reference implements this contract in the component layer. The base feature specifies the result through a headless check. SpeechButton renders the indicator during capture.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](../research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

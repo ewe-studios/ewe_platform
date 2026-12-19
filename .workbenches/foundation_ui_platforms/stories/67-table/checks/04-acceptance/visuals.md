@@ -56,7 +56,7 @@ Normal rows measure about 32 pixels high. INV004 measures about 55 pixels in eac
 Keep its two method lines about 23 pixels apart. Center the other values vertically.
 Reject clipping, extra wrapping, shifted right edges, overlap, scrollbars or reordered cells at this viewport.
 Sampled header and stripe backgrounds approximate #f9f9f9. The white body approximates #ffffff and a divider approximates #eaeaea.
-The image shows no hovered row. Compare the [hover and size transitions](gallery.feature) separately.
+The image shows no hovered row. Compare the [hover and size transitions](../../features/03-story.md#scenarios) separately.
 
 ## Source dimensions and states
 

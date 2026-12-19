@@ -6,6 +6,12 @@ Check the state or output without rendering a window.
 
 
 
+<!-- story-kit-preview-start -->
+[![Light theme. Direction, Arabic Form](../../../design/explorer-review/reference/light/40-layout-direction.jpg)](../../../design/explorer-review/reference/light/40-layout-direction.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Change the form from left-to-right to right-to-left.

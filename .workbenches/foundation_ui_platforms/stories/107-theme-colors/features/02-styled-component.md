@@ -4,6 +4,12 @@
 
 This example tracks the preview and active theme. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Theme selector, Set Theme, Options, category search, Global, Primary, Secondary, Accent, Base (partial)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)](../../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)
+
+Light theme. Theme selector, Set Theme, Options, category search, Global, Primary, Secondary, Accent, Base (partial). See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

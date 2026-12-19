@@ -13,6 +13,10 @@ I select a word with a long press. I want to adjust text selection by touch.
 
 I selected two words in the input by touch. I choose Copy. The clipboard receives the final two words once.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I select a word with a long press. For the gallery example, I selected two words in the input by touch.

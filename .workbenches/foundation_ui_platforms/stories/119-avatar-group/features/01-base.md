@@ -4,6 +4,12 @@
 
 This example tracks the ordered portraits and visible limit. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![avatar group in the Kit gallery, 06-avatar with light theme](../../../design/explorer-review/reference/light/06-avatar.jpg)](../../../design/explorer-review/reference/light/06-avatar.jpg)
+
+Shared Kit page. The image shows the surrounding gallery context. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

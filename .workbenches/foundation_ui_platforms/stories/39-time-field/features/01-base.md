@@ -4,6 +4,12 @@
 
 The headless contract lets a caller edit a time segment without replacing the whole time. The base reference defines behavior before the themed component presents it.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, With seconds, 12-hour clock, Disabled, Invalid](../../../design/explorer-review/reference/light/79-timefield.jpg)](../../../design/explorer-review/reference/light/79-timefield.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

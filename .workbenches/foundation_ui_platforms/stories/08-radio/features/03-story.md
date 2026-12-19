@@ -1,9 +1,17 @@
 # Radio gallery example
 
+## Context
+
+The Kit gallery registers [RadioStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L121) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
 <!-- kit-reference-start -->
 ## Kit reference for Radio
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/radio_story.rs`.
@@ -73,15 +81,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 Standard delivery starts selected with “Arrives in 3–5 business days.” Express delivery says “Arrives the next business day.” Store pickup is unavailable.
 
-```gherkin
-Rule: Billing and delivery retain independent selections
-Scenario: Keep billing and delivery separate
-  Given Yearly and Standard delivery are selected
-  When I choose Express delivery
-  Then Standard delivery clears
-  And Yearly remains selected
-  And Store pickup stays disabled
-```
+[See the scenarios for Billing and delivery retain independent selections](#scenario-reference-1).
 
 ### Pointer and keyboard behavior
 
@@ -104,15 +104,7 @@ Standard delivery shows a light check inside a dark circle. Express delivery sho
 Store pickup uses muted text and a faint ring. Its description reads “Unavailable for this order.”
 The billing circles align at y=518 with centers at x=546, 674 and 790.
 
-```gherkin
-Rule: A delivery change preserves the billing selection
-Scenario: Change delivery without changing billing
-  Given Standard delivery and Yearly show checks
-  When I click the Express delivery label
-  Then Express delivery shows the only delivery check
-  And Store pickup remains disabled
-  And Yearly still shows the only billing check
-```
+[See the scenarios for A delivery change preserves the billing selection](#scenario-reference-2).
 
 
 ### Compare the circles and descriptions after selection
@@ -122,31 +114,122 @@ The Delivery frame spans x 271–936 and y 239–404. Circle centers sit at x 45
 Each circle measures 16 pixels across. Align both lines of each option at x 468.
 The Billing cycle frame spans x 271–936 and y 492–542. Its centers are (452, 518), (580, 518) and (696, 518).
 
-```gherkin
-Rule: The mark follows the selected delivery option
-Scenario: Read the mark after choosing the next business day
-  Given Standard delivery and Yearly have dark circles with light check marks
-  When I choose Express delivery
-  Then the second circle contains a light check mark on a dark fill
-  And the first circle becomes an empty outline
-  And “Arrives the next business day.” remains directly below Express delivery
-  And Store pickup and “Unavailable for this order.” remain muted
-  And Yearly retains its check mark between Monthly and Lifetime
-```
+[See the scenarios for The mark follows the selected delivery option](#scenario-reference-3).
 
 The Mac reports six radio buttons. Store pickup is disabled. Only the two selected choices report selection.
 
 <!-- kit-reference-end -->
 
-## Context
-
-The Kit gallery registers [RadioStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L121) as the dedicated panel.
-
-[Source evidence](../research/01-source.md)
-
-[Kit visual references](../research/01-source.md#reference-images)
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Radio in the component gallery
+
+  Rule: One size menu shows "Size: Medium"
+
+    Scenario: Open Radio
+      Given I have the component gallery open
+      When I open Radio
+      Then one size menu shows "Size: Medium"
+      And Delivery shows exactly these choices vertically
+        | Choice | Note | State |
+        | Standard delivery | Arrives in 3–5 business days. | checked |
+        | Express delivery | Arrives the next business day. | clear |
+        | Store pickup | Unavailable for this order. | disabled and clear |
+      And Billing cycle shows Monthly, Yearly and Lifetime horizontally with Yearly selected
+
+  Rule: Express alone becomes selected and Yearly stays current
+
+    Scenario: Choose Express delivery
+      Given Standard delivery and Yearly are selected
+      When I choose Express delivery
+      Then Express alone becomes selected and Yearly stays current
+
+  Rule: Express delivery and Yearly remain selected and pickup stays disabled and clear
+
+    Scenario: Choose Store pickup
+      Given Express delivery and Yearly are selected
+      When I choose Store pickup
+      Then Express delivery and Yearly remain selected and pickup stays disabled and clear
+
+  Rule: Lifetime alone is checked in Billing cycle and Standard delivery stays selected
+
+    Scenario: Choose Lifetime
+      Given Standard delivery and Yearly are selected
+      When I choose Lifetime
+      Then Lifetime alone is checked in Billing cycle and Standard delivery stays selected
+
+  Rule: The menu closes and the button reads "Size: XSmall"
+
+    Scenario: Choose XSmall from Medium
+      Given Express delivery and Monthly are the only checked choices
+      And all six circles measure 16 pixels across
+      And the open size menu lists XSmall, Small, Medium and Large with only Medium marked
+      When I choose XSmall
+      Then the menu closes and the button reads "Size: XSmall"
+      And all six circles measure 12 pixels across
+      And Express delivery and Monthly remain the only checked choices
+      And Standard delivery shows “Arrives in 3–5 business days.”
+      And Express delivery shows “Arrives the next business day.”
+      And Store pickup stays disabled and clear with “Unavailable for this order.”
+
+  Rule: The menu closes and the button reads "Size: Small"
+
+    Scenario: Choose Small from XSmall
+      Given Express delivery and Monthly are the only checked choices
+      And all six circles measure 12 pixels across
+      And the open size menu lists XSmall, Small, Medium and Large with only XSmall marked
+      When I choose Small
+      Then the menu closes and the button reads "Size: Small"
+      And all six circles measure 14 pixels across
+      And Express delivery and Monthly remain the only checked choices
+      And Standard delivery shows “Arrives in 3–5 business days.”
+      And Express delivery shows “Arrives the next business day.”
+      And Store pickup stays disabled and clear with “Unavailable for this order.”
+
+  Rule: The menu closes and the button reads "Size: Medium"
+
+    Scenario: Choose Medium from Small
+      Given Express delivery and Monthly are the only checked choices
+      And all six circles measure 14 pixels across
+      And the open size menu lists XSmall, Small, Medium and Large with only Small marked
+      When I choose Medium
+      Then the menu closes and the button reads "Size: Medium"
+      And all six circles measure 16 pixels across
+      And Express delivery and Monthly remain the only checked choices
+      And Standard delivery shows “Arrives in 3–5 business days.”
+      And Express delivery shows “Arrives the next business day.”
+      And Store pickup stays disabled and clear with “Unavailable for this order.”
+
+  Rule: The menu closes and the button reads "Size: Large"
+
+    Scenario: Choose Large from Medium
+      Given Express delivery and Monthly are the only checked choices
+      And all six circles measure 16 pixels across
+      And the open size menu lists XSmall, Small, Medium and Large with only Medium marked
+      When I choose Large
+      Then the menu closes and the button reads "Size: Large"
+      And all six circles measure 18 pixels across
+      And Express delivery and Monthly remain the only checked choices
+      And Standard delivery shows “Arrives in 3–5 business days.”
+      And Express delivery shows “Arrives the next business day.”
+      And Store pickup stays disabled and clear with “Unavailable for this order.”
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Radio | Choose one option from a set. |
+        | Delivery | Choose one option from a clearly described set. |
+        | Billing cycle | Horizontal groups work for short, related choices. |
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Radio gallery example
@@ -237,6 +320,50 @@ Feature: Radio gallery example
         | Billing cycle | Horizontal groups work for short, related choices. |
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Billing and delivery retain independent selections
+
+```gherkin
+Rule: Billing and delivery retain independent selections
+Scenario: Keep billing and delivery separate
+  Given Yearly and Standard delivery are selected
+  When I choose Express delivery
+  Then Standard delivery clears
+  And Yearly remains selected
+  And Store pickup stays disabled
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – A delivery change preserves the billing selection
+
+```gherkin
+Rule: A delivery change preserves the billing selection
+Scenario: Change delivery without changing billing
+  Given Standard delivery and Yearly show checks
+  When I click the Express delivery label
+  Then Express delivery shows the only delivery check
+  And Store pickup remains disabled
+  And Yearly still shows the only billing check
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – The mark follows the selected delivery option
+
+```gherkin
+Rule: The mark follows the selected delivery option
+Scenario: Read the mark after choosing the next business day
+  Given Standard delivery and Yearly have dark circles with light check marks
+  When I choose Express delivery
+  Then the second circle contains a light check mark on a dark fill
+  And the first circle becomes an empty outline
+  And “Arrives the next business day.” remains directly below Express delivery
+  And Store pickup and “Unavailable for this order.” remain muted
+  And Yearly retains its check mark between Monthly and Lifetime
+```
+
 ## Verbs (actions)
 
 I open Radio, read the descriptions, select delivery and billing choices, try Store pickup and change size.
@@ -257,7 +384,7 @@ Store pickup cannot replace the current choice while it is disabled.
 
 [Measured section anchors, sizes and negative checks](../checks/04-acceptance/visuals.md)
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

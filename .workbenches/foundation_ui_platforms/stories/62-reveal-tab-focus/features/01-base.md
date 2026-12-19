@@ -6,6 +6,12 @@ Check the state or output without rendering a window.
 
 
 
+<!-- story-kit-preview-start -->
+[![Light theme. Nested scroll areas](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)](../../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Press Tab.

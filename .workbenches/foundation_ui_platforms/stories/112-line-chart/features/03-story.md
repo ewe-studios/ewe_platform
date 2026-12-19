@@ -26,15 +26,7 @@ Keep the four plots clear below their strokes. The area examples start after thi
 Use [monthly values](../../102-chart/checks/04-acceptance/values.md#monthly-metrics).
 Monthly recurring revenue (MRR) uses the Mrr column. K means one thousand.
 
-```gherkin
-Rule: The conversion trend exposes its final data point
-Scenario: Read the last conversion point
-  Given I see the four line plots
-  When I point at December on Conversion Rate
-  Then the box shows Dec above Conversion % and 3.31
-  And the highlighted point stays on the last straight segment
-  And all twelve deployment dots remain visible on the lower right
-```
+[See the scenarios for The conversion trend exposes its final data point](#scenario-reference-1).
 
 ![Four line charts below Orders, with December on Conversion Rate](../../../design/explorer-review/reference/light/13-chart-page12.jpg)
 
@@ -50,15 +42,7 @@ The light 953 × 1038 Mac window shows Monthly Recurring Revenue to the left of 
 The curve uses horizontal rules at $0, $14K, $28K, $42K and $56K.
 The time labels read Jan, May, Aug and Dec. The series name MRR means monthly recurring revenue.
 
-```gherkin
-Rule: The final line marker remains readable
-Scenario: Read the last marker
-  Given Monthly Recurring Revenue starts its card at y 577
-  When I point near (569, 674) on the final segment
-  Then the endpoint has a blue dot inside a larger pale circle near (579, 669)
-  And a white box to the left shows Dec above a blue swatch, MRR and $53K
-  And the footnote still compares $53K in December with $39K in January
-```
+[See the scenarios for The final line marker remains readable](#scenario-reference-2).
 
 <!-- shared-kit-end -->
 
@@ -82,6 +66,34 @@ Feature: Follow a monthly trend
       Given the line group is open
       When I open Active Subscriptions
       Then the line changes in steps
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – The conversion trend exposes its final data point
+
+```gherkin
+Rule: The conversion trend exposes its final data point
+Scenario: Read the last conversion point
+  Given I see the four line plots
+  When I point at December on Conversion Rate
+  Then the box shows Dec above Conversion % and 3.31
+  And the highlighted point stays on the last straight segment
+  And all twelve deployment dots remain visible on the lower right
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The final line marker remains readable
+
+```gherkin
+Rule: The final line marker remains readable
+Scenario: Read the last marker
+  Given Monthly Recurring Revenue starts its card at y 577
+  When I point near (569, 674) on the final segment
+  Then the endpoint has a blue dot inside a larger pale circle near (579, 669)
+  And a white box to the left shows Dec above a blue swatch, MRR and $53K
+  And the footnote still compares $53K in December with $39K in January
 ```
 
 ## Verbs (actions)

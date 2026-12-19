@@ -8,7 +8,7 @@ The original plan records approval on 15 December 2026. This revision awaits rev
 2. Run every linked scenario with a fresh desktop. Compare all eight pairs after each change.
 3. Reject the file sample, Reset, added icons and any change to the repository address.
 
-[Gallery cases](../checks/04-acceptance/gallery.feature) · [Measurements](../checks/04-acceptance/visuals.md) · [Light Kit image](../../../design/explorer-review/reference/light/22-descriptionlist.jpg)
+[Gallery cases](../features/03-story.md#scenarios) · [Measurements](../checks/04-acceptance/visuals.md) · [Light Kit image](../../../design/explorer-review/reference/light/22-descriptionlist.jpg)
 
 ## Implementation plan
 

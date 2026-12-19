@@ -13,6 +13,12 @@ I use the component explorer to learn how Resizable works.
 
 As an application user, I want to resize adjacent areas while keeping both usable.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Nested Panels, Growing Panel](../../design/explorer-review/reference/light/57-resizable.jpg)](../../design/explorer-review/reference/light/57-resizable.jpg)
+
+Light theme. Nested Panels, Growing Panel. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Open Nested Panels, Growing Panel, Flex Behavior and Programmatic Resize in order.

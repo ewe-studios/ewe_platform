@@ -12,6 +12,12 @@ I can create a project, find existing projects or open a prompt in Local and sig
 
 Clear search restores Design system, Website and Mobile app in order. It returns focus to Search projects….
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Outline, Background, Avatar heading and description](../../design/explorer-review/reference/light/29-empty.jpg)](../../design/explorer-review/reference/light/29-empty.jpg)
+
+Light theme. Default, Outline, Background, Avatar heading and description. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Default says No projects yet. Search contains Archive and says No projects found. Search pages… starts empty.

@@ -13,6 +13,12 @@ I use Kbd in an application to read which keys form a shortcut.
 
 I can read which keys form a shortcut on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Outlined, Label](../../design/explorer-review/reference/light/38-kbd.jpg)](../../design/explorer-review/reference/light/38-kbd.jpg)
+
+Light theme. Default, Outlined, Label. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Kbd control.
@@ -63,7 +69,7 @@ I open the application and find the Kbd control.
 
 - I check the eight plain hints and the three matching outlined hints.
 - I check the four literal labels. Only Enter / Tab has a border in Label.
-- I compare [the four gallery cases](checks/04-acceptance/gallery.feature) with the [measured Kit image](checks/04-acceptance/visuals.md).
+- I compare [the four gallery cases](features/03-story.md#scenarios) with the [measured Kit image](checks/04-acceptance/visuals.md).
 
 ## Entities and aggregates
 

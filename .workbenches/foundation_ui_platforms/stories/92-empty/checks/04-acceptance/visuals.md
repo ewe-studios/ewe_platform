@@ -15,7 +15,7 @@ Only the first three examples and the Avatar introduction appear here. Later lin
 
 ## Source dimensions for every section
 
-Use [EmptyStory](../../research/01-source.md) and the [cases](gallery.feature) in both modes.
+Use [EmptyStory](../../research/01-source.md) and the [cases](../../features/03-story.md#scenarios) in both modes.
 A root unit equals the root font size. These dimensions come from Kit code.
 Stack nine outlined, rounded groups at full width. Leave one root unit between groups plus 1.5 units below each group.
 Align each medium-weight heading and extra-small muted introduction left with a quarter-unit gap.

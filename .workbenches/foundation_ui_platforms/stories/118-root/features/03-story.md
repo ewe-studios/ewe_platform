@@ -24,20 +24,7 @@ Each control spans x 364–777. The rows start at y 262, 306 and 350.
 The muted footer starts at y 398. Open Other Dialog sits at the left.
 Cancel and the primary Confirm button share the right edge with an eight-pixel gap.
 
-```gherkin
-Rule: Closing the top dialog returns control to the dialog below
-Scenario: Keep the first dialog under the second
-  Given Basic Dialog contains a name I entered
-  When I choose Open Other Dialog
-  Then Other Dialog appears above Basic Dialog
-  And its body reads "This is another dialog."
-
-Scenario: Return to the first dialog
-  Given Other Dialog covers Basic Dialog
-  When I dismiss the upper dialog
-  Then Basic Dialog still shows the entered name
-  And the gallery remains behind the dim layer
-```
+[See the scenarios for Closing the top dialog returns control to the dialog below](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -61,6 +48,25 @@ Feature: Keep keyboard focus in the active window
       Given the dialog remains open after the language change
       When I dismiss that dialog
       Then its trigger receives focus in the same window
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Closing the top dialog returns control to the dialog below
+
+```gherkin
+Rule: Closing the top dialog returns control to the dialog below
+Scenario: Keep the first dialog under the second
+  Given Basic Dialog contains a name I entered
+  When I choose Open Other Dialog
+  Then Other Dialog appears above Basic Dialog
+  And its body reads "This is another dialog."
+
+Scenario: Return to the first dialog
+  Given Other Dialog covers Basic Dialog
+  When I dismiss the upper dialog
+  Then Basic Dialog still shows the entered name
+  And the gallery remains behind the dim layer
 ```
 
 ## Verbs (actions)

@@ -1,5 +1,15 @@
 # Findings
 
+## Feature examples and visual evidence
+
+A link from a feature to an acceptance file hides the complete example from the reader.
+Keep the example with its rule. Link the check back to that section.
+A screenshot of Settings shows the General page. It cannot establish where keyboard focus moves after Reveal Auto Update.
+A shared screenshot identifies the parent page. Check the named component before using that image as evidence.
+
+The Carousel reports a local origin for the viewport. The input driver needs window coordinates.
+Use the scroll handle to find the window position before comparing the border or clicking a projected control.
+
 ## Headless input and rendering
 
 The Foundation desktop simulator can check named controls without a visible window.

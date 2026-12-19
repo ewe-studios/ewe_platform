@@ -13,6 +13,12 @@ I use the component explorer to learn how TitleBar works.
 
 As an application user, I want to move or close a desktop window with its title controls.
 
+<!-- story-kit-preview-start -->
+[![title bar in the Kit gallery, 01-introduction with light theme](../../design/explorer-review/reference/light/01-introduction.jpg)](../../design/explorer-review/reference/light/01-introduction.jpg)
+
+title bar in the Kit gallery, 01-introduction with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The Kit gallery shell displays a draggable title bar.

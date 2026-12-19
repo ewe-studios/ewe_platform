@@ -13,6 +13,12 @@ I use the component explorer to learn how Tabs works.
 
 As an application user, I want to switch between views and keep unavailable views inactive.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Tabs, Underline Tabs, Pill Tabs, Outline Tabs, Segmented Tabs, Folder Tabs, Dynamic Tabs, Filling Space (heading)](../../design/explorer-review/reference/light/75-tabs.jpg)](../../design/explorer-review/reference/light/75-tabs.jpg)
+
+Light theme. Tabs, Underline Tabs, Pill Tabs, Outline Tabs, Segmented Tabs, Folder Tabs, Dynamic Tabs, Filling Space (heading). See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Account is selected in the Tabs example.

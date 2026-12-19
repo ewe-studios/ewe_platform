@@ -1,9 +1,13 @@
 # DatePicker · Gallery story
 
+## Context
+
+The Kit registers [DatePickerStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L87) for DatePicker. The [source record](../research/01-source.md) lists the example and its visual references.
+
 <!-- kit-reference-start -->
 ## Kit reference for DatePicker
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/date_picker_story.rs`.
@@ -120,14 +124,7 @@ Read each source location from the Kit `crates` directory.
 
 Yesterday, Last Week and Last Month are single-date shortcuts. The range choices cover the last 7, 14, 30 and 90 days.
 
-```gherkin
-Rule: Time edits apply without a second confirmation
-Scenario: Edit the time without a second confirmation
-  Given a date is selected in With seconds
-  When I change the seconds segment
-  Then the selected value reflects the new seconds immediately
-  And the date remains unchanged
-```
+[See the scenarios for Time edits apply without a second confirmation](#scenario-reference-1).
 
 ### Pointer and keyboard behavior
 
@@ -141,15 +138,7 @@ Page Up and Page Down move by month. Add Shift to move by year. Enter or Space a
 The desktop sidebar places **DatePicker** at position 21, counting Introduction as the first page.
 The filter `picker` returns ColorPicker, DatePicker in that order. Initially it opens ColorPicker.
 
-```gherkin
-Rule: The exact DatePicker title opens date and time examples
-Scenario: Choose DatePicker among matching titles
-  Given the sidebar search contains "picker"
-  When I choose the row named "DatePicker"
-  Then the highlighted row, heading and status name all read "DatePicker"
-  And the sidebar search still contains "picker"
-  And the body shows the DatePicker example
-```
+[See the scenarios for The exact DatePicker title opens date and time examples](#scenario-reference-2).
 
 ### Position the open dropdown
 
@@ -174,6 +163,239 @@ Kit source under `crates/component/src` — `time/calendar.rs`, `time/date_picke
 
 Kit `date_picker_story.rs` uses the current local date. Both triggers are 280 pixels wide and support clearing.
 The Default presets choose one day. Last Month subtracts 30 days, even when the preceding month has a different length.
+
+[See the scenarios for Date presets fill one date or a range ending today](#scenario-reference-3).
+
+<!-- kit-reference-end -->
+
+## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: DatePicker in the component gallery
+
+  Rule: Default shows 2026/12/16 and the report reads Value: None
+
+    Scenario: Open DatePicker
+      Given the current date is 16 December 2026
+      When I open DatePicker
+      Then Default shows 2026/12/16 and the report reads Value: None
+      And the first time example shows the current date and minute without seconds
+      And With seconds and the 12-hour clock start empty and both Value reports start at None
+      And Disabled dates, Date range, Empty range, Year range and Custom style follow
+
+  Rule: Choose Yesterday. The field reads 2026/12/15 and the report includes 2026-12-15
+
+    Scenario: Choose Yesterday
+      Given Default is open on Wednesday December 16, 2026
+      When I choose Yesterday
+      Then the field reads 2026/12/15 and the report includes 2026-12-15
+
+  Rule: Use Clear. The field reads Select date and the report reads Value: None
+
+    Scenario: Use Clear
+      Given Default has a date
+      When I use Clear
+      Then the field reads Select date and the report reads Value: None
+
+  Rule: The seconds field shows 09:15:45 without changing the day
+
+    Scenario: Change seconds to 45
+      Given the clock shows 09:15:30
+      When I change seconds to 45
+      Then the seconds field shows 09:15:45 without changing the day
+
+  Rule: Choose PM. The field shows 09:00 PM and the time report includes 21:00:00
+
+    Scenario: Choose PM
+      Given the twelve-hour example shows 9 AM
+      When I choose PM
+      Then the field shows 09:00 PM and the time report includes 21:00:00
+
+  Rule: The date does not replace the selected weekday
+
+    Scenario: Choose Saturday December 19
+      Given the weekend example shows December 2026
+      When I choose Saturday December 19
+      Then the date does not replace the selected weekday
+
+  Rule: Choose the fifth. The field keeps its value and the sixth remains available
+
+    Scenario: Choose the fifth
+      Given the first five days are unavailable
+      When I choose the fifth
+      Then the field keeps its value and the sixth remains available
+
+  Rule: Two consecutive months show the range from December 16 to December 20
+
+    Scenario: Open Date range
+      Given the date is 16 December 2026
+      When I open Date range
+      Then two consecutive months show the range from December 16 to December 20
+
+  Rule: The start is December 9 and the end is December 16
+
+    Scenario: Choose Last 7 Days
+      Given the range presets are open on 16 December 2026
+      When I choose Last 7 Days
+      Then the start is December 9 and the end is December 16
+
+  Rule: Only the first endpoint is set until a second date is chosen
+
+    Scenario: Choose the start date
+      Given an empty range has no dates
+      When I choose the start date
+      Then only the first endpoint is set until a second date is chosen
+
+  Rule: The calendar closes and the field shows 2026/12/10 - 2026/12/14
+
+    Scenario: Choose December 14 as the end
+      Given December 10 is the start
+      When I choose December 14 as the end
+      Then the calendar closes and the field shows 2026/12/10 - 2026/12/14
+
+  Rule: The available years start at 1927 and stop at 2026
+
+    Scenario: Open the birthday year chooser
+      Given the year is 2026
+      When I open the birthday year chooser
+      Then the available years start at 1927 and stop at 2026
+
+  Rule: The calendar remains usable without the normal field border
+
+    Scenario: Open the unframed date control
+      Given Without appearance is visible
+      When I open the unframed date control
+      Then the calendar remains usable without the normal field border
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | A date picker to select a date or date range. |
+        | Default | Single-date selection with presets and clear action. |
+        | Date and time | Edit the time of day below the calendar; changes apply as you make them. |
+        | Disabled dates | Matchers can block intervals, ranges, or custom dates. |
+        | Date range | Two months with range presets. |
+        | Empty range | Empty range with presets. |
+        | Year range | Custom year range. |
+        | Custom style | Appearance-free input. |
+
+  Rule: The date reads 2026/12/15 with Value: None underneath
+
+    Scenario: Read the default trigger
+      Given the reference date is December 15, 2026
+      When I read the default trigger
+      Then the date reads 2026/12/15 with Value: None underneath
+
+  Rule: The default field reads 2026/12/09
+
+    Scenario: Choose Last Week
+      Given today is December 16, 2026
+      When I choose Last Week
+      Then the default field reads 2026/12/09
+
+  Rule: The default field reads 2026/11/16
+
+    Scenario: Choose Last Month
+      Given today is December 16, 2026
+      When I choose Last Month
+      Then the default field reads 2026/11/16
+
+  Rule: December 2 to December 16 becomes the selected range
+
+    Scenario: Choose Last 14 Days
+      Given the current day is December 16, 2026
+      When I choose Last 14 Days
+      Then December 2 to December 16 becomes the selected range
+
+  Rule: November 16 to December 16 becomes the selected range
+
+    Scenario: Choose Last 30 Days
+      Given the current day is December 16, 2026
+      When I choose Last 30 Days
+      Then November 16 to December 16 becomes the selected range
+
+  Rule: September 17 to December 16 becomes the selected range
+
+    Scenario: Choose Last 90 Days
+      Given the current day is December 16, 2026
+      When I choose Last 90 Days
+      Then September 17 to December 16 becomes the selected range
+
+  Rule: Select December 16 with seconds. The field shows December 16 with 09:00:00
+
+    Scenario: Select December 16 with seconds
+      Given the empty seconds example is open
+      When I select December 16 with seconds
+      Then the field shows December 16 with 09:00:00
+
+  Rule: One month appears without a selected endpoint
+
+    Scenario: Open Empty range
+      Given the empty range control reads Range mode picker
+      When I open Empty range
+      Then one month appears without a selected endpoint
+
+  Rule: The first accepts December 16 through 21 and excludes December 15 and 22
+
+    Scenario: Compare the three Disabled dates examples
+      Given the date is December 16, 2026
+      When I compare the three Disabled dates examples
+      Then the first accepts December 16 through 21 and excludes December 15 and 22
+      And the second shows 2026-12-15 and blocks December 16 through 23
+      And the third blocks days one through five each month
+```
+
+<!-- gallery-cases-end -->
+
+The [Foundation application fixture](01-base.md#scenarios) has its own empty range and independent prefilled range.
+
+```gherkin
+Feature: DatePicker Foundation application fixture
+
+  Rule: The user can confirm a corrected range
+
+    Scenario: Confirm a corrected range
+      Given the empty range draft runs from 29 February to 3 March 2028
+      When I activate Confirm
+      Then the picker closes and the field displays both dates
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Time edits apply without a second confirmation
+
+```gherkin
+Rule: Time edits apply without a second confirmation
+Scenario: Edit the time without a second confirmation
+  Given a date is selected in With seconds
+  When I change the seconds segment
+  Then the selected value reflects the new seconds immediately
+  And the date remains unchanged
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact DatePicker title opens date and time examples
+
+```gherkin
+Rule: The exact DatePicker title opens date and time examples
+Scenario: Choose DatePicker among matching titles
+  Given the sidebar search contains "picker"
+  When I choose the row named "DatePicker"
+  Then the highlighted row, heading and status name all read "DatePicker"
+  And the sidebar search still contains "picker"
+  And the body shows the DatePicker example
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Date presets fill one date or a range ending today
 
 ```gherkin
 Rule: Date presets fill one date or a range ending today
@@ -202,27 +424,6 @@ Scenario Outline: Keep today as the second endpoint
     | Last 90 Days | 15 December 2025 |
 ```
 
-<!-- kit-reference-end -->
-
-## Context
-
-The Kit registers [DatePickerStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L87) for DatePicker. The [source record](../research/01-source.md) lists the example and its visual references.
-
-## Scenarios
-
-The [Foundation application fixture](../checks/04-acceptance/confirmation.feature) has its own empty range and independent prefilled range.
-
-```gherkin
-Feature: DatePicker Foundation application fixture
-
-  Rule: The user can confirm a corrected range
-
-    Scenario: Confirm a corrected range
-      Given the empty range draft runs from 29 February to 3 March 2028
-      When I activate Confirm
-      Then the picker closes and the field displays both dates
-```
-
 ## Verbs (actions)
 
 | Action | Effect |
@@ -248,7 +449,7 @@ The first choice keeps the calendar open and the field shows its prompt.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -311,6 +512,6 @@ Set the desktop fixture to 8 March 2028 at 09:00. The gallery examples use separ
 
 ## Foundation application confirmation checks
 
-Run the [confirmation cases](../checks/04-acceptance/confirmation.feature) in the separate Foundation fixture.
+Run the [confirmation cases](01-base.md#scenarios) in the separate Foundation fixture.
 Use 8 March 2028 at 09:00. Its independent prefilled range starts on 8 March and ends on 12 March.
 Record the result in Local and signed Server. Runtime proof is pending.

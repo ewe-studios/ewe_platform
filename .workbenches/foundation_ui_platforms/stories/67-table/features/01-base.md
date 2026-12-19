@@ -6,6 +6,12 @@ Check the state or output without rendering a window.
 
 
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Bordered](../../../design/explorer-review/reference/light/74-table.jpg)](../../../design/explorer-review/reference/light/74-table.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Lay out the header and body.
@@ -35,9 +41,9 @@ Rule: INV001 keeps Paid and Credit Card in the two cells under Status
 
 
 
-## Verification
+<a id="scenario-reference-1"></a>
 
-Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
+### Verification – Resolve the two grids independently
 
 ```gherkin
 Rule: Resolve the two grids independently
@@ -49,3 +55,9 @@ Rule: Resolve the two grids independently
     And Bordered uses four single headings and no footer
     And Bordered excludes INV007 and all status cells
 ```
+
+## Verification
+
+Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
+
+[See the scenarios for Resolve the two grids independently](#scenario-reference-1).

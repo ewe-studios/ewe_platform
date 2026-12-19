@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can keep keyboard focus in the active window. Keyboard focus stays within the active dialog while open.
 
+<!-- story-kit-preview-start -->
+[![root in the Kit gallery, 23-dialog-page2 with light theme](../../design/explorer-review/reference/light/23-dialog-page2.jpg)](../../design/explorer-review/reference/light/23-dialog-page2.jpg)
+
+root in the Kit gallery, 23-dialog-page2 with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 A window has no focused control.

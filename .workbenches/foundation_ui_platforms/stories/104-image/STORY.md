@@ -13,6 +13,12 @@ The gallery shows one image. Image navigation belongs to the separate applicatio
 
 A blue Python square appears left of a gold Rust circle with construction lines.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Remote SVG](../../design/explorer-review/reference/light/35-image.jpg)](../../design/explorer-review/reference/light/35-image.jpg)
+
+Light theme. Remote SVG. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I filter the component gallery for Image.

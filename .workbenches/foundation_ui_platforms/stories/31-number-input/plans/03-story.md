@@ -4,7 +4,7 @@ Product work remains paused. This revision awaits review. See the [feature](../f
 
 ## Test plan
 
-1. Run the [15 cases](../checks/04-acceptance/gallery.feature) through both desktop modes.
+1. Run the [15 cases](../features/03-story.md#scenarios) through both desktop modes.
 2. Compare the [six measured rows](../checks/04-acceptance/visuals.md) and exact captions.
 3. Exercise pointer, keyboard and rejected actions. Record each draft and accessible value.
 4. Check that Info leaves 25 unchanged and opens no help.

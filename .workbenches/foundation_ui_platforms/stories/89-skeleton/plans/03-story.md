@@ -6,7 +6,7 @@ Product implementation remains paused. This revision awaits review.
 
 ## Test plan
 
-Check each example separately. Use the [complete gallery cases](../checks/04-acceptance/gallery.feature) for all remaining observations.
+Check each example separately. Use the [complete gallery cases](../features/03-story.md#scenarios) for all remaining observations.
 
 - B3. Text shows a round placeholder. I compare the two stacked Text bars. The first bar fills its column and the second spans two thirds.
 - B4. Card is visible. I inspect the loading shapes. A 200-by-180-pixel media block sits above two 200-pixel bars.

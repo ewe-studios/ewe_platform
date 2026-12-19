@@ -13,6 +13,12 @@ I want to compare a plain path with one that reports the link I choose.
 
 I can tell which levels accept an action and which level marks my location.
 
+<!-- story-kit-preview-start -->
+[![Default and Interactive in Kit](../../design/explorer-review/reference/light/08-breadcrumb.jpg)](../../design/explorer-review/reference/light/08-breadcrumb.jpg)
+
+Default and Interactive in Kit. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Default shows Home, Documents and Projects. Interactive adds Current after Projects.
@@ -36,7 +42,7 @@ I choose Current in Interactive. The report now reads “Selected: Current”.
 ### Activities
 
 1. Compare both paths with the [Kit image](../../design/explorer-review/reference/light/08-breadcrumb.jpg).
-2. Check each link and each plain label against the [examples](checks/04-acceptance/gallery.feature).
+2. Check each link and each plain label against the [examples](features/03-story.md#scenarios).
 3. Change the reading direction. Check the label order and the chevrons.
 
 ## Entities and aggregates

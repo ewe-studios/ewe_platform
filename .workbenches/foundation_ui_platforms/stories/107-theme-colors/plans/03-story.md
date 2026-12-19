@@ -14,7 +14,7 @@ The scenario calls named steps. A driver supplies the input and returns the obse
 
 ## Kit comparison
 
-Use the [visual comparison](../checks/04-acceptance/visuals.md) and [gallery scenarios](../checks/04-acceptance/gallery.feature).
+Use the [visual comparison](../checks/04-acceptance/visuals.md) and [gallery scenarios](../features/03-story.md#scenarios).
 Check the exact `Search...` prompt and [adjacent checker squares](../checks/04-acceptance/visuals.md#search-prompt-and-checkerboard-evidence).
 Compare all 20 groups and 81 explicit samples in reading order. Keep the two panes independent during scrolling.
 Use the category context menu for Expand All and Collapse All. Use the leaf menu for value filters.

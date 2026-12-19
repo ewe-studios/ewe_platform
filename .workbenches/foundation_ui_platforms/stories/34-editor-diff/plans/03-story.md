@@ -12,7 +12,7 @@ Open the matching example in the gallery. Run the case in Local and signed Serve
 
 ## Proposed verification steps
 
-Use the [Kit image](../../../design/explorer-review/reference/light/27-editor-diff.jpg), [measurements](../checks/04-acceptance/visuals.md) and [gallery scenarios](../checks/04-acceptance/gallery.feature).
+Use the [Kit image](../../../design/explorer-review/reference/light/27-editor-diff.jpg), [measurements](../checks/04-acceptance/visuals.md) and [gallery scenarios](../features/03-story.md#scenarios).
 
 1. Compare both complete documents with the gallery cases in each mode and width.
 2. Check Options, both layouts and both icon orders. Copy the selected progress text from each pane.

@@ -64,7 +64,7 @@ Reject missing, extra or reordered visible entries in this checkout. Reject extr
 Left padding equals 12 plus 16 per depth level. Align icon and label horizontally with `gap_2`.
 Use Folder for closed branches, FolderOpen for expanded branches and File for leaves.
 Selection highlights one row. A secondary click marks its target separately. Do not shift the text on selection.
-The browser sample uses the [browser sequence](gallery.feature), independent of the Mac directory.
+The browser sample uses the [browser sequence](../../features/03-story.md#scenarios), independent of the Mac directory.
 
 ## [Selection and menus](../../../../design/explorer-review/reference/light/83-tree.jpg)
 

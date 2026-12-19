@@ -4,6 +4,12 @@
 
 The headless example tracks the trigger and its delayed preview without a visual theme. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Rich Content, Long Content, Timing, Position](../../../design/explorer-review/reference/light/33-hovercard.jpg)](../../../design/explorer-review/reference/light/33-hovercard.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The pointer opens a documentation card. I move from the link into its card. Check that the card stays open during the crossing.

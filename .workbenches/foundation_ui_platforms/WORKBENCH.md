@@ -62,8 +62,11 @@ An image checksum verifies file identity. A person must still compare the render
 [Give people the same application outcomes on each platform](GOAL.md).
 The owner approves the component plans and implementation on 15 December 2026.
 Correct the existing tests before changing product behavior. Use the [test plan](plans/component-explorer.md#correct-existing-tests-first).
-The [specification lock](spec-lock.json) records the 354 agreed feature documents at revision `6f5ccc749`.
-Run the [lock check](checks/06-spec-lock/check.md) before delivery. The lock covers documents only at this stage.
+The [golden set](golden-set.md) links each story to its three feature documents and gallery examples.
+Read each rule and its scenarios in the feature. Use the checks to verify the result.
+The [specification lock](spec-lock.json) covers 118 stories, 354 feature documents, 118 image lists and two asset inventories.
+Run the [golden set check](checks/golden-set/check.md) and [lock check](checks/06-spec-lock/check.md) before delivery.
+The lock protects the written expectations. It does not establish that the application passes.
 
 ## Terms
 

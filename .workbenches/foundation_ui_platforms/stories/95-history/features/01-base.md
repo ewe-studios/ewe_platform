@@ -4,6 +4,10 @@
 
 The headless example tracks the current entry and its remaining history without a visual theme. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](../research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 I have returned to A after visiting B. I open C. Check that C becomes current and Forward becomes unavailable.

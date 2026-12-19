@@ -13,6 +13,12 @@ A form opens above my existing draft. I want to cancel a form without losing wor
 
 Open Other Dialog placed a second dialog above the first. I press Escape. Only Other Dialog closes and the first dialog remains.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Custom actions, Scrollable, Data table, Without title, Padding, Custom style, Custom content heading](../../design/explorer-review/reference/light/23-dialog.jpg)](../../design/explorer-review/reference/light/23-dialog.jpg)
+
+Light theme. Default, Custom actions, Scrollable, Data table, Without title, Padding, Custom style, Custom content heading. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 A form opens above my existing draft. For the gallery example, Open Other Dialog placed a second dialog above the first.

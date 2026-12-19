@@ -1,6 +1,6 @@
 # Diff gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/diff_story.rs)
 
 Compare the full page with each Kit image. Select the remaining examples from the menu.
 
@@ -14,7 +14,7 @@ Choose each example from Options and Example. Scrolling only moves within the cu
 ## Executable coverage
 
 Use the Diff scenarios (`backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/diff/spec.rs`) and desktop driver (`backends/foundation_ui/examples/component_explorer/tests/infra/simulated_diff.rs`).
-The numbers below follow the order in [gallery.feature](gallery.feature). Each test starts with a fresh desktop.
+The numbers below follow the order in [gallery cases](../../features/03-story.md#scenarios). Each test starts with a fresh desktop.
 Several tests exercise a sequence of related cases. A failure can prevent later steps from running.
 Record those steps as unverified.
 

@@ -13,6 +13,12 @@ I choose how to receive my order and how often to pay.
 
 I can change either choice without losing the other. I can see why pickup is unavailable.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Delivery, Billing cycle](../../design/explorer-review/reference/light/55-radio.jpg)](../../design/explorer-review/reference/light/55-radio.jpg)
+
+Light theme. Delivery, Billing cycle. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open Radio. The Medium example selects Standard delivery and Yearly.
@@ -62,7 +68,7 @@ I open Radio. The Medium example selects Standard delivery and Yearly.
 #### Activities
 
 - I compare the two groups with the [Kit image and measurements](checks/04-acceptance/visuals.md).
-- I repeat the [nine cases](checks/04-acceptance/gallery.feature) locally and through the signed server.
+- I repeat the [nine cases](features/03-story.md#scenarios) locally and through the signed server.
 
 ## Entities and aggregates
 

@@ -22,6 +22,6 @@ Use the [source evidence](../research/01-source.md).
 
 ## Corrected checks
 
-Use [all cases](../checks/04-acceptance/gallery.feature) and [section measurements](../checks/04-acceptance/visuals.md).
+Use [all cases](../features/03-story.md#scenarios) and [section measurements](../checks/04-acceptance/visuals.md).
 Start each case in a new session. Compare all options, locks, resets, numeric bounds and link destinations.
 Record each manual gap in [the review](../checks/04-acceptance/check.md).

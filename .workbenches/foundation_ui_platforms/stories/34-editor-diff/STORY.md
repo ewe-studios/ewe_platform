@@ -13,6 +13,12 @@ I use EditorDiff to compare original and modified lines without losing alignment
 
 I can compare original and modified lines without losing alignment and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Options, Original and Modified editor_preview.rs with center-facing gutters](../../design/explorer-review/reference/light/27-editor-diff.jpg)](../../design/explorer-review/reference/light/27-editor-diff.jpg)
+
+Light theme. Options, Original and Modified editor_preview.rs with center-facing gutters. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open Editor Diff in the gallery. A gutter holds the line numbers, change signs and fold controls beside the code.
@@ -81,7 +87,7 @@ I scroll Original. Modified follows and the original and modified contents are i
 
 #### Activities
 
-- Compare the [complete revisions](checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+- Compare the [complete revisions](features/03-story.md#scenarios) in Local and signed Server modes.
 - Choose Both on left and Facing center. Toggle Icons before line numbers in each layout.
 - Follow the [visual checks](checks/04-acceptance/visuals.md) for the order of the symbols in each pane.
 - Scroll Modified back to the top. Drag either scroll thumb. Check alignment before release.

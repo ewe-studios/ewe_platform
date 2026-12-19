@@ -22,7 +22,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 ## Gallery
 
 Compare [all five sections](../04-acceptance/visuals.md) against the [gallery feature](../../features/03-story.md).
-Run [all 55 examples](../04-acceptance/gallery.feature) in each mode. Check the two preview actions separately.
+Run [all 55 examples](../../features/03-story.md#scenarios) in each mode. Check the two preview actions separately.
 Verify that Remove leaves eight unchanged samples. Exclude the editable draft workflow.
 
 ## Record the result

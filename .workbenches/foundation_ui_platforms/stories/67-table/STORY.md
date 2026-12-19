@@ -13,6 +13,12 @@ I use the component explorer to learn how Table works.
 
 As an application user, I want to read invoice amounts beneath the correct headings.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Bordered](../../design/explorer-review/reference/light/74-table.jpg)](../../design/explorer-review/reference/light/74-table.jpg)
+
+Light theme. Default, Bordered. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Default shows seven invoices and Bordered repeats the first six.
@@ -70,4 +76,4 @@ The linked source defines the reference behavior. The plans remain proposed.
 Default groups status and method under Status. Only Default includes the total and caption.
 Bordered replaces the status tags with a separate Method heading and shades every second row.
 Move between rows and leave the tables. Each row recovers its previous fill.
-Use [the section measurements](checks/04-acceptance/visuals.md) and [all fifteen cases](checks/04-acceptance/gallery.feature).
+Use [the section measurements](checks/04-acceptance/visuals.md) and [all fifteen cases](features/03-story.md#scenarios).

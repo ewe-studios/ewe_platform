@@ -19,6 +19,6 @@ Open the matching example in the gallery. Run the case in Local and signed Serve
 ## Gallery checks
 
 Use the [light image](../../../design/explorer-review/reference/light/15-clipboard.jpg) and [measurements](../checks/04-acceptance/visuals.md).
-Run [all eleven cases](../checks/04-acceptance/gallery.feature) in both modes.
+Run [all eleven cases](../features/03-story.md#scenarios) in both modes.
 Check Default before With Input. Compare the 480-pixel field and both centered groups.
 Compare exact clipboard and notification text. Reject writes during search, opening, editing and repeated activation before expiry.

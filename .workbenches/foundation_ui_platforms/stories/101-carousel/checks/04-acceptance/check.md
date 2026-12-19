@@ -1,6 +1,6 @@
 # Carousel gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/carousel_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/carousel_story.rs)
 
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 
@@ -76,7 +76,13 @@ The live capture is 1456 × 1762 pixels for a 728 × 881-point window.
 The baseline shows 1 above 2. Hover over each projected center leaves both arrows hidden.
 A click on card 1 leaves the viewport without a keyboard ring. Down then shows 2 above 3.
 Right leaves 2 above 3 in a separate guarded run.
-The input guard stopped when preview focus changed. Up, clicking the projected Next center and the Tab sequence remain unverified.
+The live input guard stops when preview focus changes.
+
+The [headless Kit check](../../../../checks/kit-headless/check.md) covers the remaining inputs without a desktop window.
+The viewport starts at 372 and 1,424.5 points. It measures 256 by 192 points.
+A click at 500 and 1,648.5 points leaves card 1 selected and the projected Next area unchanged.
+Tab moves focus to Vertical. The border changes in 14,352 sampled pixels.
+Down selects card 2. Right keeps card 2 selected. Up returns to card 1.
 
 Find the local captures under `.artefacts/kit-spec-review/carousel-proof/` from the worktree root.
 

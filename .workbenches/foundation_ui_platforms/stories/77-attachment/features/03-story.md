@@ -1,9 +1,30 @@
 # Attachment — Gallery acceptance
 
+## Context
+
+Kit registers `AttachmentStory` for this component. Compare all five sections. These scenarios describe proposed Foundation outcomes.
+
+## Actions
+
+Retry a failed upload. Inspect the removal control on a completed image.
+
+## Scope
+
+The eight Composer samples show fixed states. This example shows no editable draft.
+
+## Laws
+
+- L1. Retry identifies the chosen item in a notification.
+- L2. Remove leaves the sample in place.
+
+## Invariants
+
+- I1. The eight samples retain their order and state.
+
 <!-- kit-reference-start -->
 ## Kit reference for Attachment
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/attachment_story.rs`.
@@ -140,14 +161,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The failed image says “Network error · Click to retry”. The rejected image says “Image exceeds 20 MB limit · Remove to send”.
 Keep both states distinct from the uploading placeholder. The document retry reports “Retrying Q3 statement.pdf…”.
 
-```gherkin
-Rule: Retry targets the failed image in the composer
-Scenario: Retry only the failed composer image
-  Given the failed image and document are visible
-  When I activate the image retry
-  Then I see "Retrying photo.png…"
-  And the document keeps its own retry action
-```
+[See the scenarios for Retry targets the failed image in the composer](#scenario-reference-1).
 
 ### Open Attachment from the gallery
 
@@ -184,44 +198,267 @@ Kit source under `crates/component/src` — `attachment.rs`.
 
 Scalable Vector Graphics (SVG) identifies the preview format. The caption reads “SVG · 1280 × 720”.
 
-```gherkin
-Rule: A preview surface and its overlay action respond independently
-Scenario: Activate the preview surface
-  Given the preview shows sdk-preview.svg
-  When I press the picture away from Open
-  Then the notification reads "Opening sdk-preview.svg…"
-
-Scenario: Use the action over the picture
-  Given the same preview has Open at its upper trailing corner
-  When I press Open
-  Then the notification reads "Opened sdk-preview.svg"
-  And the surface does not issue a second notification
-```
+[See the scenarios for A preview surface and its overlay action respond independently](#scenario-reference-2).
 
 <!-- kit-reference-end -->
 
-## Context
-
-Kit registers `AttachmentStory` for this component. Compare all five sections. These scenarios describe proposed Foundation outcomes.
-
-## Actions
-
-Retry a failed upload. Inspect the removal control on a completed image.
-
-## Scope
-
-The eight Composer samples show fixed states. This example shows no editable draft.
-
-## Laws
-
-- L1. Retry identifies the chosen item in a notification.
-- L2. Remove leaves the sample in place.
-
-## Invariants
-
-- I1. The eight samples retain their order and state.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Attachment in the component gallery
+
+  Rule: Composer shows media previews and files side by side
+
+    Scenario: Open Attachment
+      Given I have the component gallery open
+      When I open Attachment
+      Then Composer shows media previews and files side by side
+      And Q3 statement.pdf shows PDF and 1.2 MB
+      And the long spreadsheet name stays inside its card and exposes the size error
+
+  Rule: “Retrying photo.png…” appears and the failed image still offers retry
+
+    Scenario: Retry photo.png
+      Given the failed photo reports a network error
+      When I retry photo.png
+      Then “Retrying photo.png…” appears and the failed image still offers retry
+
+  Rule: “Retrying Q3 statement.pdf…” appears and the failed document still offers retry
+
+    Scenario: Retry Q3 statement.pdf
+      Given the failed statement shows Upload failed
+      When I retry Q3 statement.pdf
+      Then “Retrying Q3 statement.pdf…” appears and the failed document still offers retry
+
+  Rule: The guidance says to remove it to send and offers no retry for the size limit
+
+    Scenario: Inspect its error
+      Given the image exceeds 20 MB
+      When I inspect its error
+      Then the guidance says to remove it to send and offers no retry for the size limit
+
+  Rule: Meeting-notes.pdf is ready to upload and design-assets.zip is uploading
+
+    Scenario: Read Lifecycle
+      Given Composer is visible
+      When I read Lifecycle
+      Then meeting-notes.pdf is ready to upload and design-assets.zip is uploading
+      And transcript.pdf shows Processing document and published-report.pdf shows Uploaded with 1.8 MB
+      And the four centered wrappers have 12-pixel gaps at the reference scale
+
+  Rule: The only feedback reads Opened sdk-preview.svg
+
+    Scenario: Choose Open
+      Given the preview card shows sdk-preview.svg and 1280 × 720
+      When I choose Open
+      Then the only feedback reads Opened sdk-preview.svg
+
+  Rule: Large.pdf shows 3.1 MB, medium.pdf shows 2.4 MB, small.csv shows 840 KB and xsmall.txt shows 4 KB
+
+    Scenario: Read Sizes
+      Given the preview is visible
+      When I read Sizes
+      Then large.pdf shows 3.1 MB, medium.pdf shows 2.4 MB, small.csv shows 840 KB and xsmall.txt shows 4 KB
+      And cards, icons and text shrink together from Large to XSmall
+
+  Rule: The file symbol and custom-theme.json use the primary color
+
+    Scenario: Scroll to Custom style
+      Given Sizes is visible
+      When I scroll to Custom style
+      Then the file symbol and custom-theme.json use the primary color
+      And “JSON · 16 KB” appears below the filename
+      And the media preview retains its image below the full-width chip
+
+  Rule: Four image tiles precede four file chips with these states
+
+    Scenario: Read the complete scrolling row
+      Given Composer is visible
+      When I read the complete scrolling row
+      Then four image tiles precede four file chips with these states
+        | Position | Item | State |
+        | 1 | Image | Complete |
+        | 2 | Image | 62% |
+        | 3 | Image | Network error with retry |
+        | 4 | Image | Over 20 MB without retry |
+        | 5 | Q3 statement.pdf | PDF · 1.2 MB |
+        | 6 | Q3 statement.pdf | Uploading at 62% |
+        | 7 | Q3 statement.pdf | Upload failed with retry |
+        | 8 | accessibility-review-and-keyboard-navigation-findings.xlsx | Exceeds 20 MB limit without retry |
+
+  Rule: A retry arrow accompanies “Network error · Click to retry” and a separate close cross appears
+
+    Scenario: Hover over the third image
+      Given the third image is visible
+      When I hover over the third image
+      Then a retry arrow accompanies “Network error · Click to retry” and a separate close cross appears
+
+  Rule: “Image exceeds 20 MB limit · Remove to send” appears without a retry arrow
+
+    Scenario: Hover over the fourth image
+      Given the fourth image is visible
+      When I hover over the fourth image
+      Then “Image exceeds 20 MB limit · Remove to send” appears without a retry arrow
+
+  Rule: “Max file size is 20 MB · Remove to send” appears without a retry arrow
+
+    Scenario: Hover over the spreadsheet
+      Given the spreadsheet is visible
+      When I hover over the spreadsheet
+      Then “Max file size is 20 MB · Remove to send” appears without a retry arrow
+
+  Rule: All eight samples remain in order and no retry notification appears
+
+    Scenario: Click Remove on that image
+      Given the completed image shows a close cross
+      When I click Remove on that image
+      Then all eight samples remain in order and no retry notification appears
+
+  Rule: The archive and transcript show spinners without percentages, transcript.pdf shimmers and published-report.pdf has a circled check
+
+    Scenario: Compare progress indicators
+      Given the four lifecycle samples are visible
+      When I compare progress indicators
+      Then the archive and transcript show spinners without percentages, transcript.pdf shimmers and published-report.pdf has a circled check
+
+  Rule: The image sits above sdk-preview.svg and “SVG · 1280 × 720”
+
+    Scenario: Read the preview metadata
+      Given Preview card is visible
+      When I read the preview metadata
+      Then the image sits above sdk-preview.svg and “SVG · 1280 × 720”
+      And only Open sits over the upper trailing corner
+
+  Rule: Only “Opening sdk-preview.svg…” appears
+
+    Scenario: Click the preview outside Open
+      Given Preview card is visible
+      When I click the preview outside Open
+      Then only “Opening sdk-preview.svg…” appears
+
+  Rule: A play symbol sits over the image below the custom file example
+
+    Scenario: Inspect the custom media overlay
+      Given Custom style is visible
+      When I inspect the custom media overlay
+      Then a play symbol sits over the image below the custom file example
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Composer | Image tiles and file chips in a scrolling row, with the built-in remove, retry, progress and tooltip controls. Hover a card for its remove control. |
+        | Lifecycle | The states the composer row does not show: pending, an upload without a known percentage, processing with a custom shimmer, and a completed file. |
+        | Preview card | A vertical card puts the preview above the metadata; actions sit over its upper trailing corner and stay clickable above the whole-card click. |
+        | Sizes | One geometry scale per named size: card, media box and type move together. |
+        | Custom style | Every public part takes style refinements, and an overlay is painted above the preview and any status scrim. |
+
+  Rule: The tooltip reads Network error · Click to retry
+
+    Scenario: Hover over the failed Q3 statement.pdf
+      Given the failed document is visible
+      When I hover over the failed Q3 statement.pdf
+      Then the tooltip reads Network error · Click to retry
+
+  Rule: The text reads as follows
+
+    Scenario: Read the metadata beneath each filename
+      Given the four sizes are visible
+      When I read the metadata beneath each filename
+      Then the text reads as follows
+        | File | Metadata |
+        | large.pdf | Large · PDF · 3.1 MB |
+        | medium.pdf | Medium · PDF · 2.4 MB |
+        | small.csv | Small · CSV · 840 KB |
+        | xsmall.txt | XSmall · TXT · 4 KB |
+
+  Rule: Read the Attachment page description. It reads “Composable file and media attachments with lifecycle states and actions.”
+
+    Scenario: Read the Attachment page description
+      Given the gallery example is open in English
+      When I read the description below Attachment
+      Then it reads “Composable file and media attachments with lifecycle states and actions.”
+
+  Rule: A centered close cross appears in the upper trailing Remove button
+
+    Scenario Outline: Reveal Remove on the <card>
+      Given the <card> is visible with Remove hidden
+      When I hover over the <card>
+      Then a centered close cross appears in the upper trailing Remove button
+
+      Examples:
+        | card |
+        | completed Composer image |
+        | uploading Composer image |
+        | failed Composer image |
+        | oversized Composer image |
+        | completed statement |
+        | uploading statement |
+        | failed statement |
+        | oversized spreadsheet |
+        | meeting-notes.pdf |
+        | design-assets.zip |
+        | large.pdf |
+        | medium.pdf |
+        | small.csv |
+        | xsmall.txt |
+
+  Rule: The Remove button and its cross disappear
+
+    Scenario Outline: Leave the <card>
+      Given the pointer rests on the <card>
+      And its Remove button shows a centered close cross
+      When I move the pointer to the page title
+      Then the Remove button and its cross disappear
+
+      Examples:
+        | card |
+        | completed Composer image |
+        | uploading Composer image |
+        | failed Composer image |
+        | oversized Composer image |
+        | completed statement |
+        | uploading statement |
+        | failed statement |
+        | oversized spreadsheet |
+        | meeting-notes.pdf |
+        | design-assets.zip |
+        | large.pdf |
+        | medium.pdf |
+        | small.csv |
+        | xsmall.txt |
+
+  Rule: No Remove button or close cross appears
+
+    Scenario Outline: Inspect the <card> without removal
+      Given the <card> is visible with Remove hidden
+      When I hover over the <card>
+      Then no Remove button or close cross appears
+
+      Examples:
+        | card |
+        | transcript.pdf |
+        | published-report.pdf |
+        | sdk-preview.svg |
+        | custom-theme.json |
+        | custom play tile |
+
+  Rule: Each upload has a centered 20-pixel ring at 62 percent
+
+    Scenario: Compare the upload rings
+      Given Composer shows two uploads at 62 percent
+      When I compare their media
+      Then each upload has a centered 20-pixel ring at 62 percent
+      And only the uploading file has a bottom progress bar
+      And no other Composer card has a ring
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Attachment gallery
@@ -238,11 +475,42 @@ Feature: Attachment gallery
       Then all eight samples remain and no retry message appears
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Retry targets the failed image in the composer
+
+```gherkin
+Rule: Retry targets the failed image in the composer
+Scenario: Retry only the failed composer image
+  Given the failed image and document are visible
+  When I activate the image retry
+  Then I see "Retrying photo.png…"
+  And the document keeps its own retry action
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – A preview surface and its overlay action respond independently
+
+```gherkin
+Rule: A preview surface and its overlay action respond independently
+Scenario: Activate the preview surface
+  Given the preview shows sdk-preview.svg
+  When I press the picture away from Open
+  Then the notification reads "Opening sdk-preview.svg…"
+
+Scenario: Use the action over the picture
+  Given the same preview has Open at its upper trailing corner
+  When I press Open
+  Then the notification reads "Opened sdk-preview.svg"
+  And the surface does not issue a second notification
+```
+
 ## Kit sections and images
 
 [Section measurements and visual checks](../checks/04-acceptance/visuals.md)
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

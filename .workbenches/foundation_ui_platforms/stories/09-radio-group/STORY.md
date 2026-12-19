@@ -13,6 +13,12 @@ I use Radio Group in an application to replace one selection within a group.
 
 I can replace one selection within a group on each supported device.
 
+<!-- story-kit-preview-start -->
+[![radio group in the Kit gallery, 55-radio with light theme](../../design/explorer-review/reference/light/55-radio.jpg)](../../design/explorer-review/reference/light/55-radio.jpg)
+
+radio group in the Kit gallery, 55-radio with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Radio Group control.

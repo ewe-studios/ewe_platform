@@ -34,22 +34,7 @@ These live observations use the narrow light Kit window. The guide covers the se
 The box opens beside the pointer and can move left when space runs out.
 K means thousands in the rounded labels. Preserve full counts in the two blue tooltips.
 
-```gherkin
-Rule: A bar category reports its value away from the bar tip
-Scenario Outline: Read a category away from the bar tip
-  Given the final bar heights are visible in <card>
-  When I point above the <month> bar inside the plot
-  Then the box heading reads <heading>
-  And its row reads <series> and <value>
-  And the row marker is <color>
-  And the printed bar label remains <label>
-
-  Examples:
-    | card          | month | heading  | series    | value | color | label |
-    | Net Cash Flow | June  | Jun 2025 | Net       | -$900 | red   | -$900 |
-    | Downloads     | Feb   | Feb      | Downloads | 1819  | blue  | 1.8K  |
-    | Sessions      | Feb   | Feb      | Sessions  | 37784 | blue  | 38K   |
-```
+[See the scenarios for A bar category reports its value away from the bar tip](#scenario-reference-1).
 
 In Net Cash Flow the June column hangs below zero. Its amount in the box is red.
 The February Sessions example belongs to the rounded bars directly beside the second Top Products card.
@@ -61,21 +46,7 @@ Compare [the horizontal pair](../../../design/explorer-review/reference/light/13
 Kit `chart_story.rs` changes opacity across each bar from 100% to 70% on cards 19–23.
 The two ends of a bar have the same shading. Card 24 uses one diagonal gradient across the chart.
 
-```gherkin
-Rule: Shaded bars keep category order when their direction changes
-Scenario Outline: Reverse the direction without reversing the categories
-  Given I have read the solid <title> bars from top to bottom
-  When I scroll to the shaded <title> card
-  Then the bars start at the <edge> edge
-  And the first row shows <first> with <largest>
-  And the last row shows <last> with <smallest>
-  And the shading varies vertically within each bar
-
-  Examples:
-    | title        | edge  | first    | largest | last     | smallest |
-    | Page Views   | left  | /pricing | 18K     | /about   | 2.9K     |
-    | Top Products | right | Pro plan | 3.2K    | Training | 310      |
-```
+[See the scenarios for Shaded bars keep category order when their direction changes](#scenario-reference-2).
 
 <!-- shared-kit-end -->
 
@@ -99,6 +70,47 @@ Feature: Read a cash surplus or deficit
       Given the bar examples are open
       When I compare Orders and Refunds in the alignment examples
       Then Orders grow upwards and Refunds hang from the top
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – A bar category reports its value away from the bar tip
+
+```gherkin
+Rule: A bar category reports its value away from the bar tip
+Scenario Outline: Read a category away from the bar tip
+  Given the final bar heights are visible in <card>
+  When I point above the <month> bar inside the plot
+  Then the box heading reads <heading>
+  And its row reads <series> and <value>
+  And the row marker is <color>
+  And the printed bar label remains <label>
+
+  Examples:
+    | card          | month | heading  | series    | value | color | label |
+    | Net Cash Flow | June  | Jun 2025 | Net       | -$900 | red   | -$900 |
+    | Downloads     | Feb   | Feb      | Downloads | 1819  | blue  | 1.8K  |
+    | Sessions      | Feb   | Feb      | Sessions  | 37784 | blue  | 38K   |
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Shaded bars keep category order when their direction changes
+
+```gherkin
+Rule: Shaded bars keep category order when their direction changes
+Scenario Outline: Reverse the direction without reversing the categories
+  Given I have read the solid <title> bars from top to bottom
+  When I scroll to the shaded <title> card
+  Then the bars start at the <edge> edge
+  And the first row shows <first> with <largest>
+  And the last row shows <last> with <smallest>
+  And the shading varies vertically within each bar
+
+  Examples:
+    | title        | edge  | first    | largest | last     | smallest |
+    | Page Views   | left  | /pricing | 18K     | /about   | 2.9K     |
+    | Top Products | right | Pro plan | 3.2K    | Training | 310      |
 ```
 
 ## Verbs (actions)

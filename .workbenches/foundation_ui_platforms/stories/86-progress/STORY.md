@@ -13,11 +13,17 @@ The bar and circle share the value and loading state. The gallery offers no canc
 
 Both indicators restart at zero and advance in two percentage point steps to 100%.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Upload, Circular](../../design/explorer-review/reference/light/53-progress.jpg)](../../design/explorer-review/reference/light/53-progress.jpg)
+
+Light theme. Upload, Circular. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Size shows Medium. Value shows 25%. Loading is off.
 Upload appears above Circular. I choose 75% before the Play example.
-The [fourteen gallery cases](checks/04-acceptance/gallery.feature) use a fresh panel for each example.
+The [fourteen gallery cases](features/03-story.md#scenarios) use a fresh panel for each example.
 
 ## Behaviours
 

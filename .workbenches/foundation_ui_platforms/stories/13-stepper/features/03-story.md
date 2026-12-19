@@ -1,9 +1,17 @@
 # Stepper gallery example
 
+## Context
+
+The Kit gallery registers [StepperStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L139) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
 <!-- kit-reference-start -->
 ## Kit reference for Stepper
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/stepper_story.rs`.
@@ -97,14 +105,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 The 480-pixel Icon Stepper starts at Order Details. Calendar, Inbox, Frame and Info represent Order Details, Shipping, Preview and Finish respectively.
 
-```gherkin
-Rule: Order icons stay paired with their step labels
-Scenario: Keep the order icons paired with their steps
-  Given the stepper is enabled
-  When I choose Preview
-  Then the active step carries the Frame icon
-  And Shipping still uses Inbox and Finish still uses Info
-```
+[See the scenarios for Order icons stay paired with their step labels](#scenario-reference-1).
 
 ### Open Stepper from the gallery
 
@@ -138,15 +139,100 @@ Selecting a vertical step changes the vertical example. Keep the horizontal sele
 
 <!-- kit-reference-end -->
 
-## Context
-
-The Kit gallery registers [StepperStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L139) as the dedicated panel.
-
-[Source evidence](../research/01-source.md)
-
-[Kit visual references](../research/01-source.md#reference-images)
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Stepper in the component gallery
+
+  Rule: The horizontal example starts on Step 2 of three and the icon example starts on Order Details
+
+    Scenario: Open Stepper
+      Given I have the component gallery open
+      When I open Stepper
+      Then the horizontal example starts on Step 2 of three and the icon example starts on Order Details
+      And the sections in order are Horizontal Stepper, Icon Stepper, Vertical Stepper and Text Center
+      And the groups contain exactly 3, 4, 4 and 3 items at Medium
+      And the vertical example has four descriptions and the centered example has three
+
+  Rule: Step 3 becomes current and the icon example still shows Order Details
+
+    Scenario: Choose Step 3
+      Given the horizontal example shows Step 2
+      When I choose Step 3
+      Then Step 3 becomes current and the icon example still shows Order Details
+
+  Rule: Shipping becomes current between Order Details and Preview
+
+    Scenario: Choose Shipping
+      Given Order Details is current
+      When I choose Shipping
+      Then Shipping becomes current between Order Details and Preview
+      And Finish stays last
+
+  Rule: Its matching fourth description remains beside the active marker
+
+    Scenario: Choose Step 4
+      Given the vertical example is visible
+      When I choose Step 4
+      Then its matching fourth description remains beside the active marker
+
+  Rule: The current steps remain visible and no step accepts a new choice
+
+    Scenario: Enable Disabled
+      Given the examples are enabled
+      When I check Disabled in Options
+      Then the current steps remain visible and no step accepts a new choice
+
+  Rule: Order Details stays current and the other three selections stay unchanged
+
+    Scenario: Try to select Finish
+      Given Disabled is on
+      When I try to select Finish
+      Then Order Details stays current and the other three selections stay unchanged
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | A step-by-step process for users to navigate through a series of steps. |
+
+  Rule: The active steps are 2, 1, 3 and 1
+
+    Scenario: Compare their initial positions in order
+      Given the four examples are visible
+      When I compare their initial positions in order
+      Then the active steps are 2, 1, 3 and 1
+      And completed and current circles share the dark fill and keep their numbers or icons
+      And the icons in order are Calendar, Inbox, Frame and Info
+      And the vertical icons in order are Building2, Asterisk, Folder and CircleCheck
+
+  Rule: Each step shows its own text
+
+    Scenario: Compare the step descriptions
+      Given Vertical Stepper and Text Center are visible
+      When I read the descriptions in step order
+      Then each step shows its own text
+        | Step | Vertical Stepper | Text Center |
+        | 1 | Description for step 1. | Desc for step 1. |
+        | 2 | Description for step 2. | Desc for step 2. |
+        | 3 | Description for step 3. | Desc for step 3. |
+        | 4 | Description for step 4. | |
+      And Text Center places each caption and description below its numbered circle
+
+  Rule: Text Center marks Step 3 and the other three selections remain Step 2, Order Details and Step 3
+
+    Scenario: Advance Text Center independently
+      Given all four steppers have their initial selections
+      When I select Step 3 in Text Center
+      Then Text Center marks Step 3 and the other three selections remain Step 2, Order Details and Step 3
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Stepper gallery example
@@ -157,6 +243,19 @@ Feature: Stepper gallery example
       Given the interactive example shows step two as current
       When I select Step 3
       Then the active marker moves to step three and prior steps show their completion state
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Order icons stay paired with their step labels
+
+```gherkin
+Rule: Order icons stay paired with their step labels
+Scenario: Keep the order icons paired with their steps
+  Given the stepper is enabled
+  When I choose Preview
+  Then the active step carries the Frame icon
+  And Shipping still uses Inbox and Finish still uses Info
 ```
 
 ## Verbs (actions)
@@ -177,7 +276,7 @@ Selecting a step preserves the sequence of step labels.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

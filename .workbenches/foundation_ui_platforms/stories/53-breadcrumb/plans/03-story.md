@@ -25,7 +25,7 @@ The owner pauses product changes. This correction covers tests and reference evi
 
 1. Compare the [initial Kit view](../../../design/explorer-review/reference/light/08-breadcrumb.jpg) with the open page.
 2. Check both descriptions and both framed trails. Reject Report, Reset and an initial selection.
-3. Check every plain label and every link against the [gallery cases](../checks/04-acceptance/gallery.feature).
+3. Check every plain label and every link against the [gallery cases](../features/03-story.md#scenarios).
 4. Verify label order, centering, chevron count and direction in both themes.
 5. Record the Local and in-process Server results separately from visual evidence.
 

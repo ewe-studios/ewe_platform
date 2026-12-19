@@ -12,7 +12,7 @@ Inspect the themed rendering against the source record. Repeat at both review wi
 
 ## Proposed verification steps
 
-Use the [Kit image](../../../design/explorer-review/reference/light/27-editor-diff.jpg), [measurements](../checks/04-acceptance/visuals.md) and [gallery scenarios](../checks/04-acceptance/gallery.feature).
+Use the [Kit image](../../../design/explorer-review/reference/light/27-editor-diff.jpg), [measurements](../checks/04-acceptance/visuals.md) and [gallery scenarios](../features/03-story.md#scenarios).
 
 1. Split the frame equally around a one-pixel rule. Keep the two captions fixed.
 2. Check all four gutter arrangements against the visual table. Keep fold controls nearest the source.

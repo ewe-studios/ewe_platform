@@ -6,6 +6,12 @@ Use a separate two-pane fixture without a window. The gallery uses different ran
 
 
 
+<!-- story-kit-preview-start -->
+[![Light theme. Nested Panels, Growing Panel](../../../design/explorer-review/reference/light/57-resizable.jpg)](../../../design/explorer-review/reference/light/57-resizable.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Drag the divider until the first pane would be smaller than its minimum.
@@ -35,6 +41,19 @@ Rule: The first pane stops at 100 pixels
 ```
 
 
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Foundation application contracts
+
+  Rule: A programmatic resize applies the requested right pane width
+
+    Scenario: Compact the right pane to 80 pixels
+      Given the programmatic split has two 200 pixel panes and permits an 80 pixel right pane
+      When I choose "Compact right → 80"
+      Then the right pane measures 80 pixels
+```
+<!-- supplemental-cases-end -->
 
 ## Verification
 

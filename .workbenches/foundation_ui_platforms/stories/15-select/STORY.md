@@ -13,6 +13,12 @@ I use Select in an application to choose a value from a predefined list.
 
 I can choose a value from a predefined list on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Search and clear, Menu width, Disabled, Title prefix, Menu height, Search, Empty, Custom appearance (heading)](../../design/explorer-review/reference/light/60-select.jpg)](../../design/explorer-review/reference/light/60-select.jpg)
+
+Light theme. Search and clear, Menu width, Disabled, Title prefix, Menu height, Search, Empty, Custom appearance (heading). See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open Select in Components. Search starts with the Language prompt. I choose Go before changing to Rust.

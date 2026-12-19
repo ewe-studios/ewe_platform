@@ -1,6 +1,6 @@
 # Slider gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/slider_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/slider_story.rs)
 
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 
@@ -9,7 +9,7 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 
 ## Procedure
 
-Run the [20 scenarios](gallery.feature) with a fresh Slider in Local and signed Server modes.
+Run the [20 scenarios](../../features/03-story.md#scenarios) with a fresh Slider in Local and signed Server modes.
 Follow the [section measurements](visuals.md) at both scroll positions.
 Record each mode, viewport, action, expected result, actual result and capture. Any mismatch fails that case.
 The desktop cases live in `tests/acceptance/controls/slider` under the component explorer.

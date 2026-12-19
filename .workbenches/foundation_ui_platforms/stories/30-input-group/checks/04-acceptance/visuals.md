@@ -1,6 +1,6 @@
 # Input Group visual checks
 
-[Light Kit image](../../../../design/explorer-review/reference/light/37-input-group.jpg) · [Kit files](../../research/01-source.md) · [Actions](gallery.feature)
+[Light Kit image](../../../../design/explorer-review/reference/light/37-input-group.jpg) · [Kit files](../../research/01-source.md) · [Actions](../../features/03-story.md#scenarios)
 
 ## Measured image pixels
 

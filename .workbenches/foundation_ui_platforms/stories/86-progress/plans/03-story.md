@@ -6,7 +6,7 @@ The earlier plan records approval on 15 December 2026. Product implementation re
 
 ## Test plan
 
-Check each example separately. Use the [complete gallery cases](../checks/04-acceptance/gallery.feature) for all remaining observations.
+Check each example separately. Use the [complete gallery cases](../features/03-story.md#scenarios) for all remaining observations.
 
 - B3. Loading is off and Value shows 75%. I press Play. Both indicators restart at zero and advance in two percentage point steps to 100%.
 - B4. The two indicators show 25%. I enable Loading. Both indicators animate and the status labels read “Calculating…” and “Preparing analysis…”.

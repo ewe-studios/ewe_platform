@@ -17,16 +17,7 @@ Use the [account order and exact group widths](../../99-avatar/features/03-story
 Keep the two rows on the same center line. The upper row hides three accounts without a marker.
 The lower row hides six accounts behind one separate ellipsis.
 
-```gherkin
-Rule: The overflow marker follows the visible portraits
-Scenario: Keep the fifth portrait before the marker
-  Given both groups use Medium
-  When I choose Small
-  Then the upper group spans approximately 58 pixels
-  And the lower group spans approximately 119 pixels
-  And account 150917089 remains the fifth visible portrait
-  And four pixels separate its edge from the ellipsis
-```
+[See the scenarios for The overflow marker follows the visible portraits](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -50,6 +41,21 @@ Feature: Identify people in a limited group
       Given the indicator is enabled and the group is full
       When I inspect a group exactly at its limit
       Then no overflow symbol appears
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – The overflow marker follows the visible portraits
+
+```gherkin
+Rule: The overflow marker follows the visible portraits
+Scenario: Keep the fifth portrait before the marker
+  Given both groups use Medium
+  When I choose Small
+  Then the upper group spans approximately 58 pixels
+  And the lower group spans approximately 119 pixels
+  And account 150917089 remains the fifth visible portrait
+  And four pixels separate its edge from the ellipsis
 ```
 
 ## Verbs (actions)

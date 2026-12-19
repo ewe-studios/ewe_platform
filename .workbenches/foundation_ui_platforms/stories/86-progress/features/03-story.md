@@ -1,9 +1,15 @@
 # Progress — Gallery acceptance
 
+## Context
+
+Kit registers `ProgressStory` for this example. See the [source record](../research/01-source.md).
+
+The bar and circle share the value and loading state. The gallery offers no cancellation action.
+
 <!-- kit-reference-start -->
 ## Kit reference for Progress
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/progress_story.rs`.
@@ -76,15 +82,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Start at 25% with Loading off. The value menu offers 0%, 25%, 75% and 100%. Mark the matching preset.
 The Play triangle restarts the value at zero. Add two percentage points every 15 milliseconds. Stop after 50 increments.
 
-```gherkin
-Rule: A determinate upload can replay its progress
-Scenario: Replay a determinate upload
-  Given I choose 75% with Loading off
-  When I press Play
-  Then the upload restarts from zero
-  And the progress indicators advance together to 100%
-  And the value stays at 100% after completion
-```
+[See the scenarios for A determinate upload can replay its progress](#scenario-reference-1).
 
 ### Open Progress from the gallery
 
@@ -114,13 +112,109 @@ The controls start at Size: Medium and Value: 25%, followed by Options. Both pro
 
 <!-- kit-reference-end -->
 
-## Context
-
-Kit registers `ProgressStory` for this example. See the [source record](../research/01-source.md).
-
-The bar and circle share the value and loading state. The gallery offers no cancellation action.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Progress in the component gallery
+
+  Rule: Size shows Medium and Value starts at 25% with Loading off
+
+    Scenario: Open Progress
+      Given I have the component gallery open
+      When I open Progress
+      Then Size shows Medium and Value starts at 25% with Loading off
+      And Size, Value, Options and the Play icon form one row without Start, Cancel or Reset
+      And Upload shows Uploading design-assets.zip, 24.8 MB of 96 MB and About 1 min left
+      And Circular shows Analyzing project and Scanning components and dependencies.
+
+  Rule: Only my choice is selected and the ring keeps its 80 pixel square allocation
+
+    Scenario Outline: Choose size <size>
+      Given Progress shows 25% at size <initial>
+      When I choose <size> from Size
+      Then only my choice is selected and the ring keeps its 80 pixel square allocation
+      And both indicators keep their quarter fills
+
+      Examples:
+        | initial | size   |
+        | Medium  | XSmall |
+        | Medium  | Small  |
+        | Large   | Medium |
+        | Medium  | Large  |
+
+  Rule: Both determinate indicators empty and the value reads 0%
+
+    Scenario: Choose 0%
+      Given the value menu is open
+      When I choose 0%
+      Then both determinate indicators empty and the value reads 0%
+
+  Rule: The bar and circle each cover three quarters and the menu reflects 75%
+
+    Scenario: Choose 75%
+      Given the value menu is open
+      When I choose 75%
+      Then the bar and circle each cover three quarters and the menu reflects 75%
+
+  Rule: The bar and ring fill without extending past the end
+
+    Scenario: Choose 100%
+      Given the value menu is open
+      When I choose 100%
+      Then the bar and ring fill without extending past the end
+
+  Rule: Both indicators animate and the descriptions show Calculating… and Preparing analysis…
+
+    Scenario: Enable Loading
+      Given a determinate value is visible
+      When I enable Loading
+      Then both indicators animate and the descriptions show Calculating… and Preparing analysis…
+      And Upload keeps its percentage and 24.8 MB of 96 MB while Circular hides its center percentage
+
+  Rule: The determinate values and upload and analysis descriptions return
+
+    Scenario: Disable Loading
+      Given Loading is on
+      When I disable Loading
+      Then the determinate values and upload and analysis descriptions return
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Progress | Show task completion with determinate or loading indicators. |
+        | Upload | Pair progress with a clear label, value, and status. |
+        | Circular | Use a compact radial indicator for focused tasks. |
+
+  Rule: Both shapes show one quarter and the Upload card and circle read 25%
+
+    Scenario: Choose 25%
+      Given Value reads 75%
+      When I choose 25%
+      Then both shapes show one quarter and the Upload card and circle read 25%
+
+  Rule: 0%, 25%, 75% and 100% appear in order with only 25% checked
+
+    Scenario: Read the preset values
+      Given the value menu is open at 25%
+      When I read the preset values
+      Then 0%, 25%, 75% and 100% appear in order with only 25% checked
+
+  Rule: Both indicators restart at zero and advance together in 50 steps of two percentage points every 15 milliseconds to 100%
+
+    Scenario: Press Play
+      Given Loading is clear and Value reads 75%
+      When I press Play
+      Then both indicators restart at zero and advance together in 50 steps of two percentage points every 15 milliseconds to 100%
+      And the final value remains 100% until the next action
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Compare upload and analysis progress
@@ -138,9 +232,23 @@ Feature: Compare upload and analysis progress
       Then Both indicators animate and the status labels read “Calculating…” and “Preparing analysis…”
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – A determinate upload can replay its progress
+
+```gherkin
+Rule: A determinate upload can replay its progress
+Scenario: Replay a determinate upload
+  Given I choose 75% with Loading off
+  When I press Play
+  Then the upload restarts from zero
+  And the progress indicators advance together to 100%
+  And the value stays at 100% after completion
+```
+
 ## Scope
 
-Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the remaining sections, values and interactions.
+Use the [full gallery scenarios](#scenarios) for the remaining sections, values and interactions.
 
 ## Invariants
 
@@ -153,7 +261,7 @@ The bar and circle share the value and loading state. The gallery offers no canc
 Open at Medium and 25% with Loading off. Use all fourteen gallery cases in both modes.
 The two scenarios above summarize Play and Loading.
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

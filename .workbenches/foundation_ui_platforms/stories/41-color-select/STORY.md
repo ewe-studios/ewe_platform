@@ -13,6 +13,12 @@ I use ColorSelect to select a color through a framed form field. The [workbench 
 
 I can select a color through a framed form field and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![color select in the Kit gallery, 17-colorpicker with light theme](../../design/explorer-review/reference/light/17-colorpicker.jpg)](../../design/explorer-review/reference/light/17-colorpicker.jpg)
+
+color select in the Kit gallery, 17-colorpicker with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the ColorSelect example or its shared host in the gallery.

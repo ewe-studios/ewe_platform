@@ -5,6 +5,12 @@
 I review a pull request. A patch shows the removed and added lines. A hunk groups nearby lines in the patch.
 The gutter shows numbers and marks beside the source.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Unified and Split toolbar, Find in the diff, Pull request, src/retry.rs patch and Alex review comment](../../design/explorer-review/reference/light/24-diff.jpg)](../../design/explorer-review/reference/light/24-diff.jpg)
+
+Light theme. Unified and Split toolbar, Find in the diff, Pull request, src/retry.rs patch and Alex review comment. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Product goals
 
 I need the same source, navigation and review actions in Local and signed Server modes.

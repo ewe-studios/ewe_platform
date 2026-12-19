@@ -6,6 +6,12 @@ The base control specifies the Popup Menu result for a consumer that has no rend
 
 [Source evidence](../research/01-source.md)
 
+<!-- story-kit-preview-start -->
+[![popup menu in the Kit gallery, 43-menu with light theme](../../../design/explorer-review/reference/light/43-menu.jpg)](../../../design/explorer-review/reference/light/43-menu.jpg)
+
+Shared Kit page. The image shows the surrounding gallery context. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

@@ -9,7 +9,7 @@ Text ranges give inclusive ink rows below gray level 160. They exclude faint edg
 The vertical divider sits at x 254. Content starts at x 271 and ends at x 1124.
 The right margin measures 16 pixels. The page header ends at y 135.
 The large bold near-black NativeMenu title occupies rows 61–78. Its gray description occupies rows 99–114.
-The right edge clips the single line. Check the full value against the [English text table](gallery.feature).
+The right edge clips the single line. Check the full value against the [English text table](../../features/03-story.md#scenarios).
 
 Each section has a left-aligned medium heading above a smaller description.
 Both use muted gray on white. Each outer frame has a thin pale gray rounded outline.

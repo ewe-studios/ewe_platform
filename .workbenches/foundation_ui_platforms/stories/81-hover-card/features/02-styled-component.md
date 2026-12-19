@@ -4,6 +4,12 @@
 
 The themed view presents the trigger and its delayed preview. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Rich Content, Long Content, Timing, Position](../../../design/explorer-review/reference/light/33-hovercard.jpg)](../../../design/explorer-review/reference/light/33-hovercard.jpg)
+
+Light theme. Default, Rich Content, Long Content, Timing, Position. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The long documentation card is open. I scroll the long card to its final line. Check that I see “See API reference” and the page keeps its position.

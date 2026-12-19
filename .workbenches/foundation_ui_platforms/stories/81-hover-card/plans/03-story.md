@@ -8,7 +8,7 @@ The earlier plan records approval on 15 December 2026. These corrections await r
 
 Run all 22 cases in each mode. Check the five frames and eleven triggers before opening a card.
 Compare exact text, six anchors, two timing pairs, early exit and the last documentation link.
-[Kit light capture](../../../design/explorer-review/reference/light/33-hovercard.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../checks/04-acceptance/gallery.feature)
+[Kit light capture](../../../design/explorer-review/reference/light/33-hovercard.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../features/03-story.md#scenarios)
 
 
 1. Write all acceptance scenarios first. Give each case separate data.

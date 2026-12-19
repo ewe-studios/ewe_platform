@@ -54,7 +54,7 @@ Check menu order and marks by interaction. Neither image shows an open menu.
   Use small muted labels.
   Center Stock above Identity across x271–671. Center Change across x671–871 in the second band.
   Center Quote above Last across x1025–1125. Clip the scrolling groups between the fixed blocks.
-  Use the [complete span list](gallery.feature) to check the offscreen groups.
+  Use the [complete span list](../../features/03-story.md#scenarios) to check the offscreen groups.
 - Read ID, Market, Name and Symbol at x271, 331, 391 and 571. Align left with about eight pixels of inset.
   Chg, Chg% and Volume start at x671, 771 and 871. Turnover starts at x971 and clips at Price.
   Price starts at x1025. Align numeric headings to the right with room for the sort mark.

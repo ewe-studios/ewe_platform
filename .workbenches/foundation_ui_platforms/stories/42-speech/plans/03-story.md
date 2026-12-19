@@ -4,7 +4,7 @@ The previous plan records approval on 15 December 2026. This revision awaits rev
 
 ## Test plan
 
-Run the [eleven cases](../checks/04-acceptance/gallery.feature) against the [light layout](../checks/04-acceptance/visuals.md). Use separate drafts and a controlled audio source. Verify the exact failure message and both system availability states.
+Run the [eleven cases](../features/03-story.md#scenarios) against the [light layout](../checks/04-acceptance/visuals.md). Use separate drafts and a controlled audio source. Verify the exact failure message and both system availability states.
 
 1. Set up the example so that the custom recognizer has started and shown partial text.
 2. I stop the session.

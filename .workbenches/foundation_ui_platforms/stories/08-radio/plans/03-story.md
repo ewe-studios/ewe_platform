@@ -21,7 +21,7 @@ Use the [source evidence](../research/01-source.md).
 
 ## Nine comparisons
 
-Use the [nine scenarios](../checks/04-acceptance/gallery.feature) and [Kit measurements](../checks/04-acceptance/visuals.md).
+Use the [nine scenarios](../features/03-story.md#scenarios) and [Kit measurements](../checks/04-acceptance/visuals.md).
 Open a fresh detail for each scenario in Local and signed Server modes.
 Check the default Medium size, two sections, headings, notes and six states.
 Choose Express delivery, reject Store pickup, then test Yearly to Lifetime in a fresh example.

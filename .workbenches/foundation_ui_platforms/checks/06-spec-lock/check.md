@@ -38,10 +38,15 @@ change to the specification.
 
 ## Current scope
 
-The owner approves the 354 written feature documents on 15 December 2026.
-The lock uses the exact user message at 15:04:26.449 in Universal Coordinated Time (UTC).
-The coordinator converts that message to the checker input format. The temporary input contains no other messages.
-The lock does not imply approval of a later executable specification.
+The [original lock](https://github.com/ewe-studios/ewe_platform/blob/06dc95a0f3d112dab0e826914fb9d334de40cb9f/.workbenches/foundation_ui_platforms/spec-lock.json) records 354 feature documents from 15 December 2026.
+On 19 December 2026 the owner directs completion without a further approval step.
+The coordinator converts that user message to the checker format. The temporary input contains only that message.
+This instruction authorizes completion. It does not record a personal review of each case or a successful application test.
+
+The [golden set check](../golden-set/check.md) lists 592 paths.
+These include 118 stories, 354 numbered feature documents, 118 image lists and two asset inventories.
+The feature documents contain the acceptance scenarios. The [visual check](../visual-reference/check.md) verifies the images against the inventories.
+Preserve the locked commit in the branch history. A squash merge removes the ancestor that this check requires.
 
 ## Commands
 

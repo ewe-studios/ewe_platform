@@ -4,6 +4,12 @@
 
 The themed view presents the upload and its reported value. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Upload, Circular](../../../design/explorer-review/reference/light/53-progress.jpg)](../../../design/explorer-review/reference/light/53-progress.jpg)
+
+Light theme. Upload, Circular. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 Both indicators represent one upload. I inspect both indicators at 60 percent. Check that both fills and both accessible values indicate 60 percent.

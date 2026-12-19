@@ -1,9 +1,17 @@
 # Pagination gallery example
 
+## Context
+
+The Kit gallery registers [PaginationStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L117) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
 <!-- kit-reference-start -->
 ## Kit reference for Pagination
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/pagination_story.rs`.
@@ -70,14 +78,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 Default starts at 5 of 10. Visible Pages starts at 1 of 50 with ten visible page links configured. Compact starts at 3 of 10. Disabled stays at 4 of 10.
 
-```gherkin
-Rule: Page controls maintain separate positions
-Scenario: Isolate page navigation
-  Given the four examples show their initial pages
-  When I press Next in Default
-  Then Default indicates 6
-  And the other examples still indicate 1, 3 and 4 respectively
-```
+[See the scenarios for Page controls maintain separate positions](#scenario-reference-1).
 
 ### Open Pagination from the gallery
 
@@ -105,38 +106,115 @@ In the live 953 × 1038 light window, the Medium frames span x 271–936.
 Their center lines are y 273, 454, 616 and 778. The compact chevrons sit at x 586 and 622.
 Each gap has the accessible name More pages. Previous and Next retain their names in Compact Style.
 
-```gherkin
-Rule: Gap menus expose skipped page numbers
-Scenario: Inspect all hidden choices at the start
-  Given Visible Pages shows 1, 2, 3, 4, 5, a gap and 50
-  And Previous is unavailable in that row
-  When I open More pages in Visible Pages
-  Then the menu contains all 44 numbers from 6 through 49 in ascending order
-
-Scenario: Choose a page inside the long gap
-  Given the menu offers pages 6 through 49
-  When I choose 10
-  Then the menu closes and Previous becomes available
-  And the row reads Previous, 1, …, 7, 8, 9, 10, 11, 12, 13, …, 50, Next
-  And the outline around 10 spans approximately x 599–632 and y 438–469
-  And Default still outlines 5 and Disabled still outlines 4
-  And Compact Style still shows only two chevrons
-```
+[See the scenarios for Gap menus expose skipped page numbers](#scenario-reference-2).
 
 The new left gap offers 2 through 6. The right gap offers 14 through 49.
 These ranges follow the hidden page rule in Kit `pagination.rs`.
 
 <!-- kit-reference-end -->
 
-## Context
-
-The Kit gallery registers [PaginationStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L117) as the dedicated panel.
-
-[Source evidence](../research/01-source.md)
-
-[Kit visual references](../research/01-source.md#reference-images)
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Pagination in the component gallery
+
+  Rule: The size is Medium and the sections read Default, Visible Pages, Compact Style and Disabled in order
+
+    Scenario: Open Pagination
+      Given I have the component gallery open
+      When I open Pagination
+      Then the size is Medium and the sections read Default, Visible Pages, Compact Style and Disabled in order
+      And Default selects 5 among 1, …, 4, 5, 6, …, 10
+      And Visible Pages selects 1 among 1, 2, 3, 4, 5, …, 50 with Previous disabled
+      And Compact Style starts at 3 of 10 with only ChevronLeft and ChevronRight
+      And Disabled selects 4 among 1, …, 3, 4, 5, …, 10 with every control muted and disabled
+
+  Rule: Only Default moves to 6 after one accepted change
+
+    Scenario: Choose 6 in Default
+      Given Default is on 5 and Visible Pages is on 1
+      When I choose 6 in Default
+      Then only Default moves to 6 after one accepted change
+      And 5 and 7 flank the current page and links to 1 and 10 remain
+
+  Rule: Page 2 becomes current and Previous becomes available
+
+    Scenario: Choose Next in Visible Pages
+      Given Visible Pages starts on 1
+      When I choose Next in Visible Pages
+      Then page 2 becomes current and Previous becomes available
+      And Default stays on 5 and Disabled stays on 4
+
+  Rule: Page 1 becomes current and Previous becomes disabled
+
+    Scenario: Choose Previous
+      Given Visible Pages is on 2
+      When I choose Previous
+      Then page 1 becomes current and Previous becomes disabled
+
+  Rule: 50 becomes current among 1, …, 46, 47, 48, 49, 50 and Next becomes disabled
+
+    Scenario: Choose 50
+      Given Visible Pages is on 1
+      When I choose 50
+      Then 50 becomes current among 1, …, 46, 47, 48, 49, 50 and Next becomes disabled
+      And Next leaves 50 current and choosing 1 returns to the first page
+
+  Rule: Page 2 is current and both arrows remain available
+
+    Scenario: Choose the left arrow
+      Given Compact Style has just opened on page 3
+      When I choose the left arrow
+      Then page 2 is current and both arrows remain available
+
+  Rule: Page 1 is current and only the left arrow becomes disabled
+
+    Scenario: Choose the left arrow again
+      Given Compact Style is on page 2
+      When I choose the left arrow again
+      Then page 1 is current and only the left arrow becomes disabled
+
+  Rule: Page 2 is current and both arrows become available
+
+    Scenario: Choose the right arrow
+      Given Compact Style is on the first page
+      When I choose the right arrow
+      Then page 2 is current and both arrows become available
+
+  Rule: 4 remains current and no other example changes
+
+    Scenario: Choose page 5 in Disabled
+      Given Disabled shows 4
+      When I choose page 5 in Disabled
+      Then 4 remains current and no other example changes
+      And the accepted change count remains zero
+
+  Rule: All four examples grow and Default stays on 6
+
+    Scenario: Choose a larger size
+      Given Default is on 6 and Visible Pages is on 50
+      And Compact Style is on its first page and Disabled shows 4
+      And I choose Small from XSmall, Small, Medium and Large
+      When I choose Large
+      Then all four examples grow and Default stays on 6
+      And Visible Pages stays on 50 with Next disabled
+      And Compact Style keeps its left arrow disabled and its right arrow enabled
+      And Disabled stays on 4 with all controls unavailable
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Pagination | Pagination with page navigation, next and previous links. |
+        | Visible Pages | Control how many page links remain visible in a larger result set. |
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Pagination gallery example
@@ -162,6 +240,41 @@ Feature: Pagination gallery example
       And only one change occurs and all other rows keep their pages
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Page controls maintain separate positions
+
+```gherkin
+Rule: Page controls maintain separate positions
+Scenario: Isolate page navigation
+  Given the four examples show their initial pages
+  When I press Next in Default
+  Then Default indicates 6
+  And the other examples still indicate 1, 3 and 4 respectively
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Gap menus expose skipped page numbers
+
+```gherkin
+Rule: Gap menus expose skipped page numbers
+Scenario: Inspect all hidden choices at the start
+  Given Visible Pages shows 1, 2, 3, 4, 5, a gap and 50
+  And Previous is unavailable in that row
+  When I open More pages in Visible Pages
+  Then the menu contains all 44 numbers from 6 through 49 in ascending order
+
+Scenario: Choose a page inside the long gap
+  Given the menu offers pages 6 through 49
+  When I choose 10
+  Then the menu closes and Previous becomes available
+  And the row reads Previous, 1, …, 7, 8, 9, 10, 11, 12, 13, …, 50, Next
+  And the outline around 10 spans approximately x 599–632 and y 438–469
+  And Default still outlines 5 and Disabled still outlines 4
+  And Compact Style still shows only two chevrons
+```
+
 ## Verbs (actions)
 
 I activate Previous.
@@ -180,7 +293,7 @@ Previous cannot request a page before page one.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -208,7 +321,7 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 
 ## Layout and state checks
 
-Use the [measured Kit layout for each section](../checks/04-acceptance/visuals.md) and all [eleven scenarios](../checks/04-acceptance/gallery.feature).
+Use the [measured Kit layout for each section](../checks/04-acceptance/visuals.md) and all [eleven scenarios](#scenarios).
 Run each in Local and signed Server modes. Each accepted move changes one example and increases the count once.
 A current, disabled or out-of-range choice keeps every page and the count.
 Changing size preserves all four pages. The limit of ten does not require ten consecutive numbers.
