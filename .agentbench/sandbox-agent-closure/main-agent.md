@@ -298,3 +298,11 @@ Both live registrations and named Python checks pass. Remaining publication chec
 The workbench has 53 complete assignments and two waiting assignments. Both owners pass registration and Python verification. The hosted Cloudflare check passes. Signed cross-owner verification, publication access and a newer release remain open.
 
 Evidence: Pull request #2644 merges at f5b0150f3. Pull request #2654 contains the recovery fixes and guides. The [Cloudflare check](https://github.com/ewe-studios/ewe_platform/actions/runs/50501170781/job/155824635484) passes at 0a4651364.
+
+## 72 · active
+
+The owner approves additional verification. The Mac uses a separate client for the cross-owner sign-in. Both Workers lack publication service bindings.
+
+## 73 · active
+
+The cross-owner sign-in check continues. Issue #2666 tracks the missing publication service command. The host decision needs owner input.
