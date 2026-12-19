@@ -2116,3 +2116,10 @@ Cargo needs the real source targets for dependency resolution. Copying only the 
 ## Authentication profiles on 16 December 2026
 
 The native route fixture checks the relying party domain during startup. The standard server-test profile skips this initialization.
+
+## Compile conditions on 19 December 2026
+
+The Worker entry feature controls the only caller of the personal host helper.
+Runtime Access settings cannot remove an unused function from a build.
+The sandbox package also has distinct failures in test compilation, naming, function length and formatting.
+Run 50254630647 shows why a single profile cannot verify the package.

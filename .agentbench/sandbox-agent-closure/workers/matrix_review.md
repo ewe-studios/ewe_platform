@@ -61,3 +61,17 @@ Evidence: 43 host and enrollment tests and 28 guest tests pass. Windows tagged p
 The package checks fail on pull request 2607 and master. Issues #2632 and #2633 track the fixes. Dependency issues #2577 and #447 remain open.
 
 Evidence: Run 49785645260 checks 8aaec53e. The Worker has an unused helper without default features. The sandbox package fails formatting and lint checks. Master run 50254630647 fails both packages at 677b68b5e.
+
+## 10 · blocked
+
+Confirm current diagnostic evidence for issues #2632 and #2633. Check package commands and affected files. No implementation.
+
+## 11 · active
+
+Recheck both failing package jobs on master for the repair plan. Keep source files unchanged.
+
+## 12 · waiting
+
+The master review confirms both package failures. Await approval of the Feature 11 repair plan.
+
+Evidence: Jobs 155001047513 and 155001056216 show the missing executor, similar binding names, long function and unused Worker helper.

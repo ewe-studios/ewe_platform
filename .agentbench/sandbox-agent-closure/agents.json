@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 276,
+  "revision": 280,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1087,9 +1087,9 @@
       "record": "workers/matrix_review.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Verify the current aggregate plan, hosted matrix and dependency status for specification 92 features 11, 12 and 15.",
-      "status": "blocked",
-      "revision": 9,
+      "assignment": "Confirm current diagnostic evidence for issues #2632 and #2633. Check package commands and affected files. No implementation.",
+      "status": "waiting",
+      "revision": 12,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -1117,8 +1117,7 @@
       "worktree_name": "sandbox-agent-closure",
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
-      "harness": "codex",
-      "blocker": "Run 49785645260 checks 8aaec53e. The Worker has an unused helper without default features. The sandbox package fails formatting and lint checks. Master run 50254630647 fails both packages at 677b68b5e."
+      "harness": "codex"
     },
     "release_signing": {
       "name": "release_signing",
@@ -1212,7 +1211,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 46,
+    "revision": 47,
     "resume_required": true,
     "pending": false,
     "history": [

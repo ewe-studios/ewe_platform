@@ -3172,3 +3172,8 @@ A clean checkout still lacks the generated source for #2577.
 
 The strict Linux authentication check passes for #2620. The server-test profile passes all three route tests.
 The optional native profile passes two of three. The same startup failure occurs on the unmodified baseline under #2622.
+
+## Sandbox package review on 19 December 2026
+
+[Feature 11](features/11-green-the-landing/feature.md#package-repair-plan-for-19-december-2026) covers #2632 and #2633.
+The master jobs confirm both failures. The proposal awaits owner approval. No implementation starts in this review.

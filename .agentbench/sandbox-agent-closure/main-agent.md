@@ -196,3 +196,7 @@ The owner approves the checkout and branch rename. Both now use sandbox-agent-cl
 ## 46 · active
 
 Three workers finish their reviews. No worker runs now. The fresh offline build passes the shared account test. Keep the original test edit local. Kiri cannot list images. Live checks need two client registrations. Release 0.0.10 predates the merged fixes. The scheduled sandbox checks skip the two-agent job. Master audit 50254630647 fails both sandbox packages. Discuss issues #2632 and #2633 with the owner before assigning changes.
+
+## 47 · active
+
+The owner asks to continue. Feature 11 now proposes repairs for #2632 and #2633. Await explicit plan approval. Kiri cannot list images. The local environment has no test host or registry selections. This does not establish that earlier sign-ins expire. Preserve the local test.
