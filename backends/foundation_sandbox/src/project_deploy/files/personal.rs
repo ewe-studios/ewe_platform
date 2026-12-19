@@ -518,13 +518,13 @@ impl FileRegistry<NativeFs> {
                 .with_api(Arc::new(provider.clone()))
                 .with_secrets(secrets),
         );
-        let deployer = FoundationCloudflareDeployer::new();
+        let worker_publisher = FoundationCloudflareDeployer::new();
         if let (Some(name), Some(deployment)) = (recovery, recovery_deployment) {
-            deployer
+            worker_publisher
                 .recover_container_prewrite(&deployment_ctx, &plan, name, &deployment)
                 .await?;
         }
-        let outcome = deployer
+        let outcome = worker_publisher
             .deploy_prepared(deployment_ctx.clone(), plan, bundle)
             .await?;
         let outcome = host

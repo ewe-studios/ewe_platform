@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 406,
+  "revision": 410,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1684,6 +1684,28 @@
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
+    },
+    "cloudflare_lint": {
+      "name": "cloudflare_lint",
+      "record": "workers/cloudflare_lint.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Follow-up by guest_lint for #2669. Rename the local Cloudflare deployer and verify the provisioning tests on the Mac.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1698,9 +1720,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 128,
-    "last_event": 75,
-    "reviewed_through": 75,
+    "sequence": 129,
+    "last_event": 76,
+    "reviewed_through": 76,
     "remaining_work": "ready",
     "events": []
   },
@@ -1711,7 +1733,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 76,
+    "revision": 77,
     "resume_required": true,
     "pending": false,
     "history": [

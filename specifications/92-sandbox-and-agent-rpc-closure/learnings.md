@@ -2161,3 +2161,8 @@ A private directory inside the package keeps each corruption test independent of
 
 The Mac excludes the native authentication module when only `guest-services` is active. Linux includes it.
 The old helper returns the input context without using its receiver. The guest can forward the context directly after authentication.
+
+## Cloudflare publisher naming
+
+The new recovery path uses a deployment object and a deployment state. Their old names differ by one letter.
+The strict lint check rejects the names in multiple profiles. The publisher name now identifies its role.

@@ -318,3 +318,7 @@ The hosted Linux guest-services check fails on an unused receiver. Resume the ap
 ## 76 · active
 
 The Mac checks pass for #2668. The Linux worker verifies the guest profile in Kiri.
+
+## 77 · active
+
+The Linux guest check passes. The Mac passes the Cloudflare repair tests. Linux checks continue.
