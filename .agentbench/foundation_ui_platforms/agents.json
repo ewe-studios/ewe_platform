@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 817,
+  "revision": 828,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -7235,9 +7235,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Restore Editor per story 33 and issue 2574. Verify actual editing, undo, font, tabs and completions.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -7264,9 +7264,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Restore EditorDiff per story 34 and issue 2574. Verify both panes, gutters, change marks, read-only input and scroll.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -7293,9 +7293,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Independently verify Editor and EditorDiff against locked examples, signed delivery and clean export.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 4,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -7324,7 +7324,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 130,
+    "revision": 133,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -7365,9 +7365,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 394,
-    "last_event": 147,
-    "reviewed_through": 147,
+    "sequence": 397,
+    "last_event": 150,
+    "reviewed_through": 150,
     "remaining_work": "ready",
     "events": []
   }

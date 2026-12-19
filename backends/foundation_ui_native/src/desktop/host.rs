@@ -21,8 +21,10 @@ mod headless;
 pub use headless::HeadlessDesktop;
 
 mod carousel_input;
+mod code_editor;
 mod collection_input;
 mod color_input;
+mod comparison;
 mod decorations;
 mod dot_grid;
 mod drawing;
@@ -716,6 +718,8 @@ struct Surface {
     painted_plots: drawing::PaintedPlots,
     #[cfg(feature = "desktop-headless-tests")]
     painted_grids: headless::PaintedGrids,
+    #[cfg(feature = "desktop-headless-tests")]
+    editor_lines: headless::EditorLines,
     invert_appearance: bool,
     #[cfg(feature = "desktop-headless-tests")]
     image_fallbacks: image::ObservedFallbacks,
@@ -735,6 +739,7 @@ struct Surface {
     tabs_focus: tabs_focus::TabsFocus,
     route_history: route_history::RouteHistory,
     text_selection: Option<selectable_text::Selection>,
+    comparison: comparison::Documents,
     modal_handle: Option<gpui::FocusHandle>,
     focus_origin: Option<u32>,
     active_layer: Option<u32>,
@@ -788,6 +793,8 @@ impl Surface {
             painted_plots: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
             painted_grids: Rc::default(),
+            #[cfg(feature = "desktop-headless-tests")]
+            editor_lines: Default::default(),
             invert_appearance: false,
             #[cfg(feature = "desktop-headless-tests")]
             image_fallbacks: Rc::default(),
@@ -808,6 +815,7 @@ impl Surface {
             tabs_focus: tabs_focus::TabsFocus::default(),
             route_history: route_history::RouteHistory::new(route_history_capacity),
             text_selection: None,
+            comparison: comparison::Documents::default(),
             modal_handle: None,
             focus_origin: None,
             active_layer: None,
@@ -907,6 +915,8 @@ impl Surface {
             })
             .and_then(|node| self.exports.get(node.name()?))
             .map(|handler| (handler.clone(), event.value.clone()));
+        let completion = find_node_id(self.view.root(), event.node_id)
+            .is_some_and(|node| super::keyboard::has_class(node, "editor-completion-match"));
         let return_focus = self
             .active_layer
             .and_then(|id| find_node_id(self.view.root(), id))
@@ -919,7 +929,14 @@ impl Surface {
                     self.is_dark(window),
                 )
             })
-            .map(str::to_owned);
+            .map(str::to_owned)
+            .or_else(|| {
+                find_node_id(self.view.root(), event.node_id)?
+                    .classes()
+                    .split_ascii_whitespace()
+                    .find_map(|class| class.strip_prefix("editor-return-"))
+                    .map(str::to_owned)
+            });
         let link = self.link_address(&reference, &event);
         let clipboard_value = (event.event_name == "tap")
             .then(|| find_node_id(self.view.root(), event.node_id))
@@ -964,6 +981,14 @@ impl Surface {
                             .as_deref()
                             .and_then(|name| tabs_focus::find_control(surface.view.root(), name))
                         {
+                            if completion {
+                                if let Some(draft) = target
+                                    .name()
+                                    .and_then(|name| surface.editor_drafts.get_mut(name))
+                                {
+                                    draft.accept_completion(target.value().unwrap_or_default());
+                                }
+                            }
                             surface.requested_form_focus = Some(target.id());
                         }
                         if let Some((handler, value)) = export {
@@ -1070,7 +1095,29 @@ impl Surface {
         }
     }
 
-    fn step_focus(&self, backwards: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn step_focus(&mut self, backwards: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(field) = self
+            .focused_node(window)
+            .and_then(|id| find_node_id(self.view.root(), id))
+            .filter(|field| {
+                field.is_enabled()
+                    && super::keyboard::has_class(field, "editor-code-surface")
+                    && !super::keyboard::has_class(field, READ_ONLY)
+            })
+        {
+            if let Some(name) = field.name() {
+                let value = self.input_value(field.id());
+                let event = field.text_input_event("change");
+                let change = field.change_action().map(str::to_owned);
+                let draft = self.editor_drafts.entry(name.to_owned()).or_default();
+                if draft.indent(&value, backwards) {
+                    let text = draft.text();
+                    self.edit_input(&event, text, change, window, cx);
+                }
+                cx.stop_propagation();
+                return;
+            }
+        }
         if self.modal_focus.current().is_some() {
             self.step_modal_focus(backwards, window, cx);
             return;
@@ -1520,8 +1567,14 @@ impl Surface {
             .take()
             .filter(|preview| color_input::valid(preview, self.view.root()));
         let root = self.view.root();
-        self.editor_drafts
-            .retain(|name, _| editor_input::contains_editor(root, name));
+        self.editor_drafts.retain(|name, draft| {
+            if tabs_focus::find_control(root, name)
+                .is_some_and(|field| super::keyboard::has_class(field, READ_ONLY))
+            {
+                draft.lock();
+            }
+            editor_input::contains_editor(root, name)
+        });
         if replaces_surface {
             self.regions.clear();
             let focused_control =
@@ -1717,6 +1770,8 @@ impl Render for Surface {
         #[cfg(feature = "desktop-headless-tests")]
         self.painted_grids.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
+        self.editor_lines.borrow_mut().clear();
+        #[cfg(feature = "desktop-headless-tests")]
         self.image_fallbacks.borrow_mut().clear();
         self.viewport_restore =
             viewport::resolve(self.view.root(), std::mem::take(&mut self.viewport_anchors));
@@ -1774,6 +1829,7 @@ impl Render for Surface {
         }
         let mut buttons = BTreeSet::new();
         collect_button_keys(self.view.root(), &mut buttons, false);
+        self.comparison.sync(self.view.root());
         self.button_focus.retain(|key, _| buttons.contains(key));
         for key in buttons {
             self.button_focus
@@ -2297,7 +2353,11 @@ fn element_content(
             foundation_ui::shared::input_format::atomic_ranges(node.classes(), &accessible_value)
                 .collect::<Vec<_>>()
         };
-        let shown = if let Some(selection) = selection {
+        let source_buffer =
+            editor_name.is_some() && super::keyboard::has_class(node, "editor-code-surface");
+        let shown = if source_buffer {
+            code_editor::buffer(shown, node, selection, viewport.dark, surface, cx)
+        } else if let Some(selection) = selection {
             gpui::StyledText::new(shown)
                 .with_highlights([(
                     selection,
@@ -2378,6 +2438,9 @@ fn element_content(
                 .map(|icon| div().flex_none().child(icon)),
         )
         .child(shown);
+        if source_buffer {
+            field = field.overflow_y_scroll().restrict_scroll_to_axis();
+        }
         if has_search_icon {
             field = field.flex().items_center().gap_3();
         }
@@ -2409,6 +2472,8 @@ fn element_content(
         };
         let previous_match = suggestion("input-up-");
         let next_match = suggestion("input-down-");
+        let accept_match = suggestion("editor-accept-");
+        let dismiss_match = suggestion("editor-dismiss-");
         let click_menu = menu.clone();
         let clear_on_escape = super::keyboard::has_class(node, CLEAR_ON_ESCAPE);
         let read_only = super::keyboard::has_class(node, READ_ONLY);
@@ -2460,13 +2525,20 @@ fn element_content(
                             return;
                         }
                     }
-                    if read_only {
+                    if read_only
+                        && !(source_buffer
+                            && (matches!(name, "left" | "right" | "up" | "down" | "home" | "end")
+                                || (key.keystroke.modifiers.secondary(cx)
+                                    && matches!(name, "a" | "c"))))
+                    {
                         return;
                     }
                     if !key.keystroke.modifiers.modified() {
                         let command = match name {
                             "up" => previous_match.as_ref(),
                             "down" => next_match.as_ref(),
+                            "enter" => accept_match.as_ref(),
+                            "escape" => dismiss_match.as_ref(),
                             _ => None,
                         };
                         if let Some((action, event)) = command {
@@ -2605,7 +2677,9 @@ fn element_content(
         let text = style::value(node, &surface.utilities, "button-symbol", viewport.dark)
             .or_else(|| node.text())
             .unwrap_or_default();
-        let face = if super::keyboard::has_class(node, "button-with-content-trigger") {
+        let face = if super::keyboard::has_class(node, "editor-completion-match") {
+            code_editor::completion(text, node.classes(), viewport.dark)
+        } else if super::keyboard::has_class(node, "button-with-content-trigger") {
             find_node_id(surface.view.root(), node.parent())
                 .and_then(content_button)
                 .map(|(_, content)| content)
@@ -2888,6 +2962,12 @@ fn element_content(
         );
     }
     let mut view = style::apply(view, node, &surface.utilities, viewport);
+    if let Some(slot) = surface.comparison.slot(node.id()) {
+        if slot.code() {
+            return Some(slot.render(view, node, surface, viewport.dark, cx));
+        }
+        view = slot.decorate(view, surface, viewport.dark, cx);
+    }
     if node.kind() == NodeKind::STACK {
         view = dot_grid::background(view, node, surface, viewport.dark);
     }
@@ -3016,7 +3096,14 @@ fn element_content(
                 set_live_region_accessibility(builder.parent_node(), priority);
             });
         }
-        return Some(selectable_text::render(label, node, text, surface, cx));
+        return Some(selectable_text::render(
+            label,
+            node,
+            text,
+            surface,
+            viewport.dark,
+            cx,
+        ));
     }
     if super::keyboard::has_class(node, "menu-entries") {
         view = view.role(Role::Menu);

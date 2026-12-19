@@ -189,14 +189,22 @@ const PANELS: &[(&str, &[Step])] = &[
     ),
     (
         "EditorDiff",
-        &[Tap("editor-diff-gutters"), Tap("editor-diff-reset")],
+        &[
+            Tap("editor-diff-options"),
+            Tap("editor-diff-gutters-left"),
+            Tap("editor-diff-options"),
+            Tap("editor-diff-gutters-center"),
+        ],
     ),
     (
         "Editor",
         &[
-            Tap("editor-larger"),
-            Class("editor-content", "explorer-editor-large"),
-            Tap("editor-reset"),
+            Tap("editor-options"),
+            Tap("editor-font-size-20"),
+            Class("editor-content", "editor-font-20"),
+            Tap("editor-options"),
+            Tap("editor-font-size-13"),
+            Class("editor-content", "editor-font-13"),
             Class("editor-content", "document-editor"),
         ],
     ),

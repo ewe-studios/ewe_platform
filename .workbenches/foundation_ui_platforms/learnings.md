@@ -1,5 +1,16 @@
 # Findings
 
+## Compare the editor with the reference
+
+A final line break creates an empty entry when the comparison splits text at every newline.
+The numbered source has 64 lines. Check the last number and the four changes separately.
+The first Editor run measures a width of 400 points. The reference width is 854 points.
+The detail view applies the ordinary field width limit to the code surface.
+Give each editor the available space and keep the toolbar outside the scrolling source.
+A drag to the end of 72 can select only 7 when the pointer position falls inside the last digit.
+Use the nearer edge of the character. Verify the selection and the position of the caret after typing.
+The signed field update changes the value in place. The Options control keeps its original signed action.
+
 ## Desktop width and page layout
 
 The [prototype](design/gallery/desktop-review-proposal.html) defines the navigation. The Kit captures show the component examples.

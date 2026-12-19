@@ -568,3 +568,15 @@ The sidebar tests pass at 840 and 841 points. Check the clean export. The owner 
 ## 130 · active
 
 The clean gallery passes nine desktop checks and four integration tests. Continue Editor and EditorDiff under issue 2574.
+
+## 131 · active
+
+Editor Diff passes focused desktop checks for both documents, gutter order, copy, folding, Find and scrolling. The combined build and final Editor checks continue.
+
+## 132 · active
+
+Editor passes the pointer edit, undo, font change, Tab, Shift and Tab together, and completion checks. Desktop tests use in-process Server. Signed session checks run separately.
+
+## 133 · active
+
+The clean desktop replay passes six tests. Both signed session tests pass. The open Explorer shows Editor. Issue 2574 tracks remaining decoration and Find checks.

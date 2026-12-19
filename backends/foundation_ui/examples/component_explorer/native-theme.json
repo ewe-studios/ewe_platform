@@ -632,6 +632,13 @@
     "border-width": ["1", "1"],
     "padding": ["12", "12"]
   },
+  "editor-diff-fit": {
+    "fill-width": ["true", "true"],
+    "min-height": ["0", "0"],
+    "min-width": ["0", "0"],
+    "flex-basis": ["0", "0"],
+    "flex-grow": ["1", "1"]
+  },
   "editor-diff-comparison": {
     "fill-width": ["true", "true"],
     "fill-height": ["true", "true"],
@@ -639,14 +646,73 @@
     "min-height": ["0", "0"],
     "gap": ["4", "4"]
   },
+  "editor-diff-body": {
+    "padding-horizontal": ["16", "16"],
+    "padding-top": ["5", "5"],
+    "gap": ["1", "1"]
+  },
+  "editor-diff-menu": {
+    "layout": ["vertical", "vertical"],
+    "padding": ["6", "6"],
+    "gap": ["4", "4"],
+    "border-width": ["1", "1"],
+    "border-color": ["#e5e5e5", "#44444a"]
+  },
+  "editor-diff-rule": {
+    "fill-width": ["true", "true"],
+    "height": ["1", "1"],
+    "background": ["#dedede", "#414149"]
+  },
+  "editor-diff-options": {
+    "padding-horizontal": ["4", "4"],
+    "padding-vertical": ["0", "0"],
+    "line-height": ["18", "18"],
+    "text-align": ["center", "center"],
+    "align-items": ["center", "center"],
+    "justify-content": ["center", "center"],
+    "width": ["69", "69"],
+    "height": ["24", "24"],
+    "min-height": ["24", "24"],
+    "font-size": ["13", "13"],
+    "border-width": ["1", "1"],
+    "border-radius": ["6", "6"],
+    "border-color": ["#dedede", "#414149"],
+    "background": ["#ffffff", "#232329"]
+  },
+  "editor-diff-sample": {
+    "gap": ["12", "12"]
+  },
+  "editor-diff-toolbar": {
+    "fill-width": ["true", "true"],
+    "justify-content": ["end", "end"]
+  },
+  "editor-diff-marker": {
+    "width": ["20", "20"],
+    "min-width": ["20", "20"],
+    "height": ["20", "20"]
+  },
+  "editor-diff-frame": {
+    "border-width": ["1", "1"],
+    "border-color": ["#dedede", "#55555f"],
+    "gap": ["1", "1"],
+    "background": ["#dedede", "#55555f"]
+  },
+  "editor-diff-caption": {
+    "flex-grow": ["1", "1"],
+    "flex-basis": ["0", "0"],
+    "min-width": ["0", "0"],
+    "height": ["40", "40"],
+    "padding-horizontal": ["12", "12"],
+    "padding-vertical": ["8", "8"],
+    "background": ["#ffffff", "#232329"],
+    "color": ["#666666", "#bdbdc3"],
+    "font-size": ["14", "14"]
+  },
   "editor-diff-row": {
     "fill-width": ["true", "true"],
     "min-width": ["0", "0"],
-    "gap": ["12", "12"]
-  },
-  "editor-diff-heading": {
-    "font-size": ["14", "14"],
-    "font-weight": ["700", "700"]
+    "gap": ["1", "1"],
+    "background": ["#dedede", "#55555f"]
   },
   "editor-diff-gutter": {
     "width": ["22", "22"],
@@ -654,24 +720,40 @@
     "font-size": ["13", "13"],
     "color": ["#536580", "#B2BDD0"],
     "text-align": ["center", "center"],
-    "padding-vertical": ["3", "3"]
+    "height": ["20", "20"]
   },
   "editor-diff-cell": {
+    "gap": ["5", "5"],
     "flex-basis": ["0", "0"],
     "flex-grow": ["1", "1"],
     "min-width": ["0", "0"],
-    "padding-horizontal": ["8", "8"],
-    "padding-vertical": ["3", "3"]
+    "padding-horizontal": ["20", "20"],
+    "height": ["20", "20"]
   },
   "editor-diff-original": {
-    "background": ["#F1EFF4", "#302C3B"]
+    "background": ["#ffffff", "#232329"]
   },
   "editor-diff-modified": {
-    "background": ["#EAF1FC", "#263650"]
+    "background": ["#ffffff", "#232329"]
   },
   "editor-diff-viewport": {
     "fill-width": ["true", "true"],
     "scroll-axis-only": ["true", "true"]
+  },
+  "editor-diff-code": {
+    "flex-basis": ["0", "0"],
+    "flex-grow": ["1", "1"],
+    "min-width": ["0", "0"],
+    "min-height": ["20", "20"],
+    "font-family": ["Menlo", "Menlo"],
+    "font-size": ["13", "13"],
+    "line-height": ["20", "20"]
+  },
+  "editor-diff-removed": {
+    "background": ["#fce8e8", "#482b33"]
+  },
+  "editor-diff-added": {
+    "background": ["#e2f6eb", "#1f3c30"]
   },
   "explorer-editor-large": {
     "font-size": ["20", "20"]
@@ -1744,5 +1826,87 @@
     "color": ["#17243b", "#f1f4fb"],
     "width": ["320", "320"],
     "max-width": ["100%", "100%"]
+  },
+  "editor-sample": {
+    "padding-top": ["6", "6"],
+    "gap": ["18", "18"]
+  },
+  "editor-gutter-actions": {
+    "visually-hidden": ["true", "true"]
+  },
+  "editor-tabs": {
+    "gap": ["17", "17"],
+    "height": ["24", "24"]
+  },
+  "editor-tab": {
+    "section-style": ["underline", "underline"],
+    "accent-color": ["#202023", "#eeeeef"],
+    "color": ["#606067", "#bcbcc4"],
+    "border-width": ["0", "0"],
+    "border-radius": ["0", "0"],
+    "height": ["24", "24"],
+    "font-size": ["14", "14"],
+    "padding": ["0", "0"]
+  },
+  "editor-options": {
+    "border-width": ["1", "1"],
+    "border-color": ["#dedede", "#414149"],
+    "border-radius": ["5", "5"],
+    "width": ["69", "69"],
+    "height": ["24", "24"],
+    "padding-horizontal": ["9", "9"],
+    "padding-vertical": ["1", "1"],
+    "font-size": ["13", "13"]
+  },
+  "editor-toolbar": {
+    "height": ["24", "24"],
+    "fill-width": ["true", "true"],
+    "align-items": ["center", "center"],
+    "justify-content": ["space-between", "space-between"]
+  },
+  "editor-code-surface": {
+    "padding": ["10", "10"],
+    "flex-grow": ["1", "1"],
+    "flex-basis": ["0", "0"],
+    "min-height": ["0", "0"],
+    "fill-width": ["true", "true"],
+    "fill-height": ["true", "true"],
+    "min-width": ["0", "0"],
+    "font-family": ["Menlo", "Menlo"],
+    "font-size": ["13", "13"],
+    "line-height": ["20", "20"],
+    "border-width": ["1", "1"],
+    "border-color": ["#dedede", "#414149"],
+    "background": ["#ffffff", "#232329"]
+  },
+  "editor-options-menu": {
+    "fill-width": ["true", "true"],
+    "flex-wrap": ["wrap", "wrap"],
+    "padding": ["6", "6"],
+    "gap": ["4", "4"],
+    "border-width": ["1", "1"],
+    "border-color": ["#e5e5e5", "#44444a"]
+  },
+  "editor-font-menlo": {
+    "font-family": ["Menlo", "Menlo"]
+  },
+  "editor-font-consolas": {
+    "font-family": ["Consolas", "Consolas"]
+  },
+  "editor-font-monaco": {
+    "font-family": ["Monaco", "Monaco"]
+  },
+  "editor-font-11": {
+    "font-size": ["11", "11"]
+  },
+  "editor-font-13": {
+    "font-size": ["13", "13"]
+  },
+  "editor-font-16": {
+    "font-size": ["16", "16"]
+  },
+  "editor-font-20": {
+    "font-size": ["20", "20"],
+    "line-height": ["28", "28"]
   }
 }

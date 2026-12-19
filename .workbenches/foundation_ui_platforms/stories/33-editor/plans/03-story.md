@@ -1,6 +1,6 @@
 # Plan for Editor · Gallery story
 
-The previous plan records approval on 15 December 2026. This revision awaits review. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
+The owner requests implementation and validation on 19 December 2026. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -35,3 +35,11 @@ Compare the desktop detail with the reference image at its original size.
 5. Check all decoration ranges, gutter icons and scrollbar marks after insertion and deletion.
 6. Compare suggestion order and highlighted letters. Test cancellation, keyboard selection, clicks and unmatched input.
 7. Record missing visual evidence separately from keyboard and frame results.
+
+## Verify the running Explorer
+
+![Kit example](../../../design/explorer-review/reference/light/28-editor.jpg)
+
+Edit 72 to 84. Change the font size. Undo the edit and keep the selected size.
+Compare the named controls and source text in Local and signed Server modes.
+Check the visible layout against the Kit image. Record any difference in [issue 2574](https://github.com/ewe-studios/ewe_platform/issues/2574).

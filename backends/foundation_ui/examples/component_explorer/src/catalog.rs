@@ -796,9 +796,9 @@ fn desktop_panel_detail<const SERVER: bool>(
         "explorer-detail-back explorer-desktop-detail-back".to_owned()
     };
     // The comparison owns its vertical scroll. Its headings and gutters need a finite viewport.
-    let body = if panel.key == "EditorDiff" {
+    let body = if matches!(panel.key, "Editor" | "EditorDiff") {
         foundation_ui_runtime::html! {
-            <Stack id="panel-detail-scroll" class="explorer-detail-body editor-diff-fit">
+            <Stack id="panel-detail-scroll" class="editor-diff-fit editor-diff-body">
                 {content}
                 {related}
             </Stack>
@@ -966,9 +966,9 @@ fn panel_content<const SERVER: bool>(
     render: &Context,
 ) -> Html {
     let mut content = detail_sample::<SERVER>(panel, state, render);
-    let class = if native_desktop(render) && panel.key == "EditorDiff" {
+    let class = if native_desktop(render) && matches!(panel.key, "Editor" | "EditorDiff") {
         sample_class(&mut content, "editor-diff-fit");
-        "explorer-detail-sample editor-diff-fit"
+        "editor-diff-fit"
     } else {
         "explorer-detail-sample"
     };
@@ -981,7 +981,9 @@ fn detail_sample<const SERVER: bool>(
     render: &Context,
 ) -> Html {
     let mut content = panels::render::<SERVER>(panel, state, render.inner(), render.surface());
-    if render.surface() == MountSurface::Native {
+    if render.surface() == MountSurface::Native
+        && !(native_desktop(render) && matches!(panel.key, "Editor" | "EditorDiff"))
+    {
         let form_flow = matches!(
             panel.category,
             panels::Category::Forms | panels::Category::Settings | panels::Category::Actions

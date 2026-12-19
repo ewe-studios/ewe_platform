@@ -27,6 +27,8 @@ use foundation_ui_wire::{
 
 use super::named;
 
+mod editors;
+
 struct SessionServer {
     ctx: Ctx,
     dispatcher: Dispatcher,

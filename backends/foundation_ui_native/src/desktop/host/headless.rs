@@ -18,7 +18,23 @@ pub struct HeadlessDesktop(TestAppWindow<Surface>, Rc<RefCell<Vec<String>>>);
 
 pub(super) type PaintedGrids = Rc<RefCell<BTreeMap<String, Vec<Bounds<Pixels>>>>>;
 
+pub(super) type EditorLines = RefCell<BTreeMap<String, Vec<(usize, usize, gpui::TextLayout)>>>;
+
 impl HeadlessDesktop {
+    /// Locate a document byte in the last layout. Folded lines have no text position.
+    #[must_use]
+    pub fn editor_position(&self, name: &str, offset: usize) -> Option<gpui::Point<Pixels>> {
+        self.0.read(|surface, _| {
+            let lines = surface.editor_lines.borrow();
+            let (start, _, layout) = lines
+                .get(name)?
+                .iter()
+                .find(|(start, end, _)| (*start..=*end).contains(&offset))?;
+            let mut point = layout.position_for_index(offset - start)?;
+            point.y += layout.line_height() / 2.;
+            Some(point)
+        })
+    }
     /// Return the current appearance after the window applies the selected theme.
     pub fn is_dark(&mut self) -> bool {
         self.0.update(|surface, window, _| surface.is_dark(window))

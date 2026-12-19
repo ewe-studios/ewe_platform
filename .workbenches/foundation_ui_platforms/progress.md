@@ -1,5 +1,26 @@
 # Progress
 
+## Editor and Editor Diff review
+
+[Issue 2574](https://github.com/ewe-studios/ewe_platform/issues/2574) tracks both examples.
+The [Editor plan](stories/33-editor/plans/03-story.md) checks the edit from 72 to 84 and undo after a font change.
+The [Editor Diff plan](stories/34-editor-diff/plans/03-story.md) checks both read-only sources and four changed rows.
+The [native window](checks/explorer-test-migration/editor-captures/code-macos.png) shows the updated Code tab on macOS.
+The [Editor checks](checks/explorer-test-migration/editor.md) pass the pointer edit, fold, wheel, font and undo sequence in Local and in-process Server modes.
+A separate test measures the caret at the end of 84 in both modes.
+The field fills the 1032-point sample. The reference bounds check also passes at the specified window size.
+The [comparison checks](checks/explorer-test-migration/editor-diff.md) cover all 64 lines, both gutters, copy, Find, scroll and rejected edits.
+Two signed session checks pass. They verify the edited document and both comparison sources.
+The desktop checks use a separate process from the owner's open window.
+Six focused Editor checks pass. They cover completion selection, cancellation, indentation, editing and undo.
+Two additional completion checks pass in the in-process Server mode.
+The combined clean build passes six desktop checks and two signed session checks.
+Both test binaries also pass when they run directly.
+All 46 source, asset and test files match the clean build.
+An offscreen check measures Options in Editor Diff at 640, 1078 and 1320 points.
+All seven letters fit on one line in the 69 by 24 point button.
+Full decoration checks and advanced Find filters in read-only Editor remain open in [issue 2574](https://github.com/ewe-studios/ewe_platform/issues/2574).
+
 ## Responsive desktop navigation
 
 The [desktop checks](checks/explorer-test-migration/gallery-detail.md#check-the-responsive-sidebar) reproduce the missing sidebar and wordmark at 841 points in both modes.

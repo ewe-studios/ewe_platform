@@ -1,6 +1,6 @@
 # Plan for EditorDiff · Base behavior
 
-The earlier plan records approval on 15 December 2026. These corrections await review. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
+The owner requests implementation and validation on 19 December 2026. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -18,10 +18,18 @@ Use the [Kit image](../../../design/explorer-review/reference/light/27-editor-di
 2. Move either pane vertically. Compare both offsets before releasing the scroll thumb.
 3. Select line 10 in each pane. Try typing, cutting, deleting and pasting. Compare both complete documents.
 
-Record each difference separately. Product implementation remains on hold.
+Record each difference separately. Use the locked examples to verify the implementation.
 
 ## Implementation plan
 
 1. Keep separate read-only Rust documents and horizontal positions.
 2. Copy the changed vertical offset to the other pane before drawing. Preserve its horizontal offset.
 3. Keep selections and folds local to each pane.
+
+## Verify the running Explorer
+
+![Kit example](../../../design/explorer-review/reference/light/27-editor-diff.jpg)
+
+Check both sources and all four change rows. Switch gutters and scroll both ways. Reject edits in both panes.
+Compare the named controls and source text in Local and signed Server modes.
+Check the visible layout against the Kit image. Record any difference in [issue 2574](https://github.com/ewe-studios/ewe_platform/issues/2574).
