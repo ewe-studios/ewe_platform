@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 264,
+  "revision": 266,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -443,17 +443,23 @@
           "harness": "codex",
           "agent_id": null,
           "resume_id": null
+        },
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": "/root/named_workloads",
+          "resume_id": null
         }
       ],
       "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
-      "agent_id": "/root/named_workloads",
+      "agent_id": null,
       "resume_id": null,
       "worktree_history": [],
       "worktree_path": ".worktrees/sandbox-workstream",
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
-      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex",
       "blocker": "The two-project guide records local coverage. Do not place personal Access sign-ins in hosted jobs."
     },
@@ -949,11 +955,18 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own specification 77 closure. Verify each remaining requirement on master. Start approved local installation and runtime checks. Record evidence and external dependencies.",
-      "status": "verifying",
+      "status": "paused",
       "revision": 4,
       "resume_required": true,
       "pending": false,
-      "history": [],
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
       "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
       "agent_id": null,
@@ -962,7 +975,7 @@
       "worktree_path": ".worktrees/sandbox-workstream",
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
-      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
     },
     "storage_closure": {
@@ -1059,11 +1072,18 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify the current aggregate plan, hosted matrix and dependency status for specification 92 features 11, 12 and 15.",
-      "status": "verifying",
+      "status": "paused",
       "revision": 8,
       "resume_required": true,
       "pending": false,
-      "history": [],
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
       "worktree": ".worktrees/sandbox-workstream",
       "worktree_owned": false,
       "agent_id": null,
@@ -1072,7 +1092,7 @@
       "worktree_path": ".worktrees/sandbox-workstream",
       "worktree_name": "sandbox-workstream",
       "branch": "sandbox-workstream",
-      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
     },
     "release_signing": {
@@ -1154,7 +1174,7 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 84,
+    "sequence": 85,
     "last_event": 50,
     "reviewed_through": 50,
     "remaining_work": "ready",
@@ -1166,8 +1186,8 @@
     "parent": null,
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
-    "status": "verifying",
-    "revision": 43,
+    "status": "active",
+    "revision": 45,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1182,18 +1202,26 @@
         "harness": "codex",
         "agent_id": null,
         "resume_id": "01a279fd-63b1-7d11-89f0-cbd4f41f26b0"
+      },
+      {
+        "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+        "harness": "codex",
+        "agent_id": null,
+        "resume_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36"
       }
     ],
-    "worktree": ".worktrees/sandbox-workstream",
+    "worktree": ".worktrees/sandbox-agent-closure",
     "worktree_owned": false,
-    "branch": "sandbox-workstream",
+    "branch": "sandbox-agent-closure",
     "agent_id": null,
-    "resume_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-    "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+    "resume_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+    "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
     "harness": "codex",
     "session_ended": false,
-    "worktree_history": [],
-    "worktree_path": ".worktrees/sandbox-workstream",
-    "worktree_name": "sandbox-workstream"
+    "worktree_history": [
+      ".worktrees/sandbox-workstream"
+    ],
+    "worktree_path": ".worktrees/sandbox-agent-closure",
+    "worktree_name": "sandbox-agent-closure"
   }
 }

@@ -1,6 +1,6 @@
 # main-agent
 
-Worktree: .worktrees/sandbox-workstream
+Worktree: .worktrees/sandbox-agent-closure
 
 Workbench: sandbox-agent-closure
 
@@ -184,3 +184,11 @@ The signed release and public Mac install pass. Review the Dark Tower public ins
 Native duplicate checks and Worker termination checks pass. Review hosted results. New receipt allocation policy needs owner approval under #2578.
 
 Evidence: Seven native activation checks, nine offline workload tests, Kiri stop and kill checks and signed Linux installation pass.
+
+## 44 · active
+
+Resume in codex. Check previous assignments before replacing workers.
+
+## 45 · active
+
+The owner approves the checkout and branch rename. Both now use sandbox-agent-closure. Pull requests #2544 and #2607 are in master. Issue #2578 is closed. The only original edit adds shared account tests in access-workload.mjs. Its saved copy matches. Syntax and whitespace checks pass. The scenario still needs a runtime check. No workers run. Two verification assignments pause. The named workload check still needs two local registrations. Check the hosted results and the scope of issue #1784 before assigning work.
