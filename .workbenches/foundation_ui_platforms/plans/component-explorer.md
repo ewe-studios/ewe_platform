@@ -14,7 +14,9 @@ Review the visible parts, sizes, spacing, colors, text, focus and disabled state
 Record the Kit filename and the observed differences. A Foundation screenshot cannot define the expected result.
 Use the [full reference check](../checks/visual-reference/check.md) before accepting the visual record.
 
-## Proposed check for the specification golden set
+## Check the specification golden set
+
+The owner approves the visual verification changes on 19 December 2026.
 
 The golden set contains the expected actions, visible results and reference artwork for each component.
 Use the [source assignments](../source-map.md) to distinguish 84 gallery pages from 34 shared examples.

@@ -456,3 +456,11 @@ The logs show 41 missing state captures, seven repeated titles and five long ste
 ## 102 · active
 
 The review confirms seven unique outline titles and exact tooltip lines. The worker compares 290 expanded cases. All 2031 local cases pass document checks. Direct launch opens six Kit pages. Live checks cover selected interactions only. Prepare the committed review index and retain the original lock.
+
+## 103 · active
+
+The index covers 118 components. The committed gallery has 2015 cases. The 16 additional local cases remain drafts. Review the separate committed-file check and Carousel capture before delivery.
+
+## 104 · active
+
+The owner approves the visual verification changes. The committed check verifies 2015 cases and all 52 Chart line breaks. The live and archived Vertical frames show no arrows at rest. Focus changes prevent a reliable hover and keyboard result. Keep issue 2623 open. Two workers verify additional assets and story assignments.

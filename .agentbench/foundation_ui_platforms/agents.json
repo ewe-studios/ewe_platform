@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 680,
+  "revision": 691,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -6215,8 +6215,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Check Kit navigation and live reference interactions for the last six specification reviews. Preserve product code.",
-      "status": "verifying",
-      "revision": 1,
+      "status": "blocked",
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -6236,7 +6236,8 @@
       "worktree_name": "foundation_ui",
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": ".artefacts/kit-spec-review/golden-live/carousel-2623.md"
     },
     "golden_review": {
       "name": "golden_review",
@@ -6302,9 +6303,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Prepare a review index for the committed specification candidate. List all 118 stories, 354 features, 84 example sets and shared references with lock differences.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -6324,6 +6325,93 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "golden_verify": {
+      "name": "golden_verify",
+      "record": "workers/golden_verify.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify the committed gallery cases at f5bc76947 in isolation. Compare outcomes to master. Check the proposed plan and source links.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_verify",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "golden_assets": {
+      "name": "golden_assets",
+      "record": "workers/golden_assets.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Implement approved state and icon inventory checks in checks/visual-reference/assets.py and assets.tsv. Verify source and story assignments.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_assets",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "golden_checker": {
+      "name": "golden_checker",
+      "record": "workers/golden_checker.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Integrate approved visual asset ownership checks and correct the Chart reference list. Verify original and negative cases.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_checker",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -6333,7 +6421,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 102,
+    "revision": 104,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -6374,9 +6462,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 326,
-    "last_event": 113,
-    "reviewed_through": 113,
+    "sequence": 332,
+    "last_event": 116,
+    "reviewed_through": 116,
     "remaining_work": "ready",
     "events": []
   }
