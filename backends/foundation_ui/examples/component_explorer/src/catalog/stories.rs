@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 
 use foundation_context::Ctx;
+use foundation_ui_runtime::action::Context;
 use foundation_ui_runtime::view::{template_types::Html, RenderPlatform};
 use foundation_ui_wire::MountSurface;
 
@@ -206,11 +207,9 @@ fn copy_navigation(key: &str, ctx: &Ctx) -> Option<(Cow<'static, str>, Cow<'stat
     Some(copy)
 }
 
-pub(super) fn render<const SERVER: bool>(
-    state: &Document,
-    render: &Ctx,
-    surface: MountSurface,
-) -> Html {
+pub(super) fn render<const SERVER: bool>(state: &Document, ctx: &Context) -> Html {
+    let render = ctx.inner();
+    let surface = ctx.surface();
     let query = state.story_search.trim().to_lowercase();
     macro_rules! items {
         ($category:ident, $module:ident $(, $class:expr)? $(; $surface:expr)?) => {{
@@ -229,7 +228,7 @@ pub(super) fn render<const SERVER: bool>(
                 [title.as_ref(), description.as_ref(), original_title.as_ref()]
                     .iter()
                     .any(|copy| copy.to_lowercase().contains(&query))
-                    .then(|| card::<$module::Open<SERVER>>(state, surface, case.name,
+                    .then(|| card::<$module::Open<SERVER>>(state, ctx, case.name,
                         title, description, $module::preview(case, render $(, $surface)?)))
             }).collect::<Vec<_>>()
             }
@@ -329,7 +328,7 @@ fn group(
 
 fn card<V>(
     state: &Document,
-    surface: MountSurface,
+    ctx: &Context,
     key: &'static str,
     title: std::borrow::Cow<'static, str>,
     description: Cow<'static, str>,
@@ -338,7 +337,22 @@ fn card<V>(
 where
     V: RenderPlatform<State = (), Input = String>,
 {
-    let web = surface == MountSurface::Web;
+    if super::native_desktop(ctx) {
+        let copy = foundation_ui_runtime::html! {
+            <Stack class="explorer-card-copy">
+                <Text id={format!("story-title-{key}")} class="gallery-card-title">{title.clone()}</Text>
+                <Text id={format!("story-description-{key}")} class="gallery-card-description">{description}</Text>
+            </Stack>
+        };
+        let link = super::desktop::link::<V>(state, key, title, copy);
+        return foundation_ui_runtime::html! {
+            <Stack id={format!("story-card-{key}")} class="gallery-card">
+                <Stack id={format!("story-preview-{key}")} class="gallery-preview">{preview}</Stack>
+                {link}
+            </Stack>
+        };
+    }
+    let web = ctx.surface() == MountSurface::Web;
     let action_label = if web { title.clone() } else { "→".into() };
     let arrow = web.then(|| foundation_ui_runtime::html! { <Stack class="explorer-card-arrow"/> });
     foundation_ui_runtime::html! {

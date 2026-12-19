@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 796,
+  "revision": 817,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -7090,9 +7090,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Fix 2643 in the Button icon draft and verify headless tests without weakening any assertion.",
-      "status": "verifying",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -7119,9 +7119,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Independently review the test inventory and Button implementation gaps. Verify clean delivery dependencies for 2640 and 2643.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -7141,6 +7141,180 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "gallery_navigation": {
+      "name": "gallery_navigation",
+      "record": "workers/gallery_navigation.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Implement approved responsive desktop navigation 2662 in the Explorer application.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/gallery_navigation",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "gallery_host": {
+      "name": "gallery_host",
+      "record": "workers/gallery_host.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Implement native responsive navigation support for 2662.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/gallery_host",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "gallery_verify": {
+      "name": "gallery_verify",
+      "record": "workers/gallery_verify.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify responsive Explorer navigation 2662 and independent delivery scope.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/gallery_verify",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "editor_fix": {
+      "name": "editor_fix",
+      "record": "workers/editor_fix.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Restore Editor per story 33 and issue 2574. Verify actual editing, undo, font, tabs and completions.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/editor_fix",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "editor_diff_fix": {
+      "name": "editor_diff_fix",
+      "record": "workers/editor_diff_fix.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Restore EditorDiff per story 34 and issue 2574. Verify both panes, gutters, change marks, read-only input and scroll.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/editor_diff_fix",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "editors_review": {
+      "name": "editors_review",
+      "record": "workers/editors_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Independently verify Editor and EditorDiff against locked examples, signed delivery and clean export.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/editors_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -7150,7 +7324,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 127,
+    "revision": 130,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -7191,9 +7365,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 383,
-    "last_event": 142,
-    "reviewed_through": 142,
+    "sequence": 394,
+    "last_event": 147,
+    "reviewed_through": 147,
     "remaining_work": "ready",
     "events": []
   }

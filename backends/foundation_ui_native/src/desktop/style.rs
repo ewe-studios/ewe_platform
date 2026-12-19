@@ -1,6 +1,6 @@
 //! Map portable layout and theme values to GPUI styles.
 
-use super::DesktopNode;
+use super::{DesktopDirection, DesktopNode};
 use foundation_theme::NativeStyleValues;
 use foundation_ui_wire::{Alignment, LengthT, LengthUnit};
 use gpui::{px, relative, DefiniteLength, FontWeight, Length, Pixels, Rgba, Styled, Toggled};
@@ -19,17 +19,26 @@ pub(super) fn is_narrow(width: f32) -> bool {
     width < MEDIUM_WIDTH
 }
 
-pub(super) fn is_wide(width: f32) -> bool {
-    width >= WIDE_WIDTH
+/// A node can collapse at its own maximum compact width. Grids keep their column thresholds.
+fn uses_wide_layout(node: &DesktopNode, utilities: &NativeStyleValues, viewport: Viewport) -> bool {
+    value(node, utilities, "compact-max-width", viewport.dark)
+        .and_then(points)
+        .map_or(viewport.width >= WIDE_WIDTH, |limit| {
+            px(viewport.width) > limit
+        })
 }
 
-pub(super) fn hides_below_wide(
+pub(super) fn hidden_in_viewport(
     node: &DesktopNode,
     utilities: &NativeStyleValues,
     viewport: Viewport,
 ) -> bool {
-    !is_wide(viewport.width)
-        && value(node, utilities, "hide-below-wide", viewport.dark) == Some("true")
+    let property = if uses_wide_layout(node, utilities, viewport) {
+        "hide-wide"
+    } else {
+        "hide-below-wide"
+    };
+    value(node, utilities, property, viewport.dark) == Some("true")
 }
 
 pub(super) fn value<'a>(
@@ -45,11 +54,41 @@ pub(super) fn value<'a>(
         .map(|values| values[usize::from(dark)].as_str())
 }
 
+/// Position layers and apply the leading margin after the host resolves the inherited reading direction.
+pub(super) fn place_inline<E: Styled>(
+    element: E,
+    node: &DesktopNode,
+    utilities: &NativeStyleValues,
+    dark: bool,
+    direction: DesktopDirection,
+) -> E {
+    let element = match value(node, utilities, "position", dark) {
+        Some("absolute-fill") => element.absolute().top_0().left_0().size_full(),
+        Some("absolute-start") => {
+            let layer = element.absolute().top_0().h_full();
+            match direction {
+                DesktopDirection::LeftToRight => layer.left_0(),
+                DesktopDirection::RightToLeft => layer.right_0(),
+            }
+        }
+        _ => element,
+    };
+    let Some(margin) = value(node, utilities, "margin-inline-start", dark).and_then(signed_points)
+    else {
+        return element;
+    };
+    match direction {
+        DesktopDirection::LeftToRight => element.ml(margin),
+        DesktopDirection::RightToLeft => element.mr(margin),
+    }
+}
+
 pub(super) fn layout<E: Styled>(
     mut element: E,
     node: &DesktopNode,
     utilities: &NativeStyleValues,
     viewport: Viewport,
+    direction: DesktopDirection,
 ) -> E {
     let property = |key| value(node, utilities, key, viewport.dark);
     let columns = [
@@ -65,11 +104,23 @@ pub(super) fn layout<E: Styled>(
     if let Some(columns) = columns {
         return element.grid().grid_cols(columns).items_stretch();
     }
+    if property("flex-direction") == Some("row-reverse") {
+        return match direction {
+            DesktopDirection::LeftToRight => element.flex_row_reverse(),
+            DesktopDirection::RightToLeft => element.flex_row(),
+        };
+    }
     let axis = if viewport.width < MEDIUM_WIDTH {
-        property("layout-narrow").or_else(|| property("layout"))
+        property("layout-narrow")
     } else {
-        property("layout")
-    };
+        None
+    }
+    .or_else(|| {
+        (!uses_wide_layout(node, utilities, viewport))
+            .then(|| property("layout-below-wide"))
+            .flatten()
+    })
+    .or_else(|| property("layout"));
     element = match axis {
         Some("horizontal") => element.flex_row(),
         Some("vertical") => element.flex_col(),
@@ -149,9 +200,15 @@ pub(super) fn apply<E: Styled>(
                 "visually-hidden" if value == "true" => {
                     element.absolute().opacity(0.0).w(px(1.0)).h(px(1.0))
                 }
+                "box-shadow" if value == "small" => element.shadow_sm(),
                 "fill-width" if value == "true" => element.w_full(),
                 "flex-wrap" if value == "wrap" => element.flex_wrap(),
                 "fill-height" if value == "true" => element.h_full(),
+                "fill-height-wide"
+                    if uses_wide_layout(node, utilities, viewport) && value == "true" =>
+                {
+                    element.h_full()
+                }
                 "text-align" if value == "center" => element.text_center(),
                 "text-align" if value == "right" => element.text_right(),
                 "width-share" if viewport.width >= MEDIUM_WIDTH => match value.parse::<f32>() {
@@ -170,6 +227,7 @@ pub(super) fn apply<E: Styled>(
                     _ => element,
                 },
                 "justify-content" if value == "center" => element.justify_center(),
+                "justify-content" if value == "end" => element.justify_end(),
                 "justify-content" if value == "space-between" => element.justify_between(),
                 "align-items" if value == "center" => element.items_center(),
                 "max-width" | "max-height" => match Length::try_from(value) {
@@ -181,6 +239,12 @@ pub(super) fn apply<E: Styled>(
                 _ => match points(value) {
                     Some(size) => match property {
                         "width" => element.w(size),
+                        "width-wide" if uses_wide_layout(node, utilities, viewport) => {
+                            element.w(size)
+                        }
+                        "min-width-wide" if uses_wide_layout(node, utilities, viewport) => {
+                            element.min_w(size)
+                        }
                         "height" => element.h(size),
                         "min-width" => element.min_w(size),
                         "flex-basis" => element.flex_basis(size),
@@ -225,13 +289,17 @@ fn length(value: &LengthT) -> Length {
     }
 }
 
-fn points(value: &str) -> Option<Pixels> {
+pub(super) fn points(value: &str) -> Option<Pixels> {
+    signed_points(value).filter(|value| *value >= px(0.))
+}
+
+fn signed_points(value: &str) -> Option<Pixels> {
     value
         .strip_suffix("px")
         .or_else(|| value.strip_suffix("pt"))
         .unwrap_or(value)
         .parse::<f32>()
         .ok()
-        .filter(|value| value.is_finite() && *value >= 0.0)
+        .filter(|value| value.is_finite())
         .map(px)
 }

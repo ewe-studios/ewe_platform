@@ -556,3 +556,15 @@ The specification review is complete. The clean export passes. All 592 lock entr
 ## 127 · active
 
 The catalog test passes on 84 panels. The signed Info test passes. Verify the remaining Save cases and publish the focused Button correction.
+
+## 128 · active
+
+All focused tests pass. Verify the actual native Explorer against the approved prototype.
+
+## 129 · active
+
+The sidebar tests pass at 840 and 841 points. Check the clean export. The owner prioritizes Editor and EditorDiff.
+
+## 130 · active
+
+The clean gallery passes nine desktop checks and four integration tests. Continue Editor and EditorDiff under issue 2574.

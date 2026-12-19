@@ -56,6 +56,8 @@ mod editor_diff_integration;
 mod gallery_detail;
 #[path = "../integration/panels/gallery_detail_simulated_desktop.rs"]
 mod gallery_detail_integration;
+#[path = "../integration/panels/gallery_navigation.rs"]
+mod gallery_navigation;
 #[path = "../acceptance/controls/grid_layout/mod.rs"]
 mod grid_layout;
 #[path = "../integration/panels/grid_layout_simulated_desktop.rs"]

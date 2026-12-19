@@ -1,5 +1,12 @@
 # Findings
 
+## Desktop width and page layout
+
+The [prototype](design/gallery/desktop-review-proposal.html) defines the navigation. The Kit captures show the component examples.
+The native desktop host originally shares one width threshold between navigation and grid layout.
+A 728-point window hides the sidebar and wordmark. A detail view also replaces the card grid.
+Use a separate navigation threshold. Check the actual window width and route before comparing the result.
+
 ## Button focus and activation
 
 The Button example shows Info in the second icon position. Loading changes the symbol and blocks activation.

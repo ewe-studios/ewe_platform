@@ -215,7 +215,19 @@ Use the standard test runner. Run each applicable scenario independently for eac
 13. Keep component work on hold while any test correction remains open. Preserve agreed behavior and report disputed examples.
 14. Freeze the reviewed specifications. Implement each missing behavior against its failing example. Repeat the checks without weakening expectations.
 
-Use the existing desktop design. Keep visual comparisons separate from behavior checks.
+Use the [approved desktop prototype](../design/gallery/desktop-review-proposal.html) for the Explorer layout.
+Use the Kit references for the controls inside the examples.
+
+![Foundation header, category sidebar and interactive cards](../design/gallery/desktop-review-proposal.png)
+
+### Responsive desktop navigation
+
+[Issue 2662](https://github.com/ewe-studios/ewe_platform/issues/2662) tracks the hidden sidebar.
+Use the prototype layout at 1,320 points. Keep the sidebar visible above 840 points.
+At 840 points or less, open the sidebar from the header menu. Close it after a selection or dismissal.
+Preserve the search query and the current section. Keep the page usable when the sidebar closes.
+Test both sides of the width change. Check Local and Server delivery separately.
+Keep visual comparisons separate from behavior checks.
 Keep the visual review separate from the test correction results.
 
 ## Historical design evidence

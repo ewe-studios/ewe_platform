@@ -1,5 +1,13 @@
 # Progress
 
+## Responsive desktop navigation
+
+The [desktop checks](checks/explorer-test-migration/gallery-detail.md#check-the-responsive-sidebar) reproduce the missing sidebar and wordmark at 841 points in both modes.
+The layout now uses a header menu through 840 points and a sidebar above that width.
+The menu keeps the current search. Escape closes it and returns focus to the menu.
+All six focused tests pass in the working tree. They cover Local and in-process Server delivery.
+The clean export passes nine desktop tests and four integration tests. The latter include all 28 story routes.
+
 ## Start implementation on 19 December 2026
 
 The owner resumes implementation after the golden set review.

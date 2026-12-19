@@ -1,5 +1,35 @@
 # Gallery detail check migration
 
+## Check the responsive sidebar
+
+Compare the [approved desktop prototype](../../design/gallery/desktop-review-proposal.html) with the Components overview.
+Use the [desktop preview](../../design/gallery/desktop-review-proposal.png) for the wide layout.
+Use the [navigation tests](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/gallery_navigation.rs) to check the controls.
+The Kit captures specify individual component examples. A component detail replaces the overview.
+
+Run the Mac checks from the assigned worktree.
+
+```sh
+CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm cargo test --locked -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- gallery_navigation gallery_detail_integration --test-threads=4
+```
+
+| Window width in points | Expected navigation |
+| --- | --- |
+| 1,320 and 841 | The header shows Foundation. The sidebar stays open. The menu stays hidden. |
+| 840, 728 and 640 | The header shows the menu. The sidebar opens over the page. |
+| 840 to 841 and back | The sidebar returns to its closed state in the narrow window. |
+
+1. Search for Button. Open the menu and select Button.
+2. Return to Components. Check that the query and the filtered cards remain.
+3. Open the menu again. Click outside the sidebar. Check that the underlying page stays in place.
+4. Repeat with Escape. Check that the menu regains focus.
+5. Select Stories. Open the menu and choose All categories. Check that Stories stays active.
+
+Local and in-process Server tests use the same inputs. These checks do not test a remote window.
+[Issue 2662](https://github.com/ewe-studios/ewe_platform/issues/2662) records the earlier failure at 841 points.
+
+## Original checks
+
 [Issue 2510][issue] tracks these three [original desktop tests][original].
 The [Explorer plan][plan] owns these catalog and detail workflows.
 The [Button][button], [Calendar][calendar] and [Input][input] gallery features identify the panels that the workflow opens.

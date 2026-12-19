@@ -24,6 +24,7 @@ mod carousel_input;
 mod collection_input;
 mod color_input;
 mod decorations;
+mod dot_grid;
 mod drawing;
 mod editor_input;
 mod form_input;
@@ -714,6 +715,9 @@ struct Surface {
     #[cfg(feature = "desktop-headless-tests")]
     painted_plots: drawing::PaintedPlots,
     #[cfg(feature = "desktop-headless-tests")]
+    painted_grids: headless::PaintedGrids,
+    invert_appearance: bool,
+    #[cfg(feature = "desktop-headless-tests")]
     image_fallbacks: image::ObservedFallbacks,
     plot_guides: drawing::PlotGuides,
     core: Option<Arc<NativeCore>>,
@@ -733,6 +737,7 @@ struct Surface {
     text_selection: Option<selectable_text::Selection>,
     modal_handle: Option<gpui::FocusHandle>,
     focus_origin: Option<u32>,
+    active_layer: Option<u32>,
     tabs_were_narrow: bool,
     tab_scroll_positions: BTreeMap<u32, usize>,
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
@@ -782,6 +787,9 @@ impl Surface {
             #[cfg(feature = "desktop-headless-tests")]
             painted_plots: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
+            painted_grids: Rc::default(),
+            invert_appearance: false,
+            #[cfg(feature = "desktop-headless-tests")]
             image_fallbacks: Rc::default(),
             plot_guides: BTreeMap::new(),
             view,
@@ -802,6 +810,7 @@ impl Surface {
             text_selection: None,
             modal_handle: None,
             focus_origin: None,
+            active_layer: None,
             tabs_were_narrow: false,
             tab_scroll_positions: BTreeMap::new(),
             scroll_handles: BTreeMap::new(),
@@ -898,6 +907,19 @@ impl Surface {
             })
             .and_then(|node| self.exports.get(node.name()?))
             .map(|handler| (handler.clone(), event.value.clone()));
+        let return_focus = self
+            .active_layer
+            .and_then(|id| find_node_id(self.view.root(), id))
+            .and_then(|layer| find_node_id(layer, event.node_id))
+            .and_then(|node| {
+                style::value(
+                    node,
+                    &self.utilities,
+                    "focus-on-dismiss",
+                    self.is_dark(window),
+                )
+            })
+            .map(str::to_owned);
         let link = self.link_address(&reference, &event);
         let clipboard_value = (event.event_name == "tap")
             .then(|| find_node_id(self.view.root(), event.node_id))
@@ -937,6 +959,12 @@ impl Surface {
                     Ok(()) => {
                         if origin.is_some() {
                             surface.focus_origin = origin;
+                        }
+                        if let Some(target) = return_focus
+                            .as_deref()
+                            .and_then(|name| tabs_focus::find_control(surface.view.root(), name))
+                        {
+                            surface.requested_form_focus = Some(target.id());
                         }
                         if let Some((handler, value)) = export {
                             let task = cx.background_executor().spawn(handler(value));
@@ -1016,10 +1044,14 @@ impl Surface {
         None
     }
 
+    fn is_dark(&self, window: &Window) -> bool {
+        dark_appearance(window) != self.invert_appearance
+    }
+
     fn focus_node(&self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
         let viewport = style::Viewport {
             width: window.viewport_size().width.into(),
-            dark: dark_appearance(window),
+            dark: self.is_dark(window),
         };
         if viewport_hidden_ancestor(self.view.root(), id, &self.utilities, viewport).is_some() {
             return;
@@ -1173,6 +1205,58 @@ impl Surface {
             return true;
         }
         false
+    }
+
+    // A responsive layer names its own close control. Use its current action in either delivery mode.
+    fn dismiss_layer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(action) = self
+            .active_layer
+            .and_then(|id| find_node_id(self.view.root(), id))
+            .and_then(|layer| {
+                let name = style::value(
+                    layer,
+                    &self.utilities,
+                    "dismiss-action",
+                    self.is_dark(window),
+                )?;
+                tabs_focus::find_control(layer, name)?.tap_action()
+            })
+            .map(|(reference, event)| (reference.to_owned(), event))
+        else {
+            return false;
+        };
+        self.activate(action.0, action.1, window, cx);
+        true
+    }
+
+    fn layer_focus(
+        &mut self,
+        viewport: style::Viewport,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<u32> {
+        let layer = self.view.root().children().iter().rev().find_map(|node| {
+            if node.is_hidden() {
+                return None;
+            }
+            let close = style::value(node, &self.utilities, "dismiss-action", viewport.dark)?;
+            Some((node, close))
+        });
+        let Some((node, close)) = layer else {
+            self.active_layer = None;
+            return None;
+        };
+        if style::hidden_in_viewport(node, &self.utilities, viewport) {
+            if self.active_layer == Some(node.id()) && !self.pending {
+                self.dismiss_layer(window, cx);
+                self.active_layer = None;
+            }
+            return None;
+        }
+        if self.active_layer.replace(node.id()) != Some(node.id()) {
+            return tabs_focus::find_control(node, close).map(DesktopNode::id);
+        }
+        None
     }
 
     fn dismiss_overlay(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1607,9 +1691,20 @@ impl Render for Surface {
         reason = "Surface rendering wires the frame and its related event handlers in one pass"
     )]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Keep the window preference when a route has no appearance control.
+        match style::value(
+            self.view.root(),
+            &self.utilities,
+            "window-appearance",
+            dark_appearance(window),
+        ) {
+            Some("system") => self.invert_appearance = false,
+            Some("opposite") => self.invert_appearance = true,
+            _ => {}
+        }
         let viewport = style::Viewport {
             width: window.viewport_size().width.into(),
-            dark: dark_appearance(window),
+            dark: self.is_dark(window),
         };
         let focused = self.focused_node(window);
         self.route_history.observe_focus(self.view.root(), focused);
@@ -1619,6 +1714,8 @@ impl Render for Surface {
         self.checked_control_disabled.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.painted_plots.borrow_mut().clear();
+        #[cfg(feature = "desktop-headless-tests")]
+        self.painted_grids.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.image_fallbacks.borrow_mut().clear();
         self.viewport_restore =
@@ -1683,6 +1780,7 @@ impl Render for Surface {
                 .entry(key)
                 .or_insert_with(|| cx.focus_handle().tab_stop(true));
         }
+        let layer_target = self.layer_focus(viewport, window, cx);
         let focused = self.focus_origin.take().or(focused);
         let modal_target = self
             .modal_focus
@@ -1710,7 +1808,8 @@ impl Render for Surface {
             self.modal_handle = None;
         }
         let focus_target = modal_target.or_else(|| {
-            picker_target
+            layer_target
+                .or(picker_target)
                 .or(route_target)
                 .or(tab_target)
                 .or(responsive_tab)
@@ -1821,6 +1920,8 @@ impl Render for Surface {
                     if key.keystroke.key == "escape" {
                         if surface.modal_focus.current().is_some() {
                             surface.cancel_modal(window, cx);
+                        } else if surface.dismiss_layer(window, cx) {
+                            cx.stop_propagation();
                         } else {
                             surface.dismiss_overlay(window, cx);
                         }
@@ -1892,10 +1993,10 @@ fn viewport_hidden_ancestor<'a>(
     utilities: &NativeStyleValues,
     viewport: style::Viewport,
 ) -> Option<&'a DesktopNode> {
-    if style::is_wide(viewport.width) || node.is_hidden() {
+    if node.is_hidden() {
         return None;
     }
-    if style::hides_below_wide(node, utilities, viewport) {
+    if style::hidden_in_viewport(node, utilities, viewport) {
         return find_node_id(node, id).map(|_| node);
     }
     node.children()
@@ -2080,7 +2181,7 @@ fn element_content(
     inherited_direction: DesktopDirection,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
-    if node.is_hidden() || style::hides_below_wide(node, &surface.utilities, viewport) {
+    if node.is_hidden() || style::hidden_in_viewport(node, &surface.utilities, viewport) {
         return None;
     }
     let direction = node.direction().unwrap_or(inherited_direction);
@@ -2136,6 +2237,7 @@ fn element_content(
     if let Some(name) = node.name() {
         view = view.accessibility_id(name.to_owned());
     }
+    let view = style::place_inline(view, node, &surface.utilities, viewport.dark, direction);
     let view = color_input::swatch(view, node, cx);
     let mut view = overlay_input::trigger(view, node, surface, cx);
     if super::keyboard::has_class(
@@ -2500,7 +2602,9 @@ fn element_content(
         node.kind(),
         NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON | NodeKind::CANCEL_BUTTON
     ) {
-        let text = node.text().unwrap_or_default();
+        let text = style::value(node, &surface.utilities, "button-symbol", viewport.dark)
+            .or_else(|| node.text())
+            .unwrap_or_default();
         let face = if super::keyboard::has_class(node, "button-with-content-trigger") {
             find_node_id(surface.view.root(), node.parent())
                 .and_then(content_button)
@@ -2784,6 +2888,9 @@ fn element_content(
         );
     }
     let mut view = style::apply(view, node, &surface.utilities, viewport);
+    if node.kind() == NodeKind::STACK {
+        view = dot_grid::background(view, node, surface, viewport.dark);
+    }
     if super::keyboard::has_class(node, "tab-fill-strip") {
         view = view.w_full();
     }
@@ -3111,7 +3218,7 @@ fn element_content(
     } else {
         view
     };
-    let view = style::layout(view, node, &surface.utilities, viewport);
+    let view = style::layout(view, node, &surface.utilities, viewport, direction);
     let view = if super::keyboard::has_class(node, "popup-boundary") {
         view.overflow_hidden()
     } else if super::keyboard::has_class(node, "popup-tip") {
