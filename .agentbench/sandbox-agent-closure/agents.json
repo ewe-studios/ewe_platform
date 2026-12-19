@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 266,
+  "revision": 276,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -434,7 +434,7 @@
       "role": "worker",
       "assignment": "Verify named Cloudflare workloads and Access for issues 1784 and 2167 using the existing checks and proof records.",
       "status": "blocked",
-      "revision": 5,
+      "revision": 6,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -449,19 +449,27 @@
           "harness": "codex",
           "agent_id": "/root/named_workloads",
           "resume_id": null
+        },
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
         }
       ],
-      "worktree": ".worktrees/sandbox-workstream",
+      "worktree": ".worktrees/sandbox-agent-closure",
       "worktree_owned": false,
-      "agent_id": null,
+      "agent_id": "01a28e27-5812-7190-9b00-da7f77a770d1",
       "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/sandbox-workstream",
-      "worktree_name": "sandbox-workstream",
-      "branch": "sandbox-workstream",
+      "worktree_history": [
+        ".worktrees/sandbox-workstream"
+      ],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex",
-      "blocker": "The two-project guide records local coverage. Do not place personal Access sign-ins in hosted jobs."
+      "blocker": "At 442bc3a94, offline worker-build --release --no-opt completed in 66 seconds. Node syntax and the local fixture with Wrangler 4.170.0 passed. The fixture rejects cross-owner session and activation requests in one account. The named workload guide links the local check and describes hosted cleanup. Kiri reports version 27.5.1, but says /Volumes/MacSSD/Kiri is unavailable when listing images. No hosted calls."
     },
     "owner_deploy": {
       "name": "owner_deploy",
@@ -955,8 +963,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own specification 77 closure. Verify each remaining requirement on master. Start approved local installation and runtime checks. Record evidence and external dependencies.",
-      "status": "paused",
-      "revision": 4,
+      "status": "waiting",
+      "revision": 5,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -965,16 +973,24 @@
           "harness": "codex",
           "agent_id": null,
           "resume_id": null
+        },
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
         }
       ],
-      "worktree": ".worktrees/sandbox-workstream",
+      "worktree": ".worktrees/sandbox-agent-closure",
       "worktree_owned": false,
-      "agent_id": null,
+      "agent_id": "01a28e28-3eb6-7820-90ef-67f193d0bfdc",
       "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/sandbox-workstream",
-      "worktree_name": "sandbox-workstream",
-      "branch": "sandbox-workstream",
+      "worktree_history": [
+        ".worktrees/sandbox-workstream"
+      ],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
     },
@@ -1072,8 +1088,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify the current aggregate plan, hosted matrix and dependency status for specification 92 features 11, 12 and 15.",
-      "status": "paused",
-      "revision": 8,
+      "status": "blocked",
+      "revision": 9,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -1082,18 +1098,27 @@
           "harness": "codex",
           "agent_id": null,
           "resume_id": null
+        },
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
         }
       ],
-      "worktree": ".worktrees/sandbox-workstream",
+      "worktree": ".worktrees/sandbox-agent-closure",
       "worktree_owned": false,
-      "agent_id": null,
+      "agent_id": "01a28e27-c4e2-7941-b47c-a30d946c30c2",
       "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/sandbox-workstream",
-      "worktree_name": "sandbox-workstream",
-      "branch": "sandbox-workstream",
+      "worktree_history": [
+        ".worktrees/sandbox-workstream"
+      ],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "Run 49785645260 checks 8aaec53e. The Worker has an unused helper without default features. The sandbox package fails formatting and lint checks. Master run 50254630647 fails both packages at 677b68b5e."
     },
     "release_signing": {
       "name": "release_signing",
@@ -1174,10 +1199,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 85,
-    "last_event": 50,
-    "reviewed_through": 50,
-    "remaining_work": "ready",
+    "sequence": 90,
+    "last_event": 52,
+    "reviewed_through": 52,
+    "remaining_work": "blocked",
     "events": []
   },
   "main_agent": {
@@ -1187,7 +1212,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 45,
+    "revision": 46,
     "resume_required": true,
     "pending": false,
     "history": [

@@ -192,3 +192,7 @@ Resume in codex. Check previous assignments before replacing workers.
 ## 45 · active
 
 The owner approves the checkout and branch rename. Both now use sandbox-agent-closure. Pull requests #2544 and #2607 are in master. Issue #2578 is closed. The only original edit adds shared account tests in access-workload.mjs. Its saved copy matches. Syntax and whitespace checks pass. The scenario still needs a runtime check. No workers run. Two verification assignments pause. The named workload check still needs two local registrations. Check the hosted results and the scope of issue #1784 before assigning work.
+
+## 46 · active
+
+Three workers finish their reviews. No worker runs now. The fresh offline build passes the shared account test. Keep the original test edit local. Kiri cannot list images. Live checks need two client registrations. Release 0.0.10 predates the merged fixes. The scheduled sandbox checks skip the two-agent job. Master audit 50254630647 fails both sandbox packages. Discuss issues #2632 and #2633 with the owner before assigning changes.

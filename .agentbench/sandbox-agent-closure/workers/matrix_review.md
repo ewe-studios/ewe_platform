@@ -1,6 +1,6 @@
 # matrix_review
 
-Worktree: .worktrees/sandbox-workstream
+Worktree: .worktrees/sandbox-agent-closure
 
 Workbench: sandbox-agent-closure
 
@@ -55,3 +55,9 @@ Evidence: Dark Tower passes 48 tests. macOS passes 17 container tests and strict
 Dark Tower passes strict full operator and guest checks for #2563.
 
 Evidence: 43 host and enrollment tests and 28 guest tests pass. Windows tagged package passes five checks.
+
+## 9 · blocked
+
+The package checks fail on pull request 2607 and master. Issues #2632 and #2633 track the fixes. Dependency issues #2577 and #447 remain open.
+
+Evidence: Run 49785645260 checks 8aaec53e. The Worker has an unused helper without default features. The sandbox package fails formatting and lint checks. Master run 50254630647 fails both packages at 677b68b5e.
