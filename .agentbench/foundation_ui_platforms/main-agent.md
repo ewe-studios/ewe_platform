@@ -608,3 +608,7 @@ Four Decorations tests pass. The narrow description wraps to two lines. The text
 All 11 desktop tests and two signed session tests pass in the isolated Editor build. The focused test passes after the warning correction. All 12 staged files match the export. The owner requests cleanup of inactive workers. Archive the three completed reports. Keep the existing window open. The running build predates these fixes.
 
 Evidence: .artefacts/editor-audit/final.log
+
+## 140 · active
+
+The [archive](archive/2026-12-19/README.md) contains all 250 worker reports. It keeps 141 completed, 91 paused, 11 blocked and seven waiting assignments. No worker remains active. Pull request 2663 contains the archive and Editor fixes through dbdd9a067. The original worktree and the running Explorer remain available.

@@ -7314,6 +7314,102 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "editor_find": {
+      "name": "editor_find",
+      "record": "workers/editor_find.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Finish Story 33 read-only Find controls and tests under issue 2574. Own native editor integration.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/editor_find",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "editor_marks": {
+      "name": "editor_marks",
+      "record": "workers/editor_marks.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Complete Story 33 Decorations drawing and tracked marks under issue 2574.",
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/editor_marks",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "editor_audit": {
+      "name": "editor_audit",
+      "record": "workers/editor_audit.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify Story 33 read-only Find and decoration rendering in the clean export.",
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/editor_audit",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
+  },
+  "additional_reports": {
+    "source_revision": 849,
+    "source_commit": "dbdd9a067a5677e6b88a49bede4a2cf5e97f479e",
+    "names": [
+      "editor_audit",
+      "editor_find",
+      "editor_marks"
+    ]
   }
 }
