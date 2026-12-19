@@ -1,5 +1,18 @@
 # Findings
 
+## Kit navigation and specification checks on 19 December 2026
+
+Start the existing KitGalleryReview executable with the exact story name as its first argument.
+Start a separate process for each page. Check the title before sending input.
+For example, Editor Diff opens directly. Selecting Both on left moves the original gutter and preserves the marks on line 10.
+
+The gallery compiler expands each row into a separate case. Include the input in the title to distinguish rows.
+Use a Gherkin document string for multiline tooltip text. The compiler expands the line breaks in the example values.
+
+The original visual inventory covers 138 light and dark captures. The state directory adds 41 files with separate dimensions.
+The 87 Kit icons describe shapes. Each screenshot supplies the placement and color.
+The lock check reports two differences per changed feature. Count distinct paths when reporting affected files.
+
 ## Correct six Kit interaction records
 
 Folding hides only the inner lines. The closing brace stays visible. Import wrapping depends on the window width.

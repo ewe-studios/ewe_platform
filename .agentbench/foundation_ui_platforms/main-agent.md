@@ -440,3 +440,19 @@ Resume in codex. Check previous assignments before replacing workers.
 ## 98 · active
 
 The owner approves the existing foundation_ui worktree and branch for foundation_ui_platforms. The previous session ends after review of six components. Pull request 2624 merges. Product implementation stays on hold. No worker restarts. The registry retains 84 verification records, seven waiting records, seven paused records and six blocked records. Preserve 404 local changes. Live interaction checks need working KitGalleryReview navigation. Verify the remote checkpoint next.
+
+## 99 · active
+
+The owner resumes work on the Foundation specification golden set. Keep product implementation on hold. Three Mac workers check the specification records, live Kit interactions and local changes. Keep the original lock and all local changes intact. Compare results before publication.
+
+## 100 · active
+
+Nine changed stories contain local drafts. Preserve the prior Notification limit and signed Server requirements. The review checks the Icon artwork separately. The current gallery check reports seven repeated titles and five long tooltip steps. Correct the labels and presentation without changing the expected behavior.
+
+## 101 · active
+
+The logs show 41 missing state captures, seven repeated titles and five long steps. The inventory summary overcounts captures by one. All 240 coverage errors concern missing rule headings. The 550 lock reports concern 275 distinct features. Preserve the lock. Review live results and corrected gallery examples next.
+
+## 102 · active
+
+The review confirms seven unique outline titles and exact tooltip lines. The worker compares 290 expanded cases. All 2031 local cases pass document checks. Direct launch opens six Kit pages. Live checks cover selected interactions only. Prepare the committed review index and retain the original lock.

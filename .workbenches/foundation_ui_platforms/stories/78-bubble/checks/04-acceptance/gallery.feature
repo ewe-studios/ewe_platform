@@ -246,7 +246,7 @@ Feature: Bubble in the component gallery
     Then the outgoing reply keeps its circled check
     And no failure panel opens
 
-  Scenario Outline: Open failure details from the keyboard
+  Scenario Outline: Open failure details with <key>
     Given Show error details has keyboard focus and the popover is closed
     When I press <key>
     Then “Build command failed” appears above “The workspace lockfile could not be found.”

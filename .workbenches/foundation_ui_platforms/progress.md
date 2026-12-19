@@ -1,5 +1,17 @@
 # Progress
 
+## Specification review on 19 December 2026
+
+The local gallery check compiles 2,031 cases across 84 pages with zero errors.
+Seven outline titles now identify the input for each case. Chart checks the exact lines of each tooltip.
+The comparison covers all 290 expanded cases in the five changed files. The expected actions and results stay the same.
+The local count includes unpublished drafts. Keep those drafts separate from the reviewed changes.
+
+Direct launch opens Editor, Editor Diff, Button, Bubble, Chart and Carousel on the Mac.
+The review covers selected interactions. Full interaction coverage stays open.
+[Issue 2634](https://github.com/ewe-studios/ewe_platform/issues/2634) tracks the remaining document checks.
+The original specification lock stays in effect. Product work stays on hold.
+
 ## Correct six Kit interaction records
 
 The review adds 51 gallery scenario declarations across Editor, Editor Diff, Button, Bubble, Chart and Carousel.

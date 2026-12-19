@@ -14,6 +14,47 @@ Review the visible parts, sizes, spacing, colors, text, focus and disabled state
 Record the Kit filename and the observed differences. A Foundation screenshot cannot define the expected result.
 Use the [full reference check](../checks/visual-reference/check.md) before accepting the visual record.
 
+## Proposed check for the specification golden set
+
+The golden set contains the expected actions, visible results and reference artwork for each component.
+Use the [source assignments](../source-map.md) to distinguish 84 gallery pages from 34 shared examples.
+Use the [approved feature lock](../spec-lock.json) to identify changes since approval.
+Keep later changes separate until the owner accepts them.
+
+The diagram shows which evidence each review needs.
+
+```mermaid
+flowchart TD
+    Story[Component story] --> Features[Base, styled component and gallery]
+    Features --> Lock[Compare with approved features]
+    Features --> Example[Check each action and visible result]
+    Example --> Live[Repeat the interaction in Kit]
+    Example --> Art[Check the assigned images and icons]
+    Lock --> Review[Owner review]
+    Live --> Review
+    Art --> Review
+```
+
+### Reference assets
+
+- Keep all 138 [light](../design/explorer-review/reference/light/) and [dark](../design/explorer-review/reference/dark/) captures in their current assignments.
+- Check the 41 [state captures](../design/explorer-review/reference/states/) separately. Each capture needs its own dimensions, checksum and story links.
+- Check the 87 [Kit icons](../design/kit-icons/README.md) against the source revision. A checksum identifies the exact file contents.
+- For example, compare the [vertical Carousel](../design/explorer-review/reference/states/kit-carousel-vertical.png) with the [initial page](../design/explorer-review/reference/light/12-carousel.jpg).
+- Use the [Editor completion window](../design/explorer-review/reference/states/kit-editor-completions.png) only for the completion example.
+
+### Acceptance
+
+1. Check each component story, its three features, plans, source notes and assigned images.
+2. Compile each gallery example. Record the number of cases after the compiler expands each example table.
+3. Keep the shared examples with their parent pages. Identify the section that shows each shared component.
+4. Reject missing, changed, duplicate or incorrectly assigned assets. Reject links outside the approved Kit sources.
+5. Test these failures with temporary copies. Keep the original files unchanged.
+6. Record each live action, initial state, result and supporting capture. Mark each unobserved action as open.
+7. Compare each changed requirement with the approved text. Give the owner the differences before any new lock.
+
+Keep product implementation on hold. A passing document check cannot establish live behavior.
+
 ## Component structure
 
 Each numbered story owns three feature files. Each feature has a matching plan.

@@ -336,7 +336,7 @@ Feature: EditorDiff in the component gallery
     And the row has case and whole word controls without a Replace button
     And the first line moves down only in Original
 
-  Scenario Outline: Find the selected text in one revision
+  Scenario Outline: Find the selected text in <pane>
     Given both Find rows are closed
     And I select “<text>” on line 10 of <pane>
     When I open Find
@@ -349,7 +349,7 @@ Feature: EditorDiff in the component gallery
       | Original | progress: 72. |
       | Modified | progress: 84. |
 
-  Scenario Outline: Search one revision without changing the other
+  Scenario Outline: Search <pane> for “<query>” without changing the other revision
     Given only <pane> has Find open with an empty query
     When I enter “<query>” in Find
     Then the counter reads <count>
@@ -389,7 +389,7 @@ Feature: EditorDiff in the component gallery
     When I enable Whole Word
     Then only “Project” in “Project overview” matches on line 37
 
-  Scenario Outline: Move between repeated matches
+  Scenario Outline: Move between repeated matches in <pane> with <key>
     Given Find in <pane> highlights “<query>” on line <start>
     When I press <key> in Find
     Then the active match moves to line <end>

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 662,
+  "revision": 680,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -6179,6 +6179,151 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "golden_inventory": {
+      "name": "golden_inventory",
+      "record": "workers/golden_inventory.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify the specification lock, gallery examples, visual references and story coverage. Report exact gaps. No product or specification edits.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_inventory",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "golden_live": {
+      "name": "golden_live",
+      "record": "workers/golden_live.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Check Kit navigation and live reference interactions for the last six specification reviews. Preserve product code.",
+      "status": "verifying",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_live",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "golden_review": {
+      "name": "golden_review",
+      "record": "workers/golden_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Independently review local golden specification drift for the ten changed component stories against the Kit sources and agreed records. Read only.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "golden_examples": {
+      "name": "golden_examples",
+      "record": "workers/golden_examples.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Correct seven duplicate scenario titles and five long Chart steps without changing behavior. Verify expanded cases.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_examples",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "golden_index": {
+      "name": "golden_index",
+      "record": "workers/golden_index.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Prepare a review index for the committed specification candidate. List all 118 stories, 354 features, 84 example sets and shared references with lock differences.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_index",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -6188,7 +6333,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 98,
+    "revision": 102,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -6229,10 +6374,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 318,
-    "last_event": 110,
-    "reviewed_through": 110,
-    "remaining_work": "blocked",
+    "sequence": 326,
+    "last_event": 113,
+    "reviewed_through": 113,
+    "remaining_work": "ready",
     "events": []
   }
 }

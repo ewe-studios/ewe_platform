@@ -179,7 +179,7 @@ Feature: Carousel in the component gallery
     And Multiple items still shows 1, 2 and 3
     And Basic stays on 1
 
-  Scenario Outline: Keep a full group at a boundary
+  Scenario Outline: Press <key> in <group> when it shows <before>
     Given <group> has focus and shows <before>
     When I press <key>
     Then <group> shows <after>
@@ -239,7 +239,7 @@ Feature: Carousel in the component gallery
     When two horizontal wheel steps toward the next card arrive 10 milliseconds apart
     Then Multiple items settles on 2, 3 and 4
 
-  Scenario Outline: Cross a loop boundary
+  Scenario Outline: Release a <percent> percent drag <direction> from slide <start> in Looping
     Given Looping shows <start> and I hold a drag <direction> by <percent> percent of its visible width
     When I release the pointer
     Then Looping settles on <end> with both directions available
