@@ -44,8 +44,11 @@ The following observations cover only the listed actions on 19 December 2026.
 The [vertical Carousel frame](design/explorer-review/reference/states/kit-carousel-vertical.png) shows card 1 above card 2 without visible arrows.
 The live window shows the same result at rest. The Kit source places both arrows outside the card frame.
 In Basic, both arrows appear at a window width of 1,250 points. At 728 points, only parts of the outlines appear.
-Hovering over indicator 3 shades it. Slide 1 stays selected. The targeted click and key checks do not establish input delivery.
-The vertical example still needs a stable window for input checks. [Issue 2623](https://github.com/ewe-studios/ewe_platform/issues/2623) remains open for hover, keyboard movement and clipping.
+Hovering over Basic indicator 3 shades it. A click selects card 3.
+The [Vertical input check](stories/101-carousel/checks/04-acceptance/check.md#check-vertical-in-kit) confirms that neither arrow appears on hover.
+The enclosing surface clips both buttons. [Issue 2623](https://github.com/ewe-studios/ewe_platform/issues/2623) records the visibility question.
+Clicking a card gives Vertical focus. Down shows 2 above 3. Right leaves the same pair in place.
+[Issue 2638](https://github.com/ewe-studios/ewe_platform/issues/2638) tracks Up, the Tab focus ring and the projected Next click.
 
 ## Component index
 

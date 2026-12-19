@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 746,
+  "revision": 758,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -6681,8 +6681,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Verify Carousel in the owned live Kit preview with guarded input. Resolve issue 2623 using direct evidence.",
-      "status": "active",
-      "revision": 0,
+      "status": "blocked",
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -6702,7 +6702,8 @@
       "worktree_name": "foundation_ui",
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": ".artefacts/kit-spec-review/carousel-proof/results.md"
     },
     "date_contract": {
       "name": "date_contract",
@@ -6797,9 +6798,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Record the verified Carousel clipping geometry, separate input checks and reproduction steps in story 101. Preserve all original scenarios.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -6819,6 +6820,93 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "headless_proof": {
+      "name": "headless_proof",
+      "record": "workers/headless_proof.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify existing headless Carousel and Date Picker checks, capabilities, concrete commands and limits. No product edits or window input.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/headless_proof",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "offscreen_trial": {
+      "name": "offscreen_trial",
+      "record": "workers/offscreen_trial.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Check if the existing pinned Kit build supports a temporary offscreen frame and input proof without an active window. No product edits.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/offscreen_trial",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "headless_current": {
+      "name": "headless_current",
+      "record": "workers/headless_current.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify current headless Carousel opening and Date Picker sizes using the repository harness. Diagnose any measurement failure without editing product files.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/headless_current",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -6828,7 +6916,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 117,
+    "revision": 119,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -6869,9 +6957,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 360,
-    "last_event": 130,
-    "reviewed_through": 130,
+    "sequence": 366,
+    "last_event": 133,
+    "reviewed_through": 133,
     "remaining_work": "ready",
     "events": []
   }

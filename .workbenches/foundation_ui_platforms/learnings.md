@@ -1,5 +1,14 @@
 # Findings
 
+## Separate a reference image from an input check
+
+The archived Carousel image measures 1,600 by 1,200 pixels. The live window uses two pixels per point.
+Matching the pixel count alone changes the layout. Locate each control relative to the visible cards.
+The guard stops input when the window moves or loses focus. Record each successful action separately.
+
+The Foundation Date Picker example requires Confirm. Kit closes the range picker after the second valid selection.
+Separate fixtures preserve both expectations.
+
 ## Check both example forms
 
 The original check detects a Scenario before the first Rule. It misses a Scenario Outline in the same position.

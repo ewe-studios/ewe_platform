@@ -1,5 +1,14 @@
 # Progress
 
+## Date Picker and Carousel on 19 December 2026
+
+The [Date Picker checks](stories/38-date-picker/checks/04-acceptance/check.md) separate three application cases from 23 Kit cases.
+All 26 compile. The application confirmation workflow still needs runtime evidence.
+
+The [Carousel review](stories/101-carousel/checks/04-acceptance/check.md) covers both projected button centers, card focus, Down and Right on macOS.
+The story surface clips both vertical buttons. Neither button appears on hover.
+[Issue 2638](https://github.com/ewe-studios/ewe_platform/issues/2638) tracks the remaining input checks.
+
 ## Name the gallery rules on 19 December 2026
 
 The review adds 250 rule headings across 110 component files. Each original example keeps its setup, action and expected result.

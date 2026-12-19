@@ -516,3 +516,11 @@ The archived frame and pinned source show both vertical controls outside the vis
 ## 117 · active
 
 The reviewer verifies 23 Kit and three Foundation cases, nine source files and both reference images. The March manual check is separate from the December examples. Foundation application runtime checks remain open. Continue the Carousel proof.
+
+## 118 · active
+
+The live window shows no arrow on hover at either projected center. Down changes the visible pair and Right preserves it. Input stops when the window moves. Up, Tab focus and a direct Next click need separate evidence. The owner asks about headless operation. Check the existing simulator and offscreen renderer.
+
+## 119 · active
+
+The December 16 headless executable passes Date Picker sizing and fails the Basic Carousel measurement. Issue 2639 tracks the failure. Check current sources and the offscreen renderer separately.
