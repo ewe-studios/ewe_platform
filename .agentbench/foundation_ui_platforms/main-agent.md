@@ -532,3 +532,11 @@ The cached Kit libraries lack a compatible compiler and offscreen test configura
 ## 121 · active
 
 The isolated Mac build confirms Date Picker sizing and reproduces the missing Carousel frame. The coordinator selects the private diagnostic copy. The worker removes it after checking its contents. The original local drafts stay unchanged. The gallery implementation remains on hold. Track the remaining cases in issues 2638, 2639, 2640 and 2643.
+
+## 122 · active
+
+The owner requests completion without a further approval step. Pull request 2635 merges as 06dc95a0f. Three workers review five pending specification drafts, reconcile application and gallery outcomes, and build a headless Kit proof. Keep every product change separate. Use the current instruction as authorization to finalize the specification. Retain the earlier lock in Git history.
+
+## 123 · active
+
+The review accepts the five specification drafts. The full gallery contains 2035 examples across 84 pages. The story and visual checks pass. Continue the application comparison, the combined example check and the Kit build.

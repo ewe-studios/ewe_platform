@@ -37,15 +37,18 @@ Feature: Form in the component gallery
     And the plain line spans both columns and the edited drafts stay unchanged
 
   Scenario: Toggle Subscribe our newsletter
-    Given I read the calendar month and year before selecting day 15
+    Given both choices are off and the birthday shows Select date
+    And I record the calendar month and year and select day 15
     When I toggle Subscribe our newsletter
-    Then Subscribe our newsletter and Use this color for future events both change together
+    Then Subscribe our newsletter and Use this color for future events both turn on
     And the birthday matches the recorded year, two-digit month and day 15
 
   Scenario: Select a color
-    Given the color control is open
+    Given both choices are off and the birthday shows Select date
+    And the color control is open
     When I select the red #EF4444 swatch
-    Then the swatch and code both show #EF4444 and both choices stay off
+    Then the closed field displays #EF4444 and its swatch interior is red
+    And both choices stay off and the birthday still shows Select date
 
   Scenario: Compare the visible headings and descriptions
     Given the gallery example is open in English
@@ -82,3 +85,47 @@ Feature: Form in the component gallery
     Then “This is a full width form field.” spans both columns
     And the date label reads “Please select your birthday”
     And its hint reads “Select your birthday, we will send you a gift.”
+
+  Scenario: Select red with a birthday
+    Given I select day 15 in the displayed month and open Theme color
+    When I select the red #EF4444 swatch
+    Then the palette closes and the field displays #EF4444 with a red swatch interior
+    And both choices stay off and the complete selected date stays unchanged
+
+  Scenario: Enable future events
+    Given day 15 is selected and both choices are off
+    When I check Use this color for future events
+    Then both choices turn on and the complete date and #6366F1 stay unchanged
+
+  Scenario: Disable newsletter
+    Given I select day 15 and turn on Subscribe our newsletter
+    When I turn off Subscribe our newsletter
+    Then both choices turn off and the complete date and #6366F1 stay unchanged
+
+  Scenario: Resize to XSmall
+    Given I select day 15, enter pat@example.test and append Pat to Bio
+    And the form uses Medium controls
+    When I choose XSmall from Size
+    Then Size shows XSmall and Email measures 20 logical pixels high
+    And the title, name, Email, Bio, birthday, color and linked choices retain their values
+
+  Scenario: Resize to Small
+    Given I select day 15, enter pat@example.test and append Pat to Bio
+    And the form uses Medium controls
+    When I choose Small from Size
+    Then Size shows Small and Email measures 24 logical pixels high
+    And the title, name, Email, Bio, birthday, color and linked choices retain their values
+
+  Scenario: Restore Medium
+    Given I select day 15, enter pat@example.test and append Pat to Bio
+    And the form uses Small controls
+    When I choose Medium from Size
+    Then Size shows Medium and Email measures 32 logical pixels high
+    And the title, name, Email, Bio, birthday, color and linked choices retain their values
+
+  Scenario: Resize to Large
+    Given I select day 15, enter pat@example.test and append Pat to Bio
+    And the form uses Medium controls
+    When I choose Large from Size
+    Then Size shows Large and Email measures 44 logical pixels high
+    And the title, name, Email, Bio, birthday, color and linked choices retain their values

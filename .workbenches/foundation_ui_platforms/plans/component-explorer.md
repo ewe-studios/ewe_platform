@@ -21,7 +21,9 @@ The owner approves the visual verification changes on 19 December 2026.
 The golden set contains the expected actions, visible results and reference artwork for each component.
 Use the [source assignments](../source-map.md) to distinguish 84 gallery pages from 34 shared examples.
 Use the [approved feature lock](../spec-lock.json) to identify changes since approval.
-Keep later changes separate until the owner accepts them.
+The owner requests completion without another approval step on 19 December 2026.
+Use the earlier [feature lock](https://github.com/ewe-studios/ewe_platform/blob/06dc95a0f3d112dab0e826914fb9d334de40cb9f/.workbenches/foundation_ui_platforms/spec-lock.json) for comparison.
+Keep the approved application outcomes when a Kit example uses a different action or result.
 
 The diagram shows which evidence each review needs.
 
@@ -55,7 +57,20 @@ flowchart TD
 4. Reject missing, changed, duplicate or incorrectly assigned assets. Reject links outside the approved Kit sources.
 5. Test these failures with temporary copies. Keep the original files unchanged.
 6. Record each live action, initial state, result and supporting capture. Mark each unobserved action as open.
-7. Compare each changed requirement with the approved text. Give the owner the differences before any new lock.
+7. Compare each changed requirement with the earlier lock. Record the differences and link the applicable examples.
+8. Compile the additional application and gallery cases. Check their setup, actions, observations and unique names.
+9. Commit the feature documents and cases before creating the lock. Include the asset inventories that identify the reference images.
+10. Verify every lock entry against its Git object, working file and commit history. Repeat this check after publication.
+
+### Headless verification
+
+Run the document checks without a desktop. Use the pinned Kit source when checking component assignments.
+For Kit interactions, use the test platform and a renderer that draws into memory.
+Use the same compiler for Kit and its graphics dependencies. Enable test support in the build.
+Compare the visible cards before and after each key. Check focus and pointer targets separately.
+For example, [Vertical Carousel](../stories/101-carousel/checks/04-acceptance/visuals.md#vertical-archive-geometry) shows two cards. The story clips both arrow buttons.
+Use a native window only for checks that require actual operating system input or focus.
+Keep the [Date Picker application](../stories/38-date-picker/checks/04-acceptance/confirmation.feature) separate from the [Kit gallery](../stories/38-date-picker/checks/04-acceptance/gallery.feature).
 
 Keep product implementation on hold. A passing document check cannot establish live behavior.
 

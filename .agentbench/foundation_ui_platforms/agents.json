@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 765,
+  "revision": 777,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -6909,6 +6909,122 @@
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex",
       "blocker": ".artefacts/kit-spec-review/headless-current/isolated-without-icon-only.log"
+    },
+    "kit_headless": {
+      "name": "kit_headless",
+      "record": "workers/kit_headless.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Build and run the pinned Kit headless test harness for the remaining Carousel actions and gallery verification. Isolate artifacts and never take desktop focus.",
+      "status": "verifying",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/kit_headless",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "golden_reconcile": {
+      "name": "golden_reconcile",
+      "record": "workers/golden_reconcile.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Reconcile changed application requirements and existing Kit outcomes into explicit separate acceptance scenarios. Preserve the historical requirements.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_reconcile",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "golden_drafts": {
+      "name": "golden_drafts",
+      "record": "workers/golden_drafts.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify the five pending specification files in Icon, Notification, Form and Questionnaire and reconcile them for the final lock. Preserve all approved outcomes.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_drafts",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "golden_gate": {
+      "name": "golden_gate",
+      "record": "workers/golden_gate.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Add a repeatable check for golden set completeness and all supplemental examples. Verify case counts, paths, expected lock membership and negative cases.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/golden_gate",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -6918,7 +7034,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 121,
+    "revision": 123,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -6959,10 +7075,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 369,
-    "last_event": 136,
-    "reviewed_through": 136,
-    "remaining_work": "blocked",
+    "sequence": 374,
+    "last_event": 137,
+    "reviewed_through": 137,
+    "remaining_work": "ready",
     "events": []
   }
 }

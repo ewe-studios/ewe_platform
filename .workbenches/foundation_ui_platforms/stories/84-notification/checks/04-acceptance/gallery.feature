@@ -95,9 +95,32 @@ Feature: Notification in the component gallery
     And a 14 pixel gap separates its bottom border from the top border of A
 
   Scenario: Show A again
-    Given both keyed notices are visible
+    Given B is newest and both keyed notices are visible
     When I show A again
     Then only the A notice is replaced
+    And A is newest with one notice per key
+
+  Scenario Outline: Keep the replacement for key <key> at limit one
+    Given I show A and B and repeat the notice for key <key>
+    When I choose 1 in Max items
+    Then only the notice for key <key> remains visible
+
+    Examples:
+      | key |
+      | A   |
+      | B   |
+
+  Scenario: Restore both keyed notices
+    Given Max items is 1 after A replaced the older A
+    And A is visible and B is hidden
+    When I choose 2 in Max items
+    Then A and B appear once each with A newest
+
+  Scenario: Show B again
+    Given A is newest and both keyed notices are visible
+    When I show B again
+    Then only the B notice is replaced
+    And B is newest with one notice per key
 
   Scenario: Choose Retry
     Given Notification with Title shows “Uh oh! Something went wrong.” and “There was a problem with your request.”
@@ -116,10 +139,15 @@ Feature: Notification in the component gallery
     Then the notification disappears without an on-screen action report
     And only the close handler fires once
 
-  Scenario: Show another distinct notice
+  Scenario: Fill the selected capacity with the newest notices
     Given the stack has reached its selected maximum
     When I show another distinct notice
     Then the newest active notices fill the selected limit after the transition
+
+  Scenario: Show another distinct notice
+    Given Max items is 2 and B is newer than A
+    When I choose Unique Notification
+    Then only B and the unique notice remain visible after entry
 
   Scenario: Choose a different placement for one notification
     Given Placement lists TopLeft, TopCenter, TopRight, LeftCenter, RightCenter, BottomLeft, BottomCenter and BottomRight
@@ -178,3 +206,33 @@ Feature: Notification in the component gallery
     Then “This is a custom notification.” precedes List item 1, List item 2 and Click here
     And Click here targets https://github.com/longbridge/gpui-kit
     And no plain body or type icon appears
+
+  Scenario: Set Max items to 1
+    Given the Max items menu is open and only 10 is checked
+    When I choose 1 in Max items
+    Then the menu closes and the toolbar reads “Max items: 1”
+    And Placement remains TopRight
+
+  Scenario: Set Max items to 2
+    Given the Max items menu is open and only 10 is checked
+    When I choose 2 in Max items
+    Then the menu closes and the toolbar reads “Max items: 2”
+    And Placement remains TopRight
+
+  Scenario: Set Max items to 3
+    Given the Max items menu is open and only 10 is checked
+    When I choose 3 in Max items
+    Then the menu closes and the toolbar reads “Max items: 3”
+    And Placement remains TopRight
+
+  Scenario: Set Max items to 5
+    Given the Max items menu is open and only 10 is checked
+    When I choose 5 in Max items
+    Then the menu closes and the toolbar reads “Max items: 5”
+    And Placement remains TopRight
+
+  Scenario: Set Max items to 10
+    Given the Max items menu is open and only 1 is checked
+    When I choose 10 in Max items
+    Then the menu closes and the toolbar reads “Max items: 10”
+    And Placement remains TopRight

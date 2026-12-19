@@ -1,13 +1,15 @@
-# Golden set candidate review index
+# Foundation component specification golden set
 
-Compare the current candidate with the [specification lock](spec-lock.json).
-The owner approves the visual checks. The existing lock still defines the approved feature text.
+Use the [specification lock](spec-lock.json) to check the expected behavior and the reference files.
+The [original lock](https://github.com/ewe-studios/ewe_platform/blob/06dc95a0f3d112dab0e826914fb9d334de40cb9f/.workbenches/foundation_ui_platforms/spec-lock.json) preserves the December 15 baseline.
+The table compares each feature with that baseline. A changed file can include new observations or wording.
+A compiled case defines an expected result. Only an executed check can establish the actual result.
 
 See the [workbench goal](GOAL.md), [Kit source map](source-map.md) and [component explorer plan](plans/component-explorer.md).
 
 - 118 component stories and 354 feature records.
-- 275 changed feature records and 79 unchanged feature records. Status compares the committed file bytes with the lock hash.
-- 84 direct gallery files with 2,015 compiled cases. Each scenario outline example row counts as one case.
+- 275 changed feature records and 79 unchanged feature records. The comparison uses the original file contents.
+- 84 direct gallery files with 2,035 compiled cases. Each scenario outline example row counts as one case.
 - 34 stories use shared examples or supporting tools. The compiled case total counts each direct file once.
 - The [story coverage check](checks/story-coverage/check.md) finds no missing rules across 118 stories.
 - The last column counts the 250 rule headings that the review adds to revision `52c78fbaf`. Ten headings cover blocks with only scenario outlines.
@@ -16,7 +18,7 @@ See the [workbench goal](GOAL.md), [Kit source map](source-map.md) and [componen
 
 The [Foundation application cases](stories/38-date-picker/checks/04-acceptance/confirmation.feature) keep both dates in a draft until the user selects Confirm.
 The [Kit gallery cases](stories/38-date-picker/checks/04-acceptance/gallery.feature) use the second valid date to complete the range.
-The 2,015 gallery cases include the 23 Kit examples. Count the three Foundation cases separately.
+The 2,035 gallery cases include the 23 Kit examples. Count the three Foundation cases separately.
 The compiler accepts all 26 cases. The application still needs runtime checks in Local and signed Server modes.
 
 ## Reference files
@@ -87,8 +89,8 @@ Clicking a card gives Vertical focus. Down shows 2 above 3. Right leaves the sam
 | 32 | [OtpInput](stories/32-otp-input/STORY.md) | [Base (changed)](stories/32-otp-input/features/01-base.md) | [Styled (changed)](stories/32-otp-input/features/02-styled-component.md) | [Gallery (changed)](stories/32-otp-input/features/03-story.md) | [21](stories/32-otp-input/checks/04-acceptance/gallery.feature) | 2 |
 | 33 | [Editor](stories/33-editor/STORY.md) | [Base (changed)](stories/33-editor/features/01-base.md) | [Styled (unchanged)](stories/33-editor/features/02-styled-component.md) | [Gallery (changed)](stories/33-editor/features/03-story.md) | [82](stories/33-editor/checks/04-acceptance/gallery.feature) | 5 |
 | 34 | [EditorDiff](stories/34-editor-diff/STORY.md) | [Base (changed)](stories/34-editor-diff/features/01-base.md) | [Styled (changed)](stories/34-editor-diff/features/02-styled-component.md) | [Gallery (changed)](stories/34-editor-diff/features/03-story.md) | [53](stories/34-editor-diff/checks/04-acceptance/gallery.feature) | 3 |
-| 35 | [Form](stories/35-form/STORY.md) | [Base (changed)](stories/35-form/features/01-base.md) | [Styled (changed)](stories/35-form/features/02-styled-component.md) | [Gallery (changed)](stories/35-form/features/03-story.md) | [13](stories/35-form/checks/04-acceptance/gallery.feature) | 1 |
-| 36 | [Questionnaire](stories/36-questionnaire/STORY.md) | [Base (changed)](stories/36-questionnaire/features/01-base.md) | [Styled (changed)](stories/36-questionnaire/features/02-styled-component.md) | [Gallery (changed)](stories/36-questionnaire/features/03-story.md) | [34](stories/36-questionnaire/checks/04-acceptance/gallery.feature) | 2 |
+| 35 | [Form](stories/35-form/STORY.md) | [Base (changed)](stories/35-form/features/01-base.md) | [Styled (changed)](stories/35-form/features/02-styled-component.md) | [Gallery (changed)](stories/35-form/features/03-story.md) | [20](stories/35-form/checks/04-acceptance/gallery.feature) | 1 |
+| 36 | [Questionnaire](stories/36-questionnaire/STORY.md) | [Base (changed)](stories/36-questionnaire/features/01-base.md) | [Styled (changed)](stories/36-questionnaire/features/02-styled-component.md) | [Gallery (changed)](stories/36-questionnaire/features/03-story.md) | [35](stories/36-questionnaire/checks/04-acceptance/gallery.feature) | 2 |
 | 37 | [Calendar](stories/37-calendar/STORY.md) | [Base (changed)](stories/37-calendar/features/01-base.md) | [Styled (changed)](stories/37-calendar/features/02-styled-component.md) | [Gallery (changed)](stories/37-calendar/features/03-story.md) | [39](stories/37-calendar/checks/04-acceptance/gallery.feature) | 2 |
 | 38 | [DatePicker](stories/38-date-picker/STORY.md) | [Base (changed)](stories/38-date-picker/features/01-base.md) | [Styled (changed)](stories/38-date-picker/features/02-styled-component.md) | [Gallery (changed)](stories/38-date-picker/features/03-story.md) | [23](stories/38-date-picker/checks/04-acceptance/gallery.feature) | 3 |
 | 39 | [TimeField](stories/39-time-field/STORY.md) | [Base (changed)](stories/39-time-field/features/01-base.md) | [Styled (changed)](stories/39-time-field/features/02-styled-component.md) | [Gallery (changed)](stories/39-time-field/features/03-story.md) | [19](stories/39-time-field/checks/04-acceptance/gallery.feature) | 3 |
@@ -136,7 +138,7 @@ Clicking a card gives Vertical focus. Down shows 2 above 3. Right leaves the sam
 | 81 | [HoverCard — Read a long preview](stories/81-hover-card/STORY.md) | [Base (changed)](stories/81-hover-card/features/01-base.md) | [Styled (changed)](stories/81-hover-card/features/02-styled-component.md) | [Gallery (changed)](stories/81-hover-card/features/03-story.md) | [22](stories/81-hover-card/checks/04-acceptance/gallery.feature) | 1 |
 | 82 | [Message — Distinguish the failed response from the attachment](stories/82-message/STORY.md) | [Base (unchanged)](stories/82-message/features/01-base.md) | [Styled (changed)](stories/82-message/features/02-styled-component.md) | [Gallery (changed)](stories/82-message/features/03-story.md) | [17](stories/82-message/checks/04-acceptance/gallery.feature) | 2 |
 | 83 | [MessageScroller — Return to the growing reply](stories/83-message-scroller/STORY.md) | [Base (changed)](stories/83-message-scroller/features/01-base.md) | [Styled (changed)](stories/83-message-scroller/features/02-styled-component.md) | [Gallery (changed)](stories/83-message-scroller/features/03-story.md) | [25](stories/83-message-scroller/checks/04-acceptance/gallery.feature) | 3 |
-| 84 | [Notification — Distinguish task notices](stories/84-notification/STORY.md) | [Base (changed)](stories/84-notification/features/01-base.md) | [Styled (changed)](stories/84-notification/features/02-styled-component.md) | [Gallery (changed)](stories/84-notification/features/03-story.md) | [26](stories/84-notification/checks/04-acceptance/gallery.feature) | 3 |
+| 84 | [Notification — Distinguish task notices](stories/84-notification/STORY.md) | [Base (changed)](stories/84-notification/features/01-base.md) | [Styled (changed)](stories/84-notification/features/02-styled-component.md) | [Gallery (changed)](stories/84-notification/features/03-story.md) | [36](stories/84-notification/checks/04-acceptance/gallery.feature) | 3 |
 | 85 | [Popover — Close a temporary form](stories/85-popover/STORY.md) | [Base (changed)](stories/85-popover/features/01-base.md) | [Styled (changed)](stories/85-popover/features/02-styled-component.md) | [Gallery (changed)](stories/85-popover/features/03-story.md) | [24](stories/85-popover/checks/04-acceptance/gallery.feature) | 2 |
 | 86 | [Progress — Compare upload and analysis progress](stories/86-progress/STORY.md) | [Base (unchanged)](stories/86-progress/features/01-base.md) | [Styled (unchanged)](stories/86-progress/features/02-styled-component.md) | [Gallery (changed)](stories/86-progress/features/03-story.md) | [14](stories/86-progress/checks/04-acceptance/gallery.feature) | 1 |
 | 87 | [Sheet — Close a side panel](stories/87-sheet/STORY.md) | [Base (changed)](stories/87-sheet/features/01-base.md) | [Styled (changed)](stories/87-sheet/features/02-styled-component.md) | [Gallery (changed)](stories/87-sheet/features/03-story.md) | [23](stories/87-sheet/checks/04-acceptance/gallery.feature) | 1 |
@@ -155,7 +157,7 @@ Clicking a card gives Vertical focus. Down shows 2 above 3. Right leaves the sam
 | 100 | [Badge — Read the unread count](stories/100-badge/STORY.md) | [Base (unchanged)](stories/100-badge/features/01-base.md) | [Styled (unchanged)](stories/100-badge/features/02-styled-component.md) | [Gallery (changed)](stories/100-badge/features/03-story.md) | [15](stories/100-badge/checks/04-acceptance/gallery.feature) | 2 |
 | 101 | [Carousel — Move through a collection](stories/101-carousel/STORY.md) | [Base (changed)](stories/101-carousel/features/01-base.md) | [Styled (changed)](stories/101-carousel/features/02-styled-component.md) | [Gallery (changed)](stories/101-carousel/features/03-story.md) | [55](stories/101-carousel/checks/04-acceptance/gallery.feature) | 1 |
 | 102 | [Chart — Read values across chart families](stories/102-chart/STORY.md) | [Base (changed)](stories/102-chart/features/01-base.md) | [Styled (changed)](stories/102-chart/features/02-styled-component.md) | [Gallery (changed)](stories/102-chart/features/03-story.md) | [76](stories/102-chart/checks/04-acceptance/gallery.feature) | 6 |
-| 103 | [Icon — Identify a command by its symbol](stories/103-icon/STORY.md) | [Base (changed)](stories/103-icon/features/01-base.md) | [Styled (changed)](stories/103-icon/features/02-styled-component.md) | [Gallery (changed)](stories/103-icon/features/03-story.md) | [20](stories/103-icon/checks/04-acceptance/gallery.feature) | 4 |
+| 103 | [Icon — Identify a command by its symbol](stories/103-icon/STORY.md) | [Base (changed)](stories/103-icon/features/01-base.md) | [Styled (changed)](stories/103-icon/features/02-styled-component.md) | [Gallery (changed)](stories/103-icon/features/03-story.md) | [22](stories/103-icon/checks/04-acceptance/gallery.feature) | 4 |
 | 104 | [Image — Inspect the remote illustration](stories/104-image/STORY.md) | [Base (changed)](stories/104-image/features/01-base.md) | [Styled (changed)](stories/104-image/features/02-styled-component.md) | [Gallery (changed)](stories/104-image/features/03-story.md) | [5](stories/104-image/checks/04-acceptance/gallery.feature) | 2 |
 | 105 | [Marker — Read a delivery status](stories/105-marker/STORY.md) | [Base (changed)](stories/105-marker/features/01-base.md) | [Styled (changed)](stories/105-marker/features/02-styled-component.md) | [Gallery (changed)](stories/105-marker/features/03-story.md) | [16](stories/105-marker/checks/04-acceptance/gallery.feature) | 1 |
 | 106 | [Tag — Recognize a status across tag styles](stories/106-tag/STORY.md) | [Base (changed)](stories/106-tag/features/01-base.md) | [Styled (changed)](stories/106-tag/features/02-styled-component.md) | [Gallery (changed)](stories/106-tag/features/03-story.md) | [7](stories/106-tag/checks/04-acceptance/gallery.feature) | 2 |

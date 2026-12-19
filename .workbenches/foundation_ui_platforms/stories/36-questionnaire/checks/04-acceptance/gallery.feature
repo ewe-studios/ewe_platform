@@ -91,14 +91,21 @@ Feature: Questionnaire in the component gallery
     Then the field reads ABC and the three letter shortcuts do not run
 
   Scenario: Press Right outside the text field
-    Given the keyboard question has no answer
+    Given the unanswered Letters group has focus outside the input and radio choices
     When I press Right outside the text field
-    Then the current question stays active
+    Then Question 1 of 2 stays active with no selected choice or draft
+    And focus stays on Letters and no validation error appears
+
+  Scenario: Reject Enter with an empty answer
+    Given the focused Letters input is empty on Question 1 of 2
+    When I press Enter
+    Then Question 1 of 2 stays active with no selected choice or draft
+    And no validation error appears
 
   Scenario: Press Enter
-    Given the active question has a valid answer
+    Given the focused Letters input contains abc on Question 1 of 2
     When I press Enter
-    Then the next enabled question becomes current
+    Then Confirm the keyboard result shows Question 2 of 2 with Keep it and Change it
 
   Scenario: Choose Jump to runtime question
     Given the controlled example shows Delivery

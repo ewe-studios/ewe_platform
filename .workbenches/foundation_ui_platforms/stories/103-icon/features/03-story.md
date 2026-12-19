@@ -310,7 +310,8 @@ I2. Repeating an observation leaves the action name and glyph unchanged.
 
 ## Verification
 
-Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
+Run each scenario with independent data. Verify each supported case in Local and signed Server modes. Compare preview and detail where available.
+Run the simulated desktop in Local and in-process Server modes as a separate check.
 Check every stated result. A reviewer compares the observations with the [source index](../research/01-source.md).
 The [coverage check](../checks/01-coverage/check.md) verifies the records only.
 

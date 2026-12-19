@@ -1,10 +1,25 @@
 Feature: Icon in the component gallery
 
+  Background:
+    Given I use a fresh gallery in Local or signed Server mode on a supported host
+
   Scenario: Open Icon
     Given I have the component gallery open
     When I open Icon
-    Then SVG bytes contains Search, Searching and Actions above Cloning and views, Icons, Color, Icon Buttons and Custom Size
+    Then the gallery shows Search, Searching and Actions above Cloning and views, Icons, Color, Icon Buttons and Custom Size
     And the initial result reads “Choose a button or menu item to try the icon slots.”
+
+  Scenario: Reject legacy Icon controls
+    Given the Icon gallery is open
+    When I read the available controls and result
+    Then Replace glyph, Ready and Reset are absent
+    And the initial result reads “Choose a button or menu item to try the icon slots.”
+
+  Scenario: Inspect the Search button lens
+    Given the first row includes Search
+    When I inspect the symbol before Search
+    Then a 16 pixel square contains one dark circular lens and a lower right handle
+    And the lens has a smooth outline without a blue diamond
 
   Scenario: Choose Search
     Given the Search action is ready
