@@ -484,3 +484,19 @@ The Base and Styled workers finish their comparison of 236 committed records. Th
 ## 109 · active
 
 All three workers complete the comparison of 354 committed files with the approved lock. The gallery review separates changes to existing examples from new examples. A text difference alone cannot establish a product change. Keep the lock unchanged. Await owner direction on rule headings and changed expectations. Carousel input verification remains open.
+
+## 110 · active
+
+The owner directs specification corrections and live checks with parallel workers. Three workers cover named rules, live Kit routes and cross-layer checks of changed expectations. Include ten outline blocks that the current check misses. Preserve the approved lock, product hold and local drafts.
+
+## 111 · active
+
+The requirements review traces seventeen reported omissions. The Date Picker commit action needs an owner decision. The heading writer adds 250 rules in 110 files. All 118 stories pass the current check. Independent review and the outline regression check remain in progress.
+
+## 112 · active
+
+The outline check now detects both scenario forms. Two regression tests pass, including the previously missed outline. The full check covers all 118 stories. Review the heading text and live interaction evidence next.
+
+## 113 · active
+
+The independent review verifies ten wording corrections and all 250 new headings. The existing Layout Direction rule stays unchanged. The staged gallery files contain only 250 added lines. Basic Carousel hover works. Input delivery remains unresolved for clicks and keys. Keep the Date Picker decision and the original lock open for review.

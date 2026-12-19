@@ -29,6 +29,7 @@ The card text and values come from Kit `chart_story.rs` and the [four data table
 | Revenue by Region | Q2 2025 · external names only | $225K of $334K comes from the two largest regions | Recognized revenue, in US dollars |
 
 ```gherkin
+Rule: Circular charts finish drawing and labels identify their slices
 Scenario: Finish the four circular charts
   Given the circular cards are in view
   When I activate Replay

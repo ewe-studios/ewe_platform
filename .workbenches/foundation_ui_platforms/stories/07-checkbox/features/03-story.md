@@ -101,6 +101,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Product updates starts clear. Remember this device starts checked. README.md starts checked above Cargo.toml and main.rs, which start clear.
 
 ```gherkin
+Rule: The parent checkbox shows when only some files are selected
 Scenario: Show a partial file selection
   Given All files shows a dash
   When I clear README.md

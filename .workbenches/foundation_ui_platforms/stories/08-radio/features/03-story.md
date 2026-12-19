@@ -74,6 +74,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Standard delivery starts selected with “Arrives in 3–5 business days.” Express delivery says “Arrives the next business day.” Store pickup is unavailable.
 
 ```gherkin
+Rule: Billing and delivery retain independent selections
 Scenario: Keep billing and delivery separate
   Given Yearly and Standard delivery are selected
   When I choose Express delivery
@@ -104,6 +105,7 @@ Store pickup uses muted text and a faint ring. Its description reads “Unavaila
 The billing circles align at y=518 with centers at x=546, 674 and 790.
 
 ```gherkin
+Rule: A delivery change preserves the billing selection
 Scenario: Change delivery without changing billing
   Given Standard delivery and Yearly show checks
   When I click the Express delivery label
@@ -121,6 +123,7 @@ Each circle measures 16 pixels across. Align both lines of each option at x 468.
 The Billing cycle frame spans x 271–936 and y 492–542. Its centers are (452, 518), (580, 518) and (696, 518).
 
 ```gherkin
+Rule: The mark follows the selected delivery option
 Scenario: Read the mark after choosing the next business day
   Given Standard delivery and Yearly have dark circles with light check marks
   When I choose Express delivery

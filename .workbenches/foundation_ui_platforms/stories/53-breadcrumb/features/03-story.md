@@ -81,6 +81,7 @@ The gap above that line is 16 pixels. The text reads “Selected: ” followed b
 Current remains the final label when the selection changes. Both trails retain their order and text.
 
 ```gherkin
+Rule: An inactive crumb preserves the last selected location
 Scenario: Keep the earlier selection after an inert click
   Given the lower trail reports "Selected: Current"
   When I click Documents in Default
@@ -113,6 +114,7 @@ Kit `breadcrumb.rs` gives each path a separate navigation region.
 Only a link gives the hand pointer. The final item uses the foreground color even when it has an action.
 
 ```gherkin
+Rule: Breadcrumb navigation replaces the report and preserves current-location styling
 Scenario Outline: Replace one report without moving the current location
   Given Interactive reports "Selected: <previous>"
   When I choose <link> in Interactive

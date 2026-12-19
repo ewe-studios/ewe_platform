@@ -92,6 +92,7 @@ Read each source location from the Kit `crates` directory.
 The list waits between 50 and 100 milliseconds for each simulated lookup. Match any part of the item text without regard to case.
 
 ```gherkin
+Rule: Sheet search stays within the open sheet
 Scenario: Search inside the open sheet
   Given I open the sheet with the searchable list
   When I type part of a visible item with different capitalization

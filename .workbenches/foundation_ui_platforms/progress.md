@@ -1,5 +1,12 @@
 # Progress
 
+## Name the gallery rules on 19 December 2026
+
+The review adds 250 rule headings across 110 component files. Each original example keeps its setup, action and expected result.
+The story check passes for 118 components. Two regression tests check the order of rules and examples.
+The [review index](golden-set.md) counts the new rules by story.
+The review of changed expectations remains open. Keep the original feature lock and the product hold.
+
 ## Visual verification on 19 December 2026
 
 The Mac check passes for all 118 stories. It covers 138 original captures, 41 state captures, three theme captures and 87 icons.

@@ -99,6 +99,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Keep the shipping address and item count in the order example. Keep the notification toggles in Settings.
 
 ```gherkin
+Rule: Opening the details preserves the order summary
 Scenario: Preserve the order summary during disclosure
   Given the order details are collapsed
   When I open the order details

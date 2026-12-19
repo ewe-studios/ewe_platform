@@ -65,6 +65,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Horizontal examples separate stacked content. With Label and Dashed With Label interrupt the line with text. Vertical examples sit between adjacent items.
 
 ```gherkin
+Rule: Separators stay aligned with their content
 Scenario: Keep rules aligned with their content
   Given I view Dashed With Label
   When I follow the line across the label
@@ -93,6 +94,7 @@ The dashed pattern repeats every six pixels. Each cycle paints four pixels and l
 The 520-pixel Horizontal group starts with 16 pixels above the first rule and uses 16-pixel gaps.
 
 ```gherkin
+Rule: Compact links preserve their separator spacing
 Scenario: Inspect spacing around the compact links
   Given In Context shows Hello GPUI Component
   When I read down through the supporting text and links

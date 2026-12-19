@@ -255,6 +255,7 @@ Allow 150 milliseconds after the latest query. Match a substring without regard 
 The other four available names are disk.read_bytes, memory.available, memory.used and network.received_bytes.
 
 ```gherkin
+Rule: The latest metric query replaces pending suggestions
 Scenario: Replace pending metric suggestions
   Given I type memory in the metric input
   When I replace it with CPU before the suggestions appear
@@ -270,6 +271,7 @@ The desktop sidebar places **Input** at position 36, counting Introduction as th
 The filter `input` returns Input, Input Group, NumberInput, OtpInput in that order. Initially it opens Input.
 
 ```gherkin
+Rule: The exact Input title opens the input gallery
 Scenario: Choose Input among matching titles
   Given the sidebar search contains "input"
   When I choose the row named "Input"
@@ -301,6 +303,7 @@ The following results keep their original order.
 | network | network.received_bytes |
 
 ```gherkin
+Rule: Input suggestions and mirrored fields reflect current text
 Scenario: Replace a partial metric
   Given the query is "CPU"
   And the selected suggestion is "disk.cpu_wait"
@@ -339,6 +342,7 @@ Send reports the text without outer spaces in quotes and the number of reference
 Save draft reports “Draft saved”. Readonly and Disabled each prevent Restore draft.
 
 ```gherkin
+Rule: Restored references retain the text available to copy
 Scenario: Restore named references and their copied text
   Given I save a draft with Alice and Image 1
   And I delete both references
@@ -374,6 +378,7 @@ Add a trailing space and retain focus. Without an active choice, Enter reports t
 The custom editing menu has Custom Action, a divider, Copy and Paste. Custom Action selects all text.
 
 ```gherkin
+Rule: Autocomplete ranks prefixes first and keeps surrounding text
 Scenario: Prefer a prefix over a later match
   Given the variable field is empty
   When I type "$e"
@@ -432,6 +437,7 @@ Both masks show “Value” and “Unmask Value” separately.
 Validation accepts a floating-point number. Clear on Escape provides a clear button and the Escape key.
 
 ```gherkin
+Rule: Structured inputs apply masks, currency formatting and editing actions
 Scenario: Mix letters and digits in the middle mask group
   Given Mask pattern is empty
   When I enter "ABC1D2XYZ"
@@ -469,6 +475,7 @@ The readout gives “person:alice 4..10, image:1 21..30” and places Alice befo
 The metric field starts at (348,736). The suggestions span x=348–859 and y=772–865. Keep 28 pixels between their centers.
 
 ```gherkin
+Rule: Suggestions support interior metric matches and variable completion
 Scenario: Choose a match inside the metric name
   Given I type "CPU" in List
   And the menu shows cpu.load, cpu.temperature and disk.cpu_wait in order
@@ -512,6 +519,7 @@ The account rows start with jane.doe@example.com and disabled.account@example.co
 The colored field starts with “Custom text color input”.
 
 ```gherkin
+Rule: Clearing an input keeps its decorations visible
 Scenario: Keep the two field decorations after clearing the value
   Given I enter text in the field with Search and Info
   When I clear that field

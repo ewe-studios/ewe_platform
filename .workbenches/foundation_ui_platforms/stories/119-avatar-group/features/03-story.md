@@ -18,6 +18,7 @@ Keep the two rows on the same center line. The upper row hides three accounts wi
 The lower row hides six accounts behind one separate ellipsis.
 
 ```gherkin
+Rule: The overflow marker follows the visible portraits
 Scenario: Keep the fifth portrait before the marker
   Given both groups use Medium
   When I choose Small

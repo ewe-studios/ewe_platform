@@ -144,6 +144,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The default trigger produces “This is a notification.” The unique example uses “This is a unique notification.”
 
 ```gherkin
+Rule: A repeated unique notification replaces the previous notice
 Scenario: Replace a repeated unique notification
   Given one unique notification is still visible
   When I press its trigger again
@@ -164,6 +165,7 @@ Hover or focus expands the stack and pauses the countdown. Resume the remaining 
 Manual notices remain until dismissal.
 
 ```gherkin
+Rule: Hovering over the stack pauses automatic notification dismissal
 Scenario: Keep an automatic notice while reading it
   Given the automatic notice has entered and remains visible
   When I hover over its stack for six seconds
@@ -205,6 +207,7 @@ Kit `notification_story.rs` uses the title Build finished for both commands.
 Use a desktop that permits system notifications. The operating system controls the appearance of its notification center.
 
 ```gherkin
+Rule: Delivery settings control whether notices appear in the system or both surfaces
 Scenario: Deliver to the system alone
   Given the notification center accepts deliveries
   When I choose System only

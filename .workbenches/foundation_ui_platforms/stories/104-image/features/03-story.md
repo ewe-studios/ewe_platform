@@ -53,6 +53,7 @@ Use the Kit asset `https://pub.lbkrs.com/files/202503/vEnnmgUM6bo362ya/sdk.svg`.
 The rounded inner panel spans the content width and has a one-pixel theme border.
 
 ```gherkin
+Rule: Remote artwork stays centered in its available space
 Scenario: Center the remote artwork
   Given the Remote SVG panel is visible
   When the image finishes loading
@@ -79,6 +80,7 @@ The blue Python panel covers approximately x 542–611 and y 273–345.
 The yellow Rust circle overlaps the panel edge and ends near x 670. Both interior symbols are white.
 
 ```gherkin
+Rule: Image decorations identify each symbol separately
 Scenario: Read the marks around the two symbols
   Given the remote picture has loaded in the light theme
   When I inspect the drawing at its displayed size

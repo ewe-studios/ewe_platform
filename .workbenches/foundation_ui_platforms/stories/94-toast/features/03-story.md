@@ -20,6 +20,7 @@ Hover or focus expands the stack and pauses the countdown. Resume the remaining 
 Manual notices remain until dismissal.
 
 ```gherkin
+Rule: Hovering over the stack pauses automatic toast dismissal
 Scenario: Keep an automatic notice while reading it
   Given the automatic notice has entered and remains visible
   When I hover over its stack for six seconds

@@ -68,6 +68,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Keep All activity, Product updates and Account activity inside Email notifications. Place Save preferences below those options.
 
 ```gherkin
+Rule: Appearance changes stay within their own group
 Scenario: Change only the appearance choice
   Given I select Light in the outlined group
   When I choose Dark
@@ -83,6 +84,7 @@ The desktop sidebar places **GroupBox** at position 32, counting Introduction as
 The filter `group` returns GroupBox, Input Group in that order. Initially it opens GroupBox.
 
 ```gherkin
+Rule: The exact GroupBox title opens the group box examples
 Scenario: Choose GroupBox among matching titles
   Given the sidebar search contains "group"
   When I choose the row named "GroupBox"
@@ -101,6 +103,7 @@ Kit `group_box_story.rs` starts all three notification boxes clear. The Filled s
 Without Title starts on. Appearance starts at System. The two Save buttons have no persistence action in this example.
 
 ```gherkin
+Rule: Group boxes keep separate choices for activity and privacy
 Scenario: Select only All activity
   Given no notifications are selected
   When I check All activity

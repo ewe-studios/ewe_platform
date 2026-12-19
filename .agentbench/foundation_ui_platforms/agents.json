@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 710,
+  "revision": 729,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -6528,6 +6528,152 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "rule_headings": {
+      "name": "rule_headings",
+      "record": "workers/rule_headings.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Add descriptive Rule headings to the 240 uncovered example blocks. Preserve examples, local edits and the lock. Verify coverage.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/rule_headings",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "live_routes": {
+      "name": "live_routes",
+      "record": "workers/live_routes.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify live reference interactions across the Kit gallery, starting with Carousel. Record each observation. Use only isolated Kit window controls.",
+      "status": "blocked",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/live_routes",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex",
+      "blocker": ".artefacts/kit-spec-review/live-routes/results.md"
+    },
+    "requirements_review": {
+      "name": "requirements_review",
+      "record": "workers/requirements_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Trace changed and missing locked examples across all three layers and gallery cases. Identify actual gaps and prepare precise corrections.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/requirements_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "outline_check": {
+      "name": "outline_check",
+      "record": "workers/outline_check.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Fix issue 2637 in the existing story coverage checker. Add a focused regression check and verify all component stories.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/outline_check",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "heading_review": {
+      "name": "heading_review",
+      "record": "workers/heading_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Independently check the 250 new headings against examples and verify candidate coverage. Check for changed outcomes and stale link anchors.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/heading_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -6537,7 +6683,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 109,
+    "revision": 113,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -6578,9 +6724,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 342,
-    "last_event": 122,
-    "reviewed_through": 122,
+    "sequence": 352,
+    "last_event": 127,
+    "reviewed_through": 127,
     "remaining_work": "blocked",
     "events": []
   }

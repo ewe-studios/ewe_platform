@@ -117,6 +117,7 @@ The read hint says “Read today at 4:32 PM”. The information button shows “
 Clicking it opens “Build command failed” above “The workspace lockfile could not be found.”
 
 ```gherkin
+Rule: Expanding a review preserves nearby messages
 Scenario: Expand the review without changing its neighbors
   Given the opening sentence reads "The accessibility review found two focus states that need more contrast."
   When I press Show more
@@ -140,6 +141,7 @@ After scrolling, Show more changes to Show less. Show error details opens a non-
 The popover exposes the dialog role to assistive technology.
 
 ```gherkin
+Rule: Closing error details preserves the expanded review
 Scenario: Close error details without folding the review
   Given I expand the accessibility review
   And I open Show error details
@@ -186,6 +188,7 @@ The long message wraps after “width,” and “leading”. Only “alignment.�
 The final custom bubble uses the success color for text, 15 percent opacity for fill and 35 percent for its border.
 
 ```gherkin
+Rule: Dismissing an error preserves the expanded review
 Scenario: Dismiss the error without collapsing the review
   Given the review shows both extra sentences and Show less
   And the error panel shows "Build command failed"
@@ -222,6 +225,7 @@ In Rich content, preserve the entire paragraph below. Let the available width de
 > A longer message wraps naturally within the bubble's available width, preserving the shared text scale, comfortable reading rhythm, and leading alignment.
 
 ```gherkin
+Rule: The response expands in place and can collapse again
 Scenario: Reveal the two focus recommendations in place
   Given the muted bubble reads "The accessibility review found two focus states that need more contrast."
   When I choose Show more

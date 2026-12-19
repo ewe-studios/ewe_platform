@@ -89,6 +89,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The Mask control changes the display of the sample text. The Prefix Match option changes which characters qualify for highlighting.
 
 ```gherkin
+Rule: Text highlights distinguish prefix and interior matches
 Scenario: Distinguish prefix and substring highlights
   Given I search for "中文" with masking and Prefix Match off
   When I inspect "AAA中文BB"
@@ -116,6 +117,7 @@ At the top of the page, the search field spans x 444–704. Mask sits eight pixe
 The bordered results occupy y 541–626. The two text lines start at x 461.
 
 ```gherkin
+Rule: The two labels retain their values when hidden and shown
 Scenario: Highlight both characters inside the second label
   Given Prefix Match is off and the text is visible
   When I type 中文 in Search labels

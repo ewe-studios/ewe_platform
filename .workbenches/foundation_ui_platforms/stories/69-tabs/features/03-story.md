@@ -137,6 +137,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 In the strip containing Documents & Files, keep Profile disabled. Mail, Appearance, Settings, About and License follow Documents & Files.
 
 ```gherkin
+Rule: Keyboard navigation skips the disabled profile tab
 Scenario: Skip a disabled profile tab
   Given Documents & Files is selected
   When I click the disabled Profile tab
@@ -157,6 +158,7 @@ The desktop sidebar places **Tabs** at position 75, counting Introduction as the
 The filter `tab` returns DataTable, Reveal Tab Focus, Table, Tabs in that order. Initially it opens DataTable.
 
 ```gherkin
+Rule: The exact Tabs title opens tab strip examples
 Scenario: Choose Tabs among matching titles
   Given the sidebar search contains "tab"
   When I choose the row named "Tabs"
@@ -197,6 +199,7 @@ Dynamic Tabs keeps its own position. The same position can have a different name
 | Filling Space | Neither tab | Profile |
 
 ```gherkin
+Rule: Tab selection follows the enabled position in each strip
 Scenario: Select the fourth position across strips of different lengths
   Given Dynamic Tabs shows Tab 0
   When I select Mail in Tabs
@@ -219,6 +222,7 @@ Scenario: Select the second position through an enabled tab
 Open the secondary menu on a tab in Dynamic Tabs. Kit `tabs_story.rs` uses the clicked position after any reorder.
 
 ```gherkin
+Rule: Tab closing commands use the order after a move
 Scenario Outline: Apply a closing command to the middle tab
   Given the dynamic strip contains Tab 0, Tab 1 and Tab 2 in that order
   And the secondary menu belongs to Tab 1

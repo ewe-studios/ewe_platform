@@ -97,6 +97,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The default panel offers Create project and Import sample. Import sample adds Starter project. Learn more opens https://gpui-kit.com/docs/getting-started.
 
 ```gherkin
+Rule: The empty project state offers a create action
 Scenario: Create a project from the empty state
   Given the project area says "No projects yet"
   When I choose Create project
@@ -152,6 +153,7 @@ Keep the entire Chinese description visible in the constrained example. Let it w
 ### Refresh the empty notification list
 
 ```gherkin
+Rule: Refreshing an empty list preserves the empty state
 Scenario: Keep the empty list after a refresh
   Given Background shows "No notifications"
   And the description reads "You're all caught up. New notifications will appear here."

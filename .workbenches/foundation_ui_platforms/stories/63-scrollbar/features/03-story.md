@@ -46,6 +46,7 @@ Each row is 50 pixels high. Standard contains 5,000 rows at 3,000 pixels wide. W
 Their row counts are 100, 500,000 and 5 respectively.
 
 ```gherkin
+Rule: Short lists still permit horizontal scrolling when content is wide
 Scenario: Keep horizontal overflow for a short dataset
   Given the viewport is taller than 250 pixels and narrower than 10,000 pixels
   When I choose Short in Options
@@ -61,6 +62,7 @@ The desktop sidebar places **Scrollbar** at position 59, counting Introduction a
 The filter `bar` returns Scrollbar, Sidebar, StatusBar, Toolbar in that order. Initially it opens Scrollbar.
 
 ```gherkin
+Rule: The exact Scrollbar title opens the scrollbar gallery
 Scenario: Choose Scrollbar among matching titles
   Given the sidebar search contains "bar"
   When I choose the row named "Scrollbar"

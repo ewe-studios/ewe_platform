@@ -71,6 +71,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The default input has six cells. The grouping examples contrast one continuous group with three groups.
 
 ```gherkin
+Rule: Masking a code preserves digit order
 Scenario: Hide digits without changing their order
   Given I enter 123456 in the default cells with masking off
   When I turn on Masked in Options
@@ -90,6 +91,7 @@ The desktop sidebar places **OtpInput** at position 50, counting Introduction as
 The filter `input` returns Input, Input Group, NumberInput, OtpInput in that order. Initially it opens Input.
 
 ```gherkin
+Rule: The exact OtpInput title opens code entry examples
 Scenario: Choose OtpInput among matching titles
   Given the sidebar search contains "input"
   When I choose the row named "OtpInput"

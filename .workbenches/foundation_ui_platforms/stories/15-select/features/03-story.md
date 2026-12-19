@@ -129,6 +129,7 @@ Search and clear uses a 280-pixel country trigger. Group countries by their firs
 Menu width uses a Search symbol on a 280-pixel fruit trigger. The popup spans 400 pixels. Its options include Apple, Orange, Banana, Grape, Pineapple, Watermelon and Avocado.
 
 ```gherkin
+Rule: Clearing the country leaves the selected fruit in place
 Scenario: Clear the country without losing the fruit
   Given I choose Banana under Menu width and select a country under Search and clear
   When I clear the country
@@ -144,6 +145,7 @@ The desktop sidebar places **Select** at position 60, counting Introduction as t
 The filter `sel` returns Carousel, Select in that order. Initially it opens Carousel.
 
 ```gherkin
+Rule: The exact Select title opens the selection gallery
 Scenario: Choose Select among matching titles
   Given the sidebar search contains "sel"
   When I choose the row named "Select"
@@ -169,6 +171,7 @@ Match names without regard to case. Use the code for the selected value.
 The Language list offers Rust, Go, C++ and JavaScript in order.
 
 ```gherkin
+Rule: Select searches and saved values stay within their fields
 Scenario: Find two fruits that share a word
   Given I open Menu width
   When I search for "APPLE"
@@ -454,6 +457,7 @@ Another “Please select” precedes the country code CN, the empty “Your phon
 ### Two distinct Clear actions
 
 ```gherkin
+Rule: Country clearing and gallery filtering act on separate targets
 Scenario: Clear a country without leaving Select
   Given the gallery search contains "Select"
   And the first country shows Argentina
@@ -486,6 +490,7 @@ Size and Options share one 24-pixel toolbar at y 152. Only the current size has 
 | Large | 44 | 78 | 429 | 169 |
 
 ```gherkin
+Rule: Field sizing also applies to inactive selects
 Scenario: Resize the inactive fields
   Given Options has Disabled checked with Argentina and Pineapple selected
   When I change Size from Medium to Large
@@ -514,6 +519,7 @@ Both framework menus use GPUI, Iced, egui, Makepad, Slint, QT, ImGui, Cocoa and 
 The shorter popup has 96 pixels inside its border. At the upper scroll limit its outer edges reach y 925 and 1022.
 
 ```gherkin
+Rule: Fruit and framework menus keep independent choices
 Scenario: Choose the second fruit match
   Given APPLE shows Apple and Pineapple in Menu width
   And I move down once from Apple
@@ -545,6 +551,7 @@ Its five rows read CN, US, HK, JP and KR. The menu stays under the prefix. Send 
 The full phone placeholder reads “Your phone number”. At this width the visible text starts with “Your” and clips.
 
 ```gherkin
+Rule: Select lists report empty results and keep their choices separate
 Scenario: Search for an absent language
   Given Search shows Language
   When I type xyz in its popup

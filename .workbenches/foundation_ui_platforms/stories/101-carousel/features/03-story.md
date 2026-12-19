@@ -101,6 +101,7 @@ Use Left and Right in the horizontal example. Use Up and Down in the vertical ex
 Back and Forward have the accessible names Previous project and Next project. Keep Go to first and Go to last in Controlled.
 
 ```gherkin
+Rule: Only looping carousels wrap at the last slide
 Scenario: Wrap only the looping slides
   Given the last slide in Looping has focus
   When I advance one slide

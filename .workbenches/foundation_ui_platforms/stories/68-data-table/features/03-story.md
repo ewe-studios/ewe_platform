@@ -105,6 +105,7 @@ The table waits one second before adding 200 stocks. The loading state clears af
 Stop requesting batches when the total reaches 6,000. The separate refresh timer checks for updates every 33 milliseconds.
 
 ```gherkin
+Rule: Lazy loading appends the next table batch
 Scenario: Finish a lazy batch
   Given lazy loading is active and the table has 5,800 stocks
   When I scroll to the loading boundary
@@ -120,6 +121,7 @@ The desktop sidebar places **DataTable** at position 20, counting Introduction a
 The filter `table` returns DataTable, Table in that order. Initially it opens DataTable.
 
 ```gherkin
+Rule: The exact DataTable title opens data table examples
 Scenario: Choose DataTable among matching titles
   Given the sidebar search contains "table"
   When I choose the row named "DataTable"
@@ -182,6 +184,7 @@ Export CSV opens a path chooser in Downloads with `export.csv` as the suggested 
 CSV means comma-separated values.
 
 ```gherkin
+Rule: Table navigation and cell actions reach off-screen columns
 Scenario: Go to a cell outside the current view
   Given the columns retain their initial order and the last row is visible
   When I choose Cell 5:3
@@ -211,6 +214,7 @@ Header Row Height offers Default, 40px and 48px.
 Rows offers 100, 500, 5,000, 10,000 and 1,000,000. The trigger shows the row count without grouping commas.
 
 ```gherkin
+Rule: A row menu applies to its source row
 Scenario: Read the first row menu
   Given the first data row is visible
   When I open its secondary menu

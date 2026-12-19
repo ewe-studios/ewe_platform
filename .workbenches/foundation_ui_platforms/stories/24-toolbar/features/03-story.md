@@ -79,6 +79,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 New uses Plus. Save uses the Save artwork. Undo2 and Redo2 point in opposite directions. The search field starts with Search. Refresh and settings use RotateCw and Settings2.
 
 ```gherkin
+Rule: Toolbar commands keep distinct icons
 Scenario: Keep the command icons distinct
   Given the toolbar is enabled
   When I change its size from Medium to Small
@@ -99,6 +100,7 @@ The desktop sidebar places **Toolbar** at position 81, counting Introduction as 
 The filter `bar` returns Scrollbar, Sidebar, StatusBar, Toolbar in that order. Initially it opens Scrollbar.
 
 ```gherkin
+Rule: The exact Toolbar title opens the toolbar gallery
 Scenario: Choose Toolbar among matching titles
   Given the sidebar search contains "bar"
   When I choose the row named "Toolbar"
@@ -127,6 +129,7 @@ Kit `toolbar_story.rs` opens with Size: Medium. The menu lists XSmall, Small and
 Disabled appears alone below it. This example has no Large choice.
 
 ```gherkin
+Rule: Toolbar sizing preserves command availability
 Scenario: Change the toolbar size without disabling its commands
   Given Medium is checked and Disabled is clear
   When I choose XSmall

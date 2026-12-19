@@ -98,6 +98,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The 480-pixel Icon Stepper starts at Order Details. Calendar, Inbox, Frame and Info represent Order Details, Shipping, Preview and Finish respectively.
 
 ```gherkin
+Rule: Order icons stay paired with their step labels
 Scenario: Keep the order icons paired with their steps
   Given the stepper is enabled
   When I choose Preview

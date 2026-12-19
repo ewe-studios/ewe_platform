@@ -44,6 +44,7 @@ Items measure 100 by 30 pixels. The opening dataset has 5,000 rows and 100 colum
 Wide uses 100 by 100, Stress uses 500,000 by 100 and Short uses 5 by 10. Axis offers Both, Vertical and Horizontal.
 
 ```gherkin
+Rule: An indexed row can scroll to the center of the viewport
 Scenario: Center an indexed row
   Given Standard is active with vertical scrolling and a viewport shorter than 50 rows
   When I press Center 25
@@ -59,6 +60,7 @@ The desktop sidebar places **VirtualList** at position 84, counting Introduction
 The filter `list` returns DescriptionList, List, VirtualList in that order. Initially it opens DescriptionList.
 
 ```gherkin
+Rule: The exact VirtualList title opens virtual list examples
 Scenario: Choose VirtualList among matching titles
   Given the sidebar search contains "list"
   When I choose the row named "VirtualList"
@@ -82,6 +84,7 @@ Center the first six labels at x 338, 442, 546, 650, 754 and 858.
 The first column gives the row number. Each row repeats 1, 2, 3, 4 and 5 beside it.
 
 ```gherkin
+Rule: The visible range reflects the row reached by each scroll command
 Scenario Outline: Read the range and the row together
   Given the original grid is open at 953 by 1038 pixels
   When I choose <action>

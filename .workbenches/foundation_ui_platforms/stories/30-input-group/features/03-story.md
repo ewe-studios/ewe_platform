@@ -102,6 +102,7 @@ At the end of the documentation field, Copy URL uses the Copy symbol and changes
 In the password row, Eye reveals the text. EyeOff hides it again. Both states say “Toggle password visibility”.
 
 ```gherkin
+Rule: A read-only address can be selected in full
 Scenario: Select the complete read-only address
   Given the documentation address reads "https://gpui-kit.com"
   When I press Select all
@@ -118,6 +119,7 @@ The desktop sidebar places **Input Group** at position 37, counting Introduction
 The filter `input` returns Input, Input Group, NumberInput, OtpInput in that order. Initially it opens Input.
 
 ```gherkin
+Rule: The exact Input Group title opens grouped input examples
 Scenario: Choose Input Group among matching titles
   Given the sidebar search contains "input"
   When I choose the row named "Input Group"
@@ -180,6 +182,7 @@ Button, Input, Textarea, Input Group, Select, Combobox, Checkbox, Radio, Slider,
 Match a substring anywhere in the name. Ignore letter case. Keep the magnifying glass at the start and the count at the end.
 
 ```gherkin
+Rule: Each input group applies its own search, validation or message action
 Scenario Outline: Count matching names inside the search field
   Given I open the Default example
   When I replace the query with "<query>"

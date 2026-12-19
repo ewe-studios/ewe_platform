@@ -121,6 +121,7 @@ Read each source location from the Kit `crates` directory.
 Yesterday, Last Week and Last Month are single-date shortcuts. The range choices cover the last 7, 14, 30 and 90 days.
 
 ```gherkin
+Rule: Time edits apply without a second confirmation
 Scenario: Edit the time without a second confirmation
   Given a date is selected in With seconds
   When I change the seconds segment
@@ -141,6 +142,7 @@ The desktop sidebar places **DatePicker** at position 21, counting Introduction 
 The filter `picker` returns ColorPicker, DatePicker in that order. Initially it opens ColorPicker.
 
 ```gherkin
+Rule: The exact DatePicker title opens date and time examples
 Scenario: Choose DatePicker among matching titles
   Given the sidebar search contains "picker"
   When I choose the row named "DatePicker"
@@ -174,6 +176,7 @@ Kit `date_picker_story.rs` uses the current local date. Both triggers are 280 pi
 The Default presets choose one day. Last Month subtracts 30 days, even when the preceding month has a different length.
 
 ```gherkin
+Rule: Date presets fill one date or a range ending today
 Scenario Outline: Choose a single date in March
   Given today is 15 March 2026 and Default is open
   When I choose <preset>

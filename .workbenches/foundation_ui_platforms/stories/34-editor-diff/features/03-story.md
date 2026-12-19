@@ -193,6 +193,7 @@ Both panes use Rust syntax, folding and unwrapped lines. The left header reads â
 Facing center puts original numbers on the right and modified numbers on the left. Icons before line numbers changes the order within the gutters.
 
 ```gherkin
+Rule: Gutter placement changes preserve diff markers
 Scenario: Move gutters without losing any changed lines
   Given the two gutters face the center
   When I select Both on left in Options
@@ -208,6 +209,7 @@ The desktop sidebar places **Editor Diff** at position 27, counting Introduction
 The filter `editor` returns Editor Diff, Editor in that order. Initially it opens Editor Diff.
 
 ```gherkin
+Rule: The exact Editor Diff title opens the comparison editor
 Scenario: Choose Editor Diff among matching titles
   Given the sidebar search contains "editor"
   When I choose the row named "Editor Diff"
@@ -259,6 +261,7 @@ With Both on left, Original moves its minus to x 284 and its number near x 310.
 The Modified gutter stays fixed. The original text now starts near x 342.
 
 ```gherkin
+Rule: Each diff pane supports local search and restores aligned scrolling
 Scenario: Find a word in Original alone
   Given Both on left is active and Original has focus without a selection or a previous query
   When I press Command+F

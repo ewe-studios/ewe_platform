@@ -1,5 +1,12 @@
 # Findings
 
+## Check both example forms
+
+The original check detects a Scenario before the first Rule. It misses a Scenario Outline in the same position.
+The broader check finds ten more blocks in eight files. BarChart contains one such block.
+Use the same pattern for both the placement check and the example parser.
+A descriptive heading must match the action and outcome that the example actually checks.
+
 ## Separate gallery captions from details
 
 Welcome stores the three theme frames in its feature directory. DataTable uses the same files.

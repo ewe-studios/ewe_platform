@@ -150,6 +150,7 @@ Trim the query and ignore case. Match any part of a category or entry name. A ca
 For a hexadecimal value, ignore a leading # and match from the start of the digits.
 
 ```gherkin
+Rule: A hexadecimal prefix finds matching color values
 Scenario: Search a color by its hexadecimal prefix
   Given a swatch shows a six-digit hexadecimal color
   When I enter # followed by its first four digits in Search
@@ -218,6 +219,7 @@ Display lowercase hexadecimal digits. Use six digits for an opaque color. Add tw
 The displayed digits omit fractional parts after multiplication by 255. Value matching rounds each channel instead.
 
 ```gherkin
+Rule: Theme previews support combined filters before application
 Scenario: Preview a different theme
   Given the selector marks the active light theme
   When I select a dark theme for preview
@@ -263,6 +265,7 @@ The sidebar starts with Global, Primary, Secondary, Accent, Base, Chart, Danger,
 The remaining groups are Muted, Sidebar, Skeleton, Slider, Success, Switch, Tab, Tab Bar, Table and Warning.
 
 ```gherkin
+Rule: Color search supports shared values and categories
 Scenario Outline: Identify four samples with one value
   Given the preview shows Default Light with inherited colors hidden
   When I enter "<query>" in the category search
