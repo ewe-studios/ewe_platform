@@ -720,6 +720,8 @@ struct Surface {
     painted_grids: headless::PaintedGrids,
     #[cfg(feature = "desktop-headless-tests")]
     editor_lines: headless::EditorLines,
+    #[cfg(feature = "desktop-headless-tests")]
+    find_buttons: headless::FindButtons,
     invert_appearance: bool,
     #[cfg(feature = "desktop-headless-tests")]
     image_fallbacks: image::ObservedFallbacks,
@@ -795,6 +797,8 @@ impl Surface {
             painted_grids: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
             editor_lines: Default::default(),
+            #[cfg(feature = "desktop-headless-tests")]
+            find_buttons: Default::default(),
             invert_appearance: false,
             #[cfg(feature = "desktop-headless-tests")]
             image_fallbacks: Rc::default(),
@@ -1772,6 +1776,8 @@ impl Render for Surface {
         #[cfg(feature = "desktop-headless-tests")]
         self.editor_lines.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
+        self.find_buttons.borrow_mut().clear();
+        #[cfg(feature = "desktop-headless-tests")]
         self.image_fallbacks.borrow_mut().clear();
         self.viewport_restore =
             viewport::resolve(self.view.root(), std::mem::take(&mut self.viewport_anchors));
@@ -2525,15 +2531,20 @@ fn element_content(
                             return;
                         }
                     }
+                    let searching = editor_name
+                        .as_ref()
+                        .and_then(|name| view.editor_drafts.get(name))
+                        .is_some_and(|draft| draft.find.is_some());
                     if read_only
+                        && !searching
                         && !(source_buffer
                             && (matches!(name, "left" | "right" | "up" | "down" | "home" | "end")
                                 || (key.keystroke.modifiers.secondary(cx)
-                                    && matches!(name, "a" | "c"))))
+                                    && matches!(name, "a" | "c" | "f"))))
                     {
                         return;
                     }
-                    if !key.keystroke.modifiers.modified() {
+                    if !searching && !key.keystroke.modifiers.modified() {
                         let command = match name {
                             "up" => previous_match.as_ref(),
                             "down" => next_match.as_ref(),

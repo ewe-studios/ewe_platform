@@ -1,5 +1,17 @@
 # Findings
 
+## Read-only Find and Decorations
+
+The [Decorations reference](design/explorer-review/reference/states/kit-editor-decorations.png) measures 1600 by 1200 pixels.
+At this size, text starts at 350 and the first line has its center at 219.
+The marks start at 279 and 1569. The right mark follows the edge of the field.
+At 953 points, the description uses two lines. Its height changes from 21 to 42 points.
+The field moves down 21 points. The text stays 19 points below the top of the field.
+The first line therefore has its center at 240. Keep the description visible.
+The renderer draws a frame with four edges. Check each edge and its position.
+Compare the icon centers in points. The Mac capture uses two pixels per point.
+The search tests check the actual painted colors and the count for each filter.
+
 ## Compare the editor with the reference
 
 A final line break creates an empty entry when the comparison splits text at every newline.

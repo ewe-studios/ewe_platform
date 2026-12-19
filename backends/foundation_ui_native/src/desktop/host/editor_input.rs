@@ -7,7 +7,7 @@ use foundation_ui::{
 };
 use gpui::{App, ClipboardItem, KeyDownEvent};
 
-use super::DesktopNode;
+use super::{comparison::Search, DesktopNode};
 use crate::desktop::keyboard::has_class;
 
 #[derive(Clone, Copy, Default)]
@@ -44,7 +44,7 @@ pub(super) struct Draft {
     tokens: Vec<Range<usize>>,
     undo: Vec<Edit>,
     redo: Vec<Edit>,
-    pub(super) find: Option<String>,
+    pub(super) find: Option<Search>,
     typing: bool,
 }
 
@@ -93,6 +93,46 @@ impl Draft {
                 self.selection = Selection::at(index);
             }
         }
+    }
+
+    pub(super) fn select_word(&mut self, current: &str, at: usize) {
+        self.point(current, at, false);
+        let separator = |ch: char| !ch.is_alphanumeric() && ch != '_';
+        self.selection.anchor = current[..at]
+            .rmatch_indices(separator)
+            .next()
+            .map_or(0, |(index, ch)| index + ch.len());
+        self.selection.caret = current[at..]
+            .find(separator)
+            .map_or(current.len(), |len| at + len);
+    }
+
+    pub(super) fn find_action(&mut self, action: &str) {
+        let Some(find) = self.find.as_mut() else {
+            return;
+        };
+        match action {
+            "Close Find" => {
+                self.find = None;
+                return;
+            }
+            "Previous match" | "Next match" => find.step(action == "Previous match"),
+            _ => {
+                if action == "Match case" {
+                    find.sensitive = !find.sensitive;
+                } else if action == "Whole word" {
+                    find.words = !find.words;
+                }
+                find.refresh(&self.text);
+            }
+        }
+        self.selection = find.matches.get(find.active).map_or_else(
+            || Selection::at(self.selection.caret),
+            |range| Selection {
+                anchor: range.start,
+                caret: range.end,
+            },
+        );
     }
 
     pub(super) fn lock(&mut self) {
@@ -150,40 +190,54 @@ impl Draft {
             self.selection = Selection::at(0);
         }
         if source && modifiers.secondary(cx) && key == "f" {
-            self.find = Some(String::new());
+            let mut find = Search::default();
+            if let Some(range) = self.visible_selection(current) {
+                find.query = current[range].to_owned();
+                find.selected = true;
+            }
+            self.find = Some(find);
+            self.find_action("Refresh");
             return KeyResult::Handled;
         }
-        if let Some(query) = &mut self.find {
+        if let Some(find) = self.find.as_mut() {
             match key {
-                "escape" => self.find = None,
-                "enter" if !query.is_empty() => {
-                    let start = self.selection.bounds().end;
-                    if let Some(at) = self.text[start..]
-                        .find(&*query)
-                        .map(|at| start + at)
-                        .or_else(|| self.text.find(&*query))
-                    {
-                        self.selection = Selection {
-                            anchor: at,
-                            caret: at + query.len(),
-                        };
+                "escape" => self.find_action("Close Find"),
+                "enter" => self.find_action(if modifiers.shift {
+                    "Previous match"
+                } else {
+                    "Next match"
+                }),
+                "a" if modifiers.secondary(cx) => find.selected = true,
+                "c" if modifiers.secondary(cx) => {
+                    if find.selected {
+                        cx.write_to_clipboard(ClipboardItem::new_string(find.query.clone()));
                     }
                 }
-                "backspace" => {
-                    query.pop();
-                }
-                "space" => query.push(' '),
-                _ if !modifiers.secondary(cx) => {
-                    if let Some(value) = event
-                        .keystroke
-                        .key_char
-                        .as_deref()
-                        .or_else(|| (key.chars().count() == 1).then_some(key))
-                    {
-                        query.push_str(value);
+                _ => {
+                    let input = match key {
+                        "backspace" => Some(String::new()),
+                        "space" => Some(" ".to_owned()),
+                        "v" if modifiers.secondary(cx) => {
+                            cx.read_from_clipboard().and_then(|item| item.text())
+                        }
+                        _ if !modifiers.secondary(cx) => event
+                            .keystroke
+                            .key_char
+                            .clone()
+                            .or_else(|| (key.chars().count() == 1).then(|| key.to_owned())),
+                        _ => None,
+                    };
+                    if let Some(input) = input {
+                        if find.selected {
+                            find.query.clear();
+                            find.selected = false;
+                        } else if key == "backspace" {
+                            find.query.pop();
+                        }
+                        find.query.push_str(&input);
+                        self.find_action("Refresh");
                     }
                 }
-                _ => {}
             }
             return KeyResult::Handled;
         }

@@ -1,5 +1,7 @@
 //! Render opt-in source syntax, annotations, and line gutters.
 
+mod decorations;
+
 use super::{DesktopNode, Surface};
 use gpui::{
     canvas, fill, size, Bounds, Context, InteractiveElement, MouseButton, MouseDownEvent,
@@ -11,8 +13,8 @@ use foundation_ui::components::editor::{
     rust_folds, rust_syntax, Syntax, CODE_EDITOR_CLASS, FOLDED_LINE_CLASS_PREFIX,
 };
 use gpui::{
-    div, px, AnyElement, FontStyle, FontWeight, HighlightStyle, IntoElement, ParentElement, Styled,
-    StyledText, UnderlineStyle,
+    div, px, AnyElement, FontStyle, FontWeight, HighlightStyle, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, StyledText, UnderlineStyle,
 };
 
 pub(super) fn styled_line(text: &str, dark: bool) -> StyledText {
@@ -62,12 +64,29 @@ pub(super) fn buffer(
         .split_ascii_whitespace()
         .any(|class| class == CODE_EDITOR_CLASS);
     let folds = if rust { rust_folds(&text) } else { Vec::new() };
+    let marks = decorations::Marks::read(classes, &text);
+    let decorated = classes
+        .split_ascii_whitespace()
+        .any(|class| class == foundation_ui::components::editor::DECORATED_EDITOR_CLASS);
     let annotations = spans(classes, "editor-mark-", &text, dark);
-    let highlights = if rust {
+    let mut highlights = if rust {
         syntax(&text, dark)
     } else {
         annotations
     };
+    if let Some(search) = query {
+        for hit in &search.matches {
+            highlights.retain(|(range, _)| range.end <= hit.start || range.start >= hit.end);
+            highlights.push((
+                hit.clone(),
+                HighlightStyle {
+                    background_color: Some(gpui::rgba(0x5689dd55).into()),
+                    ..Default::default()
+                },
+            ));
+        }
+        highlights.sort_by_key(|(range, _)| range.start);
+    }
     let collapsed: Vec<_> = classes
         .split_ascii_whitespace()
         .filter_map(|class| class.strip_prefix(FOLDED_LINE_CLASS_PREFIX))
@@ -148,6 +167,7 @@ pub(super) fn buffer(
             .entry(name.to_owned())
             .or_default()
             .push((start, end, press.clone()));
+        let (tint, overlay) = marks.row(start, end, dark, press.clone());
         let drag = press.clone();
         let key = name.to_owned();
         let drag_key = key.clone();
@@ -203,11 +223,12 @@ pub(super) fn buffer(
                         return;
                     };
                     let at = boundary(&press, event.position, line);
-                    surface.editor_drafts.entry(key.clone()).or_default().point(
-                        &value,
-                        (start + at).min(end),
-                        event.modifiers.shift,
-                    );
+                    let draft = surface.editor_drafts.entry(key.clone()).or_default();
+                    if event.click_count == 2 {
+                        draft.select_word(&value, start + at);
+                    } else {
+                        draft.point(&value, (start + at).min(end), event.modifiers.shift);
+                    }
                     surface.focus_node(id, window, cx);
                     cx.notify();
                 }),
@@ -231,35 +252,18 @@ pub(super) fn buffer(
             .flex()
             .flex_none()
             .min_h(px(20.))
-            .w_full()
             .min_w_0()
             .items_start();
-        let mut symbol = mark;
-        let mut symbol_color = gutter_color;
-        if classes
-            .split_ascii_whitespace()
-            .any(|class| class == foundation_ui::components::editor::DECORATED_EDITOR_CLASS)
-        {
-            if source.starts_with("Added:") {
-                symbol = "+";
-                symbol_color = gpui::rgb(if dark { 0x77d693 } else { 0x277c3b });
-                row = row.bg(gpui::rgb(if dark { 0x1f3c30 } else { 0xe2f6eb }));
-            } else if source.starts_with("Removed:") {
-                symbol = "−";
-                symbol_color = gpui::rgb(if dark { 0xff8c90 } else { 0xa9303b });
-                row = row.bg(gpui::rgb(if dark { 0x482b33 } else { 0xfce8e8 }));
-            } else if source.starts_with("Bookmark:") {
-                symbol = "★";
-                symbol_color = gpui::rgb(if dark { 0x6ae4ff } else { 0x0085a9 });
-            }
+        if let Some(color) = tint {
+            row = row.bg(color);
         } else if active {
             row = row.bg(gpui::rgb(if dark { 0x303036 } else { 0xf7f7f7 }));
         }
         let mut gutter = div()
             .flex_none()
-            .w(px(15.))
-            .text_color(symbol_color)
-            .child(symbol);
+            .w(px(if decorated { 17. } else { 15. }))
+            .text_color(gutter_color)
+            .child(mark);
         if let Some((action, event)) =
             super::tabs_focus::find_control(surface.view.root(), &format!("editor-fold-{line}"))
                 .and_then(DesktopNode::tap_action)
@@ -273,14 +277,110 @@ pub(super) fn buffer(
                 }),
             );
         }
-        Some(row.child(number).child(gutter).child(body))
+        if decorated {
+            // Extend the tinted rows through the left padding of the source field.
+            row = row
+                .relative()
+                .ml(px(-10.))
+                .child(div().w(px(32.)).flex_none());
+        } else {
+            row = row.w_full();
+        }
+        Some(
+            row.child(number)
+                .child(gutter)
+                .child(body)
+                .children(overlay),
+        )
     });
     div()
         .flex()
         .flex_col()
         .w_full()
         .min_w_0()
-        .children(query.map(|query| format!("Find  {query}")))
+        .mt(px(if decorated { -2. } else { 0. }))
+        .children(query.map(|search| {
+            let (current, count) = search.count();
+            let mut bar = div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(
+                    div()
+                        .id("search-query")
+                        .role(gpui::Role::SearchInput)
+                        .aria_label("Find")
+                        .aria_value(search.query.clone())
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .child(if search.query.is_empty() {
+                            "Find".to_owned()
+                        } else {
+                            search.query.clone()
+                        }),
+                )
+                .child(
+                    div()
+                        .id("match-count")
+                        .role(gpui::Role::Label)
+                        .aria_label(format!("{current}/{count}"))
+                        .child(format!("{current}/{count}")),
+                );
+            for (caption, label, selected) in [
+                ("Aa", "Match case", search.sensitive),
+                ("W", "Whole word", search.words),
+                ("‹", "Previous match", false),
+                ("›", "Next match", false),
+                ("×", "Close Find", false),
+            ] {
+                let key = name.to_owned();
+                let mut button = div()
+                    .id(label)
+                    .role(gpui::Role::Button)
+                    .aria_label(label)
+                    .w(px(24.))
+                    .text_center()
+                    .child(caption);
+                #[cfg(feature = "desktop-headless-tests")]
+                {
+                    let bounds = surface.find_buttons.clone();
+                    button = button.relative().child(
+                        canvas(
+                            |_, _, _| (),
+                            move |rect, (), _, _| {
+                                bounds.borrow_mut().insert(label, rect);
+                            },
+                        )
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full(),
+                    );
+                }
+                if selected {
+                    button = button.bg(gpui::rgba(0x5294ea77));
+                }
+                if count == 0 && matches!(caption, "‹" | "›") {
+                    button = button.aria_disabled(true).opacity(0.4);
+                } else {
+                    button = button.cursor_pointer().on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |surface, _: &MouseDownEvent, window, cx| {
+                            if let Some(draft) = surface.editor_drafts.get_mut(&key) {
+                                draft.find_action(label);
+                            }
+                            surface.focus_node(id, window, cx);
+                            cx.stop_propagation();
+                            cx.notify();
+                        }),
+                    );
+                }
+                bar = bar.child(button);
+            }
+            bar
+        }))
         .children(rows)
         .into_any_element()
 }
@@ -343,27 +443,27 @@ fn spans(
             let mut style = HighlightStyle::default();
             match fields.next() {
                 Some("notice") => {
-                    style.color = Some(color(0x0092_2332, 0x00FF_A4AA));
-                    style.background_color = Some(color(0x00F9_EBC8, 0x0049_3B1F));
+                    style.color = Some(color(0x00ff_2c35, 0x00FF_A4AA));
+                    style.background_color = Some(gpui::rgba(0xffb00033).into());
                     style.font_weight = Some(FontWeight::BOLD);
                 }
                 Some("color") => {
-                    style.color = Some(color(0x0027_6D32, 0x0099_D18C));
+                    style.color = Some(color(0x0000_c950, 0x0099_D18C));
                     style.font_weight = Some(FontWeight::BOLD);
                     style.font_style = Some(FontStyle::Italic);
                 }
                 Some("italic") => {
-                    style.color = Some(color(0x0028_38AF, 0x0097_AAFF));
+                    style.color = Some(color(0x0000_b8ee, 0x006a_e4ff));
                     style.font_style = Some(FontStyle::Italic);
                 }
-                Some("underline" | "frame") => {
+                Some("underline") => {
                     style.underline = Some(UnderlineStyle {
-                        color: Some(color(0x0092_6227, 0x00FF_D681)),
-                        thickness: px(1.),
+                        color: Some(color(0x00ff_b000, 0x00FF_D681)),
+                        thickness: px(2.),
                         wavy: true,
                     });
                 }
-                Some("fill") => style.background_color = Some(color(0x00D9_E9FB, 0x0031_4768)),
+                Some("fill") => style.background_color = Some(color(0x00e5_e5e5, 0x0045_4545)),
                 None => {
                     style.color = Some(color(0x0028_38AF, 0x0097_AAFF));
                     style.font_weight = Some(FontWeight::BOLD);
