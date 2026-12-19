@@ -55,6 +55,7 @@ Both examples use a 360-pixel section. A 48-pixel circular placeholder sits besi
 The card reserves 180 pixels for media. Its lower text line spans 200 pixels.
 
 ```gherkin
+Rule: Skeleton pulsing preserves placeholder dimensions
 Scenario: Pulse without resizing the placeholders
   Given the profile and card placeholders are visible
   When I observe a full two-second cycle
@@ -90,6 +91,7 @@ The change eases in and out. The table describes one uninterrupted cycle before 
 | 2 | 1 | 1 |
 
 ```gherkin
+Rule: Skeleton opacity changes across the pulse
 Scenario: Compare the faint and strong phases
   Given Text and Card are visible together
   When the placeholders reach their faintest phase

@@ -198,6 +198,7 @@ The dropdown carets in the example above illustrate the shape. They do not open 
 Kit defines the size rules in `component/src/button/button.rs` lines 695–699 and 741–748 and `component/src/icon.rs` lines 265–269.
 
 ```gherkin
+Rule: Icon button size sets all six targets and symbols together
 Scenario Outline: Change all six icon targets together
   Given the Icon-only section shows six buttons with Loading off
   When I choose <size> in Size
@@ -220,6 +221,20 @@ Scenario Outline: Change all six icon targets together
 Use the primary pointer button, Enter or Space on an enabled action. Tab and Shift+Tab skip disabled buttons.
 If a focused button becomes disabled, it keeps focus until the next move. Its activation stays unavailable.
 
+### Pointer and keyboard checks that still need live evidence
+
+Use Selection group to observe keyboard activation. Enter and Space must change the selected option once per activation.
+The six icon examples have no action result. Press me has no visible count. Use the separate Save example for counted actions.
+Compare each custom button separately. Hold the pointer on one face and keep the other two at rest.
+Check Loading with Disabled clear. Loading blocks actions and keeps the button in keyboard traversal.
+Disabled removes the tab stop. A focused button keeps its focus binding until focus moves.
+Check the whole-button fade during Loading separately from the background color. Disabled suppresses this extra fade.
+Capture a held press and release separately. Keep the Heart target fixed when the symbol changes size.
+
+Read `crates/base/src/button.rs` lines 69–76 and 293–315.
+See `crates/component/src/button/button.rs` lines 591–597, 796–819 and 935–974.
+See `crates/story/src/stories/button_story.rs` lines 49–55 and 625–733.
+
 ### Open Button from the gallery
 
 [Gallery controls and keyboard behavior](../../98-welcome/features/03-story.md#gallery-navigation-and-search) · [Selected page](../../../design/explorer-review/reference/light/10-button.jpg)
@@ -228,6 +243,7 @@ The desktop sidebar places **Button** at position 10, counting Introduction as t
 The filter `button` returns Button, DropdownButton in that order. Initially it opens Button.
 
 ```gherkin
+Rule: The exact Button title opens the button gallery
 Scenario: Choose Button among matching titles
   Given the sidebar search contains "button"
   When I choose the row named "Button"
@@ -259,6 +275,7 @@ During loading, positions 1 and 6 show one broken circle with radius 9.
 Positions 2 through 5 show eight detached spokes around a clear center.
 
 ```gherkin
+Rule: Loading shows open rings at the ends and spokes between them
 Scenario: Distinguish the two moving shapes
   Given the six Medium buttons show their resting drawings
   When I turn on Loading
@@ -309,6 +326,7 @@ The first progress button has a primary background. The next three have normal b
 The percentages describe the circular marks. All four captions read “Installing...”.
 
 ```gherkin
+Rule: Confirm variants retain distinct appearances
 Scenario: Distinguish the two Confirm examples
   Given I open Button with Loading off
   When I read the Icons row
@@ -325,6 +343,7 @@ Multiple selection sits alone below it. The first four options and Multiple sele
 Shadow reads the current theme setting. Toggling Shadow changes the theme and leaves the four selection choices alone.
 
 ```gherkin
+Rule: Each settings group applies its own selection mode
 Scenario: Select two settings together
   Given Multiple selection is on and Compact is selected in Selection group
   When I choose Selected in that group
@@ -358,6 +377,7 @@ The frame around Custom size stays 58 pixels tall. The neighboring Custom color 
 The three purple labels keep their order. Only Icon Button has a Bell when Loading is off.
 
 ```gherkin
+Rule: Symbol size changes preserve target centers and allow a reset
 Scenario: Enlarge the drawings while keeping the target centers
   Given Medium is active with Loading off
   When I choose Large and return to the bottom
@@ -398,10 +418,11 @@ Feature: Button gallery example
   Rule: Only a ready custom button responds to the pointer
 
     Scenario Outline: Custom color · ready · <step>
-      Given Disabled and Loading are clear
-      And the pointer starts <position>
+      Given Disabled, Loading and Selected are clear
+      And the pointer starts <position> relative to Outline Button
       When I <action>
-      Then all three faces use magenta at <opacity> opacity
+      Then Outline Button uses magenta at <opacity> opacity
+      And Custom Button and Icon Button keep the resting 20% fill
 
       Examples:
         | step | position | action | opacity |
@@ -426,10 +447,11 @@ Feature: Button gallery example
         | Leave | inside after release | move the pointer outside |
 
     Scenario Outline: Custom color · loading · <step>
-      Given Loading is checked and Disabled is clear
+      Given Loading is checked and both Disabled and Selected are clear
       And the pointer starts <position>
       When I <action>
-      Then all three faces keep the resting 20% magenta fill
+      Then each button keeps its resting 20% magenta fill
+      And each whole button uses 80% opacity including its label and border
       And each shows a spinner and rejects activation
 
       Examples:
@@ -487,7 +509,7 @@ An activation adds no receipt, status line or counter. Save belongs to the separ
 
 ## Verification
 
-Run all 42 examples in Local and signed Server modes.
+Run every [gallery example](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
 Set up the scenario and record the observed result.
 See the [proposed check and implementation plan](../plans/03-story.md).
 
@@ -502,7 +524,7 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 - **Horizontal group.** Activate each segment and verify the pressed state and adjacency. Toggle the shared Selected flag separately. [button_story.rs:562](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L562-L590)
 - **Vertical group.** Activate each segment and verify the pressed state and vertical focus order. Toggle the shared Selected flag separately. [button_story.rs:593](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L593-L622)
 - **Selection group.** Choose different group entries and check that the intended selection changes once. [button_story.rs:625](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L625-L659)
-- **Icon-only.** Compare the six symbols without visible labels. Info follows Loading. These examples have no click handler. [button_story.rs:662](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L662-L719)
+- **Icon-only.** Compare the six symbols without visible labels. Check [all six positions](../checks/04-acceptance/visuals.md#icon-only-proportions-and-states) at every size. Loading replaces Info at position two. Position four shows Search at the same size as position one. These examples have no click handler. [button_story.rs:662](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L662-L719)
 - **Custom size.** Compare the custom dimensions against the reference and verify the full press target. [button_story.rs:722](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L722-L733)
 - **Custom color.** Compare focus and [five pointer states](../checks/04-acceptance/visuals.md#custom-color-pointer-comparison) on each face in both themes. [button_story.rs:736](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L736-L769)
 

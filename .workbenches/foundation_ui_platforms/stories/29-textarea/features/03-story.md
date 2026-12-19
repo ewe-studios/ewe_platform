@@ -214,6 +214,7 @@ Read each source location from the Kit `crates` directory.
 Shift+Enter inserts a newline. Enter trims leading and trailing whitespace before sending. An empty trimmed message adds nothing.
 
 ```gherkin
+Rule: Sending a multiline message records it once
 Scenario: Send a multiline message once
   Given I type "first", press Shift+Enter and type "second"
   When I press Enter
@@ -268,6 +269,7 @@ Send reports the text without outer spaces in quotes and the number of reference
 Save draft reports “Draft saved”. Readonly and Disabled each prevent Restore draft.
 
 ```gherkin
+Rule: Restored text area references retain their copied content
 Scenario: Restore named references and their copied text
   Given I save a draft with Alice and Image 1
   And I delete both references
@@ -299,6 +301,7 @@ Use the small FileText drawing and a ghost Close action. Show the image format, 
 Hover repeats the format and size. A paste without images follows ordinary text editing.
 
 ```gherkin
+Rule: Chat preserves line breaks and assigns attachment numbers in order
 Scenario: Keep a line break inside a chat message
   Given I enter "first", Shift with Enter and "second" in chat
   When I press Enter

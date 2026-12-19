@@ -27,13 +27,47 @@ Feature: Button in the component gallery
   Scenario: Enable Disabled
     Given the buttons are available
     When I enable Disabled
-    Then the affected buttons reject activation and the Disabled selection control reflects the setting
+    Then Press me and the Horizontal and Vertical groups reject activation
+    And the Disabled selection control stays available and reports a pressed state
 
   Scenario: Enable Loading
     Given Disabled is off
     When I enable Loading
-    Then Press me shows activity and rejects two attempts until I clear Loading
+    Then Press me shows a spinner before its label
     And the horizontal and vertical groups stay available
+    And the four Installing... rings still show 25%, 35%, 68% and 85%
+
+  Scenario: Hold Press me during loading
+    Given Loading is active and Disabled and Selected are clear
+    And Press me shows its small shadow
+    When I hold the primary pointer button down on Press me
+    Then the loading indicator remains and the shadow does not change
+
+  Scenario Outline: Choose Selected with <key>
+    Given the size is Medium and Multiple selection is off
+    And Compact is the only selection
+    And Selected has keyboard focus in Selection group
+    When I press <key>
+    Then only Selected shows the selected face and reports a pressed state
+    And Default returns to its normal width
+
+    Examples:
+      | key |
+      | Enter |
+      | Space |
+
+  Scenario: Remove one choice with Space
+    Given Multiple selection is on with Selected and Compact active
+    And Compact has keyboard focus in Selection group
+    When I press Space
+    Then only Selected remains active
+
+  Scenario: Disable buttons during loading
+    Given Loading is active and Disabled is clear
+    When I enable Disabled in Options
+    Then all six Icon-only positions keep their loading indicators
+    And neither Horizontal group nor Vertical group accepts activation
+    And the selection controls remain available
 
   Scenario: Enable Selected
     Given Loading is off
@@ -124,6 +158,12 @@ Feature: Button in the component gallery
     When I inspect Custom size
     Then a separate ghost button shows a heart inside a 24 pixel square
 
+  Scenario: Distinguish the Heart target from its drawing
+    Given the Heart has a 24 pixel square target at Medium
+    When I choose Large
+    Then the Heart target still measures 24 pixels on each side
+    And its drawing box grows from 16 to 24 pixels
+
   Scenario: Read the toggle order
     Given Selection group is visible
     When I read the toggle order
@@ -163,20 +203,22 @@ Feature: Button in the component gallery
     Given the original example shows Medium
     When I select <size> in Size
     Then Default, Small Button and both primary Search buttons use <size>
-    And the custom heart stays 24 pixels across and 24 pixels high
+    And the Heart target stays 24 pixels across and 24 pixels high
+    And all six Icon-only squares measure <face> pixels with centered <icon> pixel symbols
 
     Examples:
-      | size |
-      | XSmall |
-      | Small |
-      | Medium |
-      | Large |
+      | size | face | icon |
+      | XSmall | 20 | 12 |
+      | Small | 24 | 14 |
+      | Medium | 32 | 16 |
+      | Large | 32 | 24 |
 
   Scenario Outline: Custom color · ready · <step>
-    Given Disabled and Loading are clear
-    And the pointer starts <position>
+    Given Disabled, Loading and Selected are clear
+    And the pointer starts <position> relative to Outline Button
     When I <action>
-    Then all three faces use magenta at <opacity> opacity
+    Then Outline Button uses magenta at <opacity> opacity
+    And Custom Button and Icon Button keep the resting 20% fill
 
     Examples:
       | step | position | action | opacity |
@@ -201,10 +243,11 @@ Feature: Button in the component gallery
       | Leave | inside after release | move the pointer outside |
 
   Scenario Outline: Custom color · loading · <step>
-    Given Loading is checked and Disabled is clear
+    Given Loading is checked and both Disabled and Selected are clear
     And the pointer starts <position>
     When I <action>
-    Then all three faces keep the resting 20% magenta fill
+    Then each button keeps its resting 20% magenta fill
+    And each whole button uses 80% opacity including its label and border
     And each shows a spinner and rejects activation
 
     Examples:
@@ -213,3 +256,52 @@ Feature: Button in the component gallery
       | Press | inside | press and hold the pointer |
       | Release | held inside | release the pointer inside |
       | Leave | inside after release | move the pointer outside |
+
+  Scenario Outline: Inspect resting Icon-only position <slot>
+    Given Size is Medium and all four selection toggles are clear
+    When I inspect position <slot> in Icon-only
+    Then the enabled Button shows <symbol> on a <face> face without visible text
+    And the 16 pixel symbol sits at the center of a 32 pixel square
+    And adjacent squares have 16 pixel gaps
+    And the stroke spans two units in the 24 unit drawing
+    And no loading indicator appears
+
+    Examples:
+      | slot | symbol | face |
+      | 1 | Search | primary |
+      | 2 | Info | neutral |
+      | 3 | Close | danger |
+      | 4 | Search | primary |
+      | 5 | Search | neutral outlined |
+      | 6 | ArrowLeft | transparent ghost |
+
+  Scenario Outline: Show Loading in Icon-only position <slot>
+    Given the six Icon-only buttons are ready at Medium
+    When I enable Loading in Options
+    Then a rotating <loader> replaces the symbol at position <slot>
+    And the centered indicator measures 16 pixels inside the unchanged square
+    And the button rejects activation
+
+    Examples:
+      | slot | loader |
+      | 1 | LoaderCircle |
+      | 2 | Loader |
+      | 3 | Loader |
+      | 4 | Loader |
+      | 5 | Loader |
+      | 6 | LoaderCircle |
+
+  Scenario Outline: Clear Loading in Icon-only position <slot>
+    Given the six Icon-only buttons show activity at Medium
+    When I clear Loading in Options
+    Then position <slot> shows <symbol> again without a spinner
+    And its square and symbol keep their original dimensions
+
+    Examples:
+      | slot | symbol |
+      | 1 | Search |
+      | 2 | Info |
+      | 3 | Close |
+      | 4 | Search |
+      | 5 | Search |
+      | 6 | ArrowLeft |

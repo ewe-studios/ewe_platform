@@ -15,7 +15,7 @@ I can compare original and modified lines without losing alignment and verify th
 
 ## Start
 
-I open the EditorDiff example or its shared host in the gallery.
+I open Editor Diff in the gallery. A gutter holds the line numbers, change signs and fold controls beside the code.
 
 ## Behaviours
 
@@ -41,13 +41,16 @@ I set Original to a vertical offset of 200 pixels. Modified also has a vertical 
 
 ### Example Preserve source when changing gutters
 
-I change the gutter layout. Only the Original number column moves and the source lines stay aligned.
+I choose Both on left. Original moves its gutter to the left and its vertical scrollbar to the right.
 
 #### Narratives
 
-1. The original and modified panes display a change.
-2. I change the gutter layout.
-3. Only the Original number column moves and the source lines stay aligned.
+1. Both panes show line 10 with Facing center active, all folds open and Find closed.
+2. I choose Both on left in Options.
+3. Original moves its numbers, minus signs and fold controls to the left.
+4. Its vertical scrollbar moves to the right.
+5. Modified keeps its gutter on the left and its vertical scrollbar on the right.
+6. Line 10 stays level. Original still shows 72 and Modified still shows 84.
 
 #### Activities
 

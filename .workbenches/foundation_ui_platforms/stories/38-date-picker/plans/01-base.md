@@ -2,13 +2,19 @@
 
 This revision awaits owner review. Product work stays paused. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
 
-## Test plan
+## Foundation application fixture test plan
 
 1. Set up the example so that the draft has the start date 29 February 2028.
-2. I choose 3 March as the end date.
-3. Verify that the second choice emits one ordered range. Check that the first choice emits nothing.
+2. Choose 3 March as the end date.
+3. Verify that the draft contains both endpoints in date order.
 
+Check the draft and emitted effects in the [Foundation confirmation cases](../checks/04-acceptance/confirmation.feature).
 Drive the component through a headless test. Use an injected effect recorder for actions that leave the component.
+Record the runtime result separately. Runtime proof is pending.
+
+## Kit gallery test plan
+
+Check that the first date emits no change. Check that the second date emits one ordered range.
 
 ## Evidence
 

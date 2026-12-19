@@ -28,6 +28,7 @@ The first word sets the horizontal track edge. The second sets the vertical trac
 Keep the selected dataset when moving the tracks.
 
 ```gherkin
+Rule: Wide content scrolls even when the list is short
 Scenario: Scroll a short wide list
   Given the list area measures 800 pixels wide and 400 pixels high
   And I choose Short

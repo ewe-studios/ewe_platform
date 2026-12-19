@@ -113,6 +113,7 @@ Start with a single placeholder for the reply. Add the next word every 110 milli
 Allow the current reply to grow vertically as the text wraps.
 
 ```gherkin
+Rule: Streaming words extend the active reply
 Scenario: Grow one reply as words arrive
   Given a reply has started streaming
   When the next words arrive
@@ -128,6 +129,7 @@ The desktop sidebar places **MessageScroller** at position 46, counting Introduc
 The filter `message` returns Message, MessageScroller in that order. Initially it opens Message.
 
 ```gherkin
+Rule: The exact MessageScroller title opens streaming message examples
 Scenario: Choose MessageScroller among matching titles
   Given the sidebar search contains "message"
   When I choose the row named "MessageScroller"
@@ -178,6 +180,7 @@ Expand response adds a blank line and the following text to the last row.
 > Expanded details demonstrate how images, Markdown, and progressive content can change an existing row without replacing its identity.
 
 ```gherkin
+Rule: Stopping the second stream preserves its partial response
 Scenario: Stop a second response partway through
   Given one response is complete
   And the second response has several words

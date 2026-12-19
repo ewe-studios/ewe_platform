@@ -2,11 +2,18 @@
 
 This revision awaits owner review. Product work stays paused. See the [feature](../features/02-styled-component.md) and [source record](../research/01-source.md).
 
-## Test plan
+## Foundation application fixture test plan
 
 1. Set up the example so that the range draft contains only 29 February 2028.
-2. I inspect the open calendar.
-3. Verify that the calendar marks the first date and the field keeps its prompt.
+2. Inspect the calendar footer.
+3. Verify that the first date is marked and Confirm is unavailable.
+
+Check the marked first date and the Confirm control in the [Foundation confirmation cases](../checks/04-acceptance/confirmation.feature).
+Record the runtime result separately. Runtime proof is pending.
+
+## Kit gallery test plan
+
+Check that the first date keeps the field prompt and the second date closes the picker.
 
 Inspect the themed rendering against the source record. Measure all eleven fields at both widths. Check the trailing icon after clearing Default. Only light captures exist.
 

@@ -27,6 +27,7 @@ Each submenu checks the current choice. Update the application and window menus 
 The window bar scrolls horizontally. Escape clears the active heading and restores the previous focus.
 
 ```gherkin
+Rule: Appearance changes preserve the selected language
 Scenario: Keep the language selection when the appearance changes
   Given I select Français from Language
   When I select Dark from Appearance

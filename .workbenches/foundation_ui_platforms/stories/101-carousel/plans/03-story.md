@@ -48,3 +48,10 @@ Product work remains paused. The previous approval record does not cover these r
 I move each group away from its starting position. I choose XSmall, Small, Large and Medium.
 Each arrow and page button follows the [size table](../checks/04-acceptance/visuals.md#button-sizes-from-source).
 The current pages, disabled directions and Controlled report stay unchanged.
+
+
+### Verify Vertical input and clip
+
+Use the [Kit procedure](../checks/04-acceptance/check.md#check-vertical-in-kit) for issue 2623.
+Capture the arrow hit area and the focused viewport as separate observations.
+Compare the [archived bounds](../checks/04-acceptance/visuals.md#vertical-archive-geometry) at the archive scale.

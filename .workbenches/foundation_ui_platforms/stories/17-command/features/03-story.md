@@ -137,6 +137,7 @@ A nonempty stock query shows loading for a simulated 400 milliseconds. Match eit
 For 600519.sh expect Kweichow Moutai Co., Ltd. at 1482.00 with a negative change. For 000858.SZ expect Wuliangye Yibin Co., Ltd. at 142.77 with a positive change.
 
 ```gherkin
+Rule: Clearing a stock query cancels its pending result
 Scenario: Clear a pending stock lookup
   Given the stock search is loading results for Moutai
   When I clear the query before results arrive
@@ -176,6 +177,7 @@ These are the fixed Kit sample values.
 | 000858.SZ | Wuliangye Yibin Co., Ltd. | 142.77 | +0.19% |
 
 ```gherkin
+Rule: The Hong Kong search returns all matching stock quotes
 Scenario: Find all three Hong Kong quotes
   Given the stock search shows Popular
   When I enter ".hk"
@@ -233,6 +235,7 @@ The symbol and price occupy the first line. The muted company name and green cha
 The rest of the panel stays empty.
 
 ```gherkin
+Rule: A company name can identify one stock to confirm
 Scenario: Find a stock by company name
   Given I open Search Stocks with the Popular group
   When I enter "tesla"

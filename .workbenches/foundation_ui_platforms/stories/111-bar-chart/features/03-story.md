@@ -35,6 +35,7 @@ The box opens beside the pointer and can move left when space runs out.
 K means thousands in the rounded labels. Preserve full counts in the two blue tooltips.
 
 ```gherkin
+Rule: A bar category reports its value away from the bar tip
 Scenario Outline: Read a category away from the bar tip
   Given the final bar heights are visible in <card>
   When I point above the <month> bar inside the plot
@@ -61,6 +62,7 @@ Kit `chart_story.rs` changes opacity across each bar from 100% to 70% on cards 1
 The two ends of a bar have the same shading. Card 24 uses one diagonal gradient across the chart.
 
 ```gherkin
+Rule: Shaded bars keep category order when their direction changes
 Scenario Outline: Reverse the direction without reversing the categories
   Given I have read the solid <title> bars from top to bottom
   When I scroll to the shaded <title> card

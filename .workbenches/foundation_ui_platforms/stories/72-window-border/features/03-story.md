@@ -21,6 +21,7 @@ A tiled edge has no outer inset. Both corners that touch it become square.
 Free corners keep the theme radius. A zero theme radius leaves all corners square.
 
 ```gherkin
+Rule: Left tiling changes one side of the Linux window
 Scenario: Tile only the left side on Linux
   Given the application draws its own border with rounded free corners
   When I tile the left edge

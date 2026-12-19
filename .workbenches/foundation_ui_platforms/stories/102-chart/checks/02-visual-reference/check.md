@@ -15,13 +15,11 @@
 - [light/13-chart-page17.jpg](../../../../design/explorer-review/reference/light/13-chart-page17.jpg)
 - [light/13-chart-page2.jpg](../../../../design/explorer-review/reference/light/13-chart-page2.jpg)
 - [light/13-chart-page3.jpg](../../../../design/explorer-review/reference/light/13-chart-page3.jpg)
-- [light/13-chart-page4.jpg](../../../../design/explorer-review/reference/light/13-chart-page4.jpg)
 - [light/13-chart-page5.jpg](../../../../design/explorer-review/reference/light/13-chart-page5.jpg)
 - [light/13-chart-page6.jpg](../../../../design/explorer-review/reference/light/13-chart-page6.jpg)
 - [light/13-chart-page7.jpg](../../../../design/explorer-review/reference/light/13-chart-page7.jpg)
 - [light/13-chart-page8.jpg](../../../../design/explorer-review/reference/light/13-chart-page8.jpg)
 - [light/13-chart-page9.jpg](../../../../design/explorer-review/reference/light/13-chart-page9.jpg)
-- [light/13-chart.jpg](../../../../design/explorer-review/reference/light/13-chart.jpg)
 
 Compare the same example and theme. Record which visible details agree and which differ.
 
@@ -39,8 +37,13 @@ Open the [gallery feature](../../features/03-story.md).
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| B4 — I scroll from Visitors to Traffic Sources | the Chart gallery starts with Visitors | I scroll from Visitors to Traffic Sources | a pie follows the stacked area display |
+| B4 — I scroll from Visitors to Traffic Sources | the Chart gallery starts with Visitors | I scroll from Visitors to Traffic Sources | a pie follows the Visitors area display |
 | B5 — I scroll past the candle examples | the candle cards are visible | I scroll past the candle examples | the income statement flows follow the four candle cards |
+
+Compare [Visitors](../../../../design/explorer-review/reference/light/13-chart.jpg) with [Visitors by Device](../../../../design/explorer-review/reference/light/13-chart-page4.jpg).
+On April 1, the two Visitors areas show 222 and 111 from the same baseline.
+The device bar stacks 222, 111, 67 and 28 for a total of 428.
+Check each value against the [daily device table](../04-acceptance/values.md#daily-devices).
 
 ## Record the result
 

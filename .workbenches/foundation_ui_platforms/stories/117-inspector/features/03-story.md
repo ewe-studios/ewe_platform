@@ -23,6 +23,7 @@ The style editors follow these measurements. Rust Styles comes first. JavaScript
 Each editor has its own Reset button at the upper right.
 
 ```gherkin
+Rule: An invalid size edit preserves the selected element label
 Scenario: Keep the selected size label intact during an invalid edit
   Given I inspect the Size: Medium label
   And I replace the JSON Styles text with an opening brace

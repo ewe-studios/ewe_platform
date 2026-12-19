@@ -12,9 +12,13 @@ Feature: EditorDiff Themed component
   Rule: The user can preserve source when changing gutters
 
     Scenario: Preserve source when changing gutters
-      Given the original and modified panes display a change
-      When I change the gutter layout
-      Then only the Original number column moves and the source lines stay aligned
+      Given both panes show line 10 with Facing center active
+      And both panes are unfolded with Find closed
+      When I choose Both on left
+      Then Original moves its numbers, minus signs and fold controls to the left
+      And its vertical scrollbar moves to the right
+      And Modified keeps its gutter on the left and its vertical scrollbar on the right
+      And line 10 stays level with 72 in Original and 84 in Modified
 
   Rule: Order gutter columns from the text outward
 
@@ -34,7 +38,7 @@ Feature: EditorDiff Themed component
 
 | Action | Effect |
 | --- | --- |
-| Preserve source when changing gutters | Only the Original number column moves and the source lines stay aligned. |
+| Preserve source when changing gutters | Original moves its gutter and vertical scrollbar to opposite sides. Modified keeps its layout. Both documents keep their text. |
 
 ## Scope
 

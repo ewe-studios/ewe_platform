@@ -386,13 +386,14 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 </details>
 
-### Read the stacked visitor series
+### Read the two visitor series
 
 The Visitors card covers April – June 2025. Desktop and Mobile are its two series. Keep these separate from the Traffic Source categories.
 
 ```gherkin
-Scenario: Read the stacked visitor series
-  Given I open the stacked area example
+Rule: Visitor plots identify both series
+Scenario: Read the two visitor series
+  Given I open the Visitors example
   When I follow the two series through the period
   Then the card identifies Desktop and Mobile
   And the caption uses visitors over the last three months
@@ -446,7 +447,7 @@ At two columns, Visitors and the second Orders card each fill a row alone.
 
 | Order | Card and Kit image | Values | Distinguishing details |
 | ---: | --- | --- | --- |
-| 1 | [Visitors](../../../design/explorer-review/reference/light/13-chart.jpg) | [daily devices](../checks/04-acceptance/values.md#daily-devices) | Stack Desktop above Mobile. Use blue 2 above blue 4. Label every eighth day. Fade both fills to the baseline. |
+| 1 | [Visitors](../../../design/explorer-review/reference/light/13-chart.jpg) | [daily devices](../checks/04-acceptance/values.md#daily-devices) | Draw Desktop in blue 2 and Mobile in blue 4 from the same baseline. Label every eighth day. Fade both fills to the baseline. |
 | 2 | [Traffic Sources](../../../design/explorer-review/reference/light/13-chart.jpg) | [traffic sources](../checks/04-acceptance/values.md#traffic-sources) | Draw a solid pie of radius 90. Begin at noon. Follow the five legend categories clockwise. |
 | 3 | [Browser Share](../../../design/explorer-review/reference/light/13-chart.jpg) | [browsers](../checks/04-acceptance/values.md#browsers) | Draw a ring with radii 58 and 90. Center 63% over Chrome. Keep the central text separate from the legend. |
 | 4 | [Plan Mix](../../../design/explorer-review/reference/light/13-chart-page2.jpg) | [plans](../checks/04-acceptance/values.md#plans) | Draw a ring with radii 56 and 90. Separate adjacent sectors by 0.04 radians. Leave the center empty. |
@@ -494,12 +495,13 @@ Traffic Sources wraps Referral and Email onto a second legend line. Browser Shar
 The first ring starts empty during the entrance. Wait for the final sector before comparing angles.
 
 ```gherkin
-Scenario: Read a day without adding the stacked values twice
+Rule: Chart inspection reports the active point without changing the data
+Scenario: Read the two values for one day
   Given Visitors shows the complete April to June period
   When I point to May 16
-  Then two dots mark the boundaries at the same horizontal position
+  Then two dots mark the individual values at the same horizontal position
   And the box shows May 16 above Desktop 338 and Mobile 169
-  And the upper dot marks 507 visitors
+  And the upper dot marks 338 and the lower dot marks 169
 
 Scenario: Follow the pointer between plots
   Given the May 16 box appears
@@ -534,8 +536,20 @@ Scenario: Leave the device plot
   Then the guide and the value box disappear
 ```
 
-All six examples use live Kit observations. The first device band shows the total for all four colors.
+Kit draws each Visitors series from the baseline. Only its footer combines both counts.
+See `crates/component/src/chart/area_chart.rs` lines 469–486 and 556–560. The first device band shows the total for all four colors.
 
+
+### Read each pointer target
+
+Use the card numbers in the [ordered chart list](#read-all-38-chart-cards-in-order).
+The [gallery examples](../checks/04-acceptance/gallery.feature) give one pointer target and expected result per card.
+These expectations follow Kit source. Check each target with a pointer where the platform supports one.
+Move into the label gutter to dismiss a bar guide. Leave the ring for its center to dismiss a sector value.
+A radar selects the nearest spoke. Review Grades has a badge on the plot and no title in its tooltip.
+An income statement selects node rectangles. Moving onto a ribbon clears the node tooltip.
+For Intraday Price, the blank future area has no new point. The guide stops at the last available minute.
+See `crates/base/src/plot/scale/point.rs` lines 76–88 and `crates/component/src/chart/area_chart.rs` lines 536–567.
 
 ### Follow every chart row as the panel changes width
 
@@ -545,7 +559,7 @@ The saved light images show the two-column layout. The wider layouts follow the 
 
 | Group | Two columns | Three columns | Four columns |
 | --- | --- | --- | --- |
-| Stacked visitors | 1 | 1 | 1 |
+| Visitors | 1 | 1 | 1 |
 | Circular | 2–3 / 4–5 | 2–4 / 5 | 2–5 |
 | Radar | 6–7 / 8–9 | 6–8 / 9 | 6–9 |
 | Bar | 10–11 / 12–13 / 14–15 / 16–17 / 18–19 / 20–21 / 22–23 / 24 | 10–12 / 13–15 / 16–18 / 19–21 / 22–24 | 10–13 / 14–17 / 18–21 / 22–24 |
@@ -558,6 +572,7 @@ Count only rows with charts. Six separate rules appear before groups three throu
 At one column, all 38 cards occupy separate rows. The number of columns can exceed four on wider screens.
 
 ```gherkin
+Rule: Chart order and identity survive the two-column layout
 Scenario Outline: Keep the final bars separate from the first line
   Given I open Chart with all eight groups
   When I set the panel width to <width> pixels
@@ -596,6 +611,7 @@ Kit `chart_story.rs` puts 2025 first even though the lighter 2024 area draws fir
 Leave four pixels vertically between rows and 16 pixels between each muted label and its value.
 
 ```gherkin
+Rule: Revenue comparison uses values before rounding
 Scenario: Compare December revenue before rounding
   Given Revenue vs Last Year shows 2025 and 2024
   When I point to Dec
@@ -682,6 +698,7 @@ The artwork table shows the original drawing size.
 See the [four circular footers](../../113-pie-chart/features/03-story.md#separate-the-opening-sweep-from-slice-spacing), [four radar footers](../../114-radar-chart/features/03-story.md#read-each-spoke-and-grade) and [two statement footers](../../116-sankey-chart/features/03-story.md#distinguish-the-footer-from-total-revenue).
 
 ```gherkin
+Rule: The device chart supports month filters and a wrapping legend
 Scenario: Compare the full year and a single month
   Given Revenue vs Last Year shows Trending up by 37.2% year over year
   When I point to December
@@ -715,6 +732,7 @@ The default pointer follows a spring without overshoot. Its timing and the hover
 | 37–38 | Reveal nodes and ribbons from the left. Fade in the labels. |
 
 ```gherkin
+Rule: Chart interactions preserve the meaning of bars and flows
 Scenario: Replay the positive and negative bars
   Given Net Cash Flow shows June and August below zero
   When I activate Replay
@@ -753,7 +771,7 @@ Feature: Read values across chart families
     Scenario: B4 — I scroll from Visitors to Traffic Sources
       Given the Chart gallery starts with Visitors
       When I scroll from Visitors to Traffic Sources
-      Then a pie follows the stacked area display
+      Then a pie follows the Visitors area display
 
     Scenario: B5 — I scroll past the candle examples
       Given the candle cards are visible
@@ -765,7 +783,7 @@ Feature: Read values across chart families
 
 | Behaviour | Trigger | Effect |
 | --- | --- | --- |
-| B4 | I scroll from Visitors to Traffic Sources | a pie follows the stacked area display |
+| B4 | I scroll from Visitors to Traffic Sources | a pie follows the Visitors area display |
 | B5 | I scroll past the candle examples | the income statement flows follow the four candle cards |
 
 ## Scope
@@ -787,7 +805,7 @@ I2. Repeating an observation leaves the series and summary unchanged.
 
 | Section or state | Expected appearance |
 | --- | --- |
-| Replay | RotateCw precedes Replay on the persistent toolbar. Activation restarts chart animation. |
+| Replay | RotateCw precedes Replay on the persistent toolbar. Activation restarts animated charts. The device stacks stay fully drawn. |
 | Trend summaries | TrendingUp in success color or TrendingDown in danger color follows the corresponding trend text. Use a separate rounded square for each legend color. |
 
 ### Light · Visitors, Traffic Sources, Browser Share, Plan Mix and Revenue by Region (partial)
@@ -883,7 +901,7 @@ Fiscal year (FY) identifies the reporting period.
 
 | Named check | Expected observation | Source |
 | --- | --- | --- |
-| 01 Chart group 1 | The Visitors card starts the gallery with two stacked series. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1606) |
+| 01 Chart group 1 | The Visitors card starts the gallery with two series with a common baseline. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1606) |
 | 02 Chart group 2 | The four pie cards follow Visitors. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1607) |
 | 03 Chart group 3 | The four radar cards follow the pies. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1608) |
 | 04 Chart group 4 | The fifteen bar cards follow the radar group. | [Reference](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1609) |

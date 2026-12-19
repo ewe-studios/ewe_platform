@@ -94,6 +94,7 @@ Read each source location from the Kit `crates` directory.
 Range starts at 10. The permitted interval is 0 through 10. At zero the decrease control is unavailable. The disabled example reads 100.
 
 ```gherkin
+Rule: The number stepper can move away from the upper limit
 Scenario: Release the upper step limit
   Given Range shows 10 and its increase button is disabled
   When I decrease the value once
@@ -109,6 +110,7 @@ The desktop sidebar places **NumberInput** at position 49, counting Introduction
 The filter `input` returns Input, Input Group, NumberInput, OtpInput in that order. Initially it opens Input.
 
 ```gherkin
+Rule: The exact NumberInput title opens numeric input examples
 Scenario: Choose NumberInput among matching titles
   Given the sidebar search contains "input"
   When I choose the row named "NumberInput"

@@ -51,7 +51,7 @@ The slash separates rows in a box. Compare all items in order.
 ## Rejection and manual evidence
 
 Reject any extra, missing, reordered or clipped item. Reject shifted groups, wrong row breaks at the reference size and detached icons.
-Reject a fixed Small Button, a resized heart, changed Press me padding, visible icon-only captions or a caret that opens a menu.
+Reject a fixed Small Button, a resized Heart target, changed Press me padding, visible icon-only captions or a caret that opens a menu.
 At narrow widths, check wrapping and scroll to the last complete face. Keep the header fixed.
 Check both modes against the images. Record the viewport, theme, section, expected bounds and observed difference.
 The desktop checks cannot read shadow layers, font weight, glyph rasterization, exact border radius or the final blended colors.
@@ -103,3 +103,68 @@ Do not compare these source values directly with compressed screenshot pixels.
 Reject a missing hover fill, a persistent pressed fill after release, moving labels during pointer entry or an action while unavailable.
 Check final compositing, outline continuity, spinner motion and icon replacement by eye. The driver reads solid face fills and indicator bounds.
 The dark continuation remains unavailable. Compare dark transitions against the running Kit example and record the missing still image.
+
+## Icon-only proportions and states
+
+Use the [original light continuation](../../../../design/explorer-review/reference/light/10-button-page2.jpg) at 1141 × 1399.
+The measured frame spans y961–1026. The six Medium targets span y978–1009.
+The visible primary squares span x562–593 and x706–737. Both measure 32 × 32 pixels.
+The centers are 48 pixels apart. The source establishes the invisible ghost target and the other sizes.
+Do not measure a target from the colored part of its symbol.
+
+| Position | Medium target x range | Symbol and treatment | Loading |
+| --- | --- | --- | --- |
+| 1 | 562–593 | Search on primary | LoaderCircle |
+| 2 | 610–641 | Info on the neutral default face | Loader |
+| 3 | 658–689 | Close on danger | Loader |
+| 4 | 706–737 | Search on primary, same dimensions as position 1 | Loader |
+| 5 | 754–785 | Search on the neutral outlined face | Loader |
+| 6 | 802–833 | ArrowLeft on ghost, no fill or border | LoaderCircle |
+
+The [story](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/button_story.rs#L662-L719) sets Loading last on Info.
+This replaces the earlier true value. The fourth identifier contains “small” but has no size override.
+Each control has the Button role. All six start enabled. The story attaches no click handler.
+Keep accessible names separate from visible text. Reject visible captions, duplicate symbols and an idle spinner.
+
+| Toolbar size | Square side in source pixels | Centered symbol side in source pixels |
+| --- | --- | --- |
+| XSmall | 20 | 12 |
+| Small | 24 | 14 |
+| Medium | 32 | 16 |
+| Large | 32 | 24 |
+
+Use [button sizes](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/button/button.rs#L741-L749) and [icon sizes](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/icon.rs#L263-L270).
+At Medium, the symbol box leaves 8 pixels on every side. The stroke measures 1⅓ pixels.
+Each Kit asset uses a 24 × 24 coordinate system. The paths have no fill. Strokes have round ends and joins.
+Read the source paths in `crates/assets/assets/icons/` in the Kit checkout. The coordinates below measure stroke centers before rasterization. Add one source unit on each side for the stroke.
+
+- Search (`search.svg`) has center (11,11), radius 8 and a handle from (16.66,16.66) to (21,21).
+- Info (`info.svg`) has center (12,12) and radius 10. Place the dot at (12,8) and the stem at x12 from y12 to y16.
+- Close (`close.svg`) joins opposite corners of the square from (6,6) to (18,18).
+- ArrowLeft (`arrow-left.svg`) runs from (19,12) to (5,12). Its arms end at (12,5) and (12,19).
+
+### Theme treatment
+
+These [theme values](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/schema.rs#L803-L838) describe colors before blending. The [danger rule](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/schema.rs#L953-L957) uses 20% opacity for the fill.
+
+| Positions | Light stroke and fill | Dark stroke and fill | Border |
+| --- | --- | --- | --- |
+| 1, 4 | #fafafa on #171717 | #171717 on #fafafa | None |
+| 2, 5 | #0a0a0a on white | #fafafa on #2f2f2f at 30% | One pixel, #e5e5e5 light or #2f2f2f dark |
+| 3 | #ef4444 on 20% #ef4444 | #f87171 on 20% #f87171 | None |
+| 6 | #171717 on transparent | #fafafa on transparent | None |
+
+### Manual inspection
+
+1. In Local mode, open Button at Medium. Clear Disabled, Loading, Selected and Compact.
+2. Scroll to Icon-only. Compare each position with the light continuation at its original scale.
+3. Magnify the row. Check round ends, smooth circles, the separate Info dot and the two crossing Close strokes.
+4. Compare the two primary squares. Reject a smaller fourth square or a different magnifier.
+5. Select each toolbar size. Compare all six squares and centered symbols with the source dimensions.
+6. Return to Medium. Enable Loading. Verify that each symbol disappears and a rotating indicator replaces it.
+7. Check one open circular arc at positions 1 and 6. Check eight radial strokes at positions 2–5.
+8. Clear Loading. Check that every original symbol returns and all indicators disappear.
+9. Repeat in signed Server mode and both themes. Record each mismatch by position, size, theme and delivery mode.
+
+The [spinner source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/spinner.rs#L18-L81) gives one rotation in 800 milliseconds.
+Check smooth rotation over a full turn. The driver samples motion and path endpoints. It cannot inspect antialiasing, stroke caps or final blended pixels.

@@ -197,6 +197,7 @@ Read each source location from the Kit `crates` directory.
 Open Dialog presents Basic Dialog with Date of Birth. Open Other Dialog creates a second surface above it.
 
 ```gherkin
+Rule: Closing the nested dialog restores its parent
 Scenario: Return from a nested dialog
   Given Basic Dialog is open
   When I choose Open Other Dialog
@@ -212,6 +213,7 @@ The desktop sidebar places **Dialog** at position 23, counting Introduction as t
 The filter `dialog` returns AlertDialog, Dialog in that order. Initially it opens AlertDialog.
 
 ```gherkin
+Rule: The exact Dialog title opens dialog examples
 Scenario: Choose Dialog among matching titles
   Given the sidebar search contains "dialog"
   When I choose the row named "Dialog"
@@ -269,6 +271,7 @@ Entrance offers Slide down, Fade, Fade and slide, then No animation.
 Kit `dialog/entrance.rs` starts with Slide down. The surface moves from the top of the window while becoming visible.
 
 ```gherkin
+Rule: Dialog entrance motion preserves the final position
 Scenario: Open immediately with motion available
   Given I choose No animation under Entrance with motion enabled
   When I open Basic Dialog

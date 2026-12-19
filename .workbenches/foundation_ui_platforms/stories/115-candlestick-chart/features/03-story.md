@@ -28,6 +28,7 @@ All four swatches follow the direction of the session. A vertical band marks the
 | Every tenth label | Jun 6 | $189.83 | $190.63 | $188.50 | $190.42 | Green |
 
 ```gherkin
+Rule: Sparse date labels leave intermediate candles available for inspection
 Scenario: Inspect the fifth session with sparse labels
   Given Every tenth label prints Jun 13, Jun 27, Jul 11 and Jul 25
   When I point to the fifth candle
@@ -46,6 +47,7 @@ The first three axes show Jun 6, Jun 13, Jun 20, Jun 27, Jul 4, Jul 11, Jul 18 a
 The last shows Jun 13, Jun 27, Jul 11 and Jul 25.
 
 ```gherkin
+Rule: An unlabeled candle can be inspected before Jul 25
 Scenario: Inspect the candle immediately before Jul 25
   Given the Every tenth label card shows four date labels
   When I point to the second candle from the right

@@ -70,6 +70,7 @@ Read each source location from the Kit `crates` directory.
 The first status reads “Nothing yet”. Export by itself reports “Exported current view”. The menu offers “Export all rows (.csv)” then “Download report (.pdf)”.
 
 ```gherkin
+Rule: The export menu offers alternatives to the primary action
 Scenario: Choose an alternate export
   Given I open the arrow beside Export
   When I choose "Download report (.pdf)"
@@ -85,6 +86,7 @@ The desktop sidebar places **DropdownButton** at position 26, counting Introduct
 The filter `button` returns Button, DropdownButton in that order. Initially it opens Button.
 
 ```gherkin
+Rule: The exact DropdownButton title opens the split action examples
 Scenario: Choose DropdownButton among matching titles
   Given the sidebar search contains "button"
   When I choose the row named "DropdownButton"

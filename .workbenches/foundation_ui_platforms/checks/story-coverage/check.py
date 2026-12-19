@@ -98,14 +98,15 @@ def check_map(assignments, sources, errors):
 
 def check_feature(path, body, errors):
     blocks = re.findall(r"^```gherkin[ \t]*\n(.*?)^```[ \t]*$", body, re.M | re.S | re.I)
+    scenario_heading = r"^[ \t]*Scenario(?: Outline)?:"
     rules = 0
     for block in blocks:
         parts = re.split(r"^[ \t]*Rule:[ \t]+\S.*$", block, flags=re.M)
         rules += len(parts) - 1
-        if re.search(r"^[ \t]*Scenario:", parts[0], re.M):
+        if re.search(scenario_heading, parts[0], re.M):
             errors.append(f"{path}: scenario before a named Rule")
         for rule in parts[1:]:
-            scenarios = re.split(r"^[ \t]*Scenario(?: Outline)?:[ \t]+(\S.*)$", rule, flags=re.M)
+            scenarios = re.split(scenario_heading + r"[ \t]+(\S.*)$", rule, flags=re.M)
             if len(scenarios) == 1:
                 errors.append(f"{path}: Rule needs a named Scenario")
             for title, steps in zip(scenarios[1::2], scenarios[2::2]):

@@ -82,6 +82,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Use 99 as the numeric limit. Quantities above that limit show 99+. Keep the marker attached to its host when the size changes.
 
 ```gherkin
+Rule: Count limits apply to numbers while dot markers keep their form
 Scenario: Cap counts without changing dot markers
   Given the Count examples represent 3 and 103
   When I change the size
@@ -124,6 +125,7 @@ Read Nested left to right. The first two count badges always use Large. The lowe
 | 150917089 | Red dot | Red Sun | Small |
 
 ```gherkin
+Rule: Badge sizing applies to nested marks
 Scenario: Reduce the nested marks
   Given Nested appears at Medium
   When I choose Small

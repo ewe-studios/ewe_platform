@@ -30,7 +30,7 @@ Feature: EditorDiff in the component gallery
     And the intervening rows retain their original numbers and text
 
   Scenario: Scroll Original down 200 pixels
-    Given the panes are at the top
+    Given both panes are unfolded at the top with Find closed and at least 200 pixels of vertical travel
     When I scroll Original down 200 pixels
     Then Modified follows by the same distance and both headings stay fixed
 
@@ -47,7 +47,9 @@ Feature: EditorDiff in the component gallery
   Scenario: Choose gutters on the left
     Given the line numbers face the center
     When I choose gutters on the left
-    Then only the Original number column moves left and line 10 stays aligned
+    Then Original moves its numbers, signs and fold controls to the left
+    And its vertical scrollbar moves to the right
+    And Modified keeps its gutter on the left and line 10 stays aligned
 
   Scenario: Choose center-facing gutters
     Given both gutters are on the left
@@ -100,7 +102,7 @@ Feature: EditorDiff in the component gallery
   Scenario: Scroll Modified horizontally to the end of line 38
     Given both panes have long lines
     When I scroll Modified horizontally to the end of line 38
-    Then the right text ends with “still waiting on it.” on one line
+    Then the sentence ends with “still waiting on it.” before the closing quotation mark, parentheses and comma
     And the numbers stay fixed and Original does not move horizontally
 
   Scenario: Scroll Original horizontally
@@ -109,9 +111,10 @@ Feature: EditorDiff in the component gallery
     Then Modified keeps its previous horizontal position
 
   Scenario: Scroll Modified to the bottom
-    Given the two panes can scroll together
+    Given both panes are unfolded with Find closed and enough space to show more than six rows
     When I scroll Modified to the bottom
-    Then both panes stop at line 64 without blank rows after the end
+    Then the final closing braces on line 64 remain level
+    And blank space follows both braces without another change marker
 
   Scenario: Copy from Original
     Given Original has the text “progress: 72.” selected
@@ -314,11 +317,94 @@ Feature: EditorDiff in the component gallery
       | Page | Compare two source versions with ordinary or center-facing gutters. |
 
   Scenario: Drag the Original scrollbar thumb toward the bottom
-    Given the comparison has both panes at the top
+    Given both panes are unfolded at the top with Find closed
     When I drag the Original scrollbar thumb toward the bottom
     Then the same line remains level across both panes before I release the thumb
 
   Scenario: Drag the Modified scrollbar thumb to the top
-    Given the comparison has both panes near the bottom
+    Given both panes are unfolded near the bottom with Find closed
     When I drag the Modified scrollbar thumb to the top
     Then both panes show line 1 before release and the headings remain fixed
+
+  Scenario: Open an empty Find row in Original
+    Given both Find rows are closed
+    And Original has focus without a selection or a previous query
+    And both panes show line 1
+    When I open Find
+    Then only Original shows a Find row below its heading
+    And the counter reads 0/0 and both navigation arrows are unavailable
+    And the row has case and whole word controls without a Replace button
+    And the first line moves down only in Original
+
+  Scenario Outline: Find the selected text in <pane>
+    Given both Find rows are closed
+    And I select “<text>” on line 10 of <pane>
+    When I open Find
+    Then the query in <pane> contains “<text>” with its text selected
+    And the counter reads 1/1
+    And the other pane has no Find row
+
+    Examples:
+      | pane     | text          |
+      | Original | progress: 72. |
+      | Modified | progress: 84. |
+
+  Scenario Outline: Search <pane> for “<query>” without changing the other revision
+    Given only <pane> has Find open with an empty query
+    When I enter “<query>” in Find
+    Then the counter reads <count>
+    And the other pane has no highlighted match
+
+    Examples:
+      | pane     | query     | count |
+      | Original | schedule  | 1/1   |
+      | Modified | schedule  | 0/0   |
+      | Original | milestone | 0/0   |
+      | Modified | milestone | 1/1   |
+
+  Scenario: Reveal the end of the schedule sentence
+    Given Original shows 1/1 for “schedule” outside the visible width
+    And both panes have room to scroll down to line 38
+    When I press Return in Find
+    Then Original reveals “schedule” on line 38
+    And both panes move by the same vertical distance
+    And Modified keeps its horizontal position
+
+  Scenario: Return focus to Original after Find
+    Given Original shows “schedule” on line 38 with Find open
+    And the full end of the schedule sentence is visible
+    And Modified has no Find row and both panes are unfolded
+    When I press Escape
+    Then Find closes and Original regains focus
+    And the two rows on line 38 align again
+    And the end of the schedule sentence remains visible
+
+  Scenario: Match case in Original
+    Given Original shows eight matches for “progress” with both filters off
+    When I enable case-sensitive matching
+    Then six matches remain and neither capitalized “Progress” matches
+
+  Scenario: Find whole words in Modified
+    Given Modified shows four matches for “project” with both filters off
+    When I enable Whole Word
+    Then only “Project” in “Project overview” matches on line 37
+
+  Scenario Outline: Move between repeated matches in <pane> with <key>
+    Given Find in <pane> highlights “<query>” on line <start>
+    When I press <key> in Find
+    Then the active match moves to line <end>
+    And the counter reads <count>
+
+    Examples:
+      | pane     | query | start | key          | end | count |
+      | Original | gap_3 | 44    | Return       | 51  | 2/2   |
+      | Original | gap_3 | 51    | Shift+Return | 44  | 1/2   |
+      | Modified | gap_4 | 44    | Return       | 51  | 2/2   |
+      | Modified | gap_4 | 51    | Shift+Return | 44  | 1/2   |
+
+  Scenario: Reject replacement in Modified
+    Given Modified has focus with “84” selected on line 10
+    When I press the Replace shortcut
+    Then Find opens with “84” selected and the counter reads 1/1
+    And no replacement field appears
+    And Modified still shows 84 and Original still shows 72

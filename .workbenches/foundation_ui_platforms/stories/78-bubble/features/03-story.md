@@ -117,6 +117,7 @@ The read hint says “Read today at 4:32 PM”. The information button shows “
 Clicking it opens “Build command failed” above “The workspace lockfile could not be found.”
 
 ```gherkin
+Rule: Expanding a review preserves nearby messages
 Scenario: Expand the review without changing its neighbors
   Given the opening sentence reads "The accessibility review found two focus states that need more contrast."
   When I press Show more
@@ -136,9 +137,11 @@ Searching for `bubble` leaves only **Bubble**. Keep the heading and status name 
 
 The live image shows seven variant messages. The dark theme uses a light outgoing bubble and a dark incoming bubble.
 The first reaction exposes “👍 2” with the help text “Like this message”. The sparkle has no separate action.
-After scrolling, Show more changes to Show less. Show error details opens a dialog. Escape removes that dialog and leaves Show less visible.
+After scrolling, Show more changes to Show less. Show error details opens a non-modal popover. Escape closes the popover and leaves Show less visible.
+The popover exposes the dialog role to assistive technology.
 
 ```gherkin
+Rule: Closing error details preserves the expanded review
 Scenario: Close error details without folding the review
   Given I expand the accessibility review
   And I open Show error details
@@ -185,6 +188,7 @@ The long message wraps after “width,” and “leading”. Only “alignment.�
 The final custom bubble uses the success color for text, 15 percent opacity for fill and 35 percent for its border.
 
 ```gherkin
+Rule: Dismissing an error preserves the expanded review
 Scenario: Dismiss the error without collapsing the review
   Given the review shows both extra sentences and Show less
   And the error panel shows "Build command failed"
@@ -221,6 +225,7 @@ In Rich content, preserve the entire paragraph below. Let the available width de
 > A longer message wraps naturally within the bubble's available width, preserving the shared text scale, comfortable reading rhythm, and leading alignment.
 
 ```gherkin
+Rule: The response expands in place and can collapse again
 Scenario: Reveal the two focus recommendations in place
   Given the muted bubble reads "The accessibility review found two focus states that need more contrast."
   When I choose Show more
@@ -236,6 +241,16 @@ Scenario: Collapse the same response
   And the control reads Show more
 ```
 
+### Keep static examples separate from actions
+
+The thumbs-up button has a hint. Activating it leaves both counts unchanged.
+The sparkle is text and takes no keyboard focus. The read indicator supplies a time without changing the reply.
+The documentation link opens the Kit site. Open report leaves the example unchanged.
+Show more and Show less control the review alone.
+Enter or Space on the information button opens the failure details.
+Escape restores the previous focus when focus is inside the popover. Check this with the information button focused before opening the popover.
+See `crates/base/src/popover.rs` lines 238–241 and `crates/story/src/stories/bubble_story.rs` lines 262–310.
+
 ### Kit window at 1600 × 1200
 
 ![Group precedes Links and buttons. The link and report action occupy separate bubbles.](../../../design/explorer-review/reference/states/kit-bubble.png)
@@ -244,7 +259,7 @@ Scenario: Collapse the same response
 
 ## Context
 
-Kit registers `BubbleStory` for this component. Compare all ten examples with the two Kit captures below.
+Kit registers `BubbleStory` for this component. Compare all ten examples with the two light captures and the Group image above.
 
 ## Actions
 
@@ -269,15 +284,15 @@ The gallery connects the example to user input. It leaves the application data u
 Feature: Bubble — Gallery acceptance
   Rule: The counts stay at two and one without a selection change
     Scenario: React to a single reply
-      Given Like this message has focus after one Tab from Back to components
+      Given Like this message has keyboard focus
       And the unselected button shows 👍 2 and the other reply shows ✨ 1
       When I press Space
       Then the counts stay at 👍 2 and ✨ 1 without a selection change
 
     Scenario: The reaction starts unselected
-      Given Back to components has focus when Bubble opens
+      Given the Reactions example is visible
       And the unselected button shows 👍 2 and the other reply shows ✨ 1
-      When I press Tab once
+      When I move keyboard focus to Like this message with Tab
       Then Like this message has visible keyboard focus
       And the counts stay at 👍 2 and ✨ 1 without a selection change
 ```

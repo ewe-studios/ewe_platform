@@ -29,6 +29,7 @@ Read stone, red, orange, yellow, green, cyan, blue, purple and pink from top to 
 Each row runs from dark at the left to light at the right.
 
 ```gherkin
+Rule: Color previews preserve the saved value until confirmation
 Scenario: Fill only the empty field
   Given both the accent and first field show #6366F1
   And I open Pick a color

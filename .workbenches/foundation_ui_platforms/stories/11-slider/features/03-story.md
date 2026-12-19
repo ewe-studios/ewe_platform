@@ -99,6 +99,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The first slider starts at 75. Its limits are −255 and 255. Each step changes the value by 15. Keep range and reverse examples independent.
 
 ```gherkin
+Rule: Volume changes stop at the scale limits
 Scenario: Stop at the end of the volume scale
   Given the default slider is enabled
   When I drag its thumb to the maximum
@@ -138,6 +139,7 @@ Speed starts at 1. Level starts at 0.
 ### Copy the current color
 
 ```gherkin
+Rule: The copied color reflects the current slider value
 Scenario: Copy a changed color
   Given I change a channel in Color Picker
   And the subtitle shows the new color value

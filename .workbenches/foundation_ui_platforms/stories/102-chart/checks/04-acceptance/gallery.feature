@@ -15,6 +15,8 @@ Feature: Chart in the component gallery
       | 608 | 2 |
       | 903 | 2 |
       | 904 | 3 |
+      | 1199 | 3 |
+      | 1200 | 4 |
 
   Scenario: Open Chart
     Given I have the component gallery open
@@ -22,7 +24,7 @@ Feature: Chart in the component gallery
     Then Visitors shows April through June 2025 with Desktop and Mobile in distinct colors
     And April 1 shows 222 desktop visits and 111 mobile visits and April 2 shows 97 and 48
     And the footer shows “Trending down by 19.4% this week” followed by TrendingDown
-    And each stacked height equals its two series combined
+    And both areas start at the same baseline and keep their individual heights
 
   Scenario: Read Traffic Sources
     Given the round charts are visible
@@ -113,7 +115,8 @@ Feature: Chart in the component gallery
     Given the visible charts have finished their opening animation
     And RotateCw precedes Replay on the fixed toolbar
     When I choose Replay
-    Then the visible cards repeat their opening animations with the same data and scroll position
+    Then the animated cards repeat their opening motion with the same data and scroll position
+    And Visitors by Device keeps all four segments of each stack visible when in view
 
   Scenario: Inspect June 2
     Given the four ACME Daily examples are visible
@@ -189,3 +192,96 @@ Feature: Chart in the component gallery
     When I hover over the 2024 Automotive node
     Then the tooltip shows Automotive and $87.60B without a growth figure
     And the node shows $87.60B above Automotive without a third line
+
+  Scenario Outline: Read the pointer value on card <number> in <card>
+    Given the gallery supports a pointer and card <number> shows <card> in gallery order
+    When I point to the <target> inside its plot
+    Then the tooltip contains exactly this text
+      """
+      <lines>
+      """
+
+    Examples:
+      | number | card | target | lines |
+      | 1 | Visitors | Apr 1 date column | Apr 1\nDesktop 222\nMobile 111 |
+      | 2 | Traffic Sources | Direct sector | Visitors 4820 (29.3%) |
+      | 3 | Browser Share | Chrome sector outside the hole | Share 63.4 (63.4%) |
+      | 4 | Plan Mix | Free sector away from the gap | Accounts 6420 (69.0%) |
+      | 5 | Revenue by Region | N. America sector | N. America 128400 (38.4%) |
+      | 6 | Product Score | Reliability spoke | Reliability\nAlpha 81 / 100 |
+      | 7 | Alpha vs Beta | Performance spoke | Performance\nAlpha 88\nBeta 72 |
+      | 8 | Review Grades | Performance spoke | Alpha 88 |
+      | 9 | Beta Profile | Performance spoke | Performance\nBeta 72 |
+      | 10 | Monthly Revenue | Jan column | Jan\nRevenue 38400 |
+      | 11 | Revenue by Region | N. America column | N. America\nRevenue 128400 |
+      | 12 | Visitors by Device | Apr 1 band | Apr 1\ndesktop 222\nmobile 111\ntablet 67\nwatch 28\ntotal 428 |
+      | 13 | Signups | Jan column | Jan\nSignups 437 |
+      | 14 | Orders | Jan column from bottom | Jan\nOrders 1479 |
+      | 15 | Refunds | Jan column from top | Jan\nRefunds 49 |
+      | 16 | Top Products | Pro plan row from left | Pro plan\nUnits 3240 |
+      | 17 | Page Views | /pricing row from right | /pricing\nViews 18400 |
+      | 18 | Net Cash Flow | Jun column below zero | Jun 2025\nNet -$900 |
+      | 19 | Downloads | Jan gradient column from bottom | Jan\nDownloads 2051 |
+      | 20 | Refunds | Jan gradient column from top | Jan\nRefunds 49 |
+      | 21 | Page Views | /pricing gradient row from left | /pricing\nViews 18400 |
+      | 22 | Top Products | Pro plan gradient row from right | Pro plan\nUnits 3240 |
+      | 23 | Sessions | Jan rounded gradient column | Jan\nSessions 29237 |
+      | 24 | Orders | Jan diagonal gradient column | Jan\nOrders 1479 |
+      | 25 | Monthly Recurring Revenue | Jan point | Jan\nMRR $39K |
+      | 26 | Conversion Rate | Jan point | Jan\nConversion % 2.33 |
+      | 27 | Active Subscriptions | Jan point | Jan\nSubscriptions 1208 |
+      | 28 | Deploys | Jan point | Jan\nDeploys 19 |
+      | 29 | Active Users | Jan point | Jan\nActive users 8921 |
+      | 30 | Sessions | Jan point | Jan\nSessions 29237 |
+      | 31 | Revenue vs Last Year | Jan point | Jan\n2025 $38K\n2024 $32K\nChange +20.4% |
+      | 32 | Intraday Price | 09:30 point | 09:30\nPrice 148.39 |
+      | 33 | ACME Daily | Jun 2 slot, 80% body, labels every five | Jun 2\nOpen $181.36\nHigh $185.18\nLow $180.87\nClose $184.10 |
+      | 34 | ACME Daily | Jun 2 slot, 50% body, labels every five | Jun 2\nOpen $181.36\nHigh $185.18\nLow $180.87\nClose $184.10 |
+      | 35 | ACME Daily | Jun 2 slot, 100% body, labels every five | Jun 2\nOpen $181.36\nHigh $185.18\nLow $180.87\nClose $184.10 |
+      | 36 | ACME Daily | Jun 2 slot, 80% body, labels every ten | Jun 2\nOpen $181.36\nHigh $185.18\nLow $180.87\nClose $184.10 |
+      | 37 | TSLA Income Statement | 2025 Automotive rectangle | Automotive $82.06B |
+      | 38 | TSLA Income Statement | 2024 Automotive rectangle | Automotive\n$87.60B |
+
+  Scenario: Compare the opening curve
+    Given Signups has settled with normal motion
+    When I choose Replay
+    Then its bars reach about 68 percent of their final heights after 250 milliseconds of drawing
+    And they reach about 94 percent after 500 milliseconds and full height after one second
+
+  Scenario: Finish immediately with reduced motion
+    Given reduced motion is active and Monthly Revenue is visible
+    When I choose Replay
+    Then all revenue bars appear at their final heights without growing from zero
+
+  Scenario: Read the two Visitors values separately
+    Given the gallery supports a pointer and Visitors shows May 16
+    When I point to May 16
+    Then the guide shows an upper dot at 338 and a lower dot at 169
+    And the tooltip shows Desktop 338 and Mobile 169 without a total
+
+  Scenario: Separate the grade badge from the number
+    Given the gallery supports a pointer and Review Grades shows an A under Performance
+    When I point along the top spoke inside the grid
+    Then a dot marks 88 and the tooltip shows only Alpha 88
+
+  Scenario: Compare a printed amount with its raw value
+    Given the gallery supports a pointer and the regional bar chart shows $128K above N. America
+    When I point inside that column
+    Then the tooltip shows N. America and Revenue 128400
+
+  Scenario: Inspect the unused time range
+    Given the gallery supports a pointer and the last price point is 14:41
+    When I point inside the empty plot near 16:00
+    Then the guide remains at 14:41 and the tooltip shows Price 150
+    And no new price point appears after 14:41
+
+  Scenario: Leave the node for its ribbon
+    Given Automotive shows a tooltip in the 2025 statement
+    When I move to the middle of its ribbon
+    Then the tooltip disappears and unrelated ribbons recover their original opacity
+
+  Scenario: Replay beside the custom stack
+    Given Visitors by Device and Signups appear together after all bars settle
+    When I choose Replay
+    Then all four parts of each device stack remain visible
+    And Signups grows again from zero without moving the card or toolbar

@@ -63,7 +63,7 @@ I open the application and find the Button control.
 #### Activities
 
 - I compare each choice with its check in Options.
-- I compare the [42 examples](checks/04-acceptance/gallery.feature) with the [Kit captures](research/01-source.md#reference-images).
+- I compare the [gallery examples](checks/04-acceptance/gallery.feature) with the [Kit captures](research/01-source.md#reference-images).
 
 ## Entities and aggregates
 

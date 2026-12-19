@@ -77,6 +77,7 @@ Start at 25% with Loading off. The value menu offers 0%, 25%, 75% and 100%. Mark
 The Play triangle restarts the value at zero. Add two percentage points every 15 milliseconds. Stop after 50 increments.
 
 ```gherkin
+Rule: A determinate upload can replay its progress
 Scenario: Replay a determinate upload
   Given I choose 75% with Loading off
   When I press Play

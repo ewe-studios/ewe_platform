@@ -179,6 +179,7 @@ Start on the first tab with editing enabled. The Rust example uses editor_previe
 Options separates Readonly, Font family, Font size and Completion highlight. The completion choices are Prefix, Contains and Characters.
 
 ```gherkin
+Rule: Readonly mode protects the source text
 Scenario: Protect the source in Readonly mode
   Given I enable Readonly and select "Everything is moving on schedule." in the Rust sample
   When I type replacement text
@@ -194,6 +195,7 @@ The desktop sidebar places **Editor** at position 28, counting Introduction as t
 The filter `editor` returns Editor Diff, Editor in that order. Initially it opens Editor Diff.
 
 ```gherkin
+Rule: The exact Editor title opens the code editor gallery
 Scenario: Choose Editor among matching titles
   Given the sidebar search contains "editor"
   When I choose the row named "Editor"
@@ -268,6 +270,7 @@ The two rows for log span x 344–665 and y 261–324.
 | Characters | log | dialog_log, catalog |
 
 ```gherkin
+Rule: Editor completions preserve match order and insert the selected text
 Scenario: Insert the second character match
   Given Characters is active and I type fl on an empty line
   And the menu highlights f and l separately in profile
@@ -291,6 +294,7 @@ The two-row menu for log starts eight pixels farther right and ends near y 324.
 ### Filter and dismiss suggestions
 
 ```gherkin
+Rule: Substring completions leave text intact until the user selects one
 Scenario: Find a substring twice in the same suggestion
   Given I select Contains under Completion highlight
   When I type log on an empty line
@@ -321,6 +325,7 @@ The two filter centers sit near x 700 and 716. The arrows sit near x 750 and 778
 The count starts at x 795. The close cross sits near x 914.
 
 ```gherkin
+Rule: A locked editor supports search and folding while protecting source text
 Scenario: Search across the two spellings on line 2
   Given both search filters are off in the read-only Code document
   When I search for progress
@@ -372,6 +377,25 @@ Scenario: Reject replacement in Readonly
   Then the field declaration still reads progress: f32,
   And the rest of the document stays unchanged
 ```
+
+### Editing checks that still need live evidence
+
+These expectations come from Kit source. Capture the selection, the folded lines and the completion menu separately.
+The source requests a 420 pixel tab strip. Check the visible underline and Options alignment at each window width.
+At 1141 by 1399 the second import wraps. At 1600 by 1200 both imports fit on single rows.
+
+- Drag across 72 on line 10. Replace only those digits. Undo and redo with Command+Z and Command+Shift+Z on Mac.
+- Double-click ProjectOverview to select the word. Triple-click to select the line. Shift-click to extend the selection.
+- For inline indentation, place the caret immediately before Self. Tab adds four spaces there.
+- Fold lines 9 through 11. Keep both boundary lines visible. Expand before testing insertion and undo separately.
+- Check the family name against installed fonts. A menu check alone cannot establish which font draws the text.
+- Open Options with suggestions visible. Check whether the list stays open before expecting the new matching mode to refresh it.
+- Compare each draft before and after changing tabs. Check selection and undo separately.
+- Verify history after enabling Readonly. The active editor clears its undo and redo history when it stops accepting edits.
+
+Read `crates/story/src/stories/editor_story.rs` lines 422–513 for the menu and toolbar.
+Under `crates/base/src/input/`, see `base/state.rs` lines 1601–1614 and 3052–3107 and `base/undo_manager.rs` lines 344–350.
+See `editor/indent.rs` lines 312–324 and 411–448 and `editor/display_map/fold_map.rs` lines 440–450.
 
 ### Kit window at 1600 × 1200
 

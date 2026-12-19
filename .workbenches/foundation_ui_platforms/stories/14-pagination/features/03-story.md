@@ -71,6 +71,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Default starts at 5 of 10. Visible Pages starts at 1 of 50 with ten visible page links configured. Compact starts at 3 of 10. Disabled stays at 4 of 10.
 
 ```gherkin
+Rule: Page controls maintain separate positions
 Scenario: Isolate page navigation
   Given the four examples show their initial pages
   When I press Next in Default
@@ -105,6 +106,7 @@ Their center lines are y 273, 454, 616 and 778. The compact chevrons sit at x 58
 Each gap has the accessible name More pages. Previous and Next retain their names in Compact Style.
 
 ```gherkin
+Rule: Gap menus expose skipped page numbers
 Scenario: Inspect all hidden choices at the start
   Given Visible Pages shows 1, 2, 3, 4, 5, a gap and 50
   And Previous is unavailable in that row

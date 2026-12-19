@@ -85,6 +85,7 @@ Product updates starts on above “New features and release notes.” Security a
 The long-label example wraps in 320 pixels and keeps the track width fixed.
 
 ```gherkin
+Rule: Security alerts use an independent switch
 Scenario: Enable security alerts independently
   Given both default settings show their initial states
   When I activate Security alerts
@@ -108,6 +109,7 @@ Searching for `switch` leaves only **Switch**. Keep the heading and status name 
 The thumb moves horizontally within the track. Its movement responds to a new selection before the first movement ends.
 
 ```gherkin
+Rule: An in-motion switch can reverse direction
 Scenario: Reverse before the thumb reaches the other side
   Given Product updates starts on
   And I switch it off

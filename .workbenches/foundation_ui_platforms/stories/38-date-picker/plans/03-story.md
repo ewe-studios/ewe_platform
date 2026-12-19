@@ -2,11 +2,18 @@
 
 This revision awaits owner review. Product work stays paused. See the [feature](../features/03-story.md) and [source record](../research/01-source.md).
 
-## Test plan
+## Foundation application fixture test plan
 
-1. Set up the example so that the Empty range draft starts on 29 February 2028.
-2. I choose 3 March 2028.
+1. Set up the example so that the Foundation empty range draft runs from 29 February to 3 March 2028.
+2. Activate Confirm.
 3. Verify that the picker closes and the field displays both dates.
+
+Run the [Foundation confirmation cases](../checks/04-acceptance/confirmation.feature) in their separate application fixture.
+Record the runtime result separately. Runtime proof is pending.
+
+## Kit gallery test plan
+
+Choose 29 February and 3 March 2028 in Empty range. Verify that the second date closes the picker.
 
 Open the matching example in the gallery. Check every section, preset, disabled boundary, time edit and birthday limit. Repeat the range case in preview.
 

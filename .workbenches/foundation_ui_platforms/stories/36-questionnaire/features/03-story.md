@@ -105,6 +105,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The three choices read First choice, Second choice and Third choice. Up and Down include the freeform answer in the focus order.
 
 ```gherkin
+Rule: Custom answer input takes priority over questionnaire shortcuts
 Scenario: Type a custom answer without firing shortcuts
   Given I focus the field with the prompt "Type without triggering A, B, or C…"
   When I type ABC
@@ -178,6 +179,7 @@ The initial page exposes Submit. The window does not expose the individual quest
 ### Kit window at 1600 × 1200
 
 ```gherkin
+Rule: Setup opens over the current access card
 Scenario: Open the setup dialog without replacing the access card
   Given the Workspace access card asks who can use this workspace
   When I choose Open Questionnaire Dialog

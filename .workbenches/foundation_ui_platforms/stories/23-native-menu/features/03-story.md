@@ -77,6 +77,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Open Recent contains project-a and project-b. Its More submenu contains project-c and project-d. Keep the disabled item unavailable.
 
 ```gherkin
+Rule: The native menu preserves the checked option
 Scenario: Retain a native menu check
   Given I right-click the Builder example and toggle Word Wrap
   When I right-click the same example again
@@ -92,6 +93,7 @@ The desktop sidebar places **NativeMenu** at position 47, counting Introduction 
 The filter `menu` returns Menu, NativeMenu in that order. Initially it opens Menu.
 
 ```gherkin
+Rule: The exact NativeMenu title opens the native menu example
 Scenario: Choose NativeMenu among matching titles
   Given the sidebar search contains "menu"
   When I choose the row named "NativeMenu"
@@ -120,6 +122,7 @@ Disabled item has no action. Word Wrap starts checked. It shares the same state 
 The other commands add no result text to the story.
 
 ```gherkin
+Rule: The menu button reports the native Word Wrap setting
 Scenario: Read the same Word Wrap choice from the button
   Given Word Wrap starts checked in the first right-click menu
   When I select Word Wrap there

@@ -83,6 +83,7 @@ The left branch displays the GitHub symbol and main. The hint says “Git branch
 On the right, UTF-8 and Rust follow the position. Their actions report “Select encoding” and “Select language”.
 
 ```gherkin
+Rule: The cursor position item can open its action
 Scenario: Activate the cursor position
   Given the Editor status bar shows "Ln 12, Col 34"
   When I click that position
@@ -98,6 +99,7 @@ The desktop sidebar places **StatusBar** at position 71, counting Introduction a
 The filter `bar` returns Scrollbar, Sidebar, StatusBar, Toolbar in that order. Initially it opens Scrollbar.
 
 ```gherkin
+Rule: The exact StatusBar title opens the status controls
 Scenario: Choose StatusBar among matching titles
   Given the sidebar search contains "bar"
   When I choose the row named "StatusBar"

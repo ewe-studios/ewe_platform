@@ -28,6 +28,7 @@ The white box opens to its left at x 420–570. It reads Dec, 2025 $62K, 2024 $4
 The change is green. Keep both year rows even when the pointer lies closer to one area.
 
 ```gherkin
+Rule: The area chart distinguishes completed and unfinished trading sessions
 Scenario: Cross into the unfinished trading session
   Given the December comparison is visible
   When I point to 10:16 in Intraday Price

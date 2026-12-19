@@ -82,6 +82,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Use the center of a tab group to join it. Use a group edge to split it. Resize side docks from the inner edge.
 
 ```gherkin
+Rule: Dock tabs can join an existing tab group
 Scenario: Move a tab into an existing group
   Given Explorer and Editor are in separate groups
   When I drop the Explorer tab in the center of Editor
@@ -126,6 +127,7 @@ Options lists Panel style, Lock layout, Tab close buttons, Collapsed bottom tab 
 Panel style offers Auto and Tab bar. Editor alone cannot close.
 
 ```gherkin
+Rule: Reopening a dock tab restores its group
 Scenario: Restore a closed tab to its own group
   Given I save the initial workspace with Save layout
   And I turn on Tab close buttons and close Preview

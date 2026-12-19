@@ -8,7 +8,8 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 - [View 2](../../../../design/explorer-review/reference/light/12-carousel-page2.jpg)
 
 Use the [measured visual comparison](visuals.md) for every section.
-Run the 31 gallery examples and the extra bounded navigation check in both simulated modes.
+Run the 55 gallery examples and the extra bounded navigation check in both simulated modes.
+The gallery file has 41 standalone scenarios and 14 example rows across three outlines.
 Use a fresh fixture for each Rust test. Record the first mismatch and its actual value.
 The two drag cases test gallery requirements. The still images cannot prove drag behavior.
 
@@ -36,6 +37,7 @@ Run `size_preserves_positions` in both modes. Check all six sections after each 
 
 `backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/carousel/spec.rs` covers 27 individual examples and four size transitions.
 `backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/carousel/desktop.rs` registers 29 tests per mode, including the extra `bounded` test.
+The current mapping covers 31 of the 55 gallery examples.
 The `long_drag` and `short_drag` tests hold the pointer at 65 and 10 percent travel before release.
 
 Run the four outline rows in order inside `size_preserves_positions`. Set the six positions once.
@@ -49,3 +51,40 @@ After each choice, `check_size` verifies all six positions and the new control d
 | 2 | XSmall | Small | 24 |
 | 3 | Small | Large | 32 |
 | 4 | Large | Medium | 32 |
+
+
+## Check Vertical in Kit
+
+Use the pinned macOS preview at Medium size and default text scale. Check the active window before each input and capture.
+Use a new run if focus changes unexpectedly. Record which inputs the run proves.
+
+1. Open Carousel. Scroll beside the cards to show the complete Vertical surface and a gap on each side.
+2. Capture 1 above 2. Derive both control centers from the viewport and screenshot scale.
+3. Hover over each projected arrow center. Click the Next center. Check that neither arrow appears and the cards stay in place.
+4. Click card 1 without dragging. Check that the viewport has no keyboard focus ring.
+5. Press Down, Right and Up in order. Capture the settled result after each input.
+6. Expect 2 above 3 after Down and Right. Expect 1 above 2 after Up.
+7. Use Tab or Shift-Tab to reach the viewport ring. Repeat Down and Up with the ring visible.
+
+The pointer check tests the arrow’s hit area. The card click tests focus for keyboard navigation.
+Use [archive geometry](visuals.md#vertical-archive-geometry) to locate the buttons and [source](../../research/01-source.md#vertical-clipping) to explain the clip.
+
+
+### Recorded macOS observations
+
+The live capture is 1456 × 1762 pixels for a 728 × 881-point window.
+The baseline shows 1 above 2. Hover over each projected center leaves both arrows hidden.
+A click on card 1 leaves the viewport without a keyboard ring. Down then shows 2 above 3.
+Right leaves 2 above 3 in a separate guarded run.
+The input guard stopped when preview focus changed. Up, clicking the projected Next center and the Tab sequence remain unverified.
+
+Find the local captures under `.artefacts/kit-spec-review/carousel-proof/` from the worktree root.
+
+| Capture | Observation |
+| --- | --- |
+| `vertical-locate.png` | The baseline shows 1 above 2. |
+| `vertical-hover-previous.png` | Hover at the projected Previous center leaves both arrows hidden. |
+| `vertical-hover-next.png` | Hover at the projected Next center leaves both arrows hidden. |
+| `vertical-click.png` | The viewport has no keyboard ring after a click on card 1. |
+| `vertical-down.png` | Down changes the visible cards to 2 above 3. |
+| `vertical-right.png` | Right leaves 2 above 3. |

@@ -83,6 +83,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Name offers Mr., Mrs., Ms. and Dr. The Bio instruction reads “Use at most 100 words to describe yourself.”
 
 ```gherkin
+Rule: Form layout changes preserve entered values
 Scenario: Reflow the form without losing input
   Given I have edited Name and Email
   When I change Multiple columns under Options
