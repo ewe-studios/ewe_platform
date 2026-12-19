@@ -147,6 +147,7 @@ Read each source location from the Kit `crates` directory.
 Keep Fruits, Vegetables and Beverages separate. Within Vegetables show Carrots, Broccoli and Spinach in order before filtering.
 
 ```gherkin
+Rule: Food results stay grouped during selection
 Scenario: Choose from grouped food results
   Given I open the grouped food list with Broccoli disabled
   When I try to select Broccoli
@@ -188,6 +189,7 @@ The grouped example starts with Apples. The separate Disabled items example also
 | offee | Beverages | Coffee | Coffee |
 
 ```gherkin
+Rule: A typed university can become a new choice
 Scenario: Add the current search as a university
   Given the university list contains Harvard University, MIT, Stanford and Cambridge
   And I search for "North Campus"
@@ -229,6 +231,7 @@ Icons starts with Select industry category. The open list offers Search… and t
 | Entertainment | [Star](../../../design/kit-icons/star.svg) |
 
 ```gherkin
+Rule: The closed industry field preserves the selected icon
 Scenario: Carry a matching industry icon into the closed field
   Given I search for Education in Icons
   When I choose Education as the only value
@@ -260,6 +263,7 @@ At the bottom scroll limit, Overflow opens below y 542. Count opens above its tr
 Both lists keep Search… first and Qwik last.
 
 ```gherkin
+Rule: Custom combobox lists keep disabled and new results distinct
 Scenario: Highlight a disabled vegetable
   Given Groups shows Apples and the query Vegetables highlights Carrots
   When I press Down once
@@ -315,6 +319,7 @@ In Rich items the selected Next.js row has its check near x 589 and a dark Featu
 The other four rows have no badge.
 
 ```gherkin
+Rule: Combobox variants preserve their selection limits and indicators
 Scenario: Reach the two-choice limit
   Given React is checked in Maximum selections
   When I choose Nextjs

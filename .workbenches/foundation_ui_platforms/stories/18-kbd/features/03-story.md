@@ -55,6 +55,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The default row includes the minus and plus shortcuts, Escape, Backspace, slash and Enter. Preserve the outlined treatment in the second section.
 
 ```gherkin
+Rule: Literal key labels keep their text
 Scenario: Keep literal key labels intact
   Given the Label row is visible
   When I read the keycaps in order
@@ -87,6 +88,7 @@ Outlined adds a one-pixel border and uses the page background. Default uses a mu
 Each example centers a wrapping row up to 560 pixels wide with eight-pixel gaps.
 
 ```gherkin
+Rule: Key symbols remain distinct from literal labels
 Scenario: Read literal labels alongside key symbols
   Given Label shows Esc, ⌘1–9, ↑↓ and Enter / Tab
   When the available width forces a new row

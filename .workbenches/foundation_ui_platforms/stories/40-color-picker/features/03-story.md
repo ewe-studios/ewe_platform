@@ -67,6 +67,7 @@ Read each source location from the Kit `crates` directory.
 The preview pairs a filled swatch with a monospace hexadecimal value. Each framed Color Select opens across its full width.
 
 ```gherkin
+Rule: The accent color can be previewed
 Scenario: Preview an accent color
   Given the empty Color Select says "Pick a color"
   When I choose a new accent in Theme Color
@@ -82,6 +83,7 @@ The desktop sidebar places **ColorPicker** at position 17, counting Introduction
 The filter `picker` returns ColorPicker, DatePicker in that order. Initially it opens ColorPicker.
 
 ```gherkin
+Rule: The exact ColorPicker title opens the color picker page
 Scenario: Choose ColorPicker among matching titles
   Given the sidebar search contains "picker"
   When I choose the row named "ColorPicker"

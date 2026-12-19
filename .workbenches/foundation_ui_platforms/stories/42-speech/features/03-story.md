@@ -66,6 +66,7 @@ The custom recognizer uses the script “Speech input turns what you say into te
 The system recognizer depends on device support. The script applies only to the custom example.
 
 ```gherkin
+Rule: Partial speech results extend the active phrase
 Scenario: Extend a single partial phrase
   Given the custom recognizer shows a partial first sentence
   When the next word arrives
@@ -122,6 +123,7 @@ Only a nonempty final result inserts text in the associated field. An error prod
 On the web, the scripted recognizer receives generated sound every 100 milliseconds. The system example uses its own availability.
 
 ```gherkin
+Rule: Speech recognition preserves the phrase when stopped early
 Scenario: Finish partway through the first phrase
   Given the empty custom field has received 14400 samples
   And the transcript reads "Speech input turns"

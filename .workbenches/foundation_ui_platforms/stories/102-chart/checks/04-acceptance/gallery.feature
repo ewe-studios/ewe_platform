@@ -196,48 +196,51 @@ Feature: Chart in the component gallery
   Scenario Outline: Read the pointer value on card <number> in <card>
     Given the gallery supports a pointer and card <number> shows <card> in gallery order
     When I point to the <target> inside its plot
-    Then the tooltip reads “<lines>” with ↓ marking each line break
+    Then the tooltip contains exactly this text
+      """
+      <lines>
+      """
 
     Examples:
       | number | card | target | lines |
-      | 1 | Visitors | Apr 1 date column | Apr 1 ↓ Desktop 222 ↓ Mobile 111 |
+      | 1 | Visitors | Apr 1 date column | Apr 1\nDesktop 222\nMobile 111 |
       | 2 | Traffic Sources | Direct sector | Visitors 4820 (29.3%) |
       | 3 | Browser Share | Chrome sector outside the hole | Share 63.4 (63.4%) |
       | 4 | Plan Mix | Free sector away from the gap | Accounts 6420 (69.0%) |
       | 5 | Revenue by Region | N. America sector | N. America 128400 (38.4%) |
-      | 6 | Product Score | Reliability spoke | Reliability ↓ Alpha 81 / 100 |
-      | 7 | Alpha vs Beta | Performance spoke | Performance ↓ Alpha 88 ↓ Beta 72 |
+      | 6 | Product Score | Reliability spoke | Reliability\nAlpha 81 / 100 |
+      | 7 | Alpha vs Beta | Performance spoke | Performance\nAlpha 88\nBeta 72 |
       | 8 | Review Grades | Performance spoke | Alpha 88 |
-      | 9 | Beta Profile | Performance spoke | Performance ↓ Beta 72 |
-      | 10 | Monthly Revenue | Jan column | Jan ↓ Revenue 38400 |
-      | 11 | Revenue by Region | N. America column | N. America ↓ Revenue 128400 |
-      | 12 | Visitors by Device | Apr 1 band | Apr 1 ↓ desktop 222 ↓ mobile 111 ↓ tablet 67 ↓ watch 28 ↓ total 428 |
-      | 13 | Signups | Jan column | Jan ↓ Signups 437 |
-      | 14 | Orders | Jan column from bottom | Jan ↓ Orders 1479 |
-      | 15 | Refunds | Jan column from top | Jan ↓ Refunds 49 |
-      | 16 | Top Products | Pro plan row from left | Pro plan ↓ Units 3240 |
-      | 17 | Page Views | /pricing row from right | /pricing ↓ Views 18400 |
-      | 18 | Net Cash Flow | Jun column below zero | Jun 2025 ↓ Net -$900 |
-      | 19 | Downloads | Jan gradient column from bottom | Jan ↓ Downloads 2051 |
-      | 20 | Refunds | Jan gradient column from top | Jan ↓ Refunds 49 |
-      | 21 | Page Views | /pricing gradient row from left | /pricing ↓ Views 18400 |
-      | 22 | Top Products | Pro plan gradient row from right | Pro plan ↓ Units 3240 |
-      | 23 | Sessions | Jan rounded gradient column | Jan ↓ Sessions 29237 |
-      | 24 | Orders | Jan diagonal gradient column | Jan ↓ Orders 1479 |
-      | 25 | Monthly Recurring Revenue | Jan point | Jan ↓ MRR $39K |
-      | 26 | Conversion Rate | Jan point | Jan ↓ Conversion % 2.33 |
-      | 27 | Active Subscriptions | Jan point | Jan ↓ Subscriptions 1208 |
-      | 28 | Deploys | Jan point | Jan ↓ Deploys 19 |
-      | 29 | Active Users | Jan point | Jan ↓ Active users 8921 |
-      | 30 | Sessions | Jan point | Jan ↓ Sessions 29237 |
-      | 31 | Revenue vs Last Year | Jan point | Jan ↓ 2025 $38K ↓ 2024 $32K ↓ Change +20.4% |
-      | 32 | Intraday Price | 09:30 point | 09:30 ↓ Price 148.39 |
-      | 33 | ACME Daily | Jun 2 slot, 80% body, labels every five | Jun 2 ↓ Open $181.36 ↓ High $185.18 ↓ Low $180.87 ↓ Close $184.10 |
-      | 34 | ACME Daily | Jun 2 slot, 50% body, labels every five | Jun 2 ↓ Open $181.36 ↓ High $185.18 ↓ Low $180.87 ↓ Close $184.10 |
-      | 35 | ACME Daily | Jun 2 slot, 100% body, labels every five | Jun 2 ↓ Open $181.36 ↓ High $185.18 ↓ Low $180.87 ↓ Close $184.10 |
-      | 36 | ACME Daily | Jun 2 slot, 80% body, labels every ten | Jun 2 ↓ Open $181.36 ↓ High $185.18 ↓ Low $180.87 ↓ Close $184.10 |
+      | 9 | Beta Profile | Performance spoke | Performance\nBeta 72 |
+      | 10 | Monthly Revenue | Jan column | Jan\nRevenue 38400 |
+      | 11 | Revenue by Region | N. America column | N. America\nRevenue 128400 |
+      | 12 | Visitors by Device | Apr 1 band | Apr 1\ndesktop 222\nmobile 111\ntablet 67\nwatch 28\ntotal 428 |
+      | 13 | Signups | Jan column | Jan\nSignups 437 |
+      | 14 | Orders | Jan column from bottom | Jan\nOrders 1479 |
+      | 15 | Refunds | Jan column from top | Jan\nRefunds 49 |
+      | 16 | Top Products | Pro plan row from left | Pro plan\nUnits 3240 |
+      | 17 | Page Views | /pricing row from right | /pricing\nViews 18400 |
+      | 18 | Net Cash Flow | Jun column below zero | Jun 2025\nNet -$900 |
+      | 19 | Downloads | Jan gradient column from bottom | Jan\nDownloads 2051 |
+      | 20 | Refunds | Jan gradient column from top | Jan\nRefunds 49 |
+      | 21 | Page Views | /pricing gradient row from left | /pricing\nViews 18400 |
+      | 22 | Top Products | Pro plan gradient row from right | Pro plan\nUnits 3240 |
+      | 23 | Sessions | Jan rounded gradient column | Jan\nSessions 29237 |
+      | 24 | Orders | Jan diagonal gradient column | Jan\nOrders 1479 |
+      | 25 | Monthly Recurring Revenue | Jan point | Jan\nMRR $39K |
+      | 26 | Conversion Rate | Jan point | Jan\nConversion % 2.33 |
+      | 27 | Active Subscriptions | Jan point | Jan\nSubscriptions 1208 |
+      | 28 | Deploys | Jan point | Jan\nDeploys 19 |
+      | 29 | Active Users | Jan point | Jan\nActive users 8921 |
+      | 30 | Sessions | Jan point | Jan\nSessions 29237 |
+      | 31 | Revenue vs Last Year | Jan point | Jan\n2025 $38K\n2024 $32K\nChange +20.4% |
+      | 32 | Intraday Price | 09:30 point | 09:30\nPrice 148.39 |
+      | 33 | ACME Daily | Jun 2 slot, 80% body, labels every five | Jun 2\nOpen $181.36\nHigh $185.18\nLow $180.87\nClose $184.10 |
+      | 34 | ACME Daily | Jun 2 slot, 50% body, labels every five | Jun 2\nOpen $181.36\nHigh $185.18\nLow $180.87\nClose $184.10 |
+      | 35 | ACME Daily | Jun 2 slot, 100% body, labels every five | Jun 2\nOpen $181.36\nHigh $185.18\nLow $180.87\nClose $184.10 |
+      | 36 | ACME Daily | Jun 2 slot, 80% body, labels every ten | Jun 2\nOpen $181.36\nHigh $185.18\nLow $180.87\nClose $184.10 |
       | 37 | TSLA Income Statement | 2025 Automotive rectangle | Automotive $82.06B |
-      | 38 | TSLA Income Statement | 2024 Automotive rectangle | Automotive ↓ $87.60B |
+      | 38 | TSLA Income Statement | 2024 Automotive rectangle | Automotive\n$87.60B |
 
   Scenario: Compare the opening curve
     Given Signups has settled with normal motion

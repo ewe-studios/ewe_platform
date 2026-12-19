@@ -107,6 +107,7 @@ Immediate shows “Shows as soon as the pointer enters.” Default shows “Show
 Slow shows “Shows after 1 second.” Allow one second for a fresh pointer entry into Slow.
 
 ```gherkin
+Rule: Moving between hint triggers updates the active tooltip
 Scenario: Move between active hints
   Given I can see the hint for Immediate
   When I move directly onto Slow
@@ -128,6 +129,7 @@ A fresh hint starts four pixels low. It moves up and fades in over 150 milliseco
 A direct switch slides horizontally over 200 milliseconds. The box adjusts its width and height to the new message when necessary.
 
 ```gherkin
+Rule: Leaving early cancels the pending tooltip
 Scenario: Leave before the initial delay
   Given no hint is open and the switching interval has ended
   When I pass over Default for 200 milliseconds and leave
@@ -168,6 +170,7 @@ At 728 points wide, the two buttons share the same center at point 364.
 The pale red Remove me button measures about 96 points across. The neutral Restore button measures about 118 points.
 
 ```gherkin
+Rule: A tooltip can return when its trigger is restored
 Scenario: Remove the trigger
   Given Remove me offers “Clicking this button removes the trigger.”
   When I choose Remove me

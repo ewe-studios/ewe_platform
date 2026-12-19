@@ -95,6 +95,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The custom highlight uses a three-second sweep and a relative half-width of 0.45. Faster highlight sweep takes 900 milliseconds. Wider highlight band uses 0.55.
 
 ```gherkin
+Rule: The faster highlight repeats every 900 milliseconds while the text and separator stay fixed
 Scenario: Distinguish sweep speed from width
   Given the animated markers are visible
   When I follow the highlight across the faster example

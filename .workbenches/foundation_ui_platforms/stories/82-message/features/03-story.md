@@ -146,6 +146,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The first message pairs Alice and 10:24 AM with “Can you review this?” and Read. The reply pairs You and 10:25 AM with Delivered.
 
 ```gherkin
+Rule: Message metadata stays with its sender
 Scenario: Keep sender metadata on the correct side
   Given both messages appear in Alignment
   When I read the outgoing reply
@@ -162,6 +163,7 @@ The desktop sidebar places **Message** at position 45, counting Introduction as 
 The filter `message` returns Message, MessageScroller in that order. Initially it opens Message.
 
 ```gherkin
+Rule: The exact Message title opens message examples
 Scenario: Choose Message among matching titles
   Given the sidebar search contains "message"
   When I choose the row named "Message"

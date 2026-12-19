@@ -109,6 +109,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Render the pinned Kit README as selectable Markdown. The content has 16 pixels of horizontal padding and no extra panel padding.
 
 ```gherkin
+Rule: The welcome text can be read and selected
 Scenario: Read and select the introduction
   Given I open Introduction
   When I drag across a phrase in the document
@@ -145,6 +146,7 @@ The other end shows the theme name, version and [repository icon](../../../desig
 | Activate the repository icon | Open https://github.com/longbridge/gpui-kit. The hint reads “GPUI Component GitHub repository”. |
 
 ```gherkin
+Rule: Gallery filtering clears stale details and allows a new selection
 Scenario: Remove stale detail when the sidebar has no match
   Given I am reading Icon
   When I enter "zz-no-such-panel" in the sidebar search
@@ -190,6 +192,7 @@ Keep the top, search divider, row spacing and width fixed. The highlighted row h
 The sidebar, table, header and status strip all preview the dark colors. The query stays visible and the picker stays open.
 
 ```gherkin
+Rule: Theme previews can be canceled or confirmed
 Scenario: Cancel a theme preview
   Given Default Light is active on DataTable
   And the theme picker previews Default Dark

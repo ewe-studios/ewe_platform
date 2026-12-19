@@ -25,6 +25,7 @@ The first region contains two lines. Both lines and the space between them open 
 The two lower regions have separate borders and identical short menus.
 
 ```gherkin
+Rule: Numbered context commands remain available in nested menus
 Scenario: Use the deepest numbered command
   Given I open Settings, More, Even More and Deepest from the first region
   When I choose Leaf 2

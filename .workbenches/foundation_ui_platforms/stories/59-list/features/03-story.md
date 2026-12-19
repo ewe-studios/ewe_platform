@@ -62,6 +62,7 @@ The numbered destination centers the second row of the sixth section. Top and Bo
 With lazy loading active, allow one second per batch of 200. Stop loading at 6,000 total companies.
 
 ```gherkin
+Rule: Industry search preserves its groups during loading
 Scenario: Keep the search within industry groups during loading
   Given I search for part of a visible company name with reversed letter case
   When I reach the loading boundary with Lazy Load active
@@ -78,6 +79,7 @@ The desktop sidebar places **List** at position 41, counting Introduction as the
 The filter `list` returns DescriptionList, List, VirtualList in that order. Initially it opens DescriptionList.
 
 ```gherkin
+Rule: The exact List title opens the list gallery
 Scenario: Choose List among matching titles
   Given the sidebar search contains "list"
   When I choose the row named "List"
@@ -117,6 +119,7 @@ Keep the section numbers even when they skip values. Each complete section ends 
 The eight visible totals are 2, 1, 1, 1, 3, 2, 1 and 3. The image cuts off the Chemicals footer.
 
 ```gherkin
+Rule: Company rows keep their group identity during local moves
 Scenario: Keep two identically named companies in their own groups
   Given the list contains the two Veum Group rows in the original image
   When I search for "vEuM"
@@ -165,6 +168,7 @@ Go To offers Top, Selected, Section 5, Row 1 and Bottom. “Section 5, Row 1” 
 It centers the second row of the sixth section when present.
 
 ```gherkin
+Rule: Company lists support section moves and filtering during loading
 Scenario: Move a company across sections
   Given Draggable is on and I hold a company over the upper half of a different section's row
   And a rounded blue line two pixels thick appears five pixels above the target

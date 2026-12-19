@@ -19,6 +19,7 @@ Week starts selected between Day and Month. Selecting the current period again c
 The density row has Compact, Comfortable and Spacious. It starts clear.
 
 ```gherkin
+Rule: Changes stay within the active toggle group
 Scenario: Clear one group without changing the others
   Given I select Bold and Code
   And I choose Comfortable

@@ -58,7 +58,13 @@ def preflight(root: Path, args) -> None:
                         or data["main_agent"]["session_id"] != entry["session"]):
                     raise ValueError("Resume the published closed registry in the assigned worktree.")
                 continue
-            _check(entry, actual)
+            previous = Path(entry["root"])
+            # Git keeps the private worktree directory across an authorized move.
+            moved = (args.command == "resume" and args.takeover and root.name == name
+                     and entry["git_dir"] == actual["git_dir"] and previous.parent == root.parent
+                     and previous.name == entry["branch"] and not previous.exists() and not previous.is_symlink())
+            if not moved:
+                _check(entry, actual)
             data = registry.load(root, name)
             if (data["main_agent"]["session_id"] != entry["session"]
                     or data["main_agent"]["harness"] != entry["harness"]):

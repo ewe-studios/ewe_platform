@@ -38,7 +38,7 @@ def _read_thread(binary: str, target: str, root: Path) -> dict:
                     raise AdoptionError("The product did not return a thread summary.")
                 return {}
 
-            client = dict(name="letsagent", title="letsagent", version="2.11.0")
+            client = dict(name="letsagent", title="letsagent", version="2.12.0")
             if not request(dict(id=1, method="initialize", params=dict(clientInfo=client))):
                 return {}
             request(dict(method="initialized", params={}))

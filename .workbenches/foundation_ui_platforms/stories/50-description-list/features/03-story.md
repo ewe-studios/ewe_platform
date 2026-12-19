@@ -60,6 +60,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Options offers Vertical followed by Bordered. The border starts enabled. The long platform value lists macOS, Windows, Linux.
 
 ```gherkin
+Rule: Label and value pairs survive layout changes
 Scenario: Keep labels paired when changing orientation
   Given the summary has borders
   When I toggle Vertical
@@ -77,6 +78,7 @@ The desktop sidebar places **DescriptionList** at position 22, counting Introduc
 The filter `list` returns DescriptionList, List, VirtualList in that order. Initially it opens DescriptionList.
 
 ```gherkin
+Rule: The exact DescriptionList title opens the description list examples
 Scenario: Choose DescriptionList among matching titles
   Given the sidebar search contains "list"
   When I choose the row named "DescriptionList"
@@ -107,6 +109,7 @@ The description emphasizes Button, Input, Table, List, Select and DatePicker in 
 The repository address is text in the example.
 
 ```gherkin
+Rule: Stacked description lists can omit the borders
 Scenario: Stack the labels and remove the borders
   Given Vertical and Bordered are both checked
   When I turn Bordered off

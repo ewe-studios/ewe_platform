@@ -141,6 +141,7 @@ The failed image says “Network error · Click to retry”. The rejected image 
 Keep both states distinct from the uploading placeholder. The document retry reports “Retrying Q3 statement.pdf…”.
 
 ```gherkin
+Rule: Retry targets the failed image in the composer
 Scenario: Retry only the failed composer image
   Given the failed image and document are visible
   When I activate the image retry
@@ -184,6 +185,7 @@ Kit source under `crates/component/src` — `attachment.rs`.
 Scalable Vector Graphics (SVG) identifies the preview format. The caption reads “SVG · 1280 × 720”.
 
 ```gherkin
+Rule: A preview surface and its overlay action respond independently
 Scenario: Activate the preview surface
   Given the preview shows sdk-preview.svg
   When I press the picture away from Open

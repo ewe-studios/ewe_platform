@@ -73,6 +73,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Relative half-widths are 0.12, 0.30 and 0.60. The fixed band uses 48 pixels. The custom style combines a three-second sweep with 0.42.
 
 ```gherkin
+Rule: Shimmer moves across stationary text
 Scenario: Keep text fixed while highlights move
   Given Quick, Default and Relaxed start a sweep together
   When four seconds elapse
@@ -117,6 +118,7 @@ Use these strings from Kit `shimmer_story.rs`. The centered dots and ellipses be
 | Attachment | meeting-transcript.pdf<br>Extracting key discussion points |
 
 ```gherkin
+Rule: Shimmer examples distinguish cycle speeds and support restart
 Scenario: Compare sweep counts over one slow cycle
   Given all three Duration labels start together with motion enabled
   When four seconds elapse without interruption

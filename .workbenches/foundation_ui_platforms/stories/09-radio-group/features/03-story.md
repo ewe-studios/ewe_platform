@@ -27,6 +27,7 @@ In the [Medium example](../../08-radio/features/03-story.md), the delivery circl
 Their centers sit at x 546 on y 265, 313 and 361. Billing centers sit at x 546, 674 and 790 on y 518.
 
 ```gherkin
+Rule: An unavailable pickup option preserves the delivery choice
 Scenario: Keep the delivery choice when pickup is unavailable
   Given I choose Express delivery
   And I change billing from Yearly to Lifetime

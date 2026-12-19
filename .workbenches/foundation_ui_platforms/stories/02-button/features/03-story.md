@@ -198,6 +198,7 @@ The dropdown carets in the example above illustrate the shape. They do not open 
 Kit defines the size rules in `component/src/button/button.rs` lines 695–699 and 741–748 and `component/src/icon.rs` lines 265–269.
 
 ```gherkin
+Rule: Icon button size sets all six targets and symbols together
 Scenario Outline: Change all six icon targets together
   Given the Icon-only section shows six buttons with Loading off
   When I choose <size> in Size
@@ -242,6 +243,7 @@ The desktop sidebar places **Button** at position 10, counting Introduction as t
 The filter `button` returns Button, DropdownButton in that order. Initially it opens Button.
 
 ```gherkin
+Rule: The exact Button title opens the button gallery
 Scenario: Choose Button among matching titles
   Given the sidebar search contains "button"
   When I choose the row named "Button"
@@ -273,6 +275,7 @@ During loading, positions 1 and 6 show one broken circle with radius 9.
 Positions 2 through 5 show eight detached spokes around a clear center.
 
 ```gherkin
+Rule: Loading shows open rings at the ends and spokes between them
 Scenario: Distinguish the two moving shapes
   Given the six Medium buttons show their resting drawings
   When I turn on Loading
@@ -323,6 +326,7 @@ The first progress button has a primary background. The next three have normal b
 The percentages describe the circular marks. All four captions read “Installing...”.
 
 ```gherkin
+Rule: Confirm variants retain distinct appearances
 Scenario: Distinguish the two Confirm examples
   Given I open Button with Loading off
   When I read the Icons row
@@ -339,6 +343,7 @@ Multiple selection sits alone below it. The first four options and Multiple sele
 Shadow reads the current theme setting. Toggling Shadow changes the theme and leaves the four selection choices alone.
 
 ```gherkin
+Rule: Each settings group applies its own selection mode
 Scenario: Select two settings together
   Given Multiple selection is on and Compact is selected in Selection group
   When I choose Selected in that group
@@ -372,6 +377,7 @@ The frame around Custom size stays 58 pixels tall. The neighboring Custom color 
 The three purple labels keep their order. Only Icon Button has a Bell when Loading is off.
 
 ```gherkin
+Rule: Symbol size changes preserve target centers and allow a reset
 Scenario: Enlarge the drawings while keeping the target centers
   Given Medium is active with Loading off
   When I choose Large and return to the bottom

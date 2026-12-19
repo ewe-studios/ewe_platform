@@ -34,7 +34,11 @@ Never infer approval from a suggestion. Revisit a decision if new evidence chang
 
 ## Coordinate the workbench
 
-At startup, check the project root for `.workbenches/`.
+On each start from the primary checkout on `master`, run `discover` from the installed letsagent skill before installing hooks.
+Check `.agentbench/current.json` and registered worktrees. Prefer the requested name. Enter the single verified assignment before setup.
+If records conflict, report the candidates and preserve both checkouts. Never replace missing records during recovery.
+For a missing checkout, verify the remote branch and saved records before requesting approval for recovery.
+Check the assigned checkout for `.workbenches/`.
 For an existing workbench or new project work, load the letsbegin skill and follow `Coordinator.md`.
 In the source repository, start at `ewe-skills/skills/letsbegin/SKILL.md`.
 In a plugin installation, use the letsbegin skill directory for the following paths.
@@ -69,7 +73,7 @@ Record that approval in the task report and handover.
 
 A worktree is a checkout of the project. Assign one existing checkout to each worker.
 In letsagent, use only a linked checkout at `[project]/.worktrees/<name>`. The Git branch must be exactly `<name>`.
-Never use the primary checkout or `master`. Follow these rules after cloning too.
+Use the workbench name for the main checkout and branch. Keep all session writes off `master`, even after cloning.
 Keep the task, tests, fixes, diagnostics, temporary files and follow-up work in the assigned checkout.
 Get explicit owner approval before creating another checkout.
 
@@ -78,7 +82,10 @@ Remember each worktree path relative to the primary project directory. Keep the 
 Verify `Worktree: .worktrees/gallery` in `.worktrees/gallery/.agentbench/gallery/main-agent.md` for branch `gallery`.
 A worker on branch `browser-check` shows `Worktree: .worktrees/browser-check` in `.worktrees/gallery/.agentbench/gallery/workers/browser.md`.
 A worker sharing your checkout has the same worktree path and branch as you.
-If the branch is `master` or no branch is active, ask the owner which assigned worktree to use.
+If no branch is active, ask the owner which assigned worktree to use.
+Correct stale records on resume when Git confirms one assignment. Preserve the previous paths.
+Before a Git rename, verify ownership, a clean idle checkout and unused destinations. Obtain explicit owner authorization.
+Follow the letsagent command guide for branch and directory changes. Repeat discovery and recheck ownership before resume.
 Keep the registry, notes, tools and hook settings in your worktree. Never fall back to the primary checkout.
 Register each worker's verified worktree and branch. Use `--worktree .` for a shared checkout.
 Give sibling workers a relative tool path from their checkout root, such as `../gallery/.agentbench/tools/letsagent.py`.
@@ -87,6 +94,12 @@ On resume, confirm the new main checkout and recheck each worker's directory aga
 Follow project rules for shared Cargo storage. Wait for the build lock.
 
 ## Maintain an active letsagent session
+
+After each successful `begin` or `resume`, commit the reviewed records and verify the remote checkpoint on the work branch.
+Run `publish-pointer --workbench "$bench" --session "$session"` with the installed letsagent tool in the main worktree.
+Verify that the separate pull request targets `master` and changes only `.agentbench/current.json`.
+Report the link or confirm the pointer is current. Leave the merge to the owner.
+On failure, preserve the checkpoint and check remote state before retrying. Reuse the existing request.
 
 Use these steps when letsagent manages the workbench.
 

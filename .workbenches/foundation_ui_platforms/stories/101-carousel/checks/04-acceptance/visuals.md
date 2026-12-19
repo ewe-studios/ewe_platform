@@ -54,8 +54,35 @@ It changes arrows, custom buttons and page buttons. Keep each position when the 
 - Measured cards (570, 177, 256, 88) and (570, 281, 256, 88) have a 16-pixel gap.
 - Source caps width at 16 root font units. Height is 12 units. Each item takes half the padded track.
 - Use the three-extra-large text style. Show 1 above 2, then 2 above 3. Disable the upper then lower direction.
-- Source places ChevronUp above and ChevronDown below. Neither arrow appears in this crop. Check clipping separately.
+- Source places ChevronUp above and ChevronDown below. Neither arrow appears in this crop. See the archive geometry below.
 - Reject side arrows, horizontal movement, square cards and any third visible numeral.
+
+### Vertical archive geometry
+
+The [1600 × 1200 Kit archive](../../../../design/explorer-review/reference/states/kit-carousel-vertical.png) shows 1 above 2.
+Read these pixel intervals from the top left of that image. Each interval excludes its end.
+
+| Area | Horizontal extent | Vertical extent |
+| --- | --- | --- |
+| Slide viewport | 799–1055 | 436–628 |
+| Story surface interior | Across the section | 420–644 |
+| Previous button layout box | 911–943 | 388–420 |
+| Next button layout box | 911–943 | 644–676 |
+
+The measured border rows are 419 and 644 at x800. The measured card border columns are 799 and 1054 at y470.
+The viewport and button bounds follow from those samples and the layout source. Both button boxes touch the clipping edge with zero overlap.
+Their inferred centers are (927, 404) and (927, 660). Both centers lie within the displayed page.
+
+From the worktree root, use ImageMagick to check the image and sample the borders.
+
+```sh
+frame=.workbenches/foundation_ui_platforms/design/explorer-review/reference/states/kit-carousel-vertical.png
+magick identify "$frame"
+magick "$frame" -crop 1x280+800+390 +repage -depth 8 txt:-
+magick "$frame" -crop 340x1+750+470 +repage -depth 8 txt:-
+```
+
+Add the crop origin to the reported coordinates.
 
 ## 5. [Looping](../../../../design/explorer-review/reference/light/12-carousel-page2.jpg)
 
@@ -79,7 +106,7 @@ Run both modes. Compare each section with its capture and the source separately.
 The simulated driver checks named geometry at all four sizes, icon source names, text, selected pages and input results.
 Inspect actual glyph paths, paint colors, border thickness, corner radius, font weight, text size and disabled contrast visually.
 Inspect rail and header placement, group margins, offscreen clipping, extra unnamed controls and transition frames separately.
-Check menu paint and Vertical arrow clipping in a running view.
+Check menu paint in a running view. Use the [Vertical procedure](check.md#check-vertical-in-kit) for clip and input checks.
 The captures do not show a dark theme, intermediate actions or the full Multiple items and Controlled groups.
 
 ## Button sizes from source

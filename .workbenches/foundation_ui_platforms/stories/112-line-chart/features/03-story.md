@@ -27,6 +27,7 @@ Use [monthly values](../../102-chart/checks/04-acceptance/values.md#monthly-metr
 Monthly recurring revenue (MRR) uses the Mrr column. K means one thousand.
 
 ```gherkin
+Rule: The conversion trend exposes its final data point
 Scenario: Read the last conversion point
   Given I see the four line plots
   When I point at December on Conversion Rate
@@ -50,6 +51,7 @@ The curve uses horizontal rules at $0, $14K, $28K, $42K and $56K.
 The time labels read Jan, May, Aug and Dec. The series name MRR means monthly recurring revenue.
 
 ```gherkin
+Rule: The final line marker remains readable
 Scenario: Read the last marker
   Given Monthly Recurring Revenue starts its card at y 577
   When I point near (569, 674) on the final segment

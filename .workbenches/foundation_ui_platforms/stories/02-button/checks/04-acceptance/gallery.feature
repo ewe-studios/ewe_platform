@@ -43,7 +43,7 @@ Feature: Button in the component gallery
     When I hold the primary pointer button down on Press me
     Then the loading indicator remains and the shadow does not change
 
-  Scenario Outline: Choose Selected with the keyboard
+  Scenario Outline: Choose Selected with <key>
     Given the size is Medium and Multiple selection is off
     And Compact is the only selection
     And Selected has keyboard focus in Selection group

@@ -432,3 +432,103 @@ I checked the image assignments and applied the reported changes to the gallery 
 ## 96 · active
 
 Reviewed all 84 gallery entries. Corrected differing examples. Product verification stays open.
+
+## 97 · active
+
+Resume in codex. Check previous assignments before replacing workers.
+
+## 98 · active
+
+The owner approves the existing foundation_ui worktree and branch for foundation_ui_platforms. The previous session ends after review of six components. Pull request 2624 merges. Product implementation stays on hold. No worker restarts. The registry retains 84 verification records, seven waiting records, seven paused records and six blocked records. Preserve 404 local changes. Live interaction checks need working KitGalleryReview navigation. Verify the remote checkpoint next.
+
+## 99 · active
+
+The owner resumes work on the Foundation specification golden set. Keep product implementation on hold. Three Mac workers check the specification records, live Kit interactions and local changes. Keep the original lock and all local changes intact. Compare results before publication.
+
+## 100 · active
+
+Nine changed stories contain local drafts. Preserve the prior Notification limit and signed Server requirements. The review checks the Icon artwork separately. The current gallery check reports seven repeated titles and five long tooltip steps. Correct the labels and presentation without changing the expected behavior.
+
+## 101 · active
+
+The logs show 41 missing state captures, seven repeated titles and five long steps. The inventory summary overcounts captures by one. All 240 coverage errors concern missing rule headings. The 550 lock reports concern 275 distinct features. Preserve the lock. Review live results and corrected gallery examples next.
+
+## 102 · active
+
+The review confirms seven unique outline titles and exact tooltip lines. The worker compares 290 expanded cases. All 2031 local cases pass document checks. Direct launch opens six Kit pages. Live checks cover selected interactions only. Prepare the committed review index and retain the original lock.
+
+## 103 · active
+
+The index covers 118 components. The committed gallery has 2015 cases. The 16 additional local cases remain drafts. Review the separate committed-file check and Carousel capture before delivery.
+
+## 104 · active
+
+The owner approves the visual verification changes. The committed check verifies 2015 cases and all 52 Chart line breaks. The live and archived Vertical frames show no arrows at rest. Focus changes prevent a reliable hover and keyboard result. Keep issue 2623 open. Two workers verify additional assets and story assignments.
+
+## 105 · active
+
+The asset inventory verifies 41 state captures, three theme captures and 87 icons. All icons match the pinned source. The Mac image tool confirms all 44 capture sizes. Eleven negative tests pass. Check the combined verifier independently next.
+
+## 106 · active
+
+The complete visual check passes in the worktree and an independent export. All fifteen negative cases fail as expected. Keep issue 2634 open for the missing rule headings and lock review. Await owner direction on the headings. Preserve the hold on product changes.
+
+## 107 · active
+
+Three Mac workers compare 354 committed features with the approved files. Each worker reviews one layer at 039706bcd. Keep the feature files and lock unchanged. The heading decision and live Carousel checks remain open.
+
+## 108 · active
+
+The Base and Styled workers finish their comparison of 236 committed records. The review checks the Settings and Radio differences against Git. Keep the original lock. The gallery worker checks the remaining 118 records.
+
+## 109 · active
+
+All three workers complete the comparison of 354 committed files with the approved lock. The gallery review separates changes to existing examples from new examples. A text difference alone cannot establish a product change. Keep the lock unchanged. Await owner direction on rule headings and changed expectations. Carousel input verification remains open.
+
+## 110 · active
+
+The owner directs specification corrections and live checks with parallel workers. Three workers cover named rules, live Kit routes and cross-layer checks of changed expectations. Include ten outline blocks that the current check misses. Preserve the approved lock, product hold and local drafts.
+
+## 111 · active
+
+The requirements review traces seventeen reported omissions. The Date Picker commit action needs an owner decision. The heading writer adds 250 rules in 110 files. All 118 stories pass the current check. Independent review and the outline regression check remain in progress.
+
+## 112 · active
+
+The outline check now detects both scenario forms. Two regression tests pass, including the previously missed outline. The full check covers all 118 stories. Review the heading text and live interaction evidence next.
+
+## 113 · active
+
+The independent review verifies ten wording corrections and all 250 new headings. The existing Layout Direction rule stays unchanged. The staged gallery files contain only 250 added lines. Basic Carousel hover works. Input delivery remains unresolved for clicks and keys. Keep the Date Picker decision and the original lock open for review.
+
+## 114 · active
+
+The owner directs resolution of the current blockers. Restore the approved Date Picker application confirmation case separately from the Kit gallery. Two workers check live Carousel behavior and Kit source geometry. Preserve product files and the original lock.
+
+## 115 · active
+
+The Date Picker draft restores Confirm for the application. It keeps the gallery selection behavior and the existing 23 Kit cases. A separate reviewer checks the three application cases. The live Kit preview accepts a guarded Basic click and scroll.
+
+## 116 · active
+
+The archived frame and pinned source show both vertical controls outside the visible GroupBox area. The pointer check and independent Date Picker review continue.
+
+## 117 · active
+
+The reviewer verifies 23 Kit and three Foundation cases, nine source files and both reference images. The March manual check is separate from the December examples. Foundation application runtime checks remain open. Continue the Carousel proof.
+
+## 118 · active
+
+The live window shows no arrow on hover at either projected center. Down changes the visible pair and Right preserves it. Input stops when the window moves. Up, Tab focus and a direct Next click need separate evidence. The owner asks about headless operation. Check the existing simulator and offscreen renderer.
+
+## 119 · active
+
+The December 16 headless executable passes Date Picker sizing and fails the Basic Carousel measurement. Issue 2639 tracks the failure. Check current sources and the offscreen renderer separately.
+
+## 120 · active
+
+The cached Kit libraries lack a compatible compiler and offscreen test configuration. The Foundation build stops in an unfinished local catalog draft. Issue 2640 records the draft. Run an isolated diagnostic with the committed catalog without changing the real checkout.
+
+## 121 · active
+
+The isolated Mac build confirms Date Picker sizing and reproduces the missing Carousel frame. The coordinator selects the private diagnostic copy. The worker removes it after checking its contents. The original local drafts stay unchanged. The gallery implementation remains on hold. Track the remaining cases in issues 2638, 2639, 2640 and 2643.

@@ -123,6 +123,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The five full-width messages concern the ledger, desktop update, import, key expiry and disconnected updates. Keep their order.
 
 ```gherkin
+Rule: Dismissing the ledger alert preserves the other banners
 Scenario: Dismiss only the ledger banner
   Given the first banner says "Reporting is read-only while the nightly ledger closes."
   When I close that banner
@@ -139,6 +140,7 @@ The desktop sidebar places **Alert** at position 3, counting Introduction as the
 The filter `alert` returns Alert, AlertDialog in that order. Initially it opens Alert.
 
 ```gherkin
+Rule: The exact Alert title opens the banner examples
 Scenario: Choose Alert among matching titles
   Given the sidebar search contains "alert"
   When I choose the row named "Alert"

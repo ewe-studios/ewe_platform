@@ -23,6 +23,7 @@ Full-height vertical lines separate neighbors. Only the outer ends have rounded 
 If no command applies, omit the menu. A hidden offscreen knob does not remove selected text.
 
 ```gherkin
+Rule: Touch selection survives when one endpoint scrolls out of view
 Scenario: Keep the selection while one end leaves the screen
   Given I select two words with both handles visible
   When I scroll until the start handle leaves the visible area

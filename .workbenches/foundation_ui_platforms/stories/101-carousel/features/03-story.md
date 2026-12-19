@@ -101,6 +101,7 @@ Use Left and Right in the horizontal example. Use Up and Down in the vertical ex
 Back and Forward have the accessible names Previous project and Next project. Keep Go to first and Go to last in Controlled.
 
 ```gherkin
+Rule: Only looping carousels wrap at the last slide
 Scenario: Wrap only the looping slides
   Given the last slide in Looping has focus
   When I advance one slide
@@ -155,14 +156,16 @@ The default horizontal controls use [ChevronLeft](../../../design/kit-icons/chev
 Kit source under `crates/component/src` — `carousel/carousel.rs`.
 ### Vertical controls at the default text size
 
-The three slides occupy two visible positions. The visible area is 192 pixels high and at most 256 pixels wide.
-The source puts centered circular controls 16 pixels outside the slide area.
-The 1600 × 1200 frame shows cards 1 and 2 at y 436–523 and y 540–627.
-Neither vertical arrow appears in this frame. Verify pointer access separately before requiring a visible arrow.
+The three slides occupy two visible positions. At default scale, the viewport is 192 points high and at most 256 points wide.
+The centered, 32-point controls sit 16 points beyond the top and bottom of the viewport.
+The enclosing story surface clips both buttons and their pointer hit areas.
+The vertical cards still respond to Up and Down when the carousel has focus.
+
+[Clip and input sources](../research/01-source.md#vertical-clipping) · [Archive geometry](../checks/04-acceptance/visuals.md#vertical-archive-geometry) · [Live check](../checks/04-acceptance/check.md#check-vertical-in-kit)
 
 ### Kit window at 1600 × 1200
 
-Track pointer access in [issue 2623](https://github.com/ewe-studios/ewe_platform/issues/2623).
+See the [visibility review](https://github.com/ewe-studios/ewe_platform/issues/2623) and [remaining input checks](https://github.com/ewe-studios/ewe_platform/issues/2638).
 
 ![Vertical shows two stacked cards. The frame does not show either arrow.](../../../design/explorer-review/reference/states/kit-carousel-vertical.png)
 

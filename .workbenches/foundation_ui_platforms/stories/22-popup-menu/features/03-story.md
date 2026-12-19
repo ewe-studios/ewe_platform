@@ -27,6 +27,7 @@ The arrow toward a submenu enters it and selects its first available choice.
 The reverse arrow returns to the parent. Follow the physical side when the submenu changes sides.
 
 ```gherkin
+Rule: Keyboard navigation wraps within the short popup menu
 Scenario: Wrap in the short menu
   Given Item 4 has focus in the five-item menu
   When I press Down

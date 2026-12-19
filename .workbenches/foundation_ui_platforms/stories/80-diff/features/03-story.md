@@ -71,6 +71,7 @@ The Pull request example compares src/retry.rs. The patch changes the attempt li
 Keep the comment on modified line 21 in Unified and Split. Its text reads “Should callers be able to configure the 6.4-second delay cap?”.
 
 ```gherkin
+Rule: The review action resolves the comment on the modified line
 Scenario: Resolve the review on the modified line
   Given I open the comment on modified line 21
   When I choose Resolve
@@ -87,6 +88,7 @@ The desktop sidebar places **Diff** at position 24, counting Introduction as the
 The filter `diff` returns Diff, Editor Diff in that order. Initially it opens Diff.
 
 ```gherkin
+Rule: The exact Diff title opens diff review examples
 Scenario: Choose Diff among matching titles
   Given the sidebar search contains "diff"
   When I choose the row named "Diff"
@@ -103,6 +105,7 @@ The default view identifies four files. The first file exposes Collapse src/retr
 ### Warning on the modified line
 
 ```gherkin
+Rule: A failed retry exposes warning details
 Scenario: Inspect the retry warning
   Given the first comparison shows src/retry.rs
   And the modified line 21 has a triangular warning in its margin
@@ -135,6 +138,7 @@ At line 21 the multiplier changes from `attempt` to `2_u32.pow(attempt.min(6))`.
 The warning triangle precedes the plus sign. Alex’s review question appears between modified line 21 and line 22.
 
 ```gherkin
+Rule: Diff examples retain changes, conflict alternatives and long lines
 Scenario: Compare the distant changes in Large file
   Given I open the Example menu in Diff
   When I choose Large file

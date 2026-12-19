@@ -68,6 +68,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Show five stars in each row. Default and Color start at three. Disabled stays at two.
 
 ```gherkin
+Rule: The color example reflects the active rating
 Scenario: Reflect a choice in the color example
   Given I see three selected stars in Default
   When I click the fourth star in Default
@@ -102,6 +103,7 @@ Each star has a separate name from “Rate 1 out of 5” through “Rate 5 out o
 The on state follows the filled shape. A temporary hover color alone leaves the state off.
 
 ```gherkin
+Rule: Clearing the active rating clears Default and Color
 Scenario: Clear the first active star and read the other rows
   Given Default and Color each start at three and Disabled starts at two
   When I activate Rate 1 out of 5 in Default

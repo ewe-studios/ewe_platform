@@ -68,6 +68,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The field starts with https://github.com. The separate Copy value action supplies “masked :false”. Preserve its space before the colon.
 
 ```gherkin
+Rule: Copy uses the current edited value
 Scenario: Copy the edited field value
   Given I replace the field contents with "https://gpui-kit.com/"
   When I copy from With Input
@@ -88,6 +89,7 @@ Replace the Copy symbol with Check immediately after copying. During those two s
 Return to Copy when the two seconds end. Preserve the current input and the button position.
 
 ```gherkin
+Rule: Copy confirmation leaves the clipboard operation complete
 Scenario: Avoid a second copy during confirmation
   Given I copy the field value "alpha"
   And I change the field to "beta" while the check mark remains

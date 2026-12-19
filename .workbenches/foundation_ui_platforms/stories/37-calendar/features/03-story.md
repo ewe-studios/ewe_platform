@@ -86,6 +86,7 @@ The wide calendar shows three consecutive months in one horizontal strip. Allow 
 The third calendar blocks weekday positions 0, 3 and 6 in the Sunday-first week.
 
 ```gherkin
+Rule: Calendar samples keep independent month selections
 Scenario: Keep month selections independent
   Given I select an available date in Single month
   When I select a different date in Multiple months
@@ -135,6 +136,7 @@ The seven day centers run from x 509 to 701 in 32-pixel steps. The five date row
 Sundays, Wednesdays and Saturdays use muted numerals. The pale mark for today can appear on a disabled date.
 
 ```gherkin
+Rule: Unavailable dates preserve the last valid calendar selection
 Scenario: Keep Tuesday selected across an unavailable Wednesday
   Given I select Tuesday 15 December in Disabled dates
   And I move right once to Wednesday 16 December

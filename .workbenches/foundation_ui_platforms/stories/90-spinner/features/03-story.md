@@ -83,6 +83,7 @@ The default spinner turns once in 800 milliseconds with smooth acceleration and 
 The Icon example uses LoaderCircle. Easing uses Loader with linear, bouncing and quintic ease-out motion in order.
 
 ```gherkin
+Rule: Spinner rotation preserves the center
 Scenario: Preserve the center during rotation
   Given the three Easing examples are visible
   When I follow their motion through one cycle
@@ -114,6 +115,7 @@ The middle symbol travels one turn forward and then retraces that turn within th
 The last symbol covers almost all its rotation early. Its remaining fraction equals the fifth power of the remaining time fraction.
 
 ```gherkin
+Rule: Spinner examples rotate by different amounts over the same time
 Scenario: Distinguish three rotations at the midpoint
   Given motion is enabled and the three Easing symbols start together
   When 400 milliseconds elapse

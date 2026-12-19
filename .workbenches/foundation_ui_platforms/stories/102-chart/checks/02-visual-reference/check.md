@@ -15,13 +15,11 @@
 - [light/13-chart-page17.jpg](../../../../design/explorer-review/reference/light/13-chart-page17.jpg)
 - [light/13-chart-page2.jpg](../../../../design/explorer-review/reference/light/13-chart-page2.jpg)
 - [light/13-chart-page3.jpg](../../../../design/explorer-review/reference/light/13-chart-page3.jpg)
-- [light/13-chart-page4.jpg](../../../../design/explorer-review/reference/light/13-chart-page4.jpg)
 - [light/13-chart-page5.jpg](../../../../design/explorer-review/reference/light/13-chart-page5.jpg)
 - [light/13-chart-page6.jpg](../../../../design/explorer-review/reference/light/13-chart-page6.jpg)
 - [light/13-chart-page7.jpg](../../../../design/explorer-review/reference/light/13-chart-page7.jpg)
 - [light/13-chart-page8.jpg](../../../../design/explorer-review/reference/light/13-chart-page8.jpg)
 - [light/13-chart-page9.jpg](../../../../design/explorer-review/reference/light/13-chart-page9.jpg)
-- [light/13-chart.jpg](../../../../design/explorer-review/reference/light/13-chart.jpg)
 
 Compare the same example and theme. Record which visible details agree and which differ.
 

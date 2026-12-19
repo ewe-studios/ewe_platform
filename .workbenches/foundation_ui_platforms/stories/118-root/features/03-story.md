@@ -25,6 +25,7 @@ The muted footer starts at y 398. Open Other Dialog sits at the left.
 Cancel and the primary Confirm button share the right edge with an eight-pixel gap.
 
 ```gherkin
+Rule: Closing the top dialog returns control to the dialog below
 Scenario: Keep the first dialog under the second
   Given Basic Dialog contains a name I entered
   When I choose Open Other Dialog

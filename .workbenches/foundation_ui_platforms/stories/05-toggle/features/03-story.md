@@ -83,6 +83,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Preview starts on and the star starts off. Bell, Inbox and Check repeat in Ghost and Outline. Bold, Italic and Code start clear.
 
 ```gherkin
+Rule: Choosing a different period replaces the previous selection
 Scenario: Move the single period selection
   Given Week is selected between Day and Month
   When I choose Month
@@ -107,6 +108,7 @@ Compact, Comfortable and Spacious all start off.
 ### Clear one choice and combine formatting
 
 ```gherkin
+Rule: Period selection and formatting use independent toggle rules
 Scenario: Clear the current week
   Given Preview and Week are on
   When I click Week

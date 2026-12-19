@@ -61,6 +61,7 @@ Each of the first four rows starts with Tag, Secondary, Danger, Success, Warning
 The Colors section limits its content width to 640 pixels.
 
 ```gherkin
+Rule: Tag shape does not change its meaning
 Scenario: Keep shape separate from meaning
   Given I locate the Danger label
   When I compare Rounded and Square
@@ -92,6 +93,7 @@ Use eight pixels between neighboring tags. The following values assume a 16-pixe
 | Large | 14 | 10 | 4 | Theme radius |
 
 ```gherkin
+Rule: Custom tags keep their separate styles
 Scenario: Compare the two custom tags
   Given the Default and Outline rows both end in Custom
   When I compare their lettering and edges

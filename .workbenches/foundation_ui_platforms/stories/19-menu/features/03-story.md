@@ -121,6 +121,7 @@ Use Command on macOS and Control elsewhere for C, X, V and Shift+F. These invoke
 Control+Shift+Alt+T toggles the check. The story reports each action.
 
 ```gherkin
+Rule: The keyboard shortcut runs Search All
 Scenario: Dispatch a menu command by keyboard
   Given the Menu example has focus on macOS
   When I press Command+Shift+F
@@ -135,6 +136,7 @@ The desktop sidebar places **Menu** at position 43, counting Introduction as the
 The filter `menu` returns Menu, NativeMenu in that order. Initially it opens Menu.
 
 ```gherkin
+Rule: The exact Menu title opens the menu gallery
 Scenario: Choose Menu among matching titles
   Given the sidebar search contains "menu"
   When I choose the row named "Menu"
@@ -217,6 +219,7 @@ Each branch contains `Item N copy` then `Item N duplicate`. Both report the same
 All other rows read `Item N`. Each reports its own number.
 
 ```gherkin
+Rule: Menu checks change position without detaching nested menus
 Scenario: Keep the same check position across menus
   Given the Menu page starts with no check
   When I select Check Side None in Edit

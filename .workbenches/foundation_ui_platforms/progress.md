@@ -1,5 +1,55 @@
 # Progress
 
+## Headless checks on macOS on 19 December 2026
+
+The headless tests run without a visible window. The private build uses the committed story catalog and excludes the Button icon test registration.
+[Issue 2640](https://github.com/ewe-studios/ewe_platform/issues/2640) and [issue 2643](https://github.com/ewe-studios/ewe_platform/issues/2643) track the local draft build failures.
+Both targeted test files match the working copy.
+
+- Date Picker sizing passes at both widths in both delivery modes. This check does not exercise Confirm.
+- [Carousel opening](https://github.com/ewe-studios/ewe_platform/issues/2639) fails at `Measure carousel-horizontal`.
+- The Kit renderer needs a compatible build with test support. No headless Kit image proves the live result yet.
+
+The original drafts stay in place. The worker removes the private source copy after verification.
+
+## Date Picker and Carousel on 19 December 2026
+
+The [Date Picker checks](stories/38-date-picker/checks/04-acceptance/check.md) separate three application cases from 23 Kit cases.
+All 26 compile. The application confirmation workflow still needs runtime evidence.
+
+The [Carousel review](stories/101-carousel/checks/04-acceptance/check.md) covers both projected button centers, card focus, Down and Right on macOS.
+The story surface clips both vertical buttons. Neither button appears on hover.
+[Issue 2638](https://github.com/ewe-studios/ewe_platform/issues/2638) tracks the remaining input checks.
+
+## Name the gallery rules on 19 December 2026
+
+The review adds 250 rule headings across 110 component files. Each original example keeps its setup, action and expected result.
+The story check passes for 118 components. Two regression tests check the order of rules and examples.
+The [review index](golden-set.md) counts the new rules by story.
+The review of changed expectations remains open. Keep the original feature lock and the product hold.
+
+## Visual verification on 19 December 2026
+
+The Mac check passes for all 118 stories. It covers 138 original captures, 41 state captures, three theme captures and 87 icons.
+The [review index](golden-set.md) lists the committed 2,015 gallery cases. The independent check confirms 52 Chart line breaks.
+The asset worker verifies eleven incorrect inputs. An independent worker verifies fifteen incorrect inputs in a private copy.
+All checks reject the incorrect inputs. The restored copy passes.
+
+The story check reports 240 example blocks without a named rule. The lock check reports 275 changed feature files.
+Keep these checks open. The original lock stays unchanged.
+
+## Specification review on 19 December 2026
+
+The local gallery check compiles 2,031 cases across 84 pages with zero errors.
+Seven outline titles now identify the input for each case. Chart checks the exact lines of each tooltip.
+The comparison covers all 290 expanded cases in the five changed files. The expected actions and results stay the same.
+The local count includes unpublished drafts. Keep those drafts separate from the reviewed changes.
+
+Direct launch opens Editor, Editor Diff, Button, Bubble, Chart and Carousel on the Mac.
+The review covers selected interactions. Full interaction coverage stays open.
+[Issue 2634](https://github.com/ewe-studios/ewe_platform/issues/2634) tracks the remaining document checks.
+The original specification lock stays in effect. Product work stays on hold.
+
 ## Correct six Kit interaction records
 
 The review adds 51 gallery scenario declarations across Editor, Editor Diff, Button, Bubble, Chart and Carousel.

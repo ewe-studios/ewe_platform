@@ -97,6 +97,7 @@ Leave four pixels before that circle. Leave 20 pixels between rows. Earlier port
 The two custom portraits keep their 100-pixel boxes. The first has a 20-pixel corner radius. The second has a three-pixel border and small shadow.
 
 ```gherkin
+Rule: Portrait groups retain their membership at every avatar size
 Scenario: Preserve both portrait groups at every size
   Given the two groups use Medium
   When I choose Large

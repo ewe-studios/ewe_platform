@@ -29,9 +29,16 @@ Check all component stories and the source map before delivery.
 python3 -B checks/story-coverage/check.py
 ```
 
+Verify that the check requires a named Rule before each Scenario or Scenario Outline.
+
+```sh
+python3 -B -m unittest discover -s checks/story-coverage
+```
+
 ## Expected result
 
-Expect `Problems: 0` and exit code `0`.
+Expect `OK` from the regression tests.
+Expect `Problems: 0` and exit code `0` from the story checks.
 The current task has 118 component stories. The check leaves Story 01 unchanged and excludes it from this count.
 Both commands compare the gallery registrations with the complete assignment list.
 Each selected story links to three features, three matching plans, a source note and a writing check.
