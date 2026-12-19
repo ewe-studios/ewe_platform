@@ -15,19 +15,19 @@ use std::sync::Arc;
 use foundation_compact::rng::Rng as _;
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
-use futures::future::{Either, select};
+use futures::future::{select, Either};
 
 use crate::native::driver_files::{files, path_exists};
 use crate::native::publication::{
-    FilePublication, file_error, hash_output, publication_lease, write_output,
+    file_error, hash_output, publication_lease, write_output, FilePublication,
 };
-use crate::shared::BoxFuture;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{ProcessSpec, SandboxHost};
-use crate::shared::images::{IMAGE_SCHEMA, ImageManifest, ImageResolver, check_arch, is_image_key};
+use crate::shared::images::{check_arch, is_image_key, ImageManifest, ImageResolver, IMAGE_SCHEMA};
 use crate::shared::limits::ImageVerification;
 use crate::shared::release_name::ReleaseGuestName;
 use crate::shared::spec::{GuestArch, ImageRef};
+use crate::shared::BoxFuture;
 
 mod tag;
 mod verification;
@@ -361,12 +361,10 @@ impl ImageStore {
             .scope_directory_async(root.to_owned())
             .await
             .map_err(|error| file_error("open the image root for sizing", root, error))?;
-        let mut directories = vec![
-            files
-                .stream_paths_async(relative_root)
-                .await
-                .map_err(|error| file_error("list the image root", root, error))?,
-        ];
+        let mut directories = vec![files
+            .stream_paths_async(relative_root)
+            .await
+            .map_err(|error| file_error("list the image root", root, error))?];
         let mut bytes = limits
             .auto_reserve_bytes
             .checked_add(4 * MIB)

@@ -1,6 +1,6 @@
 # main-agent
 
-Worktree: .worktrees/sandbox-workstream
+Worktree: .worktrees/sandbox-agent-closure
 
 Workbench: sandbox-agent-closure
 
@@ -184,3 +184,71 @@ The signed release and public Mac install pass. Review the Dark Tower public ins
 Native duplicate checks and Worker termination checks pass. Review hosted results. New receipt allocation policy needs owner approval under #2578.
 
 Evidence: Seven native activation checks, nine offline workload tests, Kiri stop and kill checks and signed Linux installation pass.
+
+## 44 · active
+
+Resume in codex. Check previous assignments before replacing workers.
+
+## 45 · active
+
+The owner approves the checkout and branch rename. Both now use sandbox-agent-closure. Pull requests #2544 and #2607 are in master. Issue #2578 is closed. The only original edit adds shared account tests in access-workload.mjs. Its saved copy matches. Syntax and whitespace checks pass. The scenario still needs a runtime check. No workers run. Two verification assignments pause. The named workload check still needs two local registrations. Check the hosted results and the scope of issue #1784 before assigning work.
+
+## 46 · active
+
+Three workers finish their reviews. No worker runs now. The fresh offline build passes the shared account test. Keep the original test edit local. Kiri cannot list images. Live checks need two client registrations. Release 0.0.10 predates the merged fixes. The scheduled sandbox checks skip the two-agent job. Master audit 50254630647 fails both sandbox packages. Discuss issues #2632 and #2633 with the owner before assigning changes.
+
+## 47 · active
+
+The owner asks to continue. Feature 11 now proposes repairs for #2632 and #2633. Await explicit plan approval. Kiri cannot list images. The local environment has no test host or registry selections. This does not establish that earlier sign-ins expire. Preserve the local test.
+
+## 48 · active
+
+The owner requests registration recovery from MacSSD. Both provisioning registry directories are empty. The hosted progress record identifies both restored Workers. The registration review confirms the current identity format. Start each supported Access registration separately. Preserve earlier records. Publishing modules also requires a project authority.
+
+## 49 · active
+
+Both restored projects fail the authenticated identity check. The client requires host_identity and personal_host. The error does not identify the missing field. Issue #2636 tracks verification of the Worker response and compatibility. Keep both deployments and existing records unchanged. The owner must approve any deployment change.
+
+## 50 · active
+
+The owner approves updates to both hosted Workers for the current identity format. Preserve all existing data. Verify each full identity and existing resource before any change. No approval exists for replacement projects.
+
+## 51 · active
+
+Issue #2636 cannot use an in-place update. Both verified deployments use earlier names and neither current name exists. Leave both deployments unchanged. Ask the owner about two new control planes with separate storage and the same account, owners and logical names.
+
+## 52 · active
+
+The owner approves both plans. Fix #2632 and #2633. Provision two new Workers under #2636 with separate storage. Preserve the original deployments, data and local test edit.
+
+## 53 · active
+
+The two private Worker packages pass offline preparation. Kiri cannot inspect the guest image. Dark Tower times out. Await permission to restart Kiri. Both package repairs continue on the Mac. The independent reviewer checks the Rust changes.
+
+## 54 · active
+
+The independent review reproduces all 43 formatting changes. Four files contain the sandbox repairs and regression tests. Package checks continue. The new Worker packages pass local preparation. The image check remains blocked.
+
+## 55 · active
+
+Accept the Worker entry condition for #2632 after direct verification. The automated feature sweep continues. All 35 no-default contract tests pass for #2633. Wait for the remaining tests.
+
+## 56 · active
+
+The Worker repair passes the full feature sweep. The sandbox passes 71 focused tests. Continue the package checks and resolve the configured profile failures. Keep the original local test outside delivery.
+
+## 57 · active
+
+Accept the network clock repair after direct WebAssembly and native checks. Continue the sandbox profiles and the artifact check for #2645.
+
+## 58 · active
+
+Accept the artifact lookup repair for #2645. Nine artifact store tests and all five WebAssembly profiles pass. The Linux kernel tests still need the hosted runner.
+
+## 59 · active
+
+The #2646 fixture repair passes both deployment profiles and two provisioning tests. Repeat the single-feature sweep on the final code before accepting the full matrix.
+
+## 60 · active
+
+All configured local package checks pass. The extra Mac guest profile remains under #2642. Verify hosted results on #2644. Kiri cannot inspect images and Dark Tower does not respond. No Cloudflare deployment changes occur. Await access to the engine before provisioning.

@@ -307,7 +307,7 @@ fn background_command_survives_disconnect() {
 fn background_command_keeps_its_execution_budget_after_request_deadline() {
     use std::os::unix::fs::PermissionsExt;
 
-    use super::support::{Caller, plain_prepare};
+    use super::support::{plain_prepare, Caller};
 
     let dir = TempDir::new("background-deadline");
     let slave = SlaveProcess::start("background-deadline", None, 4);
@@ -412,7 +412,7 @@ fn assert_concurrent_background_result_reads(
     id: String,
     expected: &[ExecResultEvent],
 ) {
-    use super::support::{Caller, block_on};
+    use super::support::{block_on, Caller};
 
     let first = Caller::connect(socket);
     let second = Caller::connect(socket);
@@ -693,7 +693,7 @@ impl Drop for ReleaseGate {
 #[cfg(feature = "testing")]
 #[test]
 fn background_cancellation_during_launch_reaps_the_child() {
-    use super::support::{Caller, plain_prepare};
+    use super::support::{plain_prepare, Caller};
 
     let dir = TempDir::new("background-launch-race");
     let slave = SlaveProcess::start_with_launch_gate(dir.path());
@@ -721,7 +721,10 @@ fn background_cancellation_during_launch_reaps_the_child() {
             let clock = ctx.clock();
             let deadline = clock.now() + Duration::from_secs(5);
             while !marker.is_file() {
-                assert!(clock.now() < deadline, "the guest must publish the launch marker");
+                assert!(
+                    clock.now() < deadline,
+                    "the guest must publish the launch marker"
+                );
                 foundation_core::valtron::timer::sleep_until(
                     clock.now() + Duration::from_millis(5),
                     &ctx,
@@ -729,7 +732,10 @@ fn background_cancellation_during_launch_reaps_the_child() {
                 .await;
             }
             let pid = std::fs::read_to_string(marker).unwrap().parse().unwrap();
-            assert!(process_exists(pid), "the guest has installed a live process");
+            assert!(
+                process_exists(pid),
+                "the guest has installed a live process"
+            );
             assert_eq!(
                 signaler.exec_result_async(id.clone()).await.unwrap(),
                 [ExecResultEvent::Running]
@@ -790,22 +796,33 @@ fn background_cancellation_during_terminal_drain_preserves_normal_exit() {
     );
     request.background = true;
     request.timeout_ms = Some(20_000);
-    let stream = slave.caller.exec(request).expect("start the background command");
+    let stream = slave
+        .caller
+        .exec(request)
+        .expect("start the background command");
     let (mut events, stream) = take_events(stream, 2);
     let pid = started_pid(&events);
     assert_eq!(stdout_of(&events), b"holding");
     wait_until(|| !process_exists(pid), Duration::from_secs(2));
-    assert_eq!(slave.caller.exec_result(id.clone()).unwrap(), [ExecResultEvent::Running]);
+    assert_eq!(
+        slave.caller.exec_result(id.clone()).unwrap(),
+        [ExecResultEvent::Running]
+    );
 
-    slave.caller.exec_signal(ExecSignalRequest {
-        exec_id: id.clone(),
-        signal: libc::SIGKILL,
-    }).expect("the signal arrives before the terminal result");
+    slave
+        .caller
+        .exec_signal(ExecSignalRequest {
+            exec_id: id.clone(),
+            signal: libc::SIGKILL,
+        })
+        .expect("the signal arrives before the terminal result");
     drop(release);
     events.extend(drain(stream));
     assert_eq!(exit_of(&events), (Some(23), None));
     let retained = [
-        ExecResultEvent::Stdout { data: b"holding".to_vec() },
+        ExecResultEvent::Stdout {
+            data: b"holding".to_vec(),
+        },
         ExecResultEvent::Finished {
             code: Some(23),
             signal: None,

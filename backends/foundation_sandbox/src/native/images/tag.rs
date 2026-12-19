@@ -5,7 +5,7 @@ use std::path::Path;
 use foundation_nativeapis::shared::vfs::VfsError;
 use serde::{Deserialize, Serialize};
 
-use super::{ImageStore, file_error, valid_tag};
+use super::{file_error, valid_tag, ImageStore};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::images::is_image_key;
 use crate::shared::release_name::ReleaseGuestName;

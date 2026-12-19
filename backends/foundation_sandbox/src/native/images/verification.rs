@@ -3,8 +3,8 @@
 use std::io::Read as _;
 use std::path::Path;
 
-use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::native::vfs::native_fs::NativeFileStamp;
+use foundation_nativeapis::native::vfs::NativeFs;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 

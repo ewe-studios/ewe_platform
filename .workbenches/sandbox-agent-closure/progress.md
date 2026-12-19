@@ -1143,3 +1143,10 @@ Issue #2622 tracks a separate native startup failure that also occurs on the ori
 The owner requires one curl command piped to Bash. Site commit 7a9e44a and both platform guides use this command for #2621.
 The installer retrieves the public key and checks the release automatically. Manual checks remain optional.
 The full installation from the published source passes on Apple silicon macOS with version 0.0.10.
+
+## Package verification on 19 December 2026
+
+[Pull request #2644](https://github.com/ewe-studios/ewe_platform/pull/2644) contains the repairs for #2632 and #2633.
+The [package evidence](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#final-mac-package-checks-on-19-december-2026) covers the Mac checks.
+The [Worker preparation](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-worker-preparation-on-19-december-2026) passes offline.
+Issue #2636 still needs a working guest image service and two owner registrations.

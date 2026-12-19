@@ -15,7 +15,10 @@ fn image_and_artifact_caches_require_the_configured_native_pair() {
     use foundation_sandbox::native::{artifacts::ArtifactStore, images::ImageStore};
 
     let dir = support::TempDir::new("bound-cache");
-    let host = support::host(&dir, foundation_sandbox::shared::limits::ImageLimits::default());
+    let host = support::host(
+        &dir,
+        foundation_sandbox::shared::limits::ImageLimits::default(),
+    );
     let ctx = crate::control::support::ctx(93).0;
     support::inject_files(&ctx, &dir);
     ctx.store(host.clone());
@@ -326,10 +329,7 @@ fn portable_image_export_checks_the_disk_and_preserves_the_kernel() {
         std::fs::read(&cached).expect("the cached disk")
     );
     let checksum = std::fs::read_to_string(output.join("guest.sha256")).expect("the checksums");
-    assert_eq!(
-        checksum,
-        format!("{}  guest.ext4\n", record.rootfs_sha256)
-    );
+    assert_eq!(checksum, format!("{}  guest.ext4\n", record.rootfs_sha256));
     let manifest = std::fs::read(output.join("guest.json")).expect("the build record");
     assert_eq!(
         serde_json::from_slice::<foundation_sandbox::shared::images::ImageManifest>(&manifest)
@@ -439,7 +439,11 @@ fn verification_policies_check_the_current_disk() {
     assert_eq!(manual.verification_reads(), 1);
     std::fs::write(&disk, b"wrong size").expect("size change");
     assert!(crate::pool::block_on(reopened.resolve(&image)).is_err());
-    assert_eq!(reopened.verification_reads(), 2, "size mismatch needs no hash");
+    assert_eq!(
+        reopened.verification_reads(),
+        2,
+        "size mismatch needs no hash"
+    );
 
     let replacement = disk.with_file_name("replacement");
     std::fs::write(&replacement, b"known bytes").expect("replacement disk");

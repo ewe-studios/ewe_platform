@@ -419,7 +419,8 @@ fn connect_error_response(
     )
 }
 
-/// The probe answer of the Worker entry.
+/// Read the verified personal host key.
+#[cfg(feature = "entry")]
 fn personal_host_key(
     env: &Env,
 ) -> worker::Result<foundation_sandbox::shared::personal_host::PersonalHostKey> {

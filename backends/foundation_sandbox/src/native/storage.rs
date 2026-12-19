@@ -480,7 +480,9 @@ async fn check_root_roles(ctx: &Ctx, state: &NativeFs, cache: &NativeFs) -> Sand
         && (role_marker_exists(ctx, state, CACHE_MARKER).await?
             || role_marker_exists(ctx, cache, STATE_MARKER).await?)
     {
-        return Err(invalid("a native storage root has the opposite role binding"));
+        return Err(invalid(
+            "a native storage root has the opposite role binding",
+        ));
     }
     Ok(())
 }
@@ -496,7 +498,9 @@ fn bound_enrollment_identity(
     match &saved.roots.enrollment_identity {
         Some(enrollment) if legacy.as_ref() == Some(enrollment) => Ok(legacy),
         None if legacy.as_ref().is_none_or(|legacy| legacy == identity) => Ok(None),
-        _ => Err(invalid("the expected enrollment identity changed or is missing")),
+        _ => Err(invalid(
+            "the expected enrollment identity changed or is missing",
+        )),
     }
 }
 

@@ -8,13 +8,13 @@ use foundation_core::url::Uri;
 use foundation_netio::DynNetClient;
 
 use super::{HostSession, NamedHostError};
-use crate::shared::{Secret, control::SandboxRpcClient, limits::SandboxLimits};
+use crate::shared::{control::SandboxRpcClient, limits::SandboxLimits, Secret};
 
 #[cfg(feature = "native-lan")]
 use foundation_nativeapis::shared::vfs::AsyncVfsFileSystem;
 #[cfg(feature = "native-lan")]
 use foundation_netio::{
-    HttpClientBuilder, native::connection::Connector, netcap::ssl::SSLConnector,
+    native::connection::Connector, netcap::ssl::SSLConnector, HttpClientBuilder,
 };
 
 #[cfg(feature = "native-lan")]

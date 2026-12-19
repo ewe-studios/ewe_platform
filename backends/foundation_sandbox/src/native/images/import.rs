@@ -14,8 +14,8 @@
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::task::{Context as TaskContext, Poll};
 
 use foundation_compact::rng::Rng as _;
@@ -27,7 +27,7 @@ use foundation_errstacks::ErrorTrace;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, OpenMode};
 use futures::channel::{mpsc::UnboundedSender, oneshot};
-use futures::future::{BoxFuture, Either, Shared, select};
+use futures::future::{select, BoxFuture, Either, Shared};
 use futures::{FutureExt as _, Stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -39,16 +39,16 @@ use crate::shared::control::SandboxProvider;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
-use crate::shared::images::{IMAGE_SCHEMA, ImageManifest};
+use crate::shared::images::{ImageManifest, IMAGE_SCHEMA};
 use crate::shared::spec::{GuestArch, ImageRef};
 use crate::shared::unpack::UnpackOptions;
 
 use crate::native::artifacts::ArtifactStore;
-use crate::native::docker::api::{DockerApi, LABEL_IMPORT, create_body, is_not_found, map_error};
-use crate::native::images::ImageStore;
+use crate::native::docker::api::{create_body, is_not_found, map_error, DockerApi, LABEL_IMPORT};
 use crate::native::images::registry::{
-    LayerKind, OciDescriptor, OciReference, RegistryClient, RegistryOptions, digest_hex, layer_kind,
+    digest_hex, layer_kind, LayerKind, OciDescriptor, OciReference, RegistryClient, RegistryOptions,
 };
+use crate::native::images::ImageStore;
 use foundation_diskimage::{
     BuildRequest, Cancellation as DiskCancellation, Capacity, Compression, Layer, Limits,
 };
@@ -830,7 +830,7 @@ impl ImageImporter {
         size_mib: u32,
     ) -> SandboxResult<ImageManifest> {
         use crate::shared::release_catalog::{
-            RELEASE_PYTHON_OCI, ReleaseGuest, release_python_platform_digest,
+            release_python_platform_digest, ReleaseGuest, RELEASE_PYTHON_OCI,
         };
 
         let options = ImportOptions {

@@ -22,7 +22,8 @@
 use std::io;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::time::Instant;
+
+use foundation_core::valtron::ReadinessInstant;
 
 #[cfg(feature = "netstack")]
 pub mod netstack;
@@ -76,7 +77,7 @@ pub trait DataPlane {
     /// Advance internal state (timers, TCP state machines) as of `now`, firing any
     /// socket wakers whose readiness changed. Returns the next instant at which the
     /// plane wants to be polled again, or `None` if it is idle.
-    fn poll(&mut self, now: Instant) -> Option<Instant>;
+    fn poll(&mut self, now: ReadinessInstant) -> Option<ReadinessInstant>;
 
     /// Drain outbound IP packets (to feed `Tunn::encapsulate`), invoking `f` once per
     /// packet in FIFO order.
