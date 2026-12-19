@@ -983,11 +983,6 @@ impl ArtifactStore {
         Ok(None)
     }
 
-    #[cfg(not(feature = "control"))]
-    fn verified_cache_files(&self) -> std::future::Ready<SandboxResult<Option<NativeFs>>> {
-        std::future::ready(Ok(None))
-    }
-
     /// The timer of the injected environment.
     fn timer(&self) -> SandboxResult<Arc<dyn Timer>> {
         let env = self

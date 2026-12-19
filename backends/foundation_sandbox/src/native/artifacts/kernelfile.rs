@@ -550,7 +550,10 @@ impl ArtifactStore {
         driver: KernelDriver,
         arch: GuestArch,
     ) -> SandboxResult<Option<(PathBuf, KernelRecord)>> {
+        #[cfg(feature = "control")]
         let verified = self.verified_cache_files().await?;
+        #[cfg(not(feature = "control"))]
+        let verified: Option<NativeFs> = None;
         let files = match &verified {
             Some(cache) => Arc::new(cache.clone()),
             None => self.native_files()?,
@@ -715,6 +718,7 @@ impl ArtifactStore {
         if options.jobs == 0 {
             return Err(invalid("kernel build", "use at least one job"));
         }
+        #[cfg(feature = "control")]
         self.verified_cache_files().await?;
         let cache = self.root.join("kernel-build");
         let stage = self.temp_beside(&cache.join("build"))?;

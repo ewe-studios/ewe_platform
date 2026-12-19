@@ -3201,3 +3201,9 @@ Issue #2642 records the extra guest profile without default features on macOS.
 The network stack now uses the injected clock type for polling and deadlines.
 The direct WebAssembly network check passes. Ten data plane tests pass on Apple silicon.
 The existing device test requires privileges and remains outside the run.
+
+## Artifact checks for #2645
+
+Only the control feature uses the verified cache lookup. Other builds use native files directly.
+The Firecracker-only strict check and nine artifact store tests pass on macOS.
+Linux runs the named kernel tests. All five sandbox WebAssembly profiles pass after the clock repair.

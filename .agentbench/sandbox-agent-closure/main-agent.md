@@ -240,3 +240,7 @@ The Worker repair passes the full feature sweep. The sandbox passes 71 focused t
 ## 57 · active
 
 Accept the network clock repair after direct WebAssembly and native checks. Continue the sandbox profiles and the artifact check for #2645.
+
+## 58 · active
+
+Accept the artifact lookup repair for #2645. Nine artifact store tests and all five WebAssembly profiles pass. The Linux kernel tests still need the hosted runner.

@@ -65,6 +65,7 @@ impl ArtifactStore {
         expected_tag: Option<&str>,
         drivers: &[KernelDriver],
     ) -> SandboxResult<()> {
+        #[cfg(feature = "control")]
         self.verified_cache_files().await?;
         let images = ImageStore::open(self.ctx.clone()).await?;
         let (stage, files) = self.stage_release().await?;
@@ -95,6 +96,7 @@ impl ArtifactStore {
     }
 
     async fn stage_release(&self) -> SandboxResult<(PathBuf, NativeFs)> {
+        #[cfg(feature = "control")]
         self.verified_cache_files().await?;
         let stage = self.temp_beside(&self.root.join("release"))?;
         let files = self.native_files()?;
@@ -230,6 +232,7 @@ impl ArtifactStore {
         &self,
         expected_tag: Option<&str>,
     ) -> SandboxResult<(Catalog, Vec<u8>)> {
+        #[cfg(feature = "control")]
         self.verified_cache_files().await?;
         let files = self.native_files()?;
         let _guard = publication_lease(&files, &self.root.join("release.publish.guard")).await?;
@@ -256,6 +259,7 @@ impl ArtifactStore {
         expected_tag: Option<&str>,
         embedded: Option<&[u8]>,
     ) -> SandboxResult<Catalog> {
+        #[cfg(feature = "control")]
         self.verified_cache_files().await?;
         let files = self.native_files()?;
         let installed = self.root.join(VERIFIED_CATALOG).join(CATALOG_FILE);

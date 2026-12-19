@@ -2141,3 +2141,8 @@ The pinned formatter reproduces all 43 formatting-only changes. The package chec
 
 The native clock uses the standard instant type. The WebAssembly clock uses a distinct instant type.
 Both the data plane and its callers must use the clock abstraction to keep the deadlines compatible.
+
+## Artifact cache feature selection
+
+The Firecracker feature can build without the control feature. The previous fallback method always returned an empty result.
+Selecting the lookup at compile time keeps the native path and removes the unused method receiver.
