@@ -4,5 +4,5 @@
   "worktree": ".worktrees/sandbox-agent-closure",
   "session_path": ".agentbench/sandbox-agent-closure",
   "workbench_path": ".workbenches/sandbox-agent-closure",
-  "checkpoint": "c8e71b435830c462e75ccac3f23289277d20e02e"
+  "checkpoint": "8bbf8cb30fb8a36476efea747ae5a886c87d2fbd"
 }
