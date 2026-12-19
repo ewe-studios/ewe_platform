@@ -2913,3 +2913,9 @@ The extra case uses the local test edit. Issue #2649 tracks cleanup of the remai
 The first new Worker exists with its public and preview addresses disabled.
 Issue #2650 blocks verification of the bootstrap deployment. Preserve the saved receipt and retry after verification.
 The second deployment waits for the first recovery check.
+
+## Bootstrap recovery for #2650
+
+The Mac passes 40 provider tests and 20 sandbox preset tests.
+The live retry verifies the saved upload without another upload. The project records the Access application and its policy.
+Issue #2652 blocks the image check. The first registration remains incomplete. The second project waits.

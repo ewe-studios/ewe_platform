@@ -14,15 +14,22 @@ use foundation_deployment::providers::common::ApiError;
 use foundation_deployment::providers::common::{MultipartBody, MultipartPart};
 use foundation_netio::DynNetClient;
 use foundation_netio::PreparedRequestBuilder;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use crate::deploy::host::{DeployFuture, DeploymentApi, Promotion, StagedWorker};
 use crate::deploy::plan::{
     Binding, ContainerDeployment, DeploymentPlan, DoMigration, Route, WorkerDeployment,
 };
-use crate::deploy::{DeployError, DeploymentId, DeploymentStatus, PreparedWorkerBundle, validate};
+use crate::deploy::{validate, DeployError, DeploymentId, DeploymentStatus, PreparedWorkerBundle};
 use crate::generated::workers::{
-    CcAccountRegistryToken, CcCreateApplicationRequest,
+    generate_image_registry_credentials_request, public_create_application_request,
+    public_list_applications_request, public_update_application_request,
+    worker_deployments_create_deployment_request, worker_deployments_delete_deployment_request,
+    worker_deployments_get_deployment_request, worker_put_script_secret_request,
+    worker_routes_create_route_request, worker_script_delete_worker_request,
+    worker_script_list_workers_request, worker_script_post_subdomain_request,
+    worker_script_upload_worker_module_request, worker_subdomain_get_subdomain_request,
+    worker_versions_upload_version_request, CcAccountRegistryToken, CcCreateApplicationRequest,
     CcDurableObjectsConfigurationScriptAndClass, CcImageRegistryCredentialsConfiguration,
     CcPublicApplication, CcSandboxApplicationConfiguration, CcUpdateApplicationRequest,
     GenerateImageRegistryCredentialsArgs, PublicCreateApplicationArgs, PublicListApplicationsArgs,
@@ -32,14 +39,7 @@ use crate::generated::workers::{
     WorkerScriptListWorkersArgs, WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
     WorkerScriptUploadWorkerModuleArgs, WorkerSubdomainGetSubdomainArgs,
     WorkerVersionsUploadVersionArgs, WorkersDeploymentRequest, WorkersDeploymentVersion,
-    WorkersLimits, WorkersRouteRequest, generate_image_registry_credentials_request,
-    public_create_application_request, public_list_applications_request,
-    public_update_application_request, worker_deployments_create_deployment_request,
-    worker_deployments_delete_deployment_request, worker_deployments_get_deployment_request,
-    worker_put_script_secret_request, worker_routes_create_route_request,
-    worker_script_delete_worker_request, worker_script_list_workers_request,
-    worker_script_post_subdomain_request, worker_script_upload_worker_module_request,
-    worker_subdomain_get_subdomain_request, worker_versions_upload_version_request,
+    WorkersLimits, WorkersRouteRequest,
 };
 
 #[cfg(feature = "cloudflare_access")]
@@ -880,18 +880,25 @@ impl DeploymentApi for GeneratedCloudflareApi {
     fn address_tracked(
         &self,
         worker: &str,
-        _staged: &StagedWorker,
+        staged: &StagedWorker,
         deployment: &DeploymentId,
         route: Option<&Route>,
         saved: Option<&str>,
     ) -> DeployFuture<'_, Result<String, DeployError>> {
         let worker = worker.to_owned();
+        let staged = staged.clone();
         let deployment = deployment.clone();
         let route = route.cloned();
         let saved = saved.map(str::to_owned);
         Box::pin(async move {
-            self.confirm_tracked_address(&worker, &deployment, route.as_ref(), saved.as_deref())
-                .await
+            self.confirm_tracked_address(
+                &worker,
+                &staged,
+                &deployment,
+                route.as_ref(),
+                saved.as_deref(),
+            )
+            .await
         })
     }
 
@@ -972,6 +979,20 @@ impl DeploymentApi for GeneratedCloudflareApi {
             let deployment_id = match worker {
                 StagedWorker::Version(version) | StagedWorker::ExistingDeployment(version) => {
                     return self.promote(&worker_name, &version, route.as_ref()).await;
+                }
+                StagedWorker::FirstDeployment(receipt)
+                    if tracked::is_compact_version_receipt(&receipt) =>
+                {
+                    let result = async {
+                        self.verify_tracked_worker(&worker_name).await?;
+                        self.resolve_initial_deployment(&worker_name, &receipt)
+                            .await
+                    }
+                    .await;
+                    result.map_err(|source| DeployError::PartialDeployment {
+                        deployment: receipt,
+                        source: Box::new(source),
+                    })?
                 }
                 StagedWorker::FirstDeployment(id) => id,
             };

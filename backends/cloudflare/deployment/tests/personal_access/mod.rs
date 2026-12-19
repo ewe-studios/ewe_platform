@@ -470,3 +470,180 @@ fn protected_reservation_requests_both_addresses_disabled() {
         })
     );
 }
+
+#[test]
+fn bootstrap_requires_the_saved_version_to_keep_all_traffic() {
+    let _pool = initialize_pool(4, None);
+    let version = "12345678-9abc-def0-1234-56789abcdef0";
+    let deployment = |id, versions| {
+        json!({"id":id,"created_on":"2026-12-15T00:00:00Z","source":"upload",
+               "strategy":"percentage","versions":versions})
+    };
+    let full = deployment(
+        "deployment-id",
+        json!([{"version_id":version,"percentage":100}]),
+    );
+    let split = deployment(
+        "deployment-id",
+        json!([
+            {"version_id":version,"percentage":90},
+            {"version_id":"other","percentage":10},
+        ]),
+    );
+    let other = deployment(
+        "other-deployment",
+        json!([{"version_id":"other","percentage":100}]),
+    );
+    let listing = |deployments| envelope(&json!({"deployments":deployments}).to_string());
+    let active = listing(vec![full.clone()]);
+    let details = envelope(&full.to_string());
+    for (case, reads) in [
+        (
+            "success",
+            vec![
+                (200, active.clone()),
+                (200, details.clone()),
+                (200, active.clone()),
+                (
+                    200,
+                    envelope(r#"{"enabled":false,"previews_enabled":false}"#),
+                ),
+            ],
+        ),
+        (
+            "stale",
+            vec![(200, listing(vec![other.clone(), full.clone()]))],
+        ),
+        ("split", vec![(200, listing(vec![split.clone()]))]),
+        (
+            "ambiguous",
+            vec![(200, listing(vec![full.clone(), full.clone()]))],
+        ),
+        (
+            "changed detail",
+            vec![(200, active.clone()), (200, envelope(&split.to_string()))],
+        ),
+        (
+            "wrong detail",
+            vec![(200, active.clone()), (200, envelope(&other.to_string()))],
+        ),
+        (
+            "changed active",
+            vec![
+                (200, active.clone()),
+                (200, details),
+                (200, listing(vec![other])),
+            ],
+        ),
+    ] {
+        assert_bootstrap_resolution(case, reads);
+    }
+}
+
+fn assert_bootstrap_resolution(case: &str, reads: Vec<(u16, String)>) {
+    use foundation_deployment_cloudflare::deploy::DeployError;
+    use foundation_deployment_cloudflare::DeploymentId;
+
+    let succeeds = case == "success";
+    let receipt = "123456789abcdef0123456789abcdef0";
+    let mut responses = vec![(200, worker_state("personal-fixture", "worker-tag", true))];
+    if succeeds {
+        responses.extend([reads[0].clone(), (503, "{}".into())]);
+        responses.push((200, worker_state("personal-fixture", "worker-tag", true)));
+    }
+    responses.extend(reads);
+    let (address, server) = mock_server(responses);
+    let result = block_on_future(async move {
+        let api = GeneratedCloudflareApi::new(
+            HttpClientBuilder::new().build(),
+            "account",
+            "personal-fixture",
+            format!("http://{address}"),
+            Secret::new("fixture-provider-secret"),
+        )
+        .with_personal_worker("worker-tag".into());
+        let id = DeploymentId::new(receipt);
+        if succeeds {
+            assert!(api
+                .close_personal_bootstrap("personal-fixture", &id)
+                .await
+                .is_err());
+        }
+        api.close_personal_bootstrap("personal-fixture", &id).await
+    });
+    if succeeds {
+        result.expect("verify the same receipt after the provider recovers");
+    } else {
+        assert!(
+            matches!(result, Err(DeployError::Conflict { .. })),
+            "{case}: {result:?}"
+        );
+    }
+    let requests = server.join().expect("mock API completed");
+    assert!(requests[0].starts_with("GET /accounts/account/workers/workers/worker-tag "));
+    assert!(requests
+        .iter()
+        .all(|request| request.starts_with("GET ") && !request.contains(receipt)));
+    assert_eq!(
+        requests
+            .iter()
+            .any(|request| request.contains("/subdomain ")),
+        succeeds
+    );
+}
+
+#[test]
+fn bootstrap_promotion_and_address_use_the_verified_traffic_deployment() {
+    use foundation_deployment_cloudflare::deploy::host::StagedWorker;
+    use foundation_deployment_cloudflare::{DeploymentApi, DeploymentId};
+
+    let _pool = initialize_pool(4, None);
+    let deployment = json!({
+        "id":"deployment-id","created_on":"2026-12-15T00:00:00Z",
+        "source":"upload","strategy":"percentage","versions":[
+            {"version_id":"12345678-9abc-def0-1234-56789abcdef0","percentage":100}
+        ]
+    });
+    let mut detail = deployment.clone();
+    detail["versions"][0]["extra"] = json!("detail metadata");
+    let listing = envelope(&json!({"deployments":[deployment]}).to_string());
+    let proof = [
+        (200, listing.clone()),
+        (200, envelope(&detail.to_string())),
+        (200, listing),
+    ];
+    let responses = proof
+        .clone()
+        .into_iter()
+        .chain(proof)
+        .chain([(200, envelope(r#"{"subdomain":"example"}"#))])
+        .collect();
+    let (address, server) = mock_server(responses);
+    block_on_future(async move {
+        let api = GeneratedCloudflareApi::new(
+            HttpClientBuilder::new().build(),
+            "account",
+            "personal-fixture",
+            format!("http://{address}"),
+            Secret::new("fixture-provider-secret"),
+        )
+        .defer_public_address();
+        let upload =
+            StagedWorker::FirstDeployment(DeploymentId::new("123456789abcdef0123456789abcdef0"));
+        let selected = api
+            .promote_tracked("personal-fixture", &upload, None)
+            .await
+            .expect("read the deployment that already receives traffic");
+        assert_eq!(selected.as_str(), "deployment-id");
+        assert_eq!(
+            api.address_tracked("personal-fixture", &upload, &selected, None, None)
+                .await
+                .expect("read the address without publishing it"),
+            "https://personal-fixture.example.workers.dev"
+        );
+    });
+    let requests = server.join().expect("mock API completed");
+    assert!(requests[1].contains("/deployments/deployment-id "));
+    assert!(requests[4].contains("/deployments/deployment-id "));
+    assert!(requests.iter().all(|request| request.starts_with("GET ")));
+}

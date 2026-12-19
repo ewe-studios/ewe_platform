@@ -1926,3 +1926,9 @@ A successful Kiri version check does not prove that the engine can inspect the l
 The initial upload returns a compact version identifier in the deployment field.
 The deployment detail operation accepts a separate identifier. Adding dashes to the version identifier still returns status 404.
 The active deployment lists the exact uploaded version at 100 percent. Check that relationship before continuing.
+
+## Published guest verification
+
+The first Worker retry retains the upload receipt and checks the active version before continuing.
+Kiri returns the saved repository digest for the published tag and an empty list for the local image identifier.
+Both references select the same image. Check both the image identifier and repository digest on the published tag.

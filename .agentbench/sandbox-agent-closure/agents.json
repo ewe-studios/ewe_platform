@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 348,
+  "revision": 357,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1422,6 +1422,64 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Fix #2650 in the Cloudflare deployment library. Verify the active deployment and exact version on first upload and retry.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28ea2-0d02-74d0-b27d-5be48e16cec7",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "bootstrap_check": {
+      "name": "bootstrap_check",
+      "record": "workers/bootstrap_check.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Update the sandbox provisioning retry fixtures for #2650. Verify recovery and failure paths under the approved identity rules.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28ea5-2f8b-7223-851c-d3a7c6f69c96",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "image_proof": {
+      "name": "image_proof",
+      "record": "workers/image_proof.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix #2652 by verifying the immutable image against the prepared image without relying solely on optional local repository metadata.",
       "status": "active",
       "revision": 1,
       "resume_required": true,
@@ -1436,7 +1494,7 @@
       ],
       "worktree": ".worktrees/sandbox-agent-closure",
       "worktree_owned": false,
-      "agent_id": "01a28ea2-0d02-74d0-b27d-5be48e16cec7",
+      "agent_id": "01a28eae-7e70-7ee0-9c2e-8dda6a2746b2",
       "resume_id": null,
       "worktree_history": [],
       "worktree_path": ".worktrees/sandbox-agent-closure",
@@ -1458,9 +1516,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 111,
-    "last_event": 64,
-    "reviewed_through": 64,
+    "sequence": 115,
+    "last_event": 66,
+    "reviewed_through": 66,
     "remaining_work": "ready",
     "events": []
   },
@@ -1471,7 +1529,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 63,
+    "revision": 64,
     "resume_required": true,
     "pending": false,
     "history": [

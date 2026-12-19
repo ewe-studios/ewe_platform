@@ -140,9 +140,16 @@ If a receipt write fails, the operator reports the confirmed identifier when the
 Never remove a Worker or container application based on its name alone.
 Use the [registration steps](how-to-deploy-a-remote-workload.md) to connect another client to the verified deployment.
 
-The [macOS retry check](../../tests/deploy/preset_engine/provisioning_resume.rs) uses simulated provider responses.
-It denies Access application creation after the bootstrap upload.
-A fresh client context reopens the receipt and creates the application without another Worker upload.
+If the first deployment read fails after the bootstrap upload, keep the local upload receipt.
+Run the same command again on the original client after the read becomes available.
+The client verifies the saved Worker identity and the active deployment before it creates the Access application.
+If the receipt identifies a version, that version must receive all traffic in the active deployment.
+The bootstrap check leaves traffic and the disabled public and preview addresses unchanged.
+
+The [macOS retry checks](../../tests/deploy/preset_engine/provisioning_resume.rs) use simulated provider responses.
+They cover a failed deployment read after upload and a later Access creation denial.
+A retry with a different active version stops before Access creation.
+A retry with the saved active version creates the Access application without another Worker upload.
 A follow-up read failure leaves the application identifier available for retry.
 The deployment remains incomplete until the client verifies the owner registration.
 Live creation and recovery still need verification on an approved account.

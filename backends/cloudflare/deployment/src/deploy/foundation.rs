@@ -245,9 +245,13 @@ async fn tracked_deploy(
         staged
     } else {
         let staged = tracked_stage(ctx, host, api, resume, plan, bundle).await?;
+        // Save the receipt before any provider reads can fail.
         resume
             .checkpoint(DeploymentCheckpoint::Worker(staged.clone()))
             .await?;
+        if matches!(staged, StagedWorker::FirstDeployment(_)) {
+            api.verify_staged_worker(&plan.worker.name, &staged).await?;
+        }
         staged
     };
     let update_after_promotion = matches!(staged, StagedWorker::ExistingDeployment(_));
@@ -280,15 +284,7 @@ async fn tracked_deploy(
     let deployment = if let Some(deployment) = progress.promotion.clone() {
         deployment
     } else {
-        let deployment = resume
-            .run_step(DeploymentPending::Promotion, async {
-                api.promote_tracked(&plan.worker.name, &staged, None).await
-            })
-            .await?;
-        resume
-            .checkpoint(DeploymentCheckpoint::Promotion(deployment.clone()))
-            .await?;
-        deployment
+        tracked_promotion(api, resume, &plan.worker.name, &staged).await?
     };
     if update_after_promotion {
         tracked_containers(ctx, api, resume, plan, &progress, &container_tags).await?;
@@ -319,6 +315,28 @@ async fn tracked_deploy(
         container_tags,
         deployed_unix_ms: deployed_unix_ms(ctx),
     })
+}
+
+async fn tracked_promotion(
+    api: &dyn DeploymentApi,
+    resume: &DeploymentResume,
+    worker: &str,
+    staged: &StagedWorker,
+) -> Result<DeploymentId, DeployError> {
+    // The first upload already selects traffic. This step only reads it.
+    let deployment = if matches!(staged, StagedWorker::FirstDeployment(_)) {
+        api.promote_tracked(worker, staged, None).await?
+    } else {
+        resume
+            .run_step(DeploymentPending::Promotion, async {
+                api.promote_tracked(worker, staged, None).await
+            })
+            .await?
+    };
+    resume
+        .checkpoint(DeploymentCheckpoint::Promotion(deployment.clone()))
+        .await?;
+    Ok(deployment)
 }
 
 async fn verify_progress(

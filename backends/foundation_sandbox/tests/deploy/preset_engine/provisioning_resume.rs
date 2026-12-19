@@ -22,6 +22,9 @@ use super::{account, denied, image_inspection_engine, step, Api, ProviderStep, A
 
 const WORKER_ID: &str = "worker-reservation-id";
 const BOOTSTRAP_ID: &str = "bootstrap-deployment-id";
+const BOOTSTRAP_RECEIPT: &str = "a1b2c3d4e5f6478890abcdef12345678";
+const BOOTSTRAP_VERSION: &str = "a1b2c3d4-e5f6-4788-90ab-cdef12345678";
+const OTHER_VERSION: &str = "b1b2c3d4-e5f6-4788-90ab-cdef12345678";
 const ENTRY: &str = "build/index.js";
 const DATE: &str = "2026-05-12";
 const APP: &str = "/access/apps";
@@ -90,8 +93,11 @@ fn worker_response(worker: &str, deployed: bool) -> Value {
     })
 }
 
-fn deployment_response() -> Value {
-    json!({"id":BOOTSTRAP_ID,"created_on":"2026-12-16T00:00:00Z","source":"api","strategy":"percentage","versions":[]})
+fn deployment_response(version: &str) -> Value {
+    json!({
+        "id":BOOTSTRAP_ID, "created_on":"2026-12-16T00:00:00Z", "source":"api",
+        "strategy":"percentage", "versions":[{"version_id":version,"percentage":100}]
+    })
 }
 
 fn prefix(worker: &str, resumed: bool) -> VecDeque<ProviderStep> {
@@ -115,19 +121,24 @@ fn prefix(worker: &str, resumed: bool) -> VecDeque<ProviderStep> {
     steps
 }
 
-fn confirm_closed(worker: &str) -> [ProviderStep; 6] {
-    let history = format!("/workers/scripts/{worker}/deployments");
-    let deployment = format!("{history}/{BOOTSTRAP_ID}");
+fn deployment_history(worker: &str, version: &str) -> ProviderStep {
+    step(
+        "GET",
+        format!("/workers/scripts/{worker}/deployments"),
+        json!({"deployments":[deployment_response(version)]}),
+    )
+}
+
+fn confirm_closed(worker: &str) -> [ProviderStep; 5] {
     [
         step("GET", WORKER_PATH, worker_response(worker, true)),
-        step("GET", deployment.clone(), deployment_response()),
-        step("GET", WORKER_PATH, worker_response(worker, true)),
-        step("GET", deployment, deployment_response()),
+        deployment_history(worker, BOOTSTRAP_VERSION),
         step(
             "GET",
-            history,
-            json!({"deployments":[deployment_response()]}),
+            format!("/workers/scripts/{worker}/deployments/{BOOTSTRAP_ID}"),
+            deployment_response(BOOTSTRAP_VERSION),
         ),
+        deployment_history(worker, BOOTSTRAP_VERSION),
         step(
             "GET",
             format!("/workers/scripts/{worker}/subdomain"),
@@ -166,7 +177,7 @@ fn provision(root: &Path, owner: &PersonalHostKey, steps: VecDeque<ProviderStep>
             limits: &SandboxLimits::default(),
         },
     ))
-    .expect_err("the scripted permission denial stops provisioning");
+    .expect_err("the scripted provider responses stop provisioning");
     assert!(
         api.steps.as_ref().unwrap().lock().unwrap().is_empty(),
         "{failure}"
@@ -178,6 +189,16 @@ fn provision(root: &Path, owner: &PersonalHostKey, steps: VecDeque<ProviderStep>
 /// [Recover after a creation conflict](../../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
 #[test]
 fn denied_access_creation_resumes_the_saved_closed_bootstrap() {
+    check_interrupted_access_setup(BOOTSTRAP_ID);
+}
+
+/// [Recover after a creation conflict](../../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-after-a-creation-conflict).
+#[test]
+fn denied_access_creation_resumes_from_the_bootstrap_version_receipt() {
+    check_interrupted_access_setup(BOOTSTRAP_RECEIPT);
+}
+
+fn check_interrupted_access_setup(upload_receipt: &str) {
     let scratch = tempfile::tempdir().unwrap();
     let owner = PersonalHostKey::new(ACCOUNT, "owner@example.test", "test-plane").unwrap();
     let worker = format!("ewe-ph-{}", &owner.digest()[..56]);
@@ -195,14 +216,67 @@ fn denied_access_creation_resumes_the_saved_closed_bootstrap() {
         step(
             "PUT",
             format!("/workers/scripts/{worker}"),
-            json!({"id":worker,"tag":WORKER_ID,"deployment_id":BOOTSTRAP_ID,"startup_time_ms":1}),
+            json!({"id":worker,"tag":WORKER_ID,"deployment_id":upload_receipt,"startup_time_ms":1}),
         ),
     ]);
+    let receipt = scratch
+        .path()
+        .join("personal-deployments/client/example")
+        .join(owner.digest())
+        .join("repository/deploy/cf/sandboxes")
+        .join(owner.digest())
+        .join("provisioning.json");
+    let read_journal =
+        || serde_json::from_slice::<Value>(&std::fs::read(&receipt).unwrap()).unwrap();
+    if upload_receipt == BOOTSTRAP_RECEIPT {
+        first.extend([
+            step("GET", WORKER_PATH, worker_response(&worker, true)),
+            denied(format!("/workers/scripts/{worker}/deployments")),
+        ]);
+        let error = provision(scratch.path(), &owner, first);
+        assert!(
+            error.contains("read the active Worker deployment") && error.contains("403"),
+            "{error}"
+        );
+        let journal = read_journal();
+        assert_eq!(journal["bootstrap"], upload_receipt);
+        assert_eq!(journal["bootstrap_closed"], false);
+
+        first = prefix(&worker, true);
+        first.push_back(step("GET", WORKER_PATH, worker_response(&worker, true)));
+    }
     first.extend(confirm_closed(&worker));
     let mut denial = denied(APP);
     denial.method = "POST";
     first.push_back(denial);
     assert!(provision(scratch.path(), &owner, first).contains("create the Access application"));
+
+    if upload_receipt == BOOTSTRAP_RECEIPT {
+        let mut changed_worker = prefix(&worker, true);
+        let mut different_identity = worker_response(&worker, true);
+        different_identity["id"] = json!("different-worker-id");
+        changed_worker.extend([
+            step("GET", WORKER_PATH, worker_response(&worker, true)),
+            step("GET", WORKER_PATH, different_identity),
+        ]);
+        let error = provision(scratch.path(), &owner, changed_worker);
+        assert!(
+            error.contains("the personal Worker identity changed"),
+            "{error}"
+        );
+
+        let mut changed_version = prefix(&worker, true);
+        changed_version.extend([
+            step("GET", WORKER_PATH, worker_response(&worker, true)),
+            step("GET", WORKER_PATH, worker_response(&worker, true)),
+            deployment_history(&worker, OTHER_VERSION),
+        ]);
+        let error = provision(scratch.path(), &owner, changed_version);
+        assert!(
+            error.contains("the active Worker version does not match the initial upload"),
+            "{error}"
+        );
+    }
 
     let mut retry = prefix(&worker, true);
     retry.push_back(step("GET", WORKER_PATH, worker_response(&worker, true)));
@@ -224,18 +298,11 @@ fn denied_access_creation_resumes_the_saved_closed_bootstrap() {
         later.contains("read the Access application") && later.contains("owned-access-app"),
         "{later}"
     );
-    let receipt = scratch
-        .path()
-        .join("personal-deployments/client/example")
-        .join(owner.digest())
-        .join("repository/deploy/cf/sandboxes")
-        .join(owner.digest());
-    let journal: Value =
-        serde_json::from_slice(&std::fs::read(receipt.join("provisioning.json")).unwrap()).unwrap();
-    assert_eq!(journal["bootstrap"], BOOTSTRAP_ID);
+    let journal = read_journal();
+    assert_eq!(journal["bootstrap"], upload_receipt);
     assert_eq!(journal["bootstrap_closed"], true);
     assert!(journal["last_verified"].is_null());
-    let personal = std::fs::read_to_string(receipt.join("personal.toml")).unwrap();
+    let personal = std::fs::read_to_string(receipt.with_file_name("personal.toml")).unwrap();
     assert!(
         personal.contains("owned-access-app") && !personal.contains("fixture-secret"),
         "{personal}"

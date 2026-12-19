@@ -264,3 +264,7 @@ The Access plan needs explicit empty routes and secrets lists. The guide now sho
 ## 63 · active
 
 The local guest check passes with complete cleanup. The first protected Worker has no public or preview address. Issue #2650 blocks Access setup because the upload returns a version identifier. Verify the exact deployment before retrying. The second project waits.
+
+## 64 · active
+
+The #2650 repair restores live provisioning through Access setup. Issue #2652 needs the image check to inspect the published tag. Keep the original image and both digest checks.
