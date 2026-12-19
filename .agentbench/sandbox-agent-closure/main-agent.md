@@ -322,3 +322,7 @@ The Mac checks pass for #2668. The Linux worker verifies the guest profile in Ki
 ## 77 · active
 
 The Linux guest check passes. The Mac passes the Cloudflare repair tests. Linux checks continue.
+
+## 78 · active
+
+The provisioning fixture passes strict Mac checks. Verify all affected Linux profiles.

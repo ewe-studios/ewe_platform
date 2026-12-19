@@ -3233,3 +3233,8 @@ The Mac passes 13 server tests, strict package Clippy and formatting. Linux veri
 Kiri passes the Linux guest check for #2668 with the pinned compiler.
 The [hosted check](https://github.com/ewe-studios/ewe_platform/actions/runs/50505886262/job/155859707489) and Kiri report two similar names in personal provisioning.
 The local variable now identifies the Worker publisher. All 22 preset tests and strict Cloudflare Clippy pass on the Mac.
+
+## Provisioning fixture for #2670
+
+The Mac passes all 22 preset tests and strict Clippy for `deploy-cloudflare-cli` after the fixture change.
+The Linux checks continue with the same provider steps and assertions.

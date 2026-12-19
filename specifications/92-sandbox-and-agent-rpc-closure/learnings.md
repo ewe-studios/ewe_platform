@@ -2166,3 +2166,8 @@ The old helper returns the input context without using its receiver. The guest c
 
 The new recovery path uses a deployment object and a deployment state. Their old names differ by one letter.
 The strict lint check rejects the names in multiple profiles. The publisher name now identifies its role.
+
+## Provisioning test setup
+
+The command profile includes the interruption test. The narrower deployment profile excludes it.
+A separate helper prepares the upload steps and keeps the test below the function length limit.
