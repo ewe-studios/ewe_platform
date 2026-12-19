@@ -152,7 +152,6 @@ A retry with a different active version stops before Access creation.
 A retry with the saved active version creates the Access application without another Worker upload.
 A follow-up read failure leaves the application identifier available for retry.
 The deployment remains incomplete until the client verifies the owner registration.
-Live creation and recovery still need verification on an approved account.
 
 ### Recover a failed container read
 
@@ -180,6 +179,18 @@ Keep the Worker, application, and local receipts. Recovery has no cleanup step.
 The [command check](../../tests/cli/entry.rs) verifies the confirmation argument.
 The [provisioning check](../../tests/deploy/preset_engine/provisioning_resume.rs) verifies that recovery requires the original Worker.
 The [provider checks](../../../cloudflare/deployment/tests/container_api.rs) use simulated Cloudflare responses.
+
+The 19 December 2026 live macOS check confirms both container applications and registers both owners with separate clients.
+The operator uses the single-use recovery confirmation once for each deployment in issue #2656.
+The second deployment initially has no managed sign-in challenge, as issue #2660 records.
+After the challenge appears, the operator repeats the original command for the second deployment without confirmation.
+The second owner completes registration.
+
+If the command confirms the container but cannot discover the managed sign-in challenge, keep the saved receipts.
+On the original client, repeat the original command without the recovery confirmation after the challenge is available.
+Complete sign-in as the original owner to finish registration.
+
+See the [sandbox guide index](README.md) for related deployment and verification guides.
 
 ## Give another user access
 

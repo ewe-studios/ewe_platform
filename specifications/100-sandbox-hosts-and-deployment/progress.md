@@ -2938,3 +2938,14 @@ The operator now verifies the pending application, deployment, namespace and ima
 The Mac passes two command tests, 22 preset tests, four pagination tests and seven existing deployment tracking tests.
 Provider tests cover missing applications, conflicting evidence, failed reads and uncertain writes. Strict provider Clippy passes.
 Live recovery and both client registrations remain open.
+
+## Live recovery and Python verification on 19 December 2026
+
+Both projects pass recovery on macOS. Each operator records one confirmation and keeps the original receipts.
+Both owners register and list workloads with separate clients. Both new Workers remain available.
+The [provisioning guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) describes recovery and registration.
+
+The [named deployment check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) uses one Python service name.
+Each client receives a distinct response. Each client rejects the other alias. The second Worker denies an anonymous list request.
+The second service stays available when the first stops. Both lists are empty after cleanup.
+The live check excludes signed cross-owner requests and publication of JavaScript, WebAssembly and Rust workloads.

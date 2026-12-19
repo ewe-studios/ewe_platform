@@ -121,3 +121,15 @@ Evidence: The second Worker passes image verification. Both public and preview a
 ## 23 · active
 
 Build the operator and verify the original receipts on the Mac. Wait for provider checks before recovery.
+
+## 24 · active
+
+Both owners complete registration. Verify separate Python services with the same name and remove the test workloads.
+
+Evidence: Both projects pass recovery. The second sign-in succeeds on a normal retry after the provider offers its challenge.
+
+## 25 · waiting
+
+Both owners register and pass hosted Python checks. Signed cross-owner access and three other formats remain unverified.
+
+Evidence: On macOS, distinct replies use one service name. Both clients reject the foreign alias. Anonymous listing fails. Stopping the first service leaves the second available. Both final lists are empty.

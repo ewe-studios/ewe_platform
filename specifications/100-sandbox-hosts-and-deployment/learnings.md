@@ -1945,3 +1945,9 @@ A failed preliminary read can leave a pending container step. An empty applicati
 Cloudflare returns the record total and page size without a page total. Validate the counts across all pages.
 The operator reserves each write after the preliminary reads. A lost write response blocks recovery.
 The recovery command requires evidence that a preliminary read failed before the original creation request.
+
+## Live registration after recovery
+
+The second Worker initially offers no managed sign-in challenge. Issue #2660 tracks the diagnostic.
+After the challenge appears, the original command completes registration without another recovery confirmation.
+An unknown alias tests local routing. It cannot prove how a remote endpoint handles a signed request from another owner.

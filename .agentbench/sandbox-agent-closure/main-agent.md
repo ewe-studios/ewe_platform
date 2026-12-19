@@ -288,3 +288,7 @@ Both projects stop before container creation. The recovery and pagination fixes 
 ## 69 · active
 
 Review confirms the recovery command, provider checks and pagination support. Resume live recovery with the original project inputs.
+
+## 70 · active
+
+Both live registrations and named Python checks pass. Remaining publication checks require approved endpoints. A signed cross-owner check needs a separate sign-in. The release check waits for a newer package.
