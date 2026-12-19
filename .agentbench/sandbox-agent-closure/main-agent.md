@@ -310,3 +310,11 @@ The cross-owner sign-in check continues. Issue #2666 tracks the missing publicat
 ## 74 · active
 
 The browser callback times out. No signed request reaches the other project. Publication needs a host decision. The release check waits for a newer signed package.
+
+## 75 · active
+
+The hosted Linux guest-services check fails on an unused receiver. Resume the approved package repair under #2668. Keep the two waiting assignments unchanged.
+
+## 76 · active
+
+The Mac checks pass for #2668. The Linux worker verifies the guest profile in Kiri.

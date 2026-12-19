@@ -3221,3 +3221,9 @@ The test rejects corrupt data with only the operator feature enabled.
 All 38 single-feature selections, 15 named profiles and five WebAssembly checks pass for the sandbox.
 The final focused total is 83 sandbox tests. The ten native network tests run separately.
 [Pull request #2644](https://github.com/ewe-studios/ewe_platform/pull/2644) carries the changes. Hosted verification remains open.
+
+## Linux guest lint check for #2668
+
+The [Linux package check](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812216916) reports an unused receiver with only `guest-services`.
+Both request handlers check credentials before dispatch. Only builds with `control` attach caller metadata.
+The Mac passes 13 server tests, strict package Clippy and formatting. Linux verification continues.

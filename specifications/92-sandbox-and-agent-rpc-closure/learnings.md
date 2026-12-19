@@ -2156,3 +2156,8 @@ The Access setup helper needs the same feature condition as its only test.
 
 The operator includes image verification without the optional image test module on macOS.
 A private directory inside the package keeps each corruption test independent of other feature selections.
+
+## Linux guest authentication
+
+The Mac excludes the native authentication module when only `guest-services` is active. Linux includes it.
+The old helper returns the input context without using its receiver. The guest can forward the context directly after authentication.
