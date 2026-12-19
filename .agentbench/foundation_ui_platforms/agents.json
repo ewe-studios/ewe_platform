@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 758,
+  "revision": 765,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -6856,8 +6856,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Check if the existing pinned Kit build supports a temporary offscreen frame and input proof without an active window. No product edits.",
-      "status": "active",
-      "revision": 0,
+      "status": "blocked",
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -6877,7 +6877,8 @@
       "worktree_name": "foundation_ui",
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": ".artefacts/kit-spec-review/offscreen-trial/alternate-+1.100.0.log"
     },
     "headless_current": {
       "name": "headless_current",
@@ -6885,8 +6886,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Verify current headless Carousel opening and Date Picker sizes using the repository harness. Diagnose any measurement failure without editing product files.",
-      "status": "active",
-      "revision": 0,
+      "status": "blocked",
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -6906,7 +6907,8 @@
       "worktree_name": "foundation_ui",
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": ".artefacts/kit-spec-review/headless-current/isolated-without-icon-only.log"
     }
   },
   "main_agent": {
@@ -6916,7 +6918,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 119,
+    "revision": 121,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -6957,10 +6959,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 366,
-    "last_event": 133,
-    "reviewed_through": 133,
-    "remaining_work": "ready",
+    "sequence": 369,
+    "last_event": 136,
+    "reviewed_through": 136,
+    "remaining_work": "blocked",
     "events": []
   }
 }

@@ -1,5 +1,15 @@
 # Findings
 
+## Headless input and rendering
+
+The Foundation desktop simulator can check named controls without a visible window.
+The Carousel example creates one configurable control named `carousel-items`. Its opening check expects six independent sections.
+Renaming one control cannot supply the required sections.
+
+Kit supports offscreen rendering through `HeadlessAppContext` and a Metal renderer.
+The cached story and test libraries require different Rust compilers. Build both with the same compiler and the `test-support` feature.
+A simulated key press checks application behavior. Use a native window to check operating system focus and input delivery.
+
 ## Separate a reference image from an input check
 
 The archived Carousel image measures 1,600 by 1,200 pixels. The live window uses two pixels per point.

@@ -524,3 +524,11 @@ The live window shows no arrow on hover at either projected center. Down changes
 ## 119 · active
 
 The December 16 headless executable passes Date Picker sizing and fails the Basic Carousel measurement. Issue 2639 tracks the failure. Check current sources and the offscreen renderer separately.
+
+## 120 · active
+
+The cached Kit libraries lack a compatible compiler and offscreen test configuration. The Foundation build stops in an unfinished local catalog draft. Issue 2640 records the draft. Run an isolated diagnostic with the committed catalog without changing the real checkout.
+
+## 121 · active
+
+The isolated Mac build confirms Date Picker sizing and reproduces the missing Carousel frame. The coordinator selects the private diagnostic copy. The worker removes it after checking its contents. The original local drafts stay unchanged. The gallery implementation remains on hold. Track the remaining cases in issues 2638, 2639, 2640 and 2643.

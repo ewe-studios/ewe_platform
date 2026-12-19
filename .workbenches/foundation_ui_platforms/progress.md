@@ -1,5 +1,17 @@
 # Progress
 
+## Headless checks on macOS on 19 December 2026
+
+The headless tests run without a visible window. The private build uses the committed story catalog and excludes the Button icon test registration.
+[Issue 2640](https://github.com/ewe-studios/ewe_platform/issues/2640) and [issue 2643](https://github.com/ewe-studios/ewe_platform/issues/2643) track the local draft build failures.
+Both targeted test files match the working copy.
+
+- Date Picker sizing passes at both widths in both delivery modes. This check does not exercise Confirm.
+- [Carousel opening](https://github.com/ewe-studios/ewe_platform/issues/2639) fails at `Measure carousel-horizontal`.
+- The Kit renderer needs a compatible build with test support. No headless Kit image proves the live result yet.
+
+The original drafts stay in place. The worker removes the private source copy after verification.
+
 ## Date Picker and Carousel on 19 December 2026
 
 The [Date Picker checks](stories/38-date-picker/checks/04-acceptance/check.md) separate three application cases from 23 Kit cases.
