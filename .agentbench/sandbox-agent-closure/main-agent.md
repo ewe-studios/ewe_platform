@@ -306,3 +306,7 @@ The owner approves additional verification. The Mac uses a separate client for t
 ## 73 · active
 
 The cross-owner sign-in check continues. Issue #2666 tracks the missing publication service command. The host decision needs owner input.
+
+## 74 · active
+
+The browser callback times out. No signed request reaches the other project. Publication needs a host decision. The release check waits for a newer signed package.
