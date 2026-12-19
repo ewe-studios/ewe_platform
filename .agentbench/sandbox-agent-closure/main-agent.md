@@ -272,3 +272,11 @@ The #2650 repair restores live provisioning through Access setup. Issue #2652 ne
 ## 65 · active
 
 Image checks pass. The first live retry reaches the container namespace read. Keep both registrations with named_workloads.
+
+## 66 · active
+
+The image check passes. The namespace response fix is active. Preserve both live projects until verification.
+
+## 67 · active
+
+The owner approves #2656. Keep the second deployment independent. Preserve all confirmed receipts.

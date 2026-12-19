@@ -1934,3 +1934,8 @@ Kiri returns the saved repository digest for the published tag and an empty list
 Both references select the same image. Check both the image identifier and repository digest on the published tag.
 
 The live retry confirms the published tag. Tests reject a moved tag, missing digests, and a digest from another repository.
+
+## Namespace diagnostics and container recovery
+
+Cloudflare can return null diagnostic lists for a successful namespace request. Only that operation needs a schema change.
+A failed preliminary read can leave a pending container step. An empty application list cannot prove that no write occurred.

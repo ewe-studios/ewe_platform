@@ -91,3 +91,23 @@ Kiri can list images again. Resume approved provisioning and registration for bo
 ## 17 · active
 
 The owner restores Kiri. The Mac can list images. Resume both approved project deployments.
+
+## 18 · blocked
+
+The generated namespace response rejects null diagnostic lists. Resume the first registration after #2655.
+
+Evidence: The provider returns both required namespace records. Public and preview access stay disabled.
+
+## 19 · active
+
+Rebuild the Mac operator with the new namespace schema. Wait for focused tests before the live retry.
+
+## 20 · active
+
+Check the second project without writes. The first project needs explicit recovery of a pending container step.
+
+Evidence: The first namespace read failed before creation. A later application list showed no match. Both addresses remain disabled.
+
+## 21 · active
+
+The second project passes independent readiness checks. Continue its approved registration. Keep the first journal unchanged.

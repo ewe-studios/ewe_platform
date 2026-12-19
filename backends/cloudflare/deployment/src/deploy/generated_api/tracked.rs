@@ -261,7 +261,7 @@ impl GeneratedCloudflareApi {
                 worker,
                 response.status,
                 response.body.success,
-                &response.body.errors,
+                response.body.errors.as_deref().unwrap_or_default(),
             )?;
             for namespace in response.body.result.unwrap_or_default() {
                 if namespace.script.as_deref() == Some(worker)

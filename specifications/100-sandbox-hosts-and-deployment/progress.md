@@ -2924,3 +2924,9 @@ Issue #2652 blocks the image check. The first registration remains incomplete. T
 
 All 18 preset engine tests pass on the Mac. Strict package Clippy passes. Issue #2653 tracks a dependency warning.
 The first live project passes the image check. The container namespace read fails before sign-in.
+
+## Namespace verification for #2655
+
+The Mac passes all 42 container tests. The generator check and formatting pass.
+The first project records a pending container operation before the namespace read fails. No matching application appears.
+The owner approves the recovery plan for #2656. The second project passes the initial checks.

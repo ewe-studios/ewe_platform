@@ -61,6 +61,109 @@ fn envelope(result: &str) -> String {
     format!(r#"{{"success":true,"errors":[],"messages":[],"result":{result}}}"#)
 }
 
+#[test]
+fn namespace_list_reads_null_diagnostics_from_cloudflare() {
+    let (address, server) = mock_server(vec![
+        (
+            403,
+            r#"{"success":true,"errors":null,"messages":null}"#.to_owned(),
+        ),
+        (
+            200,
+            r#"{"success":false,"errors":null,"messages":null}"#.to_owned(),
+        ),
+        (
+            200,
+            r#"{
+                "success": true,
+                "errors": null,
+                "messages": null,
+                "result": [{
+                    "id": "namespace-1",
+                    "name": "ewe-sandbox-SandboxDo",
+                    "script": "ewe-sandbox",
+                    "class": "SandboxDo",
+                    "use_sqlite": true
+                }],
+                "result_info": {"count": 1, "page": 1, "per_page": 100, "total_pages": 1}
+            }"#
+            .to_owned(),
+        ),
+        (200, list_with_application("ewe-sandbox", "tag-1")),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(17, Some(3));
+    let application = container();
+    block_on_future(async move {
+        for status in [403, 200] {
+            let rejection = api
+                .verify_container_owner("ewe-sandbox", &application, "app-1")
+                .await
+                .expect_err("the failed namespace lookup");
+            assert!(
+                matches!(rejection, foundation_deployment_cloudflare::DeployError::Api {
+                status: actual_status,
+                ..
+            } if actual_status == status)
+            );
+        }
+        api.verify_container_owner("ewe-sandbox", &application, "app-1")
+            .await
+    })
+    .expect("the application binds to the listed namespace");
+
+    let requests = server.join().expect("the server thread");
+    assert_eq!(requests.len(), 4);
+    for request in &requests[..3] {
+        assert!(
+            request.starts_with("GET /accounts/account/workers/durable_objects/namespaces?page=1 ")
+        );
+    }
+    assert!(
+        requests[3].starts_with("GET /accounts/account/containers/applications?name=ewe-sandbox")
+    );
+}
+
+#[test]
+fn namespace_list_preserves_diagnostic_arrays_and_rejects_invalid_shapes() {
+    use foundation_deployment_cloudflare::generated::workers::{
+        DurableObjectsNamespaceListNamespacesResponse, DurableObjectsNamespaceListObjectsResponse,
+    };
+
+    let failed = r#"{
+        "success": false, "errors": [{"code": 7003, "message": "No route"}],
+        "messages": [{"code": 1000, "message": "Details"}], "result": null
+    }"#;
+    let response: DurableObjectsNamespaceListNamespacesResponse =
+        serde_json::from_str(failed).expect("diagnostic arrays");
+    assert!(!response.success);
+    assert_eq!(response.errors.expect("errors")[0]["code"], 7003);
+    assert_eq!(response.messages.expect("messages")[0]["code"], 1000);
+
+    for invalid in [
+        r#"{"success":true,"errors":{},"messages":null,"result":[]}"#,
+        r#"{"success":true,"errors":null,"messages":[1],"result":[]}"#,
+        r#"{"errors":null,"messages":null,"result":[]}"#,
+        r#"{"success":true,"errors":null,"messages":null,"result":{}}"#,
+        r#"{"success":true,"errors":null,"messages":null,"result":[],"result_info":[]}"#,
+    ] {
+        assert!(
+            serde_json::from_str::<DurableObjectsNamespaceListNamespacesResponse>(invalid).is_err()
+        );
+    }
+    let null_diagnostics = r#"{"success":true,"errors":null,"messages":null,"result":[]}"#;
+    assert!(
+        serde_json::from_str::<DurableObjectsNamespaceListObjectsResponse>(null_diagnostics)
+            .is_err()
+    );
+}
+
 /// The full JSON of one container application.
 fn application(name: &str, image: &str) -> String {
     format!(
