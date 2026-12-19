@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 787,
+  "revision": 793,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -7054,6 +7054,93 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "route_repair": {
+      "name": "route_repair",
+      "record": "workers/route_repair.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Repair 2640 in the existing story catalog draft and verify route and return checks.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/route_repair",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "icon_repair": {
+      "name": "icon_repair",
+      "record": "workers/icon_repair.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Fix 2643 in the Button icon draft and verify headless tests without weakening any assertion.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/icon_repair",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "implementation_review": {
+      "name": "implementation_review",
+      "record": "workers/implementation_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Independently review the test inventory and Button implementation gaps. Verify clean delivery dependencies for 2640 and 2643.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/implementation_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -7104,7 +7191,7 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 379,
+    "sequence": 382,
     "last_event": 141,
     "reviewed_through": 141,
     "remaining_work": "none",

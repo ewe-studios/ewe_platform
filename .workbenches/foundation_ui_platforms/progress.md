@@ -1,5 +1,20 @@
 # Progress
 
+## Start implementation on 19 December 2026
+
+The owner resumes implementation after the golden set review.
+The [first checks](plans/component-explorer.md#first-implementation-checks) cover catalog return and the [Info button](stories/02-button/plans/03-story.md#info-in-the-icon-row).
+Check the clean export separately from the working drafts. The earlier product hold ends with this instruction.
+
+### Return from a related story
+
+The [catalog test](../../backends/foundation_ui/examples/component_explorer/tests/integration/story_catalog/related.rs) now opens a fresh document for each of the 84 panels.
+It checks the linked destination, heading, return title and restored link.
+The clean Mac integration run passes all 84 routes in one test.
+A deliberate wrong heading for Label makes the test fail at the expected story.
+Run `cargo test --locked -p component_explorer --test integration story_catalog::related` from the assigned worktree.
+[Issue 2601](https://github.com/ewe-studios/ewe_platform/issues/2601) tracks the relevance of the linked examples separately.
+
 ## Component specification review on 19 December 2026
 
 The [golden set](golden-set.md) covers 118 stories and 354 feature documents.

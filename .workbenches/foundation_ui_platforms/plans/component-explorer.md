@@ -84,7 +84,15 @@ For example, [Vertical Carousel](../stories/101-carousel/checks/04-acceptance/vi
 Use a native window only for checks that require actual operating system input or focus.
 Keep the [Date Picker application](../stories/38-date-picker/features/01-base.md#scenarios) separate from the [Kit gallery](../stories/38-date-picker/features/03-story.md#scenarios).
 
-Keep product implementation on hold. A passing document check cannot establish live behavior.
+The owner starts implementation after the golden set review. A passing document check cannot establish live behavior.
+
+### First implementation checks
+
+Restore catalog route checks and the Button icon tests in the assigned worktree.
+Check the [gallery routes](../stories/98-welcome/features/03-story.md#scenarios) and [Button examples](../stories/02-button/features/03-story.md#scenarios) against the locked outcomes.
+Compare the [Button icons](../design/explorer-review/reference/light/10-button-page2.jpg) with the [expected measurements](../stories/02-button/checks/04-acceptance/visuals.md).
+Keep desktop state outside suspended test futures. Preserve each artwork and action assertion.
+Review failures independently before changing the component. Keep unrelated local edits separate.
 
 ## Component structure
 

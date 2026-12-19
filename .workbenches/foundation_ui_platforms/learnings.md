@@ -1,5 +1,19 @@
 # Findings
 
+## Button focus and activation
+
+The Button example shows Info in the second icon position. Loading changes the symbol and blocks activation.
+The [keyboard requirements](stories/02-button/features/03-story.md#pointer-and-keyboard-checks-that-still-need-live-evidence) keep Loading in the tab order.
+Only Disabled prevents a new focus request. A permanent spinner cannot represent all three states.
+The desktop host normally uses a tap handler to identify a button that accepts focus.
+
+## Related story checks
+
+The updated list example starts in French. The product updates example starts in English.
+One shared document carries the French label Bouton into the next case.
+Open a new document per panel. Check the same panel title before and after the related story.
+A correct route does not establish whether that story demonstrates the right control.
+
 ## Feature examples and visual evidence
 
 A link from a feature to an acceptance file hides the complete example from the reader.
