@@ -8,6 +8,9 @@ The compiler accepts 3,095 cases. The gallery contributes 2,035 cases. The remai
 The [comparison](checks/application-contracts/mapping.md) records the earlier review of 275 changed features.
 The story and feature previews use 84 dedicated pages and 26 shared examples. Eight stories have no matching capture.
 The headless Kit check verifies Vertical Carousel focus, arrow keys and the clipped Next target.
+The clean export of `3f397c0d6` passes the story, gallery and visual checks.
+The [lock](spec-lock.json) matches all 592 paths, Git objects, file hashes and working copies.
+Use a merge commit for [pull request 2651](https://github.com/ewe-studios/ewe_platform/pull/2651) to keep the locked ancestor.
 Product work stays on hold. The [Foundation Carousel issue](https://github.com/ewe-studios/ewe_platform/issues/2639) remains open.
 
 ## Headless checks on macOS on 19 December 2026

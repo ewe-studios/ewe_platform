@@ -548,3 +548,7 @@ Review the remaining Form and Questionnaire gaps. The gate lists 561 files. Veri
 ## 125 · active
 
 All 3095 examples compile in feature documents. Review the staged inputs, publish the lock and verify its history.
+
+## 126 · active
+
+The specification review is complete. The clean export passes. All 592 lock entries match commit 3f397c0d6. Keep product work on hold.
