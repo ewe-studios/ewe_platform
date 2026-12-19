@@ -5,7 +5,9 @@ use serde::Deserialize;
 
 use crate::deploy::host::StagedWorker;
 use crate::deploy::plan::{ContainerDeployment, Route};
-use crate::deploy::{DeployError, DeploymentCheckpoint, DeploymentId, DeploymentResume};
+use crate::deploy::{
+    DeployError, DeploymentCheckpoint, DeploymentId, DeploymentPending, DeploymentResume,
+};
 use crate::generated::workers::{
     durable_objects_namespace_list_namespaces_request, public_get_sandbox_rollout_request,
     worker_deployments_get_deployment_request, worker_deployments_list_deployments_request,
@@ -21,6 +23,8 @@ use crate::generated::workers::{
 };
 
 use super::GeneratedCloudflareApi;
+
+mod namespace;
 
 pub(super) fn conflict(message: &str) -> DeployError {
     DeployError::Conflict {
@@ -104,6 +108,11 @@ impl GeneratedCloudflareApi {
             .get::<DeploymentResume>()
             .ok_or_else(|| conflict("the container operation has no verified progress record"))?;
         let progress = tracker.snapshot();
+        if saved.is_none() {
+            if let Some(step) = &progress.pending {
+                return Err(DeployError::PendingMutation { step: step.clone() });
+            }
+        }
         let owner = saved.or_else(|| {
             progress
                 .container_owners
@@ -139,6 +148,13 @@ impl GeneratedCloudflareApi {
             ));
         }
 
+        if let Some(proof) = progress.container_prewrite_recoveries.get(&container.name) {
+            if proof.worker != worker || proof.namespace != namespace || proof.image != image {
+                return Err(conflict("the recovered container identity changed"));
+            }
+            self.verify_live_deployment(worker, &proof.deployment)
+                .await?;
+        }
         let app = self
             .apply_container_selection(worker, container, image, existing)
             .await?
@@ -168,6 +184,37 @@ impl GeneratedCloudflareApi {
             ));
         }
         Ok(verified.id)
+    }
+
+    pub(super) async fn run_container_mutation<T>(
+        &self,
+        name: &str,
+        operation: impl std::future::Future<Output = Result<T, DeployError>> + Send,
+    ) -> Result<T, DeployError> {
+        let tracker = self
+            .upload_context
+            .as_ref()
+            .and_then(foundation_context::Ctx::get::<DeploymentResume>);
+        if let Some(tracker) = tracker {
+            return tracker
+                .run_step(DeploymentPending::ContainerWrite(name.into()), operation)
+                .await;
+        }
+        operation.await
+    }
+
+    pub(super) async fn verify_absent_container_for_recovery(
+        &self,
+        worker: &str,
+        expected: &DeploymentId,
+        container: &ContainerDeployment,
+    ) -> Result<(DeploymentId, String), DeployError> {
+        let namespace = self.selected_container_namespace(worker, container).await?;
+        let deployment = self.resolve_initial_deployment(worker, expected).await?;
+        if self.application(&container.name).await?.is_some() {
+            return Err(conflict("the pending container application already exists"));
+        }
+        Ok((deployment, namespace))
     }
 
     async fn selected_container_namespace(
@@ -239,6 +286,8 @@ impl GeneratedCloudflareApi {
     }
 
     async fn tracked_namespace(&self, worker: &str, class: &str) -> Result<String, DeployError> {
+        let mut pagination = namespace::Pagination::default();
+        let mut observed = std::collections::BTreeSet::new();
         let mut page = 1_u64;
         let mut selected = None;
         loop {
@@ -263,7 +312,15 @@ impl GeneratedCloudflareApi {
                 response.body.success,
                 response.body.errors.as_deref().unwrap_or_default(),
             )?;
-            for namespace in response.body.result.unwrap_or_default() {
+            let namespaces = response.body.result.unwrap_or_default();
+            let has_next =
+                pagination.has_next(response.body.result_info.as_ref(), page, namespaces.len())?;
+            for namespace in namespaces {
+                if let Some(id) = &namespace.id {
+                    if !observed.insert(id.clone()) {
+                        return Err(conflict("Cloudflare repeated a namespace identifier"));
+                    }
+                }
                 if namespace.script.as_deref() == Some(worker)
                     && namespace.class.as_deref() == Some(class)
                 {
@@ -277,14 +334,7 @@ impl GeneratedCloudflareApi {
                     })?);
                 }
             }
-            let total = response
-                .body
-                .result_info
-                .as_ref()
-                .and_then(|info| info.get("total_pages"))
-                .and_then(serde_json::Value::as_u64)
-                .ok_or_else(|| conflict("Cloudflare omitted namespace pagination metadata"))?;
-            if page >= total {
+            if !has_next {
                 return selected
                     .ok_or_else(|| conflict("the Worker container namespace is missing"));
             }

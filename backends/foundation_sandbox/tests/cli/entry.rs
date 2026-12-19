@@ -458,6 +458,53 @@ fn personal_cloudflare_create_requires_an_owner_email_in_both_modes() {
     assert!(String::from_utf8_lossy(&access.stderr).contains("provisioning needs --email"));
 }
 
+/// [Recover a failed container read](../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn personal_cloudflare_recovery_requires_access_and_an_application_name() {
+    for arguments in [
+        vec![
+            "create",
+            "cloudflare",
+            "--name",
+            "alice",
+            "--confirm-container-prewrite-failure",
+            "application",
+        ],
+        vec![
+            "create",
+            "cloudflare",
+            "--name",
+            "alice",
+            "--with-cf-access",
+            "--confirm-container-prewrite-failure",
+        ],
+    ] {
+        let output = invoke(UNIFIED, &arguments);
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            error.contains("--confirm-container-prewrite-failure"),
+            "{error}"
+        );
+    }
+
+    let output = invoke(
+        UNIFIED,
+        &[
+            "create",
+            "cloudflare",
+            "--name",
+            "alice",
+            "--with-cf-access",
+            "--confirm-container-prewrite-failure",
+            "application",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("provisioning needs --email"));
+}
+
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 #[test]
 fn personal_creation_rejects_a_different_alias_before_provider_access() {

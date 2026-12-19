@@ -647,3 +647,149 @@ fn bootstrap_promotion_and_address_use_the_verified_traffic_deployment() {
     assert!(requests[4].contains("/deployments/deployment-id "));
     assert!(requests.iter().all(|request| request.starts_with("GET ")));
 }
+
+#[test]
+fn container_read_failure_can_retry_but_a_lost_write_cannot() {
+    use std::sync::Arc;
+
+    use foundation_context::Ctx;
+    use foundation_deployment_cloudflare::deploy::{
+        DeployError, DeployFuture, DeploymentPending, DeploymentProgress, DeploymentRecorder,
+        DeploymentResume,
+    };
+    use foundation_deployment_cloudflare::{DeploymentApi, DeploymentPlan};
+
+    struct Recorder;
+    impl DeploymentRecorder for Recorder {
+        fn save<'a>(
+            &'a self,
+            _: &'a DeploymentProgress,
+        ) -> DeployFuture<'a, Result<(), DeployError>> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    let _pool = initialize_pool(4, None);
+    let (address, server) = mock_server(vec![
+        (503, "{}".into()),
+        (
+            200,
+            json!({
+                "success":true,"errors":[],"messages":[],
+                "result":[{"id":"namespace","script":"ewe-sandbox","class":"SandboxDo"}],
+                "result_info":{"page":1,"per_page":20,"count":1,"total_count":1}
+            })
+            .to_string(),
+        ),
+        (200, envelope("[]")),
+        (503, "{}".into()),
+    ]);
+    block_on_future(async move {
+        let ctx = Ctx::host();
+        ctx.store(DeploymentResume::new(
+            DeploymentProgress::default(),
+            Arc::new(Recorder),
+        ));
+        let progress = ctx.get::<DeploymentResume>().unwrap();
+        let api = GeneratedCloudflareApi::new(
+            HttpClientBuilder::new().build(),
+            "account",
+            "ewe-sandbox",
+            format!("http://{address}"),
+            Secret::new("fixture-provider-secret"),
+        );
+        let plan = DeploymentPlan::sandbox_worker();
+        let container = &plan.containers[0];
+        let apply =
+            || api.apply_container_tracked(&ctx, &progress, "ewe-sandbox", container, "image");
+        assert!(apply().await.is_err());
+        assert!(progress.snapshot().pending.is_none());
+        assert!(apply().await.is_err());
+        assert_eq!(
+            progress.snapshot().pending,
+            Some(DeploymentPending::ContainerWrite(container.name.clone()))
+        );
+        assert!(matches!(
+            apply().await,
+            Err(DeployError::PendingMutation {
+                step: DeploymentPending::ContainerWrite(_)
+            })
+        ));
+    });
+    let requests = server.join().expect("mock API completed");
+    assert_eq!(
+        requests
+            .iter()
+            .filter(|request| request.starts_with("POST "))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn recovery_requires_matching_active_deployment_and_application_absence() {
+    use foundation_deployment_cloudflare::{DeploymentApi, DeploymentId, DeploymentPlan};
+
+    let _pool = initialize_pool(4, None);
+    let name = &DeploymentPlan::sandbox_worker().containers[0].name;
+    let deployment = json!({
+        "id":"deployment-id","created_on":"2026-12-15T00:00:00Z",
+        "source":"upload","strategy":"percentage","versions":[]
+    });
+    let listing = envelope(&json!({"deployments":[deployment.clone()]}).to_string());
+    let namespaces = json!({
+        "success":true,"errors":[],"messages":[],
+        "result":[{"id":"namespace-1","script":"ewe-sandbox","class":"SandboxDo"}],
+        "result_info":{"page":1,"per_page":20,"count":1,"total_count":1}
+    })
+    .to_string();
+    for (expected, present) in [
+        ("deployment-id", false),
+        ("deployment-id", true),
+        ("different-deployment", false),
+    ] {
+        let mut responses = vec![(200, namespaces.clone()), (200, listing.clone())];
+        if expected == "deployment-id" {
+            responses.extend([
+                (200, envelope(&deployment.to_string())),
+                (200, listing.clone()),
+                (
+                    200,
+                    if present {
+                        super::list_with_application(name, "image")
+                    } else {
+                        envelope("[]")
+                    },
+                ),
+            ]);
+        }
+        let (address, server) = mock_server(responses);
+        let result = block_on_future(async move {
+            GeneratedCloudflareApi::new(
+                HttpClientBuilder::new().build(),
+                "account",
+                "ewe-sandbox",
+                format!("http://{address}"),
+                Secret::new("fixture-provider-secret"),
+            )
+            .verify_container_prewrite_recovery(
+                "ewe-sandbox",
+                &DeploymentId::new(expected),
+                &DeploymentPlan::sandbox_worker().containers[0],
+            )
+            .await
+        });
+        if expected == "deployment-id" && !present {
+            let (id, namespace) = result.expect("verify the deployment and absent application");
+            assert_eq!(id.as_str(), expected);
+            assert_eq!(namespace, "namespace-1");
+        } else {
+            assert!(result.is_err());
+        }
+        assert!(server
+            .join()
+            .unwrap()
+            .iter()
+            .all(|request| request.starts_with("GET ")));
+    }
+}

@@ -131,6 +131,125 @@ fn namespace_list_reads_null_diagnostics_from_cloudflare() {
 }
 
 #[test]
+fn namespace_list_follows_reported_counts_across_pages() {
+    let first = r#"{
+        "success":true,"errors":null,"messages":null,
+        "result":[{"id":"other-namespace","script":"other-worker","class":"SandboxDo"}],
+        "result_info":{"page":1,"per_page":1,"count":1,"total_count":2}
+    }"#;
+    let second = r#"{
+        "success":true,"errors":null,"messages":null,
+        "result":[{"id":"namespace-1","script":"ewe-sandbox","class":"SandboxDo"}],
+        "result_info":{"page":2,"per_page":1,"count":1,"total_count":2}
+    }"#;
+    let repeated = second.replace("namespace-1", "other-namespace");
+    let (address, server) = mock_server(vec![
+        (200, first.to_owned()),
+        (200, second.to_owned()),
+        (200, list_with_application("ewe-sandbox", "tag-1")),
+        (200, first.to_owned()),
+        (200, repeated),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(28, Some(3));
+    block_on_future(async move {
+        api.verify_container_owner("ewe-sandbox", &container(), "app-1")
+            .await
+            .expect("the application binds to the namespace on page two");
+        let error = api
+            .verify_container_owner("ewe-sandbox", &container(), "app-1")
+            .await
+            .expect_err("a repeated namespace identifier");
+        assert!(
+            matches!(error, foundation_deployment_cloudflare::DeployError::Conflict {
+            message,
+        } if message.contains("repeated a namespace identifier"))
+        );
+    });
+
+    let requests = server.join().expect("the server thread");
+    assert_eq!(requests.len(), 5);
+    assert!(
+        requests[0].starts_with("GET /accounts/account/workers/durable_objects/namespaces?page=1 ")
+    );
+    assert!(
+        requests[1].starts_with("GET /accounts/account/workers/durable_objects/namespaces?page=2 ")
+    );
+}
+
+#[test]
+fn namespace_list_rejects_invalid_counts_and_stops_on_empty_lists() {
+    use foundation_deployment_cloudflare::DeployError;
+
+    let cases = [
+        (
+            r#"{"page":1,"per_page":20,"count":0,"total_count":0}"#,
+            "namespace is missing",
+        ),
+        (
+            r#"{"page":1,"per_page":20,"count":0}"#,
+            "omitted namespace pagination",
+        ),
+        (
+            r#"{"page":2,"per_page":20,"count":0,"total_count":0}"#,
+            "inconsistent namespace pagination",
+        ),
+        (
+            r#"{"page":1,"per_page":0,"count":0,"total_count":0}"#,
+            "inconsistent namespace pagination",
+        ),
+        (
+            r#"{"page":1,"per_page":20,"count":1,"total_count":0}"#,
+            "inconsistent namespace pagination",
+        ),
+        (
+            r#"{"page":1,"per_page":20,"count":0,"total_count":1.5}"#,
+            "inconsistent namespace pagination",
+        ),
+        (
+            r#"{"page":1,"per_page":20,"count":0,"total_count":1}"#,
+            "inconsistent namespace pagination",
+        ),
+    ];
+    let responses = cases.iter().map(|(info, _)| {
+        (200, format!(r#"{{"success":true,"errors":null,"messages":null,"result":[],"result_info":{info}}}"#))
+    }).collect();
+    let (address, server) = mock_server(responses);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let _pool = initialize_pool(29, Some(3));
+    block_on_future(async move {
+        for (_, expected) in cases {
+            let error = api
+                .verify_container_owner("ewe-sandbox", &container(), "app-1")
+                .await
+                .expect_err("the lookup must fail");
+            assert!(
+                matches!(error, DeployError::Conflict { message } if message.contains(expected))
+            );
+        }
+    });
+    let requests = server.join().expect("the server thread");
+    assert_eq!(requests.len(), cases.len());
+    for request in requests {
+        assert!(
+            request.starts_with("GET /accounts/account/workers/durable_objects/namespaces?page=1 ")
+        );
+    }
+}
+
+#[test]
 fn namespace_list_preserves_diagnostic_arrays_and_rejects_invalid_shapes() {
     use foundation_deployment_cloudflare::generated::workers::{
         DurableObjectsNamespaceListNamespacesResponse, DurableObjectsNamespaceListObjectsResponse,

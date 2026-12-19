@@ -7,7 +7,7 @@ use std::path::Path;
 
 use foundation_context::Ctx;
 
-use crate::deploy::host::{require, CommandSpec, StagedWorker};
+use crate::deploy::host::{require, CommandSpec, ContainerPrewriteRecovery, StagedWorker};
 use crate::deploy::plan::{
     validate, Binding, ContainerDeployment, ContainerImage, DeploymentId, DeploymentOutcome,
     DeploymentPlan, DeploymentStatus, DoMigration, WorkerDeployment,
@@ -63,6 +63,67 @@ impl FoundationCloudflareDeployer {
         bundle: PreparedWorkerBundle,
     ) -> Result<DeploymentOutcome, DeployError> {
         Self::deploy_steps(ctx, plan, Some(bundle)).await
+    }
+
+    /// Record the operator's confirmation that a preliminary container read failed.
+    ///
+    /// Call this with the original verified plan and its saved active deployment.
+    ///
+    /// # Errors
+    /// Rejects conflicting progress, provider evidence, or a failed journal write.
+    pub async fn recover_container_prewrite(
+        &self,
+        ctx: &Ctx,
+        plan: &DeploymentPlan,
+        name: &str,
+        expected_deployment: &DeploymentId,
+    ) -> Result<(), DeployError> {
+        validate(plan)?;
+        let host = host_from(ctx)?;
+        let api = require(host.api.clone(), "api")?;
+        let resume = require(ctx.get::<DeploymentResume>(), "deployment progress")?;
+        let _running = resume.begin()?;
+        let progress = resume.snapshot();
+        let mismatch = || DeployError::Conflict {
+            message: "the original pending container has conflicting recovery evidence".into(),
+        };
+        if !progress.can_recover_container_prewrite(name)
+            || progress.worker.is_none()
+            || progress
+                .promotion
+                .as_ref()
+                .is_some_and(|id| id != expected_deployment)
+        {
+            return Err(mismatch());
+        }
+        let container = plan
+            .containers
+            .iter()
+            .find(|entry| entry.name == name)
+            .ok_or_else(mismatch)?;
+        let image = progress.images.get(name).ok_or_else(mismatch)?;
+        verify_progress(ctx, &host, &*api, plan, &progress).await?;
+        let (deployment, namespace) = api
+            .verify_container_prewrite_recovery(&plan.worker.name, expected_deployment, container)
+            .await?;
+        if progress
+            .promotion
+            .as_ref()
+            .is_some_and(|id| id != &deployment)
+        {
+            return Err(mismatch());
+        }
+        resume
+            .checkpoint(DeploymentCheckpoint::ContainerPrewriteRecovery {
+                name: name.to_owned(),
+                proof: ContainerPrewriteRecovery {
+                    worker: plan.worker.name.clone(),
+                    deployment,
+                    namespace,
+                    image: image.clone(),
+                },
+            })
+            .await
     }
 
     /// Steps 1 to 9 of feature 08, section 6.8.
@@ -666,14 +727,8 @@ async fn tracked_containers(
 ) -> Result<(), DeployError> {
     for (container, image) in plan.containers.iter().zip(images) {
         if !progress.containers.contains_key(&container.name) {
-            let id = resume
-                .run_step(
-                    DeploymentPending::Container(container.name.clone()),
-                    async {
-                        api.ensure_container_tracked(ctx, &plan.worker.name, container, image, None)
-                            .await
-                    },
-                )
+            let id = api
+                .apply_container_tracked(ctx, resume, &plan.worker.name, container, image)
                 .await?;
             resume
                 .checkpoint(DeploymentCheckpoint::Container {

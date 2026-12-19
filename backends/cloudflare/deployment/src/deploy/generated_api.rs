@@ -303,13 +303,55 @@ impl GeneratedCloudflareApi {
             if application.max_instances == max_instances {
                 return Ok(Some(application));
             }
-            let response = public_update_application_request(
+            return self
+                .run_container_mutation(&container.name, async {
+                    let response = public_update_application_request(
+                        self.http.clone(),
+                        &PublicUpdateApplicationArgs {
+                            account_id: self.account_id.clone(),
+                            application_id: application.id.clone(),
+                            body: CcUpdateApplicationRequest {
+                                configuration: None,
+                                max_instances,
+                            },
+                        },
+                        &self.base_url,
+                        Some(self.auth()),
+                    )
+                    .await
+                    .map_err(|error| {
+                        self.container_mutation_error(
+                            "update the container application",
+                            &application.id,
+                            &error,
+                        )
+                    })?;
+                    self.check_response(
+                        "update the container application",
+                        &application.id,
+                        response.status,
+                        response.body.success,
+                        &response.body.errors,
+                    )?;
+                    Ok(response.body.result.or(Some(application)))
+                })
+                .await;
+        }
+
+        self.run_container_mutation(&container.name, async {
+            let response = public_create_application_request(
                 self.http.clone(),
-                &PublicUpdateApplicationArgs {
+                &PublicCreateApplicationArgs {
                     account_id: self.account_id.clone(),
-                    application_id: application.id.clone(),
-                    body: CcUpdateApplicationRequest {
-                        configuration: None,
+                    body: CcCreateApplicationRequest {
+                        name: container.name.clone(),
+                        configuration,
+                        durable_objects: CcDurableObjectsConfigurationScriptAndClass {
+                            class_name: container.class_name.clone(),
+                            script_name: worker_name.to_owned(),
+                        },
+                        instances: Some(0),
+                        scheduling_policy: "default".to_string(),
                         max_instances,
                     },
                 },
@@ -319,56 +361,21 @@ impl GeneratedCloudflareApi {
             .await
             .map_err(|error| {
                 self.container_mutation_error(
-                    "update the container application",
-                    &application.id,
+                    "create the container application",
+                    &container.name,
                     &error,
                 )
             })?;
             self.check_response(
-                "update the container application",
-                &application.id,
+                "create the container application",
+                &container.name,
                 response.status,
                 response.body.success,
                 &response.body.errors,
             )?;
-            return Ok(response.body.result.or(Some(application)));
-        }
-
-        let response = public_create_application_request(
-            self.http.clone(),
-            &PublicCreateApplicationArgs {
-                account_id: self.account_id.clone(),
-                body: CcCreateApplicationRequest {
-                    name: container.name.clone(),
-                    configuration,
-                    durable_objects: CcDurableObjectsConfigurationScriptAndClass {
-                        class_name: container.class_name.clone(),
-                        script_name: worker_name.to_owned(),
-                    },
-                    instances: Some(0),
-                    scheduling_policy: "default".to_string(),
-                    max_instances,
-                },
-            },
-            &self.base_url,
-            Some(self.auth()),
-        )
+            Ok(response.body.result)
+        })
         .await
-        .map_err(|error| {
-            self.container_mutation_error(
-                "create the container application",
-                &container.name,
-                &error,
-            )
-        })?;
-        self.check_response(
-            "create the container application",
-            &container.name,
-            response.status,
-            response.body.success,
-            &response.body.errors,
-        )?;
-        Ok(response.body.result)
     }
 
     fn container_mutation_error(
@@ -801,6 +808,31 @@ impl DeploymentApi for GeneratedCloudflareApi {
         let saved = saved.map(str::to_owned);
         Box::pin(async move {
             api.confirm_tracked_container(&worker, &container, &image, saved.as_deref())
+                .await
+        })
+    }
+
+    fn apply_container_tracked<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        _resume: &'a crate::deploy::DeploymentResume,
+        worker: &'a str,
+        container: &'a ContainerDeployment,
+        image: &'a str,
+    ) -> DeployFuture<'a, Result<String, DeployError>> {
+        self.ensure_container_tracked(ctx, worker, container, image, None)
+    }
+
+    fn verify_container_prewrite_recovery(
+        &self,
+        worker: &str,
+        deployment: &DeploymentId,
+        container: &ContainerDeployment,
+    ) -> DeployFuture<'_, Result<(DeploymentId, String), DeployError>> {
+        let (worker, deployment, container) =
+            (worker.to_owned(), deployment.clone(), container.clone());
+        Box::pin(async move {
+            self.verify_absent_container_for_recovery(&worker, &deployment, &container)
                 .await
         })
     }

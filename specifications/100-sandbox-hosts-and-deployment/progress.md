@@ -2930,3 +2930,11 @@ The first live project passes the image check. The container namespace read fail
 The Mac passes all 42 container tests. The generator check and formatting pass.
 The first project records a pending container operation before the namespace read fails. No matching application appears.
 The owner approves the recovery plan for #2656. The second project passes the initial checks.
+
+## Container recovery for #2656 and #2657
+
+Both projects stop during namespace reads before the operator sends a container creation request.
+The operator now verifies the pending application, deployment, namespace and image. It records recovery before creation.
+The Mac passes two command tests, 22 preset tests, four pagination tests and seven existing deployment tracking tests.
+Provider tests cover missing applications, conflicting evidence, failed reads and uncertain writes. Strict provider Clippy passes.
+Live recovery and both client registrations remain open.

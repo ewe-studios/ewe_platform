@@ -280,3 +280,11 @@ The image check passes. The namespace response fix is active. Preserve both live
 ## 67 · active
 
 The owner approves #2656. Keep the second deployment independent. Preserve all confirmed receipts.
+
+## 68 · active
+
+Both projects stop before container creation. The recovery and pagination fixes run in parallel. Keep one owner per file.
+
+## 69 · active
+
+Review confirms the recovery command, provider checks and pagination support. Resume live recovery with the original project inputs.

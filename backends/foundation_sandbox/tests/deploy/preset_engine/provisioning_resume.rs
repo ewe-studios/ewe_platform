@@ -148,6 +148,15 @@ fn confirm_closed(worker: &str) -> [ProviderStep; 5] {
 }
 
 fn provision(root: &Path, owner: &PersonalHostKey, steps: VecDeque<ProviderStep>) -> String {
+    provision_with_confirmation(root, owner, steps, None)
+}
+
+fn provision_with_confirmation(
+    root: &Path,
+    owner: &PersonalHostKey,
+    steps: VecDeque<ProviderStep>,
+    confirmation: Option<&str>,
+) -> String {
     let ctx = Ctx::host();
     let files = NativeFs::for_host(root).unwrap();
     ctx.store(files.clone());
@@ -160,23 +169,29 @@ fn provision(root: &Path, owner: &PersonalHostKey, steps: VecDeque<ProviderStep>
     let (engine, fixture) = image_inspection_engine();
     let mut plan = DeploymentPlan::sandbox_worker();
     plan.containers[0].image = ContainerImage::LocalImage("guest:latest".into());
-    let failure = crate::pool::block_on(registry.provision_personal_worker(
-        &ctx,
-        PersonalWorkerRequest {
-            key: &key,
-            host: owner,
-            with_cf_access: true,
-            expected_endpoint: None,
-            team: "test",
-            account: account(),
-            plan,
-            worker_upload: root.join("upload"),
-            secrets: Arc::new(NoSecrets),
-            engine,
-            http: api.client(),
-            limits: &SandboxLimits::default(),
-        },
-    ))
+    let request = PersonalWorkerRequest {
+        key: &key,
+        host: owner,
+        with_cf_access: true,
+        expected_endpoint: None,
+        team: "test",
+        account: account(),
+        plan,
+        worker_upload: root.join("upload"),
+        secrets: Arc::new(NoSecrets),
+        engine,
+        http: api.client(),
+        limits: &SandboxLimits::default(),
+    };
+    let failure = crate::pool::block_on(async {
+        if let Some(name) = confirmation {
+            registry
+                .recover_personal_worker_container(&ctx, request, name)
+                .await
+        } else {
+            registry.provision_personal_worker(&ctx, request).await
+        }
+    })
     .expect_err("the scripted provider responses stop provisioning");
     assert!(
         api.steps.as_ref().unwrap().lock().unwrap().is_empty(),
@@ -196,6 +211,25 @@ fn denied_access_creation_resumes_the_saved_closed_bootstrap() {
 #[test]
 fn denied_access_creation_resumes_from_the_bootstrap_version_receipt() {
     check_interrupted_access_setup(BOOTSTRAP_RECEIPT);
+}
+
+/// [Recover a failed container read](../../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
+#[test]
+fn container_recovery_without_the_saved_worker_cannot_start_a_deployment() {
+    let scratch = tempfile::tempdir().unwrap();
+    let owner = PersonalHostKey::new(ACCOUNT, "owner@example.test", "test-plane").unwrap();
+    let worker = format!("ewe-ph-{}", &owner.digest()[..56]);
+    module_bundle(scratch.path(), &owner, &worker);
+    let steps = VecDeque::from([
+        step("GET", "/workers/subdomain", json!({"subdomain":"test"})),
+        step("GET", "/workers/scripts", json!([])),
+    ]);
+    let error = provision_with_confirmation(scratch.path(), &owner, steps, Some(&worker));
+    assert!(
+        error.contains("the saved Worker identity changed"),
+        "{error}"
+    );
+    assert!(!scratch.path().join("personal-deployments").exists());
 }
 
 fn check_interrupted_access_setup(upload_receipt: &str) {

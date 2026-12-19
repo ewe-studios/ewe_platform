@@ -154,6 +154,33 @@ A follow-up read failure leaves the application identifier available for retry.
 The deployment remains incomplete until the client verifies the owner registration.
 Live creation and recovery still need verification on an approved account.
 
+### Recover a failed container read
+
+Use a build that includes `--confirm-container-prewrite-failure`.
+On the original Mac client, keep the local journal and the original project, account, owner, and guest image.
+Confirm from the original failure that the namespace read failed before the container creation request was sent.
+An empty application list alone does not establish that fact.
+If the system may have sent a creation request, keep the journal and ask the account administrator to investigate.
+
+Repeat the original command with the exact physical application name shown in the pending operation.
+
+```sh
+ewe_sandbox create cloudflare --project-root "$PROJECT" --name "$PLANE" \
+  --email "$OWNER" --with-cf-access \
+  --confirm-container-prewrite-failure "$APPLICATION"
+```
+
+Use the same account selection and any original alias option.
+The command verifies the local receipts, Worker deployment, image, and namespace before it creates the application.
+An existing application or a conflicting record stops recovery.
+The confirmation applies once. Use the original command without this option for later retries.
+Complete sign-in on the original client. Successful verification prints the protected Worker address.
+Keep the Worker, application, and local receipts. Recovery has no cleanup step.
+
+The [command check](../../tests/cli/entry.rs) verifies the confirmation argument.
+The [provisioning check](../../tests/deploy/preset_engine/provisioning_resume.rs) verifies that recovery requires the original Worker.
+The [provider checks](../../../cloudflare/deployment/tests/container_api.rs) use simulated Cloudflare responses.
+
 ## Give another user access
 
 Configure the Worker's scoped credential in the Cloudflare account.

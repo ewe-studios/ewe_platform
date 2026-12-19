@@ -111,3 +111,13 @@ Evidence: The first namespace read failed before creation. A later application l
 ## 21 · active
 
 The second project passes independent readiness checks. Continue its approved registration. Keep the first journal unchanged.
+
+## 22 · blocked
+
+The second project needs the same pre-write recovery and a namespace page count fix. Keep both journals unchanged.
+
+Evidence: The second Worker passes image verification. Both public and preview addresses remain disabled.
+
+## 23 · active
+
+Build the operator and verify the original receipts on the Mac. Wait for provider checks before recovery.

@@ -160,6 +160,19 @@ impl DeploymentApi for FakeApi {
         self.track("verify scope", Ok(()))
     }
 
+    fn verify_container_prewrite_recovery(
+        &self,
+        _worker: &str,
+        deployment: &DeploymentId,
+        _container: &foundation_deployment_cloudflare::ContainerDeployment,
+    ) -> DeployFuture<'_, Result<(DeploymentId, String), DeployError>> {
+        self.track(
+            "verify absent container",
+            self.maybe_fail(Step::EnsureContainer)
+                .map(|()| (deployment.clone(), "namespace".into())),
+        )
+    }
+
     fn verify_container_owner(
         &self,
         _worker: &str,
@@ -1152,6 +1165,7 @@ struct ProgressRecorder {
     saved: Mutex<DeploymentProgress>,
     steps: Mutex<Vec<&'static str>>,
     reject_container: bool,
+    reject_recovery: AtomicBool,
 }
 
 impl DeploymentRecorder for ProgressRecorder {
@@ -1160,7 +1174,10 @@ impl DeploymentRecorder for ProgressRecorder {
         progress: &'a DeploymentProgress,
     ) -> DeployFuture<'a, Result<(), DeployError>> {
         Box::pin(async move {
-            if self.reject_container && !progress.containers.is_empty() {
+            if (self.reject_container && !progress.containers.is_empty())
+                || (self.reject_recovery.load(Ordering::Acquire)
+                    && !progress.container_prewrite_recoveries.is_empty())
+            {
                 return Err(DeployError::Io {
                     op: "write the verified record".into(),
                     message: "fixture write failure".into(),
@@ -1499,6 +1516,88 @@ fn tracked_deploy_does_not_repeat_a_request_after_a_lost_reply() {
         *api.tracked_calls.lock().unwrap(),
         ["verify scope", "create container"]
     );
+    fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn explicit_prewrite_recovery_records_proof_once_before_creation() {
+    let directory = temporary_directory("prewrite-recovery");
+    let plan = tracked_fixture(&directory);
+    let name = plan.containers[0].name.clone();
+    let deployment = DeploymentId::new("bootstrap");
+    let reference = format!("registry.example.test/image@sha256:{}", "a".repeat(64));
+    let recorder = Arc::new(ProgressRecorder::default());
+    let api = FakeApi::default();
+    {
+        let mut saved = recorder.saved.lock().unwrap();
+        saved.pending = Some(DeploymentPending::Container(name.clone()));
+        saved.worker = Some(StagedWorker::Version("version-1".into()));
+        saved.images.insert(name.clone(), reference.clone());
+    }
+    let recover = |name: String| {
+        let context = resume_fixture(&api, &recorder);
+        let plan = plan.clone();
+        let deployment = deployment.clone();
+        run(async move {
+            FoundationCloudflareDeployer::new()
+                .recover_container_prewrite(&context, &plan, &name, &deployment)
+                .await
+        })
+    };
+    assert!(recover("other".into()).is_err());
+    recorder.saved.lock().unwrap().pending = Some(DeploymentPending::ContainerWrite(name.clone()));
+    assert!(recover(name.clone()).is_err());
+    assert!(api.tracked_calls.lock().unwrap().is_empty());
+    recorder.saved.lock().unwrap().pending = Some(DeploymentPending::Container(name.clone()));
+    recorder
+        .saved
+        .lock()
+        .unwrap()
+        .container_owners
+        .insert(name.clone(), "foreign".into());
+    assert!(recover(name.clone()).is_err());
+    recorder.saved.lock().unwrap().container_owners.clear();
+    api.fail_at(Step::EnsureContainer);
+    assert!(recover(name.clone()).is_err());
+    assert!(recorder.saved.lock().unwrap().pending.is_some());
+    *api.fail_at.lock().unwrap() = None;
+    recorder.reject_recovery.store(true, Ordering::Release);
+    assert!(matches!(
+        recover(name.clone()),
+        Err(DeployError::CheckpointWrite { .. })
+    ));
+    assert!(recorder.saved.lock().unwrap().pending.is_some());
+    recorder.reject_recovery.store(false, Ordering::Release);
+    recover(name.clone()).expect("record verified preliminary-read recovery");
+    {
+        let saved = recorder.saved.lock().unwrap();
+        assert!(saved.pending.is_none());
+        let proof = &saved.container_prewrite_recoveries[&name];
+        assert_eq!(proof.image, reference);
+        assert_eq!(proof.deployment, deployment);
+        assert_eq!(proof.namespace, "namespace");
+    }
+    assert!(!api
+        .tracked_calls
+        .lock()
+        .unwrap()
+        .contains(&"create container"));
+    recorder.saved.lock().unwrap().pending = Some(DeploymentPending::Container(name.clone()));
+    assert!(recover(name.clone()).is_err());
+    recorder.saved.lock().unwrap().pending = None;
+    let context = resume_fixture(&api, &recorder);
+    run(async move {
+        FoundationCloudflareDeployer::new()
+            .deploy(context, plan)
+            .await
+    })
+    .expect("normal deployment creates the application");
+    assert!(recorder
+        .saved
+        .lock()
+        .unwrap()
+        .container_prewrite_recoveries
+        .contains_key(&name));
     fs::remove_dir_all(directory).unwrap();
 }
 

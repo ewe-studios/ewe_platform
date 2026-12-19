@@ -1939,3 +1939,9 @@ The live retry confirms the published tag. Tests reject a moved tag, missing dig
 
 Cloudflare can return null diagnostic lists for a successful namespace request. Only that operation needs a schema change.
 A failed preliminary read can leave a pending container step. An empty application list cannot prove that no write occurred.
+
+## Namespace page counts and pending writes
+
+Cloudflare returns the record total and page size without a page total. Validate the counts across all pages.
+The operator reserves each write after the preliminary reads. A lost write response blocks recovery.
+The recovery command requires evidence that a preliminary read failed before the original creation request.

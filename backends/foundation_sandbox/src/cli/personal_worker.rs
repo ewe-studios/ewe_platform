@@ -146,6 +146,7 @@ pub(super) struct CreateArgs {
     pub(super) email: Option<String>,
     pub(super) account_id: Option<String>,
     pub(super) with_cf_access: bool,
+    pub(super) confirm_container_prewrite_failure: Option<String>,
     pub(super) login_timeout: u64,
     pub(super) project_root: PathBuf,
 }
@@ -157,6 +158,7 @@ pub(super) async fn create(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) ->
         email,
         account_id,
         with_cf_access,
+        confirm_container_prewrite_failure,
         login_timeout,
         project_root,
     } = args;
@@ -185,6 +187,7 @@ pub(super) async fn create(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) ->
         host,
         alias,
         with_cf_access,
+        confirm_container_prewrite_failure.as_deref(),
         login_timeout,
         project_root,
         limits,
@@ -204,6 +207,7 @@ pub(super) async fn create(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) ->
 
 #[allow(
     clippy::too_many_lines,
+    clippy::too_many_arguments,
     reason = "the provisioning sequence is one linear flow"
 )]
 async fn provision(
@@ -211,6 +215,7 @@ async fn provision(
     host: PersonalHostKey,
     alias: Option<HostName>,
     with_cf_access: bool,
+    confirm_container_prewrite_failure: Option<&str>,
     login_timeout: u64,
     project_root: PathBuf,
     limits: SandboxLimits,
@@ -319,6 +324,7 @@ async fn provision(
                 http: crate::native::deploy::deployment_http_client(&limits),
                 limits: &limits,
             },
+            confirm_container_prewrite_failure,
         )
         .await?;
     let endpoint = candidate.endpoint.clone();
