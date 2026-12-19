@@ -1932,3 +1932,5 @@ The active deployment lists the exact uploaded version at 100 percent. Check tha
 The first Worker retry retains the upload receipt and checks the active version before continuing.
 Kiri returns the saved repository digest for the published tag and an empty list for the local image identifier.
 Both references select the same image. Check both the image identifier and repository digest on the published tag.
+
+The live retry confirms the published tag. Tests reject a moved tag, missing digests, and a digest from another repository.

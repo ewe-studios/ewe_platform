@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 357,
+  "revision": 359,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1480,9 +1480,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Fix #2652 by verifying the immutable image against the prepared image without relying solely on optional local repository metadata.",
-      "status": "active",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1516,9 +1516,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 115,
-    "last_event": 66,
-    "reviewed_through": 66,
+    "sequence": 116,
+    "last_event": 67,
+    "reviewed_through": 67,
     "remaining_work": "ready",
     "events": []
   },
@@ -1529,7 +1529,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 64,
+    "revision": 65,
     "resume_required": true,
     "pending": false,
     "history": [

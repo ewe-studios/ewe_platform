@@ -268,3 +268,7 @@ The local guest check passes with complete cleanup. The first protected Worker h
 ## 64 · active
 
 The #2650 repair restores live provisioning through Access setup. Issue #2652 needs the image check to inspect the published tag. Keep the original image and both digest checks.
+
+## 65 · active
+
+Image checks pass. The first live retry reaches the container namespace read. Keep both registrations with named_workloads.

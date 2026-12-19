@@ -2919,3 +2919,8 @@ The second deployment waits for the first recovery check.
 The Mac passes 40 provider tests and 20 sandbox preset tests.
 The live retry verifies the saved upload without another upload. The project records the Access application and its policy.
 Issue #2652 blocks the image check. The first registration remains incomplete. The second project waits.
+
+## Image confirmation for #2652
+
+All 18 preset engine tests pass on the Mac. Strict package Clippy passes. Issue #2653 tracks a dependency warning.
+The first live project passes the image check. The container namespace read fails before sign-in.
