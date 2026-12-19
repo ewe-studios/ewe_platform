@@ -2171,3 +2171,8 @@ The strict lint check rejects the names in multiple profiles. The publisher name
 
 The command profile includes the interruption test. The narrower deployment profile excludes it.
 A separate helper prepares the upload steps and keeps the test below the function length limit.
+
+## Linux profile coverage
+
+The Linux guest build and the command profile expose different lint failures.
+The final Linux run includes the guest, operator, installer and Cloudflare profiles. It needs no warning exceptions.

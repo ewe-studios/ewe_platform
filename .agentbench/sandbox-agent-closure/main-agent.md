@@ -326,3 +326,7 @@ The Linux guest check passes. The Mac passes the Cloudflare repair tests. Linux 
 ## 78 · active
 
 The provisioning fixture passes strict Mac checks. Verify all affected Linux profiles.
+
+## 79 · active
+
+The final Linux run passes all 38 feature selections and 16 additional checks. Hosted verification continues. The sign-in, publication service decision and new signed package remain open.

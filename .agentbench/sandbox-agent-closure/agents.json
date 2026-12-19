@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 414,
+  "revision": 416,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1662,9 +1662,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify #2668 and the approved Linux sandbox package checks. Use Dark Tower first. Use Kiri on the Mac if necessary.",
-      "status": "active",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1742,10 +1742,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 130,
-    "last_event": 77,
-    "reviewed_through": 77,
-    "remaining_work": "ready",
+    "sequence": 131,
+    "last_event": 78,
+    "reviewed_through": 78,
+    "remaining_work": "blocked",
     "events": []
   },
   "main_agent": {
@@ -1755,7 +1755,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 78,
+    "revision": 79,
     "resume_required": true,
     "pending": false,
     "history": [

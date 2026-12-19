@@ -3238,3 +3238,10 @@ The local variable now identifies the Worker publisher. All 22 preset tests and 
 
 The Mac passes all 22 preset tests and strict Clippy for `deploy-cloudflare-cli` after the fixture change.
 The Linux checks continue with the same provider steps and assertions.
+
+## Final Linux package checks for #2668, #2669 and #2670
+
+Dark Tower does not resolve from the Mac. Kiri runs the Linux x86_64 project image with the pinned Rust compiler.
+The final run at `5678b4761` passes all 38 feature selections in one command.
+The second run passes 13 configured profiles, two additional deployment profiles and the separate guest check.
+The worker removes the temporary containers. Hosted package verification remains open on [pull request #2667](https://github.com/ewe-studios/ewe_platform/pull/2667).
