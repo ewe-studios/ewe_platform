@@ -65,7 +65,7 @@ def check_records(root: Path) -> None:
 def changed_files(root: Path, paths: list[str]) -> list[str]:
     rows = git(root, "status", "--porcelain=v1", "-z", "--no-renames",
                "--untracked-files=all", "--", ".agentbench", ".workbenches", *paths)
-    names = sorted({row[3:] for row in rows.split("\0") if row})
+    names = sorted({row[3:] for row in rows.split("\0") if row and row[3:] != ".agentbench/current.json"})
     for name in names:
         check_path(root, name)
     return names

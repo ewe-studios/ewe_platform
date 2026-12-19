@@ -432,3 +432,11 @@ I checked the image assignments and applied the reported changes to the gallery 
 ## 96 · active
 
 Reviewed all 84 gallery entries. Corrected differing examples. Product verification stays open.
+
+## 97 · active
+
+Resume in codex. Check previous assignments before replacing workers.
+
+## 98 · active
+
+The owner approves the existing foundation_ui worktree and branch for foundation_ui_platforms. The previous session ends after review of six components. Pull request 2624 merges. Product implementation stays on hold. No worker restarts. The registry retains 84 verification records, seven waiting records, seven paused records and six blocked records. Preserve 404 local changes. Live interaction checks need working KitGalleryReview navigation. Verify the remote checkpoint next.
