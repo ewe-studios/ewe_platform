@@ -6,7 +6,7 @@ The earlier plan records approval on 15 December 2026. These revisions await rev
 
 ## test plan
 
-Run all [twelve scenarios](../checks/04-acceptance/gallery.feature) in both modes. Follow the [visual comparison](../checks/04-acceptance/visuals.md).
+Run all [twelve scenarios](../features/03-story.md#scenarios) in both modes. Follow the [visual comparison](../checks/04-acceptance/visuals.md).
 Compare all ten sections in order. Reject extra controls. Replay sits below the single label.
 
 1. Write all acceptance scenarios first. Give each case separate data.

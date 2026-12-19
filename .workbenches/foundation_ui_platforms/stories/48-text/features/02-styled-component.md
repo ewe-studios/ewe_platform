@@ -4,6 +4,12 @@
 
 The themed Text presents the state the base feature supplies. The [source record](../research/01-source.md) lists the visual references.
 
+<!-- story-kit-preview-start -->
+[![text in the Kit gallery, 22-descriptionlist with light theme](../../../design/explorer-review/reference/light/22-descriptionlist.jpg)](../../../design/explorer-review/reference/light/22-descriptionlist.jpg)
+
+text in the Kit gallery, 22-descriptionlist with light theme. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

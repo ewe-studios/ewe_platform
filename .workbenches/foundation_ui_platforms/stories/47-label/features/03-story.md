@@ -1,9 +1,13 @@
 # Label · Gallery story
 
+## Context
+
+The Kit registers [LabelStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L105) for Label. The [source record](../research/01-source.md) lists the example and its visual references.
+
 <!-- kit-reference-start -->
 ## Kit reference for Label
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/label_story.rs`.
@@ -88,14 +92,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 The Mask control changes the display of the sample text. The Prefix Match option changes which characters qualify for highlighting.
 
-```gherkin
-Rule: Text highlights distinguish prefix and interior matches
-Scenario: Distinguish prefix and substring highlights
-  Given I search for "中文" with masking and Prefix Match off
-  When I inspect "AAA中文BB"
-  Then only the two matching characters are highlighted
-  And the surrounding Latin letters stay visible
-```
+[See the scenarios for Text highlights distinguish prefix and interior matches](#scenario-reference-1).
 
 ### Open Label from the gallery
 
@@ -115,6 +112,164 @@ The next examples include Design system documentation, AAA中文BB, Start aligne
 In the 953 × 1038 light Mac window, the inner column spans x 444–763.
 At the top of the page, the search field spans x 444–704. Mask sits eight pixels to its right.
 The bordered results occupy y 541–626. The two text lines start at x 461.
+
+[See the scenarios for The two labels retain their values when hidden and shown](#scenario-reference-2).
+
+In Layout, line one ends with “cleanly”. Line two reads “inside constrained layouts.”
+The first three labels align to the start, center and end of the same inset area.
+
+
+### Read the complete wrap example
+
+The original sentence is “Long labels wrap cleanly inside constrained layouts.”
+Keep a line height of 24 pixels at the default text scale. The line break follows the available width.
+
+<!-- kit-reference-end -->
+
+## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Label in the component gallery
+
+  Background:
+    Given I use the English gallery in Local or signed Server mode
+
+  Rule: Account details, Company address with Optional and Workspace owner with Administrator show separate text levels
+
+    Scenario: Open Label
+      Given I have the component gallery open
+      When I open Label
+      Then Account details, Company address with Optional and Workspace owner with Administrator show separate text levels
+      And Highlighting, Layout and Masked follow in order without extra sections
+
+  Rule: The middle two characters of AAA中文BB receive the highlight and the surrounding letters remain readable
+
+    Scenario: Search for 中文
+      Given the labels are visible
+      When I search for 中文
+      Then the middle two characters of AAA中文BB receive the highlight and the surrounding letters remain readable
+
+  Rule: The middle word in Design system documentation does not receive a prefix highlight
+
+    Scenario: Search for system
+      Given Prefix Match is enabled
+      When I search for system
+      Then the middle word in Design system documentation does not receive a prefix highlight
+
+  Rule: Start aligned, Center aligned and End aligned occupy their named positions
+
+    Scenario: Compare alignment
+      Given the layout samples are visible
+      When I compare alignment
+      Then Start aligned, Center aligned and End aligned occupy their named positions
+      And the 220 pixel label wraps after "Long labels wrap cleanly"
+      And the next line reads "inside constrained layouts."
+
+  Rule: The number reads $9,182.10 without moving the label
+
+    Scenario: Reveal the balance
+      Given Available balance is concealed
+      When I press EyeOff beside the balance
+      Then the number reads $9,182.10 without moving the label
+
+  Rule: Nine bullets replace the amount and EyeOff replaces Eye
+
+    Scenario: Mask the balance
+      Given the balance is visible
+      When I press Eye beside the balance
+      Then nine bullets replace the amount and EyeOff replaces Eye
+      And the accessible names omit all three private values
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Display concise text with hierarchy, highlighting, and masking. |
+        | Default | Present primary text with optional supporting context. |
+        | Highlighting | Find matching text across Latin and CJK content. |
+        | Layout | Labels support alignment and natural wrapping. |
+        | Masked | Reveal or conceal sensitive values in place. |
+
+  Rule: Prefix Match and Mask are clear and Available balance shows $9,182.10
+
+    Scenario: Read the initial masking and matching controls
+      Given the query is empty
+      When I open Options above the empty Search labels field
+      Then Prefix Match and Mask are clear and Available balance shows $9,182.10
+
+  Rule: Only system in Design system documentation gains emphasis
+
+    Scenario: Search for system as a substring
+      Given Prefix Match is clear
+      When I search for system as a substring
+      Then only system in Design system documentation gains emphasis
+
+  Rule: The query remains system and the middle match disappears
+
+    Scenario: Enable Prefix Match
+      Given the search contains system
+      When I enable Prefix Match
+      Then the query remains system and the middle match disappears
+
+  Rule: The first word of Design system documentation gains emphasis
+
+    Scenario: Search for Design
+      Given Prefix Match is enabled
+      When I search for Design
+      Then the first word of Design system documentation gains emphasis
+
+  Rule: The balance and both examples conceal their values together
+
+    Scenario: Choose Mask by the search field
+      Given the balance and both labels are visible with 中文 highlighted
+      When I choose Mask by the search field
+      Then the balance and both examples conceal their values together
+      And the eye beside the balance gains a slash
+      And the highlighted range disappears while the query stays 中文
+
+  Rule: Both labels and $9,182.10 return together
+
+    Scenario: Choose the balance eye
+      Given both labels and the balance are concealed
+      When I choose the balance eye
+      Then both labels and $9,182.10 return together
+      And the eye beside the balance loses its slash
+```
+
+<!-- gallery-cases-end -->
+
+```gherkin
+Feature: Label Gallery story
+
+  Rule: The user can compare highlights with masking
+
+    Scenario: Compare highlights with masking
+      Given the Highlighting example highlights 中文 inside AAA中文BB
+      When I activate Mask
+      Then the private characters are unavailable in the display and accessibility output
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Text highlights distinguish prefix and interior matches
+
+```gherkin
+Rule: Text highlights distinguish prefix and interior matches
+Scenario: Distinguish prefix and substring highlights
+  Given I search for "中文" with masking and Prefix Match off
+  When I inspect "AAA中文BB"
+  Then only the two matching characters are highlighted
+  And the surrounding Latin letters stay visible
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The two labels retain their values when hidden and shown
 
 ```gherkin
 Rule: The two labels retain their values when hidden and shown
@@ -141,34 +296,6 @@ Scenario: Reveal the same values from below
   And Search labels still contains 中文
 ```
 
-In Layout, line one ends with “cleanly”. Line two reads “inside constrained layouts.”
-The first three labels align to the start, center and end of the same inset area.
-
-
-### Read the complete wrap example
-
-The original sentence is “Long labels wrap cleanly inside constrained layouts.”
-Keep a line height of 24 pixels at the default text scale. The line break follows the available width.
-
-<!-- kit-reference-end -->
-
-## Context
-
-The Kit registers [LabelStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L105) for Label. The [source record](../research/01-source.md) lists the example and its visual references.
-
-## Scenarios
-
-```gherkin
-Feature: Label Gallery story
-
-  Rule: The user can compare highlights with masking
-
-    Scenario: Compare highlights with masking
-      Given the Highlighting example highlights 中文 inside AAA中文BB
-      When I activate Mask
-      Then the private characters are unavailable in the display and accessibility output
-```
-
 ## Verbs (actions)
 
 | Action | Effect |
@@ -189,7 +316,7 @@ I1. Highlighting leaves the source characters intact.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -213,11 +340,11 @@ Run the case in the preview and detail where available. Record each result for L
 - **Layout.** Open. Compare the shown alignments and wrapping with the label content intact. [label_story.rs:176](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/label_story.rs#L176-L203)
 - **Masked.** Open. Read $9,182.10. Activate Eye and check that all three private values disappear. [label_story.rs:206](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/label_story.rs#L206-L248)
   - [ ] **Action audit.** Invoke the applicable bound inputs. Assert accepted actions, no-action cases, and resulting state. `on_click` [label_story.rs:243](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/label_story.rs#L243)
-- **Panel controls.** Use the [detailed examples](../checks/04-acceptance/gallery.feature) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/label_story.rs#L92)
+- **Panel controls.** Use the [detailed examples](#scenarios) for control states, order and outcomes. [Kit render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/label_story.rs#L92)
 
 ## Gallery contract
 
-Use all [13 scenarios](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Use all [13 scenarios](#scenarios) in Local and signed Server modes.
 Compare each section with the [measured Kit image and source dimensions](../checks/04-acceptance/visuals.md).
 The query starts empty. Options toggles Prefix Match without editing the query.
 Mask and the balance eye share one state. Default and Layout stay unchanged.

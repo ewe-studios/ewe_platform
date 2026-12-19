@@ -20,15 +20,7 @@ Use the corner direction when the pointer lies in two adjacent free resize regio
 A tiled edge has no outer inset. Both corners that touch it become square.
 Free corners keep the theme radius. A zero theme radius leaves all corners square.
 
-```gherkin
-Rule: Left tiling changes one side of the Linux window
-Scenario: Tile only the left side on Linux
-  Given the application draws its own border with rounded free corners
-  When I tile the left edge
-  Then the left shadow space disappears
-  And both left corners become square
-  And the free right corners retain the theme radius
-```
+[See the scenarios for Left tiling changes one side of the Linux window](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -72,6 +64,20 @@ Rule: Width increases and height stays fixed
     Given A supported desktop window has a free right edge
     When I drag the right edge to the right
     Then Width increases and height stays fixed
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Left tiling changes one side of the Linux window
+
+```gherkin
+Rule: Left tiling changes one side of the Linux window
+Scenario: Tile only the left side on Linux
+  Given the application draws its own border with rounded free corners
+  When I tile the left edge
+  Then the left shadow space disappears
+  And both left corners become square
+  And the free right corners retain the theme radius
 ```
 
 ## Verification

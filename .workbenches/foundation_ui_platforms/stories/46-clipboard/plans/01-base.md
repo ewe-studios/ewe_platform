@@ -20,4 +20,4 @@ Drive the component through a headless test. Use an injected effect recorder for
 
 Count writes and callbacks for each provider. Advance simulated time by 1999 milliseconds, then one more millisecond.
 Reject a second write before expiry. Keep the other provider available.
-Compare empty, padded and edited values from the [examples](../checks/04-acceptance/gallery.feature) without trimming.
+Compare empty, padded and edited values from the [examples](../features/03-story.md#scenarios) without trimming.

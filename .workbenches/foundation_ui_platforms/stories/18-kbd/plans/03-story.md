@@ -21,7 +21,7 @@ Use the [source evidence](../research/01-source.md).
 
 ## Comparison procedure
 
-Use the [measured Kit layout](../checks/04-acceptance/visuals.md) and [four gallery cases](../checks/04-acceptance/gallery.feature).
+Use the [measured Kit layout](../checks/04-acceptance/visuals.md) and [four gallery cases](../features/03-story.md#scenarios).
 Check all four heading and description pairs. Compare each group with its own description.
 Read eight plain hints, three outlined hints and four literal labels in order.
 Reject extra controls, missing symbols and command effects. Check the preview separately from the open page.

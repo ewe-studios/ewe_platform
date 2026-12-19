@@ -51,7 +51,7 @@ Kit registers `ChartStory` for this panel. Compare the eight groups in source or
 
 ## Gallery contract
 
-[Visual checks for every group](../checks/04-acceptance/visuals.md) · [Values](../checks/04-acceptance/values.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+[Visual checks for every group](../checks/04-acceptance/visuals.md) · [Values](../checks/04-acceptance/values.md) · [Gallery scenarios](../features/03-story.md#scenarios)
 
 Check 24 scenarios and the four rows of the resize outline in both delivery modes.
 Reject extra controls, missing periods, incorrect data, clipped cards and an incomplete final row.

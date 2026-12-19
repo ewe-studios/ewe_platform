@@ -48,14 +48,20 @@ mod date_picker_integration;
 mod dialog;
 #[path = "../integration/panels/dialog_simulated_desktop.rs"]
 mod dialog_integration;
+#[path = "../acceptance/controls/editor/mod.rs"]
+mod editor;
 #[path = "../acceptance/controls/editor_diff/mod.rs"]
 mod editor_diff;
 #[path = "../integration/panels/editor_diff_simulated_desktop.rs"]
 mod editor_diff_integration;
+#[path = "../integration/panels/editor_simulated_desktop.rs"]
+mod editor_integration;
 #[path = "../acceptance/workflows/gallery_detail/mod.rs"]
 mod gallery_detail;
 #[path = "../integration/panels/gallery_detail_simulated_desktop.rs"]
 mod gallery_detail_integration;
+#[path = "../integration/panels/gallery_navigation.rs"]
+mod gallery_navigation;
 #[path = "../acceptance/controls/grid_layout/mod.rs"]
 mod grid_layout;
 #[path = "../integration/panels/grid_layout_simulated_desktop.rs"]

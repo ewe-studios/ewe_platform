@@ -4,6 +4,12 @@
 
 The themed Label presents the state the base feature supplies. The [source record](../research/01-source.md) lists the visual references.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Highlighting, Layout, Masked](../../../design/explorer-review/reference/light/39-label.jpg)](../../../design/explorer-review/reference/light/39-label.jpg)
+
+Light theme. Default, Highlighting, Layout, Masked. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

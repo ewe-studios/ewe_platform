@@ -16,21 +16,7 @@ On Mac, Command+Z undoes and Command+Shift+Z redoes. Other desktops use Control+
 An undo reverses the newest change first. A redo restores the oldest change in the group first.
 Moving the caret separates adjacent typing groups. A new edit after undo removes the previous redo choice.
 
-```gherkin
-Rule: Editor font changes preserve the undo and redo history
-Scenario: Undo a typed suffix after changing the editor font
-  Given the declaration reads "pub struct ProjectOverview {"
-  And I type Preview immediately after ProjectOverview in one continuous edit
-  And I change the font and return focus to the document
-  When I undo once
-  Then the declaration reads "pub struct ProjectOverview {"
-  And the chosen font remains active
-
-Scenario: Restore the same suffix
-  Given I undo the Preview suffix
-  When I redo once
-  Then the declaration reads "pub struct ProjectOverviewPreview {"
-```
+[See the scenarios for Editor font changes preserve the undo and redo history](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -69,6 +55,26 @@ Feature: History — Gallery acceptance
       Given I undo two grouped changes
       When I make a new edit after undo
       Then Redo cannot restore the abandoned changes
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Editor font changes preserve the undo and redo history
+
+```gherkin
+Rule: Editor font changes preserve the undo and redo history
+Scenario: Undo a typed suffix after changing the editor font
+  Given the declaration reads "pub struct ProjectOverview {"
+  And I type Preview immediately after ProjectOverview in one continuous edit
+  And I change the font and return focus to the document
+  When I undo once
+  Then the declaration reads "pub struct ProjectOverview {"
+  And the chosen font remains active
+
+Scenario: Restore the same suffix
+  Given I undo the Preview suffix
+  When I redo once
+  Then the declaration reads "pub struct ProjectOverviewPreview {"
 ```
 
 ## Verification

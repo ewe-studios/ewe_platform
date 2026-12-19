@@ -22,6 +22,12 @@ I can change the display language without losing my work.
 
 I can read values across chart families. Each summary follows its own series.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Visitors, Traffic Sources, Browser Share, Plan Mix and Revenue by Region (partial)](../../design/explorer-review/reference/light/13-chart.jpg)](../../design/explorer-review/reference/light/13-chart.jpg)
+
+Light theme. Visitors, Traffic Sources, Browser Share, Plan Mix and Revenue by Region (partial). See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 A report contains cash flow and product scores.

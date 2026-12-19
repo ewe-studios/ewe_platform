@@ -19,7 +19,7 @@ The owner approved the earlier plan on 15 December 2026. The revised plan awaits
 
 Use the [source evidence](../research/01-source.md).
 
-Run the [27 cases](../checks/04-acceptance/gallery.feature) on fresh Local and signed Server desktops.
+Run the [27 cases](../features/03-story.md#scenarios) on fresh Local and signed Server desktops.
 Compare the [first view](../../../design/explorer-review/reference/light/19-command.jpg) and [lower sections](../../../design/explorer-review/reference/light/19-command-page2.jpg).
 Start with six sections. Add Last confirmed after a successful choice.
 Check the original index for commands and the symbol for stocks. Preserve the result on Escape and disabled input.

@@ -14,6 +14,12 @@ The gallery shows two examples, Default and Mixed controls. Each example has one
 
 I can use editing commands and pickers in one row on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Mixed controls](../../design/explorer-review/reference/light/81-toolbar.jpg)](../../design/explorer-review/reference/light/81-toolbar.jpg)
+
+Light theme. Default, Mixed controls. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Toolbar control.

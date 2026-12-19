@@ -1,9 +1,21 @@
 # Slider gallery example
 
+## Units
+
+The examples use gigabytes (GB), kelvin (K) and decibels (dB).
+
+## Context
+
+The Kit gallery registers [SliderStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L135) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
 <!-- kit-reference-start -->
 ## Kit reference for Slider
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/slider_story.rs`.
@@ -98,14 +110,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 The first slider starts at 75. Its limits are −255 and 255. Each step changes the value by 15. Keep range and reverse examples independent.
 
-```gherkin
-Rule: Volume changes stop at the scale limits
-Scenario: Stop at the end of the volume scale
-  Given the default slider is enabled
-  When I drag its thumb to the maximum
-  Then Output volume reads 255
-  And the price range keeps its previous endpoints
-```
+[See the scenarios for Volume changes stop at the scale limits](#scenario-reference-1).
 
 ### Pointer and keyboard behavior
 
@@ -138,31 +143,174 @@ Speed starts at 1. Level starts at 0.
 
 ### Copy the current color
 
-```gherkin
-Rule: The copied color reflects the current slider value
-Scenario: Copy a changed color
-  Given I change a channel in Color Picker
-  And the subtitle shows the new color value
-  When I use the copy control beside that value
-  Then the clipboard contains the displayed value
-  And a notification reads "Color copied to clipboard."
-```
+[See the scenarios for The copied color reflects the current slider value](#scenario-reference-2).
 
 <!-- kit-reference-end -->
 
-## Units
-
-The examples use gigabytes (GB), kelvin (K) and decibels (dB).
-
-## Context
-
-The Kit gallery registers [SliderStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L135) as the dedicated panel.
-
-[Source evidence](../research/01-source.md)
-
-[Kit visual references](../research/01-source.md#reference-images)
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Slider in the component gallery
+
+  Rule: Output volume starts at 75, Price range at $12..45 and Storage remaining at 5 GB
+
+    Scenario: Open Slider
+      Given I have the component gallery open
+      When I open Slider
+      Then Output volume starts at 75, Price range at $12..45 and Storage remaining at 5 GB
+      And Duration starts at 5 months, Color temperature at 3600 K, Speed at 1.00× and Level at 0.0 dB
+
+  Rule: Volume reads 90 and the price limits remain unchanged
+
+    Scenario: Increase volume one step
+      Given volume is 75
+      When I increase volume one step
+      Then volume reads 90 and the price limits remain unchanged
+
+  Rule: The price display becomes $20..45 and only the lower handle moves
+
+    Scenario: Move the lower handle to 20
+      Given the price handles are at 12 and 45
+      And I see Price range immediately before $12..45
+      And the Price range group contains Minimum price and Maximum price in that order
+      When I move the lower handle to 20
+      Then the price display becomes $20..45 and only the lower handle moves
+
+  Rule: The readout stops at $45..45 and the upper handle stays at 45
+
+    Scenario: Try to move the lower handle beyond it
+      Given the upper price limit is 45
+      When I try to move the lower handle beyond it
+      Then the readout stops at $45..45 and the upper handle stays at 45
+
+  Rule: Storage remaining reads 4 GB and the fill spans the last four tenths
+
+    Scenario: Decrease the remaining value
+      Given Storage remaining is 5 GB
+      When I press Right once
+      Then Storage remaining reads 4 GB and the fill spans the last four tenths
+
+  Rule: The thumb aligns with 6 months and the value reads 6
+
+    Scenario: Advance one tick
+      Given Duration is at 5
+      When I advance one tick
+      Then the thumb aligns with 6 months and the value reads 6
+
+  Rule: The scale reads 3700 K and the thumb follows the color strip
+
+    Scenario: Increase one step
+      Given Color temperature is 3600 K
+      When I increase one step
+      Then the scale reads 3700 K and the thumb follows the color strip
+
+  Rule: Hue reads 90 and the sample reads #80BF4080
+
+    Scenario: Change Hue
+      Given the color sample is visible
+      When I select one quarter from the bottom on Hue
+      Then Hue reads 90 and the sample reads #80BF4080
+      And Saturation, Lightness and Alpha each remain at 50
+
+  Rule: The clipboard matches the visible color and the confirmation reads Color copied to clipboard.
+
+    Scenario: Copy the color
+      Given a color is selected
+      When I copy the color
+      Then the clipboard matches the visible color and the confirmation reads Color copied to clipboard.
+
+  Rule: 1.05× appears
+
+    Scenario: Increase speed one step
+      Given the speed control is focused
+      When I increase speed one step
+      Then 1.05× appears
+
+  Rule: The readout shows -∞ dB
+
+    Scenario: Drag to the minimum
+      Given the level is at zero
+      When I drag to the minimum
+      Then the readout shows -∞ dB
+
+  Rule: The readout reaches 6.0 dB
+
+    Scenario: Drag to the maximum
+      Given the level is at the minimum
+      When I drag to the maximum
+      Then the readout reaches 6.0 dB
+
+  Rule: None of the values or thumb positions change
+
+    Scenario: Try to drag a slider
+      Given I increase Output volume to 90 and check Disabled in Options
+      When I drag Output volume from 90 toward its minimum
+      Then none of the values or thumb positions change
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Slider | Displays a slider control for selecting a value within a range. |
+        | Default | Adjust a single value within a defined range. |
+        | Range | Choose minimum and maximum values together. |
+        | Reverse | Reverse the fill direction for remaining capacity. |
+        | Duration | Compose a slider with a labeled tick scale. |
+        | Color temperature | Place a color scale beside a regular slider. |
+        | Playback speed | Logarithmic mappings provide finer control near common values. |
+        | Output level | A dB fader from silence to +6 dB, with finer travel around 0 dB. |
+
+  Rule: The Copy symbol changes to Check and the clipboard matches the readout
+
+    Scenario: Copy the hexadecimal readout
+      Given the color value is visible
+      When I copy the hexadecimal readout
+      Then the Copy symbol changes to Check and the clipboard matches the readout
+      And Copy returns after two seconds
+
+  Rule: Hue shows 137, Saturation shows 50, Lightness shows 50 and Alpha shows 50
+
+    Scenario: Read the initial color values
+      Given Color Picker has just opened
+      When I compare the vertical controls from left to right
+      Then Hue shows 137, Saturation shows 50, Lightness shows 50 and Alpha shows 50
+      And the green readout shows #40BF6380 before Copy
+
+  Rule: Storage remaining reads 0 GB
+
+    Scenario: Read the reverse scale
+      Given Storage remaining starts at 5 GB
+      When I move the reverse slider to its maximum value of 10
+      Then Storage remaining reads 0 GB
+
+  Rule: Speed reads 0.25×
+
+    Scenario: Measure the speed minimum
+      Given Playback speed is enabled
+      When I move the speed handle to the minimum
+      Then Speed reads 0.25×
+
+  Rule: Speed reads 1.00×
+
+    Scenario: Measure the speed midpoint
+      Given Playback speed is enabled
+      When I move the speed handle to the midpoint
+      Then Speed reads 1.00×
+
+  Rule: Speed reads 4.00×
+
+    Scenario: Measure the speed maximum
+      Given Playback speed is enabled
+      When I move the speed handle to the maximum
+      Then Speed reads 4.00×
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Slider gallery example
@@ -173,6 +321,33 @@ Feature: Slider gallery example
       Given the logarithmic sample is at its minimum
       When I move the thumb across several steps
       Then the displayed value follows the configured mapping and stays within its bounds
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Volume changes stop at the scale limits
+
+```gherkin
+Rule: Volume changes stop at the scale limits
+Scenario: Stop at the end of the volume scale
+  Given the default slider is enabled
+  When I drag its thumb to the maximum
+  Then Output volume reads 255
+  And the price range keeps its previous endpoints
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The copied color reflects the current slider value
+
+```gherkin
+Rule: The copied color reflects the current slider value
+Scenario: Copy a changed color
+  Given I change a channel in Color Picker
+  And the subtitle shows the new color value
+  When I use the copy control beside that value
+  Then the clipboard contains the displayed value
+  And a notification reads "Color copied to clipboard."
 ```
 
 ## Verbs (actions)
@@ -198,7 +373,7 @@ The displayed logarithmic value stays within the configured range.
 Start Speed at 1.00×. Press Home to set up the minimum.
 Read 0.25×, 0.50×, 1.00×, 2.00× and 4.00× at equal intervals.
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

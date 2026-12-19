@@ -1,6 +1,6 @@
 # Avatar gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/avatar_story.rs)
 
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 
@@ -8,7 +8,7 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 
 ## Run the gallery cases
 
-Use the [measurements and manual checks](visuals.md) with the [scenarios](gallery.feature).
+Use the [measurements and manual checks](visuals.md) with the [scenarios](../../features/03-story.md#scenarios).
 
 **Pending local test mapping.** The paths and case names below refer to the local worktree. This documentation update excludes the revised tests.
 

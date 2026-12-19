@@ -6,6 +6,10 @@ Check the state or output without rendering a window.
 
 
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](../research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Push Settings.

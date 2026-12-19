@@ -13,6 +13,12 @@ I use Speech to dictate into an editable draft. The [workbench goal](../../GOAL.
 
 I can dictate into an editable draft and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. With a custom recognizer, System recognizer](../../design/explorer-review/reference/light/69-speech.jpg)](../../design/explorer-review/reference/light/69-speech.jpg)
+
+Light theme. With a custom recognizer, System recognizer. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open Speech. I see With a custom recognizer above System recognizer. Each has its own editable draft.
@@ -69,7 +75,7 @@ I stop the session. The microphone stops and the field receives the partial phra
 
 ## Gallery examples
 
-Run [all eleven scenarios](checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Run [all eleven scenarios](features/03-story.md#scenarios) in Local and signed Server modes.
 Compare the [two sections](checks/04-acceptance/visuals.md). Watch the temporary transcript grow through both scripted sentences.
 Stop before the first word, midway through a phrase and between sentences. Keep the other field unchanged.
 Check failure, system permission and the unavailable microphone separately. Cancel belongs to the base contract.

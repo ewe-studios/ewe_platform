@@ -4,6 +4,12 @@
 
 This example tracks the session and four prices. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![All four candle examples below the area group](../../../design/explorer-review/reference/light/13-chart-page16.jpg)](../../../design/explorer-review/reference/light/13-chart-page16.jpg)
+
+All four candle examples below the area group. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

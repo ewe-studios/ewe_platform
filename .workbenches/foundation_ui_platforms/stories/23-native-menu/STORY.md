@@ -13,6 +13,12 @@ I use a host menu from a context area or an outlined button.
 
 I can use a menu supplied by the host on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Builder API, Menu Items, Dropdown](../../design/explorer-review/reference/light/47-nativemenu.jpg)](../../design/explorer-review/reference/light/47-nativemenu.jpg)
+
+Light theme. Builder API, Menu Items, Dropdown. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Native Menu control.

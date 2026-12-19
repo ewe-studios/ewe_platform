@@ -44,7 +44,7 @@ Use the [Kit source](../../research/01-source.md) for layout rules at other size
   Keywords are blue, types purple, strings green, numbers red and punctuation dark.
   Long lines stop inside their pane. Reject wrapping, overflow into the other pane or different baselines.
 - **Source.** Both editors use Rust highlighting, folding, read-only text and no soft wrap.
-  Compare all 64 numbered lines including blanks and indentation against [both complete documents](gallery.feature).
+  Compare all 64 numbered lines including blanks and indentation against [both complete documents](../../features/03-story.md#scenarios).
   Line 10 changes `progress: 72.` to `progress: 84.`. Line 38 replaces “Everything is moving on schedule.”
   The replacement reads “One milestone needs attention before the release can go ahead, and two reviews are still waiting on it.”
   Lines 44 and 51 change `.gap_3()` to `.gap_4()`. Reject any other change or a numbered line 65.

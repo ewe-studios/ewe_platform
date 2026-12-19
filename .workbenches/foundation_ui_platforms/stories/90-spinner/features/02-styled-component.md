@@ -4,6 +4,12 @@
 
 The themed view presents the active task and its loading status. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Color, Custom size, Icon, Easing](../../../design/explorer-review/reference/light/70-spinner.jpg)](../../../design/explorer-review/reference/light/70-spinner.jpg)
+
+Light theme. Default, Color, Custom size, Icon, Easing. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The task is already busy. I replace the default spinning icon with LoaderCircle. Check that the circular icon rotates and the same task name remains.
@@ -36,6 +42,21 @@ Feature: Spinner — Styled component
       When I change the easing curve
       Then the status name stays unchanged
 ```
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Foundation application contracts
+
+  Rule: Changing spinner speed leaves the task name unchanged
+
+    Scenario: Change rotation speed during an active upload
+      Given the application spinner shows "Uploading" while one task is busy
+      When I change the rotation speed to a different supported speed
+      Then the spinner uses the new speed
+      And the status still shows "Uploading"
+      And no additional task starts
+```
+<!-- supplemental-cases-end -->
 
 ## Verification
 

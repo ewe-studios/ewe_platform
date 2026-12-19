@@ -4,6 +4,12 @@
 
 Check the rendered layout and state.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Direction, Arabic Form](../../../design/explorer-review/reference/light/40-layout-direction.jpg)](../../../design/explorer-review/reference/light/40-layout-direction.jpg)
+
+Light theme. Direction, Arabic Form. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Change from left-to-right to right-to-left.

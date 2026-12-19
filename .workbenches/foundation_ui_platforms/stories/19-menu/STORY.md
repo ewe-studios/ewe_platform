@@ -13,6 +13,12 @@ I use Menu in an application to choose a named command.
 
 I can choose a named command on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Popup Menu, Context Menu, Scrollable](../../design/explorer-review/reference/light/43-menu.jpg)](../../design/explorer-review/reference/light/43-menu.jpg)
+
+Light theme. Popup Menu, Context Menu, Scrollable. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Menu control.
@@ -68,7 +74,7 @@ I open the application and find the Menu control.
 
 I open Edit for commands, links and checks. I right-click each of three regions for its own choices.
 I scroll through 100 choices and compare the five-row menu.
-Both show “Total 100 items”. The [29 examples](checks/04-acceptance/gallery.feature) specify each result.
+Both show “Total 100 items”. The [29 examples](features/03-story.md#scenarios) specify each result.
 
 [Closed Menu in the light theme](../../design/explorer-review/reference/light/43-menu.jpg)
 

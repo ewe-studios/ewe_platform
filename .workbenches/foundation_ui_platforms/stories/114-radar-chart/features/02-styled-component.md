@@ -4,6 +4,12 @@
 
 This example tracks the dimension and product score. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Plan Mix and Revenue by Region above the four radar cards](../../../design/explorer-review/reference/light/13-chart-page2.jpg)](../../../design/explorer-review/reference/light/13-chart-page2.jpg)
+
+Plan Mix and Revenue by Region above the four radar cards. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

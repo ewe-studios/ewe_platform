@@ -13,6 +13,12 @@ I use Calendar to select an available calendar day. The [workbench goal](../../G
 
 I can select an available calendar day and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Single month, Multiple months, Disabled dates](../../design/explorer-review/reference/light/11-calendar.jpg)](../../design/explorer-review/reference/light/11-calendar.jpg)
+
+Light theme. Single month, Multiple months, Disabled dates. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the Calendar example in the gallery.

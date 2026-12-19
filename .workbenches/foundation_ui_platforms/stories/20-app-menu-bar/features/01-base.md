@@ -6,6 +6,10 @@ The base control specifies the App Menu Bar result for a consumer that has no re
 
 [Source evidence](../research/01-source.md)
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](../research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

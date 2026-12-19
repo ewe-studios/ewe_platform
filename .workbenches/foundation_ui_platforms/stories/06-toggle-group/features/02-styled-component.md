@@ -8,6 +8,12 @@ The themed control shows the Toggle Group state with the active theme.
 
 [Kit visual references](../research/01-source.md#reference-images)
 
+<!-- story-kit-preview-start -->
+[![toggle group in the Kit gallery, 80-toggle with light theme](../../../design/explorer-review/reference/light/80-toggle.jpg)](../../../design/explorer-review/reference/light/80-toggle.jpg)
+
+toggle group in the Kit gallery, 80-toggle with light theme. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

@@ -1,9 +1,13 @@
 # Feature: Welcome — Story
 
+## Context
+
+This example tracks the introduction and selection. Kit registers `WelcomeStory` for this panel. Check the scrollable project introduction without a zoom button. Select text near the end.
+
 <!-- kit-reference-start -->
 ## Kit reference for Welcome
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/welcome_story.rs`.
@@ -108,14 +112,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 Render the pinned Kit README as selectable Markdown. The content has 16 pixels of horizontal padding and no extra panel padding.
 
-```gherkin
-Rule: The welcome text can be read and selected
-Scenario: Read and select the introduction
-  Given I open Introduction
-  When I drag across a phrase in the document
-  Then only that text is selected
-  And the document remains scrollable
-```
+[See the scenarios for The welcome text can be read and selected](#scenario-reference-1).
 
 ### Gallery navigation and search
 
@@ -145,25 +142,7 @@ The other end shows the theme name, version and [repository icon](../../../desig
 | Show sidebar | Restore the sidebar and its previous filter. |
 | Activate the repository icon | Open https://github.com/longbridge/gpui-kit. The hint reads “GPUI Component GitHub repository”. |
 
-```gherkin
-Rule: Gallery filtering clears stale details and allows a new selection
-Scenario: Remove stale detail when the sidebar has no match
-  Given I am reading Icon
-  When I enter "zz-no-such-panel" in the sidebar search
-  Then the sidebar contains no story rows
-  And the header has no title or description
-  And the body has no selected example
-  And the status strip still says "84 components" without a page name
-
-Scenario: Pick a component outside the current filter
-  Given the sidebar search contains "Bubble"
-  And I open the component picker with Control+Shift+P
-  When I confirm Editor in the picker
-  Then the picker closes
-  And the sidebar search is empty
-  And Editor is selected between Editor Diff and Empty
-  And the heading and status name both read "Editor"
-```
+[See the scenarios for Gallery filtering clears stale details and allows a new selection](#scenario-reference-2).
 
 Kit sources under `crates` are `story/src/gallery.rs` lines 55–67, 172–256 and 265–469.
 See also `story/src/lib.rs` lines 258–273, 982–996 and 1121–1209, and `component/src/sidebar/menu.rs` lines 177–275.
@@ -191,28 +170,7 @@ Filtering to Default Dark leaves one row under Dark. The bottom edge rises to y=
 Keep the top, search divider, row spacing and width fixed. The highlighted row has no trailing check in this preview.
 The sidebar, table, header and status strip all preview the dark colors. The query stays visible and the picker stays open.
 
-```gherkin
-Rule: Theme previews can be canceled or confirmed
-Scenario: Cancel a theme preview
-  Given Default Light is active on DataTable
-  And the theme picker previews Default Dark
-  When I press Escape
-  Then the picker disappears
-  And Default Light returns across the window
-  And the selected page and table scroll position stay unchanged
-
-Scenario: Keep the preview
-  Given the theme picker highlights Default Dark
-  When I press Enter
-  Then the picker closes
-  And the window keeps Default Dark
-
-Scenario: Reopen after confirmation
-  Given I confirmed Default Dark and closed the picker
-  When I open the theme picker again
-  Then the search field is empty and focused
-  And the active check belongs to Default Dark
-```
+[See the scenarios for Theme previews can be canceled or confirmed](#scenario-reference-3).
 
 ![The restored light window retains DataTable at row 226](images/theme-restored.jpg)
 
@@ -237,11 +195,149 @@ The drawings below use a common preview size. The Kit image gives the final prop
 
 <!-- kit-reference-end -->
 
-## Context
-
-This example tracks the introduction and selection. Kit registers `WelcomeStory` for this panel. Check the scrollable project introduction without a zoom button. Select text near the end.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Welcome in the component gallery
+
+  Rule: The centered Kit logo and title precede language choices, badges, description and documentation link
+
+    Scenario: Open Introduction
+      Given I have the component gallery open
+      When I open Introduction
+      Then the centered Kit logo and title precede language choices, badges, description and documentation link
+      And the introductory example precedes Features
+      And the article needs no second open action, reset or zoom control
+
+  Rule: The three columns name gpui-component, gpui-base and gpui-shell in order
+
+    Scenario: Scroll to Framework Architecture
+      Given Introduction shows Features
+      When I scroll to Framework Architecture
+      Then the three columns name gpui-component, gpui-base and gpui-shell in order
+      And they describe styled components, unstyled behavior and a JavaScript runtime hosted by Rust
+      And the table has these rows
+        | gpui-component | gpui-base | gpui-shell |
+        | Complete, styled components | Unstyled behavior and infrastructure | JavaScript runtime hosted by Rust |
+        | Productive defaults with theming | Full control over structure and visual design | Capabilities granted one at a time |
+        | Best for building applications | Best for building design systems | Best for plugins and scripted applications |
+      And the diagram connects the application to its presentation layers above the base and core
+      And the diagram has a pale gray background and the quotation has a two-pixel gray left rule
+      And the next comparison pairs desktop and web concepts
+
+  Rule: Only the chosen text is highlighted and it stays readable across line breaks
+
+    Scenario: Select part of the paragraph
+      Given a paragraph is visible
+      When I select from “a comprehensive” through “editing capabilities” in the first paragraph
+      Then only the chosen text is highlighted and it stays readable across line breaks
+
+  Rule: The original logo and links return and Introduction remains selected
+
+    Scenario: Scroll back to the start
+      Given the architecture diagram is visible
+      When I scroll back to the start
+      Then the original logo and links return and Introduction remains selected
+
+  Rule: The links have these labels and destinations in order
+
+    Scenario: Inspect the language and badge destinations
+      Given the first paragraph is visible
+      When I inspect the language and badge destinations
+      Then the links have these labels and destinations in order
+        | Link | Destination |
+        | English | ./README.md |
+        | 简体中文 | ./README.zh-CN.md |
+        | Build Status | https://github.com/longbridge/gpui-kit/actions/workflows/ci.yml |
+        | Docs | https://docs.rs/gpui-kit/ |
+        | Crates.io | https://crates.io/crates/gpui-kit |
+        | Documentation | https://gpui-kit.com |
+
+  Rule: Gpui-kit sits above gpui-base and gpui-component in that order
+
+    Scenario: Read the dependency tree
+      Given the documentation link is visible
+      When I read the dependency tree
+      Then gpui-kit sits above gpui-base and gpui-component in that order
+      And the three dependency rows share one pale gray background with legible branch lines
+      And the note explains that extension hosts add gpui-shell separately
+
+  Rule: GPUI corresponds to HTML + Tailwind CSS, gpui-base to Base UI and gpui-component to shadcn's styled component layer
+
+    Scenario: Read the ecosystem comparison
+      Given Framework Architecture is visible
+      When I read the ecosystem comparison
+      Then GPUI corresponds to HTML + Tailwind CSS, gpui-base to Base UI and gpui-component to shadcn's styled component layer
+
+  Rule: Only Desktop Gallery (Story) remains selected
+
+    Scenario: Scroll the selected heading into the middle
+      Given I selected “Desktop Gallery (Story)” near the bottom
+      When I scroll the selected heading into the middle
+      Then only Desktop Gallery (Story) remains selected
+
+  Rule: One Introduction article appears without a zoom control
+
+    Scenario: Return to Introduction
+      Given I return to the gallery after visiting Introduction
+      When I return to Introduction
+      Then one Introduction article appears without a zoom control
+
+  Rule: Each label has its exact Kit description
+
+    Scenario: Read Features in order
+      Given Introduction is open
+      When I scroll through Features
+      Then each label has its exact Kit description
+      And the entries appear in this order
+        | Position | Label |
+        | 1 | 75+ Components and Primitives |
+        | 2 | Production Ready |
+        | 3 | WebAssembly |
+        | 4 | Accessibility |
+        | 5 | UI Integration Testing |
+        | 6 | Native Feel |
+        | 7 | 120 FPS |
+        | 8 | Data Tables |
+        | 9 | Virtual Lists |
+        | 10 | Code Editor |
+        | 11 | Dock Layout |
+        | 12 | Rich Content |
+        | 13 | Design Freedom |
+        | 14 | JavaScript Extensions |
+        | 15 | Cross Platform |
+
+  Rule: The entries appear in this order
+
+    Scenario: Read the remaining sections in order
+      Given Introduction is open
+      When I scroll through the remaining sections
+      Then the entries appear in this order
+        | Position | Label |
+        | 1 | Showcase |
+        | 2 | Usage |
+        | 3 | Skills for AI Coding Agents |
+        | 4 | Development |
+        | 5 | Compare to others |
+        | 6 | Related project: Native Shell |
+        | 7 | License |
+      And Usage groups GPUI Fast, Basic Example and Icons in order
+      And Skills for AI Coding Agents contains Claude Code plugin
+      And Development groups Desktop Gallery (Story) and Examples in order
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Introduction | UI components for building fantastic desktop application by using GPUI. |
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Read the introduction
@@ -257,6 +353,70 @@ Feature: Read the introduction
       Given the introduction extends beyond the visible area
       When I scroll down the introduction
       Then I can select a new passage without opening another panel
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – The welcome text can be read and selected
+
+```gherkin
+Rule: The welcome text can be read and selected
+Scenario: Read and select the introduction
+  Given I open Introduction
+  When I drag across a phrase in the document
+  Then only that text is selected
+  And the document remains scrollable
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Gallery filtering clears stale details and allows a new selection
+
+```gherkin
+Rule: Gallery filtering clears stale details and allows a new selection
+Scenario: Remove stale detail when the sidebar has no match
+  Given I am reading Icon
+  When I enter "zz-no-such-panel" in the sidebar search
+  Then the sidebar contains no story rows
+  And the header has no title or description
+  And the body has no selected example
+  And the status strip still says "84 components" without a page name
+
+Scenario: Pick a component outside the current filter
+  Given the sidebar search contains "Bubble"
+  And I open the component picker with Control+Shift+P
+  When I confirm Editor in the picker
+  Then the picker closes
+  And the sidebar search is empty
+  And Editor is selected between Editor Diff and Empty
+  And the heading and status name both read "Editor"
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Theme previews can be canceled or confirmed
+
+```gherkin
+Rule: Theme previews can be canceled or confirmed
+Scenario: Cancel a theme preview
+  Given Default Light is active on DataTable
+  And the theme picker previews Default Dark
+  When I press Escape
+  Then the picker disappears
+  And Default Light returns across the window
+  And the selected page and table scroll position stay unchanged
+
+Scenario: Keep the preview
+  Given the theme picker highlights Default Dark
+  When I press Enter
+  Then the picker closes
+  And the window keeps Default Dark
+
+Scenario: Reopen after confirmation
+  Given I confirmed Default Dark and closed the picker
+  When I open the theme picker again
+  Then the search field is empty and focused
+  And the active check belongs to Default Dark
 ```
 
 ## Verbs (actions)
@@ -281,7 +441,7 @@ I2. Repeating an observation leaves the introduction and selection unchanged.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

@@ -19,14 +19,7 @@ The next bubble starts 12 pixels below the first. It uses a muted background.
 “The generated report is ready.” and the small Open report button share a row with a 12-pixel gap.
 Open report has no documentation destination. The Kit example assigns no report action.
 
-```gherkin
-Rule: Report and documentation links dispatch separate actions
-Scenario: Keep report and documentation actions separate
-  Given the pointer rests on Open report
-  When I press that button
-  Then the browser receives no documentation request
-  And both bubbles keep their original text
-```
+[See the scenarios for Report and documentation links dispatch separate actions](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -45,6 +38,19 @@ Feature: Link Gallery story
       Given the Bubble example shows Open the component documentation
       When I activate the link by keyboard once
       Then the opener receives https://gpui-kit.com/ once
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Report and documentation links dispatch separate actions
+
+```gherkin
+Rule: Report and documentation links dispatch separate actions
+Scenario: Keep report and documentation actions separate
+  Given the pointer rests on Open report
+  When I press that button
+  Then the browser receives no documentation request
+  And both bubbles keep their original text
 ```
 
 ## Verbs (actions)

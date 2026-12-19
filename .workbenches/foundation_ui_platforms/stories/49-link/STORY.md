@@ -13,6 +13,12 @@ I use Link to follow an available link and leave unavailable links inactive. The
 
 I can follow an available link and leave unavailable links inactive and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![link in the Kit gallery, 09-bubble-page2 with light theme](../../design/explorer-review/reference/light/09-bubble-page2.jpg)](../../design/explorer-review/reference/light/09-bubble-page2.jpg)
+
+link in the Kit gallery, 09-bubble-page2 with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the Link example or its shared host in the gallery.

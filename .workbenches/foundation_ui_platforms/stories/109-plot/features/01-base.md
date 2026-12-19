@@ -4,6 +4,12 @@
 
 This example tracks the scale and selected point. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Monthly Revenue and regional bars above Visitors by Device and Signups](../../../design/explorer-review/reference/light/13-chart-page4.jpg)](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+
+Shared Kit page. The image shows the surrounding gallery context. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

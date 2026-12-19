@@ -1,6 +1,6 @@
 # DatePicker gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs)
 
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 
@@ -14,7 +14,7 @@ The first capture shows 15 December 2026 at 11:10. The lower capture shows 11:32
 The initial reports both read `Value: None`. Date changes update the first report. Time edits update the second.
 Only Default and the two ranges write the first report.
 
-The [compiled gallery cases](gallery.feature) specify the exact headings and descriptions. They use December dates for the start and end selections.
+The [compiled gallery cases](../../features/03-story.md#scenarios) specify the exact headings and descriptions. They use December dates for the start and end selections.
 At 1320 × 1000 and 640 × 760, measure eleven centered fields in seven sections.
 Each field spans 280 pixels. XSmall, Small, Medium and Large use heights of 20, 24, 32 and 44 pixels.
 Check the 12-pixel gaps in both three-field groups.
@@ -42,6 +42,6 @@ Use the [visual checklist](visuals.md) for details outside the driver.
 
 ## Foundation application fixture
 
-Run the [confirmation acceptance requirements](confirmation.feature) in the separate Foundation application fixture.
+Run the [confirmation acceptance requirements](../../features/01-base.md#scenarios) in the separate Foundation application fixture.
 Check the blocked endpoint, Confirm availability, accepted change count, independent prefill, Escape and focus.
 Record Local and signed Server results separately. Runtime proof is pending.

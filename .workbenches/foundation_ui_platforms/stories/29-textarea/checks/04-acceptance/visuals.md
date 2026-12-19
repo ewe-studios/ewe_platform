@@ -60,8 +60,8 @@ Use the literal values in the executable examples for all comparisons. Preserve 
 7. [Paste Images (Composer)][second] places “Paste a screenshot, it lands as an attachment pill above.” near (271,853).
    Show “Paste a screenshot here, it becomes an attachment above” on one line. No initial pill or icon appears.
    After paste place FileText, title with detail below, then a small ghost Close button above the draft.
-   Hover shows the same detail. Check removal by identity and text fallback in [the scenarios](gallery.feature).
-8. [Atomic inline tokens][second] puts its description at (271,1012). Compare the exact [description](gallery.feature) and `TOKENS`.
+   Hover shows the same detail. Check removal by identity and text fallback in [the scenarios](../../features/03-story.md#scenarios).
+8. [Atomic inline tokens][second] puts its description at (271,1012). Compare the exact [description](../../features/03-story.md#scenarios) and `TOKENS`.
    Start the first line near (299,1070). The second starts near (299,1090). Keep the smile at the first line end.
    Use four pale rounded chips in order. Pair SquareTerminal with /commit-pr, AtSign with Alice, Image with Image 1 and Sparkles with gpui-kit.
    Center four dark insertion icons near x 311,343,375,407 at y 1136. Use SquareTerminal, Image, Sparkles and AtSign in that order.

@@ -4,6 +4,12 @@
 
 The themed view presents the stack of forms and their opening controls. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Custom actions, Scrollable, Data table, Without title, Padding, Custom style, Custom content heading](../../../design/explorer-review/reference/light/23-dialog.jpg)](../../../design/explorer-review/reference/light/23-dialog.jpg)
+
+Light theme. Default, Custom actions, Scrollable, Data table, Without title, Padding, Custom style, Custom content heading. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The form has more content than fits. I scroll to the bottom of the dialog. Check that the final content and the Cancel and Confirm buttons are reachable.

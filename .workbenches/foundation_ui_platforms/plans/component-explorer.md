@@ -21,7 +21,9 @@ The owner approves the visual verification changes on 19 December 2026.
 The golden set contains the expected actions, visible results and reference artwork for each component.
 Use the [source assignments](../source-map.md) to distinguish 84 gallery pages from 34 shared examples.
 Use the [approved feature lock](../spec-lock.json) to identify changes since approval.
-Keep later changes separate until the owner accepts them.
+The owner requests completion without another approval step on 19 December 2026.
+Use the earlier [feature lock](https://github.com/ewe-studios/ewe_platform/blob/06dc95a0f3d112dab0e826914fb9d334de40cb9f/.workbenches/foundation_ui_platforms/spec-lock.json) for comparison.
+Keep the approved application outcomes when a Kit example uses a different action or result.
 
 The diagram shows which evidence each review needs.
 
@@ -47,6 +49,18 @@ flowchart TD
 - For example, compare the [vertical Carousel](../design/explorer-review/reference/states/kit-carousel-vertical.png) with the [initial page](../design/explorer-review/reference/light/12-carousel.jpg).
 - Use the [Editor completion window](../design/explorer-review/reference/states/kit-editor-completions.png) only for the completion example.
 
+### Where to find an example
+
+Read the [Settings story](../stories/26-settings/STORY.md) for the user outcome.
+Compare the [styled control](../stories/26-settings/features/02-styled-component.md) with the original Kit images.
+Read the [gallery scenarios](../stories/26-settings/features/03-story.md#scenarios) for the expected results.
+Use the [check](../stories/26-settings/checks/04-acceptance/check.md) for the steps to collect evidence.
+
+Keep each rule and its examples in the same numbered feature document.
+Show the assigned Kit views beside the story outcome and the visual requirements.
+Identify shared pages. State when no capture shows the requested state.
+Use the base preview only to identify the component. Check its behavior without a renderer.
+
 ### Acceptance
 
 1. Check each component story, its three features, plans, source notes and assigned images.
@@ -55,9 +69,30 @@ flowchart TD
 4. Reject missing, changed, duplicate or incorrectly assigned assets. Reject links outside the approved Kit sources.
 5. Test these failures with temporary copies. Keep the original files unchanged.
 6. Record each live action, initial state, result and supporting capture. Mark each unobserved action as open.
-7. Compare each changed requirement with the approved text. Give the owner the differences before any new lock.
+7. Compare each changed requirement with the earlier lock. Record the differences and link the applicable examples.
+8. Compile the additional application and gallery cases. Check their setup, actions, observations and unique names.
+9. Commit the feature documents and cases before creating the lock. Include the asset inventories that identify the reference images.
+10. Verify every lock entry against its Git object, working file and commit history. Repeat this check after publication.
 
-Keep product implementation on hold. A passing document check cannot establish live behavior.
+### Headless verification
+
+Run the document checks without a desktop. Use the pinned Kit source when checking component assignments.
+For Kit interactions, use the test platform and a renderer that draws into memory.
+Use the same compiler for Kit and its graphics dependencies. Enable test support in the build.
+Compare the visible cards before and after each key. Check focus and pointer targets separately.
+For example, [Vertical Carousel](../stories/101-carousel/checks/04-acceptance/visuals.md#vertical-archive-geometry) shows two cards. The story clips both arrow buttons.
+Use a native window only for checks that require actual operating system input or focus.
+Keep the [Date Picker application](../stories/38-date-picker/features/01-base.md#scenarios) separate from the [Kit gallery](../stories/38-date-picker/features/03-story.md#scenarios).
+
+The owner starts implementation after the golden set review. A passing document check cannot establish live behavior.
+
+### First implementation checks
+
+Restore catalog route checks and the Button icon tests in the assigned worktree.
+Check the [gallery routes](../stories/98-welcome/features/03-story.md#scenarios) and [Button examples](../stories/02-button/features/03-story.md#scenarios) against the locked outcomes.
+Compare the [Button icons](../design/explorer-review/reference/light/10-button-page2.jpg) with the [expected measurements](../stories/02-button/checks/04-acceptance/visuals.md).
+Keep desktop state outside suspended test futures. Preserve each artwork and action assertion.
+Review failures independently before changing the component. Keep unrelated local edits separate.
 
 ## Component structure
 
@@ -180,7 +215,19 @@ Use the standard test runner. Run each applicable scenario independently for eac
 13. Keep component work on hold while any test correction remains open. Preserve agreed behavior and report disputed examples.
 14. Freeze the reviewed specifications. Implement each missing behavior against its failing example. Repeat the checks without weakening expectations.
 
-Use the existing desktop design. Keep visual comparisons separate from behavior checks.
+Use the [approved desktop prototype](../design/gallery/desktop-review-proposal.html) for the Explorer layout.
+Use the Kit references for the controls inside the examples.
+
+![Foundation header, category sidebar and interactive cards](../design/gallery/desktop-review-proposal.png)
+
+### Responsive desktop navigation
+
+[Issue 2662](https://github.com/ewe-studios/ewe_platform/issues/2662) tracks the hidden sidebar.
+Use the prototype layout at 1,320 points. Keep the sidebar visible above 840 points.
+At 840 points or less, open the sidebar from the header menu. Close it after a selection or dismissal.
+Preserve the search query and the current section. Keep the page usable when the sidebar closes.
+Test both sides of the width change. Check Local and Server delivery separately.
+Keep visual comparisons separate from behavior checks.
 Keep the visual review separate from the test correction results.
 
 ## Historical design evidence

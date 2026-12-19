@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can trace a flow between accounts. Every flow connects a specific source and destination.
 
+<!-- story-kit-preview-start -->
+[![Final candles above both annual income statements](../../design/explorer-review/reference/light/13-chart-page17.jpg)](../../design/explorer-review/reference/light/13-chart-page17.jpg)
+
+Final candles above both annual income statements. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Revenue sends 60 to costs and 40 to profit.

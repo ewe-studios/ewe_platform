@@ -12,7 +12,7 @@ use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
     collections::{named, scroll_rows, text},
-    Button, Textarea,
+    Button, TextInput, Textarea,
 };
 use crate::shared::attachment::{AttachmentAttempt, AttachmentRetry, AttachmentStatus};
 
@@ -588,6 +588,24 @@ impl Editor {
         editor
             .attributes
             .push(("class".into(), EDITOR_CLASS.into()));
+        editor
+    }
+
+    /// Send each edit to the document. Enter adds a line break.
+    #[must_use]
+    pub fn render_live(&self, change: impl Into<Cow<'static, str>>, classes: &str) -> Html {
+        let mut editor = TextInput::new(self.name.clone(), self.label.clone())
+            .with_change(change)
+            .render_as("Textarea", self.content.clone(), true);
+        let lock = if self.read_only {
+            crate::shared::input_format::READ_ONLY
+        } else {
+            ""
+        };
+        editor.attributes.push((
+            "class".into(),
+            format!("{EDITOR_CLASS} {classes} {lock}").into(),
+        ));
         editor
     }
 }

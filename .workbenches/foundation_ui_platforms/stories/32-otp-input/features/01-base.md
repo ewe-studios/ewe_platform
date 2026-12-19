@@ -4,6 +4,12 @@
 
 The headless contract lets a caller enter a one-time password across grouped cells. The base reference defines behavior before the themed component presents it.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Grouping, Custom size, Disabled](../../../design/explorer-review/reference/light/50-otpinput.jpg)](../../../design/explorer-review/reference/light/50-otpinput.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

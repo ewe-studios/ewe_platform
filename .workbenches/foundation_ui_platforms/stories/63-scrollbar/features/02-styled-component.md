@@ -4,6 +4,12 @@
 
 Check the rendered layout and state.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Options and the scrollable Item list](../../../design/explorer-review/reference/light/59-scrollbar.jpg)](../../../design/explorer-review/reference/light/59-scrollbar.jpg)
+
+Light theme. Options and the scrollable Item list. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Display the matching thumb on each axis.
@@ -31,13 +37,9 @@ Rule: Each thumb appears on its own track and represents its own offset
     Then Each thumb appears on its own track and represents its own offset
 ```
 
-## Verification
+<a id="scenario-reference-1"></a>
 
-Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
-
-- [Kit visual references](../research/01-source.md#reference-images)
-
-Use the [frame and track measurements](../checks/04-acceptance/visuals.md#list-and-tracks).
+### Verification – Placement changes the edges without moving the content
 
 ```gherkin
 Rule: Placement changes the edges without moving the content
@@ -48,3 +50,13 @@ Rule: Placement changes the edges without moving the content
     Then the vertical track moves right and the horizontal track stays at the top
     And the same row stays at the same position
 ```
+
+## Verification
+
+Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
+
+- [Kit visual references](../research/01-source.md#reference-images)
+
+Use the [frame and track measurements](../checks/04-acceptance/visuals.md#list-and-tracks).
+
+[See the scenarios for Placement changes the edges without moving the content](#scenario-reference-1).

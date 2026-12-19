@@ -13,6 +13,12 @@ I use DescriptionList to read each label with its corresponding value after refl
 
 I can read each label with its corresponding value after reflow and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Name, Description, Version, License, Author, Repository, Category, Platform](../../design/explorer-review/reference/light/22-descriptionlist.jpg)](../../design/explorer-review/reference/light/22-descriptionlist.jpg)
+
+Light theme. Name, Description, Version, License, Author, Repository, Category, Platform. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the DescriptionList example or its shared host in the gallery.

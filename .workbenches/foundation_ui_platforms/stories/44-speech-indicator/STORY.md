@@ -13,6 +13,10 @@ I use SpeechIndicator to read whether speech recognition is in progress. The [wo
 
 I can read whether speech recognition is in progress and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the SpeechIndicator example or its shared host in the gallery.

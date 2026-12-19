@@ -4,6 +4,12 @@
 
 The headless contract lets a caller revise a document and recover the previous text. The base reference defines behavior before the themed component presents it.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Code, Decorations, Completions and Options toolbar, Code example](../../../design/explorer-review/reference/light/28-editor.jpg)](../../../design/explorer-review/reference/light/28-editor.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

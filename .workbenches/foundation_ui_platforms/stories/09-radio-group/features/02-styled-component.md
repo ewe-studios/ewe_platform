@@ -8,6 +8,12 @@ The themed control shows the Radio Group state with the active theme.
 
 [Kit visual references](../research/01-source.md#reference-images)
 
+<!-- story-kit-preview-start -->
+[![radio group in the Kit gallery, 55-radio with light theme](../../../design/explorer-review/reference/light/55-radio.jpg)](../../../design/explorer-review/reference/light/55-radio.jpg)
+
+radio group in the Kit gallery, 55-radio with light theme. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

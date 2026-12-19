@@ -6,25 +6,25 @@ use foundation_context::Ctx;
 
 use crate::deploy::host::StagedWorker;
 use crate::deploy::{
-    Binding, DeployError, DeploymentApi, DeploymentId, DeploymentPlan, PreparedWorkerBundle,
-    validate,
+    validate, Binding, DeployError, DeploymentApi, DeploymentId, DeploymentPlan,
+    PreparedWorkerBundle,
 };
 use crate::generated::access::{
-    AccessAppRequest, AccessAppResponse, AccessApplicationsAddAnApplicationArgs,
-    AccessApplicationsGetAnAccessApplicationArgs, AccessApplicationsListAccessApplicationsArgs,
-    AccessDestination, AccessExactEmail, AccessExactEmailSelector,
-    AccessPersonalOauthConfiguration, AccessPersonalOauthRegistration, AccessPersonalWorkerPolicy,
-    AccessPersonalWorkerRequest, AccessPolicySelector, AccessWorkerDestination,
     access_applications_add_an_application_request,
     access_applications_get_an_access_application_request,
-    access_applications_list_access_applications_request,
+    access_applications_list_access_applications_request, AccessAppRequest, AccessAppResponse,
+    AccessApplicationsAddAnApplicationArgs, AccessApplicationsGetAnAccessApplicationArgs,
+    AccessApplicationsListAccessApplicationsArgs, AccessDestination, AccessExactEmail,
+    AccessExactEmailSelector, AccessPersonalOauthConfiguration, AccessPersonalOauthRegistration,
+    AccessPersonalWorkerPolicy, AccessPersonalWorkerRequest, AccessPolicySelector,
+    AccessWorkerDestination,
 };
 use crate::generated::workers::{
-    CreateWorkerArgs, CreateWorkerRequest, DeleteWorkerArgs, GetWorkerArgs,
-    WorkerScriptGetSubdomainArgs, WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
-    WorkerVersionsGetVersionDetailArgs, create_worker_request, delete_worker_request,
-    get_worker_request, worker_script_get_subdomain_request, worker_script_post_subdomain_request,
-    worker_versions_get_version_detail_request,
+    create_worker_request, delete_worker_request, get_worker_request,
+    worker_script_get_subdomain_request, worker_script_post_subdomain_request,
+    worker_versions_get_version_detail_request, CreateWorkerArgs, CreateWorkerRequest,
+    DeleteWorkerArgs, GetWorkerArgs, WorkerScriptGetSubdomainArgs, WorkerScriptPostSubdomainArgs,
+    WorkerScriptPostSubdomainRequest, WorkerVersionsGetVersionDetailArgs,
 };
 
 use super::GeneratedCloudflareApi;
@@ -284,13 +284,14 @@ impl GeneratedCloudflareApi {
                 "the staged Worker identity changed",
             )));
         }
-        self.set_personal_url(&plan.worker.name, false)
+        self.close_personal_bootstrap(&plan.worker.name, &deployment)
             .await
             .map_err(partial)?;
         Ok(expected.to_owned())
     }
 
-    /// Upload the closed bootstrap deployment so its ID can be saved before later writes.
+    /// Upload the closed bootstrap and return its receipt for the progress record.
+    /// The receipt can identify the initial version or the traffic deployment.
     /// # Errors
     /// Returns an invalid reservation or upload error.
     pub async fn upload_personal_bootstrap(
@@ -326,10 +327,13 @@ impl GeneratedCloudflareApi {
         name: &str,
         deployment: &DeploymentId,
     ) -> Result<(), DeployError> {
-        let staged = StagedWorker::FirstDeployment(deployment.clone());
-        self.verify_staged_selection(name, &staged).await?;
-        self.select_tracked_promotion(name, &staged, Some(deployment))
-            .await?;
+        if self.personal_worker.is_none() {
+            return Err(identity_error(
+                "reserve the personal Worker before closing the bootstrap",
+            ));
+        }
+        self.verify_tracked_worker(name).await?;
+        self.resolve_initial_deployment(name, deployment).await?;
         self.ensure_personal_url(name, false).await
     }
 

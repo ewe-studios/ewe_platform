@@ -1,9 +1,15 @@
 # MessageScroller — Gallery acceptance
 
+## Context
+
+Kit registers `MessageScrollerStory` for this example. See the [source record](../research/01-source.md).
+
+Streaming responses and Jumping to messages have separate reading positions.
+
 <!-- kit-reference-start -->
 ## Kit reference for MessageScroller
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/message_scroller_story.rs`.
@@ -112,14 +118,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Start with a single placeholder for the reply. Add the next word every 110 milliseconds while streaming remains active.
 Allow the current reply to grow vertically as the text wraps.
 
-```gherkin
-Rule: Streaming words extend the active reply
-Scenario: Grow one reply as words arrive
-  Given a reply has started streaming
-  When the next words arrive
-  Then the words extend the same reply with spaces between words
-  And a wrapped line increases the height of that reply without covering the next item
-```
+[See the scenarios for Streaming words extend the active reply](#scenario-reference-1).
 
 ### Open MessageScroller from the gallery
 
@@ -128,15 +127,7 @@ Scenario: Grow one reply as words arrive
 The desktop sidebar places **MessageScroller** at position 46, counting Introduction as the first page.
 The filter `message` returns Message, MessageScroller in that order. Initially it opens Message.
 
-```gherkin
-Rule: The exact MessageScroller title opens streaming message examples
-Scenario: Choose MessageScroller among matching titles
-  Given the sidebar search contains "message"
-  When I choose the row named "MessageScroller"
-  Then the highlighted row, heading and status name all read "MessageScroller"
-  And the sidebar search still contains "message"
-  And the body shows the MessageScroller example
-```
+[See the scenarios for The exact MessageScroller title opens streaming message examples](#scenario-reference-2).
 
 ### Time the jump control and edge fade
 
@@ -179,17 +170,7 @@ Expand response adds a blank line and the following text to the last row.
 
 > Expanded details demonstrate how images, Markdown, and progressive content can change an existing row without replacing its identity.
 
-```gherkin
-Rule: Stopping the second stream preserves its partial response
-Scenario: Stop a second response partway through
-  Given one response is complete
-  And the second response has several words
-  When I choose Stop
-  Then the second response keeps its current words
-  And the first response stays complete
-  And Stop becomes unavailable
-  And Stream response and Expand response become available
-```
+[See the scenarios for Stopping the second stream preserves its partial response](#scenario-reference-3).
 
 
 ### Text by example and state
@@ -220,13 +201,213 @@ At the end, Jump to latest is unavailable. The list has no floating arrow or scr
 
 <!-- kit-reference-end -->
 
-## Context
-
-Kit registers `MessageScrollerStory` for this example. See the [source record](../research/01-source.md).
-
-Streaming responses and Jumping to messages have separate reading positions.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: MessageScroller in the component gallery
+
+  Rule: Conversation reports the follow and scrolled-up states and offers Append, Prepend history and Scroll to unread
+
+    Scenario: Open MessageScroller
+      Given I have the component gallery open
+      When I open MessageScroller
+      Then Conversation reports the follow and scrolled-up states and offers Append, Prepend history and Scroll to unread
+      And New Chat, Streaming responses, Loading earlier messages, Jumping to messages and Empty conversation follow
+      And Custom jump button and Application-owned controls finish the page
+      And the square Send control stays fully inside the chat with equal right and bottom insets
+
+  Rule: New message 9 appears once at the bottom and the view follows it
+
+    Scenario: Choose Append
+      Given Conversation follows its latest message
+      When I choose Append
+      Then New message 9 appears once at the bottom and the view follows it
+
+  Rule: Append while reading history. The same message stays at the same height and the unread marker stays before the original fifth message
+
+    Scenario: Append while reading history
+      Given an earlier message is at the top of the visible area
+      When I append while reading history
+      Then the same message stays at the same height and the unread marker stays before the original fifth message
+
+  Rule: The first unread message becomes visible with its boundary
+
+    Scenario: Choose Scroll to unread
+      Given unread messages exist
+      When I choose Scroll to unread
+      Then the first unread message becomes visible with its boundary
+
+  Rule: Earlier history 1 through Earlier history 5 precede the original first row at its unchanged height
+
+    Scenario: Choose Prepend history
+      Given an earlier message is visible
+      When I choose Prepend history
+      Then Earlier history 1 through Earlier history 5 precede the original first row at its unchanged height
+      And the unread marker stays with the original fifth message
+      And repeating after reset with half the first row clipped preserves its offset and the next row
+
+  Rule: The typed message appears once with its surrounding spaces and the composer clears
+
+    Scenario: Send a nonempty draft
+      Given New Chat shows How can I help you today?
+      When I send a nonempty draft
+      Then the typed message appears once with its surrounding spaces and the composer clears
+      And sending an empty or whitespace-only draft adds no row and preserves the draft
+
+  Rule: The original messages and unread boundary return while Draft stays in the composer
+
+    Scenario: Choose Reset conversation
+      Given a conversation has additional messages and the composer contains Draft
+      When I choose Reset conversation
+      Then the original messages and unread boundary return while Draft stays in the composer
+      And New Chat and How can I help you today? remain above the composer
+
+  Rule: Preparing response… becomes The after 110 milliseconds and The virtual after another 110 milliseconds
+
+    Scenario: Choose Stream response
+      Given the stream is idle
+      When I choose Stream response
+      Then Preparing response… becomes The after 110 milliseconds and The virtual after another 110 milliseconds
+      And Stop works while Stream response and Expand response stay disabled
+      And Reset restores seven rows and cancels pending words
+
+  Rule: The partial response stays visible and stops growing
+
+    Scenario: Choose Stop
+      Given a response is growing
+      When I choose Stop
+      Then the partial response stays visible and stops growing
+
+  Rule: Choose Expand response. The same response gains height without duplication or a jump away from the current message
+
+    Scenario: Choose Expand response
+      Given the last row holds the stopped response The virtual list
+      When I choose Expand response
+      Then the same response gains height without duplication or a jump away from the current message
+
+  Rule: Exactly five older messages precede the previous first message and the anchor stays still
+
+    Scenario: Choose Load five earlier
+      Given a saved message anchors the list
+      When I choose Load five earlier
+      Then exactly five older messages precede the previous first message and the anchor stays still
+
+  Rule: The ninth entry in Jumping to messages comes into view without moving history or streaming
+
+    Scenario: Choose Message 9
+      Given I load five earlier rows in Loading earlier messages and choose First message in Jumping to messages
+      When I choose Message 9
+      Then the ninth entry in Jumping to messages comes into view without moving history or streaming
+
+  Rule: The first message comes into view
+
+    Scenario: Choose First message
+      Given the middle is visible
+      When I choose First message
+      Then the first message comes into view
+
+  Rule: The final message comes into view
+
+    Scenario: Choose Latest
+      Given the first message is visible
+      When I choose Latest
+      Then the final message comes into view
+
+  Rule: A single message replaces Send a message to start the conversation and the action becomes Clear conversation
+
+    Scenario: Choose Add first message
+      Given No messages yet is visible
+      When I choose Add first message
+      Then a single message replaces Send a message to start the conversation and the action becomes Clear conversation
+
+  Rule: Both empty-state lines and Add first message return
+
+    Scenario: Choose Clear conversation
+      Given the first message is visible
+      When I choose Clear conversation
+      Then both empty-state lines and Add first message return
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | A virtualized message list with tail following, unread navigation, and anchor preservation. |
+        | Conversation | Scroll upward, append a row, jump to unread, or prepend history to exercise each behavior. |
+        | Streaming responses | Append one assistant response, grow its text progressively, and remeasure only that row. |
+        | Loading earlier messages | Prepend history without disturbing the currently visible message anchor. |
+        | Jumping to messages | Applications resolve stable message IDs to their current row indices. |
+        | Empty conversation | The application owns empty states and switches to a virtual list when data arrives. |
+        | Custom jump button | Change the built-in button, transition, tooltip, list spacing, and row styles. |
+        | Application-owned controls | Disable built-in chrome and place the jump action wherever the product needs it. |
+
+  Rule: Draft appears once and the composer clears
+
+    Scenario: Press its Send icon
+      Given the composer contains Draft
+      When I press its Send icon
+      Then Draft appears once and the composer clears
+
+  Rule: The growing end comes into view and the response follows new text
+
+    Scenario: Activate the down arrow in Streaming responses
+      Given a response grows while I read its earlier text
+      When I activate the down arrow in Streaming responses
+      Then the growing end comes into view and the response follows new text
+      And the full-width bottom fade disappears at the end
+
+  Rule: The earliest entry appears and Jump to latest becomes available without a built-in arrow or scrollbar
+
+    Scenario: Choose Scroll to first
+      Given Application-owned controls is visible
+      When I choose Scroll to first
+      Then the earliest entry appears and Jump to latest becomes available without a built-in arrow or scrollbar
+
+  Rule: The first message comes into view and Hidden changes to Visible
+
+    Scenario: Show the custom jump control
+      Given Custom jump button reads Hidden at Conversation message 18
+      When I choose Reveal jump button
+      Then the first message comes into view and Hidden changes to Visible
+      And a small outlined Latest button shows a downward arrow
+
+  Rule: The tooltip reads “Return to the latest message”
+
+    Scenario: Inspect the custom tooltip
+      Given Custom jump button reads Visible
+      When I hover over its Latest button
+      Then the tooltip reads “Return to the latest message”
+
+  Rule: Conversation message 18 appears and Visible changes to Hidden
+
+    Scenario: Return only the custom list
+      Given Custom jump button reads Visible and Application-owned controls shows its first message
+      When I choose Latest in Custom jump button
+      Then Conversation message 18 appears and Visible changes to Hidden
+      And Application-owned controls stays at the first message
+
+  Rule: Conversation message 18 appears and Jump to latest becomes unavailable
+
+    Scenario: Restore the application list
+      Given Jump to latest is available beside Scroll to first
+      When I choose Jump to latest
+      Then Conversation message 18 appears and Jump to latest becomes unavailable
+      And the list has no internal jump button or scrollbar
+
+  Rule: Earlier saved message 1 appears at the top
+
+    Scenario: Identify the new oldest message
+      Given I loaded five earlier messages once
+      When I choose Scroll to oldest
+      Then Earlier saved message 1 appears at the top
+      And Earlier saved messages 2 through 5 follow in order before the original first message
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Return to the growing reply
@@ -244,9 +425,52 @@ Feature: Return to the growing reply
       Then The ninth entry appears without moving the view in Streaming responses
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Streaming words extend the active reply
+
+```gherkin
+Rule: Streaming words extend the active reply
+Scenario: Grow one reply as words arrive
+  Given a reply has started streaming
+  When the next words arrive
+  Then the words extend the same reply with spaces between words
+  And a wrapped line increases the height of that reply without covering the next item
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact MessageScroller title opens streaming message examples
+
+```gherkin
+Rule: The exact MessageScroller title opens streaming message examples
+Scenario: Choose MessageScroller among matching titles
+  Given the sidebar search contains "message"
+  When I choose the row named "MessageScroller"
+  Then the highlighted row, heading and status name all read "MessageScroller"
+  And the sidebar search still contains "message"
+  And the body shows the MessageScroller example
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Stopping the second stream preserves its partial response
+
+```gherkin
+Rule: Stopping the second stream preserves its partial response
+Scenario: Stop a second response partway through
+  Given one response is complete
+  And the second response has several words
+  When I choose Stop
+  Then the second response keeps its current words
+  And the first response stays complete
+  And Stop becomes unavailable
+  And Stream response and Expand response become available
+```
+
 ## Scope
 
-Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the remaining sections, values and interactions.
+Use the [full gallery scenarios](#scenarios) for the remaining sections, values and interactions.
 
 ## Invariants
 
@@ -254,7 +478,7 @@ Streaming responses and Jumping to messages have separate reading positions.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

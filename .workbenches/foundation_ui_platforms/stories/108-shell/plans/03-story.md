@@ -5,7 +5,7 @@
 The earlier plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
 
 Run all 15 cases in each delivery mode. Verify both reload actions, counter intervals and all three boundary rows.
-[Gallery cases](../checks/04-acceptance/gallery.feature) · [Kit images and measurements](../checks/04-acceptance/visuals.md)
+[Gallery cases](../features/03-story.md#scenarios) · [Kit images and measurements](../checks/04-acceptance/visuals.md)
 
 ## Acceptance tests first
 

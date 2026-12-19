@@ -11,7 +11,7 @@ The earlier plan records approval on 15 December 2026. Product work stays paused
 
 ## Test
 
-Run the [gallery feature](../features/03-story.md) and [all eleven cases](../checks/04-acceptance/gallery.feature) in both modes.
+Run the [gallery feature](../features/03-story.md) and [all eleven cases](../features/03-story.md#scenarios) in both modes.
 Compare text, frames, icon positions, colors and focus. Reject extra stars, sections or dispatches.
 Record [visual and interaction results](../checks/04-acceptance/check.md) separately.
 

@@ -7,7 +7,7 @@ Measured coordinates start at the upper left. The first value runs right. The se
 The numbers approximate visible edges in compressed images. Compare the same crop and scroll position.
 The page heading starts near (271, 61). Its description starts near (272, 99). The divider crosses row 135.
 Both remain above the scrolling content. The continuation moves the examples up by 319 pixels.
-Compare the five section descriptions in [case 18](gallery.feature). Check the English page description separately in case 21.
+Compare the five section descriptions in [case 18](../../features/03-story.md#scenarios). Check the English page description separately in case 21.
 
 ## Kit source dimensions
 
@@ -36,7 +36,7 @@ The row shows four square images, one complete file and part of the next file.
 Do not fit all eight into the frame by shrinking them.
 
 Kit uses one horizontal scrolling row with 12-pixel gaps and four pixels of vertical padding.
-Fade only edges with hidden items over 24 pixels. Keep all eight samples in [case 9 order](gallery.feature).
+Fade only edges with hidden items over 24 pixels. Keep all eight samples in [case 9 order](../../features/03-story.md#scenarios).
 
 1. Show the blue and yellow `sdk.svg` image in a 56-pixel square.
 2. Keep the image. Add a 35% black tint and a centered white 20-pixel ring at 62%. Omit the bottom bar.

@@ -8,6 +8,12 @@ The themed control shows the Button state with the active theme.
 
 [Kit visual references](../research/01-source.md#reference-images)
 
+<!-- story-kit-preview-start -->
+[![Kit icon-only commands below the selection group](../../../design/explorer-review/reference/light/10-button-page2.jpg)](../../../design/explorer-review/reference/light/10-button-page2.jpg)
+
+Kit icon-only commands below the selection group. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

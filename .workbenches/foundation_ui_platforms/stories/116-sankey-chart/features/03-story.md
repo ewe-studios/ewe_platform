@@ -17,22 +17,7 @@ The final pair shows fiscal year 2025 on the left and 2024 on the right. Only th
 At the bottom of the 953 × 1038 light Kit window, the left and right cards start at x 271 and 612.
 The blue Automotive nodes sit near (351, 778) and (692, 770). B means billions of dollars.
 
-```gherkin
-Rule: A flow statement preserves node identity when the period changes
-Scenario: Inspect the first Automotive node
-  Given both income statements are visible
-  When I point to Automotive in fiscal year 2025
-  Then one row contains a blue swatch, Automotive and $82.06B
-  And the red percentage beside the node stays outside the tooltip
-
-Scenario: Switch periods
-  Given the single-row Automotive tooltip is visible
-  When I point to Automotive in fiscal year 2024
-  Then the previous tooltip disappears
-  And the new box has Automotive as its bold first line
-  And the second line contains a blue swatch and $87.60B
-  And the box contains no percentage
-```
+[See the scenarios for A flow statement preserves node identity when the period changes](#scenario-reference-1).
 
 The narrow view abbreviates some node captions. Keep the full name in the tooltip.
 The two card summaries stay in place when moving between years.
@@ -49,21 +34,7 @@ Use ten-pixel node widths. Keep even the smallest node and band at least one pix
 Place the first column labels on the left and the last column labels on the right. Center intermediate labels above their nodes.
 Scale the bands by the square root of their values so that small flows stay visible.
 
-```gherkin
-Rule: The revenue footer matches the displayed statement period
-Scenario Outline: Read the footer beneath the correct statement
-  Given I can see TSLA Income Statement for <period>
-  When I follow the Automotive band into Total Revenue
-  Then Automotive shows <automotive>
-  And Total Revenue shows <total>
-  And the bold footer reads <summary>
-  And the footer has no trend icon
-
-  Examples:
-    | period  | automotive | total   | summary                                           |
-    | FY 2025 | $82.06B    | $94.83B | $82056.0M of revenue, down 6.3% year over year |
-    | FY 2024 | $87.60B    | $97.69B | $87604.0M of revenue, down 3.5% year over year |
-```
+[See the scenarios for The revenue footer matches the displayed statement period](#scenario-reference-2).
 
 <!-- shared-kit-end -->
 
@@ -87,6 +58,47 @@ Feature: Trace a flow between accounts
       Given another statement period is available
       When I move to the next statement period
       Then the heading and flows refer to that period
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – A flow statement preserves node identity when the period changes
+
+```gherkin
+Rule: A flow statement preserves node identity when the period changes
+Scenario: Inspect the first Automotive node
+  Given both income statements are visible
+  When I point to Automotive in fiscal year 2025
+  Then one row contains a blue swatch, Automotive and $82.06B
+  And the red percentage beside the node stays outside the tooltip
+
+Scenario: Switch periods
+  Given the single-row Automotive tooltip is visible
+  When I point to Automotive in fiscal year 2024
+  Then the previous tooltip disappears
+  And the new box has Automotive as its bold first line
+  And the second line contains a blue swatch and $87.60B
+  And the box contains no percentage
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The revenue footer matches the displayed statement period
+
+```gherkin
+Rule: The revenue footer matches the displayed statement period
+Scenario Outline: Read the footer beneath the correct statement
+  Given I can see TSLA Income Statement for <period>
+  When I follow the Automotive band into Total Revenue
+  Then Automotive shows <automotive>
+  And Total Revenue shows <total>
+  And the bold footer reads <summary>
+  And the footer has no trend icon
+
+  Examples:
+    | period  | automotive | total   | summary                                           |
+    | FY 2025 | $82.06B    | $94.83B | $82056.0M of revenue, down 6.3% year over year |
+    | FY 2024 | $87.60B    | $97.69B | $87604.0M of revenue, down 3.5% year over year |
 ```
 
 ## Verbs (actions)

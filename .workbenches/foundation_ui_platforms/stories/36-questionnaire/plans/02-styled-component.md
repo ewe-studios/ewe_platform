@@ -18,4 +18,4 @@ Inspect the themed rendering against the source record. Repeat at both review wi
 4. Check the custom indicator and shortcut opacity separately. Keep the dialog at Small.
 5. Record missing dark captures and uncaptured sections as open visual checks.
 
-See [all scenarios](../checks/04-acceptance/gallery.feature) and [visual checks](../checks/04-acceptance/visuals.md).
+See [all scenarios](../features/03-story.md#scenarios) and [visual checks](../checks/04-acceptance/visuals.md).

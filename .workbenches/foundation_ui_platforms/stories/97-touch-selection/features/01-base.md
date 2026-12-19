@@ -4,6 +4,10 @@
 
 The headless example tracks the selected range and its visible handles without a visual theme. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](../research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 I select a word with a long press. I drag the trailing handle to include the next word. Check that the selected range includes both words.

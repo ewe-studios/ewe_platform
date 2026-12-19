@@ -1,9 +1,31 @@
 # GroupBox — Story
 
+## Context
+
+The gallery registers [GroupBoxStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L98). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/group_box_story.rs#L67).
+
+Use the [five Kit sections](../checks/04-acceptance/check.md) in their source order.
+
+## Verbs (actions)
+
+Open the example. Change settings. Read the groups and use both buttons.
+
+## Scope
+
+A selection changes only its own setting.
+
+## Laws
+
+A selection changes only its own setting.
+
+## Invariants
+
+The two profile switches have the same label and independent values.
+
 <!-- kit-reference-start -->
 ## Kit reference for GroupBox
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/group_box_story.rs`.
@@ -67,14 +89,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 Keep All activity, Product updates and Account activity inside Email notifications. Place Save preferences below those options.
 
-```gherkin
-Rule: Appearance changes stay within their own group
-Scenario: Change only the appearance choice
-  Given I select Light in the outlined group
-  When I choose Dark
-  Then Dark alone is selected among Light, Dark and System
-  And the notification choices stay unchanged
-```
+[See the scenarios for Appearance changes stay within their own group](#scenario-reference-1).
 
 ### Open GroupBox from the gallery
 
@@ -83,15 +98,7 @@ Scenario: Change only the appearance choice
 The desktop sidebar places **GroupBox** at position 32, counting Introduction as the first page.
 The filter `group` returns GroupBox, Input Group in that order. Initially it opens GroupBox.
 
-```gherkin
-Rule: The exact GroupBox title opens the group box examples
-Scenario: Choose GroupBox among matching titles
-  Given the sidebar search contains "group"
-  When I choose the row named "GroupBox"
-  Then the highlighted row, heading and status name all read "GroupBox"
-  And the sidebar search still contains "group"
-  And the body shows the GroupBox example
-```
+[See the scenarios for The exact GroupBox title opens the group box examples](#scenario-reference-2).
 
 ### Live Kit observation on Mac
 
@@ -102,21 +109,7 @@ All activity, Product updates and Account activity start clear above Save prefer
 Kit `group_box_story.rs` starts all three notification boxes clear. The Filled switches start on and off respectively.
 Without Title starts on. Appearance starts at System. The two Save buttons have no persistence action in this example.
 
-```gherkin
-Rule: Group boxes keep separate choices for activity and privacy
-Scenario: Select only All activity
-  Given no notifications are selected
-  When I check All activity
-  Then Product updates and Account activity remain unchecked
-  And Save preferences stays below the three choices
-
-Scenario: Distinguish two identically worded privacy switches
-  Given both switches named Make profile private and hide activity are on
-  When I turn off the switch in Without Title
-  Then the same wording in Filled still has its switch on
-  And Include private contributions on my profile remains off
-  And System remains selected in Appearance
-```
+[See the scenarios for Group boxes keep separate choices for activity and privacy](#scenario-reference-3).
 
 Custom Style uses a semibold title with a single text-height line and 12 pixels of horizontal padding.
 The rounded content has a two-pixel border and 16 pixels of horizontal and 12 pixels of vertical padding.
@@ -124,29 +117,111 @@ Display title_style and GroupBox as inline code in the explanation.
 
 <!-- kit-reference-end -->
 
-## Context
-
-The gallery registers [GroupBoxStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L98). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/group_box_story.rs#L67).
-
-Use the [five Kit sections](../checks/04-acceptance/check.md) in their source order.
-
-## Verbs (actions)
-
-Open the example. Change settings. Read the groups and use both buttons.
-
-## Scope
-
-A selection changes only its own setting.
-
-## Laws
-
-A selection changes only its own setting.
-
-## Invariants
-
-The two profile switches have the same label and independent values.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: GroupBox in the component gallery
+
+  Rule: Default shows Email notifications with All activity, Product updates, Account activity and Save preferences
+
+    Scenario: Open GroupBox
+      Given I have the component gallery open
+      When I open GroupBox
+      Then Default shows Email notifications with All activity, Product updates, Account activity and Save preferences
+      And Filled shows Contributions & activity and explains private contributions
+      And Outlined shows Appearance with Light, Dark and System
+      And Without Title shows one outlined privacy row before Custom Style
+      And the five sections have no heading icons or extra actions
+
+  Rule: Only Product updates is checked and System remains selected
+
+    Scenario: Change Product updates
+      Given the first group is visible
+      When I change Product updates
+      Then only Product updates is checked and System remains selected
+
+  Rule: All three switches are on and the footer stays unchanged
+
+    Scenario: Change Include private contributions on my profile
+      Given the filled group is visible
+      When I change Include private contributions on my profile
+      Then all three switches are on and the footer stays unchanged
+
+  Rule: Only Dark is selected within Appearance
+
+    Scenario: Choose Dark
+      Given Appearance shows System
+      When I choose Dark
+      Then only Dark is selected within Appearance
+
+  Rule: Without Title has no group title or title gap
+
+    Scenario: Read Custom Style
+      Given the final groups are visible
+      When I read Custom Style
+      Then Without Title has no group title or title gap
+      And Custom Style shows “This is a custom style” above a rounded two-pixel outline
+      And the first sentence reads “You can use title_style to customize the style of the title.”
+      And the next sentence reads “And any style in GroupBox will apply to the content container.”
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | A styled container element that with an optional title to groups related content together. |
+
+  Rule: All three email options start clear and System is selected under Appearance
+
+    Scenario: Inspect the initial settings
+      Given Default is visible
+      When I inspect the initial settings
+      Then all three email options start clear and System is selected under Appearance
+      And the Filled and Without Title privacy switches start on and private contributions starts off
+
+  Rule: The Filled switch stays on while the untitled switch turns off
+
+    Scenario: Turn off the switch in Without Title
+      Given both privacy switches are on
+      When I turn off the switch in Without Title
+      Then the Filled switch stays on while the untitled switch turns off
+
+  Rule: Light alone is selected without changing the gallery theme
+
+    Scenario: Choose Light
+      Given System is selected
+      When I choose Light
+      Then Light alone is selected without changing the gallery theme
+
+  Rule: Only System is selected and email settings stay unchanged
+
+    Scenario: Select System using the keyboard
+      Given Dark is selected
+      When I select System using the keyboard
+      Then only System is selected and email settings stay unchanged
+
+  Rule: The group keeps Product updates checked without opening a dialog or reporting success
+
+    Scenario: Choose Save preferences
+      Given Product updates is checked
+      When I choose Save preferences
+      Then the group keeps Product updates checked without opening a dialog or reporting success
+
+  Rule: Both first switches have the label “Make profile private and hide activity”
+
+    Scenario: Compare privacy labels
+      Given Filled and Without Title are visible
+      When I compare the privacy controls
+      Then both first switches have the label “Make profile private and hide activity”
+      And only Filled includes “Include private contributions on my profile”
+      And the hint below Filled reads “Private contributions never reveal repository names.”
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Rule: A selection changes only its own setting
@@ -224,6 +299,53 @@ Rule: A selection changes only its own setting
     And the hint below Filled reads “Private contributions never reveal repository names.”
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Appearance changes stay within their own group
+
+```gherkin
+Rule: Appearance changes stay within their own group
+Scenario: Change only the appearance choice
+  Given I select Light in the outlined group
+  When I choose Dark
+  Then Dark alone is selected among Light, Dark and System
+  And the notification choices stay unchanged
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact GroupBox title opens the group box examples
+
+```gherkin
+Rule: The exact GroupBox title opens the group box examples
+Scenario: Choose GroupBox among matching titles
+  Given the sidebar search contains "group"
+  When I choose the row named "GroupBox"
+  Then the highlighted row, heading and status name all read "GroupBox"
+  And the sidebar search still contains "group"
+  And the body shows the GroupBox example
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Group boxes keep separate choices for activity and privacy
+
+```gherkin
+Rule: Group boxes keep separate choices for activity and privacy
+Scenario: Select only All activity
+  Given no notifications are selected
+  When I check All activity
+  Then Product updates and Account activity remain unchecked
+  And Save preferences stays below the three choices
+
+Scenario: Distinguish two identically worded privacy switches
+  Given both switches named Make profile private and hide activity are on
+  When I turn off the switch in Without Title
+  Then the same wording in Filled still has its switch on
+  And Include private contributions on my profile remains off
+  And System remains selected in Appearance
+```
+
 ## Gallery acceptance checks
 
 - **Default**. Toggle Product updates and check its two neighbor values. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/group_box_story.rs#L74-L105)
@@ -236,7 +358,7 @@ Rule: A selection changes only its own setting
 
 [Section measurements and negative checks](../checks/04-acceptance/visuals.md)
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

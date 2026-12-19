@@ -3,7 +3,7 @@
 Use the two original Default Light images at 1141 × 1399 pixels each.
 Compare Local and signed Server independently. Start at Medium with Options → Disabled off.
 The [source record](../../research/01-source.md) identifies the Kit revision.
-The [20 examples](gallery.feature) give the actions and exact text.
+The [20 examples](../../features/03-story.md#scenarios) give the actions and exact text.
 
 ## Measured image pixels
 

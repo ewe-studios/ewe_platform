@@ -13,6 +13,12 @@ I use the component explorer to learn how LayoutDirection works.
 
 As an application user, I want to use the same form when the reading direction changes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Direction, Arabic Form](../../design/explorer-review/reference/light/40-layout-direction.jpg)](../../design/explorer-review/reference/light/40-layout-direction.jpg)
+
+Light theme. Direction, Arabic Form. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The Arabic Form example is visible below Direction.

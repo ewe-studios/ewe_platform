@@ -54,7 +54,7 @@ Use the original 1141 by 1399 pixel image. Measure from its upper left corner.
 
 ## Compare states outside the image
 
-Use [the Kit source](../../research/01-source.md) and [the interaction cases](../04-acceptance/gallery.feature).
+Use [the Kit source](../../research/01-source.md) and [the interaction cases](../../features/03-story.md#scenarios).
 Check the Decorations gutter gap at half the root font size. Numbers use three quarters of that size.
 Use muted text for inactive numbers and foreground text for the active number.
 Check the heading warning background at 20 percent opacity. Compare each range, icon, tint and scrollbar mark before and after editing.

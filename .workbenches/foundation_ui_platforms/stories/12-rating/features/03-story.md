@@ -1,9 +1,17 @@
 # Rating gallery example
 
+## Context
+
+The Kit gallery registers [RatingStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L122) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
 <!-- kit-reference-start -->
 ## Kit reference for Rating
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/rating_story.rs`.
@@ -67,14 +75,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 Show five stars in each row. Default and Color start at three. Disabled stays at two.
 
-```gherkin
-Rule: The color example reflects the active rating
-Scenario: Reflect a choice in the color example
-  Given I see three selected stars in Default
-  When I click the fourth star in Default
-  Then Default and Color each show four selected stars
-  And Disabled still shows two
-```
+[See the scenarios for The color example reflects the active rating](#scenario-reference-1).
 
 ### Open Rating from the gallery
 
@@ -102,31 +103,112 @@ Default, Disabled and Color use y 266, 388 and 510. Their frames each measure 66
 Each star has a separate name from “Rate 1 out of 5” through “Rate 5 out of 5”.
 The on state follows the filled shape. A temporary hover color alone leaves the state off.
 
-```gherkin
-Rule: Clearing the active rating clears Default and Color
-Scenario: Clear the first active star and read the other rows
-  Given Default and Color each start at three and Disabled starts at two
-  When I activate Rate 1 out of 5 in Default
-  Then all ten stars in Default and Color have outline shapes and report off
-  And only the first two stars in Disabled report on
-  And those two stars remain solid green
-  And all five buttons in Disabled remain unavailable
-```
+[See the scenarios for Clearing the active rating clears Default and Color](#scenario-reference-2).
 
 Kit `rating.rs` gives the focused enabled star a two-pixel ring without blur or offset.
 Enter and Space activate the focused star. Activating a filled star leaves only earlier stars filled.
 
 <!-- kit-reference-end -->
 
-## Context
-
-The Kit gallery registers [RatingStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L122) as the dedicated panel.
-
-[Source evidence](../research/01-source.md)
-
-[Kit visual references](../research/01-source.md#reference-images)
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Rating in the component gallery
+
+  Rule: Default has three filled stars out of five
+
+    Scenario: Open Rating
+      Given I have the component gallery open
+      When I open Rating
+      Then Default has three filled stars out of five
+      And Disabled has two green fills and Color has three green fills
+      And Size shows Medium above Default, Disabled and Color in this order
+      And each centered row has exactly five stars with dark outlines after the filled stars
+
+  Rule: All five stars fill in Default and Color while Disabled stays at two
+
+    Scenario: Select the fifth star
+      Given Default is at three
+      When I select the fifth star
+      Then all five stars fill in Default and Color while Disabled stays at two
+
+  Rule: All five stars clear in Default and Color while Disabled keeps two green stars
+
+    Scenario: Select the first star
+      Given Default is at five
+      When I select the first star
+      Then all five stars clear in Default and Color while Disabled keeps two green stars
+
+  Rule: The disabled rating stays at two
+
+    Scenario: Click its fourth star
+      Given Disabled is at two
+      When I click its fourth star
+      Then the disabled rating stays at two
+      And Default and Color keep three and the change count stays constant
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Rating | A simple interactive star rating component. |
+        | Default | Select a value directly from the rating. |
+        | Disabled | |
+        | Color | |
+
+  Rule: Only the first star remains filled in Default and Color
+
+    Scenario: Select the second filled star
+      Given Default is at five
+      When I select the second filled star
+      Then only the first star remains filled in Default and Color
+
+  Rule: Three stars stay filled and the fourth outline turns gold
+
+    Scenario: Hover over the fourth star
+      Given Default is at three
+      When I hover over the fourth star
+      Then three stars stay filled and the fourth outline turns gold
+      And the fifth outline stays dark and Color keeps three green fills
+
+  Rule: Three stars remain filled and both outlines return to dark
+
+    Scenario: Move away from the stars
+      Given the fourth star is only hovered
+      When I move away from the stars
+      Then three stars remain filled and both outlines return to dark
+
+  Rule: All three rows show larger stars
+
+    Scenario: Enlarge the star examples
+      Given Size is Medium and Default and Color each have four filled stars
+      When I select Large
+      Then all three rows show larger stars
+      And Default and Color keep four filled stars while Disabled keeps two
+
+  Rule: Color shows five filled green stars
+
+    Scenario: Change Color independently
+      Given Default and Color have three filled stars
+      When I click the fifth star in Color
+      Then Color shows five filled green stars
+      And Default keeps three filled stars and Disabled keeps two
+
+  Rule: Default and Color each show four filled stars
+
+    Scenario: Change Default after choosing a different Color rating
+      Given Default has three filled stars and Color has five
+      When I select the fourth star in Default
+      Then Default and Color each show four filled stars
+      And Disabled keeps two filled green stars
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Rating gallery example
@@ -202,6 +284,34 @@ Feature: Rating gallery example
       And Disabled keeps two filled green stars
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – The color example reflects the active rating
+
+```gherkin
+Rule: The color example reflects the active rating
+Scenario: Reflect a choice in the color example
+  Given I see three selected stars in Default
+  When I click the fourth star in Default
+  Then Default and Color each show four selected stars
+  And Disabled still shows two
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Clearing the active rating clears Default and Color
+
+```gherkin
+Rule: Clearing the active rating clears Default and Color
+Scenario: Clear the first active star and read the other rows
+  Given Default and Color each start at three and Disabled starts at two
+  When I activate Rate 1 out of 5 in Default
+  Then all ten stars in Default and Color have outline shapes and report off
+  And only the first two stars in Disabled report on
+  And those two stars remain solid green
+  And all five buttons in Disabled remain unavailable
+```
+
 ## Verbs (actions)
 
 I inspect the labels, preview stars, select positions and change the size.
@@ -227,7 +337,7 @@ Selecting a filled star clears that star and all later stars. Hover preserves th
 Default updates Color. A local Color choice lasts until the next change in Default.
 Size changes preserve all values. Disabled rejects focus and activation.
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

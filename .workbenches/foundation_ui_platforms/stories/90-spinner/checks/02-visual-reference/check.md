@@ -21,7 +21,7 @@ Open the [styled component feature](../../features/02-styled-component.md).
 
 Open the [gallery feature](../../features/03-story.md).
 
-Check the [ten examples](../04-acceptance/gallery.feature) against the [measured layout](../04-acceptance/visuals.md).
+Check the [ten examples](../../features/03-story.md#scenarios) against the [measured layout](../04-acceptance/visuals.md).
 Compare Default with Icon. Both Icon rings share the same shape and differ in color.
 
 ## Record the result

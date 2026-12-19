@@ -4,6 +4,12 @@
 
 Check the rendered layout and state.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Basic, Row trigger, Bottom trigger, Settings, Row actions](../../../design/explorer-review/reference/light/16-collapsible.jpg)](../../../design/explorer-review/reference/light/16-collapsible.jpg)
+
+Light theme. Basic, Row trigger, Bottom trigger, Settings, Row actions. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Expand the row.

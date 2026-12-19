@@ -28,25 +28,7 @@ A horizontal divider separates those colors from nine rows of eleven shades each
 Read stone, red, orange, yellow, green, cyan, blue, purple and pink from top to bottom.
 Each row runs from dark at the left to light at the right.
 
-```gherkin
-Rule: Color previews preserve the saved value until confirmation
-Scenario: Fill only the empty field
-  Given both the accent and first field show #6366F1
-  And I open Pick a color
-  When I choose the first featured red
-  Then the panel closes
-  And the lower field shows a red square and #DC2626
-  And the accent and first field still show #6366F1
-
-Scenario: Dismiss a blue preview over the red value
-  Given the lower field shows #DC2626
-  And I preview the fourth featured color #60A5FA
-  And I open HSLA
-  And the rows read Hue 213, Saturation 94, Lightness 68 and Alpha 100
-  When I press Escape
-  Then the panel closes
-  And the lower field still shows #DC2626
-```
+[See the scenarios for Color previews preserve the saved value until confirmation](#scenario-reference-1).
 
 A hover preview adds a color square and a hexadecimal field below a divider.
 A valid typed color updates the preview. Enter accepts a valid color and closes the panel.
@@ -69,6 +51,30 @@ Feature: ColorSelect Gallery story
       Given the empty field's picker is open from a click on the field label
       When I choose a swatch
       Then only the empty field gains the chosen color
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Color previews preserve the saved value until confirmation
+
+```gherkin
+Rule: Color previews preserve the saved value until confirmation
+Scenario: Fill only the empty field
+  Given both the accent and first field show #6366F1
+  And I open Pick a color
+  When I choose the first featured red
+  Then the panel closes
+  And the lower field shows a red square and #DC2626
+  And the accent and first field still show #6366F1
+
+Scenario: Dismiss a blue preview over the red value
+  Given the lower field shows #DC2626
+  And I preview the fourth featured color #60A5FA
+  And I open HSLA
+  And the rows read Hue 213, Saturation 94, Lightness 68 and Alpha 100
+  When I press Escape
+  Then the panel closes
+  And the lower field still shows #DC2626
 ```
 
 ## Verbs (actions)

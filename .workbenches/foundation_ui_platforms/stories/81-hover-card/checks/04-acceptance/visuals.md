@@ -1,6 +1,6 @@
 # HoverCard visual checks
 
-[Light Kit capture](../../../../design/explorer-review/reference/light/33-hovercard.jpg) · [Kit source](../../research/01-source.md) · [22 examples](gallery.feature)
+[Light Kit capture](../../../../design/explorer-review/reference/light/33-hovercard.jpg) · [Kit source](../../research/01-source.md) · [22 examples](../../features/03-story.md#scenarios)
 
 ## Measured image pixels
 

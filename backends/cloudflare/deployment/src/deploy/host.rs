@@ -25,6 +25,19 @@ use crate::deploy::{DeployError, PreparedWorkerBundle};
 /// A boxed future that is `Send`.
 pub type DeployFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
+/// Provider evidence for the operator's confirmation of a failed preliminary read.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct ContainerPrewriteRecovery {
+    /// The Worker whose namespace the provider confirmed.
+    pub worker: String,
+    /// The active traffic deployment.
+    pub deployment: DeploymentId,
+    /// The exact namespace for the container class.
+    pub namespace: String,
+    /// The immutable image reference in the verified plan.
+    pub image: String,
+}
+
 /// Confirmed provider resources for one provisioning attempt.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default)]
@@ -49,6 +62,18 @@ pub struct DeploymentProgress {
     pub address: Option<String>,
     /// A provider change without a durably confirmed result.
     pub pending: Option<DeploymentPending>,
+    /// Completed preliminary-read recoveries by container name.
+    pub container_prewrite_recoveries: BTreeMap<String, ContainerPrewriteRecovery>,
+}
+
+impl DeploymentProgress {
+    pub(super) fn can_recover_container_prewrite(&self, name: &str) -> bool {
+        matches!(&self.pending, Some(DeploymentPending::Container(pending)) if pending == name)
+            && !self.containers.contains_key(name)
+            && !self.container_owners.contains_key(name)
+            && !self.rollouts.contains_key(name)
+            && !self.container_prewrite_recoveries.contains_key(name)
+    }
 }
 
 /// A provisioning step reserved before its provider request.
@@ -59,8 +84,10 @@ pub enum DeploymentPending {
     Image(String),
     /// Upload the selected Worker.
     Worker,
-    /// Create or update one container application.
+    /// A container step saved before preliminary reads by the original workflow.
     Container(String),
+    /// Create or update one container application after preliminary reads.
+    ContainerWrite(String),
     /// Verify a container whose creation response already supplied its identifier.
     ContainerRead(String),
     /// Create one route.
@@ -84,6 +111,11 @@ pub enum DeploymentCheckpoint {
     Container { name: String, id: String },
     /// Store ownership of an application before its configuration completes.
     ContainerOwner { name: String, id: String },
+    /// Confirm a failed preliminary read and clear its matching pending step.
+    ContainerPrewriteRecovery {
+        name: String,
+        proof: ContainerPrewriteRecovery,
+    },
     /// Store an active rollout identifier.
     Rollout { name: String, id: String },
     /// Store the identifier of a Worker route.
@@ -98,9 +130,16 @@ impl DeploymentCheckpoint {
     fn completes(&self, pending: &DeploymentPending) -> bool {
         match (self, pending) {
             (Self::Image { name, .. }, DeploymentPending::Image(expected))
+            | (Self::Rollout { name, .. }, DeploymentPending::ContainerWrite(expected))
+            | (
+                Self::ContainerPrewriteRecovery { name, .. },
+                DeploymentPending::Container(expected),
+            )
             | (
                 Self::Container { name, .. },
-                DeploymentPending::Container(expected) | DeploymentPending::ContainerRead(expected),
+                DeploymentPending::Container(expected)
+                | DeploymentPending::ContainerWrite(expected)
+                | DeploymentPending::ContainerRead(expected),
             )
             | (Self::Route { pattern: name, .. }, DeploymentPending::Route(expected)) => {
                 name == expected
@@ -210,6 +249,13 @@ impl DeploymentResume {
                 step: pending.clone(),
             });
         }
+        if let DeploymentCheckpoint::ContainerPrewriteRecovery { name, .. } = &checkpoint {
+            if !progress.can_recover_container_prewrite(name) {
+                return Err(DeployError::Conflict {
+                    message: "the pending container cannot use preliminary-read recovery".into(),
+                });
+            }
+        }
         if progress
             .pending
             .as_ref()
@@ -227,10 +273,17 @@ impl DeploymentResume {
                 progress.containers.insert(name, id);
             }
             DeploymentCheckpoint::ContainerOwner { name, id } => {
-                if progress.pending.as_ref() == Some(&DeploymentPending::Container(name.clone())) {
+                if matches!(
+                    &progress.pending,
+                    Some(DeploymentPending::Container(pending) | DeploymentPending::ContainerWrite(pending))
+                        if pending == &name
+                ) {
                     progress.pending = Some(DeploymentPending::ContainerRead(name.clone()));
                 }
                 progress.container_owners.insert(name, id);
+            }
+            DeploymentCheckpoint::ContainerPrewriteRecovery { name, proof } => {
+                progress.container_prewrite_recoveries.insert(name, proof);
             }
             DeploymentCheckpoint::Rollout { name, id } => {
                 progress.rollouts.insert(name, id);
@@ -324,6 +377,38 @@ pub trait DeploymentApi: Send + Sync + 'static {
         _saved: Option<&str>,
     ) -> DeployFuture<'_, Result<String, DeployError>> {
         unsupported_tracking("track the container application")
+    }
+
+    /// Apply a container change with a reservation before its first mutation.
+    fn apply_container_tracked<'a>(
+        &'a self,
+        ctx: &'a Ctx,
+        resume: &'a DeploymentResume,
+        worker: &'a str,
+        container: &'a ContainerDeployment,
+        image: &'a str,
+    ) -> DeployFuture<'a, Result<String, DeployError>> {
+        Box::pin(async move {
+            resume
+                .run_step(
+                    DeploymentPending::Container(container.name.clone()),
+                    async {
+                        self.ensure_container_tracked(ctx, worker, container, image, None)
+                            .await
+                    },
+                )
+                .await
+        })
+    }
+
+    /// Verify the active deployment and read the namespace of an absent application.
+    fn verify_container_prewrite_recovery(
+        &self,
+        _worker: &str,
+        _deployment: &DeploymentId,
+        _container: &ContainerDeployment,
+    ) -> DeployFuture<'_, Result<(DeploymentId, String), DeployError>> {
+        unsupported_tracking("verify the container preliminary-read recovery")
     }
 
     /// Verify that the saved upload belongs to the selected Worker.

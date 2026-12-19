@@ -4,6 +4,12 @@
 
 This example tracks the portrait and fallback. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Image, Fallback, Group, Custom shape, Custom style](../../../design/explorer-review/reference/light/06-avatar.jpg)](../../../design/explorer-review/reference/light/06-avatar.jpg)
+
+Light theme. Image, Fallback, Group, Custom shape, Custom style. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

@@ -1,9 +1,13 @@
 # InputGroup · Gallery story
 
+## Context
+
+The Kit registers [InputGroupStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L103) for InputGroup. The [source record](../research/01-source.md) lists the example and its visual references.
+
 <!-- kit-reference-start -->
 ## Kit reference for InputGroup
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/input_group_story.rs`.
@@ -101,15 +105,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 At the end of the documentation field, Copy URL uses the Copy symbol and changes to Check after copying.
 In the password row, Eye reveals the text. EyeOff hides it again. Both states say “Toggle password visibility”.
 
-```gherkin
-Rule: A read-only address can be selected in full
-Scenario: Select the complete read-only address
-  Given the documentation address reads "https://gpui-kit.com"
-  When I press Select all
-  Then focus returns to the address field
-  And the entire address is selected
-  And the field remains read-only
-```
+[See the scenarios for A read-only address can be selected in full](#scenario-reference-1).
 
 ### Open Input Group from the gallery
 
@@ -118,15 +114,7 @@ Scenario: Select the complete read-only address
 The desktop sidebar places **Input Group** at position 37, counting Introduction as the first page.
 The filter `input` returns Input, Input Group, NumberInput, OtpInput in that order. Initially it opens Input.
 
-```gherkin
-Rule: The exact Input Group title opens grouped input examples
-Scenario: Choose Input Group among matching titles
-  Given the sidebar search contains "input"
-  When I choose the row named "Input Group"
-  Then the highlighted row, heading and status name all read "Input Group"
-  And the sidebar search still contains "input"
-  And the body shows the Input Group example
-```
+[See the scenarios for The exact Input Group title opens grouped input examples](#scenario-reference-2).
 
 ### Live Kit observation on Mac
 
@@ -181,44 +169,7 @@ Search components uses these twelve names in the example.
 Button, Input, Textarea, Input Group, Select, Combobox, Checkbox, Radio, Slider, Switch, Calendar and Color Picker.
 Match a substring anywhere in the name. Ignore letter case. Keep the magnifying glass at the start and the count at the end.
 
-```gherkin
-Rule: Each input group applies its own search, validation or message action
-Scenario Outline: Count matching names inside the search field
-  Given I open the Default example
-  When I replace the query with "<query>"
-  Then the trailing text reads "<count>"
-
-  Examples:
-    | query | count      |
-    |       | 12 results |
-    | InPuT | 2 results  |
-    | box   | 2 results  |
-    | radio | 1 results  |
-    | xyz   | 0 results  |
-
-Scenario: Show an incomplete email address
-  Given the email field is empty
-  When I enter "a@b"
-  Then the field shows an error
-  And the warning reads "Enter an email address such as you@example.com."
-
-Scenario: Clear the email warning
-  Given the email field shows an error
-  When I clear the address
-  Then the warning disappears
-  And muted text reads "Validation comes from the application's field value."
-
-Scenario: Send a message with the sample attachment
-  Given I type "Hello" in Message
-  And I press Plus to show notes.txt above the draft
-  And the counter reads "5/280"
-  When I choose Send
-  Then the receipt reads "Sent: Hello"
-  And the attachment disappears
-  And the empty field has focus
-  And the counter reads "0/280"
-  And Send is unavailable
-```
+[See the scenarios for Each input group applies its own search, validation or message action](#scenario-reference-3).
 
 A nonempty email needs both an at sign and a period to clear the warning.
 The message limit includes spaces. A blank draft cannot send.
@@ -266,11 +217,220 @@ Keep the four search fields equally wide. Increase their heights from xs through
 
 <!-- kit-reference-end -->
 
-## Context
-
-The Kit registers [InputGroupStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L103) for InputGroup. The [source record](../research/01-source.md) lists the example and its visual references.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: InputGroup in the component gallery
+
+  Rule: Search components appears with its search symbol and “12 results”
+
+    Scenario: Open Input Group
+      Given I have the component gallery open
+      When I open Input Group
+      Then Search components appears with its search symbol and “12 results”
+      And Alignment and Icons precede Text and Buttons
+
+  Rule: Search for button. The count reads “1 results” without a separate Button row
+
+    Scenario: Search for button
+      Given the component search is empty
+      When I search for button
+      Then the count reads “1 results” without a separate Button row
+
+  Rule: Https:// precedes the site and the amount sits between $ and USD
+
+    Scenario: Read the text additions
+      Given the website field contains gpui-kit.com
+      When I read the text additions
+      Then https:// precedes the site and the amount sits between $ and USD
+      And the domain ends in .com and the work username ends in @company.com
+
+  Rule: The clipboard contains only https://gpui-kit.com
+
+    Scenario: Choose Copy URL
+      Given the documentation address reads https://gpui-kit.com
+      When I choose Copy URL
+      Then the clipboard contains only https://gpui-kit.com
+      And Check replaces Copy before Select all
+
+  Rule: The read-only field gains focus and copying its selection gives https://gpui-kit.com
+
+    Scenario: Choose Select all
+      Given the documentation field is visible
+      When I choose Select all
+      Then the read-only field gains focus and copying its selection gives https://gpui-kit.com
+
+  Rule: Toggle password visibility. The same secret becomes readable and Eye changes to EyeOff
+
+    Scenario: Toggle password visibility
+      Given the password contains a secret
+      When I toggle password visibility
+      Then the same secret becomes readable and Eye changes to EyeOff
+      And the Alignment password stays masked with its crossed eye
+
+  Rule: Hide the password again. The same password becomes masked and Eye returns
+
+    Scenario: Hide the password again
+      Given the Buttons password shows its text and EyeOff
+      When I toggle password visibility
+      Then the same password becomes masked and Eye returns
+
+  Rule: Search… sits between a magnifier and the Enter key
+
+    Scenario: Compare the two search states
+      Given both search fields have empty values
+      When I read Keyboard shortcut and loading
+      Then Search… sits between a magnifier and the Enter key
+      And a small spinner precedes Searching… with Please wait… on the right
+
+  Rule: Submitted search: Calendar appears once
+
+    Scenario: Press Enter
+      Given the Keyboard shortcut and loading search field contains Calendar
+      When I press Enter
+      Then Submitted search: Calendar appears once
+
+  Rule: The email error clears while the disabled invalid example retains its error
+
+    Scenario: Enter you@example.com
+      Given an invalid email is present
+      When I enter you@example.com
+      Then the email error clears while the disabled invalid example retains its error
+
+  Rule: The clipboard contains exactly the current script
+
+    Scenario: Choose Copy script
+      Given the script contains console.log('Hello, GPUI Kit!');
+      When I choose Copy script
+      Then the clipboard contains exactly the current script
+
+  Rule: Run count becomes one with script.js unchanged
+
+    Scenario: Choose Run
+      Given Run count is zero
+      When I choose Run
+      Then Run count becomes one with script.js unchanged
+
+  Rule: Type Hello. The count becomes 5/280 and Send remains below the message
+
+    Scenario: Type Hello
+      Given the chat field is empty
+      When I type Hello
+      Then the count becomes 5/280 and Send remains below the message
+
+  Rule: Notes.txt appears and the message and count stay intact
+
+    Scenario: Toggle sample attachment
+      Given Hello is ready
+      When I toggle sample attachment
+      Then notes.txt appears and the message and count stay intact
+
+  Rule: Choose Send. The result reads Sent: Hello
+
+    Scenario: Choose Send
+      Given a message contains Hello
+      When I choose Send
+      Then the result reads Sent: Hello
+      And Message regains focus with 0/280, no attachment and disabled Send
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Compose inputs and textareas with icons, text, actions, and toolbars in one frame. |
+        | Text | Leading and trailing text share the input frame. |
+        | Buttons | Multiple native actions retain their own behavior and focus. |
+        | Chat textarea | The retained textarea grows with the message; its actions remain below it. |
+
+  Rule: Choose Reset in the filename menu. The field returns to notes.txt
+
+    Scenario: Choose Reset in the filename menu
+      Given the filename menu is open over a changed filename
+      When I choose Reset filename in the filename menu
+      Then the field returns to notes.txt
+
+  Rule: The filename clears and the other groups retain their values
+
+    Scenario: Choose Clear in the filename menu
+      Given the filename menu is open over notes.txt
+      When I choose Clear filename in the filename menu
+      Then the filename clears and the other groups retain their values
+
+  Rule: The clipboard contains only notes.txt
+
+    Scenario: Choose Copy in the filename menu
+      Given the filename is notes.txt
+      When I choose Copy filename in the filename menu
+      Then the clipboard contains only notes.txt
+
+  Rule: Documentation, Blog posts and Changelog appear in order
+
+    Scenario: Open the scope menu
+      Given the search group is visible
+      When I open the scope menu
+      Then Documentation, Blog posts and Changelog appear in order
+
+  Rule: +1, +44 and +46 appear in order
+
+    Scenario: Open the country code menu
+      Given the phone number field is visible
+      When I open the country code menu
+      Then +1, +44 and +46 appear in order
+
+  Rule: Display name and Email precede Save contact and Email has the description Shown in this example only.
+
+    Scenario: Read Contact details
+      Given the contact group is visible
+      When I read Contact details
+      Then Display name and Email precede Save contact and Email has the description Shown in this example only.
+
+  Rule: The line below Contact details reads "Saved: Ada — ada@example.com"
+
+    Scenario: Save edited contact details
+      Given Display name contains Ada and Email contains ada@example.com
+      When I choose Save contact
+      Then the line below Contact details reads "Saved: Ada — ada@example.com"
+
+  Rule: Comment composer precedes Auto-growing textarea
+
+    Scenario: Check the order of the lower examples
+      Given I can see Textarea toolbars
+      When I read the following examples in order
+      Then Comment composer precedes Auto-growing textarea
+      And Form composition follows with Save contact on the right
+      And Chat textarea precedes the four Sizes fields
+
+  Rule: Enter only spaces in Chat textarea. The counter reads 3/280 and Send stays disabled
+
+    Scenario: Enter only spaces in Chat textarea
+      Given Chat textarea is empty
+      When I type three spaces
+      Then the counter reads 3/280 and Send stays disabled
+      And clicking Send retains the spaces without a receipt
+
+  Rule: Reach the chat limit. The counter reads 280/280 and Send remains available
+
+    Scenario: Reach the chat limit
+      Given Chat textarea contains 279 letters
+      When I type one more letter
+      Then the counter reads 280/280 and Send remains available
+
+  Rule: Exceed the chat limit. The counter reads 281/280 and Send becomes disabled
+
+    Scenario: Exceed the chat limit
+      Given Chat textarea contains 280 letters
+      When I type one more letter
+      Then the counter reads 281/280 and Send becomes disabled
+      And the message field shows its invalid state
+      And clicking Send leaves all 281 letters without a receipt
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: InputGroup Gallery story
@@ -281,6 +441,77 @@ Feature: InputGroup Gallery story
       Given the Validation and disabled section shows disabled Search
       When I click disabled Search
       Then Search produces zero actions and the field value stays the same
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – A read-only address can be selected in full
+
+```gherkin
+Rule: A read-only address can be selected in full
+Scenario: Select the complete read-only address
+  Given the documentation address reads "https://gpui-kit.com"
+  When I press Select all
+  Then focus returns to the address field
+  And the entire address is selected
+  And the field remains read-only
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact Input Group title opens grouped input examples
+
+```gherkin
+Rule: The exact Input Group title opens grouped input examples
+Scenario: Choose Input Group among matching titles
+  Given the sidebar search contains "input"
+  When I choose the row named "Input Group"
+  Then the highlighted row, heading and status name all read "Input Group"
+  And the sidebar search still contains "input"
+  And the body shows the Input Group example
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Each input group applies its own search, validation or message action
+
+```gherkin
+Rule: Each input group applies its own search, validation or message action
+Scenario Outline: Count matching names inside the search field
+  Given I open the Default example
+  When I replace the query with "<query>"
+  Then the trailing text reads "<count>"
+
+  Examples:
+    | query | count      |
+    |       | 12 results |
+    | InPuT | 2 results  |
+    | box   | 2 results  |
+    | radio | 1 results  |
+    | xyz   | 0 results  |
+
+Scenario: Show an incomplete email address
+  Given the email field is empty
+  When I enter "a@b"
+  Then the field shows an error
+  And the warning reads "Enter an email address such as you@example.com."
+
+Scenario: Clear the email warning
+  Given the email field shows an error
+  When I clear the address
+  Then the warning disappears
+  And muted text reads "Validation comes from the application's field value."
+
+Scenario: Send a message with the sample attachment
+  Given I type "Hello" in Message
+  And I press Plus to show notes.txt above the draft
+  And the counter reads "5/280"
+  When I choose Send
+  Then the receipt reads "Sent: Hello"
+  And the attachment disappears
+  And the empty field has focus
+  And the counter reads "0/280"
+  And Send is unavailable
 ```
 
 ## Verbs (actions)
@@ -306,7 +537,7 @@ After Send, keep the original message in the receipt. Clear the draft and attach
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -328,6 +559,6 @@ Run the case in the preview and detail where available. Record each result for L
 
 ## Named acceptance checks
 
-Use the [20 sections in render order](../checks/04-acceptance/visuals.md) and [23 gallery cases](../checks/04-acceptance/gallery.feature).
+Use the [20 sections in render order](../checks/04-acceptance/visuals.md) and [23 gallery cases](#scenarios).
 Start each case with an independent Local session. Repeat with a signed Server session.
 Compare initial values, effects, placement and rejected actions. Record each mode separately.

@@ -8,7 +8,7 @@ The earlier plan records approval on 15 December 2026. These corrections await r
 
 Measure the 450 pixel default content and 320 pixel profile row. Check the portrait and three profile lines.
 Check the documentation viewport at 440 by 180 pixels. Check each anchor with room on both sides.
-[Kit light capture](../../../design/explorer-review/reference/light/33-hovercard.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../checks/04-acceptance/gallery.feature)
+[Kit light capture](../../../design/explorer-review/reference/light/33-hovercard.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../features/03-story.md#scenarios)
 
 
 1. Write all acceptance scenarios first. Give each case separate data.

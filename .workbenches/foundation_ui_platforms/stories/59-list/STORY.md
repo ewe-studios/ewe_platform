@@ -13,6 +13,12 @@ I use the component explorer to learn how List works.
 
 As an application user, I want to find and return to a record in a long list.
 
+<!-- story-kit-preview-start -->
+[![Light theme. GoTo and Options, Search, industry section headers, company rows and totals](../../design/explorer-review/reference/light/41-list.jpg)](../../design/explorer-review/reference/light/41-list.jpg)
+
+Light theme. GoTo and Options, Search, industry section headers, company rows and totals. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open List with an empty search. I see Go To and Options above the list.

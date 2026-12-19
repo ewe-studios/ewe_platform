@@ -13,6 +13,12 @@ I use LiveRegion to hear save results without losing keyboard focus. The [workbe
 
 I can hear save results without losing keyboard focus and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Polite, Assertive](../../design/explorer-review/reference/light/42-liveregion.jpg)](../../design/explorer-review/reference/light/42-liveregion.jpg)
+
+Light theme. Polite, Assertive. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the LiveRegion example or its shared host in the gallery.
@@ -100,4 +106,4 @@ The base feature owns observed state and effects. The themed feature owns presen
 I start with “Not saved” and an empty error. Save changes the text to “Saved 1 time”, then “Saved 2 times”.
 Fail Save keeps my count. I hear “Could not save: disk full” once.
 I can recover with Save before or after my first success. Each success clears the error and increments my count.
-I use the [nine examples](checks/04-acceptance/gallery.feature) and [light layout](checks/04-acceptance/visuals.md) in Local and signed Server modes.
+I use the [nine examples](features/03-story.md#scenarios) and [light layout](checks/04-acceptance/visuals.md) in Local and signed Server modes.

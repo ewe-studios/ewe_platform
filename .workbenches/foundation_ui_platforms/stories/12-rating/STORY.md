@@ -13,6 +13,12 @@ I use Rating in an application to set a star rating.
 
 I can set a star rating on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Disabled, Color](../../design/explorer-review/reference/light/56-rating.jpg)](../../design/explorer-review/reference/light/56-rating.jpg)
+
+Light theme. Default, Disabled, Color. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Rating control.
@@ -64,7 +70,7 @@ I open the application and find the Rating control.
 
 - I preview a fourth star and leave without changing my rating.
 - I select a filled star to clear it and all later stars.
-- I compare the [eleven examples](checks/04-acceptance/gallery.feature) against the [Kit layout](checks/04-acceptance/visuals.md).
+- I compare the [eleven examples](features/03-story.md#scenarios) against the [Kit layout](checks/04-acceptance/visuals.md).
 
 ## Entities and aggregates
 

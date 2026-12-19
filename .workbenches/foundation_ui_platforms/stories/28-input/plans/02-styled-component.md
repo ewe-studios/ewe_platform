@@ -12,6 +12,6 @@ Inspect the themed rendering against the source record. Repeat at both review wi
 
 ## Implementation plan
 
-1. Use the [24 cases](../checks/04-acceptance/gallery.feature) and [visual criteria](../checks/04-acceptance/visuals.md).
+1. Use the [24 cases](../features/03-story.md#scenarios) and [visual criteria](../checks/04-acceptance/visuals.md).
 2. Apply the measured spacing and icon order. Check masked text, alignment and clipping at both widths.
 3. Check each outcome in Local and signed Server modes. Record failures separately from visual observations.

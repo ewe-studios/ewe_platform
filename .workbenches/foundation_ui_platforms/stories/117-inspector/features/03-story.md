@@ -22,16 +22,7 @@ The selected label starts at (361, 155) and measures 87 × 17 pixels. Content Si
 The style editors follow these measurements. Rust Styles comes first. JavaScript Object Notation (JSON) Styles follows.
 Each editor has its own Reset button at the upper right.
 
-```gherkin
-Rule: An invalid size edit preserves the selected element label
-Scenario: Keep the selected size label intact during an invalid edit
-  Given I inspect the Size: Medium label
-  And I replace the JSON Styles text with an opening brace
-  When I type x after the brace
-  Then a red alert below the editor reads "key must be a string at line 1 column 2"
-  And the label still measures 87 by 17 pixels
-  And the Rust Styles editor retains the previous settings
-```
+[See the scenarios for An invalid size edit preserves the selected element label](#scenario-reference-1).
 
 Reset restores the original style text. In the observed Kit build, the old alert remains after Reset.
 [Issue 2610](https://github.com/ewe-studios/ewe_platform/issues/2610) tracks that reference limitation.
@@ -60,6 +51,21 @@ Feature: Edit only the selected element
       Given the second element is selected
       When I submit invalid JSON text
       Then the diagnostic appears without changing either element
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – An invalid size edit preserves the selected element label
+
+```gherkin
+Rule: An invalid size edit preserves the selected element label
+Scenario: Keep the selected size label intact during an invalid edit
+  Given I inspect the Size: Medium label
+  And I replace the JSON Styles text with an opening brace
+  When I type x after the brace
+  Then a red alert below the editor reads "key must be a string at line 1 column 2"
+  And the label still measures 87 by 17 pixels
+  And the Rust Styles editor retains the previous settings
 ```
 
 ## Verbs (actions)

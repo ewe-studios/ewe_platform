@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can follow a monthly trend. Each month retains its own measurement.
 
+<!-- story-kit-preview-start -->
+[![Four line charts below Orders, with December on Conversion Rate](../../design/explorer-review/reference/light/13-chart-page12.jpg)](../../design/explorer-review/reference/light/13-chart-page12.jpg)
+
+Four line charts below Orders, with December on Conversion Rate. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 January has 3 deployments and February has 5.

@@ -8,6 +8,12 @@ The themed control shows the Radio state with the active theme.
 
 [Kit visual references](../research/01-source.md#reference-images)
 
+<!-- story-kit-preview-start -->
+[![Light theme. Delivery, Billing cycle](../../../design/explorer-review/reference/light/55-radio.jpg)](../../../design/explorer-review/reference/light/55-radio.jpg)
+
+Light theme. Delivery, Billing cycle. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -20,6 +26,26 @@ Feature: Styled Radio
       When I inspect it beside an unchecked option
       Then Standard shows both a contrasting Check inside a filled circle and a visible focus indicator
 ```
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Foundation application contracts
+
+  Rule: Delivery selection rejects activation of disabled pickup
+
+    Scenario: Keep the selected delivery method
+      Given the delivery form has Standard selected and Store pickup disabled
+      When I activate Store pickup
+      Then Standard stays selected
+      And the application receives zero selection actions
+
+    Scenario: Display the selection in the application radio theme
+      Given the delivery form uses the application theme with a dot as its selection mark
+      When I use the keyboard to select Standard delivery
+      Then Standard displays a selection dot
+      And Standard displays a distinct keyboard focus indicator
+```
+<!-- supplemental-cases-end -->
 
 ## Verbs (actions)
 

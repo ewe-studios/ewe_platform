@@ -1,9 +1,30 @@
 # AlertDialog — Gallery acceptance
 
+## Context
+
+Kit registers `AlertDialogStory` for this component. Compare all ten sections in order. These scenarios describe proposed Foundation outcomes.
+
+## Actions
+
+Discard Draft is open over my unsaved text. I choose Cancel. Check that the prompt closes without a discard action.
+
+## Scope
+
+The gallery connects the example to user input. It leaves the application data under application control.
+
+## Laws
+
+- L1. I choose Cancel. The prompt closes without a discard action.
+- L2. When I choose Close while the action is blocked, Sync in progress stays open without closing the dialog.
+
+## Invariants
+
+- I1. A blocked choice never commits the destructive action.
+
 <!-- kit-reference-start -->
 ## Kit reference for AlertDialog
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/alert_dialog_story.rs`.
@@ -110,14 +131,7 @@ Read each source location from the Kit `crates` directory.
 Discard Draft opens “Discard unsaved changes?” above “Your edits since the last save will be permanently lost.”
 Place the outlined Cancel action beside the destructive Discard action. Discard reports “Draft discarded”.
 
-```gherkin
-Rule: Canceling a discard request preserves the edit
-Scenario: Keep editing after a discard request
-  Given I open Discard Draft
-  When I choose Cancel
-  Then the prompt closes
-  And I see "Continuing to edit"
-```
+[See the scenarios for Canceling a discard request preserves the edit](#scenario-reference-1).
 
 ### Open AlertDialog from the gallery
 
@@ -126,15 +140,7 @@ Scenario: Keep editing after a discard request
 The desktop sidebar places **AlertDialog** at position 4, counting Introduction as the first page.
 The filter `dialog` returns AlertDialog, Dialog in that order. Initially it opens AlertDialog.
 
-```gherkin
-Rule: The exact AlertDialog title opens confirmation examples
-Scenario: Choose AlertDialog among matching titles
-  Given the sidebar search contains "dialog"
-  When I choose the row named "AlertDialog"
-  Then the highlighted row, heading and status name all read "AlertDialog"
-  And the sidebar search still contains "dialog"
-  And the body shows the AlertDialog example
-```
+[See the scenarios for The exact AlertDialog title opens confirmation examples](#scenario-reference-2).
 
 ### Open and dismiss the dialog
 
@@ -182,20 +188,7 @@ The sync message appears under “Sync in progress”. A close attempt keeps tha
 
 ### Close During Sync
 
-```gherkin
-Rule: Sync actions report their result and keep the warning open
-Scenario Outline: Keep the sync warning open
-  Given I open Close During Sync
-  And the heading reads "Sync in progress"
-  When I choose "<action>"
-  Then a notification reads "<message>"
-  And the dialog stays open with both actions available
-
-  Examples:
-    | action | message                              |
-    | Close  | Cannot close: Process still running |
-    | Wait   | Waiting...                          |
-```
+[See the scenarios for Sync actions report their result and keep the warning open](#scenario-reference-3).
 
 
 ### Results of dialog choices
@@ -231,19 +224,7 @@ The message wraps before “syncing finishes.” Keep the cross at the upper rig
 Align the outlined Wait button and dark Close button at the lower right.
 Show each notification above the dimmed page near the upper right. Keep the same dialog underneath.
 
-```gherkin
-Rule: Escape and the close button preserve the active sync warning
-Scenario Outline: Reject dismissal during sync
-  Given I open Close During Sync
-  When I <action>
-  Then “Sync in progress” stays visible
-  And Wait and Close remain available
-
-  Examples:
-    | action                         |
-    | press Escape                   |
-    | choose the dialog corner cross |
-```
+[See the scenarios for Escape and the close button preserve the active sync warning](#scenario-reference-4).
 
 The Kit example has no automatic completion event. Do not expect a timeout to release the warning.
 
@@ -257,28 +238,343 @@ The Kit example has no automatic completion event. Do not expect a timeout to re
 
 <!-- kit-reference-end -->
 
-## Context
-
-Kit registers `AlertDialogStory` for this component. Compare all ten sections in order. These scenarios describe proposed Foundation outcomes.
-
-## Actions
-
-Discard Draft is open over my unsaved text. I choose Cancel. Check that the prompt closes without a discard action.
-
-## Scope
-
-The gallery connects the example to user input. It leaves the application data under application control.
-
-## Laws
-
-- L1. I choose Cancel. The prompt closes without a discard action.
-- L2. When I choose Close while the action is blocked, Sync in progress stays open without closing the dialog.
-
-## Invariants
-
-- I1. A blocked choice never commits the destructive action.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: AlertDialog in the component gallery
+
+  Rule: The triggers in order are Discard Draft, Delete File, Request Permission, Delete Account and Continue without Title
+
+    Scenario: Open AlertDialog
+      Given I have the component gallery open
+      When I open AlertDialog
+      Then the triggers in order are Discard Draft, Delete File, Request Permission, Delete Account and Continue without Title
+      And the lower examples offer Show Session Expiry, Install Update, Review Notice, Open Confirmation and Close During Sync
+
+  Rule: The dialog asks “Discard unsaved changes?” above “Your edits since the last save will be permanently lost.”
+
+    Scenario: Choose Discard Draft
+      Given Default is visible
+      When I choose Discard Draft
+      Then the dialog asks “Discard unsaved changes?” above “Your edits since the last save will be permanently lost.”
+      And Cancel and Discard are available
+
+  Rule: The dialog closes with Continuing to edit
+
+    Scenario: Choose Cancel
+      Given the discard question is open
+      When I choose Cancel
+      Then the dialog closes with Continuing to edit
+
+  Rule: The dialog closes with Draft discarded
+
+    Scenario: Choose Discard
+      Given the discard question is open
+      When I choose Discard
+      Then the dialog closes with Draft discarded
+
+  Rule: The prompt closes with File deleted
+
+    Scenario: Confirm Delete
+      Given the delete file prompt is open
+      When I confirm Delete
+      Then the prompt closes with File deleted
+
+  Rule: A warning triangle appears above Network Permission Required with Allow and Deny actions
+
+    Scenario: Choose Request Permission
+      Given the permission example is visible
+      When I choose Request Permission
+      Then a warning triangle appears above Network Permission Required with Allow and Deny actions
+
+  Rule: The permission dialog closes and the feedback reads “Thank you for allowing network access”
+
+    Scenario: Choose Allow
+      Given the permission question is open
+      When I choose Allow
+      Then the permission dialog closes and the feedback reads “Thank you for allowing network access”
+
+  Rule: The question closes without the permission success message
+
+    Scenario: Choose Deny
+      Given the permission question is open
+      When I choose Deny
+      Then the question closes without the permission success message
+
+  Rule: The account dialog closes and the feedback reads Your account has been deleted
+
+    Scenario: Confirm account deletion
+      Given the destructive prompt is open
+      When I confirm account deletion
+      Then the account dialog closes and the feedback reads Your account has been deleted
+
+  Rule: The dialog asks Continue with this action? without a heading
+
+    Scenario: Choose Continue without Title
+      Given the untitled example is visible
+      When I choose Continue without Title
+      Then the dialog asks Continue with this action? without a heading
+
+  Rule: Session Expired closes and the feedback reads Redirecting to login...
+
+    Scenario: Choose Sign in
+      Given Session Expired is open
+      When I choose Sign in
+      Then Session Expired closes and the feedback reads Redirecting to login...
+
+  Rule: The dialog closes with Update postponed
+
+    Scenario: Choose Later
+      Given Update Available is open
+      When I choose Later
+      Then the dialog closes with Update postponed
+
+  Rule: Update Available closes and the feedback reads Starting update...
+
+    Scenario: Choose Update
+      Given Update Available is open
+      When I choose Update
+      Then Update Available closes and the feedback reads Starting update...
+
+  Rule: The notice stays open with Got It available
+
+    Scenario: Press Escape
+      Given Important Notice is open
+      When I press Escape
+      Then the notice stays open with Got It available
+
+  Rule: The notice closes
+
+    Scenario: Choose Got It
+      Given Important Notice is open
+      When I choose Got It
+      Then the notice closes
+
+  Rule: “Are you sure?” appears above “Continue with this action?”
+
+    Scenario: Open Confirmation
+      Given the confirmation example is visible
+      When I open Confirmation
+      Then “Are you sure?” appears above “Continue with this action?”
+      And Cancel precedes OK in the footer
+      And the page behind the dialog cannot receive input
+
+  Rule: “Cannot close: Process still running” appears and the dialog stays open
+
+    Scenario: Choose Close
+      Given Sync in progress is open
+      When I choose Close
+      Then “Cannot close: Process still running” appears and the dialog stays open
+
+  Rule: The feedback reads Waiting... and the dialog stays open
+
+    Scenario: Choose Wait
+      Given Sync in progress is open
+      When I choose Wait
+      Then the feedback reads Waiting... and the dialog stays open
+
+  Rule: Delete File asks “Are you sure you want to delete this file? This action cannot be undone.”
+
+    Scenario: Choose Delete File
+      Given the file action is available
+      When I choose Delete File
+      Then Delete File asks “Are you sure you want to delete this file? This action cannot be undone.”
+      And a red information icon accompanies Delete File with Cancel and Delete
+
+  Rule: The prompt closes without File deleted
+
+    Scenario: Cancel file deletion
+      Given Delete File is open
+      When I cancel file deletion
+      Then the prompt closes without File deleted
+
+  Rule: Delete Account says “This will permanently delete your account and all associated data. This action cannot be undone.”
+
+    Scenario: Choose Delete Account
+      Given the destructive action is visible
+      When I choose Delete Account
+      Then Delete Account says “This will permanently delete your account and all associated data. This action cannot be undone.”
+      And the warning ends with “This action cannot be undone.” above Cancel and a red Delete button
+
+  Rule: The dialog closes without a deletion message
+
+    Scenario: Cancel account deletion
+      Given Delete Account is open
+      When I cancel account deletion
+      Then the dialog closes without a deletion message
+
+  Rule: The dialog closes without a success message
+
+    Scenario: Choose Cancel without a title
+      Given the titleless confirmation is open
+      When I choose Cancel without a title
+      Then the dialog closes without a success message
+
+  Rule: The dialog closes without an extra message
+
+    Scenario: Choose OK without a title
+      Given the titleless confirmation is open
+      When I choose OK without a title
+      Then the dialog closes without an extra message
+
+  Rule: Session Expired says “Your session has expired due to inactivity.Please log in again to continue.”
+
+    Scenario: Choose Show Session Expiry
+      Given Custom footer is visible
+      When I choose Show Session Expiry
+      Then Session Expired says “Your session has expired due to inactivity.Please log in again to continue.”
+      And Sign in spans the footer
+
+  Rule: Update Available says “A new version (v2.0.0) is available.This update includes new features and bug fixes.”
+
+    Scenario: Choose Install Update
+      Given Custom content is visible
+      When I choose Install Update
+      Then Update Available says “A new version (v2.0.0) is available.This update includes new features and bug fixes.”
+      And Later and Update share the footer
+
+  Rule: Important Notice says “Please read this important notice carefully before proceeding.” above Got It
+
+    Scenario: Choose Review Notice
+      Given Keyboard is visible
+      When I choose Review Notice
+      Then Important Notice says “Please read this important notice carefully before proceeding.” above Got It
+
+  Rule: The question closes and the page accepts input
+
+    Scenario: Choose OK in Confirm mode
+      Given Are you sure? asks Continue with this action?
+      When I choose OK in Confirm mode
+      Then the question closes and the page accepts input
+
+  Rule: The question closes without a new message
+
+    Scenario: Choose Cancel in Confirm mode
+      Given Are you sure? asks Continue with this action?
+      When I choose Cancel in Confirm mode
+      Then the question closes without a new message
+
+  Rule: Sync in progress says “Your changes are still syncing. The dialog remains open until syncing finishes.”
+
+    Scenario: Choose Close During Sync
+      Given Prevent close is visible
+      When I choose Close During Sync
+      Then Sync in progress says “Your changes are still syncing. The dialog remains open until syncing finishes.”
+      And the close cross, Wait and Close are available
+
+  Rule: Tab from Cancel to OK. The focus ring moves directly to OK inside the dialog
+
+    Scenario: Tab from Cancel to OK
+      Given “Are you sure?” is open with Cancel followed by OK
+      And Cancel has keyboard focus
+      When I press Tab once
+      Then the focus ring moves directly to OK inside the dialog
+      And “Continue with this action?” stays visible without a notification
+      And the page behind the dialog remains unavailable
+
+  Rule: Tab wraps from OK to Cancel. The focus ring moves directly to Cancel inside the dialog
+
+    Scenario: Tab wraps from OK to Cancel
+      Given “Are you sure?” is open with Cancel followed by OK
+      And OK has keyboard focus
+      When I press Tab once
+      Then the focus ring moves directly to Cancel inside the dialog
+      And “Continue with this action?” stays visible without a notification
+      And the page behind the dialog remains unavailable
+
+  Rule: Shift Tab wraps from Cancel to OK. The focus ring moves directly to OK inside the dialog
+
+    Scenario: Shift Tab wraps from Cancel to OK
+      Given “Are you sure?” is open with Cancel followed by OK
+      And Cancel has keyboard focus
+      When I press Shift+Tab once
+      Then the focus ring moves directly to OK inside the dialog
+      And “Continue with this action?” stays visible without a notification
+      And the page behind the dialog remains unavailable
+
+  Rule: Shift Tab from OK to Cancel. The focus ring moves directly to Cancel inside the dialog
+
+    Scenario: Shift Tab from OK to Cancel
+      Given “Are you sure?” is open with Cancel followed by OK
+      And OK has keyboard focus
+      When I press Shift+Tab once
+      Then the focus ring moves directly to Cancel inside the dialog
+      And “Continue with this action?” stays visible without a notification
+      And the page behind the dialog remains unavailable
+
+  Rule: The message asks for network permission to provide better services
+
+    Scenario: Read the network instructions
+      Given the permission question is open
+      When I read the network instructions
+      Then the message asks for network permission to provide better services
+      And “Please allow network access in your system settings.” precedes full-width Allow and Deny buttons in vertical order
+
+  Rule: Press Escape while syncing. Waiting... appears and Sync in progress stays open
+
+    Scenario: Press Escape while syncing
+      Given Sync in progress is open
+      When I press Escape while syncing
+      Then Waiting... appears and Sync in progress stays open
+
+  Rule: Click the close cross while syncing. Waiting... appears and Sync in progress stays open
+
+    Scenario: Click the close cross while syncing
+      Given Sync in progress is open
+      When I click the close cross while syncing
+      Then Waiting... appears and Sync in progress stays open
+
+  Rule: “Are you sure?” stays open with Cancel and OK
+
+    Scenario: Click outside the confirmation
+      Given “Are you sure?” is open above the Close During Sync trigger
+      When I click Close During Sync behind the overlay
+      Then “Are you sure?” stays open with Cancel and OK
+      And Sync in progress does not open and no notification appears
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Require a response before the user can continue. |
+        | Default | Compose the header, message, and footer actions. |
+        | Imperative API | Open an alert directly from the window. |
+        | Icon | Add a visual cue above the title. |
+        | Destructive | Use a destructive action for irreversible choices. |
+        | Without title | Render content without a heading. |
+        | Custom footer | Replace the default action row. |
+        | Custom content | Style header and footer regions independently. |
+        | Keyboard | Disable keyboard dismissal when required. |
+        | Confirm mode | Provide standard OK and Cancel actions. |
+        | Prevent close | Callbacks can keep the dialog open. |
+
+  Rule: The white dialog measures about 448 points across
+
+    Scenario: Read the sync warning above the last gallery rows
+      Given the window measures 728 by 881 points with the sidebar hidden
+      And Review Notice, Open Confirmation and Close During Sync occupy separate centered rows
+      When I choose Close During Sync
+      Then the white dialog measures about 448 points across
+      And its left edge sits about 140 points from the window left
+      And the second message line reads “syncing finishes.”
+      And the cross sits at the upper right
+      And the outlined Wait button precedes the dark Close button at the lower right
+
+  Rule: “Cannot close: Process still running” appears near the upper right
+
+    Scenario: Keep the warning available after a blocked close
+      Given I see Sync in progress over the dimmed gallery
+      When I choose the dark Close button
+      Then “Cannot close: Process still running” appears near the upper right
+      And the warning stays in place with both actions available
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: AlertDialog — Gallery acceptance
@@ -294,9 +590,73 @@ Feature: AlertDialog — Gallery acceptance
       Then Sync in progress stays open without closing the dialog
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Canceling a discard request preserves the edit
+
+```gherkin
+Rule: Canceling a discard request preserves the edit
+Scenario: Keep editing after a discard request
+  Given I open Discard Draft
+  When I choose Cancel
+  Then the prompt closes
+  And I see "Continuing to edit"
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact AlertDialog title opens confirmation examples
+
+```gherkin
+Rule: The exact AlertDialog title opens confirmation examples
+Scenario: Choose AlertDialog among matching titles
+  Given the sidebar search contains "dialog"
+  When I choose the row named "AlertDialog"
+  Then the highlighted row, heading and status name all read "AlertDialog"
+  And the sidebar search still contains "dialog"
+  And the body shows the AlertDialog example
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Sync actions report their result and keep the warning open
+
+```gherkin
+Rule: Sync actions report their result and keep the warning open
+Scenario Outline: Keep the sync warning open
+  Given I open Close During Sync
+  And the heading reads "Sync in progress"
+  When I choose "<action>"
+  Then a notification reads "<message>"
+  And the dialog stays open with both actions available
+
+  Examples:
+    | action | message                              |
+    | Close  | Cannot close: Process still running |
+    | Wait   | Waiting...                          |
+```
+
+<a id="scenario-reference-4"></a>
+
+### Kit reference – Escape and the close button preserve the active sync warning
+
+```gherkin
+Rule: Escape and the close button preserve the active sync warning
+Scenario Outline: Reject dismissal during sync
+  Given I open Close During Sync
+  When I <action>
+  Then “Sync in progress” stays visible
+  And Wait and Close remain available
+
+  Examples:
+    | action                         |
+    | press Escape                   |
+    | choose the dialog corner cross |
+```
+
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

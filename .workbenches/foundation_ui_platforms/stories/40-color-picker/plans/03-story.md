@@ -4,7 +4,7 @@ The previous plan records approval on 15 December 2026. This revision keeps prod
 
 ## Test plan
 
-1. Run all 23 [gallery cases](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+1. Run all 23 [gallery cases](../features/03-story.md#scenarios) in Local and signed Server modes.
 2. Compare headings, spacing, borders, icons, swatch fills and displayed values with the reference.
 3. Check independent choices, hover, Escape, valid and invalid input and all four sizes.
 4. Record each failed comparison and each unobservable detail separately.

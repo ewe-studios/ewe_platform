@@ -13,6 +13,12 @@ I use Context Menu in an application to open actions for the target under the po
 
 I can open actions for the target under the pointer on each supported device.
 
+<!-- story-kit-preview-start -->
+[![context menu in the Kit gallery, 43-menu with light theme](../../design/explorer-review/reference/light/43-menu.jpg)](../../design/explorer-review/reference/light/43-menu.jpg)
+
+context menu in the Kit gallery, 43-menu with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Context Menu control.

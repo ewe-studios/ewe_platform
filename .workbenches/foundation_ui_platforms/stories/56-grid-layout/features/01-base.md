@@ -6,6 +6,12 @@ Check the state or output without rendering a window.
 
 
 
+<!-- story-kit-preview-start -->
+[![Light theme. Dashboard, Drag Handle](../../../design/explorer-review/reference/light/31-gridlayout.jpg)](../../../design/explorer-review/reference/light/31-gridlayout.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Drag Orders three columns right onto Visitors.

@@ -4,6 +4,12 @@
 
 The themed view presents the open panel and its logical edge. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Placement, Scrollable Sheet, Focus back test](../../../design/explorer-review/reference/light/64-sheet.jpg)](../../../design/explorer-review/reference/light/64-sheet.jpg)
+
+Light theme. Placement, Scrollable Sheet, Focus back test. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The sheet uses the logical end edge. I switch the end placement from left-to-right to right-to-left text. Check that the panel moves from the right edge to the left edge.

@@ -23,4 +23,4 @@ Use the [source evidence](../research/01-source.md).
 
 Check that each arrow opens only its own commands. Cancel without changing the previous result.
 Check both disabled halves. Keep the Save arrow available during Loading.
-Use the [gallery cases](../checks/04-acceptance/gallery.feature) and [Kit comparison](../checks/04-acceptance/visuals.md).
+Use the [gallery cases](../features/03-story.md#scenarios) and [Kit comparison](../checks/04-acceptance/visuals.md).

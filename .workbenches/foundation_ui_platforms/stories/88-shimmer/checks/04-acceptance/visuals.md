@@ -1,6 +1,6 @@
 # Shimmer visual comparison
 
-[Original light image](../../../../design/explorer-review/reference/light/65-shimmer.jpg) · [Kit files](../../research/01-source.md) · [Scenarios](gallery.feature)
+[Original light image](../../../../design/explorer-review/reference/light/65-shimmer.jpg) · [Kit files](../../research/01-source.md) · [Scenarios](../../features/03-story.md#scenarios)
 
 ## Image measurements
 

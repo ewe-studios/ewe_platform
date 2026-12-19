@@ -4,6 +4,12 @@
 
 The headless contract lets a caller read each label with its corresponding value after reflow. The reference implements this contract in the component layer. The base feature specifies the result through a headless check.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Name, Description, Version, License, Author, Repository, Category, Platform](../../../design/explorer-review/reference/light/22-descriptionlist.jpg)](../../../design/explorer-review/reference/light/22-descriptionlist.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

@@ -4,6 +4,27 @@
 The [shared acceptance specification](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/spec.rs) observes the labeled sources, line numbers, and synchronized scrolling.
 The [desktop renderer test](../../../../backends/foundation_ui/examples/component_explorer/tests/integration/panels/editor_diff_simulated_desktop.rs) measures the column geometry through the original input sequence.
 
+## Check the source comparison
+
+Open [Editor](editor.md) to test changes to the text.
+Use [the comparison image](../../design/explorer-review/reference/light/27-editor-diff.jpg) to check both read-only panes.
+
+1. Check both headings and all 64 line numbers.
+2. Compare the marks at lines 10, 38, 44 and 51.
+3. Select lines 10 and 11 in each pane. Copy the selection without numbers or signs.
+4. Try to change each source. Check both complete documents.
+5. Open Options. Change the gutter layout and the order of the icons.
+6. Scroll each pane down to line 64. The other pane must follow.
+7. Scroll each pane sideways. The other pane must keep its horizontal position.
+8. Find `schedule` in Original. Find `milestone` in Modified.
+
+Run the two desktop suites and the [signed session checks](editor.md#run-the-checks).
+The results apply only to the platforms that run these checks.
+
+## Previous comparison
+
+The old example has a switch for line numbers. The following table records the previous checks.
+
 | Original assertion in `desktop_review_editor_diff_keeps_labeled_columns_aligned` | Acceptance evidence | Desktop renderer evidence |
 | --- | --- | --- |
 | The headings read `Original` and `Modified` at each width. | Given and Then read both headings from the comparison. | Measure both named headings after each resize. |
@@ -33,10 +54,3 @@ The story coverage check for `34-editor-diff` reports zero problems.
 | Scroll down | Report that Original moved down from the start. | The check for upward row movement fails. |
 | Scroll up | Report that Original stays above the start. | The check for return to the start fails. |
 | Renderer columns | Subtract 800 pixels from the observed left edge of Modified. | The eight-pixel gap check fails. |
-
-## Verification scope
-
-This migration verifies the labeled, read-only desktop panel on the simulated desktop.
-The gallery uses one shared vertical viewport and a line-number switch.
-The base example with an exact 200-pixel offset, mirrored gutter placement, and two editable editors need separate evidence.
-Live desktop, signed Server, browser, Apple mobile, Android, and Kit visual checks also need separate evidence.

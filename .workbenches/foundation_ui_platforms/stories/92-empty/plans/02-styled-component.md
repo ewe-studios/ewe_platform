@@ -6,7 +6,7 @@ The earlier plan records approval on 15 December 2026. This revision awaits revi
 
 ## test plan
 
-1. Open a fresh example for each [gallery case](../checks/04-acceptance/gallery.feature).
+1. Open a fresh example for each [gallery case](../features/03-story.md#scenarios).
 2. Read the text below 还没有共享文件. Check that the full description wraps above 添加文件….
 3. Read Minimal. Check that No recent activity sits above New activity will appear here. without an icon or action.
 4. Repeat in Local and signed Server modes. Record differences separately.

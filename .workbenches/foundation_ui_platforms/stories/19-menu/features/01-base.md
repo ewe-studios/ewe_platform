@@ -9,6 +9,12 @@ The base control specifies the Menu result for a consumer that has no renderer.
 Search and Search (medium icon) use SearchAll. The first context menu calls this action Search All.
 The shortcut uses Shift and F with Command on macOS or Control elsewhere.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Popup Menu, Context Menu, Scrollable](../../../design/explorer-review/reference/light/43-menu.jpg)](../../../design/explorer-review/reference/light/43-menu.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

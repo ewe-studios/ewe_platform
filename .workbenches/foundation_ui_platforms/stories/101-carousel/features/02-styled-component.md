@@ -4,6 +4,12 @@
 
 This example tracks the ordered items and current position. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Basic, Custom controls, Multiple items heading and description](../../../design/explorer-review/reference/light/12-carousel.jpg)](../../../design/explorer-review/reference/light/12-carousel.jpg)
+
+Light theme. Basic, Custom controls, Multiple items heading and description. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -57,4 +63,4 @@ Implementation requires owner approval. [Return to the story](../STORY.md).
 Check square slides, the three equal columns and the two rectangular rows. Center each numeral.
 Compare disabled controls, custom labels, selected pages and arrow directions with the reference.
 
-[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](03-story.md#scenarios)

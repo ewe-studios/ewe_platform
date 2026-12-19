@@ -19,6 +19,6 @@ The previous plan records approval on 15 December 2026. Product work stays pause
 
 Use the [source evidence](../research/01-source.md).
 
-Use the [section checks](../checks/04-acceptance/visuals.md) and [gallery cases](../checks/04-acceptance/gallery.feature).
+Use the [section checks](../checks/04-acceptance/visuals.md) and [gallery cases](../features/03-story.md#scenarios).
 Filter without confirming. Keep Go until confirmation. Reject disabled input and preserve the value after dismissal.
 Keep the two interface choices independent. Store country codes separately from display names.

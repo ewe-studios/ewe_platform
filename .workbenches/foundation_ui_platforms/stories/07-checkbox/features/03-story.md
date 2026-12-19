@@ -1,9 +1,17 @@
 # Checkbox gallery example
 
+## Context
+
+The Kit gallery registers [CheckboxStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L80) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
 <!-- kit-reference-start -->
 ## Kit reference for Checkbox
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/checkbox_story.rs`.
@@ -100,15 +108,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 Product updates starts clear. Remember this device starts checked. README.md starts checked above Cargo.toml and main.rs, which start clear.
 
-```gherkin
-Rule: The parent checkbox shows when only some files are selected
-Scenario: Show a partial file selection
-  Given All files shows a dash
-  When I clear README.md
-  Then all three file rows are clear
-  And the dash disappears from All files
-  And Remember this device stays checked
-```
+[See the scenarios for The parent checkbox shows when only some files are selected](#scenario-reference-1).
 
 ### Open Checkbox from the gallery
 
@@ -147,15 +147,219 @@ Each choice has its own mark.
 
 <!-- kit-reference-end -->
 
-## Context
-
-The Kit gallery registers [CheckboxStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L80) as the dedicated panel.
-
-[Source evidence](../research/01-source.md)
-
-[Kit visual references](../research/01-source.md#reference-images)
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Checkbox in the component gallery
+
+  Rule: Product updates starts clear and Remember this device starts checked
+
+    Scenario: Open Checkbox
+      Given I have the component gallery open
+      When I open Checkbox
+      Then Product updates starts clear and Remember this device starts checked
+      And Without label shows a separate empty box
+      And All files shows a dash with README.md checked and Cargo.toml and main.rs clear
+
+  Rule: Both boxes are checked and the three file choices keep their values
+
+    Scenario: Select Product updates
+      Given the default pair has its initial values
+      When I select Product updates
+      Then both boxes are checked and the three file choices keep their values
+
+  Rule: Both default boxes are clear
+
+    Scenario: Clear Remember this device
+      Given the default pair has its initial values
+      When I clear Remember this device
+      Then both default boxes are clear
+
+  Rule: That box is checked without changing the default pair
+
+    Scenario: Press Space on the unlabeled box
+      Given the unlabeled box is clear
+      When I press Space on the unlabeled box
+      Then that box is checked without changing the default pair
+
+  Rule: README.md, Cargo.toml and main.rs are checked and the dash becomes a check
+
+    Scenario: Select All files
+      Given only README.md is checked
+      When I select All files
+      Then README.md, Cargo.toml and main.rs are checked and the dash becomes a check
+
+  Rule: All files shows a dash and only README.md and main.rs are checked
+
+    Scenario: Clear Cargo.toml
+      Given all files are selected
+      When I clear Cargo.toml
+      Then All files shows a dash and only README.md and main.rs are checked
+
+  Rule: All three filenames and the group box are clear
+
+    Scenario: Clear All files
+      Given all files are checked
+      When I clear All files
+      Then all three filenames and the group box are clear
+
+  Rule: Activate the disabled Checked box. It stays checked and unavailable
+
+    Scenario: Activate the disabled Checked box
+      Given the Disabled row shows Checked and Unchecked
+      When I activate the disabled Checked box
+      Then it stays checked and unavailable
+
+  Rule: Activate the disabled Unchecked box. It stays clear and unavailable
+
+    Scenario: Activate the disabled Unchecked box
+      Given the Disabled row shows Checked and Unchecked
+      When I activate the disabled Unchecked box
+      Then it stays clear and unavailable
+
+  Rule: The associated box changes and “Download updates when the application is idle.” stays readable
+
+    Scenario: Click Automatic updates
+      Given the Labels example is visible
+      When I click Automatic updates
+      Then the associated box changes and “Download updates when the application is idle.” stays readable
+
+  Rule: Click its last line. The same notification box changes exactly once
+
+    Scenario: Click its last line
+      Given “Notify me when a new device signs in to my account” wraps across lines
+      When I click its last line
+      Then the same notification box changes exactly once
+
+  Rule: The destination is https://github.com and the box stays clear
+
+    Scenario: Follow the terms of service link
+      Given Accept the terms is clear
+      When I follow the terms of service link
+      Then the destination is https://github.com and the box stays clear
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Select one or more independent options. |
+        | Default | Checked and unchecked options can be mixed freely. |
+        | Without label | The label can be supplied by surrounding content. |
+        | Indeterminate | A group checkbox shows a dash while only some items are checked. |
+        | Disabled | Both checked and unchecked values remain visible. |
+        | Labels | Labels can wrap and include supporting content. |
+
+  Rule: Only Remember this device stays checked
+
+    Scenario: Clear Product updates
+      Given the default pair is checked
+      When I clear Product updates
+      Then only Remember this device stays checked
+
+  Rule: Product updates stays clear and Remember this device is checked
+
+    Scenario: Select Remember this device again
+      Given both default boxes are clear
+      When I select Remember this device again
+      Then Product updates stays clear and Remember this device is checked
+
+  Rule: All three files are clear and the dash disappears
+
+    Scenario: Clear README.md
+      Given only README.md is selected
+      When I clear README.md
+      Then all three files are clear and the dash disappears
+
+  Rule: The parent stays mixed and only main.rs remains clear
+
+    Scenario: Select Cargo.toml
+      Given only README.md is selected
+      When I select Cargo.toml
+      Then the parent stays mixed and only main.rs remains clear
+
+  Rule: All files shows a check and the three files stay checked
+
+    Scenario: Select main.rs
+      Given README.md and Cargo.toml are checked
+      When I select main.rs
+      Then All files shows a check and the three files stay checked
+
+  Rule: Only README.md is checked and the parent shows a dash
+
+    Scenario: Select README.md
+      Given the file group is clear
+      When I select README.md
+      Then only README.md is checked and the parent shows a dash
+
+  Rule: All three children and the parent become checked once
+
+    Scenario: Select All files using Space
+      Given only README.md is checked
+      When I select All files using Space
+      Then all three children and the parent become checked once
+
+  Rule: Focus moves to Automatic updates without stopping on Checked or Unchecked
+
+    Scenario: Tab past the disabled examples
+      Given the last file has focus
+      When I tab past the disabled examples
+      Then focus moves to Automatic updates without stopping on Checked or Unchecked
+
+  Rule: Only Accept the terms gains a check and no link opens
+
+    Scenario: Click Accept the terms away from its link
+      Given the three long labels are clear
+      When I click Accept the terms away from its link
+      Then only Accept the terms gains a check and no link opens
+
+  Rule: Automatic updates clears once and both other labels stay clear
+
+    Scenario: Click Download updates when the application is idle.
+      Given the automatic update option is checked
+      When I click Download updates when the application is idle.
+      Then Automatic updates clears once and both other labels stay clear
+
+  Rule: Labels and their boxes use the selected size while only README.md remains selected in the file group
+
+    Scenario Outline: Set Size to <size>
+      Given the original example shows Medium
+      When I select <size> in Size
+      Then labels and their boxes use <size> while only README.md remains selected in the file group
+
+      Examples:
+        | size |
+        | XSmall |
+        | Small |
+        | Medium |
+        | Large |
+
+  Rule: Exactly twelve boxes appear in the five sections
+
+    Scenario: Compare the five sections at Medium
+      Given Checkbox opens at Medium in the reference window
+      When I compare each section with its matching light or dark capture
+      Then exactly twelve boxes appear in the five sections
+      And Default and Disabled each center a pair on one row
+      And Without label centers one empty square
+      And the three files start 24 logical pixels to the right of All files
+      And the Labels rows each span 320 logical pixels and only account wraps
+      And no extra file group, missing mark or clipped label appears
+
+  Rule: The menu lists XSmall, Small, Medium and Large in order
+
+    Scenario: Choose a size from one menu
+      Given the toolbar shows Size: Medium
+      When I open Size
+      Then the menu lists XSmall, Small, Medium and Large in order
+      And only Medium has a check
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Checkbox gallery example
@@ -166,6 +370,20 @@ Feature: Checkbox gallery example
       Given Product updates is clear and Remember this device is checked
       When I focus Product updates and press Space
       Then Product updates becomes checked with one action and Remember this device remains checked
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – The parent checkbox shows when only some files are selected
+
+```gherkin
+Rule: The parent checkbox shows when only some files are selected
+Scenario: Show a partial file selection
+  Given All files shows a dash
+  When I clear README.md
+  Then all three file rows are clear
+  And the dash disappears from All files
+  And Remember this device stays checked
 ```
 
 ## Verbs (actions)
@@ -188,7 +406,7 @@ Product updates and Remember this device retain separate values.
 
 [Section measurements and image comparisons](../checks/04-acceptance/visuals.md)
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

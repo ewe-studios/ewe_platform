@@ -1,6 +1,6 @@
 # Sidebar gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/sidebar_story.rs)
 
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 
@@ -12,7 +12,7 @@ Record failures separately from the manual comparisons. The light image does not
 
 ## Scenario coverage
 
-The first 18 examples keep their original positions in [the gallery feature](gallery.feature).
+The first 18 examples keep their original positions in [the gallery feature](../../features/03-story.md#scenarios).
 Each additional example isolates one action from the original case. Run every group in both delivery modes.
 
 | Original case | Current examples | Desktop groups | Result |

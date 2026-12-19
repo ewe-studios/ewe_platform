@@ -13,6 +13,12 @@ I use the component explorer to learn how Separator works.
 
 As an application user, I want to see the boundary between adjacent regions.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Horizontal, Vertical, In Context](../../design/explorer-review/reference/light/61-separator.jpg)](../../design/explorer-review/reference/light/61-separator.jpg)
+
+Light theme. Horizontal, Vertical, In Context. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The Components search field contains “separator”. I see the Separator result before its detail opens.

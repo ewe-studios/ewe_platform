@@ -4,6 +4,12 @@
 
 This example tracks the series and summary. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Visitors, Traffic Sources, Browser Share, Plan Mix and Revenue by Region (partial)](../../../design/explorer-review/reference/light/13-chart.jpg)](../../../design/explorer-review/reference/light/13-chart.jpg)
+
+Light theme. Visitors, Traffic Sources, Browser Share, Plan Mix and Revenue by Region (partial). See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

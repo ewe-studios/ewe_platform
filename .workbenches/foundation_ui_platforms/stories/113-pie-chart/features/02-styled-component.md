@@ -4,6 +4,12 @@
 
 This example tracks the category and share. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Visitors above Traffic Sources and Browser Share, with the next row below](../../../design/explorer-review/reference/dark/13-chart.jpg)](../../../design/explorer-review/reference/dark/13-chart.jpg)
+
+Visitors above Traffic Sources and Browser Share, with the next row below. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

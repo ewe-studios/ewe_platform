@@ -23,15 +23,7 @@ Read TopLeft, TopCenter and TopRight across the top. The middle has LeftCenter a
 Read BottomLeft, BottomCenter and BottomRight across the bottom.
 Each small outlined button opens “Popover content”. Arrow controls the pointer shape for all eight placements.
 
-```gherkin
-Rule: The popup arrow follows its placement
-Scenario: Show an arrow on another placement
-  Given I enable Arrow
-  And I open and dismiss TopCenter
-  When I activate BottomCenter
-  Then the new panel shows "Popover content" with an arrow
-  And the previous panel stays closed
-```
+[See the scenarios for The popup arrow follows its placement](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -70,6 +62,20 @@ Feature: Popup — Gallery acceptance
       Given the anchor touches the right edge
       When I request placement at the clipped corner
       Then the adjusted panel keeps its commands inside the window
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – The popup arrow follows its placement
+
+```gherkin
+Rule: The popup arrow follows its placement
+Scenario: Show an arrow on another placement
+  Given I enable Arrow
+  And I open and dismiss TopCenter
+  When I activate BottomCenter
+  Then the new panel shows "Popover content" with an arrow
+  And the previous panel stays closed
 ```
 
 ## Verification

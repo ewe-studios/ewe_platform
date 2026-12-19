@@ -1,7 +1,7 @@
 # Toggle visual comparison
 
 Use the [original light image](../../../../design/explorer-review/reference/light/80-toggle.jpg) and [Kit source](../../research/01-source.md).
-The [18 scenarios](gallery.feature) specify the exact English text and changes.
+The [18 scenarios](../../features/03-story.md#scenarios) specify the exact English text and changes.
 Coordinates below are approximate image pixels from the upper left. Bounds give left, top, width and height.
 The capture measures 1141 × 1399 pixels. Do not use Explorer captures as expected results.
 

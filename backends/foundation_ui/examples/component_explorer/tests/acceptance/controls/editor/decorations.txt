@@ -1,0 +1,12 @@
+Decoration styles
+Color highlights important text.
+Italic adds emphasis.
+Underline marks review text.
+
+Fill: marks a tracked range.
+
+Frame: outlines a tracked range.
+
+Added: a line background and a gutter icon.
+Removed: asked again on every frame.
+Bookmark: a gutter icon alone.

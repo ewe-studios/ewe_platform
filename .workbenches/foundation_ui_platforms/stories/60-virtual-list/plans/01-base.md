@@ -14,5 +14,5 @@ The earlier plan records approval on 15 December 2026. These corrections await r
 Use a headless fixture. Exercise the supported operation and read the resulting state.
 Record the scenario evidence against [the feature](../features/01-base.md).
 
-Use the [Kit measurements and five grid states](../checks/04-acceptance/visuals.md) and [17 gallery examples](../checks/04-acceptance/gallery.feature).
+Use the [Kit measurements and five grid states](../checks/04-acceptance/visuals.md) and [17 gallery examples](../features/03-story.md#scenarios).
 Start at Bottom before requesting row 50. The reported interval excludes its upper bound.

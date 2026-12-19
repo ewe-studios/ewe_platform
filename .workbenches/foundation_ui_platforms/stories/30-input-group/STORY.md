@@ -13,6 +13,12 @@ I use InputGroup to edit a field and use its adjacent actions. The [workbench go
 
 I can edit a field and use its adjacent actions and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Alignment, Icons, Text](../../design/explorer-review/reference/light/37-input-group.jpg)](../../design/explorer-review/reference/light/37-input-group.jpg)
+
+Light theme. Default, Alignment, Icons, Text. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the InputGroup example under Components in the gallery.
@@ -24,7 +30,7 @@ I open the InputGroup example under Components in the gallery.
 - Compare enabled and disabled actions.
 
 - Compare all 20 sections in [Kit order](checks/04-acceptance/visuals.md).
-- Use menus, edit drafts, submit the form and check validation in [both modes](checks/04-acceptance/gallery.feature).
+- Use menus, edit drafts, submit the form and check validation in [both modes](features/03-story.md#scenarios).
 
 ## Examples
 

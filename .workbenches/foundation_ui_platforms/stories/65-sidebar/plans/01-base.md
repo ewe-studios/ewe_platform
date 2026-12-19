@@ -11,7 +11,7 @@ The original plan records approval on 15 December 2026. These revisions remain p
 
 Keep Documentation and Tutorial across placement, mode and disclosure changes. Reject Travel and Quantum.
 Compare the [Kit light image](../../../design/explorer-review/reference/light/66-sidebar.jpg) with the [section checks](../checks/04-acceptance/visuals.md).
-Run the [examples](../checks/04-acceptance/gallery.feature) locally and through the in-process server.
+Run the [examples](../features/03-story.md#scenarios) locally and through the in-process server.
 
 ## Implementation plan
 

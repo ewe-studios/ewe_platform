@@ -1,6 +1,6 @@
 # Toolbar gallery review
 
-[17 scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/toolbar_story.rs)
+[17 scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/toolbar_story.rs)
 
 Compare [the original light capture](../../../../design/explorer-review/reference/light/81-toolbar.jpg) with the [section measurements](visuals.md).
 Use a fresh English window for each scenario.

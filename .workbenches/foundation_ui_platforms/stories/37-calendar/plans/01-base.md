@@ -19,5 +19,5 @@ Drive the component through a headless test. Use an injected effect recorder for
 
 ## Acceptance evidence
 
-Use the [gallery cases](../checks/04-acceptance/gallery.feature) and [section measurements](../checks/04-acceptance/visuals.md).
+Use the [gallery cases](../features/03-story.md#scenarios) and [section measurements](../checks/04-acceptance/visuals.md).
 Compare [light](../../../design/explorer-review/reference/light/11-calendar.jpg) and [dark](../../../design/explorer-review/reference/dark/11-calendar.jpg).

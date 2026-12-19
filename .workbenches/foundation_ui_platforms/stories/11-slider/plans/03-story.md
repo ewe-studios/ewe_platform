@@ -21,7 +21,7 @@ Use the [source evidence](../research/01-source.md).
 
 ## Full comparison
 
-Open a fresh example for each of the [20 cases](../checks/04-acceptance/gallery.feature).
+Open a fresh example for each of the [20 cases](../features/03-story.md#scenarios).
 Start Speed at 1.00×. Select Home before the minimum fixture above.
 Compare all eight sections and Options with [Section measurements and visual checks](../checks/04-acceptance/visuals.md).
 Use the [top](../../../design/explorer-review/reference/light/68-slider.jpg) and [continuation](../../../design/explorer-review/reference/light/68-slider-page2.jpg).

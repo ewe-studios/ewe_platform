@@ -8,7 +8,7 @@ The earlier plan records approval on 15 December 2026. These corrections await r
 
 Check the default 600 and 300 millisecond delays. Check cancellation at 300 milliseconds on Slow.
 Check the last millisecond before each opening and closing deadline. Move into the card before dismissal.
-[Kit light capture](../../../design/explorer-review/reference/light/33-hovercard.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../checks/04-acceptance/gallery.feature)
+[Kit light capture](../../../design/explorer-review/reference/light/33-hovercard.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../features/03-story.md#scenarios)
 
 
 1. Write all acceptance scenarios first. Give each case separate data.

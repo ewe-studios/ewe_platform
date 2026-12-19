@@ -6,6 +6,12 @@ Check the state or output without rendering a window.
 
 
 
+<!-- story-kit-preview-start -->
+[![Light theme. Options and the scrollable Item list](../../../design/explorer-review/reference/light/59-scrollbar.jpg)](../../../design/explorer-review/reference/light/59-scrollbar.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Drag the vertical thumb to the end.
@@ -35,9 +41,9 @@ Rule: The last row appears and the horizontal offset stays fixed
 
 
 
-## Verification
+<a id="scenario-reference-1"></a>
 
-Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
+### Verification – Each offset stops at its own limit
 
 ```gherkin
 Rule: Each offset stops at its own limit
@@ -48,3 +54,9 @@ Rule: Each offset stops at its own limit
     Then the first row stays at the same height and moves left
     And no sixth row appears
 ```
+
+## Verification
+
+Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
+
+[See the scenarios for Each offset stops at its own limit](#scenario-reference-1).

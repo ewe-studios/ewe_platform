@@ -4,6 +4,12 @@
 
 Use the [five Kit sections](../checks/04-acceptance/check.md) in their source order.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Filled, Outlined, Without Title, Custom Style](../../../design/explorer-review/reference/light/32-groupbox.jpg)](../../../design/explorer-review/reference/light/32-groupbox.jpg)
+
+Light theme. Default, Filled, Outlined, Without Title, Custom Style. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 Compare titles, surfaces, controls and footer positions.
@@ -34,6 +40,21 @@ Rule: Each surface fits its content
     And Without Title reserves no title space
     And Custom Style has a filled outer group and a two-pixel inner border
 ```
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Gallery checks for retained outcomes
+
+  Rule: Group Box changes preserve headings and neighboring values
+
+    Scenario: Change one option
+      Given I record each visible Group Box heading and every option value
+      When I turn on Product updates in Email notifications
+      Then Product updates is checked
+      And every heading remains visible with the recorded text
+      And every other option keeps its recorded value
+```
+<!-- supplemental-cases-end -->
 
 ## Verification
 

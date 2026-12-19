@@ -620,7 +620,7 @@ impl ImageBuilder for DockerImagePublisher {
             }
             let source = format!("sha256:{}", self.image_id);
             let image =
-                self.engine.image_inspect(&source).await.map_err(|error| {
+                self.engine.image_inspect(&tag).await.map_err(|error| {
                     push_failure(&tag, "checking the pushed Docker image", error)
                 })?;
             if image.id.as_deref() != Some(&source)

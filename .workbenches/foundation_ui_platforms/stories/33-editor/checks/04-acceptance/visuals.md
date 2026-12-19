@@ -1,6 +1,6 @@
 # Editor visual comparison
 
-[Original light Kit image](../../../../design/explorer-review/reference/light/28-editor.jpg) · [Kit story](../../research/01-source.md) · [Exact documents and interactions](gallery.feature)
+[Original light Kit image](../../../../design/explorer-review/reference/light/28-editor.jpg) · [Kit story](../../research/01-source.md) · [Exact documents and interactions](../../features/03-story.md#scenarios)
 
 ## Measurement method
 
@@ -60,7 +60,7 @@ For each mode, record the measured bounds and a capture for each state. Compare 
 
 [Light image, shared editor bounds only](../../../../design/explorer-review/reference/light/28-editor.jpg) · [Decoration source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_story.rs#L163-L357)
 
-- Source only. Replace Code inside the same full editor area. Keep the toolbar, selected font, border and scrolling region. Compare all 12 lines in [the document](gallery.feature).
+- Source only. Replace Code inside the same full editor area. Keep the toolbar, selected font, border and scrolling region. Compare all 12 lines in [the document](../../features/03-story.md#scenarios).
 - Keep blank lines 5, 7 and 9. Set the gutter gap to half the root font size. Use the theme family for numbers.
 - Set numbers to three quarters of the root font size. Use foreground for the active number and muted foreground elsewhere.
 - Row 1 uses bold danger text over a warning background at 20 percent opacity. Color uses bold italic success text.
@@ -78,7 +78,7 @@ For each mode, record the measured bounds and a capture for each state. Compare 
 
 - Source only. Place “Type fl or log to compare highlights.” at the left above the empty editor in small muted text.
 - Use `gap_2` between the hint and field. The field takes the remaining height. Keep its border and selected typography.
-- Compare complete ordered results and emphasized letters with [the query matrix](gallery.feature). Keep the list distinct from document text.
+- Compare complete ordered results and emphasized letters with [the query matrix](../../features/03-story.md#scenarios). Keep the list distinct from document text.
 - Prefix fl gives flag. Contains log gives dialog_log then catalog. Characters fl gives flag, profile, file_loader then fallback.
 - Reject duplicate, clipped, overlapping or extra rows. Reject an icon or label added to the hint. No list remains after Escape or an unmatched query.
 - The source delegates popup margins, font, highlight colors, icons, borders and overflow to the editor. No popup image establishes pixel values.
@@ -100,7 +100,7 @@ The desktop checks cannot establish these details from named bounds and draft va
 Run these steps in Local and signed Server modes. Use English and the light theme at 1141 × 1399.
 Save a capture before folding, while folded and after reopening. Include the gutter, caret and next function in each capture.
 
-1. Open Editor and choose Code. Compare the complete text with [the Code document](gallery.feature).
+1. Open Editor and choose Code. Compare the complete text with [the Code document](../../features/03-story.md#scenarios).
 2. Check blue `pub`, purple `ProjectOverview`, red `72.` and green `"Everything is moving on schedule."` on lines 4, 10 and 38.
 3. Append ` // ready` after the closing brace on line 10. Check that only the comment gets the comment color.
 4. Undo the comment. Place the caret between `new` and `(` on line 9.
@@ -119,7 +119,7 @@ This command does not prove gutter input or hidden rows. Token roles do not prov
 
 ## Manual regression steps for tracked marks
 
-1. Open Decorations in each mode. Compare all 12 lines with [the decoration document](gallery.feature).
+1. Open Decorations in each mode. Compare all 12 lines with [the decoration document](../../features/03-story.md#scenarios).
 2. Capture the gutter, text and scrollbar together. Check the initial rows below.
 3. Place the caret before the D in Decoration styles. Press Enter once. Check that line 1 is blank.
 4. Capture the same area again. Compare every mark with the shifted column below. Reject duplicate marks at old positions.

@@ -4,6 +4,12 @@
 
 Check the rendered layout and state.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Bordered](../../../design/explorer-review/reference/light/74-table.jpg)](../../../design/explorer-review/reference/light/74-table.jpg)
+
+Light theme. Default, Bordered. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Display INV004 in the bordered table.
@@ -31,11 +37,9 @@ Rule: The amount remains aligned with other amounts and the border encloses the 
     Then The amount remains aligned with other amounts and the border encloses the cells
 ```
 
-## Verification
+<a id="scenario-reference-1"></a>
 
-Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
-
-- [Kit visual references](../research/01-source.md#reference-images)
+### Verification – Restore alternate fills
 
 ```gherkin
 Rule: Restore alternate fills
@@ -46,5 +50,13 @@ Rule: Restore alternate fills
     Then each previous row recovers its original fill
     And no other row changes
 ```
+
+## Verification
+
+Use the [proposed plan](../plans/02-styled-component.md) and the [source evidence](../research/01-source.md).
+
+- [Kit visual references](../research/01-source.md#reference-images)
+
+[See the scenarios for Restore alternate fills](#scenario-reference-1).
 
 Compare [the measured light layout and source dimensions](../checks/04-acceptance/visuals.md).

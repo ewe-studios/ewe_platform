@@ -6,6 +6,12 @@ Compare the ordered groups, active panels and sizes before and after each operat
 
 
 
+<!-- story-kit-preview-start -->
+[![Light theme. Save layout and Options, Explorer and Search, Editor, Preview, Outline, Terminal and Problems](../../../design/explorer-review/reference/light/25-dock.jpg)](../../../design/explorer-review/reference/light/25-dock.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Select, move, split and resize panels. Save and restore the layout.

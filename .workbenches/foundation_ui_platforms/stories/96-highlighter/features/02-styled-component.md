@@ -4,6 +4,12 @@
 
 The themed view presents the source text and its marked ranges. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![highlighter in the Kit gallery, 28-editor with light theme](../../../design/explorer-review/reference/light/28-editor.jpg)](../../../design/explorer-review/reference/light/28-editor.jpg)
+
+highlighter in the Kit gallery, 28-editor with light theme. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 A Rust line contains a variable declaration. I compare the keyword with a neighboring variable. Check that the keyword has its own style and the variable keeps its spelling.

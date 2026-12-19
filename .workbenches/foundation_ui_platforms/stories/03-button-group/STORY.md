@@ -13,6 +13,12 @@ I use Button Group in an application to choose one action in a joined row.
 
 I can choose one action in a joined row on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Horizontal, vertical and selection groups in the second Button image](../../design/explorer-review/reference/light/10-button-page2.jpg)](../../design/explorer-review/reference/light/10-button-page2.jpg)
+
+Horizontal, vertical and selection groups in the second Button image. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Button Group control.

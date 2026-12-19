@@ -4,6 +4,12 @@
 
 The headless contract lets a caller edit one form field while retaining neighboring drafts. The reference implements this contract in the component layer. The base feature specifies the result through a headless check.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Name, Email, Bio, full width field, birthday, newsletter, Theme color and future events](../../../design/explorer-review/reference/light/30-form.jpg)](../../../design/explorer-review/reference/light/30-form.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

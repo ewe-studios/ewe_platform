@@ -6,6 +6,12 @@ The base control specifies the Dropdown Button result for a consumer that has no
 
 [Source evidence](../research/01-source.md)
 
+<!-- story-kit-preview-start -->
+[![Light theme. Last action, Basic split, Inner button options, Inherited styling](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg)](../../../design/explorer-review/reference/light/26-dropdownbutton.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -46,4 +52,4 @@ See the [proposed check and implementation plan](../plans/01-base.md).
 Each split has one primary action and one menu trigger.
 Only a command changes the reported result. Escape closes the menu without an action.
 Disabled blocks both halves. Loading blocks only the busy primary action.
-Use the [command examples](../checks/04-acceptance/gallery.feature) to distinguish these states.
+Use the [command examples](03-story.md#scenarios) to distinguish these states.

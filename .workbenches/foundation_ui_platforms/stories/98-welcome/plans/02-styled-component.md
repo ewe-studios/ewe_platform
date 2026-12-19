@@ -36,4 +36,4 @@ Compare light and dark themes with the same content.
 The earlier approval applies to the previous plan. Product changes remain paused.
 Measure the centered logo, article margins, badge row and both table grids. Compare the selected substring before and after scrolling.
 Use the [original Kit captures and section measurements](../checks/04-acceptance/visuals.md).
-Follow the [gallery cases](../checks/04-acceptance/gallery.feature) and record failures separately for each delivery mode.
+Follow the [gallery cases](../features/03-story.md#scenarios) and record failures separately for each delivery mode.

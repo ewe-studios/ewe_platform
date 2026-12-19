@@ -13,6 +13,12 @@ I use OtpInput to enter a one-time password across grouped cells. The [workbench
 
 I can enter a one-time password across grouped cells and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Grouping, Custom size, Disabled](../../design/explorer-review/reference/light/50-otpinput.jpg)](../../design/explorer-review/reference/light/50-otpinput.jpg)
+
+Light theme. Default, Grouping, Custom size, Disabled. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open OtpInput in Local and signed Server modes.

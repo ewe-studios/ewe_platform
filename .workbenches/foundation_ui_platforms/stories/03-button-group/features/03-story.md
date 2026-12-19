@@ -29,22 +29,7 @@ The first two groups share the Disabled and Selected settings. Loading leaves bo
 The last group controls the same four settings as Options. It starts with all four clear.
 Shadow affects the theme. Multiple selection changes how many choices the last group can retain.
 
-```gherkin
-Rule: Button groups enforce their configured selection mode
-Scenario: Replace the previous choice
-  Given Multiple selection is off
-  And Compact is active in Selection group
-  When I activate Selected
-  Then only Selected stays active in the group
-  And Options shows Selected checked and Compact clear
-
-Scenario: Keep two choices
-  Given Selected is active
-  And Multiple selection is on
-  When I activate Compact
-  Then the group and Options both show Selected and Compact active
-  And Disabled and Loading stay clear
-```
+[See the scenarios for Button groups enforce their configured selection mode](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -69,6 +54,27 @@ Feature: Button Group gallery example
       Given the Button panel shows horizontal and vertical groups
       When I activate Three in the vertical group
       Then only the vertical Three control emits its action
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Button groups enforce their configured selection mode
+
+```gherkin
+Rule: Button groups enforce their configured selection mode
+Scenario: Replace the previous choice
+  Given Multiple selection is off
+  And Compact is active in Selection group
+  When I activate Selected
+  Then only Selected stays active in the group
+  And Options shows Selected checked and Compact clear
+
+Scenario: Keep two choices
+  Given Selected is active
+  And Multiple selection is on
+  When I activate Compact
+  Then the group and Options both show Selected and Compact active
+  And Disabled and Loading stay clear
 ```
 
 ## Verbs (actions)

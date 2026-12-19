@@ -4,13 +4,19 @@
 
 Use one scroll view with pinned headings. Reset horizontal scrolling on mode changes. Compare the light reference at 1141 by 1399 pixels.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Unified and Split toolbar, Find in the diff, Pull request, src/retry.rs patch and Alex review comment](../../../design/explorer-review/reference/light/24-diff.jpg)](../../../design/explorer-review/reference/light/24-diff.jpg)
+
+Light theme. Unified and Split toolbar, Find in the diff, Pull request, src/retry.rs patch and Alex review comment. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 I choose Split. I choose Unified.
 
 ## Scope
 
-[Story and examples](../STORY.md) · [Kit opening view](../../../design/explorer-review/reference/light/24-diff.jpg) · [Detailed cases](../checks/04-acceptance/gallery.feature)
+[Story and examples](../STORY.md) · [Kit opening view](../../../design/explorer-review/reference/light/24-diff.jpg) · [Detailed cases](03-story.md#scenarios)
 
 ## Laws
 

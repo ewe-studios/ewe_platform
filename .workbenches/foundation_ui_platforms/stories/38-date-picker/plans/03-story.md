@@ -8,7 +8,7 @@ This revision awaits owner review. Product work stays paused. See the [feature](
 2. Activate Confirm.
 3. Verify that the picker closes and the field displays both dates.
 
-Run the [Foundation confirmation cases](../checks/04-acceptance/confirmation.feature) in their separate application fixture.
+Run the [Foundation confirmation cases](../features/01-base.md#scenarios) in their separate application fixture.
 Record the runtime result separately. Runtime proof is pending.
 
 ## Kit gallery test plan
@@ -20,7 +20,7 @@ Open the matching example in the gallery. Check every section, preset, disabled 
 ## Evidence
 
 Compare [the first view](../../../design/explorer-review/reference/light/21-datepicker.jpg) and [the lower view](../../../design/explorer-review/reference/light/21-datepicker-page2.jpg).
-Use the [23 gallery cases](../checks/04-acceptance/gallery.feature) and the [desktop fixture](../checks/04-acceptance/check.md).
+Use the [23 gallery cases](../features/03-story.md#scenarios) and the [desktop fixture](../checks/04-acceptance/check.md).
 Check Local and signed Server independently.
 
 ## Implementation plan

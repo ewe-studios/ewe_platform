@@ -1,6 +1,6 @@
 # MessageScroller visual comparison
 
-Use the [Kit story and component](../../research/01-source.md) and the [exact English descriptions](gallery.feature).
+Use the [Kit story and component](../../research/01-source.md) and the [exact English descriptions](../../features/03-story.md#scenarios).
 Each reference is 1141 × 1399 pixels. The origin is the upper left corner.
 Measured text ranges describe visible ink. Border positions are approximate because the images use compression.
 Do not convert these measurements to application units.

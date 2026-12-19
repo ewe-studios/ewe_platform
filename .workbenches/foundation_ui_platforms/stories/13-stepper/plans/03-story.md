@@ -21,7 +21,7 @@ Use the [source evidence](../research/01-source.md).
 
 ## Revised scope
 
-Run the [ten independent cases](../checks/04-acceptance/gallery.feature) in both delivery modes.
+Run the [ten independent cases](../features/03-story.md#scenarios) in both delivery modes.
 Compare the [four Kit sections](../checks/04-acceptance/visuals.md) before input.
 Verify each changed selection and every untouched choice. Check Disabled through Options and test Finish with pointer and keyboard.
 Keep all four selections through size changes. Reject extra controls and substitute icons.

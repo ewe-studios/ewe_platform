@@ -4,7 +4,7 @@ The previous plan records approval on 15 December 2026. This revision remains pr
 
 ## Test plan
 
-1. Load the [browser rows](../checks/04-acceptance/gallery.feature). Expand src at index 3.
+1. Load the [browser rows](../features/03-story.md#scenarios). Expand src at index 3.
 2. Select mod.rs at index 5. Check the path includes list while the visible parent stays src.
 3. Click src. Check selection moves to index 3 and both children disappear.
 4. Check an empty root list leaves Select Item without a target.

@@ -4,6 +4,12 @@
 
 The headless example tracks the reply and its reaction count without a visual theme. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Variants, Alignment, Reactions, Group](../../../design/explorer-review/reference/light/09-bubble.jpg)](../../../design/explorer-review/reference/light/09-bubble.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 A reply has an unselected reaction at its end. I activate the reaction. Check that one reaction action occurs and the reply stays unselected.
@@ -36,6 +42,25 @@ Feature: Bubble — Base behavior
       When I move focus to the reaction without activating it
       Then the selection and count stay unchanged
 ```
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Foundation application contracts
+
+  Rule: A reaction changes only when the application handles an activation
+
+    Scenario: Focus then activate an unselected reaction
+      Given the application gives an unselected thumbs-up reaction a count of 3
+      When I move keyboard focus to that reaction
+      Then the reaction remains unselected with count 3
+      And the application receives zero reaction actions
+      When I press Space on the reaction
+      Then the application receives one reaction action for that reply
+      And the reaction remains unselected with count 3 until the application supplies an update
+      When the application supplies a selected reaction with count 4 in response
+      Then the reaction is selected with count 4
+```
+<!-- supplemental-cases-end -->
 
 ## Verification
 

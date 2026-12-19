@@ -1,9 +1,13 @@
 # Feature: Marker — Story
 
+## Context
+
+This example tracks the status text and busy state. Kit registers `MarkerStory` for this panel. Compare the spinner with the moving text highlight. Check the information symbol, centered notice, Retry and Open draft.
+
 <!-- kit-reference-start -->
 ## Kit reference for Marker
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/marker_story.rs`.
@@ -94,14 +98,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 The custom highlight uses a three-second sweep and a relative half-width of 0.45. Faster highlight sweep takes 900 milliseconds. Wider highlight band uses 0.55.
 
-```gherkin
-Rule: The faster highlight repeats every 900 milliseconds while the text and separator stay fixed
-Scenario: Distinguish sweep speed from width
-  Given the animated markers are visible
-  When I follow the highlight across the faster example
-  Then the band repeats after 900 milliseconds
-  And the text and separator stay stationary
-```
+[See the scenarios for The faster highlight repeats every 900 milliseconds while the text and separator stay fixed](#scenario-reference-1).
 
 ### Open Marker from the gallery
 
@@ -156,11 +153,173 @@ Only the divider uses the plural “Pinned messages”.
 
 <!-- kit-reference-end -->
 
-## Context
-
-This example tracks the status text and busy state. Kit registers `MarkerStory` for this panel. Compare the spinner with the moving text highlight. Check the information symbol, centered notice, Retry and Open draft.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Marker in the component gallery
+
+  Background:
+    Given I use the English gallery in each of Local and signed Server modes
+
+  Rule: Plain status update, Earlier messages and Unread messages demonstrate plain, centered and bordered rows
+
+    Scenario: Open Marker
+      Given I have the component gallery open
+      When I open Marker
+      Then Plain status update, Earlier messages and Unread messages demonstrate plain, centered and bordered rows
+      And Alignment shows leading text, a centered encryption notice and Retry beside the failure
+      And Delivered and Today trail with only a preceding line for Today
+      And the centered long answer wraps between encryption and failed send
+
+  Rule: Online uses success CircleCheck and Alice is typing… uses an extra-small Spinner
+
+    Scenario: Read the four states
+      Given Status is visible
+      When I read the four states
+      Then Online uses success CircleCheck and Alice is typing… uses an extra-small Spinner
+      And Unread notifications uses Bell and Message could not be delivered uses danger Info
+      And Default Light uses these colors for the label and its icon
+        | Label | Color |
+        | Online | #22c55e |
+        | Alice is typing… | #737373 |
+        | Unread notifications | #737373 |
+        | Message could not be delivered | #ef4444 |
+      And the four row centers are 33 pixels apart at the reference size
+
+  Rule: Conversation details updated and Pinned for your team use Info and Star respectively and No icon is required has none
+
+    Scenario: Compare With icon
+      Given the icon examples are visible
+      When I compare With icon
+      Then Conversation details updated and Pinned for your team use Info and Star respectively and No icon is required has none
+
+  Rule: “shadcn/ui · Loading messages…” has a spinner and “ChatGPT · Thinking” has a moving highlight
+
+    Scenario: Compare loading indicators
+      Given Loading styles is visible
+      And Reduce Motion is off
+      When I compare loading indicators
+      Then “shadcn/ui · Loading messages…” has a spinner and “ChatGPT · Thinking” has a moving highlight
+      And an Info symbol precedes 正在探索 4 个文件… during motion
+      And the custom primary sweep runs in reverse for 3 seconds with half-width 45%
+      And “Custom color, width, and direction” precedes “Reusable shimmer without a Marker”
+
+  Rule: The faster sweep takes 900 milliseconds and the wider half-width spans 55% instead of 30%
+
+    Scenario: Compare sweeps
+      Given Shimmer settings is visible
+      And Reduce Motion is off
+      When I compare sweeps
+      Then the faster sweep takes 900 milliseconds and the wider half-width spans 55% instead of 30%
+      And the reverse example moves right to left and the primary example uses the primary color
+
+  Rule: The one-time and disabled rows stay still while the repeating example moves
+
+    Scenario: Continue observing playback
+      Given the one-time highlight has completed
+      And Reduce Motion is off
+      When I continue observing playback
+      Then the one-time and disabled rows stay still while the repeating example moves
+
+  Rule: Today sits between equal lines and Star precedes Pinned messages between primary lines at 35% opacity
+
+    Scenario: Read Separator and Border
+      Given the boundaries are visible
+      When I read Separator and Border
+      Then Today sits between equal lines and Star precedes Pinned messages between primary lines at 35% opacity
+      And 3 unread messages has a default bottom edge only
+      And New replies since your last visit has only a bottom edge at 40% primary opacity
+
+  Rule: The documentation link targets https://gpui-kit.com/ and Open draft belongs to A saved draft is ready
+
+    Scenario: Read Links and buttons
+      Given the final examples are visible
+      When I read Links and buttons
+      Then the documentation link targets https://gpui-kit.com/ and Open draft belongs to A saved draft is ready
+      And an information circle precedes the underlined link
+      And an outline star precedes “A saved draft is ready” on the next row
+
+  Rule: The failed send stays visible without opening an external address
+
+    Scenario: Retry a failed send
+      Given Alignment shows “The message could not be sent.” beside Retry
+      When I choose Retry
+      Then the failed send stays visible without opening an external address
+
+  Rule: The draft row stays visible without opening an external address
+
+    Scenario: Choose Open draft
+      Given “A saved draft is ready” appears beside Open draft
+      When I choose Open draft
+      Then the draft row stays visible without opening an external address
+
+  Rule: An outline star precedes “Pinned message” at the left
+
+    Scenario: Read the last strip
+      Given Custom style follows Links and buttons
+      When I inspect the accent strip
+      Then an outline star precedes “Pinned message” at the left
+      And the rounded strip has no divider lines
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | A compact row for conversation status, notifications, and separators. |
+        | Variants | Choose a plain row, a centered separator, or a bordered boundary. |
+        | Alignment | Center a system notice or trail a delivery state; Separator centers by default. |
+        | Status | Compose icons, spinners, and labels without a fixed status model. |
+        | With icon | Icons can communicate sender activity, notices, and saved items. |
+        | Loading styles | Choose a spinner or a sweeping, ChatGPT-style text shimmer. |
+        | Shimmer settings | Customize timing, highlight width, direction, and playback independently. |
+        | Separator | Place a conversation boundary between two semantic lines. |
+        | Border | Use a bottom edge for an unread or section boundary. |
+        | Links and buttons | Keep external destinations and in-app commands semantically distinct. |
+        | Custom style | Caller refinements can replace spacing, color, and surface. |
+
+  Rule: Alignment offers Retry beside the failed send and Status shows red Info without Retry
+
+    Scenario: Compare Alignment with Status
+      Given the two failure examples are visible
+      When I compare Alignment with Status
+      Then Alignment offers Retry beside the failed send and Status shows red Info without Retry
+
+  Rule: The fourth row reads Custom color, width, and direction
+
+    Scenario: Inspect the loading crop and continue below it
+      Given the loading treatments are visible
+      When I compare the light capture with the full section
+      Then the fourth row reads Custom color, width, and direction
+      And Reusable shimmer without a Marker follows it outside the capture
+
+  Rule: The rows appear in this order
+
+    Scenario: Read the shimmer examples in order
+      Given Shimmer settings is visible
+      When I read the examples from top to bottom
+      Then the rows appear in this order
+        | Position | Label |
+        | 1 | Faster highlight sweep |
+        | 2 | Wider highlight band |
+        | 3 | Right-to-left sweep |
+        | 4 | Semantic primary highlight |
+        | 5 | Play the highlight once |
+        | 6 | Loading is disabled |
+
+  Rule: “ChatGPT · Thinking” stays readable without a moving highlight
+
+    Scenario: Read the loading text with reduced motion
+      Given Reduce Motion is on
+      When I open Marker
+      Then “ChatGPT · Thinking” stays readable without a moving highlight
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Read a delivery status
@@ -176,6 +335,19 @@ Feature: Read a delivery status
       Given the Alignment section is open
       When I inspect Delivered
       Then the status sits at the trailing edge
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – The faster highlight repeats every 900 milliseconds while the text and separator stay fixed
+
+```gherkin
+Rule: The faster highlight repeats every 900 milliseconds while the text and separator stay fixed
+Scenario: Distinguish sweep speed from width
+  Given the animated markers are visible
+  When I follow the highlight across the faster example
+  Then the band repeats after 900 milliseconds
+  And the text and separator stay stationary
 ```
 
 ## Verbs (actions)
@@ -200,7 +372,7 @@ I2. Repeating an observation leaves the status text and busy state unchanged.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -252,7 +424,7 @@ Implementation requires owner approval. [Return to the story](../STORY.md).
 
 [Section measurements and limits](../checks/04-acceptance/visuals.md) · [Light Kit image](../../../design/explorer-review/reference/light/44-marker.jpg)
 
-Run all 13 [gallery cases](../checks/04-acceptance/gallery.feature) in both modes.
+Run all 13 [gallery cases](#scenarios) in both modes.
 Compare ten sections and 34 rows. Keep Retry with the failed send only.
 The Status failure has no action. Neither button has a Kit callback.
 The loading examples appear together. Exclude Project files, Start loading and reset controls from detail.

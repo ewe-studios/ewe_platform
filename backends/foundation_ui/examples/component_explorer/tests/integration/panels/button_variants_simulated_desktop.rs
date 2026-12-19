@@ -213,3 +213,31 @@ fn enter(desktop: &mut HeadlessDesktop, control: Control) {
     assert!(desktop.enter_named(name), "Activate {name}");
     desktop.redraw();
 }
+
+fn check_info_icon_loading(desktop: &mut HeadlessDesktop) {
+    let glyph = "icon-button-secondary-glyph";
+    let spinner = "icon-button-secondary-busy";
+    assert!(desktop.named_bounds(glyph).is_some(), "Info at rest");
+    assert!(desktop.named_bounds(spinner).is_none());
+
+    enter(desktop, Control::Option(GalleryOption::Loading));
+    assert!(desktop.named_bounds(glyph).is_none());
+    assert!(
+        desktop.named_bounds(spinner).is_some(),
+        "Loading replaces Info"
+    );
+
+    enter(desktop, Control::Option(GalleryOption::Loading));
+    assert!(desktop.named_bounds(glyph).is_some(), "Loading clears");
+    assert!(desktop.named_bounds(spinner).is_none());
+}
+
+#[valtron_test]
+async fn local_info_icon_restores_after_loading() {
+    check_info_icon_loading(&mut open_gallery(false).await);
+}
+
+#[valtron_test]
+async fn in_process_server_info_icon_restores_after_loading() {
+    check_info_icon_loading(&mut open_gallery(true).await);
+}

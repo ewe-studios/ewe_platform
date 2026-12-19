@@ -99,19 +99,29 @@ def check_map(assignments, sources, errors):
 def check_feature(path, body, errors):
     blocks = re.findall(r"^```gherkin[ \t]*\n(.*?)^```[ \t]*$", body, re.M | re.S | re.I)
     scenario_heading = r"^[ \t]*Scenario(?: Outline)?:"
+    step_pattern = r"^[ \t]*(Given|When|Then)[ \t]+\S"
+    background_pattern = r"^[ \t]*Background:[^\n]*\n(.*)"
     rules = 0
     for block in blocks:
         parts = re.split(r"^[ \t]*Rule:[ \t]+\S.*$", block, flags=re.M)
         rules += len(parts) - 1
         if re.search(scenario_heading, parts[0], re.M):
             errors.append(f"{path}: scenario before a named Rule")
+        feature_background = re.search(background_pattern, parts[0], re.M | re.S)
         for rule in parts[1:]:
             scenarios = re.split(scenario_heading + r"[ \t]+(\S.*)$", rule, flags=re.M)
             if len(scenarios) == 1:
                 errors.append(f"{path}: Rule needs a named Scenario")
+            rule_background = re.search(background_pattern, scenarios[0], re.M | re.S)
+            setup = [
+                word for background in (feature_background, rule_background) if background
+                for word in re.findall(step_pattern, background[1], re.M)
+            ]
             for title, steps in zip(scenarios[1::2], scenarios[2::2]):
-                words = re.findall(r"^[ \t]*(Given|When|Then)[ \t]+\S", steps, re.M)
-                if not re.fullmatch(r"G+(W+T+)+", "".join(word[0] for word in words)):
+                words = re.findall(step_pattern, steps, re.M)
+                # An initial observation can verify setup before the first action.
+                order = "".join(word[0] for word in setup + words)
+                if "When" not in words or not re.fullmatch(r"G+T*(W+T+)+", order):
                     errors.append(f"{path}: {title} needs Given, When and Then in order")
     if not rules:
         errors.append(f"{path}: expected a named Rule in a Gherkin block")

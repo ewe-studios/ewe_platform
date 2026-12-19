@@ -1,5 +1,47 @@
 # Findings
 
+## Compare the editor with the reference
+
+A final line break creates an empty entry when the comparison splits text at every newline.
+The numbered source has 64 lines. Check the last number and the four changes separately.
+The first Editor run measures a width of 400 points. The reference width is 854 points.
+The detail view applies the ordinary field width limit to the code surface.
+Give each editor the available space and keep the toolbar outside the scrolling source.
+A drag to the end of 72 can select only 7 when the pointer position falls inside the last digit.
+Use the nearer edge of the character. Verify the selection and the position of the caret after typing.
+The signed field update changes the value in place. The Options control keeps its original signed action.
+
+## Desktop width and page layout
+
+The [prototype](design/gallery/desktop-review-proposal.html) defines the navigation. The Kit captures show the component examples.
+The native desktop host originally shares one width threshold between navigation and grid layout.
+A 728-point window hides the sidebar and wordmark. A detail view also replaces the card grid.
+Use a separate navigation threshold. Check the actual window width and route before comparing the result.
+
+## Button focus and activation
+
+The Button example shows Info in the second icon position. Loading changes the symbol and blocks activation.
+The [keyboard requirements](stories/02-button/features/03-story.md#pointer-and-keyboard-checks-that-still-need-live-evidence) keep Loading in the tab order.
+Only Disabled prevents a new focus request. A permanent spinner cannot represent all three states.
+The desktop host normally uses a tap handler to identify a button that accepts focus.
+
+## Related story checks
+
+The updated list example starts in French. The product updates example starts in English.
+One shared document carries the French label Bouton into the next case.
+Open a new document per panel. Check the same panel title before and after the related story.
+A correct route does not establish whether that story demonstrates the right control.
+
+## Feature examples and visual evidence
+
+A link from a feature to an acceptance file hides the complete example from the reader.
+Keep the example with its rule. Link the check back to that section.
+A screenshot of Settings shows the General page. It cannot establish where keyboard focus moves after Reveal Auto Update.
+A shared screenshot identifies the parent page. Check the named component before using that image as evidence.
+
+The Carousel reports a local origin for the viewport. The input driver needs window coordinates.
+Use the scroll handle to find the window position before comparing the border or clicking a projected control.
+
 ## Headless input and rendering
 
 The Foundation desktop simulator can check named controls without a visible window.

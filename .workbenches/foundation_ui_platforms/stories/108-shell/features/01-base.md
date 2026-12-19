@@ -4,6 +4,12 @@
 
 This example tracks the feed and board snapshots. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Rust, JavaScript · gpui-shell, Render frequency, Native motion · gpui-shell, Where the boundary is (partial)](../../../design/explorer-review/reference/light/63-shell-visual-only.jpg)](../../../design/explorer-review/reference/light/63-shell-visual-only.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -60,4 +66,4 @@ Implementation requires owner approval. [Return to the story](../STORY.md).
 
 A tick updates all ten quotes. Off and repaint alone preserve tick, price and volume.
 Selecting Quotes · 16 ms twice leaves one timer. At 15 milliseconds the tick remains zero. At 16 it becomes one.
-[Watch and feed cases](../checks/04-acceptance/gallery.feature)
+[Watch and feed cases](03-story.md#scenarios)

@@ -1,9 +1,13 @@
 # Feature: Shell — Story
 
+## Context
+
+This example tracks the feed and board snapshots. Kit registers `ShellStory` for this panel. Use the desktop gallery only. Compare Off, both quote rates and repaint alone. Repainting alone must not change prices. Compare the Rust and JavaScript boards.
+
 <!-- kit-reference-start -->
 ## Kit reference for Shell
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/shell_story.rs`.
@@ -156,15 +160,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The board contains ten symbols. The initial feed moves prices every 50 milliseconds. Quotes also offers 16 milliseconds.
 Repaint only redraws every 16 milliseconds without moving prices. Off stops the feed. The sampling interval is one second.
 
-```gherkin
-Rule: Watch all selects all ten symbols
-Scenario: Watch the entire quote board
-  Given no symbols are watched and Clear is disabled
-  When I choose Watch all
-  Then all ten symbols become watched
-  And Watch all becomes unavailable
-  And Clear becomes available
-```
+[See the scenarios for Watch all selects all ten symbols](#scenario-reference-1).
 
 ### Open Shell from the gallery
 
@@ -222,22 +218,7 @@ During that interval, show “Reading the session…” and disable Summary. The
 Show the leading symbol and percentage, the trailing symbol and percentage, then “avg” and the mean percentage.
 Separate these three parts with centered dots. Without a summary or watched rows, show “Nothing on the watchlist”.
 
-```gherkin
-Rule: Quote updates and board drawing can pause independently
-Scenario: Keep one board still
-  Given both boards show live quotes
-  When I pause the script board
-  Then its button reads "Resume"
-  And its tick count and values stay fixed
-  And the Rust board continues to receive quotes
-
-Scenario: Stop price changes but keep drawing
-  Given both boards follow the feed
-  When I choose Repaint only · 16 ms
-  Then both boards retain their prices and volumes
-  And the frame count increases
-  And the script render rate reaches zero after a full quiet sample
-```
+[See the scenarios for Quote updates and board drawing can pause independently](#scenario-reference-2).
 
 ### Motion positions and timing
 
@@ -269,26 +250,7 @@ A spring response describes the speed of movement. Damping controls how quickly 
 | Width | 260 | Ease out | 300 | 0.8 |
 | Opacity | 180 | Ease out | 220 | 1 |
 
-```gherkin
-Rule: The motion card uses a transition outward and a spring on return
-Scenario: Move the card toward LIVE TICK
-  Given Transition has the check
-  And the card starts below OPEN
-  When I choose Run motion
-  Then the action reads "Send back"
-  And the card reaches full opacity before it reaches full width
-  And the left edge finishes last at 200 pixels
-  And the right edge stops at 348 pixels
-
-Scenario: Return with a spring
-  Given the card rests below LIVE TICK
-  And Spring has the check
-  When I choose Send back
-  Then the left edge settles at 20 pixels
-  And the width settles at 132 pixels
-  And opacity returns to 72 percent
-  And the action reads "Run motion"
-```
+[See the scenarios for The motion card uses a transition outward and a spring on return](#scenario-reference-3).
 
 
 ### Live Kit observation on Mac
@@ -310,26 +272,138 @@ The price remains $228.26. The small Live label and percentage have very low con
 Selecting Spring and choosing Send back returns the card toward OPEN. Spring retains its check. The action reads Run motion again.
 The Rust pause message stays visible throughout. The timing table above gives the source values.
 
-```gherkin
-Rule: Card motion operates independently of quote updates
-Scenario: Keep motion independent of the quote board
-  Given the Rust board shows Resume
-  And the motion card rests at LIVE TICK
-  And Spring has the check
-  When I choose Send back
-  Then the card returns to OPEN
-  And the button reads "Run motion"
-  And the Rust board remains paused
-  And the script board continues to receive quotes
-```
+[See the scenarios for Card motion operates independently of quote updates](#scenario-reference-4).
 
 <!-- kit-reference-end -->
 
-## Context
-
-This example tracks the feed and board snapshots. Kit registers `ShellStory` for this panel. Use the desktop gallery only. Compare Off, both quote rates and repaint alone. Repainting alone must not change prices. Compare the Rust and JavaScript boards.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Shell in the component gallery
+
+  Background:
+    Given a fresh desktop session in Local or in-process Server mode
+
+  Rule: Rust and JavaScript quote boards share the same market
+
+    Scenario: Open Shell
+      Given I have the component gallery open
+      When I open Shell
+      Then Rust and JavaScript quote boards share the same market
+      And Render frequency, Native motion · gpui-shell and Where the boundary is follow in order
+      And no Activity or Events feed appears
+      And the initial feed updates quotes every 50 milliseconds
+
+  Rule: Apple AAPL.US, NVIDIA NVDA.US, Microsoft MSFT.US, Tesla TSLA.US and Amazon AMZN.US appear first
+
+    Scenario: Read the company and symbol pairs
+      Given the market is visible
+      When I read the company and symbol pairs
+      Then Apple AAPL.US, NVIDIA NVDA.US, Microsoft MSFT.US, Tesla TSLA.US and Amazon AMZN.US appear first
+      And Alphabet GOOGL.US, Meta META.US, Tencent 700.HK, Alibaba 9988.HK and HSBC 0005.HK follow
+
+  Rule: Both boards show the same Last, signed percentage under Change, Volume, direction and watched state
+
+    Scenario: Compare each quote
+      Given the boards show the same update
+      When I compare each quote
+      Then both boards show the same Last, signed percentage under Change, Volume, direction and watched state
+      And the first tick shows AAPL.US 214.46 +0.08% 1,408 and TSLA.US 249.55 -0.11% 77
+      And no separate amount column appears
+
+  Rule: Both boards show 1 / 10 watched and one dot beside AAPL.US
+
+    Scenario: Watch Apple
+      Given the watchlist is empty
+      When I watch Apple
+      Then both boards show 1 / 10 watched and one dot beside AAPL.US
+
+  Rule: Both boards show 10 / 10 watched with one dot per row and Watch all disabled
+
+    Scenario: Choose Watch all
+      Given one quote is watched
+      When I choose Watch all
+      Then both boards show 10 / 10 watched with one dot per row and Watch all disabled
+
+  Rule: Both boards clear their marks and show Nothing on the watchlist with Clear disabled
+
+    Scenario: Choose Clear
+      Given all quotes are watched
+      When I choose Clear
+      Then both boards clear their marks and show Nothing on the watchlist with Clear disabled
+
+  Rule: Resume replaces Pause only on that board
+
+    Scenario: Pause the board
+      Given quotes are moving
+      When I pause the board
+      Then Resume replaces Pause only on that board
+      And its tick and quotes stay fixed while the other board advances
+
+  Rule: Pause returns and the board matches the live tick and quotes before another tick
+
+    Scenario: Choose Resume
+      Given the board is paused
+      When I choose Resume
+      Then Pause returns and the board matches the live tick and quotes before another tick
+
+  Rule: Both ticks, prices and volumes stay fixed and the detail reads “nothing is driving the board”
+
+    Scenario: Choose Off
+      Given the feed is active
+      When I choose Off
+      Then both ticks, prices and volumes stay fixed and the detail reads “nothing is driving the board”
+      And the panel explains “No feed: hovering the script panel draws frames and runs no script.”
+
+  Rule: The frame count increases while prices stay unchanged
+
+    Scenario: Choose Repaint only at 16 milliseconds
+      Given the feed is off
+      When I choose Repaint only at 16 milliseconds
+      Then the frame count increases while prices stay unchanged
+
+  Rule: Only Quotes · 16 ms is selected and the next tick arrives after 16 milliseconds
+
+    Scenario: Choose Quotes at 16 milliseconds
+      Given the feed is repainting
+      When I choose Quotes at 16 milliseconds
+      Then only Quotes · 16 ms is selected and the next tick arrives after 16 milliseconds
+      And selecting it again keeps two boards and one feed
+
+  Rule: The script summary clears and both boards keep Apple watched at tick 1
+
+    Scenario: Reload script
+      Given I watch Apple and stop the feed at tick 1
+      And Summary shows “MSFT.US +0.08% · TSLA.US -0.11% · avg +0.02%”
+      When I reload script
+      Then the script summary clears and both boards keep Apple watched at tick 1
+
+  Rule: Transition ✓ and Run motion return with the card at OPEN and Apple still watched
+
+    Scenario: Reload motion
+      Given I watch Apple and run Spring to LIVE TICK
+      When I reload motion
+      Then Transition ✓ and Run motion return with the card at OPEN and Apple still watched
+
+  Rule: Only the chosen mode shows ✓ and neither the card nor feed changes
+
+    Scenario: Change the motion mode
+      Given the quote feed is active
+      When I change the motion mode
+      Then only the chosen mode shows ✓ and neither the card nor feed changes
+
+  Rule: Frames drawn shows a positive rate while Script renders reads 0/s
+
+    Scenario: Read the settled repaint counters
+      Given Repaint only · 16 ms is selected and no other input changes the view
+      When I observe the next complete reporting interval
+      Then Frames drawn shows a positive rate while Script renders reads 0/s
+      And the feed reads “the view is redrawn every 16 ms”
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Compare live and paused prices
@@ -345,6 +419,83 @@ Feature: Compare live and paused prices
       Given one board is paused
       When I resume the paused board
       Then it shows current quotes again
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Watch all selects all ten symbols
+
+```gherkin
+Rule: Watch all selects all ten symbols
+Scenario: Watch the entire quote board
+  Given no symbols are watched and Clear is disabled
+  When I choose Watch all
+  Then all ten symbols become watched
+  And Watch all becomes unavailable
+  And Clear becomes available
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Quote updates and board drawing can pause independently
+
+```gherkin
+Rule: Quote updates and board drawing can pause independently
+Scenario: Keep one board still
+  Given both boards show live quotes
+  When I pause the script board
+  Then its button reads "Resume"
+  And its tick count and values stay fixed
+  And the Rust board continues to receive quotes
+
+Scenario: Stop price changes but keep drawing
+  Given both boards follow the feed
+  When I choose Repaint only · 16 ms
+  Then both boards retain their prices and volumes
+  And the frame count increases
+  And the script render rate reaches zero after a full quiet sample
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – The motion card uses a transition outward and a spring on return
+
+```gherkin
+Rule: The motion card uses a transition outward and a spring on return
+Scenario: Move the card toward LIVE TICK
+  Given Transition has the check
+  And the card starts below OPEN
+  When I choose Run motion
+  Then the action reads "Send back"
+  And the card reaches full opacity before it reaches full width
+  And the left edge finishes last at 200 pixels
+  And the right edge stops at 348 pixels
+
+Scenario: Return with a spring
+  Given the card rests below LIVE TICK
+  And Spring has the check
+  When I choose Send back
+  Then the left edge settles at 20 pixels
+  And the width settles at 132 pixels
+  And opacity returns to 72 percent
+  And the action reads "Run motion"
+```
+
+<a id="scenario-reference-4"></a>
+
+### Kit reference – Card motion operates independently of quote updates
+
+```gherkin
+Rule: Card motion operates independently of quote updates
+Scenario: Keep motion independent of the quote board
+  Given the Rust board shows Resume
+  And the motion card rests at LIVE TICK
+  And Spring has the check
+  When I choose Send back
+  Then the card returns to OPEN
+  And the button reads "Run motion"
+  And the Rust board remains paused
+  And the script board continues to receive quotes
 ```
 
 ## Verbs (actions)
@@ -371,7 +522,7 @@ I2. Reading a paused board preserves its frozen prices until the board resumes.
 
 [Section measurements and visual checks](../checks/04-acceptance/visuals.md)
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

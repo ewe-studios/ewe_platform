@@ -6,6 +6,12 @@ The base control specifies the Button Group result for a consumer that has no re
 
 [Source evidence](../research/01-source.md)
 
+<!-- story-kit-preview-start -->
+[![Horizontal, vertical and selection groups in the second Button image](../../../design/explorer-review/reference/light/10-button-page2.jpg)](../../../design/explorer-review/reference/light/10-button-page2.jpg)
+
+Shared Kit page. The image shows the surrounding gallery context. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

@@ -52,7 +52,7 @@ Selecting five here leaves Default at three. Selecting four in Default then show
 Check actual glyph paths, painted tint during hover, font metrics, focus ring, border shade, corner radius and antialiasing in captures.
 Named elements cannot prove the absence of anonymous duplicates, extra captions or content below Color.
 Check clipping at narrow widths, menu placement and the dark palette separately. No dark Rating capture exists.
-The still image cannot prove dispatch counts or state transitions. Run the [interaction cases](gallery.feature) in both modes.
+The still image cannot prove dispatch counts or state transitions. Run the [interaction cases](../../features/03-story.md#scenarios) in both modes.
 
 ## Painted star comparison
 

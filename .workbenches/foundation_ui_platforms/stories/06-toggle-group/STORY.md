@@ -13,6 +13,12 @@ I use Toggle Group in an application to choose one period or several formats.
 
 I can choose one period or several formats on each supported device.
 
+<!-- story-kit-preview-start -->
+[![toggle group in the Kit gallery, 80-toggle with light theme](../../design/explorer-review/reference/light/80-toggle.jpg)](../../design/explorer-review/reference/light/80-toggle.jpg)
+
+toggle group in the Kit gallery, 80-toggle with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Toggle Group control.

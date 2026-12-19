@@ -1,6 +1,6 @@
 # Marker visual checks
 
-[Kit source index](../../research/01-source.md) · [Exact page and section descriptions in case 9](gallery.feature)
+[Kit source index](../../research/01-source.md) · [Exact page and section descriptions in case 9](../../features/03-story.md#scenarios)
 
 Compare the English detail in Local and signed Server modes. Read the sections below in order.
 A row means one example, including its icon and any adjacent action.
@@ -136,7 +136,7 @@ Confirm all 34 rows manually to detect extra unnamed content. Check both Today l
 
 1. Open the English Marker detail in Kit and Explorer. Select Default Light and turn off Reduce Motion.
 2. Match the reference scale and window size. Compare the first five sections before scrolling.
-3. Compare each Status label and icon with the color table in [case 2](gallery.feature).
+3. Compare each Status label and icon with the color table in [case 2](../../features/03-story.md#scenarios).
 4. Inspect the foreground before blending. Use the theme values above. Compression and smoothing change edge pixels in the image.
 5. Verify a green check inside a circle, rotating muted spinner, muted bell and red circled information symbol in order.
 6. Reject swapped colors, tinted backgrounds, extra icons, stationary spinners or a second Retry.

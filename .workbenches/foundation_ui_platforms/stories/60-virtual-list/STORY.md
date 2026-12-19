@@ -13,6 +13,12 @@ I use the component explorer to learn how VirtualList works.
 
 As an application user, I want to reach a distant row without rendering the entire list.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Dataset, Axis, Top, Row 50, Center 25, Bottom, Visible range and numbered grid](../../design/explorer-review/reference/light/84-virtuallist.jpg)](../../design/explorer-review/reference/light/84-virtuallist.jpg)
+
+Light theme. Dataset, Axis, Top, Row 50, Center 25, Bottom, Visible range and numbered grid. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The Standard data set and Both axes are selected.
@@ -22,7 +28,7 @@ The Standard data set and Both axes are selected.
 - The visible range includes row 50 and excludes row 1.
 - Row 25 appears in the middle of the viewport.
 
-- Check the [five grid states](checks/04-acceptance/visuals.md) and [17 gallery examples](checks/04-acceptance/gallery.feature).
+- Check the [five grid states](checks/04-acceptance/visuals.md) and [17 gallery examples](features/03-story.md#scenarios).
 
 ## Examples
 

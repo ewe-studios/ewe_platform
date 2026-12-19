@@ -4,6 +4,12 @@
 
 This example tracks the introduction and selection. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Light theme. GPUI Kit, English and Chinese links, documentation, dependency tree, Features through Code Editor](../../../design/explorer-review/reference/light/01-introduction.jpg)](../../../design/explorer-review/reference/light/01-introduction.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

@@ -1,7 +1,7 @@
 # Dialog visual checks
 
 Compare Local and signed Server with the four original Kit images. Use English and the matching theme.
-The [scenarios](gallery.feature) define the actions. The [source index](../../research/01-source.md) identifies the Kit revision.
+The [scenarios](../../features/03-story.md#scenarios) define the actions. The [source index](../../research/01-source.md) identifies the Kit revision.
 
 ## Measured screenshot pixels
 

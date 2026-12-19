@@ -13,6 +13,12 @@ I use Toolbar Group in an application to find related toolbar actions together.
 
 I can find related toolbar actions together on each supported device.
 
+<!-- story-kit-preview-start -->
+[![toolbar group in the Kit gallery, 81-toolbar with light theme](../../design/explorer-review/reference/light/81-toolbar.jpg)](../../design/explorer-review/reference/light/81-toolbar.jpg)
+
+toolbar group in the Kit gallery, 81-toolbar with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Toolbar Group control.

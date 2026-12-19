@@ -1,9 +1,15 @@
 # Message — Gallery acceptance
 
+## Context
+
+Kit registers `MessageStory` for this example. See the [source record](../research/01-source.md).
+
+Retry belongs to the failed response. Open belongs to the attached document.
+
 <!-- kit-reference-start -->
 ## Kit reference for Message
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/message_story.rs`.
@@ -145,15 +151,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 The first message pairs Alice and 10:24 AM with “Can you review this?” and Read. The reply pairs You and 10:25 AM with Delivered.
 
-```gherkin
-Rule: Message metadata stays with its sender
-Scenario: Keep sender metadata on the correct side
-  Given both messages appear in Alignment
-  When I read the outgoing reply
-  Then I see "Sure — I will send notes shortly."
-  And You, 10:25 AM and Delivered align with that reply
-  And Read stays with Alice
-```
+[See the scenarios for Message metadata stays with its sender](#scenario-reference-1).
 
 ### Open Message from the gallery
 
@@ -162,15 +160,7 @@ Scenario: Keep sender metadata on the correct side
 The desktop sidebar places **Message** at position 45, counting Introduction as the first page.
 The filter `message` returns Message, MessageScroller in that order. Initially it opens Message.
 
-```gherkin
-Rule: The exact Message title opens message examples
-Scenario: Choose Message among matching titles
-  Given the sidebar search contains "message"
-  When I choose the row named "Message"
-  Then the highlighted row, heading and status name all read "Message"
-  And the sidebar search still contains "message"
-  And the body shows the Message example
-```
+[See the scenarios for The exact Message title opens message examples](#scenario-reference-2).
 
 ### Live Kit observation on Mac
 
@@ -214,13 +204,160 @@ The footer “Read by 3 people” belongs to that bubble. Keep the avatar name s
 
 <!-- kit-reference-end -->
 
-## Context
-
-Kit registers `MessageStory` for this example. See the [source record](../research/01-source.md).
-
-Retry belongs to the failed response. Open belongs to the attached document.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Message in the component gallery
+
+  Background:
+    Given I start a fresh Local or signed Server gallery in English
+
+  Rule: Alice at 10:24 AM asks Can you review this? with Read on the incoming side
+
+    Scenario: Open Message
+      Given I have the component gallery open
+      When I open Message
+      Then Alice at 10:24 AM asks Can you review this? with Read on the incoming side
+      And You at 10:25 AM answers Sure — I will send notes shortly. with Delivered on the outgoing side
+
+  Rule: Alice Chen uses a portrait source and Jordan Park shows JP
+
+    Scenario: Compare the sender slots
+      Given Avatar is visible
+      When I compare the sender slots
+      Then Alice Chen uses a portrait source and Jordan Park shows JP
+      And the transparent third slot keeps all three bubbles aligned
+
+  Rule: ST sits beside “Your issue has been assigned to the team.” under Support · 10:42 AM
+
+    Scenario: Read the support message
+      Given Header and footer is visible
+      When I read the support message
+      Then ST sits beside “Your issue has been assigned to the team.” under Support · 10:42 AM
+      And Read by 3 people follows that text and You · Just now precedes the reply
+
+  Rule: The previous focus target loses its focus ring
+
+    Scenario Outline: Tab from <source> to <target>
+      Given Actions shows “The install failure is coming from the workspace package.”
+      And Copy, Heart and Star appear in order below that message
+      And the separate failed response shows Failed to send beside Retry
+      And only <source> has keyboard focus
+      When I press Tab once
+      Then <source> loses its focus ring
+      And only <target> has focus on <control> under <owner>
+      And neither message changes and no button activates
+
+      Examples:
+        | source       | target       | control     | owner               |
+        | Copy message | Like message | Heart       | the install message |
+        | Like message | Save message | Star        | the install message |
+        | Save message | Retry        | Retry text  | the failed response |
+
+  Rule: The clipboard still contains “Private note”
+
+    Scenario Outline: Press Enter on <action>
+      Given Actions shows the install message above the failed response
+      And <action> has focus on <icon> under the install message
+      And the clipboard contains “Private note”
+      When I press Enter once
+      Then the clipboard still contains “Private note”
+      And Copy, Heart and Star keep their original appearance and order
+      And the install message remains above the failed response with Failed to send and Retry
+
+      Examples:
+        | action       | icon  |
+        | Copy message | Copy  |
+        | Like message | Heart |
+        | Save message | Star  |
+
+  Rule: Failed to send and Retry belong to that response only
+
+    Scenario: Inspect its footer
+      Given the response could not be sent
+      When I inspect its footer
+      Then Failed to send and Retry belong to that response only
+      And no draft editor or file retry appears
+
+  Rule: The image sits above “Can you use this image on the cover?” on the right
+
+    Scenario: Read the two messages
+      Given the attachment example is visible
+      When I read the two messages
+      Then the image sits above “Can you use this image on the cover?” on the right
+      And the left reply reads “Done. Here is the updated report.”
+      And Alice’s avatar shows AL beside the file row
+      And a document icon precedes the sales-dashboard.pdf title above “PDF · 2.4 MB”
+      And the 1141 by 1399 light view shortens the title after “sales-dashboa” with an ellipsis
+      And Open follows the file details without covering them
+
+  Rule: Open sends no link request
+
+    Scenario: Press Enter on Open
+      Given Open has focus beside sales-dashboard.pdf in the Attachment reply
+      And the image preview belongs to the cover question
+      When I press Enter once
+      Then Open sends no link request
+      And the preview remains separate from sales-dashboard.pdf with PDF · 2.4 MB and Open
+
+  Rule: Assistant and Just now precede the review, the thumbs-up count reads 2 and Response complete closes the group
+
+    Scenario: Read the assistant response
+      Given Multiple bubbles is visible
+      When I read the assistant response
+      Then Assistant and Just now precede the review, the thumbs-up count reads 2 and Response complete closes the group
+
+  Rule: The second bubble still shows 👍 2
+
+    Scenario: Press Enter on Like this response
+      Given the second assistant bubble shows 👍 2 with focus on Like this response
+      And the first assistant bubble has no reaction
+      When I press Enter once
+      Then the second bubble still shows 👍 2
+      And the first bubble has no reaction and Response complete remains below the pair
+
+  Rule: I attached the draft. precedes The second page needs attention.
+
+    Scenario: Read Group and Custom style
+      Given the grouped draft is visible
+      When I read Group and Custom style
+      Then I attached the draft. precedes The second page needs attention.
+      And System precedes The conversation has been archived. and Just now follows it on the padded surface
+      And Ghost surface places System and Just now above the same notice with No further action required below
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Compose sender identity, metadata, rich content, and message actions. |
+        | Alignment | The message owns alignment for all of its named slots. |
+        | Avatar | Use sender avatars, initials, or an empty slot to preserve alignment. |
+        | Header and footer | Compose sender metadata, timestamps, and delivery status explicitly. |
+        | Actions | Keep copy, feedback, and retry actions keyboard-accessible. |
+        | Attachment | Mix image previews, file attachments, and text within one message. |
+        | Multiple bubbles | A message can hold multiple surfaces, reactions, and long-form text. |
+        | Group | Group consecutive messages while keeping each row composable. |
+        | Custom style | Every structural part accepts GPUI style refinements. |
+        | Ghost surface | Typed ghost bubbles automatically remove metadata insets. |
+
+  Rule: Failed to send and Retry remain below that response
+
+    Scenario: Activate its Retry action
+      Given the Actions sample reads Failed to send
+      And Retry has focus below “The response could not be sent.”
+      And Attachment shows the cover preview and sales-dashboard.pdf
+      When I press Enter once
+      Then Failed to send and Retry remain below that response
+      And the same response remains without a network result or new message
+      And the image and report under Attachment stay separate
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Distinguish the failed response from the attachment
@@ -238,9 +375,37 @@ Feature: Distinguish the failed response from the attachment
       Then The reply shows sales-dashboard.pdf, “PDF · 2.4 MB” and Open
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Message metadata stays with its sender
+
+```gherkin
+Rule: Message metadata stays with its sender
+Scenario: Keep sender metadata on the correct side
+  Given both messages appear in Alignment
+  When I read the outgoing reply
+  Then I see "Sure — I will send notes shortly."
+  And You, 10:25 AM and Delivered align with that reply
+  And Read stays with Alice
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact Message title opens message examples
+
+```gherkin
+Rule: The exact Message title opens message examples
+Scenario: Choose Message among matching titles
+  Given the sidebar search contains "message"
+  When I choose the row named "Message"
+  Then the highlighted row, heading and status name all read "Message"
+  And the sidebar search still contains "message"
+  And the body shows the Message example
+```
+
 ## Scope
 
-Use the [full gallery scenarios](../checks/04-acceptance/gallery.feature) for the remaining sections, values and interactions.
+Use the [full gallery scenarios](#scenarios) for the remaining sections, values and interactions.
 
 ## Invariants
 
@@ -248,7 +413,7 @@ Retry belongs to the failed response. Open belongs to the attached document.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

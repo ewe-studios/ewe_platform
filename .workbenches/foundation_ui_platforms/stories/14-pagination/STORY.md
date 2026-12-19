@@ -13,6 +13,12 @@ I use Pagination in an application to move through numbered result pages.
 
 I can move through numbered result pages on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Visible Pages, Compact Style, Disabled](../../design/explorer-review/reference/light/51-pagination.jpg)](../../design/explorer-review/reference/light/51-pagination.jpg)
+
+Light theme. Default, Visible Pages, Compact Style, Disabled. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Pagination control.
@@ -83,4 +89,4 @@ I open [four sections in Kit order](checks/04-acceptance/visuals.md) at Medium.
 I select 6 in Default and 50 in Visible Pages. I use the left compact arrow twice.
 I change the size from Small to Large. I still have pages 6, 50, 1 and 4.
 I cannot move past either endpoint or change the disabled example.
-The [eleven examples](checks/04-acceptance/gallery.feature) give the individual inputs and results.
+The [eleven examples](features/03-story.md#scenarios) give the individual inputs and results.

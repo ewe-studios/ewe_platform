@@ -1,9 +1,32 @@
 # DataTable — Story
 
+## Context
+
+Compare one stock table with the [measured Kit sections](../checks/04-acceptance/visuals.md).
+Use the [27 gallery cases](#scenarios) in both delivery modes.
+
+The gallery registers [DataTableStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L86). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1314).
+
+## Verbs (actions)
+
+- Choose “Cell 5:3” from Go To.
+
+## Scope
+
+Use the controls and examples named below in the component explorer or the linked shared example.
+
+## Laws
+
+- The target cell enters the viewport.
+
+## Invariants
+
+- Scrolling leaves the column order unchanged.
+
 <!-- kit-reference-start -->
 ## Kit reference for DataTable
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/data_table_story.rs`.
@@ -104,14 +127,7 @@ Read each source location from the Kit `crates` directory.
 The table waits one second before adding 200 stocks. The loading state clears after each batch.
 Stop requesting batches when the total reaches 6,000. The separate refresh timer checks for updates every 33 milliseconds.
 
-```gherkin
-Rule: Lazy loading appends the next table batch
-Scenario: Finish a lazy batch
-  Given lazy loading is active and the table has 5,800 stocks
-  When I scroll to the loading boundary
-  Then loading ends with 6,000 stocks
-  And scrolling to the end again adds no stocks
-```
+[See the scenarios for Lazy loading appends the next table batch](#scenario-reference-1).
 
 ### Open DataTable from the gallery
 
@@ -120,15 +136,7 @@ Scenario: Finish a lazy batch
 The desktop sidebar places **DataTable** at position 20, counting Introduction as the first page.
 The filter `table` returns DataTable, Table in that order. Initially it opens DataTable.
 
-```gherkin
-Rule: The exact DataTable title opens data table examples
-Scenario: Choose DataTable among matching titles
-  Given the sidebar search contains "table"
-  When I choose the row named "DataTable"
-  Then the highlighted row, heading and status name all read "DataTable"
-  And the sidebar search still contains "table"
-  And the body shows the DataTable example
-```
+[See the scenarios for The exact DataTable title opens data table examples](#scenario-reference-2).
 
 ### Keep the table position during a theme preview
 
@@ -183,25 +191,7 @@ Go To puts Top and Bottom above a divider. Cell 5:3 and Cell 10:7 follow it.
 Export CSV opens a path chooser in Downloads with `export.csv` as the suggested file name.
 CSV means comma-separated values.
 
-```gherkin
-Rule: Table navigation and cell actions reach off-screen columns
-Scenario: Go to a cell outside the current view
-  Given the columns retain their initial order and the last row is visible
-  When I choose Cell 5:3
-  Then the sixth row comes into view
-  And the selected cell is in Symbol
-
-Scenario: Keep Price after the extra columns
-  Given the original 45 columns appear with fixed columns active
-  When I choose 4 under Extra Columns
-  Then four additional columns follow 250d Ranking
-  And Price remains the last of 49 columns
-
-Scenario: Read the second cell shortcut
-  Given the columns retain their initial order
-  When I choose Cell 10:7
-  Then row eleven comes into view with Turnover selected
-```
+[See the scenarios for Table navigation and cell actions reach off-screen columns](#scenario-reference-3).
 
 Refresh Data considers only the first 2,000 rows every 33 milliseconds. The affected quotes vary with each update.
 Descending Symbol uses symbol order. Descending Chg and Chg% both use the raw change. Other directions restore identifier order.
@@ -213,41 +203,262 @@ Kit `data_table_story.rs` offers 48px, Large, Medium, Small and XSmall in the Si
 Header Row Height offers Default, 40px and 48px.
 Rows offers 100, 500, 5,000, 10,000 and 1,000,000. The trigger shows the row count without grouping commas.
 
-```gherkin
-Rule: A row menu applies to its source row
-Scenario: Read the first row menu
-  Given the first data row is visible
-  When I open its secondary menu
-  Then Selected Row: 0 appears above a divider
-  And the remaining commands read Size 48px, Size Large, Size Medium, Size Small and Size XSmall
-```
+[See the scenarios for A row menu applies to its source row](#scenario-reference-4).
 
 <!-- kit-reference-end -->
 
-## Context
-
-Compare one stock table with the [measured Kit sections](../checks/04-acceptance/visuals.md).
-Use the [27 gallery cases](../checks/04-acceptance/gallery.feature) in both delivery modes.
-
-The gallery registers [DataTableStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L86). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/data_table_story.rs#L1314).
-
-## Verbs (actions)
-
-- Choose “Cell 5:3” from Go To.
-
-## Scope
-
-Use the controls and examples named below in the component explorer or the linked shared example.
-
-## Laws
-
-- The target cell enters the viewport.
-
-## Invariants
-
-- Scrolling leaves the column order unchanged.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: DataTable in the component gallery
+
+  Rule: Open DataTable. The toolbar has Size, Header Row Height, Rows, Extra Columns, Options, Go To and Export CSV
+
+    Scenario: Open DataTable
+      Given I have the component gallery open
+      When I open DataTable
+      Then the toolbar has Size, Header Row Height, Rows, Extra Columns, Options, Go To and Export CSV
+      And the controls form one right-aligned strip above one stock table
+      And the footer separates totals from the current ranges without a cell suffix
+
+  Rule: The sixth row shows the selected Symbol and the footer ends with “· cell 5:3”
+
+    Scenario: Choose Cell 5:3
+      Given the table contains at least eleven rows and eight columns
+      When I choose Cell 5:3
+      Then the sixth row shows the selected Symbol and the footer ends with “· cell 5:3”
+
+  Rule: The eleventh row shows the selected Turnover and the footer ends with “· cell 10:7”
+
+    Scenario: Choose Cell 10:7
+      Given the first jump is visible
+      When I choose Cell 10:7
+      Then the eleventh row shows the selected Turnover and the footer ends with “· cell 10:7”
+      And the previous cell loses its selection
+
+  Rule: The row, column and cell highlights disappear without changing totals
+
+    Scenario: Choose Clear Selection
+      Given a cell is selected
+      When I choose Clear Selection
+      Then the row, column and cell highlights disappear without changing totals
+
+  Rule: The last record has ID 99 and its values stay under the correct column labels
+
+    Scenario: Choose Bottom
+      Given the table has 100 rows
+      When I choose Bottom
+      Then the last record has ID 99 and its values stay under the correct column labels
+
+  Rule: The first record has ID 0 and the heading remains aligned
+
+    Scenario: Choose Top
+      Given the bottom is visible
+      When I choose Top
+      Then the first record has ID 0 and the heading remains aligned
+
+  Rule: 100, 500, 5,000, 10,000 and 1,000,000 appear and only the current count is checked
+
+    Scenario: Read Rows
+      Given the row choices are open
+      When I read Rows
+      Then 100, 500, 5,000, 10,000 and 1,000,000 appear and only the current count is checked
+
+  Rule: The total reads “Total · 5000 rows · 53 columns” and every existing column retains its values
+
+    Scenario: Choose 8 extra columns
+      Given the table has no extra columns
+      When I choose 8 extra columns
+      Then the total reads “Total · 5000 rows · 53 columns” and every existing column retains its values
+      And Column 1 through Column 8 show -- before the fixed Price column
+
+  Rule: SortDescending replaces ChevronsUpDown on Price
+
+    Scenario: Sort descending by price
+      Given Price shows ChevronsUpDown and the first three records display 20.00, 3.00 and 100.00 in identifier order
+      When I activate the Price sort mark
+      Then SortDescending replaces ChevronsUpDown on Price
+      And the same three records still display 20.00, 3.00 and 100.00 in identifier order
+
+  Rule: SortAscending replaces SortDescending on Price
+
+    Scenario: Sort ascending by price
+      Given Price shows SortDescending and the first three records display 20.00, 3.00 and 100.00 in identifier order
+      When I activate the Price sort mark
+      Then SortAscending replaces SortDescending on Price
+      And the same three records still display 20.00, 3.00 and 100.00 in identifier order
+
+  Rule: The Name heading and cells measure 220 pixels across
+
+    Scenario: Widen Name
+      Given Column Resize is on and the Name heading and cells measure 180 pixels across
+      When I drag the Name divider 40 pixels to the right
+      Then the Name heading and cells measure 220 pixels across
+      And the neighboring symbols stay aligned with their original records
+
+  Rule: The Name heading and cells still measure 220 pixels across
+
+    Scenario: Keep Name width with Column Resize off
+      Given Column Resize is off and the Name heading and cells measure 220 pixels across
+      When I drag the Name divider 40 pixels to the right
+      Then the Name heading and cells still measure 220 pixels across
+      And the neighboring symbols stay aligned with their original records
+
+  Rule: The symbols move with their heading and each stays paired with its company
+
+    Scenario: Move Symbol before Name
+      Given column ordering is enabled
+      When I move Symbol before Name
+      Then the symbols move with their heading and each stays paired with its company
+
+  Rule: ID, Market, Name and Symbol stay fixed at the left in that order
+
+    Scenario: Scroll right
+      Given the initial fixed columns are visible
+      When I scroll right
+      Then ID, Market, Name and Symbol stay fixed at the left in that order
+      And Price stays fixed at the right while the middle columns move
+
+  Rule: Alternating rows change background without changing their values
+
+    Scenario: Enable Striped Rows
+      Given the regular rows are visible
+      When I enable Striped Rows
+      Then alternating rows change background without changing their values
+
+  Rule: One placeholder header and four placeholder rows replace the grid
+
+    Scenario: Turn Loading on
+      Given the table has data
+      When I turn Loading on
+      Then one placeholder header and four placeholder rows replace the grid
+      And each has four bars and stale values cannot be selected
+
+  Rule: The two rows span these columns in order
+
+    Scenario: Enable Group Headers
+      Given I switch off Group Headers on the initial 45 columns
+      When I enable Group Headers
+      Then the two rows span these columns in order
+        | Row | Heading | Columns |
+        | Upper | Stock | 4 |
+        | Upper | Market Data | 9 |
+        | Upper | Quotes | 8 |
+        | Upper | Stats | 7 |
+        | Upper | Extended Hours | 8 |
+        | Upper | Shares & Rankings | 8 |
+        | Upper | Quote | 1 |
+        | Lower | Identity | 4 |
+        | Lower | Change | 2 |
+        | Lower | Turnover | 4 |
+        | Lower | Momentum | 3 |
+        | Lower | Order Book | 4 |
+        | Lower | Session | 4 |
+        | Lower | Activity | 3 |
+        | Lower | Valuation | 2 |
+        | Lower | Ratios | 2 |
+        | Lower | Pre & Post Market | 8 |
+        | Lower | Shares | 3 |
+        | Lower | Rankings | 5 |
+        | Lower | Last | 1 |
+
+  Rule: Shares & Rankings spans 16 columns and Rankings spans 13
+
+    Scenario: Extend the final group before Price
+      Given both header rows are visible without extra columns
+      When I choose 8 extra columns
+      Then Shares & Rankings spans 16 columns and Rankings spans 13
+      And Quote and Last each span only Price at the right edge
+
+  Rule: The saved rows and headers match the chosen table without a success notice on the page
+
+    Scenario: Export CSV to an available destination
+      Given a fixed example shows a Price of 20.50
+      When I export CSV to an available destination
+      Then the saved rows and headers match the chosen table without a success notice on the page
+      And the saved Price reads 20.500 while the table still shows 20.50
+
+  Rule: No completed export appears and the page shows no success message
+
+    Scenario: Export CSV again
+      Given the first export succeeds and the destination rejects a second write
+      When I export CSV again
+      Then no completed export appears and the page shows no success message
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | A complex data table with selection, sorting, column moving, and loading more. |
+
+  Rule: Group Headers is checked and these controls appear in order
+
+    Scenario: Read Options for DataTable
+      Given the original table is open
+      When I read Options for DataTable
+      Then Group Headers is checked and these controls appear in order
+        | Position | Option |
+        | 1 | Loop Selection |
+        | 2 | Column Resize |
+        | 3 | Column Order |
+        | 4 | Sortable |
+        | 5 | Column Selectable |
+        | 6 | Row Selectable |
+        | 7 | Cell Selectable |
+        | 8 | Row Header |
+        | 9 | Fixed Column |
+        | 10 | Striped Rows |
+        | 11 | Loading |
+        | 12 | Lazy Load |
+        | 13 | Refresh Data |
+        | 14 | Group Headers |
+        | 15 | Clear Selection |
+
+  Rule: The save dialog proposes export.csv and retains the current table selection
+
+    Scenario: Open Export CSV
+      Given the table has a selected cell
+      When I open Export CSV
+      Then the save dialog proposes export.csv and retains the current table selection
+
+  Rule: No new file appears and the same cell stays selected
+
+    Scenario: Cancel the export
+      Given the save dialog proposes export.csv
+      When I cancel the export
+      Then no new file appears and the same cell stays selected
+
+  Rule: Price stays on the right with each value aligned to its original row
+
+    Scenario: Scroll the financial columns horizontally
+      Given Fixed Column is checked
+      When I scroll the financial columns horizontally
+      Then Price stays on the right with each value aligned to its original row
+
+  Rule: Size reads Medium, Header Row Height reads Default, Rows reads 5000 and Extra Columns reads 0
+
+    Scenario: Read the initial controls and footer
+      Given the table is untouched
+      When I read the initial controls and footer
+      Then Size reads Medium, Header Row Height reads Default, Rows reads 5000 and Extra Columns reads 0
+      And the total reads “Total · 5000 rows · 45 columns”
+      And Symbol, Chg, Chg% and Price show ChevronsUpDown while ID and Volume have no sort marker
+      And body rows and column headings each measure 32 pixels
+
+  Rule: XYZ precedes DEF and ABC with each original price still beside its symbol
+
+    Scenario: Choose Descending on Symbol
+      Given the first three records have symbols ABC, XYZ and DEF in identifier order
+      When I choose Descending on Symbol
+      Then XYZ precedes DEF and ABC with each original price still beside its symbol
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Rule: The target cell enters the viewport
@@ -268,6 +479,70 @@ Rule: The cell selection mark disappears
     When I choose Clear Selection
     Then The cell selection mark disappears
     And the footer loses its cell suffix and retains both totals
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Lazy loading appends the next table batch
+
+```gherkin
+Rule: Lazy loading appends the next table batch
+Scenario: Finish a lazy batch
+  Given lazy loading is active and the table has 5,800 stocks
+  When I scroll to the loading boundary
+  Then loading ends with 6,000 stocks
+  And scrolling to the end again adds no stocks
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact DataTable title opens data table examples
+
+```gherkin
+Rule: The exact DataTable title opens data table examples
+Scenario: Choose DataTable among matching titles
+  Given the sidebar search contains "table"
+  When I choose the row named "DataTable"
+  Then the highlighted row, heading and status name all read "DataTable"
+  And the sidebar search still contains "table"
+  And the body shows the DataTable example
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Table navigation and cell actions reach off-screen columns
+
+```gherkin
+Rule: Table navigation and cell actions reach off-screen columns
+Scenario: Go to a cell outside the current view
+  Given the columns retain their initial order and the last row is visible
+  When I choose Cell 5:3
+  Then the sixth row comes into view
+  And the selected cell is in Symbol
+
+Scenario: Keep Price after the extra columns
+  Given the original 45 columns appear with fixed columns active
+  When I choose 4 under Extra Columns
+  Then four additional columns follow 250d Ranking
+  And Price remains the last of 49 columns
+
+Scenario: Read the second cell shortcut
+  Given the columns retain their initial order
+  When I choose Cell 10:7
+  Then row eleven comes into view with Turnover selected
+```
+
+<a id="scenario-reference-4"></a>
+
+### Kit reference – A row menu applies to its source row
+
+```gherkin
+Rule: A row menu applies to its source row
+Scenario: Read the first row menu
+  Given the first data row is visible
+  When I open its secondary menu
+  Then Selected Row: 0 appears above a divider
+  And the remaining commands read Size 48px, Size Large, Size Medium, Size Small and Size XSmall
 ```
 
 ## Gallery acceptance checks
@@ -302,7 +577,7 @@ Rule: The cell selection mark disappears
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

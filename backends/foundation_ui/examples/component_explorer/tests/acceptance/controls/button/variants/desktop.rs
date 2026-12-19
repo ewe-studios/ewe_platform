@@ -146,7 +146,11 @@ macro_rules! register_delivery_mode {
                 NARROW_REFERENCE,
                 progress_rejects_invoke(progress)
             );
+            register_case!($server, info_icon_accepts_focus_at_rest, NARROW_REFERENCE, info_icon_accepts_focus_at_rest());
+            register_case!($server, loading_info_icon_accepts_focus, NARROW_REFERENCE, loading_info_icon_accepts_focus());
             register_case!($server, disabled_info_icon_rejects_focus, NARROW_REFERENCE, disabled_info_icon_rejects_focus());
+            register_case!($server, info_icon_has_no_action_at_rest, NARROW_REFERENCE, info_icon_has_no_action(&[]));
+            register_case!($server, loading_info_icon_has_no_action, NARROW_REFERENCE, info_icon_has_no_action(&[Loading]));
             register_case!($server, search_icon_shows_its_name, NARROW_REFERENCE, search_icon_shows_its_name());
             register_case!(
                 $server,

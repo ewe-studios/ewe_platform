@@ -28,27 +28,7 @@ The card text and values come from Kit `chart_story.rs` and the [four data table
 | Plan Mix | June 2025 · Free, Starter, Pro, Enterprise | 31% of accounts are on a paid plan | 9.3K accounts in total |
 | Revenue by Region | Q2 2025 · external names only | $225K of $334K comes from the two largest regions | Recognized revenue, in US dollars |
 
-```gherkin
-Rule: Circular charts finish drawing and labels identify their slices
-Scenario: Finish the four circular charts
-  Given the circular cards are in view
-  When I activate Replay
-  Then the sectors sweep clockwise from twelve o’clock
-  And the region names fade in during the last 30% of the sweep
-  And the opening gap closes on Traffic Sources, Browser Share and Revenue by Region
-  And Plan Mix retains a gap of 0.04 radians between neighboring sectors
-  And Browser Share keeps 63% centered above Chrome inside its ring
-  And Plan Mix keeps its center empty
-
-Scenario: Follow the region labels to the correct slices
-  Given the regional chart has finished drawing
-  And N. America sits to the right
-  And Middle East, LatAm, APAC and Europe run down the left in that order
-  When I point inside the Europe sector
-  Then the tooltip identifies Europe with revenue 96200
-  And the sector moves outward by six pixels
-  And each other sector retains 65% of its original opacity
-```
+[See the scenarios for Circular charts finish drawing and labels identify their slices](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -72,6 +52,32 @@ Feature: Compare shares of a total
       Given the pie group is open
       When I open Revenue by Region in the pie group
       Then each labeled slice identifies its region
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Circular charts finish drawing and labels identify their slices
+
+```gherkin
+Rule: Circular charts finish drawing and labels identify their slices
+Scenario: Finish the four circular charts
+  Given the circular cards are in view
+  When I activate Replay
+  Then the sectors sweep clockwise from twelve o’clock
+  And the region names fade in during the last 30% of the sweep
+  And the opening gap closes on Traffic Sources, Browser Share and Revenue by Region
+  And Plan Mix retains a gap of 0.04 radians between neighboring sectors
+  And Browser Share keeps 63% centered above Chrome inside its ring
+  And Plan Mix keeps its center empty
+
+Scenario: Follow the region labels to the correct slices
+  Given the regional chart has finished drawing
+  And N. America sits to the right
+  And Middle East, LatAm, APAC and Europe run down the left in that order
+  When I point inside the Europe sector
+  Then the tooltip identifies Europe with revenue 96200
+  And the sector moves outward by six pixels
+  And each other sector retains 65% of its original opacity
 ```
 
 ## Verbs (actions)
