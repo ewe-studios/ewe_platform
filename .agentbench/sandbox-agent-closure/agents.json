@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 306,
+  "revision": 317,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -433,8 +433,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Provision both approved version 2 Workers under #2636. Preserve all earlier resources. Verify registration and deployment.",
-      "status": "active",
-      "revision": 14,
+      "status": "blocked",
+      "revision": 15,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -468,7 +468,8 @@
       "worktree_name": "sandbox-agent-closure",
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "Two offline package checks pass with separate owner bindings and project names. Kiri reports the storage folder unavailable. No provider changes occur."
     },
     "owner_deploy": {
       "name": "owner_deploy",
@@ -1087,8 +1088,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement #2633 only in backends/foundation_sandbox. Verify all affected profiles per specification 92 Feature 11.",
-      "status": "active",
-      "revision": 14,
+      "status": "waiting",
+      "revision": 15,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -1270,6 +1271,64 @@
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
+    },
+    "sandbox_lint": {
+      "name": "sandbox_lint",
+      "record": "workers/sandbox_lint.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Own all #2633 Rust changes in foundation_sandbox. Verify the approved plan and report hosted gaps.",
+      "status": "active",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e73-4b87-7b93-b214-c7a917adb4ff",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "repair_check": {
+      "name": "repair_check",
+      "record": "workers/repair_check.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify #2633 changes against the package plan. Audit formatting and behavior without changing the implementation.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e77-04e5-7950-bec5-5cc306746c9c",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1284,9 +1343,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 97,
-    "last_event": 56,
-    "reviewed_through": 56,
+    "sequence": 101,
+    "last_event": 58,
+    "reviewed_through": 58,
     "remaining_work": "ready",
     "events": []
   },
@@ -1297,7 +1356,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 52,
+    "revision": 54,
     "resume_required": true,
     "pending": false,
     "history": [

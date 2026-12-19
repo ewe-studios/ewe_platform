@@ -2897,3 +2897,11 @@ On macOS and Dark Tower Linux, 36 contract tests and nine readiness and WireGuar
 The router exposes exactly 28 methods. The test for #2616 sends one request to WorkloadStatus and verifies unary dispatch.
 The replay for #2618 uses one operator build across fresh processes and the original 120-second expiry.
 The progress stream delivers two events in order without waking itself. Issues #1794 and #1808 remain open.
+
+## Personal Worker preparation on 19 December 2026
+
+The owner approves two new personal Workers under #2636. Both previous deployments remain unchanged.
+The [deployment plan](features/05-cloud-hosts/plan.md#two-new-personal-workers-for-issue-2636) keeps their storage separate.
+Both private upload packages pass offline checks on the Mac. Each project has its own empty client registry.
+Kiri cannot inspect the required local Linux image. Dark Tower does not answer the connection request.
+No provider write occurs. Verify the guest image before provisioning or requesting another sign-in.

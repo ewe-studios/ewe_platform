@@ -77,3 +77,9 @@ Provision both approved version 2 Workers under #2636. Preserve all earlier reso
 ## 14 · active
 
 Provision both approved version 2 Workers under #2636. Preserve all earlier resources. Verify registration and deployment.
+
+## 15 · blocked
+
+Prepared both private project bundles and two Python services. Kiri cannot inspect the required local image. Dark Tower does not respond. Await engine access before provisioning.
+
+Evidence: Two offline package checks pass with separate owner bindings and project names. Kiri reports the storage folder unavailable. No provider changes occur.

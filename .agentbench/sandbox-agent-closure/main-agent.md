@@ -220,3 +220,11 @@ Issue #2636 cannot use an in-place update. Both verified deployments use earlier
 ## 52 · active
 
 The owner approves both plans. Fix #2632 and #2633. Provision two new Workers under #2636 with separate storage. Preserve the original deployments, data and local test edit.
+
+## 53 · active
+
+The two private Worker packages pass offline preparation. Kiri cannot inspect the guest image. Dark Tower times out. Await permission to restart Kiri. Both package repairs continue on the Mac. The independent reviewer checks the Rust changes.
+
+## 54 · active
+
+The independent review reproduces all 43 formatting changes. Four files contain the sandbox repairs and regression tests. Package checks continue. The new Worker packages pass local preparation. The image check remains blocked.

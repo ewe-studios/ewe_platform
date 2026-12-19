@@ -83,3 +83,7 @@ Implement #2633 only in backends/foundation_sandbox. Verify all affected profile
 ## 14 · active
 
 Implement #2633 only in backends/foundation_sandbox. Verify all affected profiles per specification 92 Feature 11.
+
+## 15 · waiting
+
+The review confirms the failing profiles. The worker stops without edits. Transfer the repair to sandbox_lint.
