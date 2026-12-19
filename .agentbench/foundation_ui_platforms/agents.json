@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 698,
+  "revision": 710,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -6441,6 +6441,93 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "lock_base": {
+      "name": "lock_base",
+      "record": "workers/lock_base.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Compare committed Base features to the approved lock. Identify changed expectations and provide evidence. No specification edits.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/lock_base",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "lock_styled": {
+      "name": "lock_styled",
+      "record": "workers/lock_styled.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Compare committed Styled features to the approved lock. Identify changed expectations and provide evidence. No specification edits.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/lock_styled",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "lock_gallery": {
+      "name": "lock_gallery",
+      "record": "workers/lock_gallery.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Compare committed gallery feature documents to approved lock. Identify changed expectations. No specification edits.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/lock_gallery",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -6450,7 +6537,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 106,
+    "revision": 109,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -6491,9 +6578,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 336,
-    "last_event": 119,
-    "reviewed_through": 119,
+    "sequence": 342,
+    "last_event": 122,
+    "reviewed_through": 122,
     "remaining_work": "blocked",
     "events": []
   }

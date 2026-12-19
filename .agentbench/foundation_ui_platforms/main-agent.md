@@ -472,3 +472,15 @@ The asset inventory verifies 41 state captures, three theme captures and 87 icon
 ## 106 · active
 
 The complete visual check passes in the worktree and an independent export. All fifteen negative cases fail as expected. Keep issue 2634 open for the missing rule headings and lock review. Await owner direction on the headings. Preserve the hold on product changes.
+
+## 107 · active
+
+Three Mac workers compare 354 committed features with the approved files. Each worker reviews one layer at 039706bcd. Keep the feature files and lock unchanged. The heading decision and live Carousel checks remain open.
+
+## 108 · active
+
+The Base and Styled workers finish their comparison of 236 committed records. The review checks the Settings and Radio differences against Git. Keep the original lock. The gallery worker checks the remaining 118 records.
+
+## 109 · active
+
+All three workers complete the comparison of 354 committed files with the approved lock. The gallery review separates changes to existing examples from new examples. A text difference alone cannot establish a product change. Keep the lock unchanged. Await owner direction on rule headings and changed expectations. Carousel input verification remains open.
