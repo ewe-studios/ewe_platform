@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use foundation_connectrpc::shared::transport::Transport;
 use foundation_context::Ctx;
 use foundation_core::valtron::{TaskIterator, TaskStatus};
-use foundation_deployment_cloudflare::deploy::ContainerImage;
+use foundation_deployment_cloudflare::deploy::{ContainerImage, DeployError};
 use foundation_netio::shared::client::http_client::{
     BoxedSseFutureStream, BoxedSseIterator, HttpClient,
 };
@@ -636,7 +636,7 @@ fn image_inspection_engine() -> (
 }
 
 fn image_registry_engine(
-    replies: Vec<(&'static str, &'static str, serde_json::Value)>,
+    replies: Vec<(String, &'static str, serde_json::Value)>,
 ) -> (
     foundation_deployment_docker::client::DockerClient,
     std::thread::JoinHandle<()>,
@@ -649,12 +649,12 @@ fn image_registry_engine(
     let fixture = std::thread::spawn(move || {
         let preparation = [
             (
-                "/version",
+                "/version".into(),
                 "200 OK",
                 serde_json::json!({"ApiVersion":"1.47","MinAPIVersion":"1.24"}),
             ),
             (
-                "/json",
+                "/images/guest:latest/json".into(),
                 "200 OK",
                 serde_json::json!({"Id": format!("sha256:{}", "a".repeat(64)), "Os":"linux","Architecture":"amd64"}),
             ),
@@ -665,7 +665,7 @@ fn image_registry_engine(
                 .set_read_timeout(Some(std::time::Duration::from_secs(3)))
                 .unwrap();
             let mut lines = BufReader::new(&mut stream).lines();
-            assert!(lines.next().unwrap().unwrap().contains(path));
+            assert!(lines.next().unwrap().unwrap().contains(&path));
             for line in lines {
                 if line.unwrap().is_empty() {
                     break;
@@ -1099,6 +1099,69 @@ fn direct_provisioning_refuses_foreign_and_unreadable_progress_without_changes()
     }
 }
 
+fn confirm_registry_image(
+    replies: Vec<(String, &'static str, serde_json::Value)>,
+    saved: &str,
+) -> Result<String, DeployError> {
+    let (engine, fixture) = image_registry_engine(replies);
+    let api = Arc::new(Api {
+        steps: Some(Mutex::new(VecDeque::from([
+            step(
+                "GET",
+                "/workers/subdomain",
+                serde_json::json!({"subdomain":"test"}),
+            ),
+            step(
+                "POST",
+                "/containers/registries/registry.cloudflare.com/credentials",
+                serde_json::json!({"account_id": ACCOUNT, "registry_host": "registry.cloudflare.com",
+                    "password": "fixture-registry-secret", "username":"fixture"}),
+            ),
+        ]))),
+        ..Api::default()
+    });
+    let result = crate::pool::block_on(async {
+        let project = cloudflare_project_host_for_image(
+            Some(engine),
+            api.client(),
+            account(),
+            WORKER,
+            &ContainerImage::LocalImage("guest:latest".into()),
+        )
+        .await
+        .expect("prepare the guest image");
+        let images = project
+            .deployment
+            .images
+            .expect("the Docker image publisher");
+        images
+            .confirm_image(&images.reference("guest"), Some(saved))
+            .await
+    });
+    if let Err(error) = &result {
+        assert!(
+            !error.to_string().contains("fixture-registry-secret"),
+            "{error}"
+        );
+    }
+    assert!(api.steps.as_ref().unwrap().lock().unwrap().is_empty());
+    fixture.join().unwrap();
+    result
+}
+
+fn registry_descriptor(digest: String) -> serde_json::Value {
+    use foundation_deployment_docker::generated::json::{DistributionInspect, OCIDescriptor};
+
+    serde_json::to_value(DistributionInspect {
+        descriptor: OCIDescriptor {
+            digest: Some(digest),
+            ..OCIDescriptor::default()
+        },
+        platforms: Vec::new(),
+    })
+    .unwrap()
+}
+
 #[test]
 fn registry_confirmation_rejects_denied_or_changed_image_descriptors() {
     let observed = format!("sha256:{}", "b".repeat(64));
@@ -1113,53 +1176,75 @@ fn registry_confirmation_rejects_denied_or_changed_image_descriptors() {
         ),
         ("200 OK", "the registry image digest changed"),
     ] {
-        let (engine, fixture) = image_registry_engine(vec![(
-            "/distribution/",
-            status,
-            serde_json::json!({"Descriptor": {"digest": observed}, "Platforms": []}),
-        )]);
-        let api = Arc::new(Api {
-            steps: Some(Mutex::new(VecDeque::from([
-                step(
-                    "GET",
-                    "/workers/subdomain",
-                    serde_json::json!({"subdomain":"test"}),
-                ),
-                step(
-                    "POST",
-                    "/containers/registries/registry.cloudflare.com/credentials",
-                    serde_json::json!({"account_id": ACCOUNT, "registry_host": "registry.cloudflare.com",
-                        "password": "fixture-registry-secret", "username":"fixture"}),
-                ),
-            ]))),
-            ..Api::default()
-        });
-        let error = crate::pool::block_on(async {
-            let project = cloudflare_project_host_for_image(
-                Some(engine),
-                api.client(),
-                account(),
-                WORKER,
-                &ContainerImage::LocalImage("guest:latest".into()),
-            )
-            .await
-            .expect("prepare the guest image");
-            let images = project
-                .deployment
-                .images
-                .expect("the Docker image publisher");
-            images
-                .confirm_image(&images.reference("guest"), Some(&saved))
-                .await
-                .expect_err("the recorded registry digest is required")
-        });
+        let error = confirm_registry_image(
+            vec![(
+                "/distribution/".into(),
+                status,
+                registry_descriptor(observed.clone()),
+            )],
+            &saved,
+        )
+        .expect_err("the recorded registry digest is required");
         assert!(error.to_string().contains(diagnostic), "{error}");
-        assert!(
-            !error.to_string().contains("fixture-registry-secret"),
-            "{error}"
+    }
+}
+
+#[test]
+fn registry_confirmation_checks_source_and_exact_digest_on_published_tag() {
+    use foundation_deployment_docker::generated::json::ImageInspect;
+
+    let source = "a".repeat(64);
+    let digest = format!("sha256:{}", "b".repeat(64));
+    let repository = format!("registry.cloudflare.com/{ACCOUNT}/guest");
+    let tag = format!("{repository}:{source}");
+    let saved = format!("{repository}@{digest}");
+    let moved_tag_id = format!("sha256:{}", "c".repeat(64));
+    let source_id = format!("sha256:{source}");
+    let other_repository = format!("{repository}-other@{digest}");
+
+    for (name, id, repo_digests, expected) in [
+        ("matching tag", &source_id, Some(vec![saved.clone()]), true),
+        ("moved tag", &moved_tag_id, Some(vec![saved.clone()]), false),
+        ("absent digests", &source_id, None, false),
+        ("empty digests", &source_id, Some(Vec::new()), false),
+        (
+            "other repository",
+            &source_id,
+            Some(vec![other_repository]),
+            false,
+        ),
+    ] {
+        let image = ImageInspect {
+            id: Some(id.clone()),
+            repo_digests,
+            ..ImageInspect::default()
+        };
+        let result = confirm_registry_image(
+            vec![
+                (
+                    format!("/distribution/{tag}/json"),
+                    "200 OK",
+                    registry_descriptor(digest.clone()),
+                ),
+                (
+                    format!("/images/{tag}/json"),
+                    "200 OK",
+                    serde_json::to_value(image).unwrap(),
+                ),
+            ],
+            &saved,
         );
-        assert!(api.steps.as_ref().unwrap().lock().unwrap().is_empty());
-        fixture.join().unwrap();
+        if expected {
+            assert_eq!(result.unwrap(), saved, "{name}");
+        } else {
+            let error = result.expect_err(name);
+            assert!(
+                error
+                    .to_string()
+                    .contains("the registry digest does not identify the pushed image"),
+                "{name}: {error}"
+            );
+        }
     }
 }
 

@@ -2236,7 +2236,7 @@ pub struct ApiEnvelopeDescriptionTimeType<T> {
     pub r#type: Option<String>,
 }
 
-/// Response envelope shared by 115 endpoints; `T` is the type of `result`.
+/// Response envelope shared by 114 endpoints; `T` is the type of `result`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct ApiEnvelopeErrorsMessagesResultInfoSuccess<T> {
     /// `errors` property.

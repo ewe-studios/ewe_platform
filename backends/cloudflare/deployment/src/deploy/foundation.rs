@@ -7,7 +7,7 @@ use std::path::Path;
 
 use foundation_context::Ctx;
 
-use crate::deploy::host::{require, CommandSpec, StagedWorker};
+use crate::deploy::host::{require, CommandSpec, ContainerPrewriteRecovery, StagedWorker};
 use crate::deploy::plan::{
     validate, Binding, ContainerDeployment, ContainerImage, DeploymentId, DeploymentOutcome,
     DeploymentPlan, DeploymentStatus, DoMigration, WorkerDeployment,
@@ -63,6 +63,67 @@ impl FoundationCloudflareDeployer {
         bundle: PreparedWorkerBundle,
     ) -> Result<DeploymentOutcome, DeployError> {
         Self::deploy_steps(ctx, plan, Some(bundle)).await
+    }
+
+    /// Record the operator's confirmation that a preliminary container read failed.
+    ///
+    /// Call this with the original verified plan and its saved active deployment.
+    ///
+    /// # Errors
+    /// Rejects conflicting progress, provider evidence, or a failed journal write.
+    pub async fn recover_container_prewrite(
+        &self,
+        ctx: &Ctx,
+        plan: &DeploymentPlan,
+        name: &str,
+        expected_deployment: &DeploymentId,
+    ) -> Result<(), DeployError> {
+        validate(plan)?;
+        let host = host_from(ctx)?;
+        let api = require(host.api.clone(), "api")?;
+        let resume = require(ctx.get::<DeploymentResume>(), "deployment progress")?;
+        let _running = resume.begin()?;
+        let progress = resume.snapshot();
+        let mismatch = || DeployError::Conflict {
+            message: "the original pending container has conflicting recovery evidence".into(),
+        };
+        if !progress.can_recover_container_prewrite(name)
+            || progress.worker.is_none()
+            || progress
+                .promotion
+                .as_ref()
+                .is_some_and(|id| id != expected_deployment)
+        {
+            return Err(mismatch());
+        }
+        let container = plan
+            .containers
+            .iter()
+            .find(|entry| entry.name == name)
+            .ok_or_else(mismatch)?;
+        let image = progress.images.get(name).ok_or_else(mismatch)?;
+        verify_progress(ctx, &host, &*api, plan, &progress).await?;
+        let (deployment, namespace) = api
+            .verify_container_prewrite_recovery(&plan.worker.name, expected_deployment, container)
+            .await?;
+        if progress
+            .promotion
+            .as_ref()
+            .is_some_and(|id| id != &deployment)
+        {
+            return Err(mismatch());
+        }
+        resume
+            .checkpoint(DeploymentCheckpoint::ContainerPrewriteRecovery {
+                name: name.to_owned(),
+                proof: ContainerPrewriteRecovery {
+                    worker: plan.worker.name.clone(),
+                    deployment,
+                    namespace,
+                    image: image.clone(),
+                },
+            })
+            .await
     }
 
     /// Steps 1 to 9 of feature 08, section 6.8.
@@ -245,9 +306,13 @@ async fn tracked_deploy(
         staged
     } else {
         let staged = tracked_stage(ctx, host, api, resume, plan, bundle).await?;
+        // Save the receipt before any provider reads can fail.
         resume
             .checkpoint(DeploymentCheckpoint::Worker(staged.clone()))
             .await?;
+        if matches!(staged, StagedWorker::FirstDeployment(_)) {
+            api.verify_staged_worker(&plan.worker.name, &staged).await?;
+        }
         staged
     };
     let update_after_promotion = matches!(staged, StagedWorker::ExistingDeployment(_));
@@ -280,15 +345,7 @@ async fn tracked_deploy(
     let deployment = if let Some(deployment) = progress.promotion.clone() {
         deployment
     } else {
-        let deployment = resume
-            .run_step(DeploymentPending::Promotion, async {
-                api.promote_tracked(&plan.worker.name, &staged, None).await
-            })
-            .await?;
-        resume
-            .checkpoint(DeploymentCheckpoint::Promotion(deployment.clone()))
-            .await?;
-        deployment
+        tracked_promotion(api, resume, &plan.worker.name, &staged).await?
     };
     if update_after_promotion {
         tracked_containers(ctx, api, resume, plan, &progress, &container_tags).await?;
@@ -319,6 +376,28 @@ async fn tracked_deploy(
         container_tags,
         deployed_unix_ms: deployed_unix_ms(ctx),
     })
+}
+
+async fn tracked_promotion(
+    api: &dyn DeploymentApi,
+    resume: &DeploymentResume,
+    worker: &str,
+    staged: &StagedWorker,
+) -> Result<DeploymentId, DeployError> {
+    // The first upload already selects traffic. This step only reads it.
+    let deployment = if matches!(staged, StagedWorker::FirstDeployment(_)) {
+        api.promote_tracked(worker, staged, None).await?
+    } else {
+        resume
+            .run_step(DeploymentPending::Promotion, async {
+                api.promote_tracked(worker, staged, None).await
+            })
+            .await?
+    };
+    resume
+        .checkpoint(DeploymentCheckpoint::Promotion(deployment.clone()))
+        .await?;
+    Ok(deployment)
 }
 
 async fn verify_progress(
@@ -648,14 +727,8 @@ async fn tracked_containers(
 ) -> Result<(), DeployError> {
     for (container, image) in plan.containers.iter().zip(images) {
         if !progress.containers.contains_key(&container.name) {
-            let id = resume
-                .run_step(
-                    DeploymentPending::Container(container.name.clone()),
-                    async {
-                        api.ensure_container_tracked(ctx, &plan.worker.name, container, image, None)
-                            .await
-                    },
-                )
+            let id = api
+                .apply_container_tracked(ctx, resume, &plan.worker.name, container, image)
                 .await?;
             resume
                 .checkpoint(DeploymentCheckpoint::Container {

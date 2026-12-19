@@ -252,3 +252,49 @@ The #2646 fixture repair passes both deployment profiles and two provisioning te
 ## 60 · active
 
 All configured local package checks pass. The extra Mac guest profile remains under #2642. Verify hosted results on #2644. Kiri cannot inspect images and Dark Tower does not respond. No Cloudflare deployment changes occur. Await access to the engine before provisioning.
+
+## 61 · active
+
+Kiri reads the approved Python guest image. Resume the two hosted deployments and the independent local private service check. Preserve all earlier resources.
+
+## 62 · active
+
+The Access plan needs explicit empty routes and secrets lists. The guide now shows both. The local guest check passes. Verify cleanup while the hosted worker prepares both uploads.
+
+## 63 · active
+
+The local guest check passes with complete cleanup. The first protected Worker has no public or preview address. Issue #2650 blocks Access setup because the upload returns a version identifier. Verify the exact deployment before retrying. The second project waits.
+
+## 64 · active
+
+The #2650 repair restores live provisioning through Access setup. Issue #2652 needs the image check to inspect the published tag. Keep the original image and both digest checks.
+
+## 65 · active
+
+Image checks pass. The first live retry reaches the container namespace read. Keep both registrations with named_workloads.
+
+## 66 · active
+
+The image check passes. The namespace response fix is active. Preserve both live projects until verification.
+
+## 67 · active
+
+The owner approves #2656. Keep the second deployment independent. Preserve all confirmed receipts.
+
+## 68 · active
+
+Both projects stop before container creation. The recovery and pagination fixes run in parallel. Keep one owner per file.
+
+## 69 · active
+
+Review confirms the recovery command, provider checks and pagination support. Resume live recovery with the original project inputs.
+
+## 70 · active
+
+Both live registrations and named Python checks pass. Remaining publication checks require approved endpoints. A signed cross-owner check needs a separate sign-in. The release check waits for a newer package.
+
+## 71 · active
+
+The workbench has 53 complete assignments and two waiting assignments. Both owners pass registration and Python verification. The hosted Cloudflare check passes. Signed cross-owner verification, publication access and a newer release remain open.
+
+Evidence: Pull request #2644 merges at f5b0150f3. Pull request #2654 contains the recovery fixes and guides. The [Cloudflare check](https://github.com/ewe-studios/ewe_platform/actions/runs/50501170781/job/155824635484) passes at 0a4651364.

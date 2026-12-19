@@ -23,9 +23,9 @@ pub use foundation::FoundationCloudflareDeployer;
 #[cfg(all(feature = "cloudflare_shared", feature = "cloudflare_workers"))]
 pub use generated_api::GeneratedCloudflareApi;
 pub use host::{
-    CloudflareDeployHost, CommandOutput, CommandRunner, CommandSpec, DeployFuture, DeploymentApi,
-    DeploymentCheckpoint, DeploymentPending, DeploymentProgress, DeploymentRecorder,
-    DeploymentResume, ImageBuilder, Promotion, SecretStore,
+    CloudflareDeployHost, CommandOutput, CommandRunner, CommandSpec, ContainerPrewriteRecovery,
+    DeployFuture, DeploymentApi, DeploymentCheckpoint, DeploymentPending, DeploymentProgress,
+    DeploymentRecorder, DeploymentResume, ImageBuilder, Promotion, SecretStore,
 };
 pub use plan::{
     validate, validate_plans, Binding, ContainerDeployment, ContainerImage, DeploymentId,

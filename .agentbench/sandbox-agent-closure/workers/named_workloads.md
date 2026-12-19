@@ -83,3 +83,59 @@ Provision both approved version 2 Workers under #2636. Preserve all earlier reso
 Prepared both private project bundles and two Python services. Kiri cannot inspect the required local image. Dark Tower does not respond. Await engine access before provisioning.
 
 Evidence: Two offline package checks pass with separate owner bindings and project names. Kiri reports the storage folder unavailable. No provider changes occur.
+
+## 16 · blocked
+
+Kiri can list images again. Resume approved provisioning and registration for both new Workers. Preserve the earlier deployments.
+
+## 17 · active
+
+The owner restores Kiri. The Mac can list images. Resume both approved project deployments.
+
+## 18 · blocked
+
+The generated namespace response rejects null diagnostic lists. Resume the first registration after #2655.
+
+Evidence: The provider returns both required namespace records. Public and preview access stay disabled.
+
+## 19 · active
+
+Rebuild the Mac operator with the new namespace schema. Wait for focused tests before the live retry.
+
+## 20 · active
+
+Check the second project without writes. The first project needs explicit recovery of a pending container step.
+
+Evidence: The first namespace read failed before creation. A later application list showed no match. Both addresses remain disabled.
+
+## 21 · active
+
+The second project passes independent readiness checks. Continue its approved registration. Keep the first journal unchanged.
+
+## 22 · blocked
+
+The second project needs the same pre-write recovery and a namespace page count fix. Keep both journals unchanged.
+
+Evidence: The second Worker passes image verification. Both public and preview addresses remain disabled.
+
+## 23 · active
+
+Build the operator and verify the original receipts on the Mac. Wait for provider checks before recovery.
+
+## 24 · active
+
+Both owners complete registration. Verify separate Python services with the same name and remove the test workloads.
+
+Evidence: Both projects pass recovery. The second sign-in succeeds on a normal retry after the provider offers its challenge.
+
+## 25 · waiting
+
+Both owners register and pass hosted Python checks. Signed cross-owner access and three other formats remain unverified.
+
+Evidence: On macOS, distinct replies use one service name. Both clients reject the foreign alias. Anonymous listing fails. Stopping the first service leaves the second available. Both final lists are empty.
+
+## 26 · waiting
+
+Both owners register and run separate Python services. The hosted Cloudflare check passes. Keep the signed cross-owner request and three publication checks open.
+
+Evidence: Job 155824635484 passes on commit 0a4651364 in pull request #2654. The live clients reject unknown aliases. A signed cross-owner check needs another sign-in. JavaScript, WebAssembly and Rust need approved publication endpoints.

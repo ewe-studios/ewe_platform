@@ -1,8 +1,13 @@
 //! Verify the recorded provider resource before a provisioning retry.
 
+use serde::de::value::MapDeserializer;
+use serde::Deserialize;
+
 use crate::deploy::host::StagedWorker;
 use crate::deploy::plan::{ContainerDeployment, Route};
-use crate::deploy::{DeployError, DeploymentCheckpoint, DeploymentId, DeploymentResume};
+use crate::deploy::{
+    DeployError, DeploymentCheckpoint, DeploymentId, DeploymentPending, DeploymentResume,
+};
 use crate::generated::workers::{
     durable_objects_namespace_list_namespaces_request, public_get_sandbox_rollout_request,
     worker_deployments_get_deployment_request, worker_deployments_list_deployments_request,
@@ -13,10 +18,13 @@ use crate::generated::workers::{
     PublicGetSandboxRolloutArgs, WorkerDeploymentsGetDeploymentArgs,
     WorkerDeploymentsListDeploymentsArgs, WorkerRoutesCreateRouteArgs, WorkerRoutesListRoutesArgs,
     WorkerScriptGetSubdomainArgs, WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
-    WorkerVersionsGetVersionDetailArgs, WorkersDeployment, WorkersRouteRequest,
+    WorkerVersionsGetVersionDetailArgs, WorkersDeployment, WorkersDeploymentVersion,
+    WorkersRouteRequest,
 };
 
 use super::GeneratedCloudflareApi;
+
+mod namespace;
 
 pub(super) fn conflict(message: &str) -> DeployError {
     DeployError::Conflict {
@@ -38,6 +46,23 @@ pub(super) fn classify_mutation_error(error: DeployError) -> DeployError {
     } else {
         error
     }
+}
+
+pub(super) fn is_compact_version_receipt(id: &DeploymentId) -> bool {
+    let id = id.as_str();
+    id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn full_traffic_version(deployment: &WorkersDeployment) -> Option<String> {
+    let [version] = deployment.versions.as_slice() else {
+        return None;
+    };
+    let version =
+        WorkersDeploymentVersion::deserialize(MapDeserializer::<_, serde_json::Error>::new(
+            version.iter().map(|(key, value)| (key.as_str(), value)),
+        ))
+        .ok()?;
+    matches!(version.percentage, 100.0).then_some(version.version_id)
 }
 
 impl GeneratedCloudflareApi {
@@ -83,6 +108,11 @@ impl GeneratedCloudflareApi {
             .get::<DeploymentResume>()
             .ok_or_else(|| conflict("the container operation has no verified progress record"))?;
         let progress = tracker.snapshot();
+        if saved.is_none() {
+            if let Some(step) = &progress.pending {
+                return Err(DeployError::PendingMutation { step: step.clone() });
+            }
+        }
         let owner = saved.or_else(|| {
             progress
                 .container_owners
@@ -118,6 +148,13 @@ impl GeneratedCloudflareApi {
             ));
         }
 
+        if let Some(proof) = progress.container_prewrite_recoveries.get(&container.name) {
+            if proof.worker != worker || proof.namespace != namespace || proof.image != image {
+                return Err(conflict("the recovered container identity changed"));
+            }
+            self.verify_live_deployment(worker, &proof.deployment)
+                .await?;
+        }
         let app = self
             .apply_container_selection(worker, container, image, existing)
             .await?
@@ -147,6 +184,37 @@ impl GeneratedCloudflareApi {
             ));
         }
         Ok(verified.id)
+    }
+
+    pub(super) async fn run_container_mutation<T>(
+        &self,
+        name: &str,
+        operation: impl std::future::Future<Output = Result<T, DeployError>> + Send,
+    ) -> Result<T, DeployError> {
+        let tracker = self
+            .upload_context
+            .as_ref()
+            .and_then(foundation_context::Ctx::get::<DeploymentResume>);
+        if let Some(tracker) = tracker {
+            return tracker
+                .run_step(DeploymentPending::ContainerWrite(name.into()), operation)
+                .await;
+        }
+        operation.await
+    }
+
+    pub(super) async fn verify_absent_container_for_recovery(
+        &self,
+        worker: &str,
+        expected: &DeploymentId,
+        container: &ContainerDeployment,
+    ) -> Result<(DeploymentId, String), DeployError> {
+        let namespace = self.selected_container_namespace(worker, container).await?;
+        let deployment = self.resolve_initial_deployment(worker, expected).await?;
+        if self.application(&container.name).await?.is_some() {
+            return Err(conflict("the pending container application already exists"));
+        }
+        Ok((deployment, namespace))
     }
 
     async fn selected_container_namespace(
@@ -218,6 +286,8 @@ impl GeneratedCloudflareApi {
     }
 
     async fn tracked_namespace(&self, worker: &str, class: &str) -> Result<String, DeployError> {
+        let mut pagination = namespace::Pagination::default();
+        let mut observed = std::collections::BTreeSet::new();
         let mut page = 1_u64;
         let mut selected = None;
         loop {
@@ -240,9 +310,17 @@ impl GeneratedCloudflareApi {
                 worker,
                 response.status,
                 response.body.success,
-                &response.body.errors,
+                response.body.errors.as_deref().unwrap_or_default(),
             )?;
-            for namespace in response.body.result.unwrap_or_default() {
+            let namespaces = response.body.result.unwrap_or_default();
+            let has_next =
+                pagination.has_next(response.body.result_info.as_ref(), page, namespaces.len())?;
+            for namespace in namespaces {
+                if let Some(id) = &namespace.id {
+                    if !observed.insert(id.clone()) {
+                        return Err(conflict("Cloudflare repeated a namespace identifier"));
+                    }
+                }
                 if namespace.script.as_deref() == Some(worker)
                     && namespace.class.as_deref() == Some(class)
                 {
@@ -256,14 +334,7 @@ impl GeneratedCloudflareApi {
                     })?);
                 }
             }
-            let total = response
-                .body
-                .result_info
-                .as_ref()
-                .and_then(|info| info.get("total_pages"))
-                .and_then(serde_json::Value::as_u64)
-                .ok_or_else(|| conflict("Cloudflare omitted namespace pagination metadata"))?;
-            if page >= total {
+            if !has_next {
                 return selected
                     .ok_or_else(|| conflict("the Worker container namespace is missing"));
             }
@@ -280,7 +351,7 @@ impl GeneratedCloudflareApi {
         let version = match staged {
             StagedWorker::Version(version) | StagedWorker::ExistingDeployment(version) => version,
             StagedWorker::FirstDeployment(deployment) => {
-                self.read_tracked_deployment(worker, deployment).await?;
+                self.resolve_initial_deployment(worker, deployment).await?;
                 return Ok(());
             }
         };
@@ -342,11 +413,7 @@ impl GeneratedCloudflareApi {
         Ok(deployment)
     }
 
-    async fn verify_live_deployment(
-        &self,
-        worker: &str,
-        id: &DeploymentId,
-    ) -> Result<(), DeployError> {
+    async fn active_deployment(&self, worker: &str) -> Result<WorkersDeployment, DeployError> {
         let mut response = worker_deployments_list_deployments_request(
             self.http.clone(),
             &WorkerDeploymentsListDeploymentsArgs {
@@ -376,13 +443,82 @@ impl GeneratedCloudflareApi {
             .ok_or_else(|| {
                 conflict("the provider did not identify the active Worker deployment")
             })?;
-        let Some(latest) = history.first() else {
-            return Err(conflict("the Worker has no active deployment"));
-        };
-        if latest.id != id.as_str() {
+        let mut history = history.into_iter();
+        let latest = history
+            .next()
+            .ok_or_else(|| conflict("the Worker has no active deployment"))?;
+        if latest.id.is_empty() || history.any(|entry| entry.id == latest.id) {
+            return Err(conflict(
+                "the provider did not identify one active Worker deployment",
+            ));
+        }
+        Ok(latest)
+    }
+
+    async fn verify_live_deployment(
+        &self,
+        worker: &str,
+        id: &DeploymentId,
+    ) -> Result<(), DeployError> {
+        if self.active_deployment(worker).await?.id != id.as_str() {
             return Err(conflict("the active Worker deployment identifier changed"));
         }
         Ok(())
+    }
+
+    pub(super) async fn resolve_initial_deployment(
+        &self,
+        worker: &str,
+        receipt: &DeploymentId,
+    ) -> Result<DeploymentId, DeployError> {
+        let latest = self.active_deployment(worker).await?;
+        let id = DeploymentId::new(latest.id.clone());
+        let expected_version = if &id == receipt {
+            None
+        } else {
+            let version = full_traffic_version(&latest).ok_or_else(|| {
+                conflict("the active Worker deployment has no single full-traffic version")
+            })?;
+            // The script upload can report a compact version identifier in deployment_id.
+            let compact = receipt.as_str();
+            if !is_compact_version_receipt(receipt) {
+                return Err(conflict("the initial Worker deployment identifier changed"));
+            }
+            let canonical = format!(
+                "{}-{}-{}-{}-{}",
+                &compact[..8],
+                &compact[8..12],
+                &compact[12..16],
+                &compact[16..20],
+                &compact[20..],
+            );
+            if !canonical.eq_ignore_ascii_case(&version) {
+                return Err(conflict(
+                    "the active Worker version does not match the initial upload",
+                ));
+            }
+            Some(version)
+        };
+        let detail = self.read_tracked_deployment(worker, &id).await?;
+        if expected_version
+            .as_ref()
+            .is_some_and(|expected| full_traffic_version(&detail).as_ref() != Some(expected))
+        {
+            return Err(conflict(
+                "the active Worker traffic changed during verification",
+            ));
+        }
+        let current = self.active_deployment(worker).await?;
+        if current.id != latest.id
+            || expected_version
+                .as_ref()
+                .is_some_and(|expected| full_traffic_version(&current).as_ref() != Some(expected))
+        {
+            return Err(conflict(
+                "the active Worker deployment changed during verification",
+            ));
+        }
+        Ok(id)
     }
 
     pub(super) async fn select_tracked_promotion(
@@ -394,44 +530,36 @@ impl GeneratedCloudflareApi {
         self.verify_tracked_worker(worker)
             .await
             .map_err(classify_mutation_error)?;
+        let version = match staged {
+            StagedWorker::FirstDeployment(receipt) => {
+                let id = self
+                    .resolve_initial_deployment(worker, receipt)
+                    .await
+                    .map_err(classify_mutation_error)?;
+                if saved.is_some_and(|saved| saved != &id) {
+                    return Err(conflict(
+                        "the saved deployment does not select the staged Worker",
+                    ));
+                }
+                return Ok(id);
+            }
+            StagedWorker::Version(version) | StagedWorker::ExistingDeployment(version) => version,
+        };
         if let Some(id) = saved {
             let deployment = self.read_tracked_deployment(worker, id).await?;
             self.verify_live_deployment(worker, id)
                 .await
                 .map_err(classify_mutation_error)?;
-            let matches = match staged {
-                StagedWorker::Version(version) | StagedWorker::ExistingDeployment(version) => {
-                    deployment.versions.len() == 1
-                        && deployment.versions[0]
-                            .get("version_id")
-                            .and_then(serde_json::Value::as_str)
-                            == Some(version)
-                        && deployment.versions[0]
-                            .get("percentage")
-                            .and_then(serde_json::Value::as_f64)
-                            == Some(100.0)
-                }
-                StagedWorker::FirstDeployment(initial) => initial == id,
-            };
-            if !matches {
+            if full_traffic_version(&deployment).as_ref() != Some(version) {
                 return Err(conflict(
                     "the saved deployment does not select the staged Worker",
                 ));
             }
             return Ok(id.clone());
         }
-        match staged {
-            StagedWorker::FirstDeployment(id) => {
-                self.verify_live_deployment(worker, id)
-                    .await
-                    .map_err(classify_mutation_error)?;
-                Ok(id.clone())
-            }
-            StagedWorker::Version(version) | StagedWorker::ExistingDeployment(version) => self
-                .create_worker_deployment(worker, version)
-                .await
-                .map_err(classify_mutation_error),
-        }
+        self.create_worker_deployment(worker, version)
+            .await
+            .map_err(classify_mutation_error)
     }
 
     pub(super) async fn confirm_tracked_route(
@@ -530,6 +658,7 @@ impl GeneratedCloudflareApi {
     pub(super) async fn confirm_tracked_address(
         &self,
         worker: &str,
+        staged: &StagedWorker,
         deployment: &DeploymentId,
         route: Option<&Route>,
         saved: Option<&str>,
@@ -537,9 +666,21 @@ impl GeneratedCloudflareApi {
         self.verify_tracked_worker(worker)
             .await
             .map_err(classify_mutation_error)?;
-        self.verify_live_deployment(worker, deployment)
-            .await
-            .map_err(classify_mutation_error)?;
+        if let StagedWorker::FirstDeployment(receipt) = staged {
+            let confirmed = self
+                .resolve_initial_deployment(worker, receipt)
+                .await
+                .map_err(classify_mutation_error)?;
+            if &confirmed != deployment {
+                return Err(conflict(
+                    "the deployment changed before address verification",
+                ));
+            }
+        } else {
+            self.verify_live_deployment(worker, deployment)
+                .await
+                .map_err(classify_mutation_error)?;
+        }
         let address = match route {
             Some(route) => route.worker_address(),
             None => self

@@ -1714,10 +1714,19 @@ pub type DestinationsDeleteResponseResultConfiguration =
     super::shared::DestinationCreateResponseResultConfigurationShape;
 
 /// `DurableObjectsNamespaceListNamespacesResponse` type.
-///
-/// Same shape as `super::shared::ApiEnvelopeErrorsMessagesResultInfoSuccess<Option<Vec<WorkersNamespace>>>`.
-pub type DurableObjectsNamespaceListNamespacesResponse =
-    super::shared::ApiEnvelopeErrorsMessagesResultInfoSuccess<Option<Vec<WorkersNamespace>>>;
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct DurableObjectsNamespaceListNamespacesResponse {
+    /// `errors` property.
+    pub errors: Option<Vec<std::collections::HashMap<String, serde_json::Value>>>,
+    /// `messages` property.
+    pub messages: Option<Vec<std::collections::HashMap<String, serde_json::Value>>>,
+    /// `result` property.
+    pub result: Option<Vec<WorkersNamespace>>,
+    /// `result_info` property.
+    pub result_info: Option<std::collections::HashMap<String, serde_json::Value>>,
+    /// `success` property.
+    pub success: bool,
+}
 
 /// `DurableObjectsNamespaceListObjectsResponse` type.
 ///

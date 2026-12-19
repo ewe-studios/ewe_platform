@@ -92,6 +92,15 @@ The email seeds the initial exact allow policy.
 The versioned identity contains the account identifier, normalized owner email, and plane name, in that order.
 Repeat the command from the same project to reuse the recorded deployment.
 Access mode removes the token reference before it reads secrets.
+For an Access-only plan with no other Worker secrets, use these entries in the existing `[plan]` section.
+
+```toml
+[plan]
+routes = []
+secrets = []
+```
+
+Both lists are required. If you omit either list, the command can report `deployment registry storage failed`.
 Change who can connect in the Cloudflare Access dashboard.
 Redeploy preserves the dashboard policy.
 
@@ -131,12 +140,57 @@ If a receipt write fails, the operator reports the confirmed identifier when the
 Never remove a Worker or container application based on its name alone.
 Use the [registration steps](how-to-deploy-a-remote-workload.md) to connect another client to the verified deployment.
 
-The [macOS retry check](../../tests/deploy/preset_engine/provisioning_resume.rs) uses simulated provider responses.
-It denies Access application creation after the bootstrap upload.
-A fresh client context reopens the receipt and creates the application without another Worker upload.
+If the first deployment read fails after the bootstrap upload, keep the local upload receipt.
+Run the same command again on the original client after the read becomes available.
+The client verifies the saved Worker identity and the active deployment before it creates the Access application.
+If the receipt identifies a version, that version must receive all traffic in the active deployment.
+The bootstrap check leaves traffic and the disabled public and preview addresses unchanged.
+
+The [macOS retry checks](../../tests/deploy/preset_engine/provisioning_resume.rs) use simulated provider responses.
+They cover a failed deployment read after upload and a later Access creation denial.
+A retry with a different active version stops before Access creation.
+A retry with the saved active version creates the Access application without another Worker upload.
 A follow-up read failure leaves the application identifier available for retry.
 The deployment remains incomplete until the client verifies the owner registration.
-Live creation and recovery still need verification on an approved account.
+
+### Recover a failed container read
+
+Use a build that includes `--confirm-container-prewrite-failure`.
+On the original Mac client, keep the local journal and the original project, account, owner, and guest image.
+Confirm from the original failure that the namespace read failed before the container creation request was sent.
+An empty application list alone does not establish that fact.
+If the system may have sent a creation request, keep the journal and ask the account administrator to investigate.
+
+Repeat the original command with the exact physical application name shown in the pending operation.
+
+```sh
+ewe_sandbox create cloudflare --project-root "$PROJECT" --name "$PLANE" \
+  --email "$OWNER" --with-cf-access \
+  --confirm-container-prewrite-failure "$APPLICATION"
+```
+
+Use the same account selection and any original alias option.
+The command verifies the local receipts, Worker deployment, image, and namespace before it creates the application.
+An existing application or a conflicting record stops recovery.
+The confirmation applies once. Use the original command without this option for later retries.
+Complete sign-in on the original client. Successful verification prints the protected Worker address.
+Keep the Worker, application, and local receipts. Recovery has no cleanup step.
+
+The [command check](../../tests/cli/entry.rs) verifies the confirmation argument.
+The [provisioning check](../../tests/deploy/preset_engine/provisioning_resume.rs) verifies that recovery requires the original Worker.
+The [provider checks](../../../cloudflare/deployment/tests/container_api.rs) use simulated Cloudflare responses.
+
+The 19 December 2026 live macOS check confirms both container applications and registers both owners with separate clients.
+The operator uses the single-use recovery confirmation once for each deployment in issue #2656.
+The second deployment initially has no managed sign-in challenge, as issue #2660 records.
+After the challenge appears, the operator repeats the original command for the second deployment without confirmation.
+The second owner completes registration.
+
+If the command confirms the container but cannot discover the managed sign-in challenge, keep the saved receipts.
+On the original client, repeat the original command without the recovery confirmation after the challenge is available.
+Complete sign-in as the original owner to finish registration.
+
+See the [sandbox guide index](README.md) for related deployment and verification guides.
 
 ## Give another user access
 

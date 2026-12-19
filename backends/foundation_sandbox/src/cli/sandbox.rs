@@ -323,6 +323,10 @@ pub enum CreateTarget {
         /// Protect the deployment with Cloudflare Access.
         #[arg(long)]
         with_cf_access: bool,
+        /// Confirm a failed preliminary read for this pending container application.
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        #[arg(long, requires = "with_cf_access")]
+        confirm_container_prewrite_failure: Option<String>,
         /// Seconds to wait for the browser sign-in. The default is 180. The range is 1 to 3600.
         #[arg(long, default_value_t = 180, value_parser = clap::value_parser!(u64).range(1..=3600))]
         login_timeout: u64,
@@ -2013,6 +2017,7 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
                 email,
                 account_id,
                 with_cf_access,
+                confirm_container_prewrite_failure,
                 login_timeout,
                 project_root,
             }) => {
@@ -2024,6 +2029,7 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
                         email,
                         account_id,
                         with_cf_access,
+                        confirm_container_prewrite_failure,
                         login_timeout,
                         project_root,
                     },

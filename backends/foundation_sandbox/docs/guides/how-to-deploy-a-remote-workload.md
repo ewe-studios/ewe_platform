@@ -362,7 +362,15 @@ The Apple Silicon check builds the Worker and verifies its stage endpoint in Min
 Two separate fixture applications stage the same name with independently signed assertions.
 Missing, malformed, expired, and foreign assertions fail. A supplied private header cannot change the owner.
 Neither fixture can activate the other fixture's receipt. Both local Workers stop after the check.
-The provider still requires an authorized Access team and two approved sign-ins to verify hosted Python.
+Both approved owners sign in and register their personal Workers on macOS.
+See the [live provisioning check](how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
+The live macOS check uses two isolated clients to deploy the same Python service name to their registered hosts.
+Each client fetches `/version` and receives its own distinct reply.
+Each client rejects the other host's unsaved alias.
+An anonymous list request to the second host fails.
+After the first client stops its workload, the second service still returns its own reply.
+After cleanup, both workload lists are empty.
+A signed request from one owner to the other owner's endpoint remains untested.
 
 [Local Worker check](../../../../infrastructure/sandbox_worker/README.md#verify-personal-workload-authority-locally)
 

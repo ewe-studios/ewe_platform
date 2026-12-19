@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
-    DeployError, DeployFuture, DeploymentId, DeploymentOutcome, DeploymentProgress,
-    DeploymentRecorder, DeploymentResume,
+    DeployError, DeployFuture, DeploymentId, DeploymentOutcome, DeploymentPending,
+    DeploymentProgress, DeploymentRecorder, DeploymentResume,
 };
 use foundation_nativeapis::native::vfs::NativeFs;
 use futures::lock::Mutex;
@@ -318,6 +318,51 @@ impl ProvisioningJournal {
             .map_err(|error| checkpoint_error("start provisioning", &error))?;
         *state = next;
         Ok(DeploymentResume::new(provider, self.clone()))
+    }
+
+    pub(crate) async fn begin_container_recovery(
+        self: &Arc<Self>,
+        fingerprint: &str,
+        name: &str,
+        reservation: Option<&str>,
+    ) -> Result<(DeploymentResume, DeploymentId), DeployError> {
+        let conflict = |message: &str| DeployError::Conflict {
+            message: message.to_owned(),
+        };
+        let state = self.record.lock().await;
+        let attempt = state.attempt.as_ref().ok_or_else(|| {
+            conflict("container recovery requires an unfinished provisioning attempt")
+        })?;
+        if attempt.fingerprint != fingerprint {
+            return Err(conflict(
+                "the unfinished provisioning attempt requires its original input",
+            ));
+        }
+        if state.pending.is_some()
+            || reservation.is_none()
+            || state.reservation.as_deref() != reservation
+            || attempt.candidate.is_some()
+            || attempt.provider.pending != Some(DeploymentPending::Container(name.to_owned()))
+        {
+            return Err(conflict(
+                "the saved provisioning step does not match this recovery",
+            ));
+        }
+        let bootstrap = state
+            .bootstrap
+            .as_ref()
+            .filter(|_| state.bootstrap_closed)
+            .ok_or_else(|| conflict("container recovery requires a verified closed bootstrap"))?;
+        let deployment = attempt
+            .provider
+            .promotion
+            .as_ref()
+            .unwrap_or(bootstrap)
+            .clone();
+        Ok((
+            DeploymentResume::new(attempt.provider.clone(), self.clone()),
+            deployment,
+        ))
     }
 
     pub(crate) async fn known_container(&self, name: &str) -> Option<String> {
