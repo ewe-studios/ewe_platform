@@ -586,3 +586,7 @@ The clean desktop replay passes six tests. Both signed session tests pass. The o
 The remote foundation_ui branch and pull request 2651 contain commit 1669e6ac7. All 62 intended files are present. The locked examples stay unchanged. All three editor workers complete their assigned checks. The clean export matches all 46 implementation files. Six desktop tests and two signed session tests pass. The open Editor window uses an earlier build. Keep it open for the owner. Continue Story 33 under issue 2574. Check the read-only Find filters and the decoration marks after edits.
 
 Evidence: .artefacts/editors-review/clean-replay.log
+
+## 135 · active
+
+Three workers continue the approved Editor checks in the assigned Mac worktree. The editor_find worker owns the read-only Find controls. The editor_marks worker owns the Decorations tab. The editor_audit worker verifies the combined changes in a clean export. Keep the owner's Explorer window open. Do not send input to it.
