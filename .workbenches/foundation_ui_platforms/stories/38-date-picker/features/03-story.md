@@ -210,14 +210,16 @@ The Kit registers [DatePickerStory](https://github.com/longbridge/gpui-kit/blob/
 
 ## Scenarios
 
+The [Foundation application fixture](../checks/04-acceptance/confirmation.feature) has its own empty range and independent prefilled range.
+
 ```gherkin
-Feature: DatePicker Gallery story
+Feature: DatePicker Foundation application fixture
 
-  Rule: The second date completes the range
+  Rule: The user can confirm a corrected range
 
-    Scenario: Complete a range
-      Given the first Empty range date is 29 February 2028
-      When I choose 3 March 2028
+    Scenario: Confirm a corrected range
+      Given the empty range draft runs from 29 February to 3 March 2028
+      When I activate Confirm
       Then the picker closes and the field displays both dates
 ```
 
@@ -225,19 +227,24 @@ Feature: DatePicker Gallery story
 
 | Action | Effect |
 | --- | --- |
-| Complete a range | The picker closes and the field displays both dates. |
+| Confirm a corrected range | The picker closes and the field displays both dates. |
 
 ## Scope
 
-Own the example setup and observation needed to complete a range. The base and themed features own reusable behavior.
+Own the example setup and observation needed to confirm a corrected range. The base and themed features own reusable behavior.
 
 ## Laws
 
-L1. The field shows the accepted endpoints after the second choice.
+L1. The field shows the accepted endpoints after confirmation.
 
 ## Invariants
 
 I1. An incomplete draft preserves the accepted range.
+
+## Kit range selection
+
+The Kit gallery accepts and displays the range when the user chooses the second valid date.
+The first choice keeps the calendar open and the field shows its prompt.
 
 ## Kit sections and images
 
@@ -260,7 +267,8 @@ I1. An incomplete draft preserves the accepted range.
 
 ## Verification
 
-Run the case in the preview and detail where available. Record each result for Local and signed Server modes. See the [proposed plan](../plans/03-story.md).
+Run the Kit cases in the preview and detail where available. Record each result for Local and signed Server modes.
+Record the Foundation confirmation results separately. Runtime proof for the Foundation fixture is pending. See the [proposed plan](../plans/03-story.md).
 
 ## Named acceptance checks
 
@@ -290,7 +298,7 @@ Set the desktop fixture to 8 March 2028 at 09:00. The gallery examples use separ
   - [ ] Apply each of the four presets and clear the range. The prompt reads “Range mode picker”. [date_picker_story.rs:293](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L293)
 - **Year range.** Open. Compare the single month and check birthday selection with a pointer. [date_picker_story.rs:299](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L299-L309) · [date_picker_story.rs:304](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L304) · [date_picker_story.rs:306](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L306)
   - [ ] Select birthday accepts 1 January 1927 and 31 December 2028. [date_picker_story.rs:308](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L308)
-  - [ ] The year chooser excludes 1926 and 2029.
+  - [ ] The year chooser excludes 1926 and 2029. Verify that 31 December 1926 and 1 January 2029 cannot receive focus.
   - [ ] Clear the birthday and verify the restored prompt.
 - **Custom style.** Open. Compare the border, background, focus indicator and hit target. [date_picker_story.rs:312](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L312-L323) · [date_picker_story.rs:318](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L318)
   - [ ] Without appearance accepts 10 March by keyboard at both widths. [date_picker_story.rs:321](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/date_picker_story.rs#L321)
@@ -300,3 +308,9 @@ Set the desktop fixture to 8 March 2028 at 09:00. The gallery examples use separ
   - [ ] Check Back, reset, retained scroll position and spoken announcements. Apply the [finish rule](../../../checks/explorer-coverage/README.md#finish-rule).
 
 [Measured section layout and visual checks](../checks/04-acceptance/visuals.md)
+
+## Foundation application confirmation checks
+
+Run the [confirmation cases](../checks/04-acceptance/confirmation.feature) in the separate Foundation fixture.
+Use 8 March 2028 at 09:00. Its independent prefilled range starts on 8 March and ends on 12 March.
+Record the result in Local and signed Server. Runtime proof is pending.

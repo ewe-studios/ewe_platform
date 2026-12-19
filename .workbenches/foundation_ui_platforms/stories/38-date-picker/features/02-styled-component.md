@@ -4,6 +4,8 @@
 
 The themed DatePicker presents the state the base feature supplies. The [source record](../research/01-source.md) lists the visual references.
 
+These scenarios cover the [Foundation application fixture](../checks/04-acceptance/confirmation.feature).
+
 ## Scenarios
 
 ```gherkin
@@ -13,15 +15,15 @@ Feature: DatePicker Themed component
 
     Scenario: Show incomplete selection
       Given the range draft contains only 29 February 2028
-      When I inspect the open calendar
-      Then the calendar marks the first date and the field keeps its prompt
+      When I inspect the calendar footer
+      Then the first date is marked and Confirm is unavailable
 ```
 
 ## Verbs (actions)
 
 | Action | Effect |
 | --- | --- |
-| Show incomplete selection | The calendar marks the first date and the field keeps its prompt. |
+| Show incomplete selection | The first date is marked and Confirm is unavailable. |
 
 ## Scope
 
@@ -29,7 +31,7 @@ Own the appearance and accessibility needed to show incomplete selection. The ba
 
 ## Laws
 
-L1. The picker stays open for the second date. The field shows both dates when the picker closes.
+L1. Only a complete valid range enables Confirm.
 
 ## Invariants
 

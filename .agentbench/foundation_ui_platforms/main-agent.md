@@ -500,3 +500,19 @@ The outline check now detects both scenario forms. Two regression tests pass, in
 ## 113 · active
 
 The independent review verifies ten wording corrections and all 250 new headings. The existing Layout Direction rule stays unchanged. The staged gallery files contain only 250 added lines. Basic Carousel hover works. Input delivery remains unresolved for clicks and keys. Keep the Date Picker decision and the original lock open for review.
+
+## 114 · active
+
+The owner directs resolution of the current blockers. Restore the approved Date Picker application confirmation case separately from the Kit gallery. Two workers check live Carousel behavior and Kit source geometry. Preserve product files and the original lock.
+
+## 115 · active
+
+The Date Picker draft restores Confirm for the application. It keeps the gallery selection behavior and the existing 23 Kit cases. A separate reviewer checks the three application cases. The live Kit preview accepts a guarded Basic click and scroll.
+
+## 116 · active
+
+The archived frame and pinned source show both vertical controls outside the visible GroupBox area. The pointer check and independent Date Picker review continue.
+
+## 117 · active
+
+The reviewer verifies 23 Kit and three Foundation cases, nine source files and both reference images. The March manual check is separate from the December examples. Foundation application runtime checks remain open. Continue the Carousel proof.

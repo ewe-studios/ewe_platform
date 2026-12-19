@@ -9,13 +9,16 @@
 
 Compare the same example and theme. Record which visible details agree and which differ.
 
-## Styled component
+## Foundation application fixture
 
-Open the [styled component feature](../../features/02-styled-component.md).
+Use the [styled component feature](../../features/02-styled-component.md) for the footer state.
+Run the [Foundation confirmation cases](../04-acceptance/confirmation.feature) separately. Runtime proof is pending.
+The Kit captures show the gallery. Record a separate observation of the Foundation calendar footer.
 
 | Example | Set up | Do | Check |
 | --- | --- | --- | --- |
-| Show incomplete selection | the range draft contains only 29 February 2028 | I inspect the open calendar | the calendar marks the first date and the field keeps its prompt |
+| Show incomplete selection | The draft contains only 29 February 2028 | Inspect the calendar footer | The calendar marks the first date and Confirm is unavailable |
+| Confirm a corrected range | The draft contains 29 February and 3 March 2028 | Activate Confirm | The picker closes and the field shows both dates |
 
 ## Gallery
 

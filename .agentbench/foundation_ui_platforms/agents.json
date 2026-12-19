@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 729,
+  "revision": 746,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -6674,6 +6674,151 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "carousel_proof": {
+      "name": "carousel_proof",
+      "record": "workers/carousel_proof.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify Carousel in the owned live Kit preview with guarded input. Resolve issue 2623 using direct evidence.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/carousel_proof",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "date_contract": {
+      "name": "date_contract",
+      "record": "workers/date_contract.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Preserve the locked Date Picker confirmation workflow and separate the Kit selection examples. Edit only story 38 specifications and checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/date_contract",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "carousel_source": {
+      "name": "carousel_source",
+      "record": "workers/carousel_source.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Independently trace Kit clipping and input routing for vertical Carousel at the pinned revision. Find a repeatable verification method. No window control.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/carousel_source",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "date_contract_review": {
+      "name": "date_contract_review",
+      "record": "workers/date_contract_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify the separate Date Picker examples against the lock, Kit source and gallery checks. Confirm scope and test negative cases.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/date_contract_review",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "carousel_record": {
+      "name": "carousel_record",
+      "record": "workers/carousel_record.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Record the verified Carousel clipping geometry, separate input checks and reproduction steps in story 101. Preserve all original scenarios.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/carousel_record",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -6683,7 +6828,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 113,
+    "revision": 117,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -6724,10 +6869,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 352,
-    "last_event": 127,
-    "reviewed_through": 127,
-    "remaining_work": "blocked",
+    "sequence": 360,
+    "last_event": 130,
+    "reviewed_through": 130,
+    "remaining_work": "ready",
     "events": []
   }
 }

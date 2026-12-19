@@ -12,6 +12,13 @@ See the [workbench goal](GOAL.md), [Kit source map](source-map.md) and [componen
 - The [story coverage check](checks/story-coverage/check.md) finds no missing rules across 118 stories.
 - The last column counts the 250 rule headings that the review adds to revision `52c78fbaf`. Ten headings cover blocks with only scenario outlines.
 
+## Date Picker acceptance
+
+The [Foundation application cases](stories/38-date-picker/checks/04-acceptance/confirmation.feature) keep both dates in a draft until the user selects Confirm.
+The [Kit gallery cases](stories/38-date-picker/checks/04-acceptance/gallery.feature) use the second valid date to complete the range.
+The 2,015 gallery cases include the 23 Kit examples. Count the three Foundation cases separately.
+The compiler accepts all 26 cases. The application still needs runtime checks in Local and signed Server modes.
+
 ## Reference files
 
 The [visual check](checks/visual-reference/check.md) covers 182 Kit screenshots and 87 icons.

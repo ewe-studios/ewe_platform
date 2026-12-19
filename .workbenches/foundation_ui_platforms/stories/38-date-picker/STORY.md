@@ -2,42 +2,44 @@
 
 ## Context
 
-I use DatePicker to choose dates, edit times and complete ranges. The [workbench goal](../../GOAL.md) covers the same workflow across platforms.
+I use DatePicker to choose and confirm a date range. The [workbench goal](../../GOAL.md) covers the same workflow across platforms.
 
 ## Product goals
 
-- Let me choose dates, edit times and complete ranges.
+- Let me choose and confirm a date range in the Foundation application fixture.
+- Let me choose dates, edit times and complete ranges in the Kit gallery.
 - Keep the same outcome in Local and signed Server modes where the gallery supports them.
 
 ## Owner's outcome
 
-I can choose dates, edit times and complete ranges and verify the result in the component gallery.
+I can choose and confirm a date range and verify the result in the Foundation application fixture. I can complete a range with the second date in the Kit gallery.
 
 ## Start
 
-I open the DatePicker example or its shared host in the gallery.
+I open the separate Foundation application fixture or the DatePicker example in the Kit gallery.
 
 ## Behaviours
 
 - Complete an initially empty range.
 - Show incomplete selection.
-- Accept the second endpoint.
-
+- Confirm a corrected range.
 - Read all seven sections and eleven fields in [the gallery cases](checks/04-acceptance/gallery.feature).
 - Choose a preset, clear a value and check the shared report.
 - Reject blocked days and years outside the birthday list.
 
 ## Examples
 
+The first three examples use the Foundation application fixture.
+
 ### Example Complete an initially empty range
 
-I choose 3 March as the end date. The picker accepts both endpoints in date order.
+I choose 3 March as the end date. The draft contains both endpoints in date order.
 
 #### Narratives
 
 1. The draft has the start date 29 February 2028.
 2. I choose 3 March as the end date.
-3. The picker accepts both endpoints in date order.
+3. The draft contains both endpoints in date order.
 
 #### Activities
 
@@ -45,35 +47,41 @@ I choose 3 March as the end date. The picker accepts both endpoints in date orde
 
 ### Example Show incomplete selection
 
-I inspect the open calendar. The calendar marks the first date and the field keeps its prompt.
+I inspect the calendar footer. The first date is marked and Confirm is unavailable.
 
 #### Narratives
 
 1. The range draft contains only 29 February 2028.
-2. I inspect the open calendar.
-3. The calendar marks the first date and the field keeps its prompt.
+2. I inspect the calendar footer.
+3. The first date is marked and Confirm is unavailable.
 
 #### Activities
 
 - Show incomplete selection.
 
-### Example Accept the second endpoint
+### Example Confirm a corrected range
 
-I choose 3 March 2028. The picker closes and the field displays both dates.
+I activate Confirm. The picker closes and the field displays both dates.
 
 #### Narratives
 
-1. The Empty range draft starts on 29 February 2028.
-2. I choose 3 March 2028.
+1. The empty range draft runs from 29 February to 3 March 2028.
+2. I activate Confirm.
 3. The picker closes and the field displays both dates.
 
 #### Activities
 
-- Accept the second endpoint.
+- Confirm a corrected range.
+
+### Example Accept the second endpoint in the Kit gallery
+
+1. I open Empty range and choose 29 February 2028.
+2. The calendar marks the first date. The field keeps its prompt.
+3. I choose 3 March 2028. The picker closes and the field displays both dates.
 
 ## Entities and aggregates
 
-Range draft, accepted range, and endpoint. The gallery connects these entities in the example.
+Range draft, accepted range, and endpoint. The Foundation fixture connects these entities in the confirmation example.
 
 ## End
 
@@ -95,6 +103,6 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 
 ## Authority and boundaries
 
-The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns the example and its acceptance check.
+The base feature owns observed state and effects. The themed feature owns presentation. The gallery feature owns both examples and their acceptance checks.
 
-[Gallery acceptance examples and Kit images](checks/04-acceptance/check.md) define the detailed comparison for this tab.
+[Kit gallery review](checks/04-acceptance/check.md) and [Foundation confirmation cases](checks/04-acceptance/confirmation.feature) define the two checks.
