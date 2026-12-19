@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 332,
+  "revision": 343,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -432,9 +432,9 @@
       "record": "workers/named_workloads.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Provision both approved version 2 Workers under #2636. Preserve all earlier resources. Verify registration and deployment.",
-      "status": "blocked",
-      "revision": 15,
+      "assignment": "Kiri can list images again. Resume approved provisioning and registration for both new Workers. Preserve the earlier deployments.",
+      "status": "active",
+      "revision": 17,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -468,8 +468,7 @@
       "worktree_name": "sandbox-agent-closure",
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
-      "harness": "codex",
-      "blocker": "Two offline package checks pass with separate owner bindings and project names. Kiri reports the storage folder unavailable. No provider changes occur."
+      "harness": "codex"
     },
     "owner_deploy": {
       "name": "owner_deploy",
@@ -1358,6 +1357,64 @@
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
+    },
+    "private_guest_check": {
+      "name": "private_guest_check",
+      "record": "workers/private_guest_check.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run the local two-owner Python guest check and verify cleanup with Kiri. Keep hosted operations separate.",
+      "status": "active",
+      "revision": 2,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e9f-2e4e-7842-a8ba-3806ee0dea2c",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "provision_review": {
+      "name": "provision_review",
+      "record": "workers/provision_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify required provisioning plan fields and registry setup against the operator and guide. No provider changes.",
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e9f-88c5-7df0-83e0-d5c684383097",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1372,10 +1429,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 106,
-    "last_event": 62,
-    "reviewed_through": 62,
-    "remaining_work": "blocked",
+    "sequence": 109,
+    "last_event": 63,
+    "reviewed_through": 63,
+    "remaining_work": "ready",
     "events": []
   },
   "main_agent": {
@@ -1385,7 +1442,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 60,
+    "revision": 62,
     "resume_required": true,
     "pending": false,
     "history": [

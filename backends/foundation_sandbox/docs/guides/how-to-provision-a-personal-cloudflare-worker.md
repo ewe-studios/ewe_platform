@@ -92,6 +92,15 @@ The email seeds the initial exact allow policy.
 The versioned identity contains the account identifier, normalized owner email, and plane name, in that order.
 Repeat the command from the same project to reuse the recorded deployment.
 Access mode removes the token reference before it reads secrets.
+For an Access-only plan with no other Worker secrets, use these entries in the existing `[plan]` section.
+
+```toml
+[plan]
+routes = []
+secrets = []
+```
+
+Both lists are required. If you omit either list, the command can report `deployment registry storage failed`.
 Change who can connect in the Cloudflare Access dashboard.
 Redeploy preserves the dashboard policy.
 

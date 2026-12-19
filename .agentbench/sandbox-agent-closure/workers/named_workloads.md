@@ -83,3 +83,11 @@ Provision both approved version 2 Workers under #2636. Preserve all earlier reso
 Prepared both private project bundles and two Python services. Kiri cannot inspect the required local image. Dark Tower does not respond. Await engine access before provisioning.
 
 Evidence: Two offline package checks pass with separate owner bindings and project names. Kiri reports the storage folder unavailable. No provider changes occur.
+
+## 16 · blocked
+
+Kiri can list images again. Resume approved provisioning and registration for both new Workers. Preserve the earlier deployments.
+
+## 17 · active
+
+The owner restores Kiri. The Mac can list images. Resume both approved project deployments.

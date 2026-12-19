@@ -252,3 +252,11 @@ The #2646 fixture repair passes both deployment profiles and two provisioning te
 ## 60 · active
 
 All configured local package checks pass. The extra Mac guest profile remains under #2642. Verify hosted results on #2644. Kiri cannot inspect images and Dark Tower does not respond. No Cloudflare deployment changes occur. Await access to the engine before provisioning.
+
+## 61 · active
+
+Kiri reads the approved Python guest image. Resume the two hosted deployments and the independent local private service check. Preserve all earlier resources.
+
+## 62 · active
+
+The Access plan needs explicit empty routes and secrets lists. The guide now shows both. The local guest check passes. Verify cleanup while the hosted worker prepares both uploads.
