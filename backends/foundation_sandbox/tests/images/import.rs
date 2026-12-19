@@ -16,16 +16,16 @@ use std::time::Duration;
 use futures::FutureExt as _;
 
 use foundation_deployment_docker::generated::json::ImageConfig;
-use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::native::images::import::{
-    ImageImporter, ImageSource, ImportEvent, ImportOptions, ImportProgress,
-    config_to_manifest as manifest_from_config, export_unpack_options, image_key,
+    config_to_manifest as manifest_from_config, export_unpack_options, image_key, ImageImporter,
+    ImageSource, ImportEvent, ImportOptions, ImportProgress,
+};
+use foundation_sandbox::native::images::ImageStore;
+use foundation_sandbox::shared::control::testing::{
+    in_memory_connector, FakeProcessSpawner, ScriptedSlave, SimDriver,
 };
 #[cfg(feature = "cli")]
 use foundation_sandbox::shared::control::SandboxProvider;
-use foundation_sandbox::shared::control::testing::{
-    FakeProcessSpawner, ScriptedSlave, SimDriver, in_memory_connector,
-};
 use foundation_sandbox::shared::control::{MemoryRecordStore, SandboxManager};
 use foundation_sandbox::shared::driver::SandboxDriver;
 use foundation_sandbox::shared::error::SandboxError;
@@ -499,12 +499,8 @@ fn docker_export_of_an_image_without_a_command_preserves_the_manifest() {
         .expect("a stopped export container can be made without an image command");
         assert_eq!(report.manifest.cmd, command);
         let calls = harness.docker.calls();
-        let [
-            Call::ImageInspect(_),
-            Call::Create { body, .. },
-            Call::Export(exported),
-            Call::Remove(removed, true),
-        ] = calls.as_slice()
+        let [Call::ImageInspect(_), Call::Create { body, .. }, Call::Export(exported), Call::Remove(removed, true)] =
+            calls.as_slice()
         else {
             panic!("expected inspect, create, export and removal without starting: {calls:?}");
         };
@@ -672,20 +668,16 @@ fn cached_import_preserves_independent_commands_for_two_tags() {
             .remove(&key)
             .await
             .expect("remove the shared disk and both aliases");
-        assert!(
-            !harness
-                .directory
-                .path()
-                .join("cache/images/tags/first")
-                .exists()
-        );
-        assert!(
-            !harness
-                .directory
-                .path()
-                .join("cache/images/tags/second")
-                .exists()
-        );
+        assert!(!harness
+            .directory
+            .path()
+            .join("cache/images/tags/first")
+            .exists());
+        assert!(!harness
+            .directory
+            .path()
+            .join("cache/images/tags/second")
+            .exists());
     });
 }
 
@@ -821,12 +813,10 @@ fn import_streams() {
             .count(|call| matches!(call, Call::Remove(_, true))),
         1
     );
-    assert!(
-        std::fs::read_dir(&work)
-            .expect("the work directory exists")
-            .next()
-            .is_none()
-    );
+    assert!(std::fs::read_dir(&work)
+        .expect("the work directory exists")
+        .next()
+        .is_none());
 }
 
 #[test]

@@ -61,11 +61,7 @@ pub struct ControlService {
     pending_workloads: Arc<crate::native::workload_receive::PendingWorkloads>,
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
     workload_caller: Option<crate::native::workload_receive::WorkloadCaller>,
-    #[cfg(all(
-        unix,
-        feature = "workload-delivery",
-        feature = "images"
-    ))]
+    #[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
     image_builds: Arc<crate::native::images::build::admission::AcceptedImageBuilds>,
     control: Arc<dyn crate::shared::control::SandboxProvider>,
     limits: crate::shared::limits::SandboxLimits,
@@ -92,11 +88,7 @@ impl ControlService {
             pending_workloads: Arc::default(),
             #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
             workload_caller: None,
-            #[cfg(all(
-                unix,
-                feature = "workload-delivery",
-                feature = "images"
-            ))]
+            #[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
             image_builds: Arc::default(),
             control,
             limits,
@@ -732,11 +724,7 @@ impl SandboxService for ControlService {
             .map_err(|error| self.connect_error(&error))
     }
 
-    #[cfg(all(
-        unix,
-        feature = "workload-delivery",
-        feature = "images"
-    ))]
+    #[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
     async fn image_build(
         &self,
         ctx: RpcCtx,
@@ -782,11 +770,7 @@ impl SandboxService for ControlService {
             .map_err(|error| self.connect_error(&error))
     }
 
-    #[cfg(all(
-        unix,
-        feature = "workload-delivery",
-        feature = "images"
-    ))]
+    #[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
     async fn image_build_result(
         &self,
         ctx: RpcCtx,
@@ -826,11 +810,7 @@ impl SandboxService for ControlService {
         ))
     }
 
-    #[cfg(all(
-        unix,
-        feature = "workload-delivery",
-        feature = "images"
-    ))]
+    #[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
     async fn image_build_cancel(
         &self,
         ctx: RpcCtx,

@@ -33,7 +33,7 @@ use foundation_sandbox::native::docker::api::DockerApi;
 use foundation_sandbox::shared::BoxFuture;
 #[cfg(feature = "images")]
 use futures::task::AtomicWaker;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 /// One call that the fake Engine received.
 #[derive(Clone, Debug, PartialEq)]

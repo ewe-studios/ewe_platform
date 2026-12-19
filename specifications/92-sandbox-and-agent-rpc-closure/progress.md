@@ -3185,3 +3185,13 @@ On Apple silicon, the format check and five strict Clippy runs pass.
 The runs cover default features, no features, each feature alone and both together.
 The offline Worker fixture passes five cases with Wrangler 4.156.2, including separate owners in one account.
 The fixture includes a local test change outside this commit. The hosted check remains open.
+
+## Sandbox checks on 19 December 2026
+
+The Worker passes all five automated WebAssembly build combinations and all five strict Clippy combinations for #2632.
+The sandbox package passes formatting and 71 focused tests on Apple silicon for #2633.
+The tests cover 35 contract cases, four creation cases, one recovery case, nine storage cases, four host storage cases and 18 workload cases.
+The host storage test injects both identifier read and write failures.
+The default, installer, guest with testing, and Cloudflare testing profiles pass strict Clippy.
+The remaining package checks continue. Issue #2641 tracks the network clock type that blocks the default WebAssembly check.
+Issue #2642 records the extra guest profile without default features on macOS.

@@ -1127,9 +1127,7 @@ pub(super) fn reserve_request(
 
 /// A fixture callback after the guest installs a process and before it acknowledges launch.
 #[cfg(feature = "testing")]
-pub struct LaunchProbe(
-    pub Arc<dyn Fn(i32) -> crate::shared::BoxFuture<'static, ()> + Send + Sync>,
-);
+pub struct LaunchProbe(pub Arc<dyn Fn(i32) -> crate::shared::BoxFuture<'static, ()> + Send + Sync>);
 
 pub(super) async fn start_reserved(
     ctx: &Ctx,

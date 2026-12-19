@@ -7,7 +7,6 @@ use std::sync::{Arc, Mutex};
 use foundation_context::Ctx;
 use foundation_core::valtron::{TaskIterator, TaskStatus};
 use foundation_deployment_cloudflare::deploy::ContainerImage;
-use foundation_netio::DynNetClient;
 use foundation_netio::shared::client::http_client::{
     BoxedSseFutureStream, BoxedSseIterator, HttpClient,
 };
@@ -23,19 +22,20 @@ use foundation_netio::websocket::shared::client::{
 };
 use foundation_netio::websocket::shared::connector::{WebSocketConnector, WsExchangeTask};
 use foundation_netio::websocket::shared::error::WebSocketError;
+use foundation_netio::DynNetClient;
 use foundation_sandbox::native::deploy::{
-    CloudflareAccount, CloudflareDeploymentError, cloudflare_project_host_for_image,
-    verify_personal_control_plane,
+    cloudflare_project_host_for_image, verify_personal_control_plane, CloudflareAccount,
+    CloudflareDeploymentError,
 };
 use foundation_sandbox::project_deploy::tasks::PresetForm;
-use foundation_sandbox::project_deploy::{DeploymentVerification, verify_deployment_address};
+use foundation_sandbox::project_deploy::{verify_deployment_address, DeploymentVerification};
 #[cfg(unix)]
 use foundation_sandbox::shared::ids::SandboxId;
 use foundation_sandbox::shared::{
-    Secret,
     limits::SandboxLimits,
     personal_host::PersonalHostKey,
     rpc::messages::{ListResponse, ProbeResponse},
+    Secret,
 };
 use sha2::{Digest, Sha256};
 
@@ -673,7 +673,7 @@ fn image_registry_engine(
 #[test]
 fn a_fresh_personal_worker_never_adopts_an_occupied_container_name() {
     use foundation_nativeapis::native::vfs::NativeFs;
-    use foundation_sandbox::native::deploy::{CloudflareDeployment, cloudflare_with_docker};
+    use foundation_sandbox::native::deploy::{cloudflare_with_docker, CloudflareDeployment};
 
     let scratch = tempfile::tempdir().unwrap();
     let (engine, fixture) = image_inspection_engine();
@@ -813,7 +813,7 @@ fn personal_project_checks_the_saved_access_app_and_policy_before_upload() {
     };
     use foundation_nativeapis::native::vfs::NativeFs;
     use foundation_sandbox::project_deploy::{
-        DeploymentKey, FileRegistry, PersonalWorkerRequest, storage::DeploymentManager,
+        storage::DeploymentManager, DeploymentKey, FileRegistry, PersonalWorkerRequest,
     };
 
     struct NoSecrets;
@@ -974,9 +974,9 @@ fn run_direct_provisioning(
     api: &Arc<Api>,
 ) -> String {
     use foundation_nativeapis::native::vfs::NativeFs;
-    use foundation_sandbox::native::deploy::{CloudflareDeployment, cloudflare_with_docker};
+    use foundation_sandbox::native::deploy::{cloudflare_with_docker, CloudflareDeployment};
     use foundation_sandbox::shared::control::testing::{
-        FakeProcessSpawner, ScriptedSlave, in_memory_connector,
+        in_memory_connector, FakeProcessSpawner, ScriptedSlave,
     };
     use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 
@@ -1139,7 +1139,7 @@ fn stale_owner_registration_cannot_confirm_a_new_candidate_at_the_same_address()
     use foundation_deployment_cloudflare::deploy::DeploymentId;
     use foundation_nativeapis::native::vfs::NativeFs;
     use foundation_sandbox::project_deploy::{
-        DeploymentKey, FileRegistry, storage::DeploymentManager,
+        storage::DeploymentManager, DeploymentKey, FileRegistry,
     };
     use std::os::unix::fs::PermissionsExt;
 

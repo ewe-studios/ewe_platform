@@ -2129,3 +2129,10 @@ Run 50254630647 shows why a single profile cannot verify the package.
 The no-default build reproduces the unused helper failure. The default build includes its caller.
 The Mac toolchain linker cannot load its compiler library. The Homebrew WebAssembly linker builds the offline fixture.
 Use the repository package recipe for strict Clippy. Its dependency exclusion keeps the separate drawing warning in #2557 outside this check.
+
+## Sandbox feature checks on 19 December 2026
+
+The status test dispatches an in-memory request. The same executor as the container contract keeps it available without the optional pool.
+Extracting the identifier logic alone leaves the opening function above the line limit.
+The router helper preserves the order of service registration and the direct container calls.
+The pinned formatter reproduces all 43 formatting-only changes. The package checks also require explicit conversion of a test index.

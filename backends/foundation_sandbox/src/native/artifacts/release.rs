@@ -8,14 +8,14 @@ use foundation_nativeapis::shared::vfs::OpenMode;
 
 use sha2::{Digest as _, Sha256};
 
-use super::{ArtifactKind, ArtifactSpec, ArtifactStore, fetch, invalid, tarball};
+use super::{fetch, invalid, tarball, ArtifactKind, ArtifactSpec, ArtifactStore};
 use crate::native::images::ImageStore;
-use crate::native::publication::{FilePublication, file_error, publication_lease, write_output};
+use crate::native::publication::{file_error, publication_lease, write_output, FilePublication};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::images::ImageManifest;
 use crate::shared::release_catalog::{
-    CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION, Catalog, KernelDriver, RELEASE_GUESTS,
-    VERIFIED_CATALOG_DIRECTORY, valid_digest, validate_tag,
+    valid_digest, validate_tag, Catalog, KernelDriver, CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION,
+    RELEASE_GUESTS, VERIFIED_CATALOG_DIRECTORY,
 };
 use crate::shared::spec::GuestArch;
 use foundation_sandbox_release::preset::PresetArtifacts;

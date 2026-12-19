@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 319,
+  "revision": 325,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1249,9 +1249,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement #2632 in the Worker library and verify the WebAssembly feature checks.",
-      "status": "verifying",
-      "revision": 2,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1278,8 +1278,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own all #2633 Rust changes in foundation_sandbox. Verify the approved plan and report hosted gaps.",
-      "status": "active",
-      "revision": 1,
+      "status": "verifying",
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -1329,6 +1329,35 @@
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
+    },
+    "wasm_clock": {
+      "name": "wasm_clock",
+      "record": "workers/wasm_clock.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix the blocking WebAssembly clock mismatch in #2641 for the configured sandbox checks. Preserve native behavior.",
+      "status": "active",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e83-60b0-74f2-8a69-e0558ed0334f",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1343,9 +1372,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 101,
-    "last_event": 58,
-    "reviewed_through": 58,
+    "sequence": 103,
+    "last_event": 59,
+    "reviewed_through": 59,
     "remaining_work": "ready",
     "events": []
   },
@@ -1356,7 +1385,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 55,
+    "revision": 56,
     "resume_required": true,
     "pending": false,
     "history": [

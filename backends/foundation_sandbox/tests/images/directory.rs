@@ -10,7 +10,7 @@ use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::limits::ImageLimits;
 
-use super::support::{TempDir, inject_files};
+use super::support::{inject_files, TempDir};
 
 const MIB: u64 = 1024 * 1024;
 

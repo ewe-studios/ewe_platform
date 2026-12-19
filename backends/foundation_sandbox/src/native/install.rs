@@ -21,13 +21,13 @@ use foundation_tasks::{OutputStream, TaskContext, TaskEnv};
 #[cfg(all(feature = "images", any(target_os = "linux", target_os = "macos")))]
 use crate::native::artifacts::ArtifactStore;
 use crate::native::connect::ConnectAddr;
-use crate::shared::Secret;
 use crate::shared::control::{SandboxProvider, SandboxRpcClient};
 use crate::shared::driver::HostReport;
 #[cfg(unix)]
 use crate::shared::host::SandboxHost;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use crate::shared::spec::GuestArch;
+use crate::shared::Secret;
 
 type InstallResult<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
