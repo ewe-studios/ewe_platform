@@ -1,12 +1,11 @@
 use std::path::{Path, PathBuf};
 
-use flate2::{Compression, write::GzEncoder};
+use flate2::{write::GzEncoder, Compression};
 use foundation_context::Ctx;
 use foundation_sandbox::native::artifacts::{
-    ArtifactStore,
     kernelfile::{KernelDriver, KernelProfile},
     release::ReleaseSource,
-    sha256_hex,
+    sha256_hex, ArtifactStore,
 };
 use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
@@ -18,12 +17,12 @@ use foundation_sandbox::shared::release_catalog::{
 };
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
 use foundation_sandbox_release::preset::{
-    AGENT_RPC_BASE, PresetArtifact, PresetArtifacts, PresetEntry, PresetTarget,
+    PresetArtifact, PresetArtifacts, PresetEntry, PresetTarget, AGENT_RPC_BASE,
 };
 use foundation_sandbox_release::{
-    Catalog, GUEST_ARCHITECTURES, GuestArch as ReleaseArch, GuestAsset, KERNEL_DRIVERS,
-    KernelAsset, KernelDriver as ReleaseDriver, NAMESPACED_CATALOG_VERSION, RELEASE_GUESTS,
-    kernel_archive,
+    kernel_archive, Catalog, GuestArch as ReleaseArch, GuestAsset, KernelAsset,
+    KernelDriver as ReleaseDriver, GUEST_ARCHITECTURES, KERNEL_DRIVERS, NAMESPACED_CATALOG_VERSION,
+    RELEASE_GUESTS,
 };
 use std::collections::BTreeMap;
 
@@ -194,14 +193,12 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
                 .is_none()
         );
     }
-    assert!(
-        crate::pool::block_on(store.named_kernel(
-            "ewe/linux-kernel:../6.1.155",
-            KernelDriver::Firecracker,
-            GuestArch::host()
-        ))
-        .is_err()
-    );
+    assert!(crate::pool::block_on(store.named_kernel(
+        "ewe/linux-kernel:../6.1.155",
+        KernelDriver::Firecracker,
+        GuestArch::host()
+    ))
+    .is_err());
 
     crate::pool::block_on(install()).expect("reuse the verified release");
     assert_eq!(resolve_kernel(), kernel);
@@ -232,7 +229,7 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
 #[cfg(feature = "testing")]
 fn verify_named_create(images: &ImageStore, disk: &Path) {
     use foundation_sandbox::shared::control::testing::{
-        ScriptedSlave, SimDriver, full_capabilities,
+        full_capabilities, ScriptedSlave, SimDriver,
     };
     use foundation_sandbox::shared::control::{ManagerConfig, MemoryRecordStore, SandboxProvider};
     use foundation_sandbox::shared::driver::HostReport;
@@ -283,8 +280,8 @@ mod embedded_catalog {
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use std::path::PathBuf;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::Arc;
     use std::thread;
     use std::time::Duration;
 

@@ -4,10 +4,10 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use foundation_connectrpc::shared::transport::Transport;
 use foundation_context::Ctx;
 use foundation_core::valtron::{TaskIterator, TaskStatus};
 use foundation_deployment_cloudflare::deploy::ContainerImage;
-use foundation_netio::DynNetClient;
 use foundation_netio::shared::client::http_client::{
     BoxedSseFutureStream, BoxedSseIterator, HttpClient,
 };
@@ -23,19 +23,27 @@ use foundation_netio::websocket::shared::client::{
 };
 use foundation_netio::websocket::shared::connector::{WebSocketConnector, WsExchangeTask};
 use foundation_netio::websocket::shared::error::WebSocketError;
+use foundation_netio::DynNetClient;
 use foundation_sandbox::native::deploy::{
-    CloudflareAccount, CloudflareDeploymentError, cloudflare_project_host_for_image,
-    verify_personal_control_plane,
+    cloudflare_project_host_for_image, verify_personal_control_plane, CloudflareAccount,
+    CloudflareDeploymentError,
 };
 use foundation_sandbox::project_deploy::tasks::PresetForm;
-use foundation_sandbox::project_deploy::{DeploymentVerification, verify_deployment_address};
+use foundation_sandbox::project_deploy::{verify_deployment_address, DeploymentVerification};
+use foundation_sandbox::shared::driver::SlaveEndpoint;
+use foundation_sandbox::shared::error::SandboxResult;
+#[cfg(unix)]
+use foundation_sandbox::shared::host::{ChildProcess, ProcessSpawner, ProcessSpec};
+use foundation_sandbox::shared::host::{HostConfig, SandboxHost, SlaveConnector};
 #[cfg(unix)]
 use foundation_sandbox::shared::ids::SandboxId;
+#[cfg(unix)]
+use foundation_sandbox::shared::BoxFuture;
 use foundation_sandbox::shared::{
-    Secret,
     limits::SandboxLimits,
     personal_host::PersonalHostKey,
     rpc::messages::{ListResponse, ProbeResponse},
+    Secret,
 };
 use sha2::{Digest, Sha256};
 
@@ -673,7 +681,7 @@ fn image_registry_engine(
 #[test]
 fn a_fresh_personal_worker_never_adopts_an_occupied_container_name() {
     use foundation_nativeapis::native::vfs::NativeFs;
-    use foundation_sandbox::native::deploy::{CloudflareDeployment, cloudflare_with_docker};
+    use foundation_sandbox::native::deploy::{cloudflare_with_docker, CloudflareDeployment};
 
     let scratch = tempfile::tempdir().unwrap();
     let (engine, fixture) = image_inspection_engine();
@@ -813,7 +821,7 @@ fn personal_project_checks_the_saved_access_app_and_policy_before_upload() {
     };
     use foundation_nativeapis::native::vfs::NativeFs;
     use foundation_sandbox::project_deploy::{
-        DeploymentKey, FileRegistry, PersonalWorkerRequest, storage::DeploymentManager,
+        storage::DeploymentManager, DeploymentKey, FileRegistry, PersonalWorkerRequest,
     };
 
     struct NoSecrets;
@@ -889,6 +897,7 @@ fn personal_project_checks_the_saved_access_app_and_policy_before_upload() {
     }
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 fn saved_access_preflight(worker: &str, tag: &str, target: &str) -> VecDeque<ProviderStep> {
     let scripts = || {
         step(
@@ -968,23 +977,45 @@ fn direct_reservation_attempt(
     run_direct_provisioning(root, owner, &api)
 }
 
+/// The provisioning fixture uses only the local registry.
+struct RegistryOnlyHost;
+
+impl SlaveConnector for RegistryOnlyHost {
+    fn connect(
+        &self,
+        _ctx: &Ctx,
+        _endpoint: &SlaveEndpoint,
+        _limits: &SandboxLimits,
+    ) -> SandboxResult<Arc<dyn Transport>> {
+        panic!("provisioning must not connect to a sandbox");
+    }
+}
+
+#[cfg(unix)]
+impl ProcessSpawner for RegistryOnlyHost {
+    fn spawn(&self, _spec: ProcessSpec) -> BoxFuture<'_, SandboxResult<Box<dyn ChildProcess>>> {
+        panic!("provisioning must not start a host process");
+    }
+
+    fn is_running(&self, _pid: u32) -> bool {
+        panic!("provisioning must not check a host process");
+    }
+}
+
 fn run_direct_provisioning(
     root: &std::path::Path,
     owner: &PersonalHostKey,
     api: &Arc<Api>,
 ) -> String {
     use foundation_nativeapis::native::vfs::NativeFs;
-    use foundation_sandbox::native::deploy::{CloudflareDeployment, cloudflare_with_docker};
-    use foundation_sandbox::shared::control::testing::{
-        FakeProcessSpawner, ScriptedSlave, in_memory_connector,
-    };
-    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+    use foundation_sandbox::native::deploy::{cloudflare_with_docker, CloudflareDeployment};
 
     let ctx = Ctx::host();
     ctx.store(NativeFs::for_host(root).unwrap());
     ctx.store(SandboxHost {
-        processes: Arc::new(FakeProcessSpawner::new()),
-        connector: in_memory_connector(Arc::new(ScriptedSlave::new())),
+        #[cfg(unix)]
+        processes: Arc::new(RegistryOnlyHost),
+        connector: Arc::new(RegistryOnlyHost),
         config: Arc::new(HostConfig {
             registry_dir: root.join("registry"),
             ..HostConfig::default()
@@ -1139,7 +1170,7 @@ fn stale_owner_registration_cannot_confirm_a_new_candidate_at_the_same_address()
     use foundation_deployment_cloudflare::deploy::DeploymentId;
     use foundation_nativeapis::native::vfs::NativeFs;
     use foundation_sandbox::project_deploy::{
-        DeploymentKey, FileRegistry, storage::DeploymentManager,
+        storage::DeploymentManager, DeploymentKey, FileRegistry,
     };
     use std::os::unix::fs::PermissionsExt;
 

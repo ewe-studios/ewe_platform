@@ -157,6 +157,7 @@ The board contains ten symbols. The initial feed moves prices every 50 milliseco
 Repaint only redraws every 16 milliseconds without moving prices. Off stops the feed. The sampling interval is one second.
 
 ```gherkin
+Rule: Watch all selects all ten symbols
 Scenario: Watch the entire quote board
   Given no symbols are watched and Clear is disabled
   When I choose Watch all
@@ -222,6 +223,7 @@ Show the leading symbol and percentage, the trailing symbol and percentage, then
 Separate these three parts with centered dots. Without a summary or watched rows, show “Nothing on the watchlist”.
 
 ```gherkin
+Rule: Quote updates and board drawing can pause independently
 Scenario: Keep one board still
   Given both boards show live quotes
   When I pause the script board
@@ -268,6 +270,7 @@ A spring response describes the speed of movement. Damping controls how quickly 
 | Opacity | 180 | Ease out | 220 | 1 |
 
 ```gherkin
+Rule: The motion card uses a transition outward and a spring on return
 Scenario: Move the card toward LIVE TICK
   Given Transition has the check
   And the card starts below OPEN
@@ -308,6 +311,7 @@ Selecting Spring and choosing Send back returns the card toward OPEN. Spring ret
 The Rust pause message stays visible throughout. The timing table above gives the source values.
 
 ```gherkin
+Rule: Card motion operates independently of quote updates
 Scenario: Keep motion independent of the quote board
   Given the Rust board shows Resume
   And the motion card rests at LIVE TICK

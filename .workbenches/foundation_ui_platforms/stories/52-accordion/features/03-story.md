@@ -101,6 +101,7 @@ The separate Switch and “Or a Checkbox” controls belong to the second answer
 Their state changes do not select a different heading.
 
 ```gherkin
+Rule: Opening a question preserves the other accordion group
 Scenario: Keep the other group open while changing questions
   Given Is it accessible? and Account Settings are open
   And Multiple is off

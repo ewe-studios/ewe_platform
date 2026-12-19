@@ -24,6 +24,7 @@ Read BottomLeft, BottomCenter and BottomRight across the bottom.
 Each small outlined button opens “Popover content”. Arrow controls the pointer shape for all eight placements.
 
 ```gherkin
+Rule: The popup arrow follows its placement
 Scenario: Show an arrow on another placement
   Given I enable Arrow
   And I open and dismiss TopCenter

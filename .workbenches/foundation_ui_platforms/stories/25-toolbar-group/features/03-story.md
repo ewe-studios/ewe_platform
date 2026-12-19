@@ -20,6 +20,7 @@ Formatting has B, I and U. Only B starts active.
 The final 160-pixel font field starts at Inter. Its choices are Inter, SF Pro, Helvetica and Georgia.
 
 ```gherkin
+Rule: Formatting controls keep independent states
 Scenario: Keep independent formatting choices
   Given B starts active and I and U start clear
   And I choose Georgia

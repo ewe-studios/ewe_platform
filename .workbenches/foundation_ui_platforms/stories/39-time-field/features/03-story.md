@@ -80,6 +80,7 @@ Start at 09:30. With seconds adds 00. Up and Down adjust the active segment. Dig
 In the 12-hour example, a selects the morning period and p selects the afternoon period.
 
 ```gherkin
+Rule: Changing the period preserves the minute segment
 Scenario: Change the period without changing the minutes
   Given the 12-hour example shows 09:30 AM with the period selected
   When I type p
@@ -109,6 +110,7 @@ Left and Right stop at the ends. A change of segment discards an unfinished digi
 Minutes and seconds wrap independently. The 12-hour clock changes period when the hour crosses noon or midnight.
 
 ```gherkin
+Rule: Time editing validates and changes each segment independently
 Scenario Outline: Step only the selected time segment
   Given <field> shows <before> with <segment> selected
   When I press <key>
@@ -141,6 +143,7 @@ Their centers from top to bottom lie near y 272, 460, 613, 747 and 900.
 The report sits below Default near y 312. All five frames measure 32 pixels high.
 
 ```gherkin
+Rule: Time fields keep separate values across noon
 Scenario: Keep separate edits while crossing noon
   Given entering 29 in Default hours leaves 09:30 with minutes highlighted
   And pressing Down on seconds changes With seconds to 09:30:59

@@ -17,6 +17,7 @@ An undo reverses the newest change first. A redo restores the oldest change in t
 Moving the caret separates adjacent typing groups. A new edit after undo removes the previous redo choice.
 
 ```gherkin
+Rule: Editor font changes preserve the undo and redo history
 Scenario: Undo a typed suffix after changing the editor font
   Given the declaration reads "pub struct ProjectOverview {"
   And I type Preview immediately after ProjectOverview in one continuous edit

@@ -1,6 +1,6 @@
 # named_workloads
 
-Worktree: .worktrees/sandbox-workstream
+Worktree: .worktrees/sandbox-agent-closure
 
 Workbench: sandbox-agent-closure
 
@@ -35,3 +35,51 @@ Evidence: The check verifies separate registries, interrupted cleanup, failed fi
 Local preparation, Python services, signed authorization and cleanup tests pass. Both approved client registrations remain unavailable locally.
 
 Evidence: The two-project guide records local coverage. Do not place personal Access sign-ins in hosted jobs.
+
+## 6 · blocked
+
+The current Worker build passes the offline fixture on the Mac. The shared account case keeps owner bindings and receipts separate. Kiri cannot list images. Hosted acceptance still needs two approved client registrations.
+
+Evidence: At 442bc3a94, offline worker-build --release --no-opt completed in 66 seconds. Node syntax and the local fixture with Wrangler 4.170.0 passed. The fixture rejects cross-owner session and activation requests in one account. The named workload guide links the local check and describes hosted cleanup. Kiri reports version 27.5.1, but says /Volumes/MacSSD/Kiri is unavailable when listing images. No hosted calls.
+
+## 7 · blocked
+
+Find the two saved sandbox test registrations on MacSSD and verify the supported recovery path.
+
+## 8 · active
+
+The owner requests a MacSSD check and registration recovery. Verify test project paths first.
+
+## 9 · blocked
+
+Both owner sign-ins reach the registration check. Neither control plane reports the required identity. Issue #2636 tracks the blocker. Do not repeat sign-in until the endpoint supports both identities.
+
+Evidence: Both commands exit with code 125 before the extended timeout. Both new registries remain empty. The configured account owns the recorded subdomain. Both latest deployments predate the identity change in #2491. No deployment changes.
+
+## 10 · blocked
+
+Owner approves updating the two hosted Workers while preserving data. Verify deployment compatibility and identity first. Wait for review before publishing.
+
+## 11 · active
+
+Verify current build and independent project records against both deployments before updating.
+
+## 12 · blocked
+
+Both live Workers lack the account binding and use previous names. Keep them and their data unchanged. New projects require separate owner approval.
+
+Evidence: The provider returns 200 for both original names and 404 for both current names. Account, owner and plane match the original provisioning records. The existing fingerprints match only the earlier names. No provider writes occur.
+
+## 13 · blocked
+
+Provision both approved version 2 Workers under #2636. Preserve all earlier resources. Verify registration and deployment.
+
+## 14 · active
+
+Provision both approved version 2 Workers under #2636. Preserve all earlier resources. Verify registration and deployment.
+
+## 15 · blocked
+
+Prepared both private project bundles and two Python services. Kiri cannot inspect the required local image. Dark Tower does not respond. Await engine access before provisioning.
+
+Evidence: Two offline package checks pass with separate owner bindings and project names. Kiri reports the storage folder unavailable. No provider changes occur.

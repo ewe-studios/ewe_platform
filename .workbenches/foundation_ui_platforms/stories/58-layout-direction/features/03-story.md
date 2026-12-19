@@ -75,6 +75,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Keep the Arabic tabs الحساب, الملف الشخصي and الإعدادات in reading order. The direction applies across the entire application.
 
 ```gherkin
+Rule: Direction changes apply to the application layout
 Scenario: Reverse the application direction
   Given the direction reads Left to right
   When I choose Switch to Right to Left
@@ -91,6 +92,7 @@ The desktop sidebar places **Layout Direction** at position 40, counting Introdu
 The filter `layout` returns GridLayout, Layout Direction in that order. Initially it opens GridLayout.
 
 ```gherkin
+Rule: The exact Layout Direction title opens direction examples
 Scenario: Choose Layout Direction among matching titles
   Given the sidebar search contains "layout"
   When I choose the row named "Layout Direction"

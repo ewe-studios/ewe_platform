@@ -14,14 +14,15 @@ The first capture shows 15 December 2026 at 11:10. The lower capture shows 11:32
 The initial reports both read `Value: None`. Date changes update the first report. Time edits update the second.
 Only Default and the two ranges write the first report.
 
-Check the exact headings and descriptions in [the cases](gallery.feature).
+The [compiled gallery cases](gallery.feature) specify the exact headings and descriptions. They use December dates for the start and end selections.
 At 1320 × 1000 and 640 × 760, measure eleven centered fields in seven sections.
 Each field spans 280 pixels. XSmall, Small, Medium and Large use heights of 20, 24, 32 and 44 pixels.
 Check the 12-pixel gaps in both three-field groups.
 Default and Date range start with a trailing clear cross. All other fields show Calendar.
 Clear replaces the cross with Calendar. Check the secondary background and missing frame on Without appearance.
 Check the open calendar separately. Only Date range shows two months.
-Move to February before selecting leap day in Empty range. Return to March for the second date.
+For the manual March range check, select 29 February in Empty range. Return to March and select 3 March.
+Verify that the picker closes and the field shows both dates after the second selection.
 Check that Escape discards an unfinished replacement and restores focus.
 Check both range preset lists and all three single presets. Last Month subtracts 30 days.
 Check the year list from 1927 through 2028. The upper bound in the source is exclusive.
@@ -38,3 +39,9 @@ The current panel lacks these named observations. It also lacks month navigation
 A missing target fails its case. The product work remains paused.
 Verify the count of emitted changes, spoken announcements, blocked-day accessibility state and exact December values separately.
 Use the [visual checklist](visuals.md) for details outside the driver.
+
+## Foundation application fixture
+
+Run the [confirmation acceptance requirements](confirmation.feature) in the separate Foundation application fixture.
+Check the blocked endpoint, Confirm availability, accepted change count, independent prefill, Escape and focus.
+Record Local and signed Server results separately. Runtime proof is pending.

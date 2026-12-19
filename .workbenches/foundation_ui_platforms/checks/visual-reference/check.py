@@ -6,19 +6,23 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import csv
-import hashlib
 from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
+from unittest.mock import patch
+
+from assets import has_symlink, jpeg_size, sha256, validate
 
 ROOT = Path(__file__).resolve().parents[2]
 DESIGN = ROOT / "design/explorer-review"
 REFERENCE = DESIGN / "reference"
 CHECK = Path("checks/02-visual-reference")
 CAPTURE = re.compile(r"reference/(light|dark)/(\d{2})-[a-z0-9-]+\.jpg")
+STATE_PREFIX = "reference/states/"
 CONTINUATION = re.compile(r"-(?:page\d+|open)$")
 GALLERY = re.compile(r"^\| Gallery \| \x60(\w+)\x60 \| \[[^\]]+\]\(stories/([\w-]+)/STORY\.md\) \|", re.M)
-LINK = re.compile(r"!?\[[^\]\n]*\]\(\s*(<[^>]+>|[^\s)]+)")
+LINK = re.compile(r"(!?)\[[^\]\n]*\]\(\s*(<[^>]+>|[^\s)]+)")
+IMAGE_WRAPPER = re.compile(r"\[!\[[^\]\n]*\]\([^)]*\)\]\(\s*(<[^>]+>|[^\s)]+)")
 HTML_IMAGE = re.compile(r"""<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']""", re.I)
 LINK_DEFINITION = re.compile(r"^\s*\[[^\]\n]+\]:\s*(<[^>]+>|[^\s]+)", re.M)
 IMAGE_TYPES = {".avif", ".bmp", ".gif", ".jpeg", ".jpg", ".png", ".svg", ".webp"}
@@ -38,38 +42,47 @@ def primary_name(path):
     return "welcome" if name == "introduction" else normalized(name)
 
 
+def image_target(document, link, embedded=False):
+    try:
+        destination = urlsplit(link.strip("<>"))
+    except ValueError:
+        return None
+    path = Path(unquote(destination.path))
+    if not embedded and path.suffix.lower() not in IMAGE_TYPES:
+        return False
+    if destination.scheme or destination.netloc or path.is_absolute():
+        return None
+    target = document.parent / path
+    if has_symlink(ROOT, target.relative_to(ROOT)):
+        return None
+    return target.resolve()
+
+
 def image_links(document, content=None):
     if content is None:
         content = read(document)
-    links = LINK.findall(content) + HTML_IMAGE.findall(content) + LINK_DEFINITION.findall(content)
-    for link in links:
-        destination = urlsplit(link.strip("<>"))
-        path = unquote(destination.path)
-        if Path(path).suffix.lower() in IMAGE_TYPES:
-            if destination.scheme or destination.netloc or Path(path).is_absolute():
-                yield link, None
-            else:
-                yield link, (document.parent / path).resolve()
+    links = [(link, bool(mark)) for mark, link in LINK.findall(content)]
+    links.extend((link, False) for link in IMAGE_WRAPPER.findall(content))
+    links.extend((link, True) for link in HTML_IMAGE.findall(content))
+    links.extend((link, False) for link in LINK_DEFINITION.findall(content))
+    for link, embedded in links:
+        target = image_target(document, link, embedded)
+        if target is not False:
+            yield link, target
 
 
 def inventory():
     with (DESIGN / "images.tsv").open(encoding="utf-8", newline="") as handle:
         rows = [row for row in csv.DictReader(handle, delimiter="\t")
-                if row["path"].startswith("reference/")]
+                if row["path"].startswith("reference/")
+                and not row["path"].startswith(STATE_PREFIX)]
     return {row["path"]: row["sha256"] for row in rows}, len(rows)
-
-
-def digest(path):
-    checksum = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(65536), b""):
-            checksum.update(block)
-    return checksum.hexdigest()
 
 
 def catalog(errors):
     captures, indexed_count = inventory()
-    disk_paths = {path.relative_to(DESIGN).as_posix() for path in REFERENCE.rglob("*") if path.is_file()}
+    disk_paths = {path.relative_to(DESIGN).as_posix() for path in REFERENCE.rglob("*") if path.is_file()
+                  and not path.relative_to(DESIGN).as_posix().startswith(STATE_PREFIX)}
     if indexed_count != 138 or len(captures) != 138 or captures.keys() != disk_paths:
         errors.append("Expected the same 138 distinct Kit captures on disk and in images.tsv.")
         errors.append(f"Missing from disk: {', '.join(sorted(captures.keys() - disk_paths))}")
@@ -118,28 +131,6 @@ DIMENSIONS = re.compile(r"\b(\d+)\s*(?:×|by|[xX])\s*(\d+)\b")
 VISUAL_LINK = re.compile(r"\]\(\.\./checks/04-acceptance/visuals\.md(?:#[^)]*)?\)")
 
 
-def jpeg_size(path):
-    """Read width and height from the JPEG frame before the scan data."""
-    with path.open("rb") as source:
-        if source.read(2) == b"\xff\xd8":
-            while source.read(1) == b"\xff":
-                marker = source.read(1)
-                while marker == b"\xff":
-                    marker = source.read(1)
-                if marker in (b"", b"\xda", b"\xd9"):
-                    break
-                size = int.from_bytes(source.read(2), "big")
-                if size < 2:
-                    break
-                if marker in (b"\xc0", b"\xc1", b"\xc2"):
-                    header = source.read(5)
-                    if len(header) == 5:
-                        return int.from_bytes(header[3:], "big"), int.from_bytes(header[1:3], "big")
-                    break
-                source.seek(size - 2, 1)
-    raise ValueError(f"No supported image header in {path.name}")
-
-
 def headings(name, scenarios):
     sections = []
     inside = False
@@ -168,7 +159,7 @@ def visible_text(content):
     return text
 
 
-def visual_problems(document, feature, scenarios, content, images):
+def visual_problems(document, feature, scenarios, content, images, secondary=frozenset()):
     """Compare the component record with its own assigned captures."""
     problems = []
     if not VISUAL_LINK.search(feature):
@@ -178,7 +169,7 @@ def visual_problems(document, feature, scenarios, content, images):
     for path in sorted(images.keys() - targets):
         problems.append(f"Missing visual reference {path.parent.name}/{path.name}.")
     for link, target in links:
-        if target not in images:
+        if target not in images and target not in secondary:
             problems.append(f"Unassigned visual reference {link}.")
 
     # The first size describes the original capture. Later sizes can describe controls.
@@ -207,7 +198,7 @@ def visual_problems(document, feature, scenarios, content, images):
     return problems
 
 
-def verify_visuals(story, feature, scenarios, expected, errors):
+def verify_visuals(story, feature, scenarios, expected, secondary, errors):
     document = story / "checks/04-acceptance/visuals.md"
     if not document.is_file():
         errors.append(f"{story.name}: missing visuals.md.")
@@ -219,11 +210,31 @@ def verify_visuals(story, feature, scenarios, expected, errors):
             images[path] = jpeg_size(path)
         except (OSError, ValueError) as error:
             errors.append(f"{story.name}: {error}")
-    for problem in visual_problems(document, feature, scenarios, read(document), images):
+    for problem in visual_problems(document, feature, scenarios, read(document), images, secondary):
         errors.append(f"{story.name}: {problem}")
 
 
-def verify_gallery_feature(story, expected, errors):
+DETAIL_IMAGES = {
+    "02-button": ("Kit icon-only commands below the selection group", "light/10-button-page2.jpg"),
+    "52-accordion": ("Default and Custom style in Kit", "light/02-accordion.jpg"),
+    "53-breadcrumb": ("Default and Interactive in Kit", "light/08-breadcrumb.jpg"),
+    "103-icon": ("Six Kit Icon sections", "light/34-icon.jpg"),
+}
+DETAIL_EMBED = re.compile(r"^!\[([^\]\n]+)\]\(([^)\n]+)\)$", re.M)
+
+
+def count_detail_images(document, content):
+    expected = DETAIL_IMAGES.get(document.parents[1].name)
+    if expected is None:
+        return 0
+    alt_text, file = expected
+    return sum(
+        1 for alt, link in DETAIL_EMBED.findall(content)
+        if alt == alt_text and image_target(document, link, True) == REFERENCE / file
+    )
+
+
+def verify_gallery_feature(story, expected, secondary, errors):
     """Match each section image to its heading, theme and full-size link."""
     document = story / "features/03-story.md"
     if not document.is_file():
@@ -234,7 +245,15 @@ def verify_gallery_feature(story, expected, errors):
     if not scenarios.is_file() or "](../checks/04-acceptance/gallery.feature)" not in content:
         errors.append(f"{story.name}: missing acceptance scenarios or feature link.")
     if scenarios.is_file():
-        verify_visuals(story, content, read(scenarios), expected, errors)
+        verify_visuals(story, content, read(scenarios), expected, secondary, errors)
+    secondary_embeds = sum(
+        1 for mark, link in LINK.findall(content)
+        if mark and image_target(document, link, True) in secondary
+    )
+    details = count_detail_images(document, content)
+    required_details = int(story.name in DETAIL_IMAGES)
+    if details != required_details:
+        errors.append(f"{story.name}: expected {required_details} assigned detail image, found {details}.")
     images = re.findall(
         r"^### ((Light|Dark) · [^\n]+)\n\n\[!\[\1\]\(([^)]+)\)\]\(\3\)$",
         content,
@@ -242,18 +261,37 @@ def verify_gallery_feature(story, expected, errors):
     )
     found = Counter()
     for _, appearance, path in images:
-        target = (document.parent / path).resolve()
+        target = image_target(document, path, True)
+        if target is None:
+            errors.append(f"{story.name}: invalid section image link {path}.")
+            continue
+        if target in secondary:
+            continue
         if target.parent != REFERENCE / appearance.lower():
             errors.append(f"{story.name}: wrong appearance for {path}.")
         found[target] += 1
     wanted = Counter(DESIGN / path for path in expected)
-    if found != wanted or content.count("![") != len(images):
+    if found != wanted or content.count("![") != sum(found.values()) + secondary_embeds + required_details:
         missing = sorted(path.name for path in wanted - found)
         extra = sorted(path.name for path in found - wanted)
         errors.append(f"{story.name}: check section images. Missing {missing}. Extra {extra}.")
 
 
-def verify_story(story, captures, dedicated, errors):
+def secondary_problems(story, documents, known_images, secondary):
+    problems = []
+    linked = set()
+    for document, content in documents:
+        for link, target in image_links(document, content):
+            if target in secondary:
+                linked.add(target)
+            elif target not in known_images:
+                problems.append(f"{document.relative_to(ROOT)}: unassigned Kit image: {link}.")
+    for path in sorted(secondary - linked):
+        problems.append(f"{story.name}: missing link to {path.relative_to(ROOT)}.")
+    return problems
+
+
+def verify_story(story, captures, dedicated, secondary, errors):
     name = story.name
     check = story / CHECK
     review = check / "check.md"
@@ -268,7 +306,7 @@ def verify_story(story, captures, dedicated, errors):
         errors.append(f"{name}: research must link the complete dedicated capture set.")
 
     if name in dedicated:
-        verify_gallery_feature(story, expected, errors)
+        verify_gallery_feature(story, expected, secondary, errors)
 
     review_text = read(review)
     if f"**Capture coverage** {coverage}" not in review_text:
@@ -295,7 +333,7 @@ def verify_story(story, captures, dedicated, errors):
             checksum = record["sha256"]
             if file.resolve() != file or not file.is_file():
                 errors.append(f"{name}: capture is missing or uses a symbolic link: {path}.")
-            elif checksum != captures[path] or digest(file) != checksum:
+            elif checksum != captures[path] or sha256(file) != checksum:
                 errors.append(f"{name}: capture checksum differs: {path}.")
     if listed != expected:
         errors.append(f"{name}: missing captures: {', '.join(sorted(expected - listed)) or 'none'}.")
@@ -303,13 +341,12 @@ def verify_story(story, captures, dedicated, errors):
 
     known_images = {DESIGN / path for path in captures}
     expected_images = {DESIGN / path for path in expected}
-    review_images = [target for _, target in image_links(review)]
+    review_images = [target for _, target in image_links(review, review_text)
+                     if target not in secondary]
     if Counter(review_images) != Counter(expected_images):
         errors.append(f"{name}: check.md must link each expected image once.")
-    for document in sorted(story.rglob("*.md")):
-        for link, target in image_links(document):
-            if target not in known_images:
-                errors.append(f"{document.relative_to(ROOT)}: image outside canonical Kit captures: {link}.")
+    documents = ((path, read(path)) for path in sorted(story.rglob("*.md")))
+    errors.extend(secondary_problems(story, documents, known_images, secondary))
     return coverage, len(listed)
 
 
@@ -353,6 +390,38 @@ def self_test():
     check("missing section", "Missing gallery section", body=record.replace("Interactive", "Interactivity"))
     check("section only in path", "Missing gallery section",
           body=record.replace("Interactive", "[Other](Interactive.md)"))
+    story = document.parents[2]
+    state = REFERENCE / "states/example.png"
+    state_link = f"![State]({base}/states/example.png)"
+    icon = ROOT / "design/kit-icons/example.svg"
+    icon_link = "[Icon](../../../../design/kit-icons/example.svg)"
+    check("state assigned to another story", "Unassigned visual reference", body=record + state_link)
+    assert not visual_problems(document, feature, scenarios, record + state_link, images, {state})
+
+    assigned = {state, icon}
+    assert not secondary_problems(story, [(document, state_link + icon_link)], images, assigned)
+    assert secondary_problems(story, [(document, state_link)], images, assigned) == [
+        f"{story.name}: missing link to design/kit-icons/example.svg."
+    ]
+    assert len(secondary_problems(story, [(document, state_link)], images, set())) == 1
+    assert len(secondary_problems(
+        story, [(document, "![State](https://example.org/download)")], images, set()
+    )) == 1
+    assert len(secondary_problems(
+        story, [(document, f"[{state_link}](https://example.org/copy.png)" + icon_link)], images, assigned
+    )) == 1
+    with patch.object(Path, "is_symlink", lambda path: path.name == state.name):
+        assert secondary_problems(story, [(document, state_link)], images, {state}) == [
+            f"{document.relative_to(ROOT)}: unassigned Kit image: {base}/states/example.png.",
+            f"{story.name}: missing link to design/explorer-review/reference/states/example.png.",
+        ]
+    gallery = story / "features/03-story.md"
+    detail = "![Default and Interactive in Kit](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)"
+    assert count_detail_images(gallery, detail) == 1
+    assert count_detail_images(gallery, detail + "\n" + detail) == 2
+    assert not count_detail_images(gallery, detail.replace("08-breadcrumb", "02-accordion"))
+    assert not count_detail_images(gallery, detail.replace("Interactive", "Interactivity"))
+    assert not count_detail_images(ROOT / "stories/52-accordion/features/03-story.md", detail)
     print("Visual checks accept the controls and reject all altered records.")
 
 
@@ -375,10 +444,12 @@ def main():
         stories = [story for story in stories if story.name == args.story]
         if not stories:
             parser.error(f"unknown component story: {args.story}")
+    assignments = validate(ROOT, errors)
     counts = Counter()
     dedicated_captures = 0
     for story in stories:
-        coverage, capture_count = verify_story(story, captures, dedicated, errors)
+        secondary = {path for path, owners in assignments.items() if story.name in owners}
+        coverage, capture_count = verify_story(story, captures, dedicated, secondary, errors)
         counts[coverage] += 1
         if coverage == "dedicated":
             dedicated_captures += capture_count

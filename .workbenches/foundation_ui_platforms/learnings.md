@@ -1,5 +1,51 @@
 # Findings
 
+## Headless input and rendering
+
+The Foundation desktop simulator can check named controls without a visible window.
+The Carousel example creates one configurable control named `carousel-items`. Its opening check expects six independent sections.
+Renaming one control cannot supply the required sections.
+
+Kit supports offscreen rendering through `HeadlessAppContext` and a Metal renderer.
+The cached story and test libraries require different Rust compilers. Build both with the same compiler and the `test-support` feature.
+A simulated key press checks application behavior. Use a native window to check operating system focus and input delivery.
+
+## Separate a reference image from an input check
+
+The archived Carousel image measures 1,600 by 1,200 pixels. The live window uses two pixels per point.
+Matching the pixel count alone changes the layout. Locate each control relative to the visible cards.
+The guard stops input when the window moves or loses focus. Record each successful action separately.
+
+The Foundation Date Picker example requires Confirm. Kit closes the range picker after the second valid selection.
+Separate fixtures preserve both expectations.
+
+## Check both example forms
+
+The original check detects a Scenario before the first Rule. It misses a Scenario Outline in the same position.
+The broader check finds ten more blocks in eight files. BarChart contains one such block.
+Use the same pattern for both the placement check and the example parser.
+A descriptive heading must match the action and outcome that the example actually checks.
+
+## Separate gallery captions from details
+
+Welcome stores the three theme frames in its feature directory. DataTable uses the same files.
+The two stories need all three links. Check the files once and verify both sets of links.
+Four stories repeat a gallery image to show a detail. A detail cannot replace the original captioned image.
+The Chart comparison already links two original frames. Repeating them in its reference list counts each frame twice.
+
+## Kit navigation and specification checks on 19 December 2026
+
+Start the existing KitGalleryReview executable with the exact story name as its first argument.
+Start a separate process for each page. Check the title before sending input.
+For example, Editor Diff opens directly. Selecting Both on left moves the original gutter and preserves the marks on line 10.
+
+The gallery compiler expands each row into a separate case. Include the input in the title to distinguish rows.
+Use a Gherkin document string for multiline tooltip text. The compiler expands the line breaks in the example values.
+
+The original visual inventory covers 138 light and dark captures. The state directory adds 41 files with separate dimensions.
+The 87 Kit icons describe shapes. Each screenshot supplies the placement and color.
+The lock check reports two differences per changed feature. Count distinct paths when reporting affected files.
+
 ## Correct six Kit interaction records
 
 Folding hides only the inner lines. The closing brace stays visible. Import wrapping depends on the window width.

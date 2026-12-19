@@ -96,6 +96,7 @@ Read each source location from the Kit `crates` directory.
 The first three amounts are $250.00, $150.00 and $350.00. The fourth payment method uses a second line for the card brands.
 
 ```gherkin
+Rule: An invoice can contain a multiline payment method
 Scenario: Keep a multiline payment method in one invoice
   Given I locate INV004
   When I read across that invoice
@@ -112,6 +113,7 @@ The desktop sidebar places **Table** at position 74, counting Introduction as th
 The filter `table` returns DataTable, Table in that order. Initially it opens DataTable.
 
 ```gherkin
+Rule: The exact Table title opens the invoice tables
 Scenario: Choose Table among matching titles
   Given the sidebar search contains "table"
   When I choose the row named "Table"
@@ -146,6 +148,7 @@ Use extra-small outlined tags with success, warning and danger colors for Paid, 
 Align Amount and Date to the right in both tables. Each row takes the hover color under the pointer.
 
 ```gherkin
+Rule: Each invoice table summarizes its own rows
 Scenario: Read the complete invoice summary
   Given Default shows all seven invoices
   When I read below INV007

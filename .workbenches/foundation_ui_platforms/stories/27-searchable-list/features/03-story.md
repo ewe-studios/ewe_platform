@@ -34,6 +34,7 @@ The grouped example starts with Apples. The separate Disabled items example also
 | offee | Beverages | Coffee | Coffee |
 
 ```gherkin
+Rule: An unmatched university search can add a choice
 Scenario: Add the current search as a university
   Given the university list contains Harvard University, MIT, Stanford and Cambridge
   And I search for "North Campus"

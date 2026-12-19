@@ -159,7 +159,8 @@ fn image_verify_rejects_corruption_with_manual_policy() {
     use foundation_sandbox::shared::{images::ImageManifest, spec::GuestArch};
     use sha2::{Digest as _, Sha256};
 
-    let cache = crate::image_directory::TempDir::new("image-verify");
+    let cache = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR"))
+        .expect("create the image verification directory");
     let key = "0123456789abcdef0123456789abcdef";
     let command = || {
         let mut command = Command::new(UNIFIED);
@@ -198,7 +199,10 @@ fn image_verify_rejects_corruption_with_manual_policy() {
     };
     let intact = verify();
     assert!(intact.status.success(), "{intact:?}");
-    assert_eq!(String::from_utf8_lossy(&intact.stdout).trim(), format!("Verified image {key}"));
+    assert_eq!(
+        String::from_utf8_lossy(&intact.stdout).trim(),
+        format!("Verified image {key}")
+    );
     std::fs::write(&disk, b"bad!").expect("same-length corruption");
     let corrupt = verify();
     assert_eq!(corrupt.status.code(), Some(125), "{corrupt:?}");

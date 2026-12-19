@@ -102,6 +102,7 @@ impl RecordWriter for RecordingWriter {
 struct SwitchStorage {
     values: MemoryDoStorage,
     hang_after_reservation: bool,
+    reject_reads: bool,
     reject_writes: bool,
 }
 
@@ -110,6 +111,7 @@ impl SwitchStorage {
         Self {
             values: MemoryDoStorage::new(),
             hang_after_reservation: false,
+            reject_reads: false,
             reject_writes: false,
         }
     }
@@ -118,6 +120,9 @@ impl SwitchStorage {
 #[async_trait::async_trait]
 impl BlobStore for SwitchStorage {
     async fn get_blob(&self, key: &str) -> Result<Option<Vec<u8>>, StorageError> {
+        if self.reject_reads {
+            return Err(StorageError::Backend("fixture rejected a read".into()));
+        }
         self.values.get_blob(key).await
     }
 
@@ -173,6 +178,34 @@ fn rejected_record_write_keeps_the_prior_bytes() {
     let error = block_on(records.put(record)).expect_err("reject the replacement");
     assert!(error.to_string().contains("fixture rejected a write"));
     assert_eq!(storage.values.value(SANDBOX_KEY), Some(previous));
+}
+
+#[test]
+fn opening_reports_identifier_storage_errors() {
+    let harness = Harness::new(99, true, false);
+    for (requested, message) in [
+        (None, "fixture rejected a read"),
+        (Some(harness.id()), "fixture rejected a write"),
+    ] {
+        let host = CloudflareHost {
+            storage: Arc::new(SwitchStorage {
+                reject_reads: requested.is_none(),
+                reject_writes: requested.is_some(),
+                ..SwitchStorage::new()
+            }),
+            ..harness.host.clone()
+        };
+        let result = block_on(DoControlPlane::open(
+            harness.ctx.clone(),
+            host,
+            requested,
+            support::limits(),
+        ));
+        let Err(error) = result else {
+            panic!("opening must return the identifier storage error");
+        };
+        assert!(error.to_string().contains(message), "{error}");
+    }
 }
 
 /// A future that fires after a fixed wall-clock wait.

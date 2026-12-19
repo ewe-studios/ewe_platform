@@ -12,7 +12,9 @@ sys.dont_write_bytecode = True
 
 import adoption
 import delivery
+import discovery
 import hooks
+import pointer
 import registry
 import reminders
 import routing
@@ -71,6 +73,14 @@ def commands() -> argparse.ArgumentParser:
             sub.add_argument("--reason")
         if command == "stop":
             sub.add_argument("--verified", action="store_true", help="Confirm all workbench checks pass")
+    lookup = group.add_parser("discover", help="Find the assigned checkout from master without changing files")
+    lookup.add_argument("--workbench")
+    lookup.add_argument("--begin", action="store_true", help="Locate a checkout for a new workbench")
+    lookup.set_defaults(handler=discovery.discover)
+    publication = group.add_parser("publish-pointer", help="Open or update a pointer pull request against master")
+    publication.add_argument("--workbench", required=True)
+    publication.add_argument("--session", required=True)
+    publication.set_defaults(handler=pointer.publish)
     hooks.add_commands(group)
     delivery.add_commands(group)
     reminders.add_commands(group)

@@ -3172,3 +3172,52 @@ A clean checkout still lacks the generated source for #2577.
 
 The strict Linux authentication check passes for #2620. The server-test profile passes all three route tests.
 The optional native profile passes two of three. The same startup failure occurs on the unmodified baseline under #2622.
+
+## Sandbox package review on 19 December 2026
+
+[Feature 11](features/11-green-the-landing/feature.md#package-repair-plan-for-19-december-2026) covers #2632 and #2633.
+The master jobs confirm both failures. The owner approves implementation of both repairs on 19 December 2026.
+
+## Worker feature checks on 19 December 2026
+
+The #2632 repair applies the entry feature condition to the personal host helper.
+On Apple silicon, the format check and five strict Clippy runs pass.
+The runs cover default features, no features, each feature alone and both together.
+The offline Worker fixture passes five cases with Wrangler 4.156.2, including separate owners in one account.
+The fixture includes a local test change outside this commit. The hosted check remains open.
+
+## Sandbox checks on 19 December 2026
+
+The Worker passes all five automated WebAssembly build combinations and all five strict Clippy combinations for #2632.
+The sandbox package passes formatting and 71 focused tests on Apple silicon for #2633.
+The tests cover 35 contract cases, four creation cases, one recovery case, nine storage cases, four host storage cases and 18 workload cases.
+The host storage test injects both identifier read and write failures.
+The default, installer, guest with testing, and Cloudflare testing profiles pass strict Clippy.
+The remaining package checks continue. Issue #2641 tracks the network clock type that blocks the default WebAssembly check.
+Issue #2642 records the extra guest profile without default features on macOS.
+
+## Network clock repair for #2641
+
+The network stack now uses the injected clock type for polling and deadlines.
+The direct WebAssembly network check passes. Ten data plane tests pass on Apple silicon.
+The existing device test requires privileges and remains outside the run.
+
+## Artifact checks for #2645
+
+Only the control feature uses the verified cache lookup. Other builds use native files directly.
+The Firecracker-only strict check and nine artifact store tests pass on macOS.
+Linux runs the named kernel tests. All five sandbox WebAssembly profiles pass after the clock repair.
+
+## Independent deployment tests for #2646
+
+The direct provisioning tests now use a registry fixture that rejects process starts and sandbox connections.
+Both tests pass with only `deployment-project-task` enabled.
+The strict checks for that profile and `deploy-cloudflare-cli` pass. All 15 named profiles pass on the Mac.
+
+## Final Mac package checks on 19 December 2026
+
+The #2647 repair gives the image corruption test a private temporary directory without the optional image test module.
+The test rejects corrupt data with only the operator feature enabled.
+All 38 single-feature selections, 15 named profiles and five WebAssembly checks pass for the sandbox.
+The final focused total is 83 sandbox tests. The ten native network tests run separately.
+[Pull request #2644](https://github.com/ewe-studios/ewe_platform/pull/2644) carries the changes. Hosted verification remains open.

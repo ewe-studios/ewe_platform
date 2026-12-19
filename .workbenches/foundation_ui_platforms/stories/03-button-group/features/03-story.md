@@ -30,6 +30,7 @@ The last group controls the same four settings as Options. It starts with all fo
 Shadow affects the theme. Multiple selection changes how many choices the last group can retain.
 
 ```gherkin
+Rule: Button groups enforce their configured selection mode
 Scenario: Replace the previous choice
   Given Multiple selection is off
   And Compact is active in Selection group

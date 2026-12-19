@@ -2116,3 +2116,43 @@ Cargo needs the real source targets for dependency resolution. Copying only the 
 ## Authentication profiles on 16 December 2026
 
 The native route fixture checks the relying party domain during startup. The standard server-test profile skips this initialization.
+
+## Compile conditions on 19 December 2026
+
+The Worker entry feature controls the only caller of the personal host helper.
+Runtime Access settings cannot remove an unused function from a build.
+The sandbox package also has distinct failures in test compilation, naming, function length and formatting.
+Run 50254630647 shows why a single profile cannot verify the package.
+
+## Worker build verification on 19 December 2026
+
+The no-default build reproduces the unused helper failure. The default build includes its caller.
+The Mac toolchain linker cannot load its compiler library. The Homebrew WebAssembly linker builds the offline fixture.
+Use the repository package recipe for strict Clippy. Its dependency exclusion keeps the separate drawing warning in #2557 outside this check.
+
+## Sandbox feature checks on 19 December 2026
+
+The status test dispatches an in-memory request. The same executor as the container contract keeps it available without the optional pool.
+Extracting the identifier logic alone leaves the opening function above the line limit.
+The router helper preserves the order of service registration and the direct container calls.
+The pinned formatter reproduces all 43 formatting-only changes. The package checks also require explicit conversion of a test index.
+
+## WebAssembly network clock
+
+The native clock uses the standard instant type. The WebAssembly clock uses a distinct instant type.
+Both the data plane and its callers must use the clock abstraction to keep the deadlines compatible.
+
+## Artifact cache feature selection
+
+The Firecracker feature can build without the control feature. The previous fallback method always returned an empty result.
+Selecting the lookup at compile time keeps the native path and removes the unused method receiver.
+
+## Deployment test dependencies
+
+The deployment features omit the optional control test module. A registry test can supply its own host interfaces.
+The Access setup helper needs the same feature condition as its only test.
+
+## Independent operator test
+
+The operator includes image verification without the optional image test module on macOS.
+A private directory inside the package keeps each corruption test independent of other feature selections.

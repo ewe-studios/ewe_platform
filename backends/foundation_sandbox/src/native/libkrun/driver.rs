@@ -18,29 +18,29 @@ use std::time::Duration;
 
 use foundation_compact::Instant;
 use foundation_context::Ctx;
-use foundation_core::valtron::{TaskStatus, execute, task};
-use futures::future::{Either, select};
+use foundation_core::valtron::{execute, task, TaskStatus};
+use futures::future::{select, Either};
 
 use crate::native::driver_files::{
     file_error, files, path_exists, remove_run_dir_logged, tail, writable_root_lock, write_run_file,
 };
-use crate::shared::BoxFuture;
 use crate::shared::driver::{
     Capabilities, CreateProgress, HostCheck, HostReport, LaunchStream, SandboxDriver,
     SlaveEndpoint, StoredRecord, Substrate, SubstrateExit, SubstrateHandle,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{ChildProcess, ProcessExit, ProcessSpec, SandboxHost};
-use crate::shared::ids::{DriverId, SandboxId, check_socket_path};
+use crate::shared::ids::{check_socket_path, DriverId, SandboxId};
 use crate::shared::krun_config::{
-    KRUN_LOG_LEVEL_WARN, KrunDisk, KrunMount, KrunProbe, KrunRunnerConfig,
+    KrunDisk, KrunMount, KrunProbe, KrunRunnerConfig, KRUN_LOG_LEVEL_WARN,
 };
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
     FsType, GuestArch, GuestMount, NetworkMode, RootFs, RootMode, RootSetup, RootSource,
     SandboxSpec,
 };
-use foundation_nativeapis::native::vfs::{NativeFs, native_fs::NativeFileLock};
+use crate::shared::BoxFuture;
+use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
 
 /// The vsock port that the slave listens on.
 pub const SLAVE_VSOCK_PORT: u32 = 1024;
@@ -667,7 +667,7 @@ async fn resolve_kernel(
 
 #[cfg(feature = "artifacts")]
 async fn named_kernel(ctx: &Ctx, name: &str) -> SandboxResult<PathBuf> {
-    use crate::native::artifacts::{ArtifactStore, kernelfile::KernelDriver};
+    use crate::native::artifacts::{kernelfile::KernelDriver, ArtifactStore};
     use crate::shared::spec::GuestArch;
 
     let store = ArtifactStore::for_host(ctx.clone()).await?;

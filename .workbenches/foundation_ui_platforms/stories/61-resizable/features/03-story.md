@@ -63,6 +63,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 In Nested Panels, Left accepts 120 to 300 pixels of width. Bottom starts at 80 pixels and can grow past the printed 150 pixels. Keep Center and Right beside Left.
 
 ```gherkin
+Rule: Nested splits enforce size limits on both axes
 Scenario: Constrain both directions of a nested split
   Given the nested group has room for all panels
   When I drag the left divider beyond 300 pixels
@@ -90,6 +91,7 @@ The top row has vertical rules at x 439 and 619. The two horizontal rules start 
 Kit `resizable_story.rs` sets an 80-pixel minimum for Bottom. Remaining space limits its growth.
 
 ```gherkin
+Rule: The bottom panel can grow beyond its label
 Scenario: Grow Bottom beyond the label
   Given the lower divider starts at (590, 739)
   When I drag it up to (590, 620)

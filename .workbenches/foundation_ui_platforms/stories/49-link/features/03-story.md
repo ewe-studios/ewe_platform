@@ -20,6 +20,7 @@ The next bubble starts 12 pixels below the first. It uses a muted background.
 Open report has no documentation destination. The Kit example assigns no report action.
 
 ```gherkin
+Rule: Report and documentation links dispatch separate actions
 Scenario: Keep report and documentation actions separate
   Given the pointer rests on Open report
   When I press that button

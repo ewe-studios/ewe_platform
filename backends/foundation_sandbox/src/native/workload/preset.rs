@@ -5,7 +5,7 @@ use std::{path::Path, sync::Arc};
 use foundation_context::Ctx;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFileSystem, SyncFs};
 use foundation_sandbox_release::preset::{
-    PresetReference, PresetResolutionError, PresetTarget, resolve_preset,
+    resolve_preset, PresetReference, PresetResolutionError, PresetTarget,
 };
 
 use crate::host_client::NamedHostError;
@@ -104,7 +104,10 @@ pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
         background(move || archive::preset_manifest(&SyncFs::from_arc(fs), &project, &member))
             .await?;
     let startup = PresetStartup::for_entry(&entry, &bytes)?;
-    Ok(PresetSelection::Native(Box::new(WorkloadPreset { entry, startup })))
+    Ok(PresetSelection::Native(Box::new(WorkloadPreset {
+        entry,
+        startup,
+    })))
 }
 
 #[cfg(all(unix, feature = "installer-runtime", feature = "images"))]

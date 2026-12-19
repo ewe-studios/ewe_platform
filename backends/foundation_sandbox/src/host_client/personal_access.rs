@@ -153,7 +153,10 @@ impl ManagedAccessCredentials {
     ///
     /// # Errors
     /// Returns an error for a conflicting host, changed credential scope, or storage failure.
-    #[expect(clippy::too_many_arguments, reason = "preserve the published registration signature")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "preserve the published registration signature"
+    )]
     pub async fn register(
         &self,
         registry: &dyn super::HostRegistry,

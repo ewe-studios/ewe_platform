@@ -28,11 +28,11 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context as TaskContext, Poll};
 
-use foundation_context::Ctx;
 use foundation_context::env::Timer;
+use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::{
-    NativeFs,
     native_fs::{NativeFile, NativeStagingDirectory},
+    NativeFs,
 };
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, OpenMode, VfsError};
 use foundation_netio::{DynNetClient, HttpClientBuilder};
@@ -44,7 +44,7 @@ use crate::shared::host::SandboxHost;
 use crate::shared::spec::GuestArch;
 
 pub use crate::shared::limits::ArtifactLimits;
-pub use cpio::{CpioEntry, write_newc};
+pub use cpio::{write_newc, CpioEntry};
 pub use fetch::sha256_hex;
 pub use manifest::{
     alpine_minirootfs, alpine_minirootfs_archive, firecracker_ci_rootfs, firecracker_kernel,
@@ -981,11 +981,6 @@ impl ArtifactStore {
             return Ok(Some(cache.clone()));
         }
         Ok(None)
-    }
-
-    #[cfg(not(feature = "control"))]
-    fn verified_cache_files(&self) -> std::future::Ready<SandboxResult<Option<NativeFs>>> {
-        std::future::ready(Ok(None))
     }
 
     /// The timer of the injected environment.

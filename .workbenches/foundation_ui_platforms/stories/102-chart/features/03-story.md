@@ -391,6 +391,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 The Visitors card covers April – June 2025. Desktop and Mobile are its two series. Keep these separate from the Traffic Source categories.
 
 ```gherkin
+Rule: Visitor plots identify both series
 Scenario: Read the two visitor series
   Given I open the Visitors example
   When I follow the two series through the period
@@ -494,6 +495,7 @@ Traffic Sources wraps Referral and Email onto a second legend line. Browser Shar
 The first ring starts empty during the entrance. Wait for the final sector before comparing angles.
 
 ```gherkin
+Rule: Chart inspection reports the active point without changing the data
 Scenario: Read the two values for one day
   Given Visitors shows the complete April to June period
   When I point to May 16
@@ -570,6 +572,7 @@ Count only rows with charts. Six separate rules appear before groups three throu
 At one column, all 38 cards occupy separate rows. The number of columns can exceed four on wider screens.
 
 ```gherkin
+Rule: Chart order and identity survive the two-column layout
 Scenario Outline: Keep the final bars separate from the first line
   Given I open Chart with all eight groups
   When I set the panel width to <width> pixels
@@ -608,6 +611,7 @@ Kit `chart_story.rs` puts 2025 first even though the lighter 2024 area draws fir
 Leave four pixels vertically between rows and 16 pixels between each muted label and its value.
 
 ```gherkin
+Rule: Revenue comparison uses values before rounding
 Scenario: Compare December revenue before rounding
   Given Revenue vs Last Year shows 2025 and 2024
   When I point to Dec
@@ -694,6 +698,7 @@ The artwork table shows the original drawing size.
 See the [four circular footers](../../113-pie-chart/features/03-story.md#separate-the-opening-sweep-from-slice-spacing), [four radar footers](../../114-radar-chart/features/03-story.md#read-each-spoke-and-grade) and [two statement footers](../../116-sankey-chart/features/03-story.md#distinguish-the-footer-from-total-revenue).
 
 ```gherkin
+Rule: The device chart supports month filters and a wrapping legend
 Scenario: Compare the full year and a single month
   Given Revenue vs Last Year shows Trending up by 37.2% year over year
   When I point to December
@@ -727,6 +732,7 @@ The default pointer follows a spring without overshoot. Its timing and the hover
 | 37–38 | Reveal nodes and ribbons from the left. Fade in the labels. |
 
 ```gherkin
+Rule: Chart interactions preserve the meaning of bars and flows
 Scenario: Replay the positive and negative bars
   Given Net Cash Flow shows June and August below zero
   When I activate Replay

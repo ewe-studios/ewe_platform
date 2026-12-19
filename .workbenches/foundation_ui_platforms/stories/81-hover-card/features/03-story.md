@@ -74,6 +74,7 @@ The default opening and closing delays are 600 and 300 milliseconds. Fast Open u
 Slow uses one second and half a second. Measure opening from entry and closing from departure.
 
 ```gherkin
+Rule: Leaving before the delay cancels the hover card
 Scenario: Cancel an early pointer visit
   Given no card is open
   When I leave the slow trigger after half a second

@@ -111,6 +111,7 @@ Discard Draft opens “Discard unsaved changes?” above “Your edits since the
 Place the outlined Cancel action beside the destructive Discard action. Discard reports “Draft discarded”.
 
 ```gherkin
+Rule: Canceling a discard request preserves the edit
 Scenario: Keep editing after a discard request
   Given I open Discard Draft
   When I choose Cancel
@@ -126,6 +127,7 @@ The desktop sidebar places **AlertDialog** at position 4, counting Introduction 
 The filter `dialog` returns AlertDialog, Dialog in that order. Initially it opens AlertDialog.
 
 ```gherkin
+Rule: The exact AlertDialog title opens confirmation examples
 Scenario: Choose AlertDialog among matching titles
   Given the sidebar search contains "dialog"
   When I choose the row named "AlertDialog"
@@ -181,6 +183,7 @@ The sync message appears under “Sync in progress”. A close attempt keeps tha
 ### Close During Sync
 
 ```gherkin
+Rule: Sync actions report their result and keep the warning open
 Scenario Outline: Keep the sync warning open
   Given I open Close During Sync
   And the heading reads "Sync in progress"
@@ -229,6 +232,7 @@ Align the outlined Wait button and dark Close button at the lower right.
 Show each notification above the dimmed page near the upper right. Keep the same dialog underneath.
 
 ```gherkin
+Rule: Escape and the close button preserve the active sync warning
 Scenario Outline: Reject dismissal during sync
   Given I open Close During Sync
   When I <action>

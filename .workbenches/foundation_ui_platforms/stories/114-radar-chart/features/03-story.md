@@ -43,6 +43,7 @@ Center each semibold grade inside a 24-pixel circle four pixels below its name. 
 Kit `radar_chart.rs` selects the nearest spoke by angle. The pointer can stay between the center and the endpoint.
 
 ```gherkin
+Rule: Radar inspection reports scores on the active spoke
 Scenario Outline: Compare two profiles on the same spoke
   Given Alpha vs Beta shows Alpha before Beta in the legend
   When I point halfway along the <dimension> spoke

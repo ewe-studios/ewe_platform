@@ -103,6 +103,7 @@ Read each source location from the Kit `crates` directory.
 Opening Async Menu starts a one-second delay. Keep the submenu attached to its parent while the rows change.
 
 ```gherkin
+Rule: Loaded results replace the open submenu placeholder
 Scenario: Replace the loading row in the open submenu
   Given I open Async Menu and enter its submenu immediately
   When the one-second delay ends
@@ -178,6 +179,7 @@ The equal panes have a 16 point gap. Each Open button sits below its own label.
 The message wraps after “the” in both panels. The second line reads “trigger, wider than the room.”
 
 ```gherkin
+Rule: Popover placement keeps the panel and its pointer tied to the trigger
 Scenario Outline: Place the wide panel below Open
   Given I see the two Boundary panes at 728 points
   When I choose Open in "<pane>"

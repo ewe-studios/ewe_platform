@@ -98,6 +98,7 @@ Read each source location from the Kit `crates` directory.
 Notes reads “Pinned”. The six movable tiles show Revenue $48,210, Orders 1,284, Visitors 23,906, Conversion 5.4%, Refunds 18 and Inventory 92%.
 
 ```gherkin
+Rule: Grid changes preserve the pinned tile position
 Scenario: Keep the pinned tile in place
   Given Editable is on
   When I try to drag Notes away from its cell
@@ -136,6 +137,7 @@ Editable controls both dragging and resizing. One column changes presentation wi
 Arrow keys move the selected tile. Hold Shift with an arrow to resize it.
 
 ```gherkin
+Rule: The grid reports selections and retains the latest move
 Scenario: Read the first selection before moving a tile
   Given Dashboard says “Rearrange a tile to see the saved layout.”
   When I click Revenue

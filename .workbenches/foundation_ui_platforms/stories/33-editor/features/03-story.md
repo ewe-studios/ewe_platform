@@ -179,6 +179,7 @@ Start on the first tab with editing enabled. The Rust example uses editor_previe
 Options separates Readonly, Font family, Font size and Completion highlight. The completion choices are Prefix, Contains and Characters.
 
 ```gherkin
+Rule: Readonly mode protects the source text
 Scenario: Protect the source in Readonly mode
   Given I enable Readonly and select "Everything is moving on schedule." in the Rust sample
   When I type replacement text
@@ -194,6 +195,7 @@ The desktop sidebar places **Editor** at position 28, counting Introduction as t
 The filter `editor` returns Editor Diff, Editor in that order. Initially it opens Editor Diff.
 
 ```gherkin
+Rule: The exact Editor title opens the code editor gallery
 Scenario: Choose Editor among matching titles
   Given the sidebar search contains "editor"
   When I choose the row named "Editor"
@@ -268,6 +270,7 @@ The two rows for log span x 344–665 and y 261–324.
 | Characters | log | dialog_log, catalog |
 
 ```gherkin
+Rule: Editor completions preserve match order and insert the selected text
 Scenario: Insert the second character match
   Given Characters is active and I type fl on an empty line
   And the menu highlights f and l separately in profile
@@ -291,6 +294,7 @@ The two-row menu for log starts eight pixels farther right and ends near y 324.
 ### Filter and dismiss suggestions
 
 ```gherkin
+Rule: Substring completions leave text intact until the user selects one
 Scenario: Find a substring twice in the same suggestion
   Given I select Contains under Completion highlight
   When I type log on an empty line
@@ -321,6 +325,7 @@ The two filter centers sit near x 700 and 716. The arrows sit near x 750 and 778
 The count starts at x 795. The close cross sits near x 914.
 
 ```gherkin
+Rule: A locked editor supports search and folding while protecting source text
 Scenario: Search across the two spellings on line 2
   Given both search filters are off in the read-only Code document
   When I search for progress

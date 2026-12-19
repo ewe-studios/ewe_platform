@@ -66,7 +66,7 @@ fn worker_reopens_four_object_namespaces_with_the_same_guest_and_file() {
                 let manager = WorkerDeploymentManager::for_test(&h.ctx, &h.host, &binding);
                 let pair = manager.open(key.clone()).await.unwrap();
                 assert_eq!(pair.key(), &key);
-                let mut value = index as u8;
+                let mut value = u8::try_from(index).expect("the fixture index fits in one byte");
                 if pass == 0 {
                     pair.files()
                         .mkdir_async("projects/web".into())
@@ -251,8 +251,8 @@ fn recovery_rejects_a_different_object_or_binding_before_writing_the_identifier(
             error.current_context(),
             SandboxError::Unauthorized
         ));
-        assert!(h.storage.keys().is_empty());
-        assert!(other.storage.keys().is_empty());
+        assert_eq!(h.storage.keys(), Vec::<String>::new());
+        assert_eq!(other.storage.keys(), Vec::<String>::new());
     }
 }
 

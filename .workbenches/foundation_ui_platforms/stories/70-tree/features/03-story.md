@@ -82,6 +82,7 @@ Read each source location from the Kit `crates` directory.
 The project root is gpui-component. The component source branch contains tree.rs and list/mod.rs. Select Item chooses from the available entries.
 
 ```gherkin
+Rule: Selection can target an existing tree item
 Scenario: Select an existing tree item
   Given the tree contains several entries
   When I press Select Item
@@ -111,6 +112,7 @@ Start each item 12 pixels from the left. Add 16 pixels per level and eight pixel
 Leave 16 pixels before the footer. Read Selected Index: on the left and Selected: with the identifier on the right.
 
 ```gherkin
+Rule: Tree inspection identifies top-level choices, files and folders
 Scenario: Keep the random choice at the top level
   Given a folder has visible children
   When I choose Select Item

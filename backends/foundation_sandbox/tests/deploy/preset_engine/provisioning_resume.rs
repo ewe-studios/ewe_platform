@@ -12,13 +12,13 @@ use foundation_deployment_cloudflare::deploy::{
     ContainerImage, DeployError, DeployFuture, DeploymentPlan, SecretSource, SecretStore,
 };
 use foundation_nativeapis::native::vfs::NativeFs;
-use foundation_sandbox::host_client::{HOST_IDENTITY_BINDING, HostIdentity};
+use foundation_sandbox::host_client::{HostIdentity, HOST_IDENTITY_BINDING};
 use foundation_sandbox::project_deploy::{DeploymentKey, FileRegistry, PersonalWorkerRequest};
-use foundation_sandbox::shared::{Secret, limits::SandboxLimits, personal_host::PersonalHostKey};
-use serde_json::{Value, json};
+use foundation_sandbox::shared::{limits::SandboxLimits, personal_host::PersonalHostKey, Secret};
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use super::{ACCOUNT, Api, ProviderStep, account, denied, image_inspection_engine, step};
+use super::{account, denied, image_inspection_engine, step, Api, ProviderStep, ACCOUNT};
 
 const WORKER_ID: &str = "worker-reservation-id";
 const BOOTSTRAP_ID: &str = "bootstrap-deployment-id";

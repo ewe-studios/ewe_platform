@@ -145,6 +145,7 @@ Its angle varies with time. Its center, label and button width remain fixed.
 See `component/src/spinner.rs` and `component/src/button/button_icon.rs` under the Kit crates directory.
 
 ```gherkin
+Rule: Loading preserves the last icon menu result
 Scenario: Keep the last menu result during loading
   Given I choose Search from Actions
   And the message reads "Search selected from the menu."
@@ -181,6 +182,7 @@ Maximize bends at the outer corners. Minimize bends toward the center.
 The Github drawing uses a solid silhouette. Keep the other six drawings in that row as outlines.
 
 ```gherkin
+Rule: Copying icons preserves both illustrated rotations
 Scenario: Preserve the two rotated copies
   Given the two right arrows have equal dimensions
   When I choose Search from Actions
@@ -200,6 +202,7 @@ The right arrows center at x 584 and 682. The seven symbols run from x 502 to 70
 The three heart centers sit at x 556, 604 and 652 on y 903.
 
 ```gherkin
+Rule: The crossed heart leaves the last icon menu report visible
 Scenario: Keep the menu report after pressing the crossed heart
   Given I press Search and open Actions
   And the button report remains visible under the lenses
@@ -218,6 +221,7 @@ The seven unboxed symbols share y 588. Their centers are x 502, 536, 570, 604, 6
 Green Maximize and red Minimize sit at (584, 742) and (624, 742).
 
 ```gherkin
+Rule: Ghost buttons preserve their distinct icon treatments
 Scenario: Compare the three ghost buttons
   Given the Icon Buttons section is visible at the top scroll position
   When I inspect the symbols at y 903

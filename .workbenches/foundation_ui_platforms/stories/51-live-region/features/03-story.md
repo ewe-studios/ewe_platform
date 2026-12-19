@@ -57,6 +57,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Begin with “Not saved”. Save announces “Saved 1 time” politely, without moving focus. Fail Save interrupts speech with “Could not save: disk full”.
 
 ```gherkin
+Rule: A successful retry clears the save failure
 Scenario: Recover after a failed save
   Given I save once and then use Fail Save
   When I press Save again
@@ -80,6 +81,7 @@ Save precedes the initial status “Not saved”. Fail Save follows it. Preserve
 ### Success count and failure message
 
 ```gherkin
+Rule: Save failures preserve the success count until the next successful save
 Scenario: Retain the success count after a failure
   Given the status reads "Saved 1 time"
   When I choose Fail Save

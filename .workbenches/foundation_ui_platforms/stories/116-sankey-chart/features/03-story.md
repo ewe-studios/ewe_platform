@@ -18,6 +18,7 @@ At the bottom of the 953 × 1038 light Kit window, the left and right cards star
 The blue Automotive nodes sit near (351, 778) and (692, 770). B means billions of dollars.
 
 ```gherkin
+Rule: A flow statement preserves node identity when the period changes
 Scenario: Inspect the first Automotive node
   Given both income statements are visible
   When I point to Automotive in fiscal year 2025
@@ -49,6 +50,7 @@ Place the first column labels on the left and the last column labels on the righ
 Scale the bands by the square root of their values so that small flows stay visible.
 
 ```gherkin
+Rule: The revenue footer matches the displayed statement period
 Scenario Outline: Read the footer beneath the correct statement
   Given I can see TSLA Income Statement for <period>
   When I follow the Automotive band into Total Revenue

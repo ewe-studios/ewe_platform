@@ -1913,3 +1913,10 @@ A Worker address can serve successive deployments. A delayed sign-in must confir
 
 A second build can replace the operator during invitation expiry. Keep a private copy for each replay.
 A readiness callback wakes the Create stream when progress arrives. Unsupported sources terminate without a polling fallback.
+
+## Personal Worker registration on 19 December 2026
+
+Both original Workers lack the account binding. Their physical names differ from the current identity format.
+Changing only the code cannot make the existing names valid. A new name selects separate storage.
+Each upload must match the final project bindings and container name.
+A successful Kiri version check does not prove that the engine can inspect the local guest image.

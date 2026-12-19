@@ -101,6 +101,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Options offers Icon mode, Offcanvas mode, Fixed mode and Right Side. The summary shows 12 active projects, 28 team members and 84% completion.
 
 ```gherkin
+Rule: Sidebar position changes preserve dashboard content
 Scenario: Move navigation without changing the dashboard
   Given the sidebar is visible on the left
   When I enable Right Side
@@ -120,6 +121,7 @@ The desktop sidebar places **Sidebar** at position 66, counting Introduction as 
 The filter `bar` returns Scrollbar, Sidebar, StatusBar, Toolbar in that order. Initially it opens Scrollbar.
 
 ```gherkin
+Rule: The exact Sidebar title opens the dashboard navigation examples
 Scenario: Choose Sidebar among matching titles
   Given the sidebar search contains "bar"
   When I choose the row named "Sidebar"
@@ -165,6 +167,7 @@ Options lists Icon mode, Offcanvas mode and Fixed mode before a divider.
 Right Side, Click to Open and Dynamic Children follow the divider. All three start clear.
 
 ```gherkin
+Rule: Sidebar company choices remain visible in the menu
 Scenario: Read the company choices
   Given the sidebar shows the company control with paired up and down chevrons
   When I open that control

@@ -194,6 +194,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 In General, group Dark Mode and Auto Switch Theme under Appearance. The help action opens https://gpui-kit.com/.
 
 ```gherkin
+Rule: Appearance settings retain separate values
 Scenario: Keep appearance settings distinct
   Given I open General
   When I read the Appearance descriptions
@@ -222,6 +223,7 @@ Group Variant reads Outline. Group Size reads Medium. Font Family reads Arial. F
 Disable Settings and Foo start off. Repository... precedes Comfortable and Compact. The path reads `/usr/local/bin/bash`.
 
 ```gherkin
+Rule: The settings search stays within its own page
 Scenario: Search settings without changing the gallery page
   Given General shows Appearance, Font and Other
   When I choose Search "update"

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 264,
+  "revision": 332,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -432,9 +432,9 @@
       "record": "workers/named_workloads.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Verify named Cloudflare workloads and Access for issues 1784 and 2167 using the existing checks and proof records.",
+      "assignment": "Provision both approved version 2 Workers under #2636. Preserve all earlier resources. Verify registration and deployment.",
       "status": "blocked",
-      "revision": 5,
+      "revision": 15,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -443,19 +443,33 @@
           "harness": "codex",
           "agent_id": null,
           "resume_id": null
+        },
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": "/root/named_workloads",
+          "resume_id": null
+        },
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
         }
       ],
-      "worktree": ".worktrees/sandbox-workstream",
+      "worktree": ".worktrees/sandbox-agent-closure",
       "worktree_owned": false,
-      "agent_id": "/root/named_workloads",
+      "agent_id": "01a28e27-5812-7190-9b00-da7f77a770d1",
       "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/sandbox-workstream",
-      "worktree_name": "sandbox-workstream",
-      "branch": "sandbox-workstream",
-      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "worktree_history": [
+        ".worktrees/sandbox-workstream"
+      ],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex",
-      "blocker": "The two-project guide records local coverage. Do not place personal Access sign-ins in hosted jobs."
+      "blocker": "Two offline package checks pass with separate owner bindings and project names. Kiri reports the storage folder unavailable. No provider changes occur."
     },
     "owner_deploy": {
       "name": "owner_deploy",
@@ -949,20 +963,35 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own specification 77 closure. Verify each remaining requirement on master. Start approved local installation and runtime checks. Record evidence and external dependencies.",
-      "status": "verifying",
-      "revision": 4,
+      "status": "waiting",
+      "revision": 5,
       "resume_required": true,
       "pending": false,
-      "history": [],
-      "worktree": ".worktrees/sandbox-workstream",
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        },
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
       "worktree_owned": false,
-      "agent_id": null,
+      "agent_id": "01a28e28-3eb6-7820-90ef-67f193d0bfdc",
       "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/sandbox-workstream",
-      "worktree_name": "sandbox-workstream",
-      "branch": "sandbox-workstream",
-      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "worktree_history": [
+        ".worktrees/sandbox-workstream"
+      ],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
     },
     "storage_closure": {
@@ -1058,21 +1087,36 @@
       "record": "workers/matrix_review.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Verify the current aggregate plan, hosted matrix and dependency status for specification 92 features 11, 12 and 15.",
-      "status": "verifying",
-      "revision": 8,
-      "resume_required": true,
+      "assignment": "Implement #2633 only in backends/foundation_sandbox. Verify all affected profiles per specification 92 Feature 11.",
+      "status": "completed",
+      "revision": 16,
+      "resume_required": false,
       "pending": false,
-      "history": [],
-      "worktree": ".worktrees/sandbox-workstream",
+      "history": [
+        {
+          "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        },
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
       "worktree_owned": false,
-      "agent_id": null,
+      "agent_id": "01a28e27-c4e2-7941-b47c-a30d946c30c2",
       "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/sandbox-workstream",
-      "worktree_name": "sandbox-workstream",
-      "branch": "sandbox-workstream",
-      "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+      "worktree_history": [
+        ".worktrees/sandbox-workstream"
+      ],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
     },
     "release_signing": {
@@ -1140,6 +1184,180 @@
       "branch": "sandbox-workstream",
       "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
       "harness": "codex"
+    },
+    "registration_history": {
+      "name": "registration_history",
+      "record": "workers/registration_history.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Identify the two intended test projects from earlier sandbox delivery records. Check supported client registration steps and prerequisites.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e4e-1f47-72e0-8906-8cc06449d3fe",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "identity_preflight": {
+      "name": "identity_preflight",
+      "record": "workers/identity_preflight.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Review the current Worker identity checks and registration response for issue #2636. Verify the supported update path.",
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e5c-d01c-7a32-a373-60f558276454",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "worker_lint": {
+      "name": "worker_lint",
+      "record": "workers/worker_lint.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement #2632 in the Worker library and verify the WebAssembly feature checks.",
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e72-3a6e-7b62-9930-4178ea021691",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "sandbox_lint": {
+      "name": "sandbox_lint",
+      "record": "workers/sandbox_lint.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Own all #2633 Rust changes in foundation_sandbox. Verify the approved plan and report hosted gaps.",
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e73-4b87-7b93-b214-c7a917adb4ff",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "repair_check": {
+      "name": "repair_check",
+      "record": "workers/repair_check.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify #2633 changes against the package plan. Audit formatting and behavior without changing the implementation.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e77-04e5-7950-bec5-5cc306746c9c",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "wasm_clock": {
+      "name": "wasm_clock",
+      "record": "workers/wasm_clock.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix the blocking WebAssembly clock mismatch in #2641 for the configured sandbox checks. Preserve native behavior.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e83-60b0-74f2-8a69-e0558ed0334f",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1154,10 +1372,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 84,
-    "last_event": 50,
-    "reviewed_through": 50,
-    "remaining_work": "ready",
+    "sequence": 106,
+    "last_event": 62,
+    "reviewed_through": 62,
+    "remaining_work": "blocked",
     "events": []
   },
   "main_agent": {
@@ -1166,8 +1384,8 @@
     "parent": null,
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
-    "status": "verifying",
-    "revision": 43,
+    "status": "active",
+    "revision": 60,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1182,18 +1400,26 @@
         "harness": "codex",
         "agent_id": null,
         "resume_id": "01a279fd-63b1-7d11-89f0-cbd4f41f26b0"
+      },
+      {
+        "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+        "harness": "codex",
+        "agent_id": null,
+        "resume_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36"
       }
     ],
-    "worktree": ".worktrees/sandbox-workstream",
+    "worktree": ".worktrees/sandbox-agent-closure",
     "worktree_owned": false,
-    "branch": "sandbox-workstream",
+    "branch": "sandbox-agent-closure",
     "agent_id": null,
-    "resume_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
-    "session_id": "01a27a01-29a8-75d0-9ffd-e0a715677e36",
+    "resume_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+    "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
     "harness": "codex",
     "session_ended": false,
-    "worktree_history": [],
-    "worktree_path": ".worktrees/sandbox-workstream",
-    "worktree_name": "sandbox-workstream"
+    "worktree_history": [
+      ".worktrees/sandbox-workstream"
+    ],
+    "worktree_path": ".worktrees/sandbox-agent-closure",
+    "worktree_name": "sandbox-agent-closure"
   }
 }

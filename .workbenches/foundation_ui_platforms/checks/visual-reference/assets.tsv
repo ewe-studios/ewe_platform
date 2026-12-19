@@ -1,0 +1,132 @@
+path	width	height	sha256	stories
+design/explorer-review/reference/states/04-alertdialog-close.jpg	1456	1762	93b728d093467fa7dd5c3786cd3ee0b38fbdcec01ad825236de34c575ed15075	76-alert-dialog
+design/explorer-review/reference/states/04-alertdialog-end.jpg	1456	1762	7b2a2aee7516a15cc5d61b1a62edc01e0a154071ae2e7d59a4166c438c324282	76-alert-dialog
+design/explorer-review/reference/states/04-alertdialog-sync.jpg	1456	1762	8966a4362f44cc6dd8445e7d5ad1468bcd3bfbd4d2da19bf9867e28b02dd64c9	76-alert-dialog
+design/explorer-review/reference/states/04-alertdialog-wait.jpg	1456	1762	8fffcef84adb4143f5100d4d64eeb37ceccfb7761e857d3d8a27ffdd9cac919d	76-alert-dialog
+design/explorer-review/reference/states/37-input-group-buttons.jpg	1456	1762	b2de37aefe62c95a333833094af47d1d418033f37d6b0218e4fb43a3b28741cd	30-input-group
+design/explorer-review/reference/states/37-input-group-end.jpg	1456	1762	8ebd6c1f0463d4e9777cb89cb1cb87961c5aaeb3902f782e0e6428eddf7b3503	30-input-group
+design/explorer-review/reference/states/37-input-group-toolbars.jpg	1456	1762	2c1fd7bf8086fec7fcc5ef6632206ed1c8c6bec0f3396d121e6b17bfa13e8b3a	30-input-group
+design/explorer-review/reference/states/37-input-group-validation.jpg	1456	1762	4b080a20e8760553457e0936c8b82e08d0610e7e8a4f993ff78f9883b03344fc	30-input-group
+design/explorer-review/reference/states/44-marker-end.jpg	1456	1762	4432f3621836f0288b6f634fce947a8e418305d4ae963083010c93fd12e9b375	105-marker
+design/explorer-review/reference/states/44-marker-settings.jpg	1456	1762	6f0f9b931327356d81196b1acf6e6f53c24995317c8e8ab482340f9ea63ca8c6	105-marker
+design/explorer-review/reference/states/52-popover-end.jpg	1456	1762	327970ee84f03db20c11b26151579bba4aa2510f7b063c72554fcd588422bc4e	85-popover
+design/explorer-review/reference/states/52-popover-top.jpg	1456	1762	5878fe6164954553b9a6c0955febdecea4fbac5d75b132a2f7509349a4366e13	85-popover
+design/explorer-review/reference/states/52-popover-with.jpg	1456	1762	8cf771ca5045817dc975ee458f73bcf9cabccdb8301f2b91b481ee35aa658bd6	85-popover
+design/explorer-review/reference/states/52-popover-without.jpg	1456	1762	7c8290f8f965de75c47b987712bf6f31f12723c03cf4219a855d566f0b9975bb	85-popover
+design/explorer-review/reference/states/60-select-country.jpg	1906	1846	7931e4ddb2bcd9166ad616ade4299f38ff8dde0dd5a87a4db7d029951bba9088	15-select
+design/explorer-review/reference/states/65-shimmer-detail.jpg	1456	1762	4850d81e622ac6ef4ae1bb2ac2e495b029a40eaf6edd4e796afb68e7d2a6181d	88-shimmer
+design/explorer-review/reference/states/65-shimmer-replay.jpg	1456	1762	f52609c512e231d739fc4222e2eabc01fde27999b0e9929fa72e00ce10a65efb	88-shimmer
+design/explorer-review/reference/states/82-tooltip-end.jpg	1456	1762	eefa23ca048383f45daef5035ef6779a0368e5d6082beb70e6aa27728d3dc61c	91-tooltip
+design/explorer-review/reference/states/82-tooltip-removed.jpg	1456	1762	21b9a33f7b166e08cd1471735310bfac54c76a898f18c10fafd8c24dc530710f	91-tooltip
+design/explorer-review/reference/states/kit-bubble.png	1600	1200	503e995daf96beec4a89e0b725bc26fbdf04f6467cff4787e6e03773ee3efab9	78-bubble
+design/explorer-review/reference/states/kit-carousel-vertical.png	1600	1200	5a6c63a8646ad8a7a9d6e5f41c6b58ba9866dfa7edcc09a41c2161c0fffaaf30	101-carousel
+design/explorer-review/reference/states/kit-collapsible.png	1600	1200	8b75f223f9ee1905c11f5058303e26c5422828d274a4c67266881468779c0cbe	54-collapsible
+design/explorer-review/reference/states/kit-command.png	1600	1200	f551ed49e483dc81f83cbd00fec30b46fe7084ccd136a45153b92b9d0bbeb15a	17-command
+design/explorer-review/reference/states/kit-editor-code.png	1600	1200	75b9db366e912f037ddee9002dd92bac25323aad9b01a601e32565ba73054e7b	33-editor
+design/explorer-review/reference/states/kit-editor-completions.png	1600	1200	32a31a6e22ffae1b26fecd87161535e00d014e744d70147982381e7c7b57dcb2	33-editor
+design/explorer-review/reference/states/kit-editor-decorations.png	1600	1200	77675c6a914d5fad17d556765400f2122b6df7c10df149c8001e0c14c5ad5b64	33-editor
+design/explorer-review/reference/states/kit-editor-fl.png	1600	1200	dc760bdf79d7e4e35fc4a408f0d7aba9f9c5a8791eda1059de6eb31f1dd06d61	33-editor
+design/explorer-review/reference/states/kit-editor-options.png	1600	1200	1815aaf33b6f36e65732148168c0adbc38962eea23bdd2149c80c21e1f52a449	33-editor
+design/explorer-review/reference/states/kit-empty-end.png	1600	1200	8bb0ee29d2ea44573a353f114b67493e9926e4500fa8128dfc1b95be35f392a1	92-empty
+design/explorer-review/reference/states/kit-empty-mid.png	1600	1200	150192cf9d545b091b0e83d72bb162e590ffe003dce44437370fe7ab5cb6f8fd	92-empty
+design/explorer-review/reference/states/kit-group-mid.png	1600	1200	60d3c97a5b785d52bf74072d930968997836dbaf9db2f4767cf19a5020e80569	30-input-group
+design/explorer-review/reference/states/kit-group-validation.png	1600	1200	2c45a2c830ece8b3f5ce9361cc9913c94ab392597289b57fcb9580e827e79a7f	30-input-group
+design/explorer-review/reference/states/kit-input-focus.png	1600	1200	091d4fd6acd23b62915bc54e567912a57f7ebe01828f30988724cbee93fc94a7	28-input
+design/explorer-review/reference/states/kit-input-mid.png	1600	1200	44ece7c8c961d24c267be71d1bb251d2ddf92c2d46ee73f086822060465eedd0	28-input
+design/explorer-review/reference/states/kit-message.png	1600	1200	35ddf77f5642686e845c3aac12cb68e954f7db59f35f043ef8446272a35e0d5d	82-message
+design/explorer-review/reference/states/kit-questionnaire-end.png	1600	1200	73ac53653247b0c62cdd3e11fe461f1f5094b1d4584244bcf90368d122687736	36-questionnaire
+design/explorer-review/reference/states/kit-questionnaire-nav.png	1600	1200	202e188a74b5c4c40e23e61991c61af72e014d5ecb4a2813e7e2af13d2ba7510	36-questionnaire
+design/explorer-review/reference/states/kit-resizable-end.png	1600	1200	ae08b4050a47454a6d858c61b370c7a4e1496e842ee143ad572a3017f8cf477a	61-resizable
+design/explorer-review/reference/states/kit-scroller-end.png	1600	1200	1c00eefa83c90d2dd0e0474c137ff41526aae6499abcb337f1c9330d880794df	83-message-scroller
+design/explorer-review/reference/states/kit-scroller-history.png	1600	1200	766c177bd5a79ee90faca4583193564327ce262e7fc06d0996df529214aa9798	83-message-scroller
+design/explorer-review/reference/states/kit-scroller-reveal.png	1600	1200	71b99096d92ec185b58a1101424cb8ba91c68ecd8c68d9c1ed52ab4b6df60371	83-message-scroller
+design/kit-icons/arrow-down.svg			2b641c7a59d39450edfed72067fcc9940a1a316a737346af23b4b9103c0689f2	80-diff,83-message-scroller
+design/kit-icons/arrow-left.svg			c5f4b88076108eb1a0d95336e1aa7e7bb1419a3a92af96f6247d88cd3456f933	02-button,69-tabs
+design/kit-icons/arrow-right.svg			288397fdb73bb4f783cf9eabb726ff47357df1d4e3f1201dd748090579f108b9	69-tabs
+design/kit-icons/arrow-up.svg			8c22c25874c80bb062bef985d207d8f1d4a4d7847237d0a8cf720a3235968518	103-icon,30-input-group,80-diff,83-message-scroller
+design/kit-icons/asterisk.svg			10d8ef9416577f24d2fa0e3c65156671f0da18825344734456a664b20d649250	100-badge,13-stepper,32-otp-input,54-collapsible
+design/kit-icons/at-sign.svg			a71ec1918c3787172b16949262ca4c4a7c427c045367bb58f2c2cdbd87297c5e	28-input,29-textarea
+design/kit-icons/ban.svg			2eba67f86d70bbd5d22e4211d44d7dda86c3397410f714765a12c3cd3ca0ebe3	77-attachment
+design/kit-icons/bell.svg			394889e9631fe3a9a63be9a479a95b451b708e432d895978d21d9130b5ee5dbe	02-button,05-toggle,100-badge,105-marker,17-command,65-sidebar,66-status-bar,71-title-bar,92-empty
+design/kit-icons/book-open.svg			9b9bed0ff057283d5c5c5a1c71f8d3e927db26a56639603a92fdf7b25961510e	16-combobox,65-sidebar,69-tabs
+design/kit-icons/bot.svg			e46fe72fc5b33d7a17b0112df85da9ded851860312e8353f4fe23d87a4ce77f5	103-icon,65-sidebar,69-tabs
+design/kit-icons/building-2.svg			e0d46029dac60bf48ecac4532d39e15772cf484e4d230a6b40aee98775ffae85	13-stepper,99-avatar
+design/kit-icons/calendar.svg			312ac8e715ac2b71bcc942dec2e8de9c1929085474f08885af35b563f6aa7a0b	103-icon,13-stepper,17-command,37-calendar,38-date-picker,54-collapsible,69-tabs,75-alert
+design/kit-icons/case-sensitive.svg			e8a9193e0f577cf50dcec3649dee38cd46accab08c1cb53a52e98ec244156372	33-editor,34-editor-diff
+design/kit-icons/chart-pie.svg			1ae765b638fe588b392f7da6e2c274fb438b257d936f9f4c7d548c73d5f9d8a1	65-sidebar
+design/kit-icons/check.svg			7f33acc9a77a61659531044525fc008edebe215bf4dcf1c789c8674ad3277db0	02-button,05-toggle,07-checkbox,08-radio,100-badge,107-theme-colors,15-select,16-combobox,17-command,19-menu,21-context-menu,22-popup-menu,27-searchable-list,30-input-group,46-clipboard,66-status-bar,87-sheet,98-welcome
+design/kit-icons/chevron-down.svg			66ea878e72ed3488bb3b464c39dfdccee8d1f78e560dccea40e5e12da0e87e87	02-button,101-carousel,52-accordion,54-collapsible
+design/kit-icons/chevron-left.svg			83b0681aa38bf55e9d52a1e4b4cced624abe1fe7678ecafda133a574f1161d93	101-carousel,14-pagination,19-menu,21-context-menu,22-popup-menu,33-editor,34-editor-diff,37-calendar,38-date-picker,53-breadcrumb,58-layout-direction,65-sidebar
+design/kit-icons/chevron-right.svg			2758143d7b2434e4aa7307dfd34405c87909ff4052f21b5f3f40d45224b4f19b	101-carousel,14-pagination,19-menu,21-context-menu,22-popup-menu,33-editor,34-editor-diff,37-calendar,38-date-picker,53-breadcrumb,54-collapsible,58-layout-direction,65-sidebar
+design/kit-icons/chevron-up.svg			d09f13fcbef3c493ead7e4663b5ee91804fec38d5edb5e7cc3acfbd547641cf4	101-carousel,54-collapsible
+design/kit-icons/chevrons-up-down.svg			edc561e007cfab9b6b45301a8cb02711fd7c901e53e30ee29c5491b74dbe6bcc	54-collapsible,65-sidebar,68-data-table,78-bubble
+design/kit-icons/circle-check.svg			9711e045a5999f8a3b0782eb88e09b04e0559bc7b379dcc0a4ae645223e10345	105-marker,13-stepper,16-combobox,65-sidebar,66-status-bar,75-alert,77-attachment,78-bubble,84-notification,94-toast
+design/kit-icons/circle-user.svg			1c17197a4cffb212f146911176d08f402ddcb2bbda0066b432e41c15faa53eb0	17-command,65-sidebar
+design/kit-icons/circle-x.svg			bcd8788901e6f29e1b231a81ba5e707d083d06cb4848a28f29407fab4f8e0b64	35-form,75-alert,84-notification,94-toast
+design/kit-icons/close.svg			04472e98ac6fa0590ef1c5b4c9297526a79ce6357ec305171b9173f17f871e97	02-button,16-combobox,19-menu,29-textarea,33-editor,34-editor-diff,55-dock,69-tabs,75-alert,76-alert-dialog,77-attachment,79-dialog,84-notification,87-sheet,94-toast
+design/kit-icons/copy.svg			ea80e566c7a12628a447cb53179b19aea4f60b9143e2becd0d0f20bf260e5718	17-command,19-menu,30-input-group,46-clipboard,82-message
+design/kit-icons/cpu.svg			ec83bb69ec029d367d749afc445b39c8e95891ebf99b0400652677c2b149b99c	16-combobox,26-settings
+design/kit-icons/delete.svg			a83d9f3d624827c94d41dceff4df530728e502989fceb415d72203bf934aa0df	17-command,19-menu
+design/kit-icons/ellipsis.svg			4f495cc72013ffdfec677f03b33a150f7b4dd741979283fd6853a09024bca112	14-pagination,54-collapsible,55-dock,69-tabs
+design/kit-icons/external-link.svg			3891241b8c3bfc3a8a930078f26ffc5a7e9763da6d0162ace2050b28d4c1d1fe	19-menu,21-context-menu,22-popup-menu
+design/kit-icons/eye-off.svg			774bcd975c5de781a4ee778c76e5591bcdeb409955f7054847e7e6003da0a520	30-input-group,47-label
+design/kit-icons/eye.svg			5bf90197dd7629cad64a2e48d1186a71559deb6121207d10e3dc5b19ebaffdcf	02-button,30-input-group,47-label,52-accordion
+design/kit-icons/file-text.svg			52ca55846c202335fb870c8aa23e9345630ec10489303756d62e750f7109605c	29-textarea,77-attachment,82-message
+design/kit-icons/file.svg			499039795d7412d67664ff79d2eb6b7412e746b24c18c8fd8aba383c24ddada0	17-command,30-input-group,54-collapsible,65-sidebar,70-tree
+design/kit-icons/folder-open.svg			ee57452b40e71df310214091dd9da1941a397c83197b8ff8d7ae66dd4242578b	54-collapsible,70-tree
+design/kit-icons/folder.svg			f0d92b94b797a8ab7d4c4ae33c3236c47f64068351b4e14bdb5014ee42898a39	13-stepper,17-command,54-collapsible,59-list,70-tree,92-empty
+design/kit-icons/frame.svg			d00e5a3a53eb36555af8b76cd21e87751f39e4a65f5d440fea88e760e9b65f16	13-stepper,17-command,65-sidebar
+design/kit-icons/gallery-vertical-end.svg			e89e15fc1e9b563fbf2464338fded1e6fdf9d62ef602b1e4bda23c916f667094	26-settings,65-sidebar,98-welcome
+design/kit-icons/github.svg			3ee59ca123810813bf7cfdcc69663a2a09dd10a4a791d610caeae57f0a7b5c81	103-icon,19-menu,23-native-menu,66-status-bar,71-title-bar,98-welcome
+design/kit-icons/globe.svg			82c6b8fa0b8e8d775ec9becd86f74a4e50bff7bee4c81f7362de45348504f14d	103-icon,16-combobox,17-command,26-settings,54-collapsible
+design/kit-icons/hard-drive.svg			324363c40f54e4ca843de0ad1d023b063b70a26a83bb2e0a9e9f4aad9af37378	92-empty
+design/kit-icons/heart-off.svg			bec730d7c6e0e2e847d81d506931e27f4732408d2d125ed1ef472f42a93904ec	103-icon
+design/kit-icons/heart.svg			70af5f30be9fcb500b852556b38dcdf8c04a4ba81fd262534fb0336bd39b3b52	02-button,103-icon,16-combobox,82-message,87-sheet,91-tooltip
+design/kit-icons/image.svg			619c9db58c879dce6250376ba67d9c9102ca6dbb3b1efb9294c9f180e22273a5	28-input,29-textarea
+design/kit-icons/inbox.svg			1838482c53d0846badef9be96fdcf7a167064241bd4891efa995c77ebec5f187	05-toggle,100-badge,13-stepper,15-select,16-combobox,17-command,23-native-menu,27-searchable-list,30-input-group,52-accordion,54-collapsible,59-list,68-data-table,69-tabs,87-sheet,92-empty
+design/kit-icons/info.svg			bc977a64eb96f3e9c1041ffd09a3fceb70e3e65c02b571f76064062ed31f3cb9	02-button,103-icon,105-marker,13-stepper,17-command,19-menu,26-settings,28-input,30-input-group,31-number-input,52-accordion,66-status-bar,75-alert,76-alert-dialog,78-bubble,84-notification,94-toast
+design/kit-icons/layout-dashboard.svg			281ab865b4c04dab32a04023473e448f58be6a7ad90769450ac3349d79dc4aed	17-command
+design/kit-icons/loader-circle.svg			043021bb903919668804bdb6fee0342072e4ffea5f03fbd857774c440179ad3b	02-button,103-icon,90-spinner
+design/kit-icons/loader.svg			54b6eeae749a70379df86e6360670a838d0f98f00d5a887d50bd76ca62cbf0d4	02-button,90-spinner
+design/kit-icons/map.svg			41300a8ef2c2a4cf36ec3f8a730bcb4754543889eb23b98e7435de7a0757752d	103-icon,65-sidebar,69-tabs
+design/kit-icons/maximize.svg			1f790856b0de805ab62e871609f1990b89d227d472022e57a11fde015aad4826	02-button,103-icon,55-dock
+design/kit-icons/mic.svg			9b940cd735d1ffa270ba670c4e677d9a09400f3fa81d6b3f405b12a3b67a59a8	42-speech,43-speech-button,44-speech-indicator
+design/kit-icons/minimize.svg			7daa304bc3dccac1f100304e66a41139662cc6c0ba3eba67480d97466a9ce02b	103-icon,55-dock
+design/kit-icons/minus.svg			a0c743ab6dbf545d8a6e19ef3874f48ede686ce68d25e231bd81f540d97b1f19	07-checkbox,31-number-input,33-editor,34-editor-diff
+design/kit-icons/moon.svg			205b959e940d5841f0ce1d09c933153da9d9c94130a54d5cc0c68c2af1d403da	52-accordion
+design/kit-icons/palette.svg			8e7d3fde990cffd10469ba351f27c50202b057a9bb9af5626322e53fd3abc78c	16-combobox,17-command,98-welcome
+design/kit-icons/panel-bottom-open.svg			6c9f6d948c35b13f4bbb15eb4ad9716d9b89804f10a284ba096ae6f94d9ca604	55-dock
+design/kit-icons/panel-bottom.svg			7792f8b39919a347ba7be86fda059c41a46e38dbe23758f7be6aa4514579703e	55-dock
+design/kit-icons/panel-left-close.svg			8f5b1fc9255e60f212379e8e315087a2f0a595a639ad2fb25c255dc3295c4e7d	65-sidebar,98-welcome
+design/kit-icons/panel-left-open.svg			4529f625891390e8c6f106b9603984bc9ec5b03e35a13af7e7a6d50df965183b	55-dock,65-sidebar,98-welcome
+design/kit-icons/panel-left.svg			029f67b9e3eeb7ddf7c7c499b174c50388725e8ea50d4ea59ed7dbaf8d61cb82	55-dock
+design/kit-icons/panel-right-close.svg			48b9f4f84d55f99d6e4b7dc9e31937f687bc6aca223c003d7f3bd8bab6526c0b	65-sidebar
+design/kit-icons/panel-right-open.svg			7cea098473914c767e3a17561626df816a886de878cc943da79ae95bf726c9f0	55-dock,65-sidebar
+design/kit-icons/panel-right.svg			327d197328f9feb1f88c36c9db04e9b00fe717d877459f92fcd892f5e4c349fa	55-dock
+design/kit-icons/play.svg			d7c34786135922a92b6896f6c2384ceeb0346afbf6041dc79982011411409833	77-attachment,86-progress
+design/kit-icons/plus.svg			7f6af73bf1ff6c4bca3f18351c8d1bdec6749c0c2530c4de5da85d520c21df17	16-combobox,17-command,24-toolbar,30-input-group,31-number-input,33-editor,34-editor-diff,54-collapsible,65-sidebar,69-tabs,92-empty
+design/kit-icons/redo-2.svg			4cbd2cdebc70b6b7979c681ed3f313d9cbb102465dcf7d0d2d6a72c937b344bc	24-toolbar
+design/kit-icons/refresh-cw.svg			2e10dd403c85a24f163d59fc6151aa21147fe9402e1305dfc8979208caee8944	77-attachment
+design/kit-icons/replace.svg			abaaab3d3f74242f09968e4bbbf6450281c0dea23989d9e13cfc0aba22b6fca7	33-editor
+design/kit-icons/rotate-cw.svg			ddcfe6d87240475946935e77411cd4d15a06f3d28a9b921bafed224ebe953668	102-chart,24-toolbar,83-message-scroller,92-empty
+design/kit-icons/save.svg			ee9d56a7fec4b20dd6689546d41f68219ea8cbd67f99bd17a1bdaff5be6edb53	24-toolbar
+design/kit-icons/search.svg			283d371c2e433817bb9c0c8310caa6c77fa4177c0f4f1168d9c83b97af7389dc	02-button,103-icon,107-theme-colors,15-select,17-command,19-menu,24-toolbar,26-settings,28-input,30-input-group,58-layout-direction,59-list,92-empty,98-welcome
+design/kit-icons/settings-2.svg			06d06c191bd7eb28afaf9d40acb5c49ef69448fdeda91801d9823d7c440a4e10	24-toolbar,26-settings,65-sidebar,71-title-bar
+design/kit-icons/settings.svg			0ae27fd0f81999229e3127ac96c5b32edfea448e291d509e76212b917551d66b	17-command,52-accordion
+design/kit-icons/sort-ascending.svg			a34ca6625ce8749d91cbdc347d5f26c84fd74895833fa4bdddfefc65e04dba51	68-data-table
+design/kit-icons/sort-descending.svg			cf2fabd58548d09864275e52522bc7353b9f6a34733be892c1685ecc6c00e9ce	68-data-table
+design/kit-icons/sparkles.svg			f5499f33f09d7158151e9bd2ec0faf79ff8fb57292f84fdd7286d96d0f0424d8	28-input,29-textarea
+design/kit-icons/square-terminal.svg			1fd2b783881ed8b0675995910fe98625789119e390420931eca6ddbc91c17932	17-command,28-input,29-textarea,65-sidebar
+design/kit-icons/square.svg			bd979354f0ab184b95cecf03eedefe40c2dc65830ac6d7e60017b2b25a354acb	42-speech,43-speech-button,44-speech-indicator
+design/kit-icons/star-fill.svg			57c22d7fbd9f5b73467fa3e0bb62ddd99887c12971be182ee3c324505e3e713d	12-rating,33-editor
+design/kit-icons/star.svg			c59da86b889569387db28e69ad00a89f96af22863ad9eea9aa12c4876a14338c	05-toggle,100-badge,105-marker,12-rating,16-combobox,30-input-group,82-message
+design/kit-icons/sun.svg			a3955c8b0425fcc5c9ba12d2bdd77fe53b2cd5dd05e7742a56f342e996fb2ef8	100-badge
+design/kit-icons/trending-down.svg			53c9d3a1a05426edfcd6772bd1805b60b7a941e6a45365ba403c935352547c27	102-chart
+design/kit-icons/trending-up.svg			c86a4afe20ceccd7a28e829a2cd83dbc40a8af51ffa9547332a9bac9a50a90ae	102-chart
+design/kit-icons/triangle-alert.svg			4866f38b8560d410f21e3226413e0b77997b6dfbb6931fadfe0a0d5aef9ffeb4	75-alert,76-alert-dialog,79-dialog,80-diff,84-notification,94-toast
+design/kit-icons/undo-2.svg			efad2edbbd2be6038cc23fd64df2d012fad5cc6460dfbf227cfa3d990e9e897f	24-toolbar,26-settings
+design/kit-icons/user.svg			eae3b3b2400031ddd5ec869327d127a96014e5f63aa6e06658dd5d4e90661aa8	17-command,30-input-group,99-avatar
+design/kit-icons/whole-word.svg			765a70faebbdb145e029040ec777d58e8ce7536fc2db395d91822421ce55ebe4	33-editor,34-editor-diff
+stories/98-welcome/features/images/palette-dark.jpg	1141	1399	e5c324a6212cfe2cb21c05251687b0594435aedf01fb66f173713cac4d987086	68-data-table,98-welcome
+stories/98-welcome/features/images/palette.jpg	1141	1399	6f574a81dd3b24665475aadc5b3247536a0a5f67cf3690ffa4501b4adac000ee	68-data-table,98-welcome
+stories/98-welcome/features/images/theme-restored.jpg	1141	1399	12dbb8af1b6562683159bcb6d87dd210f55db5cba408c4e5d3b560fe093b298a	68-data-table,98-welcome

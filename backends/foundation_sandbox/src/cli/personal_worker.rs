@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::host_client::{HostEndpoint, HostName};
 use crate::native::deploy::CloudflareAccount;
 use crate::project_deploy::{DeploymentKey, FileRegistry, PersonalWorkerRequest, RegistryFiles};
-use crate::shared::{Secret, limits::SandboxLimits, personal_host::PersonalHostKey};
+use crate::shared::{limits::SandboxLimits, personal_host::PersonalHostKey, Secret};
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

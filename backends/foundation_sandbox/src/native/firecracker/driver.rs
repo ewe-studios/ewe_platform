@@ -20,15 +20,15 @@ use std::time::Duration;
 use foundation_compact::Instant;
 use foundation_context::Ctx;
 use foundation_core::valtron::{
-    Stream as ValtronStream, TaskStatus, execute, from_future, send, task,
+    execute, from_future, send, task, Stream as ValtronStream, TaskStatus,
 };
-use futures::future::{Either, select};
+use futures::future::{select, Either};
 
 use super::linked::{self, LinkedRuntime, MONITOR_CHANNEL, MONITOR_ROLE};
 #[cfg(feature = "cli")]
 use super::published;
 use crate::native::artifacts::{
-    ArtifactStore, firecracker_default_root, firecracker_default_root_with_progress,
+    firecracker_default_root, firecracker_default_root_with_progress, ArtifactStore,
 };
 use crate::native::driver_files::{
     check_linked_kvm, file_error, files, kvm_is_openable, path_exists, remove_run_dir_logged, tail,
@@ -42,22 +42,22 @@ use crate::native::firecracker::generated::machine_config::MachineConfiguration;
 use crate::native::firecracker::generated::network_interfaces::NetworkInterface;
 use crate::native::firecracker::generated::vsock::Vsock;
 use crate::native::firecracker_network::{
-    FRAME_DESCRIPTOR, GuestNetworkConfig, NetworkLogShutdown, NetworkRuntime,
+    GuestNetworkConfig, NetworkLogShutdown, NetworkRuntime, FRAME_DESCRIPTOR,
 };
-use crate::shared::BoxFuture;
 use crate::shared::driver::{
     Capabilities, CreateProgress, HostCheck, HostReport, LaunchStream, SandboxDriver,
     SlaveEndpoint, StoredRecord, Substrate, SubstrateExit, SubstrateHandle,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{ChildProcess, ProcessSpec, SandboxHost};
-use crate::shared::ids::{DriverId, SandboxId, check_socket_path};
+use crate::shared::ids::{check_socket_path, DriverId, SandboxId};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
     FsType, GuestArch, KernelSource, NetworkMode, RootFs, RootMode, RootSetup, RootSource,
     SandboxSpec,
 };
-use foundation_nativeapis::native::vfs::{NativeFs, native_fs::NativeFileLock};
+use crate::shared::BoxFuture;
+use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
 use foundation_nativeapis::shared::vfs::{
     AsyncVfsDirectory as _, AsyncVfsFileSystem as _, VfsError, VfsFileType,
 };

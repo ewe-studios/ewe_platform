@@ -34,7 +34,10 @@ use super::support::{base_name, one_step, Harness};
 
 /// [Build an image on the sandbox control host](../../docs/guides/how-to-build-images-on-a-sandbox-host.md).
 #[test]
-#[allow(clippy::too_many_lines, reason = "One live listener lifecycle covers admission through restart")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "One live listener lifecycle covers admission through restart"
+)]
 fn service_owned_image_build_reconnects_and_denies_the_foreign_caller() {
     let _serial = crate::control::support::serial();
     let harness = Harness::new("service-owned-build");
@@ -146,10 +149,7 @@ fn service_owned_image_build_reconnects_and_denies_the_foreign_caller() {
             foundation_connectrpc::Code::NotFound
         );
         let accepted = owner
-            .submit_image_build(
-                upload(&operation, &one_step("RUN release")),
-                Some(5),
-            )
+            .submit_image_build(upload(&operation, &one_step("RUN release")), Some(5))
             .await
             .unwrap();
         assert_eq!(accepted, operation);
@@ -187,19 +187,13 @@ fn service_owned_image_build_reconnects_and_denies_the_foreign_caller() {
         ));
         let owner = owner_client();
         let duplicate = owner
-            .submit_image_build(
-                upload(&operation, &one_step("RUN release")),
-                Some(5),
-            )
+            .submit_image_build(upload(&operation, &one_step("RUN release")), Some(5))
             .await
             .unwrap();
         assert_eq!(duplicate, operation);
         assert!(matches!(
             owner
-                .submit_image_build(
-                    upload(&operation, &one_step("RUN changed")),
-                    Some(5)
-                )
+                .submit_image_build(upload(&operation, &one_step("RUN changed")), Some(5))
                 .await
                 .unwrap_err()
                 .current_context(),
@@ -232,10 +226,7 @@ fn service_owned_image_build_reconnects_and_denies_the_foreign_caller() {
             },
         );
         owner
-            .submit_image_build(
-                upload(&cancellation, &one_step("RUN cancel")),
-                Some(5),
-            )
+            .submit_image_build(upload(&cancellation, &one_step("RUN cancel")), Some(5))
             .await
             .unwrap();
         assert_eq!(
@@ -291,10 +282,7 @@ fn service_owned_image_build_reconnects_and_denies_the_foreign_caller() {
             },
         );
         owner
-            .submit_image_build(
-                upload(&timed, &one_step("RUN time-limit")),
-                Some(5),
-            )
+            .submit_image_build(upload(&timed, &one_step("RUN time-limit")), Some(5))
             .await
             .unwrap();
         assert_eq!(

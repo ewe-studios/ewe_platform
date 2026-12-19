@@ -45,6 +45,8 @@ flowchart LR
 Use the [writing plan](tasks/01-component-stories/task.md), [test plan](plans/component-explorer.md) and [reference images](design/explorer-review/README.md).
 The [example review](checks/explorer-coverage/README.md) records individual variations and open questions.
 
+Read the [golden set review index](golden-set.md) for the feature differences, gallery cases and live observations.
+
 ## Visual standard
 
 Use only the [Kit reference images](design/explorer-review/reference/) to define the target appearance.

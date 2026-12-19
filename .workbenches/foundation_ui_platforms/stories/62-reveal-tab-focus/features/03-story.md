@@ -52,6 +52,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 Use Field 1 as the starting point. Fields 5 through 10 use the inner 112-pixel scrolling area. Tab moves forward. Shift+Tab moves backward.
 
 ```gherkin
+Rule: Keyboard focus remains visible in nested scroll areas
 Scenario: Keep focus visible across nested scrolling
   Given I reach Field 10 by tabbing through the inner area
   When I press Shift+Tab
@@ -83,6 +84,7 @@ Leave 12 pixels between rows and 16 pixels for scrolling on the inner right edge
 The Kit field order gives these navigation examples. The live sequence below covers both scrolling areas. The placeholders run from Value 1 through Value 14.
 
 ```gherkin
+Rule: Tab navigation reveals the focused input across scroll boundaries
 Scenario Outline: Cross a scroll boundary with the keyboard
   Given Field <start> has focus with its full input visible
   When I press <key>
@@ -109,6 +111,7 @@ After three more presses, Field 9 has focus near y 428. The inner frame starts a
 Field 7 is partly visible above Field 8. The page heading and outer card stay in place.
 
 ```gherkin
+Rule: Focus can return to the inner form while the outer form stays in place
 Scenario: Return to the inner form without moving the outer form
   Given I tab from Field 9 through Field 10 to Field 11
   And the inner frame spans y 288–399 with Field 10 above Field 11
