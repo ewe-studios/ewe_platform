@@ -208,3 +208,11 @@ The owner requests registration recovery from MacSSD. Both provisioning registry
 ## 49 · active
 
 Both restored projects fail the authenticated identity check. The client requires host_identity and personal_host. The error does not identify the missing field. Issue #2636 tracks verification of the Worker response and compatibility. Keep both deployments and existing records unchanged. The owner must approve any deployment change.
+
+## 50 · active
+
+The owner approves updates to both hosted Workers for the current identity format. Preserve all existing data. Verify each full identity and existing resource before any change. No approval exists for replacement projects.
+
+## 51 · active
+
+Issue #2636 cannot use an in-place update. Both verified deployments use earlier names and neither current name exists. Leave both deployments unchanged. Ask the owner about two new control planes with separate storage and the same account, owners and logical names.

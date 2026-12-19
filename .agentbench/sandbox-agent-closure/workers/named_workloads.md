@@ -55,3 +55,17 @@ The owner requests a MacSSD check and registration recovery. Verify test project
 Both owner sign-ins reach the registration check. Neither control plane reports the required identity. Issue #2636 tracks the blocker. Do not repeat sign-in until the endpoint supports both identities.
 
 Evidence: Both commands exit with code 125 before the extended timeout. Both new registries remain empty. The configured account owns the recorded subdomain. Both latest deployments predate the identity change in #2491. No deployment changes.
+
+## 10 · blocked
+
+Owner approves updating the two hosted Workers while preserving data. Verify deployment compatibility and identity first. Wait for review before publishing.
+
+## 11 · active
+
+Verify current build and independent project records against both deployments before updating.
+
+## 12 · blocked
+
+Both live Workers lack the account binding and use previous names. Keep them and their data unchanged. New projects require separate owner approval.
+
+Evidence: The provider returns 200 for both original names and 404 for both current names. Account, owner and plane match the original provisioning records. The existing fingerprints match only the earlier names. No provider writes occur.

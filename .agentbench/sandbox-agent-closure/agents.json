@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 288,
+  "revision": 298,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -432,9 +432,9 @@
       "record": "workers/named_workloads.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Find the two saved sandbox test registrations on MacSSD and verify the supported recovery path.",
+      "assignment": "Owner approves updating the two hosted Workers while preserving data. Verify deployment compatibility and identity first. Wait for review before publishing.",
       "status": "blocked",
-      "revision": 9,
+      "revision": 12,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -469,7 +469,7 @@
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex",
-      "blocker": "Both commands exit with code 125 before the extended timeout. Both new registries remain empty. The configured account owns the recorded subdomain. Both latest deployments predate the identity change in #2491. No deployment changes."
+      "blocker": "The provider returns 200 for both original names and 404 for both current names. Account, owner and plane match the original provisioning records. The existing fingerprints match only the earlier names. No provider writes occur."
     },
     "owner_deploy": {
       "name": "owner_deploy",
@@ -1213,6 +1213,35 @@
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
+    },
+    "identity_preflight": {
+      "name": "identity_preflight",
+      "record": "workers/identity_preflight.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Review the current Worker identity checks and registration response for issue #2636. Verify the supported update path.",
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e5c-d01c-7a32-a373-60f558276454",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1227,9 +1256,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 93,
-    "last_event": 54,
-    "reviewed_through": 54,
+    "sequence": 96,
+    "last_event": 56,
+    "reviewed_through": 56,
     "remaining_work": "blocked",
     "events": []
   },
@@ -1240,7 +1269,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 49,
+    "revision": 51,
     "resume_required": true,
     "pending": false,
     "history": [
