@@ -4,6 +4,12 @@
 
 The themed Form presents the state the base feature supplies. The [source record](../research/01-source.md) lists the visual references.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Name, Email, Bio, full width field, birthday, newsletter, Theme color and future events](../../../design/explorer-review/reference/light/30-form.jpg)](../../../design/explorer-review/reference/light/30-form.jpg)
+
+Light theme. Name, Email, Bio, full width field, birthday, newsletter, Theme color and future events. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -21,6 +27,26 @@ Feature: Form Themed component
       Then labels reserve 100 logical pixels and Name shares a row with Email
       And the plain line below Bio spans both columns without an indent
 ```
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Foundation application contracts
+
+  Rule: Layout changes preserve field names and drafts
+
+    Scenario: Keep the Email name when its label moves
+      Given the Form example shows the Email label above its field
+      When I enable horizontal labels
+      Then the Email label appears beside its field
+      And the field still exposes Email as its accessible name
+
+    Scenario: Reflow the form without discarding drafts
+      Given the Form example has horizontal labels and edited Email and Bio drafts
+      When I change the column count
+      Then the Email and Bio drafts retain their edited values
+      And the Email label still names the same field
+```
+<!-- supplemental-cases-end -->
 
 ## Verbs (actions)
 

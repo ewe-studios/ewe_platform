@@ -4,7 +4,7 @@ The original plan records approval on 15 December 2026. These corrections remain
 
 ## Test plan
 
-1. Run the [28 scenarios](../checks/04-acceptance/gallery.feature) locally and through the in-process server.
+1. Run the [28 scenarios](../features/03-story.md#scenarios) locally and through the in-process server.
 2. Compare all seven headings, descriptions, defaults and eight disclosure states.
 3. Check the order, password answer and itemized costs. Verify Billing does not expand usage.
 4. Change each checkbox. Close Settings, reject hidden input and verify saved values after reopening.

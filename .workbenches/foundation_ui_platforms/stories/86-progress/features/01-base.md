@@ -4,6 +4,12 @@
 
 The headless example tracks the upload and its reported value without a visual theme. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Upload, Circular](../../../design/explorer-review/reference/light/53-progress.jpg)](../../../design/explorer-review/reference/light/53-progress.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 An upload reports progress as a percentage. The upload reports 125 percent. Check that the reported value stops at 100 percent.

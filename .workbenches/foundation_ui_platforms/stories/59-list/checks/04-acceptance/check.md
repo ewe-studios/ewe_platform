@@ -19,7 +19,7 @@ The Kit example suppresses sections 0, 2 and 3 even when they contain data.
 | Staffing and Recruiting | Veum Group | 66.80 | 31.78% |
 | Fine Art | Littel and Harris Group | 451.83 | -49.87% |
 
-Run the fixed company examples in [the gallery scenarios](gallery.feature).
+Run the fixed company examples in [the gallery scenarios](../../features/03-story.md#scenarios).
 
 ## Check the assertions
 
@@ -35,7 +35,7 @@ Each change must fail the corresponding check.
 
 ## List gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/list_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/list_story.rs)
 
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 

@@ -4,6 +4,12 @@
 
 The themed ColorSelect presents the state the base feature supplies. The [source record](../research/01-source.md) lists the visual references.
 
+<!-- story-kit-preview-start -->
+[![color select in the Kit gallery, 17-colorpicker with light theme](../../../design/explorer-review/reference/light/17-colorpicker.jpg)](../../../design/explorer-review/reference/light/17-colorpicker.jpg)
+
+color select in the Kit gallery, 17-colorpicker with light theme. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

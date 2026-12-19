@@ -1,6 +1,6 @@
 # Tooltip in the light theme
 
-[Original Kit capture][kit] · [21 cases](gallery.feature) · [Source index](../../research/01-source.md)
+[Original Kit capture][kit] · [21 cases](../../features/03-story.md#scenarios) · [Source index](../../research/01-source.md)
 
 ## Measured screenshot pixels
 
@@ -44,7 +44,7 @@ In tooltip_story.rs, the column uses gap 3. Toggle and Removed trigger use neste
 Keep groups inside their frames at narrow widths. Scroll vertically to reach the last group.
 
 - Button prefers left for Search, below for Info and right for Hover me when space permits.
-  Only Info and Custom content show Control+Shift+Delete. Use the exact messages in [gallery.feature](gallery.feature).
+  Only Info and Custom content show Control+Shift+Delete. Use the exact messages in [gallery cases](../../features/03-story.md#scenarios).
 - Show delay uses zero, the application default and one second. Kit starts with 500 milliseconds and a 300 millisecond grace period.
   A visible hint changes immediately on a direct move. Reject two hints or a stale message.
 - Checkbox and Radio both use Check. Switch uses a 36 × 20 pixel track and a 16 pixel thumb with a two pixel inset.

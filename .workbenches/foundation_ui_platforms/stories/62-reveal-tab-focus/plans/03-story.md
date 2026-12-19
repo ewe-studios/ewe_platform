@@ -2,7 +2,7 @@
 
 The original plan records approval on 15 December 2026. The revision awaits review. Product work remains paused.
 
-Run all [gallery scenarios](../checks/04-acceptance/gallery.feature) in both delivery modes.
+Run all [gallery scenarios](../features/03-story.md#scenarios) in both delivery modes.
 Compare [the Kit image and measured anchors](../checks/04-acceptance/visuals.md). Reject extra controls and a flat list.
 Type Draft in Field 10. Return through Field 4 and verify that only Field 10 changes.
 

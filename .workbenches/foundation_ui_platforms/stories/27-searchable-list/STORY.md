@@ -13,6 +13,12 @@ I use Searchable List in an application to find an item in a list by entering a 
 
 I can find an item in a list by entering a query on each supported device.
 
+<!-- story-kit-preview-start -->
+[![searchable list in the Kit gallery, 18-combobox with light theme](../../design/explorer-review/reference/light/18-combobox.jpg)](../../design/explorer-review/reference/light/18-combobox.jpg)
+
+searchable list in the Kit gallery, 18-combobox with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Searchable List control.

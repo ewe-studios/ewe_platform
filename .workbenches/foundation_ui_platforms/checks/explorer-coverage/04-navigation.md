@@ -57,7 +57,7 @@ Compare the [two Kit paths](../../stories/53-breadcrumb/checks/04-acceptance/vis
 Default reads Home, Documents and Projects. Interactive adds Current.
 Only Interactive Documents, Projects and Current update the report. Home leaves the last report unchanged.
 Reject an initial report, a Reset button or a path that ends in Report.
-Use the [interaction cases](../../stories/53-breadcrumb/checks/04-acceptance/gallery.feature).
+Use the [interaction cases](../../stories/53-breadcrumb/features/03-story.md#scenarios).
 
 **Needs audit.** Match current Explorer behavior to each matching reference case below.
 

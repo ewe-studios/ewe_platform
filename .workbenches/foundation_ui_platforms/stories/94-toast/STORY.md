@@ -13,6 +13,12 @@ A temporary notice has a key and an expiry delay. I want to pause a temporary no
 
 A keyed notice has remained visible while paused beyond its delay. I resume the stack. The notice expires after its remaining time.
 
+<!-- story-kit-preview-start -->
+[![toast in the Kit gallery, 48-notification with light theme](../../design/explorer-review/reference/light/48-notification.jpg)](../../design/explorer-review/reference/light/48-notification.jpg)
+
+toast in the Kit gallery, 48-notification with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 A temporary notice has a key and an expiry delay. For the gallery example, a keyed notice has remained visible while paused beyond its delay.

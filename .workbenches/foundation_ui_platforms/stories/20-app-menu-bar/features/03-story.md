@@ -26,14 +26,7 @@ Appearance lists Light and Dark. Language lists English, 简体中文 and Franç
 Each submenu checks the current choice. Update the application and window menus together.
 The window bar scrolls horizontally. Escape clears the active heading and restores the previous focus.
 
-```gherkin
-Rule: Appearance changes preserve the selected language
-Scenario: Keep the language selection when the appearance changes
-  Given I select Français from Language
-  When I select Dark from Appearance
-  Then Appearance checks only Dark
-  And Language still checks only Français
-```
+[See the scenarios for Appearance changes preserve the selected language](#scenario-reference-1).
 
 <!-- shared-kit-end -->
 
@@ -58,6 +51,19 @@ Feature: App Menu Bar gallery example
       Given the shared application menu bar has Edit open
       When I press Escape
       Then Edit closes and no item action runs
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Appearance changes preserve the selected language
+
+```gherkin
+Rule: Appearance changes preserve the selected language
+Scenario: Keep the language selection when the appearance changes
+  Given I select Français from Language
+  When I select Dark from Appearance
+  Then Appearance checks only Dark
+  And Language still checks only Français
 ```
 
 ## Verbs (actions)

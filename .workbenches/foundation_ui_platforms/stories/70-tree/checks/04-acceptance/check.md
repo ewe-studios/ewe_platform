@@ -1,6 +1,6 @@
 # Tree gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/tree_story.rs)
 
 Run all 16 scenarios in both delivery modes. Compare the [section measurements](visuals.md) with the light capture.
 Use the Mac checkout only for the repository case. Other cases use the fixed browser sample.

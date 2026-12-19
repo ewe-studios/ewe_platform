@@ -24,7 +24,7 @@ Rule: Protect each source revision
 
 ## EditorDiff gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_diff_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/editor_diff_story.rs)
 
 Compare the opening page with the light Kit image. Scroll through both documents to line 64.
 
@@ -35,5 +35,5 @@ Compare the opening page with the light Kit image. Scroll through both documents
 Use the [section measurements and interaction matrix](visuals.md). Run the [desktop cases](../../../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/editor_diff/desktop.rs)
 at 640 and 1320 pixels in Local and in-process Server modes. Record failures separately for each width and mode.
 Check the signed Server path separately if the fixture does not verify signatures.
-Use the [complete documents](gallery.feature) for every comparison. A visible heading alone cannot establish a match.
+Use the [complete documents](../../features/03-story.md#scenarios) for every comparison. A visible heading alone cannot establish a match.
 Record the first wrong line, symbol, position or value. Complete the manual checks in the visual record.

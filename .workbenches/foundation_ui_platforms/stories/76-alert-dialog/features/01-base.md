@@ -4,6 +4,12 @@
 
 The headless example tracks the pending decision and its allowed actions without a visual theme. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Imperative API, Icon, Destructive, Without title, Custom footer, Custom content, Keyboard heading and description](../../../design/explorer-review/reference/light/04-alertdialog.jpg)](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 A destructive confirmation protects my draft. I choose Cancel. Check that the confirmation closes once and my draft remains.

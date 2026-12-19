@@ -8,6 +8,12 @@ The themed control shows the Checkbox state with the active theme.
 
 [Kit visual references](../research/01-source.md#reference-images)
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Without label, Indeterminate, Disabled, Labels](../../../design/explorer-review/reference/light/14-checkbox.jpg)](../../../design/explorer-review/reference/light/14-checkbox.jpg)
+
+Light theme. Default, Without label, Indeterminate, Disabled, Labels. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

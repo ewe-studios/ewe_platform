@@ -6,6 +6,12 @@ The base control specifies the Radio Group result for a consumer that has no ren
 
 [Source evidence](../research/01-source.md)
 
+<!-- story-kit-preview-start -->
+[![radio group in the Kit gallery, 55-radio with light theme](../../../design/explorer-review/reference/light/55-radio.jpg)](../../../design/explorer-review/reference/light/55-radio.jpg)
+
+Shared Kit page. The image shows the surrounding gallery context. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

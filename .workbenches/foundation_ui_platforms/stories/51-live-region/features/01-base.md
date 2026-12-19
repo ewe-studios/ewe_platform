@@ -4,6 +4,12 @@
 
 The headless contract lets a caller hear save results without losing keyboard focus. The reference implements this contract in the component layer. The base feature specifies the result through a headless check.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Polite, Assertive](../../../design/explorer-review/reference/light/42-liveregion.jpg)](../../../design/explorer-review/reference/light/42-liveregion.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

@@ -13,6 +13,12 @@ I read status messages in Default, Variants, Banner and Custom icon. I can close
 
 The reporting and desktop update banners appear together. I close the read-only reporting banner. The reporting banner disappears and the desktop update notice remains.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Variants, Banner, Custom icon heading and description](../../design/explorer-review/reference/light/03-alert.jpg)](../../design/explorer-review/reference/light/03-alert.jpg)
+
+Light theme. Default, Variants, Banner, Custom icon heading and description. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The gallery starts at Medium with five banners. Only the separate base example uses a focused input and a dismissal count.

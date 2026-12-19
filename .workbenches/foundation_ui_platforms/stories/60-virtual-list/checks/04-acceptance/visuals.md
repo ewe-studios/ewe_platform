@@ -86,7 +86,7 @@ Keep the row label inside the horizontal scroll area.
 
 At this width Short still scrolls horizontally. No vertical movement occurs.
 Both shows each overflowing bar. Vertical and Horizontal select only the named bar.
-Check Top, Row 50 from Bottom, Center 25 and Bottom against the [examples](gallery.feature).
+Check Top, Row 50 from Bottom, Center 25 and Bottom against the [examples](../../features/03-story.md#scenarios).
 
 ## Manual observations
 

@@ -13,6 +13,12 @@ I use Checkbox in an application to select one file or all files.
 
 I can select one file or all files on each supported device.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Without label, Indeterminate, Disabled, Labels](../../design/explorer-review/reference/light/14-checkbox.jpg)](../../design/explorer-review/reference/light/14-checkbox.jpg)
+
+Light theme. Default, Without label, Indeterminate, Disabled, Labels. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the application and find the Checkbox control.
@@ -28,7 +34,7 @@ I open the application and find the Checkbox control.
 I open [Checkbox in Kit](checks/04-acceptance/visuals.md). I see Size above five sections.
 Default and Without label offer independent choices. Indeterminate groups three files under All files.
 Disabled keeps both values visible. Labels includes help, a wrapped notification and a separate link.
-I use the [gallery examples](checks/04-acceptance/gallery.feature) in both delivery modes.
+I use the [gallery examples](features/03-story.md#scenarios) in both delivery modes.
 
 ### Example 1
 

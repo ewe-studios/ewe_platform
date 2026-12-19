@@ -13,6 +13,12 @@ A hint belongs to the first of two controls. I want to remove a hint with its co
 
 The tip on Remove me is visible. I remove its trigger. The tip disappears and the next control can receive focus.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Button, Show delay, Checkbox, Radio, Switch, Toggle, Clipboard, Custom content, Removed trigger (heading and description)](../../design/explorer-review/reference/light/82-tooltip.jpg)](../../design/explorer-review/reference/light/82-tooltip.jpg)
+
+Light theme. Button, Show delay, Checkbox, Radio, Switch, Toggle, Clipboard, Custom content, Removed trigger (heading and description). See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 A hint belongs to the first of two controls. Open Tooltip with all hints closed. Scroll to Removed trigger. Hover over Remove me until its warning appears.

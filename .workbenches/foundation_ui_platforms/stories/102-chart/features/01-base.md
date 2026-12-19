@@ -4,6 +4,12 @@
 
 This example tracks the series and summary. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Visitors, Traffic Sources, Browser Share, Plan Mix and Revenue by Region (partial)](../../../design/explorer-review/reference/light/13-chart.jpg)](../../../design/explorer-review/reference/light/13-chart.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

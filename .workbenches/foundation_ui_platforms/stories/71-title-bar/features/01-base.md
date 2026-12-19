@@ -6,6 +6,12 @@ Check the state or output without rendering a window.
 
 
 
+<!-- story-kit-preview-start -->
+[![title bar in the Kit gallery, 01-introduction with light theme](../../../design/explorer-review/reference/light/01-introduction.jpg)](../../../design/explorer-review/reference/light/01-introduction.jpg)
+
+Shared Kit page. The image shows the surrounding gallery context. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Activate Close once.

@@ -6,7 +6,7 @@ The prior plan records approval on 15 December 2026. This revision awaits review
 
 ## Test plan
 
-1. Run the [55 gallery examples](../checks/04-acceptance/gallery.feature) with fresh Local and signed Server fixtures.
+1. Run the [55 gallery examples](../features/03-story.md#scenarios) with fresh Local and signed Server fixtures.
 2. Compare the [five sections](../checks/04-acceptance/visuals.md) with the three Kit images.
 3. Check every message and verify unchanged sample states after retry and removal.
 4. Compare both preview actions independently. Reject duplicate feedback.

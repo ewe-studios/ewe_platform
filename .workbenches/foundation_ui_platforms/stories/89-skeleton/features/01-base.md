@@ -4,6 +4,12 @@
 
 The headless example tracks the loading state and its replacement content without a visual theme. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Text, Card](../../../design/explorer-review/reference/light/67-skeleton.jpg)](../../../design/explorer-review/reference/light/67-skeleton.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 A profile card waits for content. The profile arrives. Check that the profile replaces all loading shapes in reading order.

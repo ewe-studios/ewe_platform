@@ -13,6 +13,12 @@ A label has completed its single sweep. I want to replay a single sweep.
 
 The first sweep has stopped. I choose Replay in Play once. The highlight crosses the same label exactly once.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Color, Duration, Spread, Direction, Play once](../../design/explorer-review/reference/light/65-shimmer.jpg)](../../design/explorer-review/reference/light/65-shimmer.jpg)
+
+Light theme. Default, Color, Duration, Spread, Direction, Play once. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 A label has completed its single sweep. For the gallery example, the first sweep has stopped.

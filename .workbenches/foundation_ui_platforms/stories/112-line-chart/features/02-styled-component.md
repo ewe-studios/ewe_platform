@@ -4,6 +4,12 @@
 
 This example tracks the month and measured value. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Four line charts below Orders, with December on Conversion Rate](../../../design/explorer-review/reference/light/13-chart-page12.jpg)](../../../design/explorer-review/reference/light/13-chart-page12.jpg)
+
+Four line charts below Orders, with December on Conversion Rate. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

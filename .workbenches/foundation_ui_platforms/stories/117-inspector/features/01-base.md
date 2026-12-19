@@ -4,6 +4,10 @@
 
 This example tracks the selected element and style. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](../research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

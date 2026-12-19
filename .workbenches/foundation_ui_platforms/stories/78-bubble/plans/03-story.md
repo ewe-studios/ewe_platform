@@ -18,7 +18,7 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 
 ## Comparison order
 
-Use the [full scenarios](../checks/04-acceptance/gallery.feature) for each step.
+Use the [full scenarios](../features/03-story.md#scenarios) for each step.
 Compare the [first image](../../../design/explorer-review/reference/light/09-bubble.jpg) with Variants, Alignment, Reactions and Group.
 Compare the [second image](../../../design/explorer-review/reference/light/09-bubble-page2.jpg) with the six remaining sections.
 

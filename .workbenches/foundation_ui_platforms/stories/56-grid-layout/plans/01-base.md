@@ -15,4 +15,4 @@ Compare all seven areas before and after a rejected move. Check the locked Notes
 Clamp Revenue at three by two and Conversion at eight by four. Keep selection separate from the saved report.
 Record the scenario evidence against [the feature](../features/01-base.md).
 
-[Light reference](../../../design/explorer-review/reference/light/31-gridlayout.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../checks/04-acceptance/gallery.feature)
+[Light reference](../../../design/explorer-review/reference/light/31-gridlayout.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../features/03-story.md#scenarios)

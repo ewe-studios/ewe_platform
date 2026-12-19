@@ -1,9 +1,31 @@
 # Separator — Story
 
+## Context
+
+Follow a visible example from the component explorer.
+
+The gallery registers [SeparatorStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L127). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/separator_story.rs#L42).
+
+## Verbs (actions)
+
+Open Separator and compare the three examples in reading order.
+
+## Scope
+
+Use both local and in-process server delivery.
+
+## Laws
+
+Only labeled rules interrupt their strokes. The values in the compact row are plain text.
+
+## Invariants
+
+Keep the section order, labels and patterns in both modes.
+
 <!-- kit-reference-start -->
 ## Kit reference for Separator
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/separator_story.rs`.
@@ -64,14 +86,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 Horizontal examples separate stacked content. With Label and Dashed With Label interrupt the line with text. Vertical examples sit between adjacent items.
 
-```gherkin
-Rule: Separators stay aligned with their content
-Scenario: Keep rules aligned with their content
-  Given I view Dashed With Label
-  When I follow the line across the label
-  Then the dashes stop before the lettering and resume beyond it
-  And both parts share the same height on the page
-```
+[See the scenarios for Separators stay aligned with their content](#scenario-reference-1).
 
 ### Open Separator from the gallery
 
@@ -93,42 +108,68 @@ Kit `separator.rs` centers a one-pixel stroke half a pixel inside the rule.
 The dashed pattern repeats every six pixels. Each cycle paints four pixels and leaves two clear.
 The 520-pixel Horizontal group starts with 16 pixels above the first rule and uses 16-pixel gaps.
 
-```gherkin
-Rule: Compact links preserve their separator spacing
-Scenario: Inspect spacing around the compact links
-  Given In Context shows Hello GPUI Component
-  When I read down through the supporting text and links
-  Then eight pixels separate the heading and supporting sentence
-  And one solid horizontal rule has 16 pixels of space above and below it
-  And Docs, GitHub and Source sit on one line
-  And a vertical dashed rule has 16 pixels of space on each side between each pair
-```
+[See the scenarios for Compact links preserve their separator spacing](#scenario-reference-2).
 
 <!-- kit-reference-end -->
 
-## Context
-
-Follow a visible example from the component explorer.
-
-The gallery registers [SeparatorStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L127). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/separator_story.rs#L42).
-
-## Verbs (actions)
-
-Open Separator and compare the three examples in reading order.
-
-## Scope
-
-Use both local and in-process server delivery.
-
-## Laws
-
-Only labeled rules interrupt their strokes. The values in the compact row are plain text.
-
-## Invariants
-
-Keep the section order, labels and patterns in both modes.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Separator in the component gallery
+  Rule: Each delivery mode shows the same static examples in English
+    Scenario: Open Separator
+      Given Components is open locally or through the in-process server
+      And the search field contains "separator"
+      And the filtered list shows Separator with its detail closed
+      When I open the Separator result
+      Then the detail title reads Separator
+      And I see exactly Horizontal, Vertical and In Context in that order
+      And the examples have no icons, buttons or result messages
+
+    Scenario: Read the vertical row
+      Given the Separator detail is open
+      When I inspect Vertical from left to right
+      Then four rules share a height of 100 logical pixels
+      And Solid and Dashed read horizontally at the centers of the second and fourth rules
+
+    Scenario: Read the compact example
+      Given the Separator detail is open
+      When I read In Context
+      Then Hello GPUI Component and its sentence precede a solid horizontal rule
+      And two dashed vertical rules divide Docs, GitHub and Source in that order
+      And none of these values takes focus or opens a link
+      And the compact rules use the same pale border color in the light theme
+
+    Scenario: Compare the visible headings and descriptions
+      Given the Separator detail is open
+      When I read each heading and the line below it
+      Then I see these pairs in order
+        | Heading | Description |
+        | Separator | A separator that can be either vertical or horizontal. |
+        | Horizontal | Separates stacked content, with optional labels and dashed rules. |
+        | Vertical | Separates actions or values arranged in a row. |
+        | In Context | Horizontal and vertical rules can structure compact content. |
+
+    Scenario: Read the four rules in each example
+      Given the Separator detail is open
+      When I compare Horizontal from top to bottom and Vertical from left to right
+      Then each group shows a plain solid, labeled solid, plain dashed and labeled dashed rule
+      And the horizontal rules span 520 logical pixels
+      And With Label and Dashed With Label interrupt only the second and fourth horizontal rules
+      And each dash spans four logical pixels before a gap of two
+      And solid lines and dashes appear pale gray against the white surface in the light theme
+
+    Scenario: Read the supporting sentence
+      Given the Separator detail is open
+      When I read the smaller muted line under Hello GPUI Component
+      Then I see this complete sentence
+        | Description |
+        | GPUI Component is a Rust GUI components for building fantastic cross-platform desktop application by using GPUI. |
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
   Rule: Each delivery mode shows the same static examples in English
@@ -182,9 +223,37 @@ Keep the section order, labels and patterns in both modes.
         | GPUI Component is a Rust GUI components for building fantastic cross-platform desktop application by using GPUI. |
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Separators stay aligned with their content
+
+```gherkin
+Rule: Separators stay aligned with their content
+Scenario: Keep rules aligned with their content
+  Given I view Dashed With Label
+  When I follow the line across the label
+  Then the dashes stop before the lettering and resume beyond it
+  And both parts share the same height on the page
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Compact links preserve their separator spacing
+
+```gherkin
+Rule: Compact links preserve their separator spacing
+Scenario: Inspect spacing around the compact links
+  Given In Context shows Hello GPUI Component
+  When I read down through the supporting text and links
+  Then eight pixels separate the heading and supporting sentence
+  And one solid horizontal rule has 16 pixels of space above and below it
+  And Docs, GitHub and Source sit on one line
+  And a vertical dashed rule has 16 pixels of space on each side between each pair
+```
+
 ## Gallery acceptance checks
 
-[Six cases](../checks/04-acceptance/gallery.feature) · [Visual measurements](../checks/04-acceptance/visuals.md)
+[Six cases](#scenarios) · [Visual measurements](../checks/04-acceptance/visuals.md)
 
 ## Kit sections and images
 

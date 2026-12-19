@@ -64,7 +64,7 @@ Large increases the first two label sizes to 16 pixels and horizontal padding to
 Their height stays 32 pixels. Compact reduces Medium padding to 8 pixels per side. Neither setting changes Open latest.
 Selected changes both halves of Export and Open latest only. Disabled blocks both halves of all three controls.
 Reject misplaced headings, unequal center lines, taller Large controls, a Medium recent control and clipped menus.
-Reject missing or extra items in every menu. Use [all command results](gallery.feature) in both modes.
+Reject missing or extra items in every menu. Use [all command results](../../features/03-story.md#scenarios) in both modes.
 
 The desktop checks use a one pixel allowance for rounding. Compare positions relative to the first frame inside the host shell.
 Review these details manually until the driver can measure them.

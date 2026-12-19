@@ -4,6 +4,12 @@
 
 This example tracks the portrait and fallback. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Image, Fallback, Group, Custom shape, Custom style](../../../design/explorer-review/reference/light/06-avatar.jpg)](../../../design/explorer-review/reference/light/06-avatar.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

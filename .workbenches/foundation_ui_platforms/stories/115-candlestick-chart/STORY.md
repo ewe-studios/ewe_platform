@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can read daily price ranges. Each session retains its four quoted prices.
 
+<!-- story-kit-preview-start -->
+[![All four candle examples below the area group](../../design/explorer-review/reference/light/13-chart-page16.jpg)](../../design/explorer-review/reference/light/13-chart-page16.jpg)
+
+All four candle examples below the area group. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 A session opens at 10, reaches 14 and 9, and closes at 12.

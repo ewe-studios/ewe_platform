@@ -27,14 +27,7 @@ All four swatches follow the direction of the session. A vertical band marks the
 | Daily | Jul 25 | $187.45 | $188.32 | $185.14 | $185.97 | Red |
 | Every tenth label | Jun 6 | $189.83 | $190.63 | $188.50 | $190.42 | Green |
 
-```gherkin
-Rule: Sparse date labels leave intermediate candles available for inspection
-Scenario: Inspect the fifth session with sparse labels
-  Given Every tenth label prints Jun 13, Jun 27, Jul 11 and Jul 25
-  When I point to the fifth candle
-  Then the box shows Jun 6 and the four green values above
-  And the time axis retains its original four labels
-```
+[See the scenarios for Sparse date labels leave intermediate candles available for inspection](#scenario-reference-1).
 
 On Daily, the Jul 25 box opens to the left of the final candle. Its closing value matches the footnote.
 
@@ -46,16 +39,7 @@ All four subtitles begin “Jun 2 – Jul 25 2025 · ”. Append Daily, Narrow b
 The first three axes show Jun 6, Jun 13, Jun 20, Jun 27, Jul 4, Jul 11, Jul 18 and Jul 25.
 The last shows Jun 13, Jun 27, Jul 11 and Jul 25.
 
-```gherkin
-Rule: An unlabeled candle can be inspected before Jul 25
-Scenario: Inspect the candle immediately before Jul 25
-  Given the Every tenth label card shows four date labels
-  When I point to the second candle from the right
-  Then the vertical guide crosses Jul 24
-  And the box opens to its left above the axis
-  And four green markers precede Open $188.19, High $189.71, Low $186.16 and Close $188.27
-  And the final red candle remains visible on the right
-```
+[See the scenarios for An unlabeled candle can be inspected before Jul 25](#scenario-reference-2).
 
 <!-- shared-kit-end -->
 
@@ -79,6 +63,34 @@ Feature: Read daily price ranges
       Given the final daily session has a closing price
       When I inspect the closing summary
       Then the closing value matches the last session
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Sparse date labels leave intermediate candles available for inspection
+
+```gherkin
+Rule: Sparse date labels leave intermediate candles available for inspection
+Scenario: Inspect the fifth session with sparse labels
+  Given Every tenth label prints Jun 13, Jun 27, Jul 11 and Jul 25
+  When I point to the fifth candle
+  Then the box shows Jun 6 and the four green values above
+  And the time axis retains its original four labels
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – An unlabeled candle can be inspected before Jul 25
+
+```gherkin
+Rule: An unlabeled candle can be inspected before Jul 25
+Scenario: Inspect the candle immediately before Jul 25
+  Given the Every tenth label card shows four date labels
+  When I point to the second candle from the right
+  Then the vertical guide crosses Jul 24
+  And the box opens to its left above the axis
+  And four green markers precede Open $188.19, High $189.71, Low $186.16 and Close $188.27
+  And the final red candle remains visible on the right
 ```
 
 ## Verbs (actions)

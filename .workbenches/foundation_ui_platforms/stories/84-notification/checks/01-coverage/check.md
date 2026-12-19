@@ -32,4 +32,4 @@ Exit code `1` indicates a record, link or source problem. Exit code `2` indicate
 
 Save the command, revision, output and exit code. This check covers written records only.
 
-Verify that the [gallery cases](../04-acceptance/gallery.feature) cover all eleven [measured sections](../04-acceptance/visuals.md) and both menus.
+Verify that the [gallery cases](../../features/03-story.md#scenarios) cover all eleven [measured sections](../04-acceptance/visuals.md) and both menus.

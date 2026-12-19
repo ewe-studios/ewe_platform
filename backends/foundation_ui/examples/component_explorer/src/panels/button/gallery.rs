@@ -188,6 +188,7 @@ struct Demo {
     label: &'static str,
     tone: Tone,
     outline: bool,
+    passive: bool,
     face: Face,
 }
 
@@ -198,8 +199,14 @@ impl Demo {
             label,
             tone,
             outline: false,
+            passive: false,
             face: Face::Text,
         }
+    }
+
+    const fn passive(mut self) -> Self {
+        self.passive = true;
+        self
     }
 
     const fn outline(mut self) -> Self {
@@ -281,7 +288,9 @@ const VERTICAL: &[Demo] = &[
 ];
 const ICON_ONLY: &[Demo] = &[
     Demo::new("icon-button-primary", "Search", Primary).face(Face::Glyph(Glyph::Search)),
-    Demo::new("icon-button-secondary", "Info", Secondary).face(Face::Glyph(Glyph::Info)),
+    Demo::new("icon-button-secondary", "Info", Secondary)
+        .passive()
+        .face(Face::Glyph(Glyph::Info)),
     Demo::new("icon-button-danger", "Close", Danger).face(Face::Glyph(Glyph::Close)),
     Demo::new("icon-button-small-primary", "Search", Primary).face(Face::Glyph(Glyph::Search)),
     Demo::new("icon-button-outline", "Search", Default)
@@ -420,7 +429,7 @@ impl State {
                         .iter()
                         .flat_map(|section| section.iter())
                         .find(|demo| demo.id == name)?;
-                    if !self.available() || demo.id == "icon-button-secondary" {
+                    if !self.available() || demo.passive {
                         return None;
                     }
                     self.count = self.count.saturating_add(1);
@@ -483,11 +492,15 @@ fn demo_button<const SERVER: bool>(state: &State, demo: Demo, extra: &str) -> Ht
     } else {
         ""
     };
-    let button = button::<SERVER>(demo.id, demo.label)
-        .with_utility_classes(format!("button-demo {tone} {size}{shadow} {extra}"))
-        .with_selected(state.selected(SELECTED));
-    let available = state.available() && demo.id != "icon-button-secondary";
-    if state.selected(LOADING) || demo.id == "icon-button-secondary" {
+    let button = if demo.passive {
+        Button::passive(demo.id, demo.label)
+    } else {
+        button::<SERVER>(demo.id, demo.label)
+    }
+    .with_utility_classes(format!("button-demo {tone} {size}{shadow} {extra}"))
+    .with_selected(state.selected(SELECTED));
+    let available = !state.selected(DISABLED) && (demo.passive || !state.selected(LOADING));
+    if state.selected(LOADING) {
         let spinner = Spinner::new(format!("{}-busy", demo.id), "Loading")
             .compact()
             .render();
@@ -495,7 +508,7 @@ fn demo_button<const SERVER: bool>(state: &State, demo: Demo, extra: &str) -> Ht
         let face = foundation_ui_runtime::html! {
             <Stack class="button-demo-face" axis="horizontal" spacing="5">{spinner}<Text>{label.unwrap_or_default()}</Text></Stack>
         };
-        return button.render_with_content(face, false);
+        return button.render_with_content(face, available);
     }
     let (shape, leading, label) = match demo.face {
         Face::Text => return button.render(available),

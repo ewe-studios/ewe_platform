@@ -4,6 +4,10 @@
 
 The themed SpeechWaveform presents the state the base feature supplies. The [source record](../research/01-source.md) lists the visual references.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](../research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

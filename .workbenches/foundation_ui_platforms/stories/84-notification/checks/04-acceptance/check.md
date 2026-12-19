@@ -1,6 +1,6 @@
 # Notification gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/notification_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/notification_story.rs)
 
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 
@@ -38,7 +38,7 @@ Open Custom content. Inspect the destination of Click here. Expect https://githu
 ### Map the former “Read the four headings” case
 
 Use a fresh stack for each row. Choose the button under Title and description once.
-Keep the pointer outside the stack. Compare the exact supporting text in [each example](gallery.feature).
+Keep the pointer outside the stack. Compare the exact supporting text in [each example](../../features/03-story.md#scenarios).
 The proposed desktop cases check the icon, title and detail in both modes.
 Time the entry, active period and exit separately on the host. Record the first settled frame and final empty stack.
 

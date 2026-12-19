@@ -1,9 +1,17 @@
 # Kbd gallery example
 
+## Context
+
+The Kit gallery registers [KbdStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L104) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
 <!-- kit-reference-start -->
 ## Kit reference for Kbd
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/kbd_story.rs`.
@@ -54,14 +62,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 The default row includes the minus and plus shortcuts, Escape, Backspace, slash and Enter. Preserve the outlined treatment in the second section.
 
-```gherkin
-Rule: Literal key labels keep their text
-Scenario: Keep literal key labels intact
-  Given the Label row is visible
-  When I read the keycaps in order
-  Then I see “Esc”, “⌘1–9”, “↑↓” and “Enter / Tab”
-  And the range and the choice each occupy a single keycap
-```
+[See the scenarios for Literal key labels keep their text](#scenario-reference-1).
 
 ### Open Kbd from the gallery
 
@@ -87,28 +88,59 @@ Allow four pixels of padding on each side and two above and below. Use half the 
 Outlined adds a one-pixel border and uses the page background. Default uses a muted fill.
 Each example centers a wrapping row up to 560 pixels wide with eight-pixel gaps.
 
-```gherkin
-Rule: Key symbols remain distinct from literal labels
-Scenario: Read literal labels alongside key symbols
-  Given Label shows Esc, ⌘1–9, ↑↓ and Enter / Tab
-  When the available width forces a new row
-  Then the hints keep their order and each key keeps its own width
-  And the range retains its en dash
-  And Enter / Tab remains one outlined hint with spaces around the slash
-  And Esc remains three letters even though Default uses the Escape symbol
-```
+[See the scenarios for Key symbols remain distinct from literal labels](#scenario-reference-2).
 
 <!-- kit-reference-end -->
 
-## Context
-
-The Kit gallery registers [KbdStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L104) as the dedicated panel.
-
-[Source evidence](../research/01-source.md)
-
-[Kit visual references](../research/01-source.md#reference-images)
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Kbd in the component gallery
+  Background:
+    Given I browse the English light gallery in Local or signed Server mode
+
+  Rule: Default, Outlined and Label show exactly eight, three and four hints respectively
+
+    Scenario: Open Kbd
+      When I open Kbd
+      Then Default, Outlined and Label show exactly eight, three and four hints respectively
+      And each centered group follows its description and precedes the next heading
+      And no separate icon, toolbar, size selector or command appears
+
+  Rule: Outlined shows only ⇧⌘P, ⌃⌘T and ⏎ in that order with borders
+
+    Scenario: Compare Outlined and Label
+      Given I open Kbd on a Mac
+      When I compare Outlined and Label
+      Then Outlined shows only ⇧⌘P, ⌃⌘T and ⏎ in that order with borders
+      And Label shows Esc, ⌘1–9, ↑↓ and Enter / Tab in that order
+      And only Enter / Tab has an outline in Label
+
+  Rule: Compare the visible headings and descriptions. Each heading precedes this description
+
+    Scenario: Compare the visible headings and descriptions
+      Given I open Kbd
+      When I read down the left edge of the page
+      Then each heading precedes this description
+        | Heading | Description |
+        | Kbd | A tag style to display keyboard shortcuts |
+        | Default | Displays single keys and multi-key shortcuts. |
+        | Outlined | An outlined treatment adds emphasis on dense surfaces. |
+        | Label | Shows text that is not a single keystroke, such as a range or a choice of keys. |
+
+  Rule: ⇧⌘P, ⌃⌘T, ⌘- and ⌘+ appear first
+
+    Scenario: Read the eight key hints in order
+      Given I open Kbd on a Mac
+      When I read Default from left to right
+      Then ⇧⌘P, ⌃⌘T, ⌘- and ⌘+ appear first
+      And ⎋, ⌫, / and ⏎ follow
+      And none has a border
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Kbd gallery example
@@ -147,6 +179,34 @@ Feature: Kbd gallery example
       And none has a border
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Literal key labels keep their text
+
+```gherkin
+Rule: Literal key labels keep their text
+Scenario: Keep literal key labels intact
+  Given the Label row is visible
+  When I read the keycaps in order
+  Then I see “Esc”, “⌘1–9”, “↑↓” and “Enter / Tab”
+  And the range and the choice each occupy a single keycap
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Key symbols remain distinct from literal labels
+
+```gherkin
+Rule: Key symbols remain distinct from literal labels
+Scenario: Read literal labels alongside key symbols
+  Given Label shows Esc, ⌘1–9, ↑↓ and Enter / Tab
+  When the available width forces a new row
+  Then the hints keep their order and each key keeps its own width
+  And the range retains its en dash
+  And Enter / Tab remains one outlined hint with spaces around the slash
+  And Esc remains three letters even though Default uses the Escape symbol
+```
+
 ## Verbs (actions)
 
 I read the minus, plus and Escape hints in order.
@@ -165,7 +225,7 @@ Displaying a shortcut hint emits no command action.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -191,7 +251,7 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 
 ## Comparison procedure
 
-Use the [measured Kit layout](../checks/04-acceptance/visuals.md) and [four gallery cases](../checks/04-acceptance/gallery.feature).
+Use the [measured Kit layout](../checks/04-acceptance/visuals.md) and [four gallery cases](#scenarios).
 Check all four heading and description pairs. Compare each group with its own description.
 Read eight plain hints, three outlined hints and four literal labels in order.
 Reject extra controls, missing symbols and command effects. Check the preview separately from the open page.

@@ -4,6 +4,12 @@
 
 The themed view presents the notice key and remaining time. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![toast in the Kit gallery, 48-notification with light theme](../../../design/explorer-review/reference/light/48-notification.jpg)](../../../design/explorer-review/reference/light/48-notification.jpg)
+
+toast in the Kit gallery, 48-notification with light theme. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 A notice has time left before expiry. I pause the visible stack. Check that the current notice stays readable in its original position.

@@ -4,6 +4,12 @@
 
 This example tracks the category and share. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Visitors above Traffic Sources and Browser Share, with the next row below](../../../design/explorer-review/reference/dark/13-chart.jpg)](../../../design/explorer-review/reference/dark/13-chart.jpg)
+
+Shared Kit page. The image shows the surrounding gallery context. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

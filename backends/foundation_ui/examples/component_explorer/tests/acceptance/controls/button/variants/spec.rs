@@ -169,13 +169,36 @@ impl<'a, D: ButtonVariantsPanel> ButtonVariantsSpec<'a, D> {
         assert_eq!(result, InputResult::Rejected, "{progress:?}");
     }
 
-    pub(super) async fn disabled_info_icon_rejects_focus(&mut self) {
-        let result = self
-            .panel
-            .focus(Control::Example(Example::DisabledInfo))
-            .await;
+    pub(super) async fn info_icon_accepts_focus_at_rest(&mut self) {
+        let info = Control::Example(Example::Info);
+        self.given_control_has_focus(info).await;
+        self.panel.press(Key::ShiftTab).await;
+        assert!(!self.panel.is_focused(info).await);
+        self.panel.press(Key::Tab).await;
+        assert!(self.panel.is_focused(info).await);
+    }
 
-        assert_eq!(result, InputResult::Rejected);
+    pub(super) async fn loading_info_icon_accepts_focus(&mut self) {
+        self.given_options_are_on(&[GalleryOption::Loading]).await;
+        let info = Control::Example(Example::Info);
+        self.given_control_has_focus(info).await;
+        self.panel.press(Key::ShiftTab).await;
+        assert!(!self.panel.is_focused(info).await);
+        self.panel.press(Key::Tab).await;
+        assert!(self.panel.is_focused(info).await);
+    }
+
+    pub(super) async fn disabled_info_icon_rejects_focus(&mut self) {
+        self.given_options_are_on(&[GalleryOption::Disabled]).await;
+        let info = Control::Example(Example::Info);
+        assert_eq!(self.panel.focus(info).await, InputResult::Rejected);
+        assert!(!self.panel.is_focused(info).await);
+    }
+
+    pub(super) async fn info_icon_has_no_action(&mut self, options: &[GalleryOption]) {
+        self.given_options_are_on(options).await;
+        let info = Control::Example(Example::Info);
+        assert_eq!(self.panel.invoke(info).await, InputResult::Rejected);
     }
 
     pub(super) async fn search_icon_shows_its_name(&mut self) {

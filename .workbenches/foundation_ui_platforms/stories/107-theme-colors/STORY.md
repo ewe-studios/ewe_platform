@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can preview colors before applying a theme. Only an explicit application changes the active theme.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Theme selector, Set Theme, Options, category search, Global, Primary, Secondary, Accent, Base (partial)](../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)](../../design/explorer-review/reference/light/78-theme-colors-visual-only.jpg)
+
+Light theme. Theme selector, Set Theme, Options, category search, Global, Primary, Secondary, Accent, Base (partial). See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The window uses a light theme.
@@ -66,7 +72,7 @@ A dark preview is open in a light window.
 - I filter Global Overlay by value. Only Overlay remains.
 - I copy `#0000000d`. The clipboard and notification include the alpha digits.
 
-[Gallery actions](checks/04-acceptance/gallery.feature) · [Measured Kit views](checks/04-acceptance/visuals.md)
+[Gallery actions](features/03-story.md#scenarios) · [Measured Kit views](checks/04-acceptance/visuals.md)
 
 ## Entities and aggregates
 

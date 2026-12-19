@@ -1,9 +1,33 @@
 # Accordion — Story
 
+## Context
+
+Follow a visible example from the component explorer.
+
+The gallery registers [AccordionStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L68). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/accordion_story.rs#L141).
+
+## Verbs (actions)
+
+- Open and close headers by pointer, Enter or Space. Move focus with Tab.
+- Set Size and Options. Try both controls inside the content answer.
+
+## Scope
+
+Use the controls and examples named below in the component explorer or the linked shared example.
+
+## Laws
+
+- Each group owns its answers. Multiple permits several open answers in each group.
+- Disabled blocks both groups. Size, Icons and Bordered change Default only.
+
+## Invariants
+
+- Opening an item in single mode leaves at most one item open.
+
 <!-- kit-reference-start -->
 ## Kit reference for Accordion
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/accordion_story.rs`.
@@ -100,16 +124,7 @@ Reduced motion shows the final height immediately. A closed answer takes no spac
 The separate Switch and “Or a Checkbox” controls belong to the second answer.
 Their state changes do not select a different heading.
 
-```gherkin
-Rule: Opening a question preserves the other accordion group
-Scenario: Keep the other group open while changing questions
-  Given Is it accessible? and Account Settings are open
-  And Multiple is off
-  When I activate Can it hold any content?
-  Then the first answer closes
-  And the second answer reveals the Switch and Or a Checkbox controls
-  And Account Settings stays open with its New label
-```
+[See the scenarios for Opening a question preserves the other accordion group](#scenario-reference-1).
 
 ### Open Accordion from the gallery
 
@@ -138,31 +153,237 @@ The toolbar exposes Size: Medium and Options. Four headings precede the three cu
 
 <!-- kit-reference-end -->
 
-## Context
-
-Follow a visible example from the component explorer.
-
-The gallery registers [AccordionStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L68). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/accordion_story.rs#L141).
-
-## Verbs (actions)
-
-- Open and close headers by pointer, Enter or Space. Move focus with Tab.
-- Set Size and Options. Try both controls inside the content answer.
-
-## Scope
-
-Use the controls and examples named below in the component explorer or the linked shared example.
-
-## Laws
-
-- Each group owns its answers. Multiple permits several open answers in each group.
-- Disabled blocks both groups. Size, Icons and Bordered change Default only.
-
-## Invariants
-
-- Opening an item in single mode leaves at most one item open.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Accordion in the component gallery
+
+  Rule: Default shows Is it accessible?, Can it hold any content?, Is it animated? and Disabled item in order
+
+    Scenario: Open Accordion
+      Given I have the component gallery open
+      When I open Accordion
+      Then Default shows Is it accessible?, Can it hold any content?, Is it animated? and Disabled item in order
+      And only the accessibility answer starts expanded
+      And Custom style shows Account Settings with New, Privacy & Security and Help & Support
+      And the account description starts open independently
+      And both groups measure 480 pixels across and share a center line
+      And neither group shows a Reset button or a Notices row
+
+  Rule: The first answer closes and Switch and Or a Checkbox appear
+
+    Scenario: Expand Can it hold any content?
+      Given Multiple is off
+      When I expand Can it hold any content?
+      Then the first answer closes and Switch and Or a Checkbox appear
+      And the account answer stays open
+
+  Rule: The switch stays off and the answer stays open with its checkbox clear
+
+    Scenario: Activate Switch
+      Given the second answer is open
+      When I activate Switch
+      Then the switch stays off and the answer stays open with its checkbox clear
+
+  Rule: The checkbox stays clear and the switch stays off
+
+    Scenario: Select Or a Checkbox
+      Given the second answer is open
+      When I select Or a Checkbox
+      Then the checkbox stays clear and the switch stays off
+
+  Rule: The accessibility and animation answers are visible together
+
+    Scenario: Expand Is it animated?
+      Given Multiple is enabled and the first answer is open
+      When I expand Is it animated?
+      Then the accessibility and animation answers are visible together
+
+  Rule: Accessibility and Account Settings stay open
+
+    Scenario: Close Is it animated? in multiple mode
+      Given Multiple is enabled with accessibility, animation and Account Settings open
+      When I close Is it animated?
+      Then accessibility and Account Settings stay open
+
+  Rule: No answer opens for that item and the animation answer stays open
+
+    Scenario: Activate Disabled item
+      Given the animation answer is open
+      When I activate Disabled item
+      Then no answer opens for that item and the animation answer stays open
+
+  Rule: The privacy text replaces the account description without changing Default
+
+    Scenario: Expand Privacy & Security
+      Given the account description is open
+      When I expand Privacy & Security
+      Then the privacy text replaces the account description without changing Default
+
+  Rule: The headers become unavailable and the current answers stay visible
+
+    Scenario: Enable Disabled in Options
+      Given the accordion has open answers
+      When I enable Disabled in Options
+      Then the headers become unavailable and the current answers stay visible
+      And all trailing chevrons disappear
+
+  Rule: Activate Can it hold any content? while disabled. Neither group changes its open answers
+
+    Scenario: Activate Can it hold any content? while disabled
+      Given Disabled is enabled with accessibility and Account Settings open
+      When I activate Can it hold any content?
+      Then neither group changes its open answers
+
+  Rule: Default shows Info for accessibility, Inbox for content and Moon for animation
+
+    Scenario: Toggle Icons
+      Given Icons is clear and Default has no leading icons
+      When I toggle Icons
+      Then Default shows Info for accessibility, Inbox for content and Moon for animation
+      And Disabled item has no leading symbol or trailing chevron and Custom style keeps its three icons
+
+  Rule: Only Default gains a border and both groups retain their open answers
+
+    Scenario: Toggle Bordered
+      Given Default is visible
+      When I toggle Bordered
+      Then only Default gains a border and both groups retain their open answers
+
+  Rule: Multiple, Icons, Disabled and Bordered appear in order with all four clear
+
+    Scenario: Read Options
+      Given the gallery has just opened
+      When I read Options
+      Then Multiple, Icons, Disabled and Bordered appear in order with all four clear
+
+  Rule: The answer folds away and its chevron returns to the closed position
+
+    Scenario: Activate Is it accessible? again
+      Given the accessibility answer is open
+      When I activate Is it accessible? again
+      Then the answer folds away and its chevron returns to the closed position
+      And Account Settings stays expanded
+
+  Rule: The first answer closes and the header reports collapsed
+
+    Scenario: Press Enter on Is it accessible?
+      Given the accessibility header has keyboard focus
+      When I press Enter on Is it accessible?
+      Then the first answer closes and the header reports collapsed
+
+  Rule: The answer opens and the header reports expanded
+
+    Scenario: Press Space on Is it accessible?
+      Given the first header is closed and focused
+      When I press Space on Is it accessible?
+      Then the answer opens and the header reports expanded
+
+  Rule: Focus skips Disabled item and reaches Account Settings
+
+    Scenario: Press Tab after the animation header
+      Given Is it animated? has focus and all Default answers are closed
+      When I press Tab after the animation header
+      Then focus skips Disabled item and reaches Account Settings
+
+  Rule: A gear precedes Account Settings and its green outlined New tag
+
+    Scenario: Read the custom header icons
+      Given Custom style is visible
+      When I read the custom header icons
+      Then a gear precedes Account Settings and its green outlined New tag
+      And an eye precedes Privacy & Security and a circled information mark precedes Help & Support
+      And each icon sits in the center of a 32 pixel square eight pixels before its title
+
+  Rule: Only “Browse the documentation, or get in touch with the support team.” appears in Custom style
+
+    Scenario: Open Help & Support
+      Given Account Settings is open in single mode
+      When I open Help & Support
+      Then only “Browse the documentation, or get in touch with the support team.” appears in Custom style
+
+  Rule: The account description remains above “Control who can see your profile and how your data is used.”
+
+    Scenario: Open Privacy & Security in multiple mode
+      Given Multiple is enabled and Account Settings is open
+      When I open Privacy & Security in multiple mode
+      Then the account description remains above “Control who can see your profile and how your data is used.”
+
+  Rule: Try to open Help & Support. Neither group changes its open answers
+
+    Scenario: Try to open Help & Support
+      Given Disabled is enabled
+      When I try to open Help & Support
+      Then neither group changes its open answers
+
+  Rule: Set the sample size to the selected size. The toolbar shows the selected size and only that size is checked
+
+    Scenario Outline: Set the sample size to <size>
+      Given Size offers XSmall, Small, Medium and Large in order with Medium initially checked
+      When I choose <size>
+      Then the toolbar reads Size: <size> and only that size is checked
+      And only Default changes size and both groups keep their open answers
+
+      Examples:
+        | size |
+        | XSmall |
+        | Small |
+        | Medium |
+        | Large |
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | The accordion uses collapse internally to make it collapsible. |
+        | Default | Expand one item at a time by default. |
+
+  Rule: Those three icons disappear and the three Custom style icons remain
+
+    Scenario: Disable Icons
+      Given Default shows Info, Inbox and Moon
+      When I disable Icons
+      Then those three icons disappear and the three Custom style icons remain
+
+  Rule: Read Is it accessible?. The full answer reads
+
+    Scenario: Read Is it accessible?
+      Given the accessibility answer is visible
+      When I read Is it accessible?
+      Then the full answer reads
+        | Yes. Each item is a button with an aria-expanded state, so screen readers announce whether the section is open, and the whole group can be reached with the keyboard. |
+
+  Rule: The full answer above the two controls reads
+
+    Scenario: Read Can it hold any content?
+      Given the content answer is visible
+      When I read Can it hold any content?
+      Then the full answer above the two controls reads
+        | An item takes any element as its content, not just text. The height animation measures whatever you put in it. |
+
+  Rule: Read Is it animated?. The full answer reads
+
+    Scenario: Read Is it animated?
+      Given the animation answer is visible
+      When I read Is it animated?
+      Then the full answer reads
+        | Yes. Expanding and collapsing animates the height of the content, and the chevron rotates to follow. Items below move along with it. |
+
+  Rule: The complete text reads
+
+    Scenario: Read the account instructions
+      Given the first custom answer is open
+      When I read the account instructions
+      Then the complete text reads
+        | Manage your account preferences, security settings, and personal information. You can also configure two-factor authentication here. |
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Rule: Only the animation answer remains visible in Default
@@ -182,6 +403,21 @@ Rule: Its panel stays hidden and the expanded items stay open
     Then Its panel stays hidden and the expanded items stay open
 ```
 
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Opening a question preserves the other accordion group
+
+```gherkin
+Rule: Opening a question preserves the other accordion group
+Scenario: Keep the other group open while changing questions
+  Given Is it accessible? and Account Settings are open
+  And Multiple is off
+  When I activate Can it hold any content?
+  Then the first answer closes
+  And the second answer reveals the Switch and Or a Checkbox controls
+  And Account Settings stays open with its New label
+```
+
 ## Gallery acceptance checks
 
 - **Default**. Open headers respond in single and multiple mode. Check the configured size, borders and disabled item. [Source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/accordion_story.rs#L192-L257)
@@ -191,7 +427,7 @@ Rule: Its panel stays hidden and the expanded items stay open
 
 [Measured layout, exact text and rejection checks](../checks/04-acceptance/visuals.md)
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

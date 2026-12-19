@@ -4,6 +4,12 @@
 
 This example tracks the status text and busy state. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Variants, Alignment, Status, With icon, Loading styles](../../../design/explorer-review/reference/light/44-marker.jpg)](../../../design/explorer-review/reference/light/44-marker.jpg)
+
+Light theme. Variants, Alignment, Status, With icon, Loading styles. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

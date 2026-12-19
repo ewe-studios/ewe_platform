@@ -4,6 +4,10 @@
 
 The themed view presents the current entry and its remaining history. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](../research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 C replaces the forward branch from A. I inspect the navigation controls on the new branch. Check that Back is available and Forward appears disabled.

@@ -1,0 +1,10 @@
+--- a/crates/story/src/stories/carousel_story.rs
++++ b/crates/story/src/stories/carousel_story.rs
+@@ -49,2 +49,7 @@
+ impl CarouselStory {
++    #[cfg(feature = "test-support")]
++    pub fn vertical_state(&self) -> Entity<CarouselState> {
++        self.vertical.clone()
++    }
++
+     pub fn view(_: &mut Window, cx: &mut App) -> Entity<Self> {

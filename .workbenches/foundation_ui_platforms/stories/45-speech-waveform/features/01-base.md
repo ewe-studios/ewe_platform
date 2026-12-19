@@ -4,6 +4,10 @@
 
 The headless contract lets a caller see microphone activity during dictation. The reference implements this contract in the component layer. The base feature specifies the result through a headless check.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](../research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

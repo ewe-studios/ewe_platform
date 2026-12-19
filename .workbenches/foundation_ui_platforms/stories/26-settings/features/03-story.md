@@ -1,9 +1,17 @@
 # Settings gallery example
 
+## Context
+
+The Kit gallery registers [SettingsStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L128) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
 <!-- kit-reference-start -->
 ## Kit reference for Settings
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/settings_story.rs`.
@@ -193,14 +201,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 In General, group Dark Mode and Auto Switch Theme under Appearance. The help action opens https://gpui-kit.com/.
 
-```gherkin
-Rule: Appearance settings retain separate values
-Scenario: Keep appearance settings distinct
-  Given I open General
-  When I read the Appearance descriptions
-  Then Dark Mode says "Switch between light and dark themes."
-  And Auto Switch Theme says "Automatically switch theme based on system settings."
-```
+[See the scenarios for Appearance settings retain separate values](#scenario-reference-1).
 
 ### Open Settings from the gallery
 
@@ -222,17 +223,7 @@ Application contains Software Update and About. Dark Mode and Auto Switch Theme 
 Group Variant reads Outline. Group Size reads Medium. Font Family reads Arial. Font Size reads 14 and Line Height reads 12.
 Disable Settings and Foo start off. Repository... precedes Comfortable and Compact. The path reads `/usr/local/bin/bash`.
 
-```gherkin
-Rule: The settings search stays within its own page
-Scenario: Search settings without changing the gallery page
-  Given General shows Appearance, Font and Other
-  When I choose Search "update"
-  Then the settings search field contains "update"
-  And the result reads "Showing: Software Update"
-  And only Software Update remains under Application
-  And Enable Notifications and Auto Update both show on
-  And the gallery still selects Settings
-```
+[See the scenarios for The settings search stays within its own page](#scenario-reference-2).
 
 
 ### Text by example and state
@@ -271,15 +262,229 @@ The Website button uses an outline. Each button opens only the destination on it
 
 <!-- kit-reference-end -->
 
-## Context
-
-The Kit gallery registers [SettingsStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L128) as the dedicated panel.
-
-[Source evidence](../research/01-source.md)
-
-[Kit visual references](../research/01-source.md#reference-images)
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Settings in the component gallery
+
+  Rule: Open Settings. Preferences contains General and Application contains Software Update and About
+
+    Scenario: Open Settings
+      Given I have the component gallery open
+      When I open Settings
+      Then Preferences contains General and Application contains Software Update and About
+      And Outline is the initial group style
+      And Open General › Font, Reveal Line Height, Reveal Auto Update and Search "update" appear above the settings
+
+  Rule: Read Appearance. Dark Mode is off in light mode, Auto Switch Theme is unchecked and resettable is on
+
+    Scenario: Read Appearance
+      Given General is visible
+      When I read Appearance
+      Then Dark Mode is off in light mode, Auto Switch Theme is unchecked and resettable is on
+      And Group Variant offers Normal, Outline and Fill and Group Size offers Medium, Small and XSmall
+
+  Rule: Opening General at Font shows Font Family, Font Size and Line Height
+
+    Scenario: Choose Open General › Font
+      Given another group is open
+      When I choose Open General › Font
+      Then Font appears with Font Family, Font Size and Line Height
+      And the footer reads "Font preferences apply to this story only."
+
+  Rule: Reveal Line Height opens General and scrolls to the tinted row
+
+    Scenario: Choose Reveal Line Height
+      Given Font is offscreen
+      When I choose Reveal Line Height
+      Then General becomes current and Line Height scrolls into view with a tint
+      And the keyboard focus stays on the initiating control
+
+  Rule: Reveal Auto Update opens Software Update and scrolls to the setting
+
+    Scenario: Choose Reveal Auto Update
+      Given General is open
+      When I choose Reveal Auto Update
+      Then Software Update becomes current and Auto Update scrolls into view inside Updates
+      And the row gains a tint without taking the keyboard focus
+
+  Rule: Search for update. Only Application and Software Update remain with Updates, Enable Notifications and Auto Update
+
+    Scenario: Search for update
+      Given General is visible
+      When I search for update
+      Then only Application and Software Update remain with Updates, Enable Notifications and Auto Update
+      And the search field reads update and both switches stay on
+
+  Rule: Clear the search. The full settings navigation returns without resetting any values
+
+    Scenario: Clear the search
+      Given the update results are visible
+      When I clear the search
+      Then the full settings navigation returns without resetting any values
+
+  Rule: Choose Courier New. The setting reports Courier New without changing the surrounding application font
+
+    Scenario: Choose Courier New
+      Given the font starts at Arial
+      When I choose Courier New
+      Then the setting reports Courier New without changing the surrounding application font
+
+  Rule: Font Size stays at its upper limit of 72 without changing Line Height
+
+    Scenario: Try to increase Font Size
+      Given Font Size is 72
+      When I try to increase Font Size
+      Then the value stays at 72 and Line Height stays unchanged
+
+  Rule: Line Height stays at its lower limit of 8 without changing Font Size
+
+    Scenario: Try to decrease Line Height
+      Given Line Height is 8
+      When I try to decrease Line Height
+      Then the value stays at 8 and Font Size stays unchanged
+
+  Rule: Choose Outline. Each group gains an outline while its values stay intact
+
+    Scenario: Choose Outline
+      Given Group Variant is Normal
+      When I choose Outline
+      Then each group gains an outline while its values stay intact
+
+  Rule: Choose Compact. The custom field reports Compact and offers reset when reset is enabled
+
+    Scenario: Choose Compact
+      Given Density is Comfortable
+      When I choose Compact
+      Then the custom field reports Compact and offers reset when reset is enabled
+
+  Rule: Reset restores Comfortable on General
+
+    Scenario: Reset the changed setting on General
+      Given only Density has changed to Compact on General
+      When I choose Reset All on General
+      Then the field reads Comfortable again
+
+  Rule: Enable Disable Settings. Font Size and Line Height stop accepting edits while Foo and Disable Settings remain available
+
+    Scenario: Enable Disable Settings
+      Given the other controls are editable
+      When I enable Disable Settings
+      Then Font Size and Line Height stop accepting edits while Foo and Disable Settings remain available
+
+  Rule: Release Disable Settings. Foo turns off and Font Size accepts an increase from 14 to 15
+
+    Scenario: Release Disable Settings
+      Given the settings are locked
+      When I release Disable Settings
+      Then Foo turns off and Font Size accepts an increase from 14 to 15
+
+  Rule: Toggle Auto Update. Auto Update turns off and Enable Notifications stays on
+
+    Scenario: Toggle Auto Update
+      Given Updates is visible
+      When I toggle Auto Update
+      Then Auto Update turns off and Enable Notifications stays on
+      And Reset All restores both switches to on
+
+  Rule: Read Links. GitHub Repository, Documentation and Website appear in that order below the centered GalleryVerticalEnd, GPUI Component and its description
+
+    Scenario: Read Links
+      Given About is open
+      When I read Links
+      Then GitHub Repository, Documentation and Website appear in that order below the centered GalleryVerticalEnd, GPUI Component and its description
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | A collection of settings groups and items for the application. |
+
+  Rule: Foo shows the current settings lock state
+
+    Scenario: Inspect Foo
+      Given Disable Settings is on
+      When I inspect Foo
+      Then Foo reflects the same lock state
+
+  Rule: Search for Bar. Only Foo appears in General under Other and the lock stays off
+
+    Scenario: Search for Bar
+      Given the settings search is empty
+      When I search for Bar
+      Then only Foo appears in General under Other and the lock stays off
+
+  Rule: Choose Fill. A filled surface replaces the outline without changing the font settings
+
+    Scenario: Choose Fill
+      Given the font group uses Outline
+      When I choose Fill
+      Then a filled surface replaces the outline without changing the font settings
+
+  Rule: Choose Normal. The group returns to the plain layout with its values intact
+
+    Scenario: Choose Normal
+      Given Fill is selected
+      When I choose Normal
+      Then the group returns to the plain layout with its values intact
+
+  Rule: Read Font and Other before editing. Font Family shows Arial, Font Size shows 14 and Line Height shows 12
+
+    Scenario: Read Font and Other before editing
+      Given General opens with its original values
+      When I inspect Font and Other
+      Then Font Family shows Arial, Font Size shows 14 and Line Height shows 12
+      And CLI Path appears above its description and the full-width input reads /usr/local/bin/bash
+
+  Rule: Editing CLI Path displays the new command path
+
+    Scenario: Edit the command path
+      Given Disable Settings is off
+      When I replace the CLI Path value with /bin/sh
+      Then CLI Path reads /bin/sh
+
+  Rule: The settings lock keeps CLI Path at its last value
+
+    Scenario: Lock the command path
+      Given Disable Settings is on and CLI Path reads /bin/sh
+      When I try to type in CLI Path
+      Then the unavailable field keeps /bin/sh
+
+  Rule: Reset restores the default CLI Path
+
+    Scenario: Reset the command path
+      Given CLI Path is the only changed value on General and resets are enabled
+      When I choose Reset All on General
+      Then CLI Path returns to /usr/local/bin/bash
+
+  Rule: Repository opens the project on GitHub
+
+    Scenario: Open Repository...
+      Given About shows the Links group
+      When I choose Repository...
+      Then the requested destination is https://github.com/longbridge/gpui-kit
+
+  Rule: Rust Docs opens the component documentation
+
+    Scenario: Open Rust Docs...
+      Given About shows the Links group
+      When I choose Rust Docs...
+      Then the requested destination is https://docs.rs/gpui-component
+
+  Rule: Website opens the Kit home page
+
+    Scenario: Open Website...
+      Given About shows the Links group
+      When I choose Website...
+      Then the requested destination is https://gpui-kit.com/
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Settings gallery example
@@ -290,6 +495,35 @@ Feature: Settings gallery example
       Given the Settings panel offers Search "update"
       When I activate Search "update"
       Then the search field shows update and the visible matches include the Auto Update row
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Appearance settings retain separate values
+
+```gherkin
+Rule: Appearance settings retain separate values
+Scenario: Keep appearance settings distinct
+  Given I open General
+  When I read the Appearance descriptions
+  Then Dark Mode says "Switch between light and dark themes."
+  And Auto Switch Theme says "Automatically switch theme based on system settings."
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The settings search stays within its own page
+
+```gherkin
+Rule: The settings search stays within its own page
+Scenario: Search settings without changing the gallery page
+  Given General shows Appearance, Font and Other
+  When I choose Search "update"
+  Then the settings search field contains "update"
+  And the result reads "Showing: Software Update"
+  And only Software Update remains under Application
+  And Enable Notifications and Auto Update both show on
+  And the gallery still selects Settings
 ```
 
 ## Verbs (actions)
@@ -310,7 +544,7 @@ A search query can reveal a row without changing its stored value.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -342,7 +576,7 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 ## Gallery acceptance checks
 
 Use the [section measurements and exact content](../checks/04-acceptance/visuals.md).
-Run [all 29 scenarios](../checks/04-acceptance/gallery.feature) in Local and signed Server modes.
+Run [all 29 scenarios](#scenarios) in Local and signed Server modes.
 Check the toolbar status after each navigation. Verify each page excludes the other pages' rows.
 Check reset scope, both lock switches, the search keyword and both numeric limits.
 Compare the three About destinations separately from the General help and repository actions.

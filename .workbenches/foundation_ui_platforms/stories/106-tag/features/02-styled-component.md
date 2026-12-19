@@ -8,6 +8,12 @@ The filled tag uses danger fill and the theme foreground for Danger.
 
 [Tag measurements and visual checks](../checks/04-acceptance/visuals.md)
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Outline, Rounded, Square, Colors](../../../design/explorer-review/reference/light/76-tag.jpg)](../../../design/explorer-review/reference/light/76-tag.jpg)
+
+Light theme. Default, Outline, Rounded, Square, Colors. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

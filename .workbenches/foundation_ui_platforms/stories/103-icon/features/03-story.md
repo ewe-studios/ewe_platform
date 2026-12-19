@@ -1,9 +1,13 @@
 # Feature: Icon — Story
 
+## Context
+
+This example tracks the action name and glyph. Kit registers `IconStory` for this panel. Activate Search and read “Search selected from the button.” Compare the copied symbol, button and custom size examples.
+
 <!-- kit-reference-start -->
 ## Kit reference for Icon
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/icon_story.rs`.
@@ -144,15 +148,7 @@ The spinner makes one turn in 800 milliseconds. It accelerates and decelerates o
 Its angle varies with time. Its center, label and button width remain fixed.
 See `component/src/spinner.rs` and `component/src/button/button_icon.rs` under the Kit crates directory.
 
-```gherkin
-Rule: Loading preserves the last icon menu result
-Scenario: Keep the last menu result during loading
-  Given I choose Search from Actions
-  And the message reads "Search selected from the menu."
-  When I press Searching
-  Then the same message remains below the controls
-  And the loader changes angle without moving the Searching label
-```
+[See the scenarios for Loading preserves the last icon menu result](#scenario-reference-1).
 
 ### Pointer and keyboard behavior
 
@@ -181,15 +177,7 @@ Maximize and Minimize each use four separate rounded corners. Keep their centers
 Maximize bends at the outer corners. Minimize bends toward the center.
 The Github drawing uses a solid silhouette. Keep the other six drawings in that row as outlines.
 
-```gherkin
-Rule: Copying icons preserves both illustrated rotations
-Scenario: Preserve the two rotated copies
-  Given the two right arrows have equal dimensions
-  When I choose Search from Actions
-  Then both arrowheads still point right
-  And the colored corner symbols keep their original directions
-  And only the middle heart has a diagonal slash
-```
+[See the scenarios for Copying icons preserves both illustrated rotations](#scenario-reference-2).
 
 
 ### Actions in a 953 × 1038 light window
@@ -201,16 +189,7 @@ The only item has a small lens before Search.
 The right arrows center at x 584 and 682. The seven symbols run from x 502 to 706.
 The three heart centers sit at x 556, 604 and 652 on y 903.
 
-```gherkin
-Rule: The crossed heart leaves the last icon menu report visible
-Scenario: Keep the menu report after pressing the crossed heart
-  Given I press Search and open Actions
-  And the button report remains visible under the lenses
-  And I select Search with Down and Return
-  When I press the red crossed heart
-  Then the report still reads "Search selected from the menu."
-  And the red slash stays on the middle heart
-```
+[See the scenarios for The crossed heart leaves the last icon menu report visible](#scenario-reference-3).
 
 
 ### Compare the three heart buttons with the standalone symbols
@@ -220,17 +199,7 @@ Both right arrows sit at y 433. Clone precedes the arrow at x 584 and Entity pre
 The seven unboxed symbols share y 588. Their centers are x 502, 536, 570, 604, 638, 672 and 706.
 Green Maximize and red Minimize sit at (584, 742) and (624, 742).
 
-```gherkin
-Rule: Ghost buttons preserve their distinct icon treatments
-Scenario: Compare the three ghost buttons
-  Given the Icon Buttons section is visible at the top scroll position
-  When I inspect the symbols at y 903
-  Then the gray outline heart centers at x 556
-  And the red crossed heart centers at x 604
-  And the green outline heart centers at x 652
-  And all three outlines occupy about 15 pixels across inside their 32-pixel buttons
-  And the middle heart alone has a diagonal slash
-```
+[See the scenarios for Ghost buttons preserve their distinct icon treatments](#scenario-reference-4).
 
 At the bottom scroll limit the three centers move to y 783.
 Custom Size shows 10 in a single 20-pixel outlined square at (604, 942). The square contains no heart.
@@ -238,13 +207,190 @@ The top section keeps its latest search response above Cloning and views.
 
 <!-- kit-reference-end -->
 
-## Context
-
-This example tracks the action name and glyph. Kit registers `IconStory` for this panel. Activate Search and read “Search selected from the button.” Compare the copied symbol, button and custom size examples.
-
 ## Scenarios
 
-Run the [complete gallery scenarios](../checks/04-acceptance/gallery.feature) with the [measured Kit layout](../checks/04-acceptance/visuals.md).
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Icon in the component gallery
+
+  Background:
+    Given I use a fresh gallery in Local or signed Server mode on a supported host
+
+  Rule: The gallery shows Search, Searching and Actions above Cloning and views, Icons, Color, Icon Buttons and Custom Size
+
+    Scenario: Open Icon
+      Given I have the component gallery open
+      When I open Icon
+      Then the gallery shows Search, Searching and Actions above Cloning and views, Icons, Color, Icon Buttons and Custom Size
+      And the initial result reads “Choose a button or menu item to try the icon slots.”
+
+  Rule: Replace glyph, Ready and Reset are absent
+
+    Scenario: Reject legacy Icon controls
+      Given the Icon gallery is open
+      When I read the available controls and result
+      Then Replace glyph, Ready and Reset are absent
+      And the initial result reads “Choose a button or menu item to try the icon slots.”
+
+  Rule: A 16 pixel square contains one dark circular lens and a lower right handle
+
+    Scenario: Inspect the Search button lens
+      Given the first row includes Search
+      When I inspect the symbol before Search
+      Then a 16 pixel square contains one dark circular lens and a lower right handle
+      And the lens has a smooth outline without a blue diamond
+
+  Rule: The report reads Search selected from the button.
+
+    Scenario: Choose Search
+      Given the Search action is ready
+      When I choose Search
+      Then the report reads Search selected from the button.
+
+  Rule: Choose Search in the menu. The menu closes and the report reads Search selected from the menu.
+
+    Scenario: Choose Search in the menu
+      Given Actions is open
+      When I choose Search in the menu
+      Then the menu closes and the report reads Search selected from the menu.
+
+  Rule: Clone and Entity each precede a large right arrow with the same length and stroke
+
+    Scenario: Compare Clone and Entity
+      Given the arrow examples are visible
+      When I compare Clone and Entity
+      Then Clone and Entity each precede a large right arrow with the same length and stroke
+
+  Rule: The small and large lenses measure 14 and 24 pixels at the default size
+
+    Scenario: Compare the sizes and colors
+      Given the icon samples are visible
+      When I compare the sizes and colors
+      Then the small and large lenses measure 14 and 24 pixels at the default size
+      And the color examples retain distinct foregrounds and the compact buttons keep their icons centered
+      And the counter reads 10
+
+  Rule: SVG bytes, Cloning and views, Icons, Color, Icon Buttons and Custom Size appear in order
+
+    Scenario: Read the six section headings
+      Given the Icon page is open
+      When I read the six section headings
+      Then SVG bytes, Cloning and views, Icons, Color, Icon Buttons and Custom Size appear in order
+      And each heading and its description sit above one framed example
+
+  Rule: A small magnifying glass precedes a larger primary-colored magnifying glass
+
+    Scenario: Read the samples from left to right
+      Given SVG bytes is visible
+      When I read the samples from left to right
+      Then a small magnifying glass precedes a larger primary-colored magnifying glass
+      And each lens forms one continuous circular outline with a single lower right handle
+      And Search has a leading magnifying glass and Searching has a rotating open circle
+      And Actions follows without a leading icon and the message appears below the row
+      And no Replace glyph control appears
+
+  Rule: The circle continues to rotate and the initial message remains
+
+    Scenario: Try to activate Searching
+      Given the initial message is visible
+      When I try to activate Searching
+      Then the circle continues to rotate and the initial message remains
+
+  Rule: The menu contains only Search with the same magnifying glass
+
+    Scenario: Open Actions
+      Given the Search button has reported its selection
+      When I open Actions
+      Then the menu contains only Search with the same magnifying glass
+      And the button report remains until I choose the menu command
+
+  Rule: The menu disappears and “Search selected from the button.” remains
+
+    Scenario: Press Escape in Actions
+      Given Actions is open after a button selection
+      When I press Escape in Actions
+      Then the menu disappears and “Search selected from the button.” remains
+
+  Rule: One centered row contains seven symbols in this order
+
+    Scenario: Read the symbols in order
+      Given the Icons section is visible
+      When I read the symbols in order
+      Then one centered row contains seven symbols in this order
+        | Position | Symbol |
+        | 1 | Info inside a circle |
+        | 2 | Folded map |
+        | 3 | Robot head |
+        | 4 | GitHub mark |
+        | 5 | Calendar |
+        | 6 | Globe with meridians |
+        | 7 | Outline heart |
+
+  Rule: Green Maximize has four outward corners and red Minimize has four inward corners
+
+    Scenario: Compare the two corner symbols
+      Given the Color section is visible
+      When I compare the two corner symbols
+      Then green Maximize has four outward corners and red Minimize has four inward corners
+      And the symbols have equal dimensions
+
+  Rule: A gray outline heart precedes a red crossed-out heart and a green outline heart
+
+    Scenario: Read the three compact controls
+      Given the Icon Buttons section is visible
+      When I read the three compact controls
+      Then a gray outline heart precedes a red crossed-out heart and a green outline heart
+      And the buttons have no text or resting fill
+
+  Rule: 10 sits centered inside a single 20 pixel square border at the default size
+
+    Scenario: Read Custom Size
+      Given the compact outlined counter is visible
+      When I read Custom Size
+      Then 10 sits centered inside a single 20 pixel square border at the default size
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | SVG Icons based on Lucide.dev |
+        | SVG bytes | Embedded icons share the same sizing, colors, and loading behavior. |
+        | Cloning and views | Both arrows retain their SVG bytes and 90° rotation. |
+        | Icons | Common interface symbols from the bundled icon set. |
+        | Color | Icons inherit semantic foreground colors. |
+        | Icon Buttons | Icons can be used as compact button content. |
+        | Custom Size | Explicit dimensions support dense controls and counters. |
+
+  Rule: Press Enter on the menu action. The menu closes and the report reads Search selected from the menu.
+
+    Scenario: Press Enter on the menu action
+      Given Actions is open with Search focused
+      When I press Enter on the menu action
+      Then the menu closes and the report reads Search selected from the menu.
+
+  Rule: Activate sample without a new report. The result stays Search selected from the button.
+
+    Scenario Outline: Activate <sample> without a new report
+      Given the result reads Search selected from the button.
+      When I activate <sample>
+      Then the result stays Search selected from the button.
+      And <sample> retains its shape and color
+
+      Examples:
+        | sample |
+        | gray heart |
+        | crossed red heart |
+        | green heart |
+        | outlined 10 |
+```
+
+<!-- gallery-cases-end -->
+
+Run the [complete gallery scenarios](#scenarios) with the [measured Kit layout](../checks/04-acceptance/visuals.md).
 The two examples below introduce the gallery. The linked scenarios also govern the result, menu and other four sections.
 
 ```gherkin
@@ -261,6 +407,65 @@ Feature: Identify a command by its symbol
       Given the Icon panel is open
       When I inspect Custom Size
       Then I see 10 centered inside a small outlined square
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Loading preserves the last icon menu result
+
+```gherkin
+Rule: Loading preserves the last icon menu result
+Scenario: Keep the last menu result during loading
+  Given I choose Search from Actions
+  And the message reads "Search selected from the menu."
+  When I press Searching
+  Then the same message remains below the controls
+  And the loader changes angle without moving the Searching label
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Copying icons preserves both illustrated rotations
+
+```gherkin
+Rule: Copying icons preserves both illustrated rotations
+Scenario: Preserve the two rotated copies
+  Given the two right arrows have equal dimensions
+  When I choose Search from Actions
+  Then both arrowheads still point right
+  And the colored corner symbols keep their original directions
+  And only the middle heart has a diagonal slash
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – The crossed heart leaves the last icon menu report visible
+
+```gherkin
+Rule: The crossed heart leaves the last icon menu report visible
+Scenario: Keep the menu report after pressing the crossed heart
+  Given I press Search and open Actions
+  And the button report remains visible under the lenses
+  And I select Search with Down and Return
+  When I press the red crossed heart
+  Then the report still reads "Search selected from the menu."
+  And the red slash stays on the middle heart
+```
+
+<a id="scenario-reference-4"></a>
+
+### Kit reference – Ghost buttons preserve their distinct icon treatments
+
+```gherkin
+Rule: Ghost buttons preserve their distinct icon treatments
+Scenario: Compare the three ghost buttons
+  Given the Icon Buttons section is visible at the top scroll position
+  When I inspect the symbols at y 903
+  Then the gray outline heart centers at x 556
+  And the red crossed heart centers at x 604
+  And the green outline heart centers at x 652
+  And all three outlines occupy about 15 pixels across inside their 32-pixel buttons
+  And the middle heart alone has a diagonal slash
 ```
 
 ## Verbs (actions)
@@ -291,7 +496,7 @@ I2. Repeating an observation leaves the action name and glyph unchanged.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -310,7 +515,8 @@ I2. Repeating an observation leaves the action name and glyph unchanged.
 
 ## Verification
 
-Run each scenario with independent data. Repeat in Local and signed Server modes on supported hosts. Compare preview and detail where available.
+Run each scenario with independent data. Verify each supported case in Local and signed Server modes. Compare preview and detail where available.
+Run the simulated desktop in Local and in-process Server modes as a separate check.
 Check every stated result. A reviewer compares the observations with the [source index](../research/01-source.md).
 The [coverage check](../checks/01-coverage/check.md) verifies the records only.
 

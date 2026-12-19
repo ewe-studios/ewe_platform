@@ -4,6 +4,12 @@
 
 The themed Textarea presents the state the base feature supplies. The [source record](../research/01-source.md) lists the visual references.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Textarea, No Wrap, Auto Grow, Spell Check, Auto Grow with No Wrap (heading)](../../../design/explorer-review/reference/light/77-textarea.jpg)](../../../design/explorer-review/reference/light/77-textarea.jpg)
+
+Light theme. Textarea, No Wrap, Auto Grow, Spell Check, Auto Grow with No Wrap (heading). See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin
@@ -16,6 +22,21 @@ Feature: Textarea Themed component
       When I open the field with wrapping enabled
       Then the sentence continues on the next display line and its value stays intact
 ```
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Foundation application contracts
+
+  Rule: Turning wrapping on preserves the full text value
+
+    Scenario: Wrap an existing sentence on a narrow text area
+      Given a narrow text area contains "The quick brown fox jumps over the lazy dog."
+      And wrapping is off and the sentence does not fit on one display line
+      When I turn wrapping on
+      Then the sentence occupies more than one display line
+      And the text value is exactly "The quick brown fox jumps over the lazy dog."
+```
+<!-- supplemental-cases-end -->
 
 ## Verbs (actions)
 

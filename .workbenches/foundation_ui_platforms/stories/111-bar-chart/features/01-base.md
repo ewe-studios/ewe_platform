@@ -4,6 +4,12 @@
 
 This example tracks the month and signed cash flow. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Radar examples above Monthly Revenue and Revenue by Region](../../../design/explorer-review/reference/light/13-chart-page3.jpg)](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+
+Shared Kit page. The image shows the surrounding gallery context. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

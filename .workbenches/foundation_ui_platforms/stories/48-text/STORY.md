@@ -13,6 +13,12 @@ I use Text to read and copy rich text without changing characters. The [workbenc
 
 I can read and copy rich text without changing characters and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![text in the Kit gallery, 22-descriptionlist with light theme](../../design/explorer-review/reference/light/22-descriptionlist.jpg)](../../design/explorer-review/reference/light/22-descriptionlist.jpg)
+
+text in the Kit gallery, 22-descriptionlist with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the Text example or its shared host in the gallery.

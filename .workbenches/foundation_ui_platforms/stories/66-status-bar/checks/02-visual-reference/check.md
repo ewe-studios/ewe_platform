@@ -48,4 +48,4 @@ python3 -B checks/visual-reference/check.py --story 66-status-bar
 Expect zero problems and exit code 0. A failed check means the reference record needs correction.
 Record the output, image names and review result separately. A missing image leaves the visual comparison open.
 
-Check [all seven strips](../04-acceptance/visuals.md) and [all 19 scenarios](../04-acceptance/gallery.feature).
+Check [all seven strips](../04-acceptance/visuals.md) and [all 19 scenarios](../../features/03-story.md#scenarios).

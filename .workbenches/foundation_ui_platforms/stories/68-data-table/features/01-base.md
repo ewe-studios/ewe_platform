@@ -7,6 +7,12 @@ Keep this test separate from the gallery. The gallery exposes sorting on Symbol,
 
 
 
+<!-- story-kit-preview-start -->
+[![Light theme. Stock table, column headers, rows and totals footer](../../../design/explorer-review/reference/light/20-datatable.jpg)](../../../design/explorer-review/reference/light/20-datatable.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Sort that column in descending order.
@@ -35,6 +41,22 @@ Rule: ID 9 appears before ID 4
 ```
 
 
+
+<!-- supplemental-cases-start -->
+```gherkin
+Feature: Gallery checks for retained outcomes
+
+  Rule: Horizontal scrolling preserves the complete Data Table column order
+
+    Scenario: Scroll across the full table and return
+      Given the Data Table shows horizontal overflow and I record its configured column order
+      When I scroll to the right edge
+      Then the complete logical column order still matches the recorded order
+      And ID, Market, Name and Symbol remain fixed at the left in that order
+      When I scroll back to the left edge
+      Then the complete logical column order still matches the recorded order
+```
+<!-- supplemental-cases-end -->
 
 ## Verification
 

@@ -4,6 +4,12 @@
 
 This example tracks the month and signed cash flow. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Radar examples above Monthly Revenue and Revenue by Region](../../../design/explorer-review/reference/light/13-chart-page3.jpg)](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+
+Radar examples above Monthly Revenue and Revenue by Region. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

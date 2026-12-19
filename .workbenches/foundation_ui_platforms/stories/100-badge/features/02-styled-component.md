@@ -4,6 +4,12 @@
 
 This example tracks the unread count and display limit. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Icon, Count, Badge icon, Dot, Color, Nested](../../../design/explorer-review/reference/light/07-badge.jpg)](../../../design/explorer-review/reference/light/07-badge.jpg)
+
+Light theme. Icon, Count, Badge icon, Dot, Color, Nested. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

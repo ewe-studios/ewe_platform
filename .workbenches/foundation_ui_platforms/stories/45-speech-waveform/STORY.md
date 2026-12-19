@@ -13,6 +13,10 @@ I use SpeechWaveform to see microphone activity during dictation. The [workbench
 
 I can see microphone activity during dictation and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the SpeechWaveform example or its shared host in the gallery.

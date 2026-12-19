@@ -1,6 +1,6 @@
 # Speech gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/speech_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/speech_story.rs)
 
 Compare [each section](visuals.md) in Local and signed Server modes. Use English and light mode.
 Run the eleven scenarios on fresh pages. Feed 4800 mono samples per word at 16000 samples per second.

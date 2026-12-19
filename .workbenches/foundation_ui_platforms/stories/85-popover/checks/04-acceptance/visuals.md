@@ -1,7 +1,7 @@
 # Popover visual checks
 
 Compare Local and signed Server in English. Use only the original [Kit light image](../../../../design/explorer-review/reference/light/52-popover.jpg) as the image reference.
-The [19 scenarios](gallery.feature) give the exact page and section descriptions in order.
+The [19 scenarios](../../features/03-story.md#scenarios) give the exact page and section descriptions in order.
 
 ## Image measurements
 

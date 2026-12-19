@@ -17,4 +17,4 @@ Record the scenario evidence against [the feature](../features/02-styled-compone
 
 - [Kit visual references](../research/01-source.md#reference-images)
 
-[Light reference](../../../design/explorer-review/reference/light/31-gridlayout.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../checks/04-acceptance/gallery.feature)
+[Light reference](../../../design/explorer-review/reference/light/31-gridlayout.jpg) · [Measurements](../checks/04-acceptance/visuals.md) · [Cases](../features/03-story.md#scenarios)

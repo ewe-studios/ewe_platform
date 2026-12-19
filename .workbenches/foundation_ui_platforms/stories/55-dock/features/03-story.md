@@ -1,9 +1,31 @@
 # Dock — Story
 
+## Context
+
+Follow a visible example from the component explorer.
+
+The gallery registers [DockStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L91). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L217).
+
+## Verbs (actions)
+
+- Choose Restore layout.
+
+## Scope
+
+Use the controls and examples named below in the component explorer or the linked shared example.
+
+## Laws
+
+- Preview returns to its saved position.
+
+## Invariants
+
+- Restoring a layout uses the saved arrangement.
+
 <!-- kit-reference-start -->
 ## Kit reference for Dock
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/dock_story.rs`.
@@ -81,14 +103,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 Use the center of a tab group to join it. Use a group edge to split it. Resize side docks from the inner edge.
 
-```gherkin
-Rule: Dock tabs can join an existing tab group
-Scenario: Move a tab into an existing group
-  Given Explorer and Editor are in separate groups
-  When I drop the Explorer tab in the center of Editor
-  Then Explorer and Editor share a tab strip
-  And choosing either tab reveals its own content
-```
+[See the scenarios for Dock tabs can join an existing tab group](#scenario-reference-1).
 
 ### Open Dock from the gallery
 
@@ -126,46 +141,181 @@ The three outer docks can collapse. Dock toggle buttons start visible and tab cl
 Options lists Panel style, Lock layout, Tab close buttons, Collapsed bottom tab bar, Split divider lines and Dock toggle buttons.
 Panel style offers Auto and Tab bar. Editor alone cannot close.
 
-```gherkin
-Rule: Reopening a dock tab restores its group
-Scenario: Restore a closed tab to its own group
-  Given I save the initial workspace with Save layout
-  And I turn on Tab close buttons and close Preview
-  When I choose Restore layout
-  Then Preview returns to the right of Editor in a separate center group
-  And Preview reads “Drag the divider to resize the two center groups.”
-  And Explorer and Search still share the left group
-  And Terminal and Problems still share the bottom group
-  And Outline occupies the right dock
-```
+[See the scenarios for Reopening a dock tab restores its group](#scenario-reference-2).
 
 Restore layout starts disabled. Saving again replaces the layout available to restore.
 
 <!-- kit-reference-end -->
 
-## Context
-
-Follow a visible example from the component explorer.
-
-The gallery registers [DockStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L91). See the [render entry](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/dock_story.rs#L217).
-
-## Verbs (actions)
-
-- Choose Restore layout.
-
-## Scope
-
-Use the controls and examples named below in the component explorer or the linked shared example.
-
-## Laws
-
-- Preview returns to its saved position.
-
-## Invariants
-
-- Restoring a layout uses the saved arrangement.
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Dock in the component gallery
+
+  Rule: Explorer and Search share the left group, Outline occupies the right dock and Editor and Preview occupy separate central groups
+
+    Scenario: Open Dock
+      Given I have the component gallery open
+      When I open Dock
+      Then Explorer and Search share the left group, Outline occupies the right dock and Editor and Preview occupy separate central groups
+      And Terminal and Problems share the bottom dock below Editor and Preview only
+      And Explorer, Editor, Preview, Outline and Terminal each show one body
+      And each group has one Ellipsis menu and the edge icons are PanelLeft, PanelRight and PanelBottom
+
+  Rule: The body reads "Two panels can share one tab group."
+
+    Scenario: Choose Search
+      Given Explorer is active
+      When I choose Search
+      Then the body reads "Two panels can share one tab group."
+      And Explorer remains selectable with its body hidden
+
+  Rule: The bottom area reads "No problems detected." without replacing the editor
+
+    Scenario: Choose Problems
+      Given Terminal is active
+      When I choose Problems
+      Then the bottom area reads "No problems detected." without replacing the editor
+
+  Rule: Explorer joins that tab group exactly once and Search remains on the left
+
+    Scenario: Drag Explorer into the middle of the editor
+      Given the layout is unlocked
+      When I drag Explorer into the middle of the editor
+      Then Explorer joins that tab group exactly once and Search remains on the left
+
+  Rule: Two adjacent groups replace the single group
+
+    Scenario: Drop one tab at the edge
+      Given Explorer shares a group with Editor
+      When I drop Explorer at the right edge of that group
+      Then two adjacent groups replace the single group
+
+  Rule: Editor gains 40 pixels as Preview loses 40 pixels and both retain their active tabs
+
+    Scenario: Drag their divider
+      Given two center groups are visible
+      When I drag their divider 40 pixels to the right
+      Then Editor gains 40 pixels as Preview loses 40 pixels and both retain their active tabs
+
+  Rule: The center gains space and PanelRightOpen replaces PanelRight
+
+    Scenario: Collapse the side dock
+      Given the outline dock is expanded
+      When I collapse the side dock
+      Then the center gains space and PanelRightOpen replaces PanelRight
+      And reopening Outline restores its original width
+
+  Rule: The saved groups, active tabs and divider positions return
+
+    Scenario: Choose Restore layout
+      Given I saved a resized split with Search and Problems active
+      And I selected Explorer and Terminal and moved Preview into Editor
+      When I choose Restore layout
+      Then the saved groups, active tabs and divider positions return
+
+  Rule: The original grouping remains intact
+
+    Scenario: Try to move a tab
+      Given Lock layout is on
+      When I try to move a tab
+      Then the original grouping remains intact
+      And the same drag succeeds after I unlock the layout
+
+  Rule: Panel style offers Auto and Tab bar
+
+    Scenario: Read the layout choices
+      Given Options is open
+      When I read the layout choices
+      Then Panel style offers Auto and Tab bar
+      And Tab bar gives Editor a strip and Auto restores its single title
+      And Lock layout, Tab close buttons, Collapsed bottom tab bar, Split divider lines and Dock toggle buttons have independent marks
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Dock | Drag tabs between groups or towards an edge to split the workspace. |
+
+      And Save layout, Restore layout and Options form one joined row at the right
+
+  Rule: The left and right docks measure 220 and 200 pixels across
+
+    Scenario: Compare the initial panel dimensions
+      Given the default dock has enough space for the requested widths
+      When I compare the initial panel dimensions
+      Then the left and right docks measure 220 and 200 pixels across
+      And the bottom dock measures 160 pixels high and Preview requests 320 pixels across
+      And the 467 pixel center in the Kit image shows 217 pixels for Editor and 250 for Preview
+
+  Rule: Each tab displays its own complete instruction
+
+    Scenario: Read all seven tab bodies
+      Given the default layout is visible
+      When I read all seven tab bodies
+      Then each tab displays its own complete instruction
+        | Tab | Body |
+        | Explorer | Drag this tab into the center to open it beside the editor. |
+        | Search | Two panels can share one tab group. |
+        | Outline | Side docks resize from their inner edge and collapse from the tab bar. |
+        | Editor | Drop a tab near an edge to split this group. |
+        | Preview | Drag the divider to resize the two center groups. |
+        | Terminal | The bottom dock shares the workspace column. |
+        | Problems | No problems detected. |
+
+  Rule: Panel style is Auto and Lock layout and Tab close buttons are clear
+
+    Scenario: Check Dock Options
+      Given Dock has just opened
+      When I check Dock Options
+      Then Panel style is Auto and Lock layout and Tab close buttons are clear
+      And Collapsed bottom tab bar, Split divider lines and Dock toggle buttons are checked
+
+  Rule: Restore layout becomes available without moving the active panels
+
+    Scenario: Save layout
+      Given Restore layout is unavailable
+      When I save layout
+      Then Restore layout becomes available without moving the active panels
+
+  Rule: Eligible tabs gain close crosses without changing their order
+
+    Scenario: Enable Tab close buttons
+      Given the layout is unlocked
+      When I enable Tab close buttons
+      Then eligible tabs gain close crosses without changing their order
+      And Tab bar shows Close on all six closable tabs and never on Editor
+      And closing Search keeps Explorer active
+
+  Rule: The collapsed bottom tab strip disappears and the center gains height
+
+    Scenario: Disable Collapsed bottom tab bar
+      Given the bottom dock is collapsed with Terminal and Problems visible and both bodies hidden
+      When I disable Collapsed bottom tab bar
+      Then the collapsed bottom tab strip disappears and the center gains height
+
+  Rule: The separator line disappears and both groups retain their widths
+
+    Scenario: Disable Split divider lines
+      Given both central groups are visible
+      When I disable Split divider lines
+      Then the separator line disappears and both groups retain their widths
+      And dragging the divider still resizes both groups
+
+  Rule: The edge toggles disappear without hiding the open panels
+
+    Scenario: Disable Dock toggle buttons
+      Given the dock edges show controls
+      When I disable Dock toggle buttons
+      Then the edge toggles disappear without hiding the open panels
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Rule: Preview returns to its saved position
@@ -183,6 +333,36 @@ Rule: Restore layout is disabled
     Given I have not saved a layout in the current gallery session
     When I inspect Restore layout
     Then Restore layout is disabled
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Dock tabs can join an existing tab group
+
+```gherkin
+Rule: Dock tabs can join an existing tab group
+Scenario: Move a tab into an existing group
+  Given Explorer and Editor are in separate groups
+  When I drop the Explorer tab in the center of Editor
+  Then Explorer and Editor share a tab strip
+  And choosing either tab reveals its own content
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Reopening a dock tab restores its group
+
+```gherkin
+Rule: Reopening a dock tab restores its group
+Scenario: Restore a closed tab to its own group
+  Given I save the initial workspace with Save layout
+  And I turn on Tab close buttons and close Preview
+  When I choose Restore layout
+  Then Preview returns to the right of Editor in a separate center group
+  And Preview reads “Drag the divider to resize the two center groups.”
+  And Explorer and Search still share the left group
+  And Terminal and Problems still share the bottom group
+  And Outline occupies the right dock
 ```
 
 ## Gallery acceptance checks
@@ -209,7 +389,7 @@ Rule: Restore layout is disabled
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -232,6 +412,6 @@ Use the [proposed plan](../plans/03-story.md) and the [source evidence](../resea
 
 ## Gallery contract
 
-Run all 19 [gallery scenarios](../checks/04-acceptance/gallery.feature) in local and signed server modes.
+Run all 19 [gallery scenarios](#scenarios) in local and signed server modes.
 Each run starts with a fresh Dock. The five visible bodies belong to Explorer, Editor, Preview, Outline and Terminal.
 Save the current groups, sizes and active tabs. Change them before restoring. Reject a reset to startup defaults.

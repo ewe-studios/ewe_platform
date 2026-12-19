@@ -4,6 +4,12 @@
 
 The themed view presents the loading state and its replacement content. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Text, Card](../../../design/explorer-review/reference/light/67-skeleton.jpg)](../../../design/explorer-review/reference/light/67-skeleton.jpg)
+
+Light theme. Text, Card. See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The profile is still loading. I inspect the loading profile in the text example. Check that a round shape precedes a full line and a shorter line.

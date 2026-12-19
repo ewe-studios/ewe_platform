@@ -19,6 +19,6 @@ Record the scenario evidence against [the feature](../features/03-story.md).
 
 - [Kit visual references](../research/01-source.md#reference-images)
 
-Use the [Kit measurements and five grid states](../checks/04-acceptance/visuals.md) and [17 gallery examples](../checks/04-acceptance/gallery.feature).
+Use the [Kit measurements and five grid states](../checks/04-acceptance/visuals.md) and [17 gallery examples](../features/03-story.md#scenarios).
 Open Standard with 100 cells per row. Select Wide and return to Standard with 30 cells per row.
 Run every example in local and in-process server modes.

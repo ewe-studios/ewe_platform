@@ -2,7 +2,7 @@ use alloc::{borrow::Cow, format, vec};
 
 use foundation_ui_traits::{Html, HtmlText};
 
-/// A named button with one host-independent activation action.
+/// A named button with an optional activation action.
 ///
 /// WHY: Applications need the same named activation behavior on each host.
 /// WHAT: Render a button with an accessible name and optional activation.
@@ -11,7 +11,7 @@ use foundation_ui_traits::{Html, HtmlText};
 pub struct Button {
     name: Cow<'static, str>,
     label: HtmlText,
-    action: Cow<'static, str>,
+    action: Option<Cow<'static, str>>,
     utility_classes: Option<Cow<'static, str>>,
     selected: Option<bool>,
     value: Option<HtmlText>,
@@ -19,6 +19,9 @@ pub struct Button {
 }
 
 impl Button {
+    /// Hosts use this class to include enabled buttons without actions in keyboard traversal.
+    pub const PASSIVE_CLASS: &'static str = "button-passive";
+
     /// Create a named button.
     #[must_use]
     pub fn new(
@@ -27,9 +30,18 @@ impl Button {
         action: impl Into<Cow<'static, str>>,
     ) -> Self {
         Self {
+            action: Some(action.into()),
+            ..Self::passive(name, label)
+        }
+    }
+
+    /// Create a button that can receive focus without sending an action or view state.
+    #[must_use]
+    pub fn passive(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
+        Self {
             name: name.into(),
             label: label.into(),
-            action: action.into(),
+            action: None,
             utility_classes: None,
             selected: None,
             value: None,
@@ -88,8 +100,13 @@ impl Button {
             ("a11y_label".into(), self.label.clone()),
             ("enabled".into(), boolean_property(enabled).into()),
         ];
-        if let Some(classes) = &self.utility_classes {
-            attributes.push(("class".into(), classes.clone().into()));
+        let classes = match (&self.utility_classes, &self.action) {
+            (Some(classes), None) => Some(format!("{classes} {}", Self::PASSIVE_CLASS).into()),
+            (None, None) => Some(Cow::Borrowed(Self::PASSIVE_CLASS)),
+            (classes, Some(_)) => classes.clone(),
+        };
+        if let Some(classes) = classes {
+            attributes.push(("class".into(), classes.into()));
         }
         if let Some(selected) = self.selected {
             attributes.push(("checked".into(), boolean_property(selected).into()));
@@ -97,10 +114,12 @@ impl Button {
         if let Some(value) = &self.value {
             attributes.push(("value".into(), value.clone()));
         }
-        if enabled {
-            attributes.push(("ewe:on:tap".into(), self.action.clone().into()));
+        let action = self.action.as_ref().filter(|_| enabled);
+        if let Some(action) = action {
+            attributes.push(("ewe:on:tap".into(), action.clone().into()));
         }
-        let mut button = Html::view_element("Button", attributes, self.attach_state && enabled);
+        let mut button =
+            Html::view_element("Button", attributes, self.attach_state && action.is_some());
         let mut text = Html::new();
         text.text = Some(self.label.clone());
         button.children.push(text);

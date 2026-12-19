@@ -13,6 +13,12 @@ I use the component explorer to learn how RevealTabFocus works.
 
 As an application user, I want to see the field that gets keyboard focus in a nested form.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Nested scroll areas](../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)](../../design/explorer-review/reference/light/58-reveal-tab-focus.jpg)
+
+Light theme. Nested scroll areas. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Open Reveal Tab Focus. Click Field 1 in Nested scroll areas.

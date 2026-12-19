@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can read a cash surplus or deficit. The net amount includes the sign of each flow.
 
+<!-- story-kit-preview-start -->
+[![Radar examples above Monthly Revenue and Revenue by Region](../../design/explorer-review/reference/light/13-chart-page3.jpg)](../../design/explorer-review/reference/light/13-chart-page3.jpg)
+
+Radar examples above Monthly Revenue and Revenue by Region. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Two months have flows of 30 and minus 10.

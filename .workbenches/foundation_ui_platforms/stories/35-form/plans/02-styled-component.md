@@ -4,7 +4,7 @@ The previous plan records approval on 15 December 2026. This revision awaits rev
 
 ## Test plan
 
-Use [the gallery cases](../checks/04-acceptance/gallery.feature) and [the measured layout](../checks/04-acceptance/visuals.md).
+Use [the gallery cases](../features/03-story.md#scenarios) and [the measured layout](../checks/04-acceptance/visuals.md).
 Compare [light](../../../design/explorer-review/reference/light/30-form.jpg) and [dark](../../../design/explorer-review/reference/dark/30-form.jpg) in Local and signed Server modes.
 
 Measure the vertical form and the horizontal form with one and two columns.

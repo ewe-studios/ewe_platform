@@ -8,6 +8,12 @@ The application exercises selection and failure with three images. The Kit galle
 
 This example tracks the image position and description. Observe the result without a window or theme.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Remote SVG](../../../design/explorer-review/reference/light/35-image.jpg)](../../../design/explorer-review/reference/light/35-image.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

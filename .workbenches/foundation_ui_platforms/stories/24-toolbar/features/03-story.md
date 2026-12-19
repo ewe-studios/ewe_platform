@@ -1,9 +1,17 @@
 # Toolbar gallery example
 
+## Context
+
+The Kit gallery registers [ToolbarStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L148) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
 <!-- kit-reference-start -->
 ## Kit reference for Toolbar
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/toolbar_story.rs`.
@@ -78,14 +86,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 New uses Plus. Save uses the Save artwork. Undo2 and Redo2 point in opposite directions. The search field starts with Search. Refresh and settings use RotateCw and Settings2.
 
-```gherkin
-Rule: Toolbar commands keep distinct icons
-Scenario: Keep the command icons distinct
-  Given the toolbar is enabled
-  When I change its size from Medium to Small
-  Then the same commands remain in order
-  And each icon stays centered in its own control
-```
+[See the scenarios for Toolbar commands keep distinct icons](#scenario-reference-1).
 
 ### Pointer and keyboard behavior
 
@@ -99,15 +100,7 @@ Up and Down move within vertical toolbars. Wrap within the toolbar. Keep focus i
 The desktop sidebar places **Toolbar** at position 81, counting Introduction as the first page.
 The filter `bar` returns Scrollbar, Sidebar, StatusBar, Toolbar in that order. Initially it opens Scrollbar.
 
-```gherkin
-Rule: The exact Toolbar title opens the toolbar gallery
-Scenario: Choose Toolbar among matching titles
-  Given the sidebar search contains "bar"
-  When I choose the row named "Toolbar"
-  Then the highlighted row, heading and status name all read "Toolbar"
-  And the sidebar search still contains "bar"
-  And the body shows the Toolbar example
-```
+[See the scenarios for The exact Toolbar title opens the toolbar gallery](#scenario-reference-2).
 
 ### Live Kit observation on Mac
 
@@ -128,27 +121,151 @@ The second toolbar starts with Search and All markets. An unnamed menu precedes 
 Kit `toolbar_story.rs` opens with Size: Medium. The menu lists XSmall, Small and Medium above one divider.
 Disabled appears alone below it. This example has no Large choice.
 
-```gherkin
-Rule: Toolbar sizing preserves command availability
-Scenario: Change the toolbar size without disabling its commands
-  Given Medium is checked and Disabled is clear
-  When I choose XSmall
-  Then the trigger reads Size: XSmall
-  And the size check moves from Medium to XSmall
-  And Disabled stays clear
-```
+[See the scenarios for Toolbar sizing preserves command availability](#scenario-reference-3).
 
 <!-- kit-reference-end -->
 
-## Context
-
-The Kit gallery registers [ToolbarStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L148) as the dedicated panel.
-
-[Source evidence](../research/01-source.md)
-
-[Kit visual references](../research/01-source.md#reference-images)
-
 ## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Toolbar in the component gallery
+
+  Rule: The document group contains New and Save, History contains Undo and Redo, and Formatting contains Bold, Italic and Underline
+
+    Scenario: Open Toolbar
+      Given I have the component gallery open
+      When I open Toolbar
+      Then the document group contains New and Save, History contains Undo and Redo, and Formatting contains Bold, Italic and Underline
+      And three vertical dividers separate Document, History, Formatting and the Inter picker
+      And Search, All markets, Order status, Refresh and Configure columns follow in a separate row
+      And New, Save, Undo, Redo, Refresh and Configure columns leave all values unchanged
+
+  Rule: Repeated right arrows visit Save, Undo, Redo, B, I, U, Font and New without activation
+
+    Scenario: Move right with the keyboard
+      Given New has focus
+      When I move right with the keyboard
+      Then repeated right arrows visit Save, Undo, Redo, B, I, U, Font and New without activation
+
+  Rule: Repeated left arrows visit Font, U, I, B, Redo, Undo, Save and New without activation
+
+    Scenario: Move left with the keyboard
+      Given New has focus
+      When I move left with the keyboard
+      Then repeated left arrows visit Font, U, I, B, Redo, Undo, Save and New without activation
+
+  Rule: Bold becomes selected without selecting Italic or Underline
+
+    Scenario: Choose Bold
+      Given the formatting controls are clear
+      When I choose Bold
+      Then Bold becomes selected without selecting Italic or Underline
+
+  Rule: Georgia replaces Inter and the menu closes
+
+    Scenario: Choose Georgia
+      Given the font menu is open
+      When I choose Georgia
+      Then Georgia replaces Inter and the menu closes
+      And the font choices are Inter, SF Pro, Helvetica and Georgia in order
+
+  Rule: The market changes from All markets and the order status stays unchanged
+
+    Scenario: Choose Hong Kong
+      Given the market selector is open
+      When I choose Hong Kong
+      Then the market changes from All markets and the order status stays unchanged
+
+  Rule: Filled remains while Open, In progress and Cancelled disappear
+
+    Scenario: Search for fill
+      Given the order search lists Open, In progress, Filled and Cancelled in order
+      When I search for fill
+      Then Filled remains while Open, In progress and Cancelled disappear
+
+  Rule: The popup closes, Order status shows Filled and the market choice remains unchanged
+
+    Scenario: Confirm Filled
+      Given the filtered option is active
+      When I confirm Filled with Enter
+      Then the popup closes, Order status shows Filled and the market choice remains unchanged
+
+  Rule: Both rows and their triggers shrink and retain Georgia, Hong Kong, Filled and AAPL
+
+    Scenario: Choose XSmall
+      Given the toolbar uses Medium with Georgia, Hong Kong, Filled and AAPL
+      When I choose XSmall
+      Then both rows and their triggers shrink and retain Georgia, Hong Kong, Filled and AAPL
+      And the menu lists XSmall, Small and Medium before a divider and Disabled
+      And only XSmall has a check mark
+
+  Rule: The popup stays closed and the selection stays unchanged
+
+    Scenario: Try to open Market
+      Given Disabled is on with Georgia, Hong Kong, Filled and AAPL
+      When I try to open Market
+      Then the popup stays closed and the selection stays unchanged
+      And Font, Order status, Search and all three format toggles reject changes
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Groups commands and controls into one keyboard-navigable row. |
+        | Default | Keep document, history, and formatting commands in one compact editor toolbar. |
+        | Mixed controls | Select and Combobox inherit the same density while preserving their own popup behavior. |
+
+  Rule: B is pressed while I and U are clear for Bold, Italic and Underline
+
+    Scenario: Read the default selections
+      Given the toolbar has just opened
+      When I read the default selections
+      Then B is pressed while I and U are clear for Bold, Italic and Underline
+      And Font reads Inter, Market reads All markets and Order status is empty
+      And Search shows its placeholder and the size reads Medium
+
+  Rule: B, I and U all have an unpressed state
+
+    Scenario: Clear Bold
+      Given only Bold is pressed
+      When I clear Bold
+      Then B, I and U all have an unpressed state
+
+  Rule: Bold and Italic are pressed while Underline stays clear
+
+    Scenario: Toggle Italic
+      Given Bold is pressed
+      When I toggle Italic
+      Then Bold and Italic are pressed while Underline stays clear
+
+  Rule: All three controls appear pressed and the font stays unchanged
+
+    Scenario: Toggle Underline
+      Given Bold and Italic are pressed
+      When I toggle Underline
+      Then all three controls appear pressed and the font stays unchanged
+
+  Rule: All markets, US market, Hong Kong and Singapore appear in order
+
+    Scenario: Read the market choices
+      Given Market reads All markets
+      When I open Market
+      Then All markets, US market, Hong Kong and Singapore appear in order
+
+  Rule: Search shows AAPL while Market shows Hong Kong and Order status retains Filled
+
+    Scenario: Keep the toolbar query separate
+      Given Hong Kong and Filled are selected
+      When I type AAPL into the Search field
+      Then Search shows AAPL while Market shows Hong Kong and Order status retains Filled
+```
+
+<!-- gallery-cases-end -->
 
 ```gherkin
 Feature: Toolbar gallery example
@@ -159,6 +276,47 @@ Feature: Toolbar gallery example
       Given Bold is pressed and the Market list is open
       When I choose Hong Kong
       Then Bold stays pressed and the Market trigger shows Hong Kong
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Toolbar commands keep distinct icons
+
+```gherkin
+Rule: Toolbar commands keep distinct icons
+Scenario: Keep the command icons distinct
+  Given the toolbar is enabled
+  When I change its size from Medium to Small
+  Then the same commands remain in order
+  And each icon stays centered in its own control
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – The exact Toolbar title opens the toolbar gallery
+
+```gherkin
+Rule: The exact Toolbar title opens the toolbar gallery
+Scenario: Choose Toolbar among matching titles
+  Given the sidebar search contains "bar"
+  When I choose the row named "Toolbar"
+  Then the highlighted row, heading and status name all read "Toolbar"
+  And the sidebar search still contains "bar"
+  And the body shows the Toolbar example
+```
+
+<a id="scenario-reference-3"></a>
+
+### Kit reference – Toolbar sizing preserves command availability
+
+```gherkin
+Rule: Toolbar sizing preserves command availability
+Scenario: Change the toolbar size without disabling its commands
+  Given Medium is checked and Disabled is clear
+  When I choose XSmall
+  Then the trigger reads Size: XSmall
+  And the size check moves from Medium to XSmall
+  And Disabled stays clear
 ```
 
 ## Verbs (actions)
@@ -181,7 +339,7 @@ Selecting a market preserves the Bold state.
 
 [Section measurements and negative checks](../checks/04-acceptance/visuals.md)
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |

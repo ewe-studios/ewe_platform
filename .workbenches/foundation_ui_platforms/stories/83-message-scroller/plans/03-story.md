@@ -6,7 +6,7 @@ The earlier plan records approval on 15 December 2026. The revised plan awaits a
 
 ## Test plan
 
-Check each example separately. Use the [complete gallery cases](../checks/04-acceptance/gallery.feature) for all remaining observations.
+Check each example separately. Use the [complete gallery cases](../features/03-story.md#scenarios) for all remaining observations.
 
 - B3. I read earlier text while the response grows. I choose the down arrow in Streaming responses. The newest text comes into view and the view follows the growing reply.
 - B4. Jumping to messages shows the first entry. I choose Message 9. The ninth entry appears without moving the view in Streaming responses.

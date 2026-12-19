@@ -13,7 +13,7 @@ The previous plan records approval on 15 December 2026. This revision awaits rev
 
 - Start with a fresh fixture and confirm the starting state.
 - Exercise the example in Local and signed Server modes where supported.
-- Run all [gallery scenarios](../checks/04-acceptance/gallery.feature) in both modes.
+- Run all [gallery scenarios](../features/03-story.md#scenarios) in both modes.
 - Compare the [Kit light capture](../../../design/explorer-review/reference/light/47-nativemenu.jpg) with the [measurements](../checks/04-acceptance/visuals.md).
 - Check that Github requests https://github.com once and Disabled item has no effect.
 - Record the input path and observed result. Keep the result pending until the check runs.

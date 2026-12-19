@@ -20,4 +20,4 @@ The original plan records approval on 15 December 2026. These corrections await 
 Use the [source evidence](../research/01-source.md).
 
 Check both endpoints and repeated selection. Reject disabled and invalid requests without a change.
-Compare the exact ranges in the [gallery cases](../checks/04-acceptance/gallery.feature). Count accepted changes separately from input attempts.
+Compare the exact ranges in the [gallery cases](../features/03-story.md#scenarios). Count accepted changes separately from input attempts.

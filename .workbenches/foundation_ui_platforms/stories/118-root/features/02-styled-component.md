@@ -4,6 +4,12 @@
 
 This example tracks the window and focus target. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![root in the Kit gallery, 23-dialog-page2 with light theme](../../../design/explorer-review/reference/light/23-dialog-page2.jpg)](../../../design/explorer-review/reference/light/23-dialog-page2.jpg)
+
+root in the Kit gallery, 23-dialog-page2 with light theme. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

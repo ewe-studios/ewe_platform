@@ -1,6 +1,6 @@
 # Diff visual checks
 
-[Original Kit capture](../../../../design/explorer-review/reference/light/24-diff.jpg) · [Kit story](../../research/01-source.md) · [All interaction cases](gallery.feature)
+[Original Kit capture](../../../../design/explorer-review/reference/light/24-diff.jpg) · [Kit story](../../research/01-source.md) · [All interaction cases](../../features/03-story.md#scenarios)
 
 ## Measurement method
 
@@ -43,7 +43,7 @@ The links below identify the opening area that changes. No separate capture show
 - [Options](../../../../design/explorer-review/reference/light/24-diff.jpg) opens from the right button. Use one vertical menu with five submenus.
   In order show Example, Context, Inline changes, Hunk separator and Change indicator.
   Separate the three switches below them. Check Tint changed lines only. Leave Highlight hovered line and Wrap long lines clear.
-  Use the eleven example names in [gallery order](gallery.feature). Check Pull request initially.
+  Use the eleven example names in [gallery order](../../features/03-story.md#scenarios). Check Pull request initially.
   Show Three context lines, All supplied context, a separator, Expand all and Collapse all.
   Show Words, Characters and Whole lines. Show Hunk header, Hidden line count and Divider.
   Show Signs, Bars and None. Check the first choice in each group. Reject duplicate checks or a flat toolbar.
@@ -57,7 +57,7 @@ The links below identify the opening area that changes. No separate capture show
   Keep the warning on modified line 21. Its tooltip reads “Possible overflow”.
   Clicking it shows “2_u32.pow(attempt) overflows for attempts above 31”.
 - [Other examples](../../../../design/explorer-review/reference/light/24-diff.jpg) replace the current sample in the same frame.
-  Use the exact [fixture text, order, alternatives and negative cases](gallery.feature). Keep the review and warning exclusive to Pull request.
+  Use the exact [fixture text, order, alternatives and negative cases](../../features/03-story.md#scenarios). Keep the review and warning exclusive to Pull request.
   Never show the eleven fixtures as eleven simultaneous panels.
 
 ## Remaining visual evidence

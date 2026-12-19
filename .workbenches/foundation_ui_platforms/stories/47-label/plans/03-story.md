@@ -16,6 +16,6 @@ Open the matching example in the gallery. Run the case in Local and signed Serve
 2. Connect the gallery story to the outcome in the feature.
 3. Run the case and record the observed result.
 
-Run [all 13 cases](../checks/04-acceptance/gallery.feature) in each mode.
+Run [all 13 cases](../features/03-story.md#scenarios) in each mode.
 Use the [measurements](../checks/04-acceptance/visuals.md) and [light image](../../../design/explorer-review/reference/light/39-label.jpg).
 Check live edits, prefix rejection, shared concealment and reveal. Verify that the caption stays fixed.

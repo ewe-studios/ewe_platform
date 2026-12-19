@@ -4,6 +4,12 @@
 
 The themed view presents the anchor and the available window area. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![popup in the Kit gallery, 52-popover with light theme](../../../design/explorer-review/reference/light/52-popover.jpg)](../../../design/explorer-review/reference/light/52-popover.jpg)
+
+popup in the Kit gallery, 52-popover with light theme. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 The popup uses a leading corner. I reverse the reading direction away from the boundary. Check that the leading corner moves from left to right.

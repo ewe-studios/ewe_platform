@@ -8,7 +8,7 @@ This revision awaits owner review. Product work stays paused. See the [feature](
 2. Inspect the calendar footer.
 3. Verify that the first date is marked and Confirm is unavailable.
 
-Check the marked first date and the Confirm control in the [Foundation confirmation cases](../checks/04-acceptance/confirmation.feature).
+Check the marked first date and the Confirm control in the [Foundation confirmation cases](../features/01-base.md#scenarios).
 Record the runtime result separately. Runtime proof is pending.
 
 ## Kit gallery test plan
@@ -20,7 +20,7 @@ Inspect the themed rendering against the source record. Measure all eleven field
 ## Evidence
 
 Compare [the first view](../../../design/explorer-review/reference/light/21-datepicker.jpg) and [the lower view](../../../design/explorer-review/reference/light/21-datepicker-page2.jpg).
-Use the [23 gallery cases](../checks/04-acceptance/gallery.feature) and the [desktop fixture](../checks/04-acceptance/check.md).
+Use the [23 gallery cases](../features/03-story.md#scenarios) and the [desktop fixture](../checks/04-acceptance/check.md).
 Check Local and signed Server independently.
 
 ## Implementation plan

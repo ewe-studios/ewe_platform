@@ -1,6 +1,6 @@
 # Chart visual checks
 
-Compare [Kit source](../../research/01-source.md), [all values](values.md) and [the scenarios](gallery.feature).
+Compare [Kit source](../../research/01-source.md), [all values](values.md) and [the scenarios](../../features/03-story.md#scenarios).
 Use the same English data in Local and signed Server modes.
 The [image list](check.md) includes all 17 light views and the dark opening view.
 A fiscal year (FY) identifies a statement. Q2 means the second quarter.

@@ -13,6 +13,12 @@ I use the component explorer to learn how Collapsible works.
 
 As an application user, I want to reveal details without giving up the surrounding page.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Basic, Row trigger, Bottom trigger, Settings, Row actions](../../design/explorer-review/reference/light/16-collapsible.jpg)](../../design/explorer-review/reference/light/16-collapsible.jpg)
+
+Light theme. Basic, Row trigger, Bottom trigger, Settings, Row actions. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The page shows Basic, Row trigger, Bottom trigger, Settings, Row actions, Nested and Profile in order.

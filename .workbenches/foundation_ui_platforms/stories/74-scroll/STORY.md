@@ -13,6 +13,12 @@ I use the component explorer to learn how Scroll works.
 
 As an application user, I want to read a region that extends in two directions.
 
+<!-- story-kit-preview-start -->
+[![scroll in the Kit gallery, 59-scrollbar with light theme](../../design/explorer-review/reference/light/59-scrollbar.jpg)](../../design/explorer-review/reference/light/59-scrollbar.jpg)
+
+scroll in the Kit gallery, 59-scrollbar with light theme. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The shared Scrollbar example is at the bottom-right corner.

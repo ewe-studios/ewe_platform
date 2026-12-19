@@ -13,6 +13,12 @@ I use Form to edit one form field while retaining neighboring drafts. The [workb
 
 I can edit one form field while retaining neighboring drafts and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Name, Email, Bio, full width field, birthday, newsletter, Theme color and future events](../../design/explorer-review/reference/light/30-form.jpg)](../../design/explorer-review/reference/light/30-form.jpg)
+
+Light theme. Name, Email, Bio, full width field, birthday, newsletter, Theme color and future events. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open Form in the gallery. I see one column with labels above the fields and Medium controls.
@@ -78,7 +84,7 @@ The birthday and color remain unchanged.
 I choose Dr. from Mr., Mrs., Ms. and Dr. Jason Lee stays in Name.
 I try XSmall, Small, Medium and Large. The fields resize and keep my edits.
 
-See [all thirteen examples](checks/04-acceptance/gallery.feature) and [the measured layout](checks/04-acceptance/visuals.md).
+See [all 20 examples](features/03-story.md#scenarios) and [the measured layout](checks/04-acceptance/visuals.md).
 
 ## Entities and aggregates
 

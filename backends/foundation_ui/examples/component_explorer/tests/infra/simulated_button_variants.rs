@@ -150,7 +150,7 @@ pub(crate) fn control_name(control: Control) -> &'static str {
             Example::VerticalTwo => "button-vertical-two",
             Example::VerticalThree => "button-vertical-three",
             Example::Search => "icon-button-primary",
-            Example::DisabledInfo => "icon-button-secondary",
+            Example::Info => "icon-button-secondary",
             Example::Close => "icon-button-danger",
             Example::SmallSearch => "icon-button-small-primary",
             Example::OutlineSearch => "icon-button-outline",

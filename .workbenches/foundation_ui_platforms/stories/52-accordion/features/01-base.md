@@ -6,6 +6,12 @@ Check the state or output without rendering a window.
 
 
 
+<!-- story-kit-preview-start -->
+[![Default and Custom style in Kit](../../../design/explorer-review/reference/light/02-accordion.jpg)](../../../design/explorer-review/reference/light/02-accordion.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Activate a different enabled section.

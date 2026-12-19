@@ -13,6 +13,12 @@ I use the component explorer to learn how StatusBar works.
 
 As an application user, I want to read status and use the commands at the bottom of a view.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Editor, Application, Alignment](../../design/explorer-review/reference/light/71-statusbar.jpg)](../../design/explorer-review/reference/light/71-statusbar.jpg)
+
+Light theme. Editor, Application, Alignment. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Editor displays Ln 12, Col 34 and Rust.

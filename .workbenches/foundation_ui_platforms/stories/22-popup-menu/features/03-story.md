@@ -26,14 +26,7 @@ Both directions wrap. Skip labels, dividers and disabled rows.
 The arrow toward a submenu enters it and selects its first available choice.
 The reverse arrow returns to the parent. Follow the physical side when the submenu changes sides.
 
-```gherkin
-Rule: Keyboard navigation wraps within the short popup menu
-Scenario: Wrap in the short menu
-  Given Item 4 has focus in the five-item menu
-  When I press Down
-  Then Item 0 has focus
-  And the caption still reads "Total 100 items"
-```
+[See the scenarios for Keyboard navigation wraps within the short popup menu](#scenario-reference-1).
 
 <details>
 <summary>Original drawings at a common scale</summary>
@@ -72,6 +65,19 @@ Feature: Popup Menu gallery example
       Given the Menu panel shows the popup with Rename and Close
       When I choose Rename
       Then the popup closes and the selected action is Rename
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Keyboard navigation wraps within the short popup menu
+
+```gherkin
+Rule: Keyboard navigation wraps within the short popup menu
+Scenario: Wrap in the short menu
+  Given Item 4 has focus in the five-item menu
+  When I press Down
+  Then Item 0 has focus
+  And the caption still reads "Total 100 items"
 ```
 
 ## Verbs (actions)

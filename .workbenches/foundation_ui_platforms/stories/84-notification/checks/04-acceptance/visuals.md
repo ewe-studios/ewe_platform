@@ -47,7 +47,7 @@ Allow 400 milliseconds for entry and 200 for exit. Compare settled states.
 
 ## Evidence still required
 
-Use [the scenarios](gallery.feature) for exact messages. Compare both modes against both images.
+Use [the scenarios](../../features/03-story.md#scenarios) for exact messages. Compare both modes against both images.
 Check actual glyph paths, fills, borders, font weights, radius, shadow, padding and clipping in captures.
 Check hover, focus, timing, callback counts, link destination, system delivery and refocus on a supported host.
 The window driver reads accessible names and bounds. It cannot verify these details or scroll to hidden controls.

@@ -13,6 +13,12 @@ I use the component explorer to learn how Accordion works.
 
 As an application user, I want to inspect one answer at a time or keep several answers open.
 
+<!-- story-kit-preview-start -->
+[![Default and Custom style in Kit](../../design/explorer-review/reference/light/02-accordion.jpg)](../../design/explorer-review/reference/light/02-accordion.jpg)
+
+Default and Custom style in Kit. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The Default section is in single mode with “Is it accessible?” open.

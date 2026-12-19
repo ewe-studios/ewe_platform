@@ -39,4 +39,4 @@ Kit registers `WelcomeStory` for this panel. Check the scrollable project introd
 The earlier approval applies to the previous plan. Product changes remain paused.
 Check all 12 cases in Local and signed Server modes. Enter the Welcome route once. Reject a second open step, reset and zoom.
 Use the [original Kit captures and section measurements](../checks/04-acceptance/visuals.md).
-Follow the [gallery cases](../checks/04-acceptance/gallery.feature) and record failures separately for each delivery mode.
+Follow the [gallery cases](../features/03-story.md#scenarios) and record failures separately for each delivery mode.

@@ -63,15 +63,15 @@ fr = "Retour aux scénarios"
 ja = "シナリオに戻る"
 ar = "العودة إلى القصص"
 
-[Original]
-fr = "Original"
-ja = "元の内容"
-ar = "الأصل"
+["Original · editor_preview.rs"]
+fr = "Original · editor_preview.rs"
+ja = "元の内容 · editor_preview.rs"
+ar = "الأصل · editor_preview.rs"
 
-[Modified]
-fr = "Modifié"
-ja = "変更後"
-ar = "المعدّل"
+["Modified · editor_preview.rs"]
+fr = "Modifié · editor_preview.rs"
+ja = "変更後 · editor_preview.rs"
+ar = "المعدّل · editor_preview.rs"
 
 ["Find in this section"]
 fr = "Rechercher dans cette section"
@@ -1309,3 +1309,8 @@ ar = "لم يتم تفعيل أي مثال"
 fr = "Activé : {label}"
 ja = "実行: {label}"
 ar = "تم التفعيل: {label}"
+
+["Options"]
+fr = "Options"
+ja = "オプション"
+ar = "خيارات"

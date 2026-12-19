@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can recognize a person without a portrait. An available portrait takes priority over initials.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Image, Fallback, Group, Custom shape, Custom style](../../design/explorer-review/reference/light/06-avatar.jpg)](../../design/explorer-review/reference/light/06-avatar.jpg)
+
+Light theme. Image, Fallback, Group, Custom shape, Custom style. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Jason Lee has a portrait and initials.
@@ -89,5 +95,5 @@ The application owns the data. The gallery owns its examples. The theme controls
 
 I open Avatar at Medium. I compare Image, Fallback, Group, Custom shape and Custom style in order.
 I change Size. The first three sections change together. Both custom portraits stay 100 pixels across.
-I use the [nine cases](checks/04-acceptance/gallery.feature) and [light reference measurements](checks/04-acceptance/visuals.md).
+I use the [nine cases](features/03-story.md#scenarios) and [light reference measurements](checks/04-acceptance/visuals.md).
 Only the separate Explorer preview offers image removal, failure and reset.

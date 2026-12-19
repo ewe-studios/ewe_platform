@@ -4,6 +4,12 @@
 
 The themed view presents the task key and its active notice. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Types, Title and description, Unique, Keyed, Action, Lifecycle, Placement per notification (partial)](../../../design/explorer-review/reference/light/48-notification.jpg)](../../../design/explorer-review/reference/light/48-notification.jpg)
+
+Light theme. Default, Types, Title and description, Unique, Keyed, Action, Lifecycle, Placement per notification (partial). See the [gallery images and section notes](03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 Connection unstable and Request failed are visible. I compare the two titles. Check that the warning and error have distinct icons next to their titles.

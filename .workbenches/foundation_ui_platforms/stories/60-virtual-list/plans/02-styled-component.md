@@ -15,5 +15,5 @@ Record the scenario evidence against [the feature](../features/02-styled-compone
 
 - [Kit visual references](../research/01-source.md#reference-images)
 
-Use the [Kit measurements and five grid states](../checks/04-acceptance/visuals.md) and [17 gallery examples](../checks/04-acceptance/gallery.feature).
+Use the [Kit measurements and five grid states](../checks/04-acceptance/visuals.md) and [17 gallery examples](../features/03-story.md#scenarios).
 Compare rows 24 and 26 around row 25. Check cell dimensions, spacing and clipping.

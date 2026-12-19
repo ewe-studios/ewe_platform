@@ -27,6 +27,8 @@ use foundation_ui_wire::{
 
 use super::named;
 
+mod editors;
+
 struct SessionServer {
     ctx: Ctx,
     dispatcher: Dispatcher,
@@ -786,5 +788,51 @@ async fn server_collection_interrupt_and_message_panels_open_all_twenty_eight_de
         let restored = named_action(&server, &view, "panel-back").await;
         assert!(view.receive(&restored), "Return from {key}");
         named(&view, &format!("gallery-card-{key}"));
+    }
+}
+
+// The Info example has no command. Loading changes only its visual content.
+#[valtron_test]
+async fn signed_info_icon_restores_after_loading() {
+    let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+    let mut view = RefStore::new();
+    assert!(view.receive(&server.action("server:component_catalog", None).await));
+    let mut frame = named_action(&server, &view, "Button").await;
+    assert!(view.receive(&frame));
+    let connection = Connection::stateless(
+        ClientCaps::native_current(Platform::Desktop),
+        MountSurface::Native,
+        7,
+    );
+    for (step, loading) in [false, true, false].into_iter().enumerate() {
+        if step > 0 {
+            let option = named(&view, "button-option-loading");
+            let action = option["actions"]["TAP"]
+                .as_str()
+                .expect("Loading accepts a tap");
+            assert_eq!(action, "server:activate_explorer_button");
+            let mut event = signed_field_input(&frame, &view, "button-option-loading");
+            event.event_name = "tap".into();
+            event.value = option["props"]["VALUE"].as_str().unwrap().into();
+            frame = server
+                .dispatch_request(&connection, signed_action(action, event))
+                .await;
+            assert!(view.receive(&frame));
+        }
+        let info = named(&view, "icon-button-secondary");
+        assert_eq!(info["kind"], "BUTTON");
+        assert_eq!(info["props"]["ENABLED"], "true");
+        assert_eq!(info["props"]["A11Y_LABEL"], "Info");
+        assert!(info["actions"]["TAP"].is_null(), "Info has no command");
+        let snapshot: serde_json::Value = serde_json::from_str(&view.snapshot_json()).unwrap();
+        let nodes = snapshot["nodes"].as_array().unwrap();
+        let count = |name: &str| {
+            nodes
+                .iter()
+                .filter(|node| node["props"]["ID"] == name)
+                .count()
+        };
+        assert_eq!(count("icon-button-secondary-glyph"), usize::from(!loading));
+        assert_eq!(count("icon-button-secondary-busy"), usize::from(loading));
     }
 }

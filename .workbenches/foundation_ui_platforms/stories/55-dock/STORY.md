@@ -13,6 +13,12 @@ I use the component explorer to learn how Dock works.
 
 As an application user, I want to arrange workspace panels and restore a known layout.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Save layout and Options, Explorer and Search, Editor, Preview, Outline, Terminal and Problems](../../design/explorer-review/reference/light/25-dock.jpg)](../../design/explorer-review/reference/light/25-dock.jpg)
+
+Light theme. Save layout and Options, Explorer and Search, Editor, Preview, Outline, Terminal and Problems. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open Dock. Explorer and Search share the left side. Outline occupies the right side.

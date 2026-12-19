@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can compare two product profiles. Scores belong to one product and dimension.
 
+<!-- story-kit-preview-start -->
+[![Plan Mix and Revenue by Region above the four radar cards](../../design/explorer-review/reference/light/13-chart-page2.jpg)](../../design/explorer-review/reference/light/13-chart-page2.jpg)
+
+Plan Mix and Revenue by Region above the four radar cards. See the [shared Kit page and its notes](features/03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Alpha and Beta score 3 and 5 on one dimension.

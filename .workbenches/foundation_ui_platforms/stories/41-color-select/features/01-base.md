@@ -4,6 +4,12 @@
 
 The headless contract lets a caller select a color through a framed form field. The base reference defines behavior before the themed component presents it.
 
+<!-- story-kit-preview-start -->
+[![color select in the Kit gallery, 17-colorpicker with light theme](../../../design/explorer-review/reference/light/17-colorpicker.jpg)](../../../design/explorer-review/reference/light/17-colorpicker.jpg)
+
+Shared Kit page. The image shows the surrounding gallery context. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

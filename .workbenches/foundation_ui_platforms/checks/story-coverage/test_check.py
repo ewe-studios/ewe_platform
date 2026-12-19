@@ -49,3 +49,41 @@ Feature: Read a value
 ```
 """, errors)
         self.assertEqual(errors, [])
+
+    def test_background_and_initial_observation_supply_setup(self):
+        errors = []
+        check_feature("feature.md", """```gherkin
+Feature: Read a value
+
+  Background:
+    Given the chart appears
+
+  Rule: The chart shows the value
+
+    Background:
+      Given the chart has one value
+
+    Scenario: Read the chart
+      Then the value starts at 20
+      When I add 1
+      Then I see 21
+```
+""", errors)
+        self.assertEqual(errors, [])
+
+    def test_initial_observation_does_not_replace_action_outcome(self):
+        errors = []
+        check_feature("feature.md", """```gherkin
+Feature: Read a value
+
+  Background:
+    Given the chart appears
+
+  Rule: The chart shows the value
+
+    Scenario: Read the chart
+      Then the value starts at 20
+      When I add 1
+```
+""", errors)
+        self.assertEqual(errors, ["feature.md: Read the chart needs Given, When and Then in order"])

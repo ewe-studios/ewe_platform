@@ -39,7 +39,7 @@ Kit registers `CarouselStory` for this panel. Compare basic, custom, multiple-it
 Exercise all six groups independently. Check exact copy, geometry and selection before and after each action.
 Keep the Controlled report synchronized with both arrow and command input.
 
-[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../checks/04-acceptance/gallery.feature)
+[Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../features/03-story.md#scenarios)
 
 Product work remains paused. The previous approval record does not cover these revisions.
 

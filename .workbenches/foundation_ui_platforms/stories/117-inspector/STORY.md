@@ -14,6 +14,10 @@ I can change the display language without losing my work.
 
 I can edit only the selected element. Only a valid edit can change the selected element.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Two named elements have different styles.

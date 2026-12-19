@@ -6,6 +6,12 @@ Check the state or output without rendering a window.
 
 
 
+<!-- story-kit-preview-start -->
+[![Light theme. Editor, Application, Alignment](../../../design/explorer-review/reference/light/71-statusbar.jpg)](../../../design/explorer-review/reference/light/71-statusbar.jpg)
+
+Kit reference image. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Verbs (actions)
 
 - Activate the line and column control.
@@ -35,13 +41,9 @@ Rule: Its handler receives one invocation
 
 
 
-## Verification
+<a id="scenario-reference-1"></a>
 
-Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
-
-## Passive labels and placement
-
-Only command items dispatch actions. Preserve order in each pinned group.
+### Passive labels and placement – Static labels stay passive and pinned items define the available space
 
 ```gherkin
 Rule: Static labels stay passive and pinned items define the available space
@@ -56,3 +58,13 @@ Rule: Static labels stay passive and pinned items define the available space
     When I add a center caption
     Then its midpoint splits the space between the pinned groups
 ```
+
+## Verification
+
+Use the [proposed plan](../plans/01-base.md) and the [source evidence](../research/01-source.md).
+
+## Passive labels and placement
+
+Only command items dispatch actions. Preserve order in each pinned group.
+
+[See the scenarios for Static labels stay passive and pinned items define the available space](#scenario-reference-1).

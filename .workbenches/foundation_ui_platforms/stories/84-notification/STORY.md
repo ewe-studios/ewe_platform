@@ -13,6 +13,12 @@ My dialog has focus and tasks A and B each have a notice. I want to distinguish 
 
 I choose A Notification and B Notification in Keyed. I choose A Notification again. I see one notice for A and one for B. A becomes the newest notice.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Default, Types, Title and description, Unique, Keyed, Action, Lifecycle, Placement per notification (partial)](../../design/explorer-review/reference/light/48-notification.jpg)](../../design/explorer-review/reference/light/48-notification.jpg)
+
+Light theme. Default, Types, Title and description, Unique, Keyed, Action, Lifecycle, Placement per notification (partial). See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 My dialog has focus and tasks A and B each have a notice. For the gallery example, I choose A Notification and B Notification in Keyed.
@@ -89,4 +95,4 @@ I choose a location and a visible limit. I compare four message types with and w
 I replace one notice, retry a request and close a notice without activating its body.
 I can override one location, send a system notice and read formatted content.
 A manual notice stays until dismissal. The gallery has no cancellation button or task reset.
-See the [measured layouts](checks/04-acceptance/visuals.md) and [all gallery cases](checks/04-acceptance/gallery.feature).
+See the [measured layouts](checks/04-acceptance/visuals.md) and [all gallery cases](features/03-story.md#scenarios).

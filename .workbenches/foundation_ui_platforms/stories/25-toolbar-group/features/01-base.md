@@ -6,6 +6,12 @@ The base control specifies the Toolbar Group result for a consumer that has no r
 
 [Source evidence](../research/01-source.md)
 
+<!-- story-kit-preview-start -->
+[![toolbar group in the Kit gallery, 81-toolbar with light theme](../../../design/explorer-review/reference/light/81-toolbar.jpg)](../../../design/explorer-review/reference/light/81-toolbar.jpg)
+
+Shared Kit page. The image shows the surrounding gallery context. Use the image for context only. The base cases check behavior.
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

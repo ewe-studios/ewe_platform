@@ -4,6 +4,10 @@
 
 The themed view presents the selected range and its visible handles. These scenarios describe proposed Foundation outcomes.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](../research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Actions
 
 Both handles bound a two-word selection. I scroll the leading end outside the visible area. Check that only the trailing handle remains visible and the selected range stays intact.

@@ -13,6 +13,12 @@ I use Questionnaire to correct a rejected answer and retain earlier answers. The
 
 I can correct a rejected answer and retain earlier answers and verify the result in the component gallery.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Complete flow, Validation and external errors](../../design/explorer-review/reference/light/54-questionnaire.jpg)](../../design/explorer-review/reference/light/54-questionnaire.jpg)
+
+Light theme. Complete flow, Validation and external errors. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open the Questionnaire example or its shared host in the gallery.

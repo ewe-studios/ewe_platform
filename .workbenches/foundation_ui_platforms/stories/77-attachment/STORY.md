@@ -13,6 +13,12 @@ I compare upload states before I choose an action. The gallery keeps the example
 
 I retry the failed photo and read “Retrying photo.png…”. All eight Composer samples keep their state and order.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Composer, Lifecycle, Preview card, Sizes](../../design/explorer-review/reference/light/05-attachment.jpg)](../../design/explorer-review/reference/light/05-attachment.jpg)
+
+Light theme. Composer, Lifecycle, Preview card, Sizes. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I open Attachment in the English component gallery.

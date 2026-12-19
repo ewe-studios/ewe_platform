@@ -1,7 +1,7 @@
 # Questionnaire visual checks
 
 Compare Local and signed Server separately. Use English and Medium.
-Use the [exact heading and description table](gallery.feature) for every section below, in order.
+Use the [exact heading and description table](../../features/03-story.md#scenarios) for every section below, in order.
 Reject additional or missing headings, controls, badges, icons and supporting lines.
 Check each control against its own question. Reject overlap, reordered rows and misplaced errors.
 
@@ -94,7 +94,7 @@ A–Z or 1–9: activate enabled choices. While input is focused, typed characte
 
 Source gives both columns equal flex and four spacing units between them. The capture shows unequal visible widths.
 Letters begins at (398,680). Numbers begins at (861,710). Leave about 16 between the columns.
-Show Question 1 of 2 and Question 1 of 1 respectively. Use the exact titles and badge pairs in [the shortcut scenario](gallery.feature).
+Show Question 1 of 2 and Question 1 of 1 respectively. Use the exact titles and badge pairs in [the shortcut scenario](../../features/03-story.md#scenarios).
 Only Letters shows “Use Up/Down to include the freeform input in the answer focus order.”
 Its three empty radio rows measure 447 × 46 at y819, 873 and 927.
 Numbers starts its rows at y829, 883 and 937. The image clips the Numbers title and Submit at the panel edge.

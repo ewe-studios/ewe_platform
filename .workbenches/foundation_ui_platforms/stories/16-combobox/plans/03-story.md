@@ -25,4 +25,4 @@ Open a fresh Combobox panel for each case in Local and in-process Server modes.
 Check the full row order, disabled and checked states, trigger content and report after each action.
 Compare both scroll positions. Keep the four reports independent.
 
-[Cases](../checks/04-acceptance/gallery.feature) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)
+[Cases](../features/03-story.md#scenarios) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)

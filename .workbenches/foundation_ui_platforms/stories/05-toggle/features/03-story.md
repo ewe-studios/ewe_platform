@@ -1,9 +1,17 @@
 # Toggle gallery example
 
+## Context
+
+The Kit gallery registers [ToggleStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L147) as the dedicated panel.
+
+[Source evidence](../research/01-source.md)
+
+[Kit visual references](../research/01-source.md#reference-images)
+
 <!-- kit-reference-start -->
 ## Kit reference for Toggle
 
-[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](../checks/04-acceptance/gallery.feature) · [Source notes](../research/01-source.md)
+[Measurements and appearance](../checks/04-acceptance/visuals.md) · [Actions and outcomes](#scenarios) · [Source notes](../research/01-source.md)
 
 Use the original Kit gallery at revision `18cbaf6b64be0cc9d06115526bec6abb172bd21d`.
 The story source is `crates/story/src/stories/toggle_story.rs`.
@@ -82,14 +90,7 @@ The table omits uncertain readings. Repeated rows identify separate occurrences.
 
 Preview starts on and the star starts off. Bell, Inbox and Check repeat in Ghost and Outline. Bold, Italic and Code start clear.
 
-```gherkin
-Rule: Choosing a different period replaces the previous selection
-Scenario: Move the single period selection
-  Given Week is selected between Day and Month
-  When I choose Month
-  Then Month alone is selected in the period group
-  And Preview stays on and the star stays off
-```
+[See the scenarios for Choosing a different period replaces the previous selection](#scenario-reference-1).
 
 ### Open Toggle from the gallery
 
@@ -107,6 +108,189 @@ Compact, Comfortable and Spacious all start off.
 
 ### Clear one choice and combine formatting
 
+[See the scenarios for Period selection and formatting use independent toggle rules](#scenario-reference-2).
+
+<!-- kit-reference-end -->
+
+## Scenarios
+
+<!-- gallery-cases-start -->
+
+```gherkin
+Feature: Toggle in the component gallery
+
+  Rule: One Size menu reads "Size: Medium" above Default
+
+    Scenario: Open Toggle
+      Given I have the component gallery open
+      When I open Toggle
+      Then one Size menu reads "Size: Medium" above Default
+      And Preview starts selected and the Star icon starts clear
+      And Ghost and Outline each show only Bell, Inbox and Check in that order
+      And Bold, Italic and Code form a connected text group without a summary
+      And Week alone is selected in the joined Day, Week and Month row
+      And Compact, Comfortable and Spacious form a separate clear row
+
+  Rule: Preview clears and Favorite stays unchanged
+
+    Scenario: Activate Preview
+      Given Preview is selected
+      When I activate Preview
+      Then Preview clears and Favorite stays unchanged
+
+  Rule: Favorite becomes selected without changing Preview
+
+    Scenario: Activate the favorite icon
+      Given Favorite is clear
+      When I activate the favorite icon
+      Then Favorite becomes selected without changing Preview
+
+  Rule: Bold and Italic are selected together and Code stays clear
+
+    Scenario: Choose Italic
+      Given Bold is selected
+      When I choose Italic
+      Then Bold and Italic are selected together and Code stays clear
+
+  Rule: Italic remains selected
+
+    Scenario: Clear Bold
+      Given Bold and Italic are selected
+      When I clear Bold
+      Then Italic remains selected
+
+  Rule: Only Month is selected in the period group
+
+    Scenario: Choose Month
+      Given Week is selected
+      When I choose Month
+      Then only Month is selected in the period group
+
+  Rule: The period group has no selected item
+
+    Scenario: Choose Week again
+      Given Week is selected
+      When I choose Week again
+      Then the period group has no selected item
+
+  Rule: Only Comfortable is selected and the period group retains its selection
+
+    Scenario: Choose Comfortable
+      Given the density group is clear
+      When I choose Comfortable
+      Then only Comfortable is selected and the period group retains its selection
+
+  Rule: Spacious replaces Comfortable without changing the formatting group
+
+    Scenario: Choose Spacious
+      Given Comfortable is selected
+      When I choose Spacious
+      Then Spacious replaces Comfortable without changing the formatting group
+
+  Rule: Compare the visible headings and descriptions. The headings and descriptions match the gallery text
+
+    Scenario: Compare the visible headings and descriptions
+      Given the gallery example is open in English
+      When I read the descriptions below their headings
+      Then each heading has this text
+        | Heading | Description |
+        | Page | Turn an option on or off, alone or in a group. |
+        | Default | Text and icon toggles with clear selected states. |
+        | Variants | Ghost and outline treatments for different surfaces. |
+        | Group | Connected toggles keep related choices together. |
+        | Single selection | One item at a time. Selecting the chosen item again clears it. |
+
+  Rule: Ghost and Outline each show Bell, Inbox and Check with all six clear
+
+    Scenario: Check the remaining toggle states
+      Given the examples have just opened
+      When I check the remaining toggle states
+      Then Ghost and Outline each show Bell, Inbox and Check with all six clear
+      And Bold, Italic and Code also start clear
+
+  Rule: Only Bold is pressed without changing the selected Week or Preview
+
+    Scenario: Select Bold
+      Given the formatting group is clear
+      When I select Bold
+      Then only Bold is pressed without changing the selected Week or Preview
+
+  Rule: All three remain pressed while the period selection stays unchanged
+
+    Scenario: Select Code
+      Given Bold and Italic are pressed
+      When I select Code
+      Then all three remain pressed while the period selection stays unchanged
+
+  Rule: Bold and Italic stay pressed
+
+    Scenario: Clear Code
+      Given all three formatting controls are pressed
+      When I clear Code
+      Then Bold and Italic stay pressed
+
+  Rule: Only the Ghost bell gains a pressed state and Outline stays clear
+
+    Scenario: Press Bell in Ghost
+      Given Ghost and Outline are clear
+      When I press Bell in Ghost
+      Then only the Ghost bell gains a pressed state and Outline stays clear
+      And Ghost Bell has the Preview fill without a border
+
+  Rule: Outline Inbox and Ghost Bell are both pressed
+
+    Scenario: Press Inbox in Outline
+      Given Ghost Bell is pressed
+      When I press Inbox in Outline
+      Then Outline Inbox and Ghost Bell are both pressed
+      And both have the Preview fill and only Outline Inbox has an outline among those two
+
+  Rule: Only Compact is selected in the density group and Week stays selected
+
+    Scenario: Select the first density
+      Given Week is selected and the density choices read Compact, Comfortable and Spacious with none selected
+      When I choose Compact
+      Then only Compact is selected in the density group and Week stays selected
+
+  Rule: No density is selected and Week stays selected
+
+    Scenario: Clear the first density
+      Given Compact and Week are selected
+      When I choose Compact again
+      Then no density is selected and Week stays selected
+      And Star and both Bell, Inbox and Check rows retain their icons, borders and pressed states
+```
+
+<!-- gallery-cases-end -->
+
+```gherkin
+Feature: Toggle gallery example
+
+  Rule: Preview becomes unpressed while Star keeps its state
+
+    Scenario: Clear Preview
+      Given the gallery is showing Preview pressed
+      When I clear Preview
+      Then Preview becomes unpressed while Star keeps its state
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Choosing a different period replaces the previous selection
+
+```gherkin
+Rule: Choosing a different period replaces the previous selection
+Scenario: Move the single period selection
+  Given Week is selected between Day and Month
+  When I choose Month
+  Then Month alone is selected in the period group
+  And Preview stays on and the star stays off
+```
+
+<a id="scenario-reference-2"></a>
+
+### Kit reference – Period selection and formatting use independent toggle rules
+
 ```gherkin
 Rule: Period selection and formatting use independent toggle rules
 Scenario: Clear the current week
@@ -123,29 +307,6 @@ Scenario: Retain two formatting choices
   And Italic stays off
   And Preview remains on
   And the calendar group stays clear
-```
-
-<!-- kit-reference-end -->
-
-## Context
-
-The Kit gallery registers [ToggleStory](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/gallery.rs#L147) as the dedicated panel.
-
-[Source evidence](../research/01-source.md)
-
-[Kit visual references](../research/01-source.md#reference-images)
-
-## Scenarios
-
-```gherkin
-Feature: Toggle gallery example
-
-  Rule: Preview becomes unpressed while Star keeps its state
-
-    Scenario: Clear Preview
-      Given the gallery is showing Preview pressed
-      When I clear Preview
-      Then Preview becomes unpressed while Star keeps its state
 ```
 
 ## Verbs (actions)
@@ -166,7 +327,7 @@ Preview and detail read the same Preview value.
 
 ## Kit sections and images
 
-[Detailed acceptance scenarios](../checks/04-acceptance/gallery.feature) · [Kit source and images](../checks/04-acceptance/check.md)
+[Detailed acceptance scenarios](#scenarios) · [Kit source and images](../checks/04-acceptance/check.md)
 
 | Section or state | Expected appearance |
 | --- | --- |
@@ -196,7 +357,7 @@ See the [proposed check and implementation plan](../plans/03-story.md).
 
 ## Layout and state checks
 
-Follow the [section measurements](../checks/04-acceptance/visuals.md) and all [18 cases](../checks/04-acceptance/gallery.feature).
+Follow the [section measurements](../checks/04-acceptance/visuals.md) and all [18 cases](#scenarios).
 One Size menu controls all 17 choices. It starts at Medium.
 The four sections contain 2, 6, 3 and 6 choices respectively.
 Only Preview and Week start pressed. Changing size preserves all values.

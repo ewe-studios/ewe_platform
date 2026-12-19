@@ -11,7 +11,7 @@ Compare the same example and theme. Record which visible details agree and which
 ## Styled component and gallery
 
 Compare the [five section measurements](../04-acceptance/visuals.md) with the [styled component](../../features/02-styled-component.md).
-Run the [12 gallery cases](../04-acceptance/gallery.feature) against the [story](../../features/03-story.md).
+Run the [12 gallery cases](../../features/03-story.md#scenarios) against the [story](../../features/03-story.md).
 The light capture stops before the last border. Record the dark comparison as open.
 
 ## Record the result

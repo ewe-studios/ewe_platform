@@ -1,6 +1,6 @@
 # TimeField visual checks
 
-[Light Kit image](../../../../design/explorer-review/reference/light/79-timefield.jpg) · [Story source](../../research/01-source.md) · [Actions](gallery.feature)
+[Light Kit image](../../../../design/explorer-review/reference/light/79-timefield.jpg) · [Story source](../../research/01-source.md) · [Actions](../../features/03-story.md#scenarios)
 
 ## Measured screenshot pixels
 

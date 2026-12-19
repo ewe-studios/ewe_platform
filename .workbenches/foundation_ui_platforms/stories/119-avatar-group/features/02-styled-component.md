@@ -4,6 +4,12 @@
 
 This example tracks the ordered portraits and visible limit. Compare light and dark themes with the same content.
 
+<!-- story-kit-preview-start -->
+[![avatar group in the Kit gallery, 06-avatar with light theme](../../../design/explorer-review/reference/light/06-avatar.jpg)](../../../design/explorer-review/reference/light/06-avatar.jpg)
+
+avatar group in the Kit gallery, 06-avatar with light theme. See the [shared Kit page and its notes](03-story.md#kit-reference-for-this-shared-example).
+<!-- story-kit-preview-end -->
+
 ## Scenarios
 
 ```gherkin

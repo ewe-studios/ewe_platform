@@ -14,6 +14,12 @@ I can change the display language without losing my work.
 
 I can compare live and paused prices. A feed choice replaces the previous choice.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Rust, JavaScript · gpui-shell, Render frequency, Native motion · gpui-shell, Where the boundary is (partial)](../../design/explorer-review/reference/light/63-shell-visual-only.jpg)](../../design/explorer-review/reference/light/63-shell-visual-only.jpg)
+
+Light theme. Rust, JavaScript · gpui-shell, Render frequency, Native motion · gpui-shell, Where the boundary is (partial). See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The desktop market board uses a live feed.
@@ -89,4 +95,4 @@ I pause Rust at tick zero. At tick one JavaScript shows Apple at 214.46 while Ru
 Resume restores the same tick on both sides. Repaint alone preserves prices while frames continue.
 Changing motion policy leaves the card still. Run motion moves it independently of the feed.
 
-[Compare each section](checks/04-acceptance/visuals.md) · [Run all 15 examples](checks/04-acceptance/gallery.feature)
+[Compare each section](checks/04-acceptance/visuals.md) · [Run all 15 examples](features/03-story.md#scenarios)

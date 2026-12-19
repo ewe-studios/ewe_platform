@@ -32,7 +32,7 @@ Run the [writing check](../checks/01-coverage/check.md) separately.
 ## Review scope
 
 Use the [Kit measurements and source limits](../checks/04-acceptance/visuals.md).
-Run all [19 scenarios](../checks/04-acceptance/gallery.feature) locally and through the signed server.
+Run all [19 scenarios](../features/03-story.md#scenarios) locally and through the signed server.
 Open a fresh story for each case. Compare exact labels, geometry and feedback.
 Delay entry into Async Submenu to distinguish the two timer origins.
 Record each manual check separately. Keep missing evidence open.

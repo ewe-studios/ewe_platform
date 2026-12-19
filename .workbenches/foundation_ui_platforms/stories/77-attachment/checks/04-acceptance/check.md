@@ -1,6 +1,6 @@
 # Attachment gallery review
 
-[Acceptance scenarios](gallery.feature) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/attachment_story.rs)
+[Acceptance scenarios](../../features/03-story.md#scenarios) · [Story](../../STORY.md) · [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/attachment_story.rs)
 
 Compare the full page with each Kit image. Scroll to the remaining examples before you finish.
 
@@ -21,7 +21,7 @@ Case 18 measures the page heading and description and compares the five sections
 
 The Rust case `hover_removal` checks each card in sequence. It starts with the pointer on the page title.
 It checks the hover result before moving back to the title. Keep the same card and window for both steps.
-The table groups outline rows by action. Each row names one card in [the gallery examples](gallery.feature).
+The table groups outline rows by action. Each row names one card in [the gallery examples](../../features/03-story.md#scenarios).
 
 Sizes displays four fixed cards together. Cases 7 and 20 compare them. Kit has no size selector or size transitions.
 

@@ -1,6 +1,6 @@
 # Badge visual acceptance
 
-[Original light image](../../../../design/explorer-review/reference/light/07-badge.jpg) · [Examples](gallery.feature) · [Kit source](../../research/01-source.md)
+[Original light image](../../../../design/explorer-review/reference/light/07-badge.jpg) · [Examples](../../features/03-story.md#scenarios) · [Kit source](../../research/01-source.md)
 
 The image measures 1141 by 1399 pixels. Measure from the upper left. Horizontal coordinates increase rightward.
 The table uses image pixels. Box edges follow the thin gray rules. Text ranges describe visible ink.
@@ -8,7 +8,7 @@ The left navigation ends at horizontal coordinate 254. All six example boxes spa
 The box centers share horizontal coordinate 698. Keep the example group centered when the page width changes.
 Leave 68 pixels between adjacent box edges at this scale. Align all six headings at horizontal coordinate 272.
 The bold Badge title occupies vertical coordinates 61 through 83. The lighter description occupies 99 through 114.
-Compare the words with the [gallery examples](gallery.feature). The right-aligned Size control reads “Size: Medium” at 158 through 168.
+Compare the words with the [gallery examples](../../features/03-story.md#scenarios). The right-aligned Size control reads “Size: Medium” at 158 through 168.
 Use regular dark headings, white boxes with rounded corners, small white count text, and circular portraits.
 
 | Section and source | Heading and box vertical ranges | Visible contents at Medium |

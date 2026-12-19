@@ -13,6 +13,12 @@ Retry belongs to the failed response. Open belongs to the attached document.
 
 Failed to send and Retry appear together below that response.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Alignment, Avatar, Header and footer, Actions](../../design/explorer-review/reference/light/45-message.jpg)](../../design/explorer-review/reference/light/45-message.jpg)
+
+Light theme. Alignment, Avatar, Header and footer, Actions. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 Actions shows “The response could not be sent.”.
@@ -89,5 +95,5 @@ Kit registers `MessageStory` for this component. The proposed plans need owner a
 ## Gallery sequence
 
 Compare Alignment, Avatar, Header and footer, Actions, Attachment, Multiple bubbles, Group, Custom style and Ghost surface in order.
-Follow the [17 examples](checks/04-acceptance/gallery.feature) and [visual checks](checks/04-acceptance/visuals.md).
+Follow the [17 examples](features/03-story.md#scenarios) and [visual checks](checks/04-acceptance/visuals.md).
 The gallery has no draft editor or file retry. Its buttons have no application handlers.

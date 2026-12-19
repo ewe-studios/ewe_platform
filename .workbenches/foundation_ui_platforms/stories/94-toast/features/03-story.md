@@ -19,14 +19,7 @@ Use 400 milliseconds for entry and 200 milliseconds for exit. An automatic notic
 Hover or focus expands the stack and pauses the countdown. Resume the remaining time after both leave.
 Manual notices remain until dismissal.
 
-```gherkin
-Rule: Hovering over the stack pauses automatic toast dismissal
-Scenario: Keep an automatic notice while reading it
-  Given the automatic notice has entered and remains visible
-  When I hover over its stack for six seconds
-  Then the notice stays visible throughout the hover
-  And the stack stays expanded
-```
+[See the scenarios for Hovering over the stack pauses automatic toast dismissal](#scenario-reference-1).
 
 Kit sources under `crates` — `component/src/notification.rs`, `base/src/toast.rs`.
 
@@ -88,6 +81,19 @@ Feature: Toast — Gallery acceptance
       Given I pause a notice before it expires
       When the expiry time passes while the stack stays paused
       Then the notice does not disappear
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Hovering over the stack pauses automatic toast dismissal
+
+```gherkin
+Rule: Hovering over the stack pauses automatic toast dismissal
+Scenario: Keep an automatic notice while reading it
+  Given the automatic notice has entered and remains visible
+  When I hover over its stack for six seconds
+  Then the notice stays visible throughout the hover
+  And the stack stays expanded
 ```
 
 ## Verification

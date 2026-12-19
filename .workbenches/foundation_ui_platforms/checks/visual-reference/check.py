@@ -241,11 +241,15 @@ def verify_gallery_feature(story, expected, secondary, errors):
         errors.append(f"{story.name}: missing gallery feature.")
         return
     content = read(document)
-    scenarios = story / "checks/04-acceptance/gallery.feature"
-    if not scenarios.is_file() or "](../checks/04-acceptance/gallery.feature)" not in content:
-        errors.append(f"{story.name}: missing acceptance scenarios or feature link.")
-    if scenarios.is_file():
-        verify_visuals(story, content, read(scenarios), expected, secondary, errors)
+    scenario_blocks = re.findall(
+        r"^<!-- gallery-cases-start -->\n\n?```gherkin\n(.*?)^```\n\n?<!-- gallery-cases-end -->$",
+        content,
+        re.MULTILINE | re.DOTALL,
+    )
+    if len(scenario_blocks) != 1:
+        errors.append(f"{story.name}: expected one marked gallery scenario block.")
+    else:
+        verify_visuals(story, content, scenario_blocks[0], expected, secondary, errors)
     secondary_embeds = sum(
         1 for mark, link in LINK.findall(content)
         if mark and image_target(document, link, True) in secondary
@@ -289,6 +293,42 @@ def secondary_problems(story, documents, known_images, secondary):
     for path in sorted(secondary - linked):
         problems.append(f"{story.name}: missing link to {path.relative_to(ROOT)}.")
     return problems
+
+
+PREVIEW_BLOCK = re.compile(
+    r"^<!-- story-kit-preview-start -->\n(.*?)^<!-- story-kit-preview-end -->$",
+    re.MULTILINE | re.DOTALL,
+)
+PREVIEW_IMAGE = re.compile(r"^\[!\[([^\]\n]+)\]\(([^)]+)\)\]\(\2\)$", re.MULTILINE)
+
+
+def preview_problems(document, content, expected, coverage):
+    """Check that a story or component preview uses its assigned inventory."""
+    blocks = PREVIEW_BLOCK.findall(content)
+    if len(blocks) != 1:
+        return ["Expected one marked Kit preview."]
+    preview = blocks[0]
+    images = PREVIEW_IMAGE.findall(preview)
+    if coverage == "unavailable":
+        if "![" in preview or "no Kit capture" not in preview or "#reference-images)" not in preview:
+            return ["Describe the missing capture and link the source."]
+        return []
+    if len(images) != 1 or preview.count("![") != 1:
+        return ["Use one named preview that opens its original image."]
+    if image_target(document, images[0][1], True) not in expected:
+        return ["Preview image is outside the assigned inventory."]
+    if document.name == "01-base.md":
+        if "context only" not in preview:
+            return ["Label the base preview as context only."]
+    else:
+        anchor = ("kit-reference-for-this-shared-example" if coverage == "shared"
+                  else "kit-sections-and-images")
+        gallery = "features/03-story.md" if document.name == "STORY.md" else "03-story.md"
+        if f"]({gallery}#{anchor})" not in preview:
+            return ["Link the assigned gallery image section from the preview."]
+        if coverage == "shared" and "shared Kit page" not in preview:
+            return ["Identify the shared Kit page in the preview caption."]
+    return []
 
 
 def verify_story(story, captures, dedicated, secondary, errors):
@@ -341,6 +381,11 @@ def verify_story(story, captures, dedicated, secondary, errors):
 
     known_images = {DESIGN / path for path in captures}
     expected_images = {DESIGN / path for path in expected}
+    previews = ("STORY.md", "features/01-base.md", "features/02-styled-component.md")
+    for path in previews:
+        document = story / path
+        for problem in preview_problems(document, read(document), expected_images, coverage):
+            errors.append(f"{name}/{path}: {problem}")
     review_images = [target for _, target in image_links(review, review_text)
                      if target not in secondary]
     if Counter(review_images) != Counter(expected_images):
@@ -422,6 +467,32 @@ def self_test():
     assert not count_detail_images(gallery, detail.replace("08-breadcrumb", "02-accordion"))
     assert not count_detail_images(gallery, detail.replace("Interactive", "Interactivity"))
     assert not count_detail_images(ROOT / "stories/52-accordion/features/03-story.md", detail)
+    preview_document = story / "STORY.md"
+    preview_path = "../../design/explorer-review/reference/light/08-breadcrumb.jpg"
+    marked_preview = (
+        "<!-- story-kit-preview-start -->\n"
+        f"[![Default and Interactive]({preview_path})]({preview_path})\n"
+        "[Gallery](features/03-story.md#kit-sections-and-images)\n"
+        "<!-- story-kit-preview-end -->"
+    )
+    assert not preview_problems(preview_document, marked_preview, images, "dedicated")
+    assert preview_problems(preview_document, "", images, "dedicated")
+    wrong_image = marked_preview.replace("08-breadcrumb.jpg", "02-accordion.jpg")
+    assert preview_problems(preview_document, wrong_image, images, "dedicated")
+    shared = marked_preview.replace(
+        "[Gallery](features/03-story.md#kit-sections-and-images)",
+        "[shared Kit page](features/03-story.md#kit-reference-for-this-shared-example)",
+    )
+    assert not preview_problems(preview_document, shared, images, "shared")
+    assert preview_problems(preview_document, shared.replace("shared Kit page", "page"), images, "shared")
+    absent = (
+        "<!-- story-kit-preview-start -->\n"
+        "The inventory has no Kit capture. See the [source](research/01-source.md#reference-images).\n"
+        "<!-- story-kit-preview-end -->"
+    )
+    assert not preview_problems(preview_document, absent, set(), "unavailable")
+    assert preview_problems(preview_document, absent.replace("#reference-images", ""), set(), "unavailable")
+    assert preview_problems(preview_document, marked_preview, set(), "unavailable")
     print("Visual checks accept the controls and reject all altered records.")
 
 

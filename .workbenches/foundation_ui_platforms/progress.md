@@ -1,5 +1,70 @@
 # Progress
 
+## Editor and Editor Diff review
+
+[Issue 2574](https://github.com/ewe-studios/ewe_platform/issues/2574) tracks both examples.
+The [Editor plan](stories/33-editor/plans/03-story.md) checks the edit from 72 to 84 and undo after a font change.
+The [Editor Diff plan](stories/34-editor-diff/plans/03-story.md) checks both read-only sources and four changed rows.
+The [native window](checks/explorer-test-migration/editor-captures/code-macos.png) shows the updated Code tab on macOS.
+The [Editor checks](checks/explorer-test-migration/editor.md) pass the pointer edit, fold, wheel, font and undo sequence in Local and in-process Server modes.
+A separate test measures the caret at the end of 84 in both modes.
+The field fills the 1032-point sample. The reference bounds check also passes at the specified window size.
+The [comparison checks](checks/explorer-test-migration/editor-diff.md) cover all 64 lines, both gutters, copy, Find, scroll and rejected edits.
+Two signed session checks pass. They verify the edited document and both comparison sources.
+The desktop checks use a separate process from the owner's open window.
+Six focused Editor checks pass. They cover completion selection, cancellation, indentation, editing and undo.
+Two additional completion checks pass in the in-process Server mode.
+The combined clean build passes six desktop checks and two signed session checks.
+Both test binaries also pass when they run directly.
+All 46 source, asset and test files match the clean build.
+An offscreen check measures Options in Editor Diff at 640, 1078 and 1320 points.
+All seven letters fit on one line in the 69 by 24 point button.
+Full decoration checks and advanced Find filters in read-only Editor remain open in [issue 2574](https://github.com/ewe-studios/ewe_platform/issues/2574).
+
+## Responsive desktop navigation
+
+The [desktop checks](checks/explorer-test-migration/gallery-detail.md#check-the-responsive-sidebar) reproduce the missing sidebar and wordmark at 841 points in both modes.
+The layout now uses a header menu through 840 points and a sidebar above that width.
+The menu keeps the current search. Escape closes it and returns focus to the menu.
+All six focused tests pass in the working tree. They cover Local and in-process Server delivery.
+The clean export passes nine desktop tests and four integration tests. The latter include all 28 story routes.
+
+## Start implementation on 19 December 2026
+
+The owner resumes implementation after the golden set review.
+The [first checks](plans/component-explorer.md#first-implementation-checks) cover catalog return and the [Info button](stories/02-button/plans/03-story.md#info-in-the-icon-row).
+Check the clean export separately from the working drafts. The earlier product hold ends with this instruction.
+
+### Button focus and artwork
+
+The second icon now shows Info at rest. A passive button can accept focus without a tap action.
+Loading shows a spinner and keeps Info in the tab order. Disabled rejects focus.
+The [Button record](checks/explorer-test-migration/button-variants.md#info-focus-and-artwork-on-19-december-2026) lists the reproduction commands.
+All 12 focused desktop tests pass after six failures before the fix. The signed Server test and 43 shared tests pass.
+The tests do not compare final pixel colors or animation speed.
+
+### Return from a related story
+
+The [catalog test](../../backends/foundation_ui/examples/component_explorer/tests/integration/story_catalog/related.rs) now opens a fresh document for each of the 84 panels.
+It checks the linked destination, heading, return title and restored link.
+The clean Mac integration run passes all 84 routes in one test.
+A deliberate wrong heading for Label makes the test fail at the expected story.
+Run `cargo test --locked -p component_explorer --test integration story_catalog::related` from the assigned worktree.
+[Issue 2601](https://github.com/ewe-studios/ewe_platform/issues/2601) tracks the relevance of the linked examples separately.
+
+## Component specification review on 19 December 2026
+
+The [golden set](golden-set.md) covers 118 stories and 354 feature documents.
+Each feature keeps its rules and examples under Scenarios. The checks link to those sections.
+The compiler accepts 3,095 cases. The gallery contributes 2,035 cases. The remaining cases include 33 supplemental examples.
+The [comparison](checks/application-contracts/mapping.md) records the earlier review of 275 changed features.
+The story and feature previews use 84 dedicated pages and 26 shared examples. Eight stories have no matching capture.
+The headless Kit check verifies Vertical Carousel focus, arrow keys and the clipped Next target.
+The clean export of `3f397c0d6` passes the story, gallery and visual checks.
+The [lock](spec-lock.json) matches all 592 paths, Git objects, file hashes and working copies.
+Use a merge commit for [pull request 2651](https://github.com/ewe-studios/ewe_platform/pull/2651) to keep the locked ancestor.
+Product work stays on hold. The [Foundation Carousel issue](https://github.com/ewe-studios/ewe_platform/issues/2639) remains open.
+
 ## Headless checks on macOS on 19 December 2026
 
 The headless tests run without a visible window. The private build uses the committed story catalog and excludes the Button icon test registration.

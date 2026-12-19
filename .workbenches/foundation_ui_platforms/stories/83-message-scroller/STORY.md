@@ -13,6 +13,12 @@ Streaming responses and Jumping to messages have separate reading positions.
 
 The newest text comes into view and the view follows the growing reply.
 
+<!-- story-kit-preview-start -->
+[![Light theme. Conversation, Streaming responses](../../design/explorer-review/reference/light/46-messagescroller.jpg)](../../design/explorer-review/reference/light/46-messagescroller.jpg)
+
+Light theme. Conversation, Streaming responses. See the [gallery images and section notes](features/03-story.md#kit-sections-and-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 I read earlier text while the response grows.

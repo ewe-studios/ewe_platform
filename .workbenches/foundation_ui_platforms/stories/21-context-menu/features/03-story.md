@@ -24,14 +24,7 @@ Use the [three region menus and their results](../../19-menu/features/03-story.m
 The first region contains two lines. Both lines and the space between them open the same menu.
 The two lower regions have separate borders and identical short menus.
 
-```gherkin
-Rule: Numbered context commands remain available in nested menus
-Scenario: Use the deepest numbered command
-  Given I open Settings, More, Even More and Deepest from the first region
-  When I choose Leaf 2
-  Then the result reads "You have clicked info: 2"
-  And neither lower region offers Settings
-```
+[See the scenarios for Numbered context commands remain available in nested menus](#scenario-reference-1).
 
 <details>
 <summary>Original drawings at a common scale</summary>
@@ -70,6 +63,19 @@ Feature: Context Menu gallery example
       Given the context menu for area 1 is open
       When I press Escape
       Then the area 1 menu closes and emits no action
+```
+
+<a id="scenario-reference-1"></a>
+
+### Kit reference – Numbered context commands remain available in nested menus
+
+```gherkin
+Rule: Numbered context commands remain available in nested menus
+Scenario: Use the deepest numbered command
+  Given I open Settings, More, Even More and Deepest from the first region
+  When I choose Leaf 2
+  Then the result reads "You have clicked info: 2"
+  And neither lower region offers Settings
 ```
 
 ## Verbs (actions)

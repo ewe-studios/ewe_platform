@@ -13,6 +13,10 @@ I use the component explorer to learn how NavigationStack works.
 
 As an application user, I want to return to a previous page and follow a new route.
 
+<!-- story-kit-preview-start -->
+The inventory has no Kit capture for this example. See the [Kit source and scope](research/01-source.md#reference-images).
+<!-- story-kit-preview-end -->
+
 ## Start
 
 The Kit base showcase has returned to its root page.
