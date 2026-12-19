@@ -2905,3 +2905,11 @@ The [deployment plan](features/05-cloud-hosts/plan.md#two-new-personal-workers-f
 Both private upload packages pass offline checks on the Mac. Each project has its own empty client registry.
 Kiri cannot inspect the required local Linux image. Dark Tower does not answer the connection request.
 No provider write occurs. Verify the guest image before provisioning or requesting another sign-in.
+
+## Private Python services and hosted setup on 19 December 2026
+
+Kiri now reads the guest image. The local [private service check](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services) passes with both owners in one account.
+The extra case uses the local test edit. Issue #2649 tracks cleanup of the remaining containers.
+The first new Worker exists with its public and preview addresses disabled.
+Issue #2650 blocks verification of the bootstrap deployment. Preserve the saved receipt and retry after verification.
+The second deployment waits for the first recovery check.

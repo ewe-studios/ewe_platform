@@ -260,3 +260,7 @@ Kiri reads the approved Python guest image. Resume the two hosted deployments an
 ## 62 · active
 
 The Access plan needs explicit empty routes and secrets lists. The guide now shows both. The local guest check passes. Verify cleanup while the hosted worker prepares both uploads.
+
+## 63 · active
+
+The local guest check passes with complete cleanup. The first protected Worker has no public or preview address. Issue #2650 blocks Access setup because the upload returns a version identifier. Verify the exact deployment before retrying. The second project waits.

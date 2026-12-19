@@ -1920,3 +1920,9 @@ Both original Workers lack the account binding. Their physical names differ from
 Changing only the code cannot make the existing names valid. A new name selects separate storage.
 Each upload must match the final project bindings and container name.
 A successful Kiri version check does not prove that the engine can inspect the local guest image.
+
+## Cloudflare deployment identifiers
+
+The initial upload returns a compact version identifier in the deployment field.
+The deployment detail operation accepts a separate identifier. Adding dashes to the version identifier still returns status 404.
+The active deployment lists the exact uploaded version at 100 percent. Check that relationship before continuing.
