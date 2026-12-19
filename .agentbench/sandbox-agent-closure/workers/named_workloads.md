@@ -69,3 +69,11 @@ Verify current build and independent project records against both deployments be
 Both live Workers lack the account binding and use previous names. Keep them and their data unchanged. New projects require separate owner approval.
 
 Evidence: The provider returns 200 for both original names and 404 for both current names. Account, owner and plane match the original provisioning records. The existing fingerprints match only the earlier names. No provider writes occur.
+
+## 13 · blocked
+
+Provision both approved version 2 Workers under #2636. Preserve all earlier resources. Verify registration and deployment.
+
+## 14 · active
+
+Provision both approved version 2 Workers under #2636. Preserve all earlier resources. Verify registration and deployment.

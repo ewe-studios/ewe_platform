@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 298,
+  "revision": 306,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -432,9 +432,9 @@
       "record": "workers/named_workloads.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Owner approves updating the two hosted Workers while preserving data. Verify deployment compatibility and identity first. Wait for review before publishing.",
-      "status": "blocked",
-      "revision": 12,
+      "assignment": "Provision both approved version 2 Workers under #2636. Preserve all earlier resources. Verify registration and deployment.",
+      "status": "active",
+      "revision": 14,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -468,8 +468,7 @@
       "worktree_name": "sandbox-agent-closure",
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
-      "harness": "codex",
-      "blocker": "The provider returns 200 for both original names and 404 for both current names. Account, owner and plane match the original provisioning records. The existing fingerprints match only the earlier names. No provider writes occur."
+      "harness": "codex"
     },
     "owner_deploy": {
       "name": "owner_deploy",
@@ -1087,9 +1086,9 @@
       "record": "workers/matrix_review.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Confirm current diagnostic evidence for issues #2632 and #2633. Check package commands and affected files. No implementation.",
-      "status": "waiting",
-      "revision": 12,
+      "assignment": "Implement #2633 only in backends/foundation_sandbox. Verify all affected profiles per specification 92 Feature 11.",
+      "status": "active",
+      "revision": 14,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -1242,6 +1241,35 @@
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
+    },
+    "worker_lint": {
+      "name": "worker_lint",
+      "record": "workers/worker_lint.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement #2632 in the Worker library and verify the WebAssembly feature checks.",
+      "status": "active",
+      "revision": 1,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28e72-3a6e-7b62-9930-4178ea021691",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1256,10 +1284,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 96,
+    "sequence": 97,
     "last_event": 56,
     "reviewed_through": 56,
-    "remaining_work": "blocked",
+    "remaining_work": "ready",
     "events": []
   },
   "main_agent": {
@@ -1269,7 +1297,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 51,
+    "revision": 52,
     "resume_required": true,
     "pending": false,
     "history": [

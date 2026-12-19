@@ -75,3 +75,11 @@ Recheck both failing package jobs on master for the repair plan. Keep source fil
 The master review confirms both package failures. Await approval of the Feature 11 repair plan.
 
 Evidence: Jobs 155001047513 and 155001056216 show the missing executor, similar binding names, long function and unused Worker helper.
+
+## 13 · waiting
+
+Implement #2633 only in backends/foundation_sandbox. Verify all affected profiles per specification 92 Feature 11.
+
+## 14 · active
+
+Implement #2633 only in backends/foundation_sandbox. Verify all affected profiles per specification 92 Feature 11.

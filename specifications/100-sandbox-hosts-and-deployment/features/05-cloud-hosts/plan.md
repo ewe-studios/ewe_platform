@@ -456,3 +456,16 @@ A retry checks each saved resource before it continues.
 - Keep a protected endpoint unavailable until Access and the owner binding pass verification.
 - Reopen after a failed Access or container operation. Resume only the missing step after checking ownership.
 - Test interrupted writes, repeated attempts, mismatched identities and isolated hosts with simulated provider responses.
+
+## Two new personal Workers for issue #2636
+
+The owner approves both new deployments on 19 December 2026.
+Keep both earlier Workers, storage, credentials and policies unchanged. This operation has no visual interface changes.
+
+1. Verify the selected account, owner and logical name against each approved project record.
+2. Derive each new provider name from the current version 2 identity. Stop on a conflict.
+3. Provision each new Worker with separate storage and owner access. Keep private receipts outside Git.
+4. Verify the protected endpoint and both identity fields. Register each owner in a separate client directory.
+5. Verify each owner's workload list. Run the two-project deployment checks with distinct responses.
+6. Verify that one owner cannot change the other deployment. Remove only test workloads from this run.
+7. Keep both new Workers for future use. Record any missing publication service or container prerequisite.

@@ -3176,4 +3176,4 @@ The optional native profile passes two of three. The same startup failure occurs
 ## Sandbox package review on 19 December 2026
 
 [Feature 11](features/11-green-the-landing/feature.md#package-repair-plan-for-19-december-2026) covers #2632 and #2633.
-The master jobs confirm both failures. The proposal awaits owner approval. No implementation starts in this review.
+The master jobs confirm both failures. The owner approves implementation of both repairs on 19 December 2026.

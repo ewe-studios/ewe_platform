@@ -216,3 +216,7 @@ The owner approves updates to both hosted Workers for the current identity forma
 ## 51 · active
 
 Issue #2636 cannot use an in-place update. Both verified deployments use earlier names and neither current name exists. Leave both deployments unchanged. Ask the owner about two new control planes with separate storage and the same account, owners and logical names.
+
+## 52 · active
+
+The owner approves both plans. Fix #2632 and #2633. Provision two new Workers under #2636 with separate storage. Preserve the original deployments, data and local test edit.

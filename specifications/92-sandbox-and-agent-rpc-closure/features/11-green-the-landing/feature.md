@@ -106,7 +106,7 @@ Keep #2132 open until the topic reaches master and the master profiles pass.
 ## Package repair plan for 19 December 2026
 
 This proposal covers issues [#2632](https://github.com/ewe-studios/ewe_platform/issues/2632) and [#2633](https://github.com/ewe-studios/ewe_platform/issues/2633).
-Implementation needs owner approval. These changes have no visual interface or design assets.
+The owner approves implementation on 19 December 2026. These changes have no visual interface or design assets.
 
 The [Worker check](https://github.com/ewe-studios/ewe_platform/actions/runs/50254630647/job/155001056216) and
 [sandbox check](https://github.com/ewe-studios/ewe_platform/actions/runs/50254630647/job/155001047513) fail on master at `677b68b5e`.
