@@ -590,3 +590,7 @@ Evidence: .artefacts/editors-review/clean-replay.log
 ## 135 · active
 
 Three workers continue the approved Editor checks in the assigned Mac worktree. The editor_find worker owns the read-only Find controls. The editor_marks worker owns the Decorations tab. The editor_audit worker verifies the combined changes in a clean export. Keep the owner's Explorer window open. Do not send input to it.
+
+## 136 · active
+
+The owner requests cleanup of inactive workers. The [archive](archive/2026-12-19/README.md) keeps 247 reports and the original assignment records. Of these assignments, 138 are complete, 91 are paused, 11 are blocked and 7 are waiting. The registry retains the three active Editor workers. Review the archived reports before you resume any unfinished assignment.
