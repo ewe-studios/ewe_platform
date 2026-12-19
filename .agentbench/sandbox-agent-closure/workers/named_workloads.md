@@ -41,3 +41,11 @@ Evidence: The two-project guide records local coverage. Do not place personal Ac
 The current Worker build passes the offline fixture on the Mac. The shared account case keeps owner bindings and receipts separate. Kiri cannot list images. Hosted acceptance still needs two approved client registrations.
 
 Evidence: At 442bc3a94, offline worker-build --release --no-opt completed in 66 seconds. Node syntax and the local fixture with Wrangler 4.170.0 passed. The fixture rejects cross-owner session and activation requests in one account. The named workload guide links the local check and describes hosted cleanup. Kiri reports version 27.5.1, but says /Volumes/MacSSD/Kiri is unavailable when listing images. No hosted calls.
+
+## 7 · blocked
+
+Find the two saved sandbox test registrations on MacSSD and verify the supported recovery path.
+
+## 8 · active
+
+The owner requests a MacSSD check and registration recovery. Verify test project paths first.

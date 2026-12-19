@@ -200,3 +200,7 @@ Three workers finish their reviews. No worker runs now. The fresh offline build 
 ## 47 · active
 
 The owner asks to continue. Feature 11 now proposes repairs for #2632 and #2633. Await explicit plan approval. Kiri cannot list images. The local environment has no test host or registry selections. This does not establish that earlier sign-ins expire. Preserve the local test.
+
+## 48 · active
+
+The owner requests registration recovery from MacSSD. Both provisioning registry directories are empty. The hosted progress record identifies both restored Workers. The registration review confirms the current identity format. Start each supported Access registration separately. Preserve earlier records. Publishing modules also requires a project authority.
