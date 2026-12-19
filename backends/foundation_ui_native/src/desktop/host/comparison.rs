@@ -141,6 +141,11 @@ pub(super) struct Search {
 }
 
 impl Search {
+    pub(super) fn count(&self) -> (usize, usize) {
+        let count = self.matches.len();
+        (if count == 0 { 0 } else { self.active + 1 }, count)
+    }
+
     pub(super) fn refresh(&mut self, text: &str) {
         self.matches.clear();
         self.active = 0;
@@ -359,8 +364,7 @@ impl Slot {
             }
             Part::Header if pane.find.is_some() => {
                 let search = pane.find.as_ref().expect("Open search");
-                let count = search.matches.len();
-                let current = if count == 0 { 0 } else { search.active + 1 };
+                let (current, count) = search.count();
                 let mut bar = div()
                     .absolute()
                     .left_0()

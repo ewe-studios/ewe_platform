@@ -19,7 +19,14 @@ Both test binaries also pass when they run directly.
 All 46 source, asset and test files match the clean build.
 An offscreen check measures Options in Editor Diff at 640, 1078 and 1320 points.
 All seven letters fit on one line in the 69 by 24 point button.
-Full decoration checks and advanced Find filters in read-only Editor remain open in [issue 2574](https://github.com/ewe-studios/ewe_platform/issues/2574).
+The [follow-up checks](checks/explorer-test-migration/editor.md#check-find-in-read-only-code) cover search in read-only Code and changes to Decorations.
+The search wraps in both directions. Case and whole-word filters change both the count and the highlights.
+The decoration marks follow their text after insertion. Removing Added also removes the plus sign and green background.
+All four focused decoration tests pass in Local and in-process Server modes.
+The combined follow-up passes 11 desktop tests and two signed session tests on macOS.
+One focused test passes after the warning correction. The 12 delivered files match the isolated build.
+The tests check the line colors, frame edges, ranges and marks. The icon shapes still need a visual check.
+At 953 points the page description wraps. The field starts 21 points below the reference position.
 
 ## Responsive desktop navigation
 

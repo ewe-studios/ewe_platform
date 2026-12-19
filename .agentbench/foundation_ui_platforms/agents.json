@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 840,
+  "revision": 849,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -10,9 +10,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Finish Story 33 read-only Find controls and tests under issue 2574. Own native editor integration.",
-      "status": "verifying",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -39,9 +39,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Complete Story 33 Decorations drawing and tracked marks under issue 2574.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -68,9 +68,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Verify Story 33 read-only Find and decoration rendering in the clean export.",
-      "status": "active",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -99,7 +99,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 136,
+    "revision": 139,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -140,10 +140,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 400,
-    "last_event": 150,
-    "reviewed_through": 150,
-    "remaining_work": "ready",
+    "sequence": 403,
+    "last_event": 153,
+    "reviewed_through": 153,
+    "remaining_work": "none",
     "events": []
   }
 }

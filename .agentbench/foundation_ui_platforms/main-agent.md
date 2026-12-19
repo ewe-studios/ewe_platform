@@ -594,3 +594,17 @@ Three workers continue the approved Editor checks in the assigned Mac worktree. 
 ## 136 · active
 
 The owner requests cleanup of inactive workers. The [archive](archive/2026-12-19/README.md) keeps 247 reports and the original assignment records. Of these assignments, 138 are complete, 91 are paused, 11 are blocked and 7 are waiting. The registry retains the three active Editor workers. Review the archived reports before you resume any unfinished assignment.
+
+## 137 · active
+
+Read-only Find passes two desktop runs in Local and in-process Server modes. The checks inspect the highlight colors and the match counts. The independent build combines Find and Decorations. Keep both sets of changes together because they share the renderer.
+
+## 138 · active
+
+Four Decorations tests pass. The narrow description wraps to two lines. The text keeps its position inside the field. The wide view matches the reference positions. Review the combined desktop and signed session results.
+
+## 139 · active
+
+All 11 desktop tests and two signed session tests pass in the isolated Editor build. The focused test passes after the warning correction. All 12 staged files match the export. The owner requests cleanup of inactive workers. Archive the three completed reports. Keep the existing window open. The running build predates these fixes.
+
+Evidence: .artefacts/editor-audit/final.log

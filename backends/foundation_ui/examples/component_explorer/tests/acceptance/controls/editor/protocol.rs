@@ -11,7 +11,15 @@ pub(super) struct Rect {
     pub top: f32,
     pub bottom: f32,
 }
+#[derive(Debug)]
+pub(super) struct Paint {
+    pub rect: Rect,
+    pub rgb: [u8; 3],
+    pub alpha: f32,
+}
 pub(super) trait Panel {
+    fn paint(&mut self) -> Vec<Paint>;
+    fn position(&self, offset: usize) -> (f32, f32);
     fn activate(&mut self, item: &str);
     fn toggle_fold(&mut self, line: usize) -> (String, bool);
     fn click_word(&mut self, word: &str);
