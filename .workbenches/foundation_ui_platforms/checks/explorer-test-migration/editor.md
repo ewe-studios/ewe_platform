@@ -50,3 +50,17 @@ Compare the [Decorations image](../../design/explorer-review/reference/states/ki
 3. Check the fill and all four edges of the frame. Each starts after the label and the space.
 4. Insert a line above Added. The line colors and gutter icons must move with the text.
 5. Delete the Added prefix. Check that the green background and plus sign disappear.
+
+## Check the gutter icons on macOS
+
+Compare the [native Decorations capture](editor-captures/decorations-macos.png) with the [light reference](../../design/explorer-review/reference/states/kit-editor-decorations.png).
+The native capture uses the dark theme and two pixels per point.
+
+| Line | Icon | Native width and height in pixels | Reference width and height in pixels |
+| --- | --- | --- | --- |
+| 10 | Green plus | 16 × 16 | 8 × 8 |
+| 11 | Red minus | 18 × 2 | 8 × 2 |
+| 12 | Filled cyan star | 22 × 22 | 12 × 10 |
+
+The centers have a common horizontal position and 20 points of vertical separation.
+The shapes, order and spacing match. The two themes use different colors.

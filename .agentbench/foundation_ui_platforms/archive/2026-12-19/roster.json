@@ -7401,6 +7401,35 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "editor_icons": {
+      "name": "editor_icons",
+      "record": "workers/editor_icons.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Verify the three rendered Decorations icons in Story 33 against the Kit image for issue 2574.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/editor_icons",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "additional_reports": {
@@ -7410,6 +7439,13 @@
       "editor_audit",
       "editor_find",
       "editor_marks"
+    ]
+  },
+  "icon_review": {
+    "source_revision": 855,
+    "tested_commit": "04a221058e9b0db4374aa2faffce40d7a12176b4",
+    "names": [
+      "editor_icons"
     ]
   }
 }

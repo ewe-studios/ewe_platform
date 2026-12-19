@@ -122,7 +122,7 @@ Review the report before you resume unfinished work.
 - [list_tests](workers/list_tests.md)
 - [local_kit](workers/local_kit.md)
 
-## Completed (141)
+## Completed (142)
 
 - [agentbench_merge](workers/agentbench_merge.md)
 - [alert_tag_tests](workers/alert_tag_tests.md)
@@ -169,6 +169,7 @@ Review the report before you resume unfinished work.
 - [editor_diff_fix](workers/editor_diff_fix.md)
 - [editor_find](workers/editor_find.md)
 - [editor_fix](workers/editor_fix.md)
+- [editor_icons](workers/editor_icons.md)
 - [editor_marks](workers/editor_marks.md)
 - [editors_review](workers/editors_review.md)
 - [evidence_plan](workers/evidence_plan.md)

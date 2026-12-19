@@ -9,6 +9,7 @@ At 953 points, the description uses two lines. Its height changes from 21 to 42 
 The field moves down 21 points. The text stays 19 points below the top of the field.
 The first line therefore has its center at 240. Keep the description visible.
 The renderer draws a frame with four edges. Check each edge and its position.
+Compare the icon centers in points. The Mac capture uses two pixels per point.
 The search tests check the actual painted colors and the count for each filter.
 
 ## Compare the editor with the reference

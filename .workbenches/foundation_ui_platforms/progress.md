@@ -25,7 +25,7 @@ The decoration marks follow their text after insertion. Removing Added also remo
 All four focused decoration tests pass in Local and in-process Server modes.
 The combined follow-up passes 11 desktop tests and two signed session tests on macOS.
 One focused test passes after the warning correction. The 12 delivered files match the isolated build.
-The tests check the line colors, frame edges, ranges and marks. The icon shapes still need a visual check.
+The tests check the line colors, frame edges, ranges and marks. The [Mac capture](checks/explorer-test-migration/editor-captures/decorations-macos.png) confirms the three icon shapes and their 20-point spacing.
 At 953 points the page description wraps. The field starts 21 points below the reference position.
 
 ## Responsive desktop navigation

@@ -612,3 +612,9 @@ Evidence: .artefacts/editor-audit/final.log
 ## 140 · active
 
 The [archive](archive/2026-12-19/README.md) contains all 250 worker reports. It keeps 141 completed, 91 paused, 11 blocked and seven waiting assignments. No worker remains active. Pull request 2663 contains the archive and Editor fixes through dbdd9a067. The original worktree and the running Explorer remain available.
+
+## 141 · active
+
+The separate Mac capture confirms the plus, minus and filled star on lines 10 to 12. Their centers are 20 points apart. The capture uses the dark theme. Archive the completed icon review. No assignment remains active.
+
+Evidence: .workbenches/foundation_ui_platforms/checks/explorer-test-migration/editor-captures/decorations-macos.png
