@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 793,
+  "revision": 796,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -7061,9 +7061,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Repair 2640 in the existing story catalog draft and verify route and return checks.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -7090,8 +7090,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac. Fix 2643 in the Button icon draft and verify headless tests without weakening any assertion.",
-      "status": "active",
-      "revision": 0,
+      "status": "verifying",
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -7150,7 +7150,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 126,
+    "revision": 127,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -7191,10 +7191,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 382,
-    "last_event": 141,
-    "reviewed_through": 141,
-    "remaining_work": "none",
+    "sequence": 383,
+    "last_event": 142,
+    "reviewed_through": 142,
+    "remaining_work": "ready",
     "events": []
   }
 }

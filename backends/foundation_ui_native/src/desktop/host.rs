@@ -3581,6 +3581,10 @@ fn collect_button_keys(
             || matches!(node.kind(), NodeKind::SUBMIT_BUTTON | NodeKind::RADIO)
             || (matches!(node.kind(), NodeKind::BUTTON | NodeKind::CANCEL_BUTTON)
                 && (node.tap_action().is_some()
+                    || super::keyboard::has_class(
+                        node,
+                        foundation_ui::components::Button::PASSIVE_CLASS,
+                    )
                     || super::keyboard::has_class(node, SELECT_ALL_INPUT_CLASS)))
             || (matches!(
                 node.kind(),

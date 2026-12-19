@@ -6,6 +6,14 @@ The owner resumes implementation after the golden set review.
 The [first checks](plans/component-explorer.md#first-implementation-checks) cover catalog return and the [Info button](stories/02-button/plans/03-story.md#info-in-the-icon-row).
 Check the clean export separately from the working drafts. The earlier product hold ends with this instruction.
 
+### Button focus and artwork
+
+The second icon now shows Info at rest. A passive button can accept focus without a tap action.
+Loading shows a spinner and keeps Info in the tab order. Disabled rejects focus.
+The [Button record](checks/explorer-test-migration/button-variants.md#info-focus-and-artwork-on-19-december-2026) lists the reproduction commands.
+All 12 focused desktop tests pass after six failures before the fix. The signed Server test and 43 shared tests pass.
+The tests do not compare final pixel colors or animation speed.
+
 ### Return from a related story
 
 The [catalog test](../../backends/foundation_ui/examples/component_explorer/tests/integration/story_catalog/related.rs) now opens a fresh document for each of the 84 panels.

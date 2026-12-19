@@ -552,3 +552,7 @@ All 3095 examples compile in feature documents. Review the staged inputs, publis
 ## 126 · active
 
 The specification review is complete. The clean export passes. All 592 lock entries match commit 3f397c0d6. Keep product work on hold.
+
+## 127 · active
+
+The catalog test passes on 84 panels. The signed Info test passes. Verify the remaining Save cases and publish the focused Button correction.

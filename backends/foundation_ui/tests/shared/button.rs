@@ -41,3 +41,33 @@ fn button_disables_activation_when_locked() {
     assert_eq!(attribute(&view, "enabled"), Some("false"));
     assert_eq!(attribute(&view, "ewe:on:tap"), None);
 }
+
+#[test]
+fn passive_button_content_keeps_the_label_without_a_server_action() {
+    let button = Button::passive("details", "Details")
+        .with_utility_classes("neutral")
+        .with_selected(true)
+        .with_action_state();
+
+    let layout = button.render_with_content(Html::text("i"), true);
+    let [trigger, face] = layout.children.as_slice() else {
+        panic!("Expected a trigger and a face");
+    };
+    assert_eq!(attribute(trigger, "id"), Some("details"));
+    assert_eq!(attribute(trigger, "a11y_label"), Some("Details"));
+    assert_eq!(attribute(trigger, "enabled"), Some("true"));
+    assert_eq!(attribute(trigger, "checked"), Some("true"));
+    assert_eq!(attribute(trigger, "ewe:on:tap"), None);
+    assert!(trigger.parts.is_empty());
+    assert_eq!(face.text.as_ref().map(|text| text.as_ref()), Some("i"));
+}
+
+#[test]
+fn disabled_passive_button_has_no_activation_or_state() {
+    let button = Button::passive("details", "Details").with_action_state();
+
+    let view = button.render(false);
+    assert_eq!(attribute(&view, "enabled"), Some("false"));
+    assert_eq!(attribute(&view, "ewe:on:tap"), None);
+    assert!(view.parts.is_empty());
+}
