@@ -2151,3 +2151,8 @@ Selecting the lookup at compile time keeps the native path and removes the unuse
 
 The deployment features omit the optional control test module. A registry test can supply its own host interfaces.
 The Access setup helper needs the same feature condition as its only test.
+
+## Independent operator test
+
+The operator includes image verification without the optional image test module on macOS.
+A private directory inside the package keeps each corruption test independent of other feature selections.

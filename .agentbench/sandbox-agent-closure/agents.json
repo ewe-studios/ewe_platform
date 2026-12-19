@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 329,
+  "revision": 332,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1088,9 +1088,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement #2633 only in backends/foundation_sandbox. Verify all affected profiles per specification 92 Feature 11.",
-      "status": "waiting",
-      "revision": 15,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 16,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1278,9 +1278,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own all #2633 Rust changes in foundation_sandbox. Verify the approved plan and report hosted gaps.",
-      "status": "verifying",
-      "revision": 2,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1372,10 +1372,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 104,
-    "last_event": 60,
-    "reviewed_through": 60,
-    "remaining_work": "ready",
+    "sequence": 106,
+    "last_event": 62,
+    "reviewed_through": 62,
+    "remaining_work": "blocked",
     "events": []
   },
   "main_agent": {
@@ -1385,7 +1385,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 59,
+    "revision": 60,
     "resume_required": true,
     "pending": false,
     "history": [

@@ -159,7 +159,8 @@ fn image_verify_rejects_corruption_with_manual_policy() {
     use foundation_sandbox::shared::{images::ImageManifest, spec::GuestArch};
     use sha2::{Digest as _, Sha256};
 
-    let cache = crate::image_directory::TempDir::new("image-verify");
+    let cache = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR"))
+        .expect("create the image verification directory");
     let key = "0123456789abcdef0123456789abcdef";
     let command = || {
         let mut command = Command::new(UNIFIED);

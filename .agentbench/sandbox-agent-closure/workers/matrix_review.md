@@ -87,3 +87,9 @@ Implement #2633 only in backends/foundation_sandbox. Verify all affected profile
 ## 15 · waiting
 
 The review confirms the failing profiles. The worker stops without edits. Transfer the repair to sandbox_lint.
+
+## 16 · completed
+
+The review identifies the original package failures. The implementation workers complete the approved local repairs. Track hosted results on pull request #2644.
+
+Evidence: The Worker passes all five build and lint combinations. The sandbox passes all 38 feature selections on the Mac. External dependency issues #2577 and #447 remain open.

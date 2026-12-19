@@ -248,3 +248,7 @@ Accept the artifact lookup repair for #2645. Nine artifact store tests and all f
 ## 59 · active
 
 The #2646 fixture repair passes both deployment profiles and two provisioning tests. Repeat the single-feature sweep on the final code before accepting the full matrix.
+
+## 60 · active
+
+All configured local package checks pass. The extra Mac guest profile remains under #2642. Verify hosted results on #2644. Kiri cannot inspect images and Dark Tower does not respond. No Cloudflare deployment changes occur. Await access to the engine before provisioning.

@@ -3213,3 +3213,11 @@ Linux runs the named kernel tests. All five sandbox WebAssembly profiles pass af
 The direct provisioning tests now use a registry fixture that rejects process starts and sandbox connections.
 Both tests pass with only `deployment-project-task` enabled.
 The strict checks for that profile and `deploy-cloudflare-cli` pass. All 15 named profiles pass on the Mac.
+
+## Final Mac package checks on 19 December 2026
+
+The #2647 repair gives the image corruption test a private temporary directory without the optional image test module.
+The test rejects corrupt data with only the operator feature enabled.
+All 38 single-feature selections, 15 named profiles and five WebAssembly checks pass for the sandbox.
+The final focused total is 83 sandbox tests. The ten native network tests run separately.
+[Pull request #2644](https://github.com/ewe-studios/ewe_platform/pull/2644) carries the changes. Hosted verification remains open.
