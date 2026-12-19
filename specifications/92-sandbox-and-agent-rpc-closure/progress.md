@@ -3177,3 +3177,11 @@ The optional native profile passes two of three. The same startup failure occurs
 
 [Feature 11](features/11-green-the-landing/feature.md#package-repair-plan-for-19-december-2026) covers #2632 and #2633.
 The master jobs confirm both failures. The owner approves implementation of both repairs on 19 December 2026.
+
+## Worker feature checks on 19 December 2026
+
+The #2632 repair applies the entry feature condition to the personal host helper.
+On Apple silicon, the format check and five strict Clippy runs pass.
+The runs cover default features, no features, each feature alone and both together.
+The offline Worker fixture passes five cases with Wrangler 4.156.2, including separate owners in one account.
+The fixture includes a local test change outside this commit. The hosted check remains open.

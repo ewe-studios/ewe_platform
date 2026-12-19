@@ -2123,3 +2123,9 @@ The Worker entry feature controls the only caller of the personal host helper.
 Runtime Access settings cannot remove an unused function from a build.
 The sandbox package also has distinct failures in test compilation, naming, function length and formatting.
 Run 50254630647 shows why a single profile cannot verify the package.
+
+## Worker build verification on 19 December 2026
+
+The no-default build reproduces the unused helper failure. The default build includes its caller.
+The Mac toolchain linker cannot load its compiler library. The Homebrew WebAssembly linker builds the offline fixture.
+Use the repository package recipe for strict Clippy. Its dependency exclusion keeps the separate drawing warning in #2557 outside this check.

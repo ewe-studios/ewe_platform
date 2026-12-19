@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 317,
+  "revision": 319,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1249,8 +1249,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement #2632 in the Worker library and verify the WebAssembly feature checks.",
-      "status": "active",
-      "revision": 1,
+      "status": "verifying",
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -1356,7 +1356,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 54,
+    "revision": 55,
     "resume_required": true,
     "pending": false,
     "history": [
