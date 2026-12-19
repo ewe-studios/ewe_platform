@@ -204,3 +204,7 @@ The owner asks to continue. Feature 11 now proposes repairs for #2632 and #2633.
 ## 48 · active
 
 The owner requests registration recovery from MacSSD. Both provisioning registry directories are empty. The hosted progress record identifies both restored Workers. The registration review confirms the current identity format. Start each supported Access registration separately. Preserve earlier records. Publishing modules also requires a project authority.
+
+## 49 · active
+
+Both restored projects fail the authenticated identity check. The client requires host_identity and personal_host. The error does not identify the missing field. Issue #2636 tracks verification of the Worker response and compatibility. Keep both deployments and existing records unchanged. The owner must approve any deployment change.

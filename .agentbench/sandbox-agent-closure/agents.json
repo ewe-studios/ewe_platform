@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 286,
+  "revision": 288,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -433,8 +433,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Find the two saved sandbox test registrations on MacSSD and verify the supported recovery path.",
-      "status": "active",
-      "revision": 8,
+      "status": "blocked",
+      "revision": 9,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -468,7 +468,8 @@
       "worktree_name": "sandbox-agent-closure",
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "Both commands exit with code 125 before the extended timeout. Both new registries remain empty. The configured account owns the recorded subdomain. Both latest deployments predate the identity change in #2491. No deployment changes."
     },
     "owner_deploy": {
       "name": "owner_deploy",
@@ -1226,10 +1227,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 92,
-    "last_event": 53,
-    "reviewed_through": 53,
-    "remaining_work": "ready",
+    "sequence": 93,
+    "last_event": 54,
+    "reviewed_through": 54,
+    "remaining_work": "blocked",
     "events": []
   },
   "main_agent": {
@@ -1239,7 +1240,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 48,
+    "revision": 49,
     "resume_required": true,
     "pending": false,
     "history": [

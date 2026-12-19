@@ -49,3 +49,9 @@ Find the two saved sandbox test registrations on MacSSD and verify the supported
 ## 8 · active
 
 The owner requests a MacSSD check and registration recovery. Verify test project paths first.
+
+## 9 · blocked
+
+Both owner sign-ins reach the registration check. Neither control plane reports the required identity. Issue #2636 tracks the blocker. Do not repeat sign-in until the endpoint supports both identities.
+
+Evidence: Both commands exit with code 125 before the extended timeout. Both new registries remain empty. The configured account owns the recorded subdomain. Both latest deployments predate the identity change in #2491. No deployment changes.
