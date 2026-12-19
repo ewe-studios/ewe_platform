@@ -3195,3 +3195,9 @@ The host storage test injects both identifier read and write failures.
 The default, installer, guest with testing, and Cloudflare testing profiles pass strict Clippy.
 The remaining package checks continue. Issue #2641 tracks the network clock type that blocks the default WebAssembly check.
 Issue #2642 records the extra guest profile without default features on macOS.
+
+## Network clock repair for #2641
+
+The network stack now uses the injected clock type for polling and deadlines.
+The direct WebAssembly network check passes. Ten data plane tests pass on Apple silicon.
+The existing device test requires privileges and remains outside the run.

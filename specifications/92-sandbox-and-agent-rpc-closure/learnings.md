@@ -2136,3 +2136,8 @@ The status test dispatches an in-memory request. The same executor as the contai
 Extracting the identifier logic alone leaves the opening function above the line limit.
 The router helper preserves the order of service registration and the direct container calls.
 The pinned formatter reproduces all 43 formatting-only changes. The package checks also require explicit conversion of a test index.
+
+## WebAssembly network clock
+
+The native clock uses the standard instant type. The WebAssembly clock uses a distinct instant type.
+Both the data plane and its callers must use the clock abstraction to keep the deadlines compatible.
