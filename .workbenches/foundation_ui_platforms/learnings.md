@@ -2,6 +2,10 @@
 
 ## Android bindings and strict Clippy checks
 
+The update to syn 3 mixes incompatible syntax types in foundation_macros. The workspace uses syn 2.0.119 again.
+Issue #2702 tracks the migration prerequisites. The Select test reaches the compiler limit through nested asynchronous operations.
+The protocol now uses the same return type for both observation methods.
+
 Web Authentication uses the issuer domain for the relying party identifier and keeps the full origin for validation.
 The rejection tests must initialize their own runtime. The acceptance profile optimizes only Argon2. This preserves password settings and test deadlines.
 The Kit examples use 15 pixels of left padding and 16 pixels of right padding. Equal padding adds one pixel to each frame.
