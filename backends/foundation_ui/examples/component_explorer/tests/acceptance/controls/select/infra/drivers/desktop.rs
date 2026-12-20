@@ -187,9 +187,14 @@ fn read(field: Field, window: &WindowObservation) -> Selection {
 }
 
 impl SelectProtocol for DesktopDriver {
-    async fn open_example_and_observe(&mut self, field: Field) -> Selection {
-        self.open_example(Example::Select).await;
-        read(field, &self.observe(request(field, None)).await)
+    fn open_example_and_observe(
+        &mut self,
+        field: Field,
+    ) -> Pin<Box<dyn Future<Output = Selection> + Send + '_>> {
+        Box::pin(async move {
+            self.open_example(Example::Select).await;
+            read(field, &self.observe(request(field, None)).await)
+        })
     }
     fn act_and_observe<'a>(
         &'a mut self,

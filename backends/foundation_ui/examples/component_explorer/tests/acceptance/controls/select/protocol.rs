@@ -62,7 +62,10 @@ pub(super) enum Action<'a> {
 }
 
 pub(super) trait SelectProtocol {
-    async fn open_example_and_observe(&mut self, field: Field) -> Selection;
+    fn open_example_and_observe(
+        &mut self,
+        field: Field,
+    ) -> Pin<Box<dyn Future<Output = Selection> + Send + '_>>;
     fn act_and_observe<'a>(
         &'a mut self,
         field: Field,
