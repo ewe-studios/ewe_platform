@@ -22,7 +22,6 @@ use crate::shared::control::probe::SlaveProbe;
 use crate::shared::control::send_box;
 use crate::shared::control::{ExitReport, RemoteSandboxOps, SandboxHandle, SandboxInfo};
 use crate::shared::error::{SandboxError, SandboxResult};
-#[cfg(not(target_family = "wasm"))]
 use crate::shared::rpc::messages::ContainerFetchEvent;
 use crate::shared::rpc::messages::{
     CreateEvent, CreateRequest, Empty, ExecEventMsg, ExecInputRequest, ExecInputResponse,
@@ -1809,6 +1808,39 @@ impl crate::shared::control::SandboxProvider for SandboxRpcClient {
     }
 
     #[cfg(not(target_family = "wasm"))]
+    fn workload_status(
+        &self,
+        receipt: crate::shared::guest_deploy::WorkloadReceipt,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadStatus>> {
+        send_box(SandboxRpcClient::workload_status(self, receipt))
+    }
+
+    fn worker_cleanup_claim(
+        &self,
+        request: crate::shared::worker_workload::WorkerCleanupRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::worker_workload::WorkerCleanupBatch>> {
+        send_box(async move {
+            self.client
+                .worker_cleanup_claim(self.rpc_ctx(self.limits.rpc_timeout), Request::new(request))
+                .await
+                .map(|response| response.msg)
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    fn worker_cleanup_ack(
+        &self,
+        ack: crate::shared::worker_workload::WorkerCleanupAck,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        send_box(async move {
+            self.client
+                .worker_cleanup_ack(self.rpc_ctx(self.limits.rpc_timeout), Request::new(ack))
+                .await
+                .map(|_| ())
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
     fn workload_fetch(
         &self,
         id: crate::shared::ids::SandboxId,
@@ -1831,19 +1863,25 @@ impl crate::shared::control::SandboxProvider for SandboxRpcClient {
             else {
                 return Err(SandboxError::StreamLost.into());
             };
-            let body = futures::stream::unfold(Some(stream), |stream| async move {
-                let mut stream = stream?;
-                match stream.receive().await {
-                    Ok(Some(ContainerFetchEvent::Chunk { data })) => Some((Ok(data), Some(stream))),
-                    Ok(Some(ContainerFetchEvent::Head { .. })) => {
-                        Some((Err(SandboxError::StreamLost.into()), None))
+            #[cfg(target_family = "wasm")]
+            let stream = foundation_compact::SendWrapper::new(stream);
+            let body = futures::stream::unfold(Some(stream), |stream| {
+                send_box(async move {
+                    let mut stream = stream?;
+                    match stream.receive().await {
+                        Ok(Some(ContainerFetchEvent::Chunk { data })) => {
+                            Some((Ok(data), Some(stream)))
+                        }
+                        Ok(Some(ContainerFetchEvent::Head { .. })) => {
+                            Some((Err(SandboxError::StreamLost.into()), None))
+                        }
+                        Ok(None) => None,
+                        Err(error) => Some((
+                            Err(SandboxError::from_connect(error.current_context()).into()),
+                            None,
+                        )),
                     }
-                    Ok(None) => None,
-                    Err(error) => Some((
-                        Err(SandboxError::from_connect(error.current_context()).into()),
-                        None,
-                    )),
-                }
+                })
             });
             Ok(crate::shared::container::PortResponse {
                 status,

@@ -33,4 +33,5 @@ pub use slave::{
     UnimplementedSlaveServiceHandler,
 };
 
+#[cfg(all(not(target_family = "wasm"), feature = "worker-publication-service"))]
 pub mod worker_publication;

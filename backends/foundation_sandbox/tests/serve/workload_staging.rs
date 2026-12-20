@@ -403,7 +403,7 @@ async fn initial_receipt_status(
     history: &Path,
 ) -> ReceiptExamples {
     assert!(client
-        .workload_status(WorkloadReceipt { id: "0".repeat(32) })
+        .workload_status(WorkloadReceipt::new("0".repeat(32)))
         .await
         .is_err());
     assert!(!history.exists());

@@ -173,3 +173,7 @@ The owner excludes live Cloudflare sign-in rejection from sandbox acceptance. Th
 ## 34 · active
 
 The owner directs work on #2666 under the December 15 Feature 05 design. Implement ordinary named publication through the local Deployer.
+
+## 35 · active
+
+The locked Worker build and the local release fixture pass. The control plane protects active deployments and lists inactive pending receipts separately. Both saved sessions require renewal before hosted verification.

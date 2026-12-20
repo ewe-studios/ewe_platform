@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 428,
+  "revision": 432,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -434,7 +434,7 @@
       "role": "worker",
       "assignment": "Kiri can list images again. Resume approved provisioning and registration for both new Workers. Preserve the earlier deployments.",
       "status": "active",
-      "revision": 34,
+      "revision": 35,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -1736,7 +1736,7 @@
       "role": "worker",
       "assignment": "Integrate local Worker publication with named native deployment for #2666. Own the native client and its tests on the Mac.",
       "status": "active",
-      "revision": 2,
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1758,7 +1758,7 @@
       "role": "worker",
       "assignment": "Implement local provider publication and cleanup for #2666. Own project_deploy and provider tests on the Mac.",
       "status": "active",
-      "revision": 2,
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [],

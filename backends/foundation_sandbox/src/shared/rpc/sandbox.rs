@@ -24,6 +24,8 @@ use crate::shared::guest_deploy::{
     WorkloadResult, WorkloadStatus, WorkloadUpload,
 };
 
+use crate::shared::worker_workload::{WorkerCleanupAck, WorkerCleanupBatch, WorkerCleanupRequest};
+
 /// The service that runs in the control plane.
 #[service(package = "ewe.sandbox.control.v1", codecs(json))]
 pub trait SandboxService {
@@ -75,6 +77,20 @@ pub trait SandboxService {
         ctx: RpcCtx,
         req: Request<WorkloadReceipt>,
     ) -> ConnectResult<Response<WorkloadStatus>>;
+
+    /// Claims cleanup of retired provider candidates owned by the caller.
+    async fn worker_cleanup_claim(
+        &self,
+        ctx: RpcCtx,
+        req: Request<WorkerCleanupRequest>,
+    ) -> ConnectResult<Response<WorkerCleanupBatch>>;
+
+    /// Records that the local Deployer removes an inactive candidate.
+    async fn worker_cleanup_ack(
+        &self,
+        ctx: RpcCtx,
+        req: Request<WorkerCleanupAck>,
+    ) -> ConnectResult<Response<Empty>>;
 
     /// Accepts one complete build context for service-owned execution.
     async fn image_build(

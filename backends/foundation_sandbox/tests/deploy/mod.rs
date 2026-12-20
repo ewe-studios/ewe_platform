@@ -115,8 +115,11 @@ fn cloudflare_create_keeps_the_transport_open_for_the_boot_deadline() {
     assert!(cloudflare.rpc_timeout > local.rpc_timeout);
 }
 
-#[cfg(feature = "deployment-project-task")]
+#[cfg(feature = "worker-publication-service")]
 mod workload_authority;
+
+#[cfg(feature = "deployment-project-task")]
+pub(crate) mod workload_provider;
 
 #[cfg(feature = "deployment-project-task")]
 mod workload_build;

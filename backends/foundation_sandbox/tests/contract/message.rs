@@ -483,9 +483,7 @@ fn workload_status_is_registered_as_a_unary_procedure() {
 
     let mut router = Router::new();
     register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));
-    let receipt = WorkloadReceipt {
-        id: "fixture-receipt".into(),
-    };
+    let receipt = WorkloadReceipt::new("fixture-receipt".into());
     let request = SimpleIncomingRequest::builder()
         .with_parsed_url("http://test/ewe.sandbox.control.v1.SandboxService/WorkloadStatus")
         .with_proto(Proto::HTTP11)
@@ -503,4 +501,85 @@ fn workload_status_is_registered_as_a_unary_procedure() {
 #[test]
 fn host_report_roundtrip() {
     roundtrip(&host_report());
+}
+
+/// Each receipt and complete plane key selects a different provider script.
+#[test]
+fn worker_publication_destination_binds_the_verified_plane_and_full_receipt() {
+    use foundation_sandbox::host_client::HostIdentity;
+    use foundation_sandbox::shared::ids::SandboxId;
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+    use foundation_sandbox::shared::worker_workload::WorkerPublicationDestination;
+    use sha2::{Digest, Sha256};
+
+    let scope = |key: &PersonalHostKey| {
+        let script = format!("ewe-ph-{}", &key.digest()[..56]);
+        let project = HostIdentity::new(
+            Sha256::new()
+                .chain_update(key.account())
+                .chain_update([0_u8])
+                .chain_update(&script)
+                .finalize()
+                .into(),
+        );
+        (project, format!("https://{script}.fixture.workers.dev"))
+    };
+
+    let account = "a".repeat(32);
+    let first = PersonalHostKey::new(&account, "one@example.test", "edge").unwrap();
+    let second = PersonalHostKey::new(&account, "two@example.test", "edge").unwrap();
+    let receipt: SandboxId = "0123456789ab".parse().unwrap();
+    let another_receipt: SandboxId = "0123456789ac".parse().unwrap();
+    let (first_project, first_endpoint) = scope(&first);
+    let (second_project, second_endpoint) = scope(&second);
+    let first_destination = WorkerPublicationDestination::for_receipt(
+        &first,
+        &first_project,
+        &first_endpoint,
+        &receipt,
+    )
+    .unwrap();
+    assert_eq!(first_destination.script.len(), 63);
+    assert!(first_destination.address.ends_with(".fixture.workers.dev"));
+    assert_ne!(
+        first_destination,
+        WorkerPublicationDestination::for_receipt(
+            &second,
+            &second_project,
+            &second_endpoint,
+            &receipt,
+        )
+        .unwrap()
+    );
+    assert_ne!(
+        first_destination,
+        WorkerPublicationDestination::for_receipt(
+            &first,
+            &first_project,
+            &first_endpoint,
+            &another_receipt,
+        )
+        .unwrap()
+    );
+    assert!(WorkerPublicationDestination::for_receipt(
+        &first,
+        &first_project,
+        &second_endpoint,
+        &receipt,
+    )
+    .is_err());
+    assert!(WorkerPublicationDestination::for_receipt(
+        &first,
+        &second_project,
+        &first_endpoint,
+        &receipt,
+    )
+    .is_err());
+    assert!(WorkerPublicationDestination::for_receipt(
+        &first,
+        &first_project,
+        &format!("{first_endpoint}/?route=foreign"),
+        &receipt,
+    )
+    .is_err());
 }

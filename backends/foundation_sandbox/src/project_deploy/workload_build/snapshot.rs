@@ -113,6 +113,7 @@ pub async fn build_project_worker(
         manifest: described.manifest,
         archive: described.archive,
         bytes,
+        modules: prepared,
     })
 }
 

@@ -2,7 +2,6 @@
 
 use std::collections::BTreeMap;
 use std::future::Future;
-use std::io::Read as _;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -16,9 +15,7 @@ use foundation_deployment_cloudflare::deploy::{
     SecretStore, WorkerDeployment, WorkerModuleKind,
 };
 use foundation_nativeapis::native::vfs::NativeFs;
-use foundation_nativeapis::shared::vfs::OpenMode;
 use foundation_netio::DynNetClient;
-use sha2::{Digest as _, Sha256};
 
 use crate::host_client::HostIdentity;
 use crate::shared::ids::SandboxId;
@@ -30,6 +27,8 @@ use crate::shared::rpc::worker_publication::{
 };
 use crate::shared::sandboxfile::WorkerBase;
 use crate::shared::worker_workload::{WorkerPublication, WorkerPublicationTarget, WorkerWorkload};
+
+use super::workload_provider::verify_modules;
 
 mod route;
 mod stage;
@@ -514,56 +513,9 @@ fn module_kind(content_type: &str) -> Option<WorkerModuleKind> {
     }
 }
 
-async fn verify_modules(
-    files: &NativeFs,
-    workload: &WorkerWorkload,
-    bundle: &PreparedWorkerBundle,
-) -> Result<(), DeployError> {
-    if bundle.main_module != workload.main_module || bundle.modules.len() != workload.modules.len()
-    {
-        return Err(invalid_bundle(
-            "the prepared module list differs from its declaration",
-        ));
-    }
-    for (module, declared) in bundle.modules.iter().zip(&workload.modules) {
-        if module.name != declared.name || module_kind(&declared.content_type) != Some(module.kind)
-        {
-            return Err(invalid_bundle(
-                "the module name or format differs from its declaration",
-            ));
-        }
-        let file = files
-            .open_path_async(module.path.clone(), OpenMode::Read)
-            .await
-            .map_err(module_file_error)?;
-        let maximum = declared.artifact.length.saturating_add(1);
-        let (length, digest) = file
-            .read_with_async(move |reader| {
-                let mut digest = Sha256::new();
-                let length = std::io::copy(&mut reader.take(maximum), &mut digest)?;
-                Ok((length, format!("{:x}", digest.finalize())))
-            })
-            .await
-            .map_err(module_file_error)?;
-        if length != declared.artifact.length || digest != declared.artifact.sha256 {
-            return Err(invalid_bundle(
-                "the module length or checksum differs from its declaration",
-            ));
-        }
-    }
-    Ok(())
-}
-
 fn invalid_bundle(reason: &str) -> DeployError {
     DeployError::InvalidPlan {
         field: "worker.modules".into(),
         reason: reason.into(),
-    }
-}
-
-fn module_file_error(error: impl std::fmt::Display) -> DeployError {
-    DeployError::Io {
-        op: "read a prepared Worker module".into(),
-        message: error.to_string(),
     }
 }

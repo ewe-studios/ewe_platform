@@ -52,11 +52,7 @@ use crate::shared::control::{ExitReport, SandboxHandle, SandboxProvider, Sandbox
 use crate::shared::driver::CreateProgress;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::handles::{ExecEvents, ExecHandle};
-#[cfg(any(
-    feature = "artifacts-remote",
-    all(unix, feature = "images"),
-    all(feature = "native-lan", feature = "deploy-cloudflare-cli")
-))]
+#[cfg(any(feature = "artifacts-remote", all(unix, feature = "images")))]
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
 use crate::shared::images::is_image_key;
@@ -2364,12 +2360,15 @@ async fn stop_or_kill(
                 Ok(client) => client,
                 Err(error) => return named_failure(&error),
             };
-            let host = args.connect.host.as_ref();
-            let report = if kill {
-                client.kill(host, name).await
-            } else {
-                client.stop(host, name).await
-            };
+            crate::cli::deploy::install_worker_deployer(&ctx, &limits);
+            let report = crate::native::workload::stop_workload(
+                &ctx,
+                &client,
+                args.connect.host.as_ref(),
+                name,
+                kill,
+            )
+            .await;
             return match report {
                 Ok(report) => finish_report(&report, require_clean),
                 Err(error) => named_failure(&error),
