@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+A watcher record can start at an unaligned address. Read the header only when the full record fits.
+Reject an incomplete name before advancing the buffer. Reject negative file offsets before conversion.
+
 The browser validates the frame before it attaches the document. At that time the document has no window.
 Use the host window for observation. Send viewport events only for a compatible browser surface.
 Leave space for the complete card footer when the browser scrolls to an action on a narrow screen.

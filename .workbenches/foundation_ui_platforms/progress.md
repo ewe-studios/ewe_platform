@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+Linux reports 22 passing watcher tests and 22 passing file mount tests. The three new regression cases also pass separately.
+Three live mount cases return early because the Kiri container has no /dev/fuse. These results do not verify a live mount.
+
 All ten signed browser Tabs checks pass at 390 and 1320 pixels. The grouped footer, drawing and scrolling checks also pass.
 The clean export repeats all three grouped and rendering checks. The wire package passes 104 tests and JavaScript passes 200.
 Issue #2718 tracks the skipped legacy fixture. Strict Clippy passes for Explorer and the wire package.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 973,
+  "revision": 974,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -55,7 +55,7 @@
       "role": "worker",
       "assignment": "Review stories 80 to 119 against the updated specifications. Verify Avatar groups and native file handling.",
       "status": "verifying",
-      "revision": 4,
+      "revision": 5,
       "resume_required": true,
       "pending": false,
       "history": [],
