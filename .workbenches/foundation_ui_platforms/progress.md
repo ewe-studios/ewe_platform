@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+SQLite passes 22 file and seek tests with all features and again with the SQLite feature alone. The WebAssembly check passes.
+The regression tests cover a failed second chunk, sparse writes, truncation and unchanged file data after rollback.
+
 The [component review](checks/explorer-coverage/component-review.md) covers all 118 component stories. The four review files contain 676 links to local records and source files.
 All link paths resolve. The review separates local drafts from published examples. Execution and visual verification continue.
 

@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+A single insert for all file chunks can exceed the database parameter limit. A failed insert after deletion can lose data.
+The writer now updates chunks and file metadata in one transaction. Each statement uses a fixed number of parameters.
+
 Some draft tests exist only in the local checkout. The component review identifies them without links to unpublished files.
 A shared example can need a sequence of actions. History needs undo and redo checks. Touch selection needs input on a touch surface.
 

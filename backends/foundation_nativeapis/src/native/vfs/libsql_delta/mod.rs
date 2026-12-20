@@ -16,13 +16,13 @@ use crate::shared::vfs::error::{VfsError, VfsResult};
 use crate::shared::vfs::types::{OpenMode, VfsCapabilities, VfsMetadata};
 use foundation_errstacks::ErrorTrace;
 
-use chunking::write_all_chunks_async;
+use chunking::{edit_file, read_chunk_range_async, Edit};
 use file_handle::{SeekableSqliteFile, SqliteDirectory, SqliteFile};
 use path_resolve::{resolve_parent_async, resolve_path_async};
 use types::{next_version_id, pack_version, unpack_version, ChunkConfig, SqliteDentry};
 
 /// Configuration for creating a [`LibsqlDelta`] instance.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct LibsqlDeltaConfig {
     /// Chunk size settings for file data storage.
     pub chunk_config: ChunkConfig,
@@ -37,15 +37,6 @@ pub struct TursoRemoteConfig {
     pub url: String,
     /// Authentication token for the Turso database.
     pub auth_token: String,
-}
-
-impl Default for LibsqlDeltaConfig {
-    fn default() -> Self {
-        Self {
-            chunk_config: ChunkConfig::default(),
-            turso_remote: None,
-        }
-    }
 }
 
 /// SQLite-backed virtual filesystem using `libsql` with delta/overlay support.
@@ -155,7 +146,7 @@ impl LibsqlDelta {
         ctx: Ctx,
     ) -> VfsResult<Self> {
         let conn = db.connect().map_err(err)?;
-        conn.execute_batch(&schema::CREATE_ALL).await.map_err(err)?;
+        conn.execute_batch(schema::CREATE_ALL).await.map_err(err)?;
         if pragmas {
             for pragma in schema::PRAGMAS {
                 conn.execute_batch(pragma).await.map_err(err)?;
@@ -374,8 +365,9 @@ impl AsyncVfsFileSystem for LibsqlDelta {
         if ft != "file" {
             return Err(ErrorTrace::new(VfsError::NotAFile { path }));
         }
-        let size = u64::try_from(row.get::<i64>(1).map_err(err)?).unwrap_or(0);
-        let chunk_size = usize::try_from(row.get::<i64>(2).map_err(err)?).unwrap_or(0);
+        let size = u64::try_from(row.get::<i64>(1).map_err(err)?).map_err(types::range_error)?;
+        let chunk_size =
+            usize::try_from(row.get::<i64>(2).map_err(err)?).map_err(types::range_error)?;
         Ok(SqliteFile {
             db: self.conn.clone(),
             ino,
@@ -429,7 +421,7 @@ impl AsyncVfsFileSystem for LibsqlDelta {
         let updated_at = now_ms(&self.ctx);
         let version_id = next_version_id();
         let chunk_size =
-            i64::try_from(self.chunk_config.default_chunk_size).expect("chunk size overflow");
+            i64::try_from(self.chunk_config.default_chunk_size).map_err(types::range_error)?;
         self.conn
             .execute(
                 "INSERT INTO vfs_dentry (name, parent_ino, file_type, size, permissions, \
@@ -438,7 +430,7 @@ impl AsyncVfsFileSystem for LibsqlDelta {
                 (
                     name.clone(),
                     parent_ino,
-                    mode as i64,
+                    i64::from(mode),
                     version_id.to_vec(),
                     updated_at,
                     updated_at,
@@ -477,7 +469,7 @@ impl AsyncVfsFileSystem for LibsqlDelta {
             db: self.conn.clone(),
             ino,
             mode: OpenMode::Write,
-            chunk_size: chunk_size as usize,
+            chunk_size: self.chunk_config.default_chunk_size,
             size: 0,
             ctx: self.ctx.clone(),
         })
@@ -519,30 +511,30 @@ impl AsyncVfsFileSystem for LibsqlDelta {
         if !self.exists_async(path.clone()).await? {
             drop(self.create_async(path.clone(), 0o644).await?);
         }
-        let ino = resolve_path_async(self.conn.clone(), path).await?;
-        write_all_chunks_async(
+        let file = self.open_async(path, OpenMode::Write).await?;
+        edit_file(
             &self.conn,
-            ino,
-            &data,
-            self.chunk_config.default_chunk_size,
+            file.ino,
+            file.chunk_size,
+            Edit::Replace(&data),
             &self.ctx,
         )
         .await
     }
 
     async fn read_file_async(&self, path: String) -> VfsResult<Vec<u8>> {
-        let dentry = self.stat_async(path.clone()).await?;
-        let ino = resolve_path_async(self.conn.clone(), path).await?;
-        let stmt = self
-            .conn
-            .prepare("SELECT data FROM vfs_chunks WHERE ino = ? ORDER BY chunk_idx")
-            .await
-            .map_err(err)?;
-        let mut rows = stmt.query([ino]).await.map_err(err)?;
-        let mut result = Vec::with_capacity(dentry.size as usize);
-        while let Some(row) = rows.next().await.map_err(err)? {
-            result.extend(row.get::<Vec<u8>>(0).map_err(err)?);
-        }
+        let file = self.open_async(path, OpenMode::Read).await?;
+        let size = usize::try_from(file.size).map_err(types::range_error)?;
+        let mut result = vec![0; size];
+        read_chunk_range_async(
+            &self.conn,
+            file.ino,
+            file.size,
+            file.chunk_size,
+            &mut result,
+            0,
+        )
+        .await?;
         Ok(result)
     }
 }
@@ -572,8 +564,7 @@ impl AsyncDeltaStore for LibsqlDelta {
                 .collect::<Vec<_>>()
                 .join(", ");
             let sql = format!(
-                "INSERT OR REPLACE INTO vfs_whiteout_prefixes (prefix, path, version_id) VALUES {}",
-                placeholders
+                "INSERT OR REPLACE INTO vfs_whiteout_prefixes (prefix, path, version_id) VALUES {placeholders}"
             );
             let version_bytes = version_id.to_vec();
             let mut values: Vec<libsql_backend::Value> = Vec::with_capacity(prefixes.len() * 3);

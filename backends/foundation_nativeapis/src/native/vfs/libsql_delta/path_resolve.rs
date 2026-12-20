@@ -1,4 +1,4 @@
-//! Path resolution for LibsqlDelta.
+//! Path resolution for `LibsqlDelta`.
 
 use std::sync::Arc;
 
@@ -55,7 +55,7 @@ pub async fn resolve_parent_async(conn: Arc<Connection>, path: String) -> VfsRes
     let parent_ino = if parent_path.is_empty() {
         1
     } else {
-        resolve_path_async(conn.clone(), format!("/{}", parent_path)).await?
+        resolve_path_async(conn.clone(), format!("/{parent_path}")).await?
     };
     Ok((parent_ino, leaf_name.to_string()))
 }
