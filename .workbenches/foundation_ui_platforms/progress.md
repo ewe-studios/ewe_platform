@@ -4,8 +4,11 @@
 
 The [Attachment plan](stories/77-attachment/plans/03-story.md#desktop-audit-for-issue-2750) covers five sections.
 [Issue 2750](https://github.com/ewe-studios/ewe_platform/issues/2750) tracks the difference between the published file and the Kit examples.
-Three workers implement the gallery, native desktop behavior and checks.
-The reference images show the design. The two delivery modes still need verification.
+All 72 native visual checks pass on the Mac. Strict Clippy checks pass for the native library and visual tests.
+The native host supports hover controls, nested actions, progress rings and scroll fades.
+The [Mac comparison](stories/77-attachment/checks/04-acceptance/desktop/results.md) covers 20 captures. All 55 examples pass in each mode.
+Six integration checks, twelve workflow checks and the draft retry check pass.
+[Pull request 2754](https://github.com/ewe-studios/ewe_platform/pull/2754) adds the implementation after the plan merges.
 
 ## AlertDialog desktop on 20 December 2026
 

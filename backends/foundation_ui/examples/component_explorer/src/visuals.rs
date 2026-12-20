@@ -133,6 +133,34 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/info.svg"),
     ),
     (
+        "/explorer-media/sdk.svg",
+        include_bytes!("../web/explorer-media/sdk.svg"),
+    ),
+    (
+        "/explorer-media/file-text.svg",
+        include_bytes!("../web/explorer-media/file-text.svg"),
+    ),
+    (
+        "/explorer-media/refresh-cw.svg",
+        include_bytes!("../web/explorer-media/refresh-cw.svg"),
+    ),
+    (
+        "/explorer-media/ban.svg",
+        include_bytes!("../web/explorer-media/ban.svg"),
+    ),
+    (
+        "/explorer-media/circle-check.svg",
+        include_bytes!("../web/explorer-media/circle-check.svg"),
+    ),
+    (
+        "/explorer-media/play.svg",
+        include_bytes!("../web/explorer-media/play.svg"),
+    ),
+    (
+        "/explorer-media/spinner.svg",
+        include_bytes!("../web/explorer-media/spinner.svg"),
+    ),
+    (
         "/explorer-media/triangle-alert.svg",
         include_bytes!("../web/explorer-media/triangle-alert.svg"),
     ),

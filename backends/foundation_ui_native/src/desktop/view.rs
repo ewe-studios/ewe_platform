@@ -743,6 +743,7 @@ fn apply(
             match (node.kind, row.event) {
                 (
                     NodeKind::BUTTON
+                    | NodeKind::STACK
                     | NodeKind::SUBMIT_BUTTON
                     | NodeKind::CANCEL_BUTTON
                     | NodeKind::RADIO,
@@ -947,6 +948,7 @@ fn set_property(
             if matches!(
                 node.kind,
                 NodeKind::BUTTON
+                    | NodeKind::STACK
                     | NodeKind::TEXT_INPUT
                     | NodeKind::SEARCH_INPUT
                     | NodeKind::TEXTAREA
@@ -1244,7 +1246,7 @@ impl DesktopNode {
         self.hidden
     }
 
-    /// The registered tap action and its event input for an enabled button.
+    /// The registered tap action and its event input for an enabled control.
     #[must_use]
     pub fn tap_action(&self) -> Option<(&str, EventInput)> {
         let reference = self.tap.as_deref().filter(|_| {

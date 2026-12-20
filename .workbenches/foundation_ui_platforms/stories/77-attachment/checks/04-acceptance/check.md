@@ -11,16 +11,16 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 
 ## Desktop verification
 
-Compare [section geometry and paint](visuals.md). Run 23 Rust cases per mode. They cover 55 gallery examples.
-Check the signed delivery path separately if the runner cannot confirm signing.
+Compare [section geometry and paint](visuals.md). Run 55 Rust cases per mode. Each example starts with a fresh gallery.
+Run the signed session test `signed_attachment_actions_keep_the_gallery_in_order` for the server actions.
 Use the desktop headless target with the Attachment filter. Record host, mode, case, observed result and capture.
 The driver expects named Attachment parts. A missing part fails its comparison.
-Do not substitute the draft workflow for the gallery. Product verification remains open.
+Check the mutable draft separately in the Messages category preview.
 
 Case 18 measures the page heading and description and compares the five sections. Only case 21 compares the page description text.
 
-The Rust case `hover_removal` checks each card in sequence. It starts with the pointer on the page title.
-It checks the hover result before moving back to the title. Keep the same card and window for both steps.
+Each removal outline starts on the page title. The taller window keeps the title visible above all cards.
+The leave cases check the cross before moving the pointer back to the title.
 The table groups outline rows by action. Each row names one card in [the gallery examples](../../features/03-story.md#scenarios).
 
 Sizes displays four fixed cards together. Cases 7 and 20 compare them. Kit has no size selector or size transitions.
@@ -50,7 +50,25 @@ The module includes its driver directly. Register only the control module in the
 | 19 | Hover over the failed Q3 statement.pdf | `failed_statement` |
 | 20 | Read the metadata beneath each filename | `size_metadata` |
 | 21 | Read the Attachment page description | `page_description` |
-| 22–35 | Reveal Remove on the `<card>` | `hover_removal` |
-| 36–49 | Leave the `<card>` | `hover_removal` |
-| 50–54 | Inspect the `<card>` without removal | `hover_removal` |
+| 22–35 | Reveal Remove on the `<card>` | `reveal_remove` |
+| 36–49 | Leave the `<card>` | `leave_card` |
+| 50–54 | Inspect the `<card>` without removal | `without_removal` |
 | 55 | Compare the upload rings | `upload_rings` |
+
+## Mac verification on 20 December 2026
+
+All 55 cases pass locally. All 55 cases pass with the in-process server. No cases are ignored.
+The headless window measures 1141 × 900 pixels. The removal outlines use a 1141 × 2000 window.
+These checks measure rendered elements and pointer responses. Compare the captures separately for visual differences.
+
+The six integration checks pass. The signed session keeps all eight cards in order after both retries and both preview actions.
+The desktop draft rejects a late upload result after removal. Reset restores the retry action.
+All 12 workflow checks pass. The base retry test also rejects late completion.
+
+Run the gallery from the project root.
+
+```sh
+cargo test --locked --profile uat -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- attachment::desktop:: --test-threads=1
+cargo test --locked --profile uat -p component_explorer --features desktop-headless-acceptance --test integration -- signed_attachment removed_draft_attachment
+cargo test --locked --profile uat -p foundation_ui --test ui_base a_retry_ignores_old_or_removed_attempts
+```

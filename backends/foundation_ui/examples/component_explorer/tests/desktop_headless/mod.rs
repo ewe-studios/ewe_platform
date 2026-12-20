@@ -17,6 +17,8 @@ mod accordion;
 mod alert;
 #[path = "../acceptance/controls/alert_dialog/mod.rs"]
 mod alert_dialog;
+#[path = "../acceptance/controls/attachment/mod.rs"]
+mod attachment;
 #[path = "../acceptance/controls/avatar/mod.rs"]
 mod avatar;
 #[path = "../integration/panels/avatar_simulated_desktop.rs"]

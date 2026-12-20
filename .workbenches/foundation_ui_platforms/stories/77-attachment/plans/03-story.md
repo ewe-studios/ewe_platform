@@ -29,7 +29,7 @@ Run the [writing check](../checks/01-coverage/check.md) separately.
 ## Desktop audit for issue 2750
 
 Revision `eed85d97f` shows one draft file. Keep draft commands separate from gallery actions.
-The gallery shows fixed samples. Each action produces one message and keeps the sample order and state.
+The gallery shows fixed samples. Retry and preview actions each show one message. Remove keeps all eight samples and shows no message.
 
 ![Light gallery](../../../design/explorer-review/reference/light/05-attachment.jpg)
 ![Lower sections](../../../design/explorer-review/reference/light/05-attachment-page2.jpg)

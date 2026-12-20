@@ -202,12 +202,16 @@ macro_rules! owned_workflow_examples {
             }
             ATTACHMENT(Frames) {
                 _ => Activate(Panel(PanelName::Attachment)), [],
-                _ => Activate(AttachmentFileRetry), [],
-                _ => Activate(AttachmentFileRemove), [],
-                completing_a_retry_after_removal_leaves_the_file_absent =>
-                    Activate(AttachmentCompleteRetry), [Shown(AttachmentFile, false)],
-                resetting_the_attachment_example_restores_the_file =>
-                    Activate(AttachmentReset), [Shown(AttachmentFile, true)],
+                retrying_the_photo_keeps_the_statement_retry_available =>
+                    Activate(AttachmentPhotoRetry), [
+                        Text(AttachmentNotification, "Retrying photo.png…"),
+                        Shown(AttachmentStatementRetry, true),
+                    ],
+                retrying_the_statement_identifies_that_file =>
+                    Activate(AttachmentStatementRetry), [
+                        Text(AttachmentNotification, "Retrying Q3 statement.pdf…"),
+                        Shown(AttachmentPhotoRetry, true),
+                    ],
             }
             BUBBLE(Frames) {
                 _ => Activate(Panel(PanelName::Bubble)), [],

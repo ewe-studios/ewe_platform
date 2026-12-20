@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1052,
+  "revision": 1055,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -384,9 +384,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own attachment-product for issue 2750 and verify the approved Attachment plan on Mac.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -428,9 +428,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own attachment-tests for issue 2750 and verify the approved Attachment plan on Mac.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -452,7 +452,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 177,
+    "revision": 178,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -493,9 +493,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 489,
-    "last_event": 201,
-    "reviewed_through": 201,
+    "sequence": 491,
+    "last_event": 203,
+    "reviewed_through": 203,
     "remaining_work": "ready",
     "events": []
   }

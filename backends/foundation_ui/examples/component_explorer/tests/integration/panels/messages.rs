@@ -7,19 +7,30 @@ use super::{
 };
 
 // WHY: Message commands must update the named sample without replacing the conversation.
-// WHAT: Exercise retry and remove, reaction, diff navigation, and streaming.
+// WHAT: Exercise gallery actions, reaction, diff navigation, and streaming.
 #[valtron_test]
 async fn message_details_use_named_document_and_conversation_actions() {
     let (core, mut attachment) = open("Attachment").await;
-    tap(&core, &mut attachment, "attachment-file-retry").await;
-    tap(&core, &mut attachment, "attachment-file-remove").await;
-    tap(&core, &mut attachment, "attachment-complete-retry").await;
-    let snapshot: Value = serde_json::from_str(&attachment.snapshot_json()).unwrap();
-    assert!(!snapshot["nodes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|node| node["props"]["ID"] == "attachment-file"));
+    tap(
+        &core,
+        &mut attachment,
+        "attachment-composer-image-failed-retry",
+    )
+    .await;
+    assert_eq!(
+        named(&attachment, "attachment-notification")["text"],
+        "Retrying photo.png…"
+    );
+    tap(
+        &core,
+        &mut attachment,
+        "attachment-composer-file-failed-retry-link",
+    )
+    .await;
+    assert_eq!(
+        named(&attachment, "attachment-notification")["text"],
+        "Retrying Q3 statement.pdf…"
+    );
 
     let (core, mut bubble) = open("Bubble").await;
     tap(&core, &mut bubble, "bubble-react").await;
@@ -41,4 +52,22 @@ async fn message_details_use_named_document_and_conversation_actions() {
         named(&stream, "message-scroller-reply")["text"],
         "The sample response is ready."
     );
+}
+
+#[valtron_test]
+async fn removed_draft_attachment_rejects_late_completion_and_resets() {
+    let (core, mut attachment) = open("gallery-category").await;
+    tap(&core, &mut attachment, "category-messages").await;
+    tap(&core, &mut attachment, "gallery-attachment-file-retry").await;
+    tap(&core, &mut attachment, "gallery-attachment-file-remove").await;
+    tap(&core, &mut attachment, "gallery-attachment-complete-retry").await;
+    let snapshot: Value = serde_json::from_str(&attachment.snapshot_json()).unwrap();
+    assert!(!snapshot["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|node| node["props"]["ID"] == "gallery-attachment-file"));
+
+    tap(&core, &mut attachment, "gallery-attachment-reset").await;
+    assert!(named(&attachment, "gallery-attachment-file-retry")["actions"]["TAP"].is_string());
 }

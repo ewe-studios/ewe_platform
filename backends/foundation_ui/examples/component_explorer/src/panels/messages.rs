@@ -27,6 +27,7 @@ use super::{
     Category, Panel, Site,
 };
 
+mod attachment_gallery;
 mod editor;
 mod editor_diff;
 
@@ -43,6 +44,7 @@ const INITIAL_DRAFT: &str = "I will review the brief.";
 )]
 pub(super) struct State {
     attachment: Option<Attachment>,
+    attachment_notice: Option<&'static str>,
     held: Option<AttachmentAttempt>,
     reaction: bool,
     copied: Option<String>,
@@ -90,6 +92,13 @@ impl<const SERVER: bool> Family for Samples<SERVER> {
             ("Attachment", "reset") => {
                 state.attachment = None;
                 state.held = None;
+            }
+            ("Attachment", command) if command.ends_with("-remove") => return Ok(Update::None),
+            ("Attachment", command) => {
+                let Some(message) = attachment_gallery::feedback(command) else {
+                    return Err(input_error("Choose a visible attachment action"));
+                };
+                state.attachment_notice = Some(message);
             }
             ("Bubble", "react") => state.reaction = !state.reaction,
             ("Bubble", "reset") => state.reaction = false,
@@ -421,12 +430,21 @@ fn message_scroller<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
 fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
-    _surface: MountSurface,
+    surface: MountSurface,
     site: Site,
     key: &'static str,
 ) -> Html {
     let state = &document.panel_state.messages;
     let content = match key {
+        "Attachment"
+            if surface == MountSurface::Native
+                && matches!(site, Site::Detail)
+                && ctx
+                    .get::<foundation_ui_wire::Platform>()
+                    .is_some_and(|value| *value == foundation_ui_wire::Platform::Desktop) =>
+        {
+            return attachment_gallery::render::<SERVER>(state.attachment_notice);
+        }
         "Attachment" => attachment_sample::<SERVER>(state, ctx),
         "Bubble" => bubble::<SERVER>(state, ctx),
         "Clipboard" => clipboard::<SERVER>(state, ctx),
@@ -448,7 +466,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Attachment",
         |ctx| foundation_i18n::text!(ctx, "Attachment"),
-        |ctx| foundation_i18n::text!(ctx, "Retry and remove a failed sample file."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Composable file and media attachments with lifecycle states and actions."
+            )
+        },
         "message-held-retry",
         Category::Messages,
         [render::<false>, render::<true>],
