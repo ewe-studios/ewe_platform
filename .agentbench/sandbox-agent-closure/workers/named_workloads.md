@@ -149,3 +149,27 @@ The owner approves the additional sign-in and publication checks. Use separate c
 The cross-owner sign-in requires another browser response. The publication checks need the service in #2666.
 
 Evidence: On macOS the temporary client waits 600 seconds and exits with status 125. It saves no registration. The timeout cannot confirm denial. Both original registrations remain intact.
+
+## 29 · active
+
+The owner confirms availability for one isolated Cloudflare Access sign-in retry.
+
+## 30 · waiting
+
+The isolated retry with native-lan times out after 600 seconds. No callback or signed request arrives. The client saves no registration. The worker removes the empty temporary directories. The browser result remains unknown.
+
+## 31 · active
+
+Project A excludes the owner of project B. The worker checks code delivery on project B with an isolated client.
+
+## 32 · waiting
+
+Project B accepts its owner through email sign-in. Registration exits with status zero. The worker removes the temporary client and preserves both registries. Project A excludes that address. Email delivery cannot verify a signed denial. Issue 2666 remains open.
+
+## 33 · waiting
+
+The owner excludes live Cloudflare sign-in rejection from sandbox acceptance. The policy and email results match. No signed request runs. Feature 05 requires the local Deployer and existing control plane. JavaScript, WebAssembly and Rust still need verification without a separate publisher.
+
+## 34 · active
+
+The owner directs work on #2666 under the December 15 Feature 05 design. Implement ordinary named publication through the local Deployer.

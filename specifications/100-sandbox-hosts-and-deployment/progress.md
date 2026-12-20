@@ -2954,4 +2954,22 @@ The live check excludes signed cross-owner requests and publication of JavaScrip
 
 The Mac uses a separate client for the [cross-owner check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).
 The browser callback times out after 600 seconds. The client saves no registration. Both original registrations remain intact.
-Issue #2666 tracks the publication service that the other three workload formats need.
+Issue #2666 tracks ordinary deployment without a separate publication service.
+JavaScript, split WebAssembly, and Rust still need hosted verification through the existing local Deployer.
+[Feature 05 publication plan](features/05-cloud-hosts/plan.md#personal-deployment-through-the-existing-control-plane)
+
+## Access email delivery check on 20 December 2026
+
+A read-only policy check confirms that the second project permits its owner's exact email address.
+The first project's exact-email allow policy excludes that address.
+On macOS, the second owner receives a code and completes sign-in with a fresh private client.
+The operator saves the temporary registration. The check removes that client directory and preserves both permanent registrations.
+The owner reports no code for the first project. Cloudflare enforces delivery with each application’s Access policy.
+The owner accepts policy verification and permitted-owner sign-in for hosted acceptance.
+The hosted check sends no signed cross-owner request. The local signed fixture remains the Worker authorization check.
+[Access email delivery check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-access-email-delivery)
+
+## Named Worker deployment on 20 December 2026
+
+The [Rust Worker guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) and the deployment example select version 0.4.0 for issue #2693.
+The version matches the local deployment crate. The three hosted formats still need verification under #2666.
