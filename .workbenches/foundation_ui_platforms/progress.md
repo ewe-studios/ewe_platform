@@ -12,6 +12,9 @@ All 90 native checks pass with the scroll regression. Selection keeps 6 February
 
 All three Calendar frames match the reference dimensions in both simulated themes. The WebAssembly build check passes.
 
+All 91 Calendar Explorer checks pass. Both desktop windows connect to the rebuilt server on port 8191.
+The Mac is locked. Compare both themes in the live windows when the Mac is available.
+
 ## Button desktop on 20 December 2026
 
 The [Button audit](stories/02-button/plans/03-story.md#desktop-audit-for-issue-2776) covers all twelve sections.

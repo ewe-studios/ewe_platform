@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1131,
+  "revision": 1133,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -956,9 +956,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Worker /root/attachment_tests handles calendar-tests on the Mac for issue 2781.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -980,7 +980,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 202,
+    "revision": 203,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1021,9 +1021,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 522,
-    "last_event": 227,
-    "reviewed_through": 227,
+    "sequence": 523,
+    "last_event": 228,
+    "reviewed_through": 228,
     "remaining_work": "ready",
     "events": []
   }

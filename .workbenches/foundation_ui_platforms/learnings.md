@@ -11,6 +11,8 @@ A named scroll region can move horizontally without a visible scrollbar. Save it
 
 Native views use the host time zone. WebAssembly uses Coordinated Universal Time unless the host supplies CalendarToday.
 
+The 39 examples run in both modes. The 11 integration checks and two signed session checks cover separate outcomes.
+
 ## Button desktop on 20 December 2026
 
 The section count alone misses layout and behavior differences. Check the menus, joined borders and loading symbols separately.
