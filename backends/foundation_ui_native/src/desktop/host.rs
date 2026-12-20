@@ -712,6 +712,7 @@ struct Surface {
     popups: BTreeMap<String, Vec<u32>>,
     overlay_input: overlay_input::State,
     color_preview: Option<color_input::Preview>,
+    rating_hover: Option<u32>,
     #[cfg(feature = "desktop-headless-tests")]
     measured_bounds: headless::MeasuredBounds,
     #[cfg(feature = "desktop-headless-tests")]
@@ -789,6 +790,7 @@ impl Surface {
             popups: view.popup_index(),
             overlay_input: overlay_input::State::default(),
             color_preview: None,
+            rating_hover: None,
             #[cfg(feature = "desktop-headless-tests")]
             measured_bounds: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
@@ -1276,6 +1278,9 @@ impl Surface {
         }
         if let Some(target) = self.view.radio_group_key_target(focused, key) {
             self.focus_node(target.id(), window, cx);
+            if super::keyboard::has_class(target, "rating-star") {
+                return true;
+            }
             if let Some((action, event)) = target.tap_action() {
                 self.activate(action.to_owned(), event, window, cx);
             }
@@ -3453,6 +3458,7 @@ fn render_switch(
         &surface.utilities,
         viewport,
     );
+    let control = overlay_input::trigger(control, node, surface, cx);
     #[cfg(feature = "desktop-headless-tests")]
     if let Some(name) = node.name() {
         let mut accessible = accesskit::Node::new(Role::Switch);
@@ -3578,7 +3584,8 @@ fn render_checkbox(
     } else {
         control.opacity(0.6)
     };
-    let mut control = style::apply(control, node, &surface.utilities, viewport);
+    let control = style::apply(control, node, &surface.utilities, viewport);
+    let mut control = overlay_input::trigger(control, node, surface, cx);
     #[cfg(feature = "desktop-headless-tests")]
     if let Some(name) = node.name() {
         // The debug tree omits this flag. Read the same node properties as the platform adapter.
@@ -3653,15 +3660,26 @@ fn render_toggle(
     bind_checked_control(button, node, action, surface, cx)
 }
 
-fn render_radio(
+fn radio_content(
     view: Stateful<Div>,
     node: &DesktopNode,
     surface: &Surface,
     viewport: style::Viewport,
     direction: DesktopDirection,
     cx: &Context<Surface>,
-) -> AnyElement {
+) -> Stateful<Div> {
     let selected = node.is_checked();
+    if let [icon] = node.children() {
+        if icon.kind() == NodeKind::IMAGE {
+            return style::apply(
+                view.flex().flex_none().items_center().justify_center(),
+                node,
+                &surface.utilities,
+                viewport,
+            )
+            .children(element(icon, surface, viewport, direction, cx));
+        }
+    }
     let outline = if viewport.dark {
         gpui::white()
     } else {
@@ -3696,14 +3714,6 @@ fn render_radio(
         &surface.utilities,
         viewport,
     )
-    .role(Role::RadioButton)
-    .aria_label(node.label().unwrap_or_default().to_owned())
-    .aria_toggled(if selected {
-        Toggled::True
-    } else {
-        Toggled::False
-    })
-    .aria_disabled(!node.is_enabled())
     .child(indicator);
     if let Some(font) = font {
         radio = radio.text_size(px(font));
@@ -3726,6 +3736,27 @@ fn render_radio(
     } else {
         radio = radio.children(node.label().map(str::to_owned));
     }
+    radio
+}
+
+fn render_radio(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    surface: &Surface,
+    viewport: style::Viewport,
+    direction: DesktopDirection,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let selected = node.is_checked();
+    let mut radio = radio_content(view, node, surface, viewport, direction, cx)
+        .role(Role::RadioButton)
+        .aria_label(node.label().unwrap_or_default().to_owned())
+        .aria_toggled(if selected {
+            Toggled::True
+        } else {
+            Toggled::False
+        })
+        .aria_disabled(!node.is_enabled());
     #[cfg(feature = "desktop-headless-tests")]
     if let Some(name) = node.name() {
         let mut accessible = accesskit::Node::new(Role::RadioButton);
@@ -3738,6 +3769,21 @@ fn render_radio(
     let action = node.tap_action();
     if node.is_enabled() {
         radio = radio.focusable().tab_stop(true);
+        if super::keyboard::has_class(node, "rating-star") {
+            let star = node.id();
+            radio = radio
+                .border_2()
+                .border_color(gpui::transparent_black())
+                .on_hover(cx.listener(move |surface, entered: &bool, _, cx| {
+                    if *entered {
+                        surface.rating_hover = Some(star);
+                    } else if surface.rating_hover == Some(star) {
+                        surface.rating_hover = None;
+                    }
+                    cx.notify();
+                }))
+                .focus(|style| style.border_color(gpui::rgb(0x0025_63eb)));
+        }
     } else {
         radio = radio.opacity(0.6);
     }

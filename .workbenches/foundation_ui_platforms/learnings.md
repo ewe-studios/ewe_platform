@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The native checkbox and switch bypassed the shared tooltip trigger. Bind hover events when the host builds each control.
+Check keyboard focus and pointer actions separately. A successful click does not prove correct placement.
+
 Authentication declares 19 features. Some features enable others. The old planner runs 47,600 combinations for each step.
 A separate feature can return through a default feature or another alias. Check all dependencies before building the combined group.
 

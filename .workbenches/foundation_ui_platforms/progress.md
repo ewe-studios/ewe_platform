@@ -2,6 +2,11 @@
 
 ## Android bindings and strict Clippy checks
 
+The seven approved Explorer panels use the Kit layouts. Local and signed Server modes match all 68 measured horizontal edges at 1141 × 1399.
+All 359 named entries have the same labels and bounds in both modes. Two native interaction tests and nine focused headless tests pass.
+Strict Clippy passes with all Explorer features and targets. The desktop acceptance tests compile.
+The checks measure geometry. They do not verify every pixel. Some frames measure 855 pixels instead of 854.
+
 The package runner uses all features by default. The separate-features list names the features that run individually.
 The Linux plan selects all features for 143 packages. Four packages split incompatible features. Ten use special test profiles.
 All 25 planner tests and 91 script tests pass. Authentication starts one test command.

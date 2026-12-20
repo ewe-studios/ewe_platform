@@ -780,8 +780,11 @@ fn apply(
             let kind = find(nodes, row.child_id)?.node.kind;
             let parent = find(nodes, row.parent_id)?;
             if parent.node.kind == NodeKind::RADIO {
-                if kind != NodeKind::TEXT || !parent.children.is_empty() {
-                    return Err(malformed("A radio accepts only one text description"));
+                if !matches!(kind, NodeKind::TEXT | NodeKind::IMAGE) || !parent.children.is_empty()
+                {
+                    return Err(malformed(
+                        "A radio accepts only one text description or one icon",
+                    ));
                 }
             } else if !is_container(parent.node.kind) {
                 return Err(malformed("Only a container can contain child controls"));
@@ -1233,10 +1236,12 @@ impl DesktopNode {
     /// The registered tap action and its event input for an enabled button.
     #[must_use]
     pub fn tap_action(&self) -> Option<(&str, EventInput)> {
-        let reference = self
-            .tap
-            .as_deref()
-            .filter(|_| self.enabled && (self.kind != NodeKind::RADIO || !self.checked))?;
+        let reference = self.tap.as_deref().filter(|_| {
+            self.enabled
+                && (self.kind != NodeKind::RADIO
+                    || !self.checked
+                    || super::keyboard::has_class(self, "rating-star"))
+        })?;
         Some((
             reference,
             EventInput {

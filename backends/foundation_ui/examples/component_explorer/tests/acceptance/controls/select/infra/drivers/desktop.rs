@@ -5,7 +5,9 @@ use std::{future::Future, pin::Pin};
 use foundation_ui::gpui::inspection::ElementCollection;
 use foundation_ui_native::infrastructure::testing::desktop::DesktopFormOptions;
 
-use super::super::super::protocol::{Action, Field, SelectProtocol, Selection, VisibleOption};
+use super::super::super::protocol::{
+    Action, Caption, Field, Section, SelectProtocol, Selection, VisibleOption,
+};
 use crate::infra::{
     CheckboxState, DesktopDriver, ElementRole, ElementSelector, Example, WindowObservation,
     WindowRequest, WindowStep,
@@ -53,41 +55,35 @@ fn steps(field: Field, action: &Action<'_>) -> Vec<WindowStep> {
             },
         ],
         Action::Clear => vec![press("select-clear-country")],
-        Action::Enlarge => vec![press("select-size-large")],
-        Action::Lock => vec![press("select-disabled")],
-        Action::Reset => vec![press("select-reset")],
+        Action::Enlarge => vec![press("select-size"), press("select-size-large")],
+        Action::Lock => vec![press("select-options"), press("select-disabled")],
+        Action::Dismiss => vec![press("panel-description")],
     }
 }
 
 fn request(field: Field, action: Option<&Action<'_>>) -> WindowRequest {
     use ElementRole::{Button, RadioButton, Text, TextField};
     let base = prefix(field);
-    let mut request = WindowRequest {
-        required: vec![selector(&format!("{base}-trigger"), Button)],
-        collect: [
-            ("", RadioButton),
-            ("query", TextField),
-            ("empty", Text),
-            ("group-", Text),
-        ]
-        .into_iter()
-        .map(|(suffix, role)| ElementCollection {
-            id_prefix: format!("{base}-{suffix}"),
-            role,
-        })
-        .collect(),
+    WindowRequest {
+        required: vec![
+            selector(&format!("{base}-trigger"), Button),
+            selector("panel-back", Button),
+            selector("panel-description", Text),
+        ],
+        collect: [RadioButton, TextField, Text, Button, ElementRole::Image]
+            .into_iter()
+            .map(|role| ElementCollection {
+                id_prefix: "select-".into(),
+                role,
+            })
+            .chain([ElementCollection {
+                id_prefix: "panel-title".into(),
+                role: Text,
+            }])
+            .collect(),
         steps: action.map_or_else(Vec::new, |a| steps(field, a)),
         ..WindowRequest::default()
-    };
-    if matches!(field, Field::Country | Field::Interface) {
-        request
-            .required
-            .push(selector(&format!("{base}-summary"), Text));
     }
-    if matches!(field, Field::Region) {
-        request.required.push(selector("select-phone", TextField));
-    }
-    request
 }
 
 fn read(field: Field, window: &WindowObservation) -> Selection {
@@ -96,7 +92,7 @@ fn read(field: Field, window: &WindowObservation) -> Selection {
     let bounds = trigger.bounds.expect("Measure the current choice");
     let text = |id: &str| window.elements.get(id).map(|entry| entry.text.clone());
     let base_prefix = format!("{base}-");
-    let results: Vec<_> = window
+    let mut results: Vec<_> = window
         .elements
         .iter()
         .filter(|(id, row)| {
@@ -109,9 +105,60 @@ fn read(field: Field, window: &WindowObservation) -> Selection {
                 Some(CheckboxState::Unchecked) => Some(false),
                 _ => None,
             },
-            width: row.bounds.map(|bounds| bounds.width),
+            width: row.bounds.expect("Measure option").width,
+            top: row.bounds.expect("Locate option").y,
         })
         .collect();
+    results.sort_by(|a, b| a.top.total_cmp(&b.top));
+    let mut entries: Vec<_> = window
+        .elements
+        .iter()
+        .filter(|(id, _)| id.starts_with("select-"))
+        .collect();
+    entries.sort_by(|(_, a), (_, b)| match (a.bounds, b.bounds) {
+        (Some(a), Some(b)) => a.y.total_cmp(&b.y),
+        (a, b) => a.is_none().cmp(&b.is_none()),
+    });
+    let reports = entries
+        .iter()
+        .filter(|(id, _)| id.ends_with("-summary") || id.as_str() == "select-other-text")
+        .map(|(_, v)| v.text.clone())
+        .collect();
+    let triggers = entries
+        .iter()
+        .filter(|(id, v)| id.ends_with("-trigger") && v.role == Some(ElementRole::Button))
+        .map(|(_, v)| (v.text.clone(), v.enabled))
+        .collect();
+    let caption = |id: &str| {
+        window
+            .elements
+            .get(id)
+            .filter(|entry| entry.role == Some(ElementRole::Text))
+            .map(|entry| Caption {
+                text: entry.text.clone(),
+                position: entry
+                    .bounds
+                    .filter(|b| b.width > 0. && b.height > 0.)
+                    .map(|b| (b.x, b.y)),
+            })
+    };
+    let mut sections = vec![Section {
+        key: "panel".into(),
+        heading: caption("panel-title"),
+        description: caption("panel-description"),
+    }];
+    for (id, _) in &entries {
+        if let Some(key) = id
+            .strip_suffix("-heading")
+            .filter(|key| !key.contains("-group-"))
+        {
+            sections.push(Section {
+                key: key.into(),
+                heading: caption(id),
+                description: caption(&format!("{key}-description")),
+            });
+        }
+    }
     let groups = window
         .elements
         .iter()
@@ -131,7 +178,10 @@ fn read(field: Field, window: &WindowObservation) -> Selection {
         groups,
         results,
         empty,
-        summary: text(&format!("{base}-summary")),
+        reports,
+        triggers,
+        sections,
+        send: text("select-send"),
         phone: text("select-phone"),
     }
 }
@@ -170,23 +220,37 @@ fn changed(
     before: &WindowObservation,
     after: &WindowObservation,
 ) -> bool {
-    let trigger = format!("{}-trigger", prefix(field));
+    let base = format!("{}-", prefix(field));
+    let trigger = format!("{base}trigger");
+    let field_changed = || {
+        !before
+            .elements
+            .keys()
+            .filter(|id| id.starts_with(&base))
+            .eq(after.elements.keys().filter(|id| id.starts_with(&base)))
+    };
     let before_trigger = &before.elements[&trigger];
     let after_trigger = &after.elements[&trigger];
     match action {
-        Action::Search(_) => !before.elements.keys().eq(after.elements.keys()),
-        Action::Open | Action::Choose(_) => {
-            !before.elements.keys().eq(after.elements.keys())
-                || before_trigger.text != after_trigger.text
+        Action::Search(query) => {
+            after
+                .elements
+                .get(&format!("{}-query", prefix(field)))
+                .is_some_and(|entry| entry.text == *query)
+                && field_changed()
         }
-        Action::Clear | Action::Reset => before_trigger.text != after_trigger.text,
+        Action::Open | Action::Choose(_) => {
+            field_changed() || before_trigger.text != after_trigger.text
+        }
+        Action::Dismiss => !after
+            .elements
+            .contains_key(&format!("{}-empty", prefix(field))),
+        Action::Clear => before_trigger.text != after_trigger.text,
         Action::Lock => before_trigger.enabled != after_trigger.enabled,
         Action::Enlarge => {
             before_trigger.bounds.map(|b| b.height) != after_trigger.bounds.map(|b| b.height)
         }
-        Action::EnterPhone(_) => {
-            before.elements["select-phone"].text != after.elements["select-phone"].text
-        }
+        Action::EnterPhone(number) => after.elements["select-phone"].text == *number,
         Action::TryLocked | Action::FocusSearch => false,
     }
 }

@@ -46,7 +46,7 @@ pub(super) const OWNED_DETAILS: [(&str, &str); 28] = [
     ("Table", "table-sample-grid"),
     ("Tree", "tree-rows"),
     ("VirtualList", "virtual-list-rows"),
-    ("Alert", "alert-warning"),
+    ("Alert", "alert-reporting"),
     ("AlertDialog", "alert-dialog-open"),
     ("Dialog", "dialog-share-open"),
     ("HoverCard", "hover-card-toggle"),

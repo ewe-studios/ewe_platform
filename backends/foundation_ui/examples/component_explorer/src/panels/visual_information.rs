@@ -34,6 +34,8 @@ use super::{
 
 #[path = "image.rs"]
 mod image;
+#[path = "tag_examples.rs"]
+mod tag_examples;
 
 const VISITS: &str = "/explorer-media/visits.png";
 const TREND: &str = "/explorer-media/trend.png";
@@ -73,7 +75,8 @@ pub(super) struct State {
     icon_alternate: bool,
     searched: bool,
     loading: Loading,
-    tag_outline: bool,
+    tag_size: tag_examples::Size,
+    tag_menu: bool,
 }
 
 struct Visuals;
@@ -179,8 +182,8 @@ impl Family for Visuals {
             ("Marker", "spinner") => state.loading = Loading::Spinner,
             ("Marker", "shimmer") => state.loading = Loading::Shimmer,
             ("Marker", "reset") => state.loading = Loading::Idle,
-            ("Tag", "appearance") => state.tag_outline = !state.tag_outline,
-            ("Tag", "reset") => state.tag_outline = false,
+            ("Tag", "size") => state.tag_menu = !state.tag_menu,
+            ("Tag", command) if state.tag_size.change(command) => state.tag_menu = false,
             _ => return Err(input_error("Choose a visual sample command")),
         }
         Ok(Update::Replace)
@@ -219,7 +222,7 @@ fn render<const SERVER: bool>(
         "Icon" => icon::<SERVER>(state, ctx, detail),
         "Image" => picture::<SERVER>(state, ctx, detail),
         "Marker" => marker::<SERVER>(state, ctx, detail),
-        "Tag" => tag::<SERVER>(state, ctx),
+        "Tag" => tag_examples::render::<SERVER>(state.tag_size, state.tag_menu),
         _ => unreachable!("An active visual panel has a registered renderer"),
     };
     let reset = detail.then(|| b::<SERVER>(key, "reset", foundation_i18n::text!(ctx, "Reset")));
@@ -1274,28 +1277,6 @@ fn marker<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
     foundation_ui_runtime::html! { <Stack spacing="8">{sample}<Stack axis="horizontal" spacing="8">{spinner}{shimmer}</Stack></Stack> }
 }
 
-fn tag<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let style = if state.tag_outline {
-        TagStyle::Outline
-    } else {
-        TagStyle::Filled
-    };
-    let shape = if state.tag_outline {
-        TagShape::Square
-    } else {
-        TagShape::Rounded
-    };
-    let danger = Tag::new("tag-danger", "Danger", TagVariant::Danger)
-        .with_appearance(style, shape)
-        .render();
-    let appearance = b::<SERVER>(
-        "Tag",
-        "appearance",
-        foundation_i18n::text!(ctx, "Toggle outline"),
-    );
-    foundation_ui_runtime::html! { <Stack axis="horizontal" spacing="8">{danger}{appearance}</Stack> }
-}
-
 pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Avatar",
@@ -1389,7 +1370,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Tag",
         |ctx| foundation_i18n::text!(ctx, "Tag"),
-        |ctx| foundation_i18n::text!(ctx, "Keep the Danger label while its style changes."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "A short item that can be used to categorize or label content."
+            )
+        },
         "visual-description",
         Category::Visuals,
         [render::<false>, render::<true>],

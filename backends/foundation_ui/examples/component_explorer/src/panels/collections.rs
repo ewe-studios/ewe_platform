@@ -39,7 +39,7 @@ use super::{
 };
 
 const ROW_LIMIT: NonZeroUsize = NonZeroUsize::new(8).unwrap();
-const PAGE_WINDOW: NonZeroUsize = NonZeroUsize::new(10).unwrap();
+mod pages;
 mod stock;
 
 const TABLE_VIEWPORT: &str = "data-table-viewport";
@@ -62,7 +62,7 @@ pub(super) struct State {
     empty_query: String,
     list_row: Option<usize>,
     list_query: String,
-    page: usize,
+    pages: pages::Pages,
     opposite_edges: bool,
     wide: bool,
     bordered: bool,
@@ -149,7 +149,7 @@ impl Family for Samples {
                 state.list_row = None;
                 state.list_query.clear();
             }
-            ("Pagination", "reset") => state.page = 0,
+            ("Pagination", "reset") => state.pages = pages::Pages::default(),
             ("Scrollbar", "change-side") => state.opposite_edges = !state.opposite_edges,
             ("Scrollbar", "wide") => state.wide = !state.wide,
             ("Scrollbar", "reset") => {
@@ -464,20 +464,12 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
         let key = collection_key(value, owns);
         let site = Site::for_panel(document, key)?;
         if key == "Pagination" {
-            let page: usize = value
-                .parse()
-                .map_err(|_| input_error("Choose a valid page"))?;
-            let current = document.panel_state.collections.page;
-            let named_page = format!("pagination-page-{}", page.saturating_add(1));
-            let next = page == current.saturating_add(1) && owns(key, "pagination-next");
-            let previous = current > 0 && page == current - 1 && owns(key, "pagination-previous");
             if event.event_name != "tap"
-                || page >= 50
-                || !(next || previous || owns(key, &named_page))
+                || !owns(key, value)
+                || !document.panel_state.collections.pages.change(value)
             {
                 return Err(input_error("Activate a mounted page command"));
             }
-            document.panel_state.collections.page = page;
         } else if key == "VirtualList" {
             let source = [
                 "virtual-list-restore",
@@ -687,33 +679,6 @@ fn list<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     }
 }
 
-fn pagination<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let page = Pagination::new(state.page, 50).expect("Keep an in-range page");
-    let available = page.render_numbered(
-        "pagination",
-        PAGE_WINDOW,
-        foundation_i18n::text!(ctx, "Previous page"),
-        foundation_i18n::text!(ctx, "Next page"),
-        row_action::<SERVER>(),
-        true,
-    );
-    let unavailable = page.render_numbered(
-        "pagination-locked",
-        PAGE_WINDOW,
-        foundation_i18n::text!(ctx, "Previous page"),
-        foundation_i18n::text!(ctx, "Next page"),
-        row_action::<SERVER>(),
-        false,
-    );
-    let available = sample_actions::with_class(available, "explorer-wrapping-row");
-    let unavailable = sample_actions::with_class(unavailable, "explorer-wrapping-row");
-    let number = page.current() + 1;
-    let summary = foundation_i18n::text!(ctx, "Page {number} of 50", number = number);
-    foundation_ui_runtime::html! {
-        <Stack><Text id="pagination-current">{summary}</Text>{available}{unavailable}</Stack>
-    }
-}
-
 fn scrollbar<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let (placement, side) = if state.opposite_edges {
         (
@@ -863,7 +828,10 @@ fn tree<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         || foundation_i18n::text!(ctx, "No selected file"),
         |row| foundation_i18n::text!(ctx, "Selected: {name}", name = tree_target(ctx, row, false)),
     );
-    let instructions = foundation_i18n::text!(ctx, "Press Space to select. Press Enter to rename a selected item. Right-click for actions. The border shows keyboard focus.");
+    let instructions = foundation_i18n::text!(
+        ctx,
+        "Press Space to select. Press Enter to rename a selected item. Right-click for actions. The border shows keyboard focus."
+    );
     let filter = search_field::<SERVER>(
         "tree-filter",
         &state.tree_filter,
@@ -1089,7 +1057,7 @@ fn render<const SERVER: bool>(
         "DataTable" => data_table::<SERVER>(state, ctx),
         "Empty" => empty::<SERVER>(state, ctx),
         "List" => list::<SERVER>(state, ctx),
-        "Pagination" => pagination::<SERVER>(state, ctx),
+        "Pagination" => state.pages.render::<SERVER>(),
         "Scrollbar" => scrollbar::<SERVER>(state, ctx),
         "Table" => table::<SERVER>(state, ctx),
         "Tree" => tree::<SERVER>(state, ctx),
@@ -1128,7 +1096,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Pagination",
         |ctx| foundation_i18n::text!(ctx, "Pagination"),
-        |ctx| foundation_i18n::text!(ctx, "Move between pages and compare enabled commands."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Pagination with page navigation, next and previous links."
+            )
+        },
         "collection-long",
         Category::Collections,
         [render::<false>, render::<true>],

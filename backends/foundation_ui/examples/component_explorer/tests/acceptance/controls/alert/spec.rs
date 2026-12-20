@@ -1,7 +1,8 @@
 //! Read the alerts and dismiss the reporting banner.
 
-use super::dsl::Alerts;
+use super::dsl::{aligned, bullets, check_title, Alerts};
 use super::protocol::AlertDriver;
+use super::protocol::Part;
 use ewe_specs::{scenario, specification, AsyncFixture};
 
 pub(super) mod valtron {
@@ -26,118 +27,152 @@ where
 
     #[scenario]
     #[valtron::test]
-    pub async fn dismiss_the_reporting_banner_once(&mut self) {
-        self.alerts.given_i_see_the_reporting_banner().await;
-        self.alerts.when_i_dismiss_the_reporting_banner().await;
-        self.alerts.then_the_reporting_banner_is_gone();
-        self.alerts.then_i_see_one_dismissal();
+    pub async fn open_the_four_sections(&mut self) {
+        let page = self.alerts.open().await;
+        assert_eq!(page.values().filter(|i| i.kind == Part::Icon).count(), 11);
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn a_second_dismissal_is_unavailable(&mut self) {
-        self.alerts
-            .given_i_have_dismissed_the_reporting_banner()
-            .await;
-        self.alerts.when_i_check_for_another_dismissal().await;
-        self.alerts.then_i_cannot_dismiss_it_again();
-        self.alerts.then_i_see_one_dismissal();
+    pub async fn read_the_four_variants(&mut self) {
+        let page = self.alerts.open().await;
+        self.alerts.check_status_fills(false).await;
+        aligned(
+            &page,
+            &[
+                "maintenance-title",
+                "transfer-title",
+                "recovery-message",
+                "payment-title",
+            ],
+        );
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn keep_the_other_banners_after_dismissal(&mut self) {
-        self.alerts.given_i_see_all_five_banners().await;
-        self.alerts.when_i_dismiss_only_the_reporting_banner().await;
-        self.alerts.then_the_reporting_banner_is_gone();
-        self.alerts.then_the_other_four_banners_remain();
-        self.alerts.then_i_see_one_dismissal();
+    pub async fn closing_maintenance_adds_no_message(&mut self) {
+        let before = self.alerts.open().await;
+        let after = self.alerts.close("maintenance-dismiss", true).await;
+        assert_eq!(before["maintenance-title"].y, after["maintenance-title"].y);
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn restore_the_reporting_banner(&mut self) {
-        self.alerts
-            .given_i_have_dismissed_the_reporting_banner()
-            .await;
-        self.alerts.when_i_reset_the_example().await;
-        self.alerts.then_i_can_dismiss_the_reporting_banner();
+    pub async fn compare_the_five_banner_strips(&mut self) {
+        let page = self.alerts.open().await;
+        self.alerts.check_status_fills(true).await;
+        aligned(
+            &page,
+            &[
+                "reporting-message",
+                "update-message",
+                "import-message",
+                "expiry-message",
+                "disconnected-message",
+            ],
+        );
+        let pitch = |a: &str, b: &str| page[b].y - page[a].y;
+        let gap = pitch("update-message", "import-message");
+        for (a, b) in [
+            ("reporting-message", "update-message"),
+            ("import-message", "expiry-message"),
+            ("expiry-message", "disconnected-message"),
+        ] {
+            assert!((pitch(a, b) - gap).abs() <= 1.);
+        }
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn closing_the_maintenance_notice_keeps_its_message(&mut self) {
-        self.alerts.given_i_see_the_maintenance_notice().await;
-        self.alerts.when_i_close_the_maintenance_notice().await;
-        self.alerts.then_the_maintenance_schedule_remains();
+    pub async fn dismiss_only_reporting_and_keep_it_closed(&mut self) {
+        let before = self.alerts.open().await;
+        let after = self.alerts.close("reporting-dismiss", false).await;
+        assert!((after["update-message"].y - before["reporting-message"].y).abs() <= 1.);
+        self.alerts.close("maintenance-dismiss", false).await;
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn read_the_workspace_summary(&mut self) {
-        self.alerts.when_i_open_the_workspace_summary().await;
-        self.alerts.then_i_see_who_has_access_and_who_pays();
+    pub async fn wrap_calendar_details_beside_the_icon(&mut self) {
+        let page = self.alerts.open().await;
+        assert!(page["overlap-message"].height > page["overlap-title"].height);
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn read_the_transfer_confirmation(&mut self) {
-        self.alerts.when_i_open_the_transfer_confirmation().await;
-        self.alerts.then_i_see_when_the_transfer_should_settle();
+    pub async fn read_workspace_bullets(&mut self) {
+        let page = self.alerts.open().await;
+        bullets(&page, "workspace-message", &["members", "billing"]);
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn read_the_recovery_code_warning(&mut self) {
-        self.alerts.when_i_open_the_recovery_code_warning().await;
-        self.alerts.then_i_see_how_to_replace_old_recovery_codes();
+    pub async fn compare_leading_symbols_and_close_controls(&mut self) {
+        let page = self.alerts.open().await;
+        aligned(
+            &page,
+            &[
+                "workspace-icon",
+                "maintenance-icon",
+                "transfer-icon",
+                "recovery-icon",
+                "payment-icon",
+                "reporting-icon",
+                "update-icon",
+                "import-icon",
+                "expiry-icon",
+                "disconnected-icon",
+                "overlap-icon",
+            ],
+        );
+        aligned(&page, &["maintenance-dismiss", "reporting-dismiss"]);
+        // The toolbar ends at the right frame edge. Compare the inset on each side.
+        let left = page["banner-heading"].x;
+        let right = page["size"].x + page["size"].width;
+        let width = right - left;
+        let leading = &page["reporting-icon"];
+        let trailing = &page["reporting-dismiss"];
+        let start = leading.x + leading.width / 2.;
+        let end = trailing.x + trailing.width / 2.;
+        // Kit spans 854 pixels. The symbol center sits 178 pixels inside the frame.
+        let inset = width * 178. / 854.;
+        assert!(
+            (start - left - inset).abs() <= leading.width,
+            "Two-thirds column left inset"
+        );
+        assert!(
+            (right - end - inset).abs() <= leading.width,
+            "Two-thirds column right inset"
+        );
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn read_the_payment_error(&mut self) {
-        self.alerts.when_i_open_the_payment_error().await;
-        self.alerts.then_i_see_the_three_payment_checks();
+    pub async fn read_payment_instructions(&mut self) {
+        let page = self.alerts.open().await;
+        bullets(&page, "payment-message", &["card", "funds", "address"]);
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn recognise_a_calendar_conflict(&mut self) {
-        self.alerts.when_i_open_the_calendar_conflict().await;
-        self.alerts.then_i_see_a_calendar_and_the_overlap_duration();
+    pub async fn read_the_schedule_conflict(&mut self) {
+        let page = self.alerts.open().await;
+        aligned(&page, &["overlap-title", "overlap-message"]);
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn make_the_alerts_more_compact(&mut self) {
-        self.alerts.given_i_see_the_initial_banners().await;
-        self.alerts.when_i_choose_small_alerts().await;
-        self.alerts.then_the_banners_are_closer_together();
+    pub async fn change_the_checked_size_and_restore_medium(&mut self) {
+        self.alerts.sizes().await;
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn choose_the_smallest_alerts(&mut self) {
-        self.alerts.given_i_see_small_alerts().await;
-        self.alerts.when_i_choose_extra_small_alerts().await;
-        self.alerts.then_the_banners_are_closer_together();
-    }
-
-    #[scenario]
-    #[valtron::test]
-    pub async fn enlarge_the_alerts(&mut self) {
-        self.alerts.given_i_see_the_initial_banners().await;
-        self.alerts.when_i_choose_large_alerts().await;
-        self.alerts.then_the_banners_are_further_apart();
-    }
-
-    #[scenario]
-    #[valtron::test]
-    pub async fn return_to_medium_alerts(&mut self) {
-        self.alerts.given_i_see_small_alerts().await;
-        self.alerts.when_i_choose_medium_alerts().await;
-        self.alerts.then_the_banners_return_to_the_initial_spacing();
+    pub async fn compare_headings_and_descriptions(&mut self) {
+        let page = self.alerts.open().await;
+        check_title(&page);
+        aligned(
+            &page,
+            &[
+                "default-heading",
+                "default-description",
+                "variants-heading",
+                "variants-description",
+                "banner-heading",
+                "banner-description",
+                "custom-heading",
+                "custom-description",
+            ],
+        );
     }
 }
-
 pub(super) use alert_cases as cases;

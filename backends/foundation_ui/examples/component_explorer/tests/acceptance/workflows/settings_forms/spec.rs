@@ -175,9 +175,9 @@ macro_rules! examples {
 
             FRUIT(Detail(Panel::Select)) {
                 _ => Enter(FruitChooser), [],
-                _ => SubmitText(FruitQuery, "pear"), [],
-                enter_on_filtered_pear_commits_the_pear_value => Enter(Pear), [
-                    Value(Fruit, Some("pear")),
+                _ => SubmitText(FruitQuery, "orange"), [],
+                enter_on_filtered_orange_commits_the_orange_value => Enter(Orange), [
+                    Value(Fruit, Some("orange")),
                 ],
             }
 
@@ -284,9 +284,9 @@ macro_rules! examples {
             }
 
             STARS(Detail(Panel::Rating)) {
-                _ => Enter(FourthStar), [Selected(FourthStar, true), Selected(LockedThirdStar, true)],
-                clicking_a_locked_fifth_star_keeps_the_editable_fourth_and_locked_third => Click(LockedFifthStar), [
-                    Selected(FourthStar, true), Selected(LockedThirdStar, true),
+                _ => Enter(FourthStar), [Selected(FourthStar, true), Selected(LockedSecondStar, true)],
+                clicking_a_locked_fifth_star_keeps_the_editable_fourth_and_locked_second => Click(LockedFifthStar), [
+                    Selected(FourthStar, true), Selected(LockedSecondStar, true),
                 ],
             }
 

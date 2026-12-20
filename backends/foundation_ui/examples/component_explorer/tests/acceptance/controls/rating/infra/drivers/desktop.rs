@@ -33,8 +33,13 @@ fn request(target: Option<String>) -> WindowRequest {
     let stars = [Rating::Mine, Rating::Green, Rating::Locked]
         .into_iter()
         .flat_map(|group| (1..=5).map(move |index| star_name(group, index)));
-    let sizes = SIZES.into_iter().map(|(_, name)| name.to_owned());
-    required.extend(stars.chain(sizes).map(|id| ElementSelector {
+    required.push(ElementSelector {
+        id: "rating-size".into(),
+        role: ElementRole::Button,
+        require_bounds: true,
+        border: None,
+    });
+    required.extend(stars.map(|id| ElementSelector {
         id,
         role: ElementRole::RadioButton,
         require_bounds: true,
@@ -59,19 +64,37 @@ fn checked(window: &WindowObservation, name: &str) -> bool {
 }
 
 fn selected(window: &WindowObservation, rating: Rating) -> usize {
-    let mut values = (1..=5).filter(|star| checked(window, &star_name(rating, *star)));
-    let selected = values.next().unwrap_or(0);
-    assert!(values.next().is_none(), "Read one rating for {rating:?}");
-    selected
+    let states: [bool; 5] =
+        std::array::from_fn(|index| checked(window, &star_name(rating, index + 1)));
+    let filled = states.iter().take_while(|flag| **flag).count();
+    assert!(
+        states[filled..].iter().all(|flag| !flag),
+        "All filled stars precede all empty stars for {rating:?}"
+    );
+    filled
 }
 
 fn observe(window: &WindowObservation) -> Ratings {
     let mine = selected(window, Rating::Mine);
     let green = selected(window, Rating::Green);
     let locked = selected(window, Rating::Locked);
-    let mut sizes = SIZES.into_iter().filter(|(_, name)| checked(window, name));
-    let (size, _) = sizes.next().expect("Find the selected star size");
-    assert!(sizes.next().is_none(), "Read one selected size");
+    let size = match window.elements["rating-size"].text.as_str() {
+        "Size: XSmall" => Size::ExtraSmall,
+        "Size: Small" => Size::Small,
+        "Size: Medium" => Size::Medium,
+        "Size: Large" => Size::Large,
+        other => panic!("Unexpected size label {other}"),
+    };
+    for rating in [Rating::Mine, Rating::Locked, Rating::Green] {
+        for pos in 1..=5 {
+            let star = &window.elements[&star_name(rating, pos)];
+            assert_eq!(
+                star.enabled,
+                Some(!matches!(rating, Rating::Locked)),
+                "{rating:?} {pos}"
+            );
+        }
+    }
     let heights = [Rating::Mine, Rating::Green, Rating::Locked].map(|rating| {
         std::array::from_fn(|index| {
             window.elements[&star_name(rating, index + 1)]
@@ -129,11 +152,32 @@ impl RatingProtocol for DesktopDriver {
             .into_iter()
             .find(|(choice, _)| *choice == size)
             .expect("Find the requested size");
+        let before = self.observe(request(None)).await;
+        let current = observe(&before).size;
+        let mut menu = request(Some("rating-size".into()));
+        menu.required.extend(SIZES.map(|(_, id)| ElementSelector {
+            id: id.into(),
+            role: ElementRole::RadioButton,
+            require_bounds: true,
+            border: None,
+        }));
+        let opened = self.observe(menu).await;
+        for (choice, id) in SIZES {
+            assert_eq!(checked(&opened, id), choice == current);
+        }
         let after = self
             .observe_until(
                 request(Some(target.into())),
                 Duration::from_millis(50),
-                |window| checked(window, target),
+                |window| {
+                    window.elements["rating-size"].text
+                        == match size {
+                            Size::ExtraSmall => "Size: XSmall",
+                            Size::Small => "Size: Small",
+                            Size::Medium => "Size: Medium",
+                            Size::Large => "Size: Large",
+                        }
+                },
             )
             .await;
         observe(&after)

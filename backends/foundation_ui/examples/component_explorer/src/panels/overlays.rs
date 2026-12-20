@@ -25,7 +25,7 @@ use super::{
     reason = "The controls store independent sample choices"
 )]
 pub(super) struct State {
-    warning_dismissed: bool,
+    alerts: alert_examples::Examples,
     confirmation: bool,
     hover_open: bool,
     notice_one: bool,
@@ -37,8 +37,13 @@ pub(super) struct State {
     reduced_motion: bool,
     skeleton_ready: bool,
     spinner_active: bool,
-    tooltip_removed: bool,
+    tips: tooltip_examples::Examples,
 }
+
+#[path = "alert_examples.rs"]
+mod alert_examples;
+#[path = "tooltip_examples.rs"]
+mod tooltip_examples;
 
 struct Samples;
 
@@ -52,8 +57,7 @@ impl Family for Samples {
     ) -> Result<Update, ErrorTrace<ActionError>> {
         let state = &mut document.panel_state.overlays;
         match (key, command) {
-            ("Alert", "warning-dismiss") => state.warning_dismissed = true,
-            ("Alert", "reset") => state.warning_dismissed = false,
+            ("Alert", command) if state.alerts.change(command) => {}
             ("AlertDialog", "open") => state.confirmation = true,
             ("AlertDialog", "confirm") => return Ok(Update::Refresh(&["alert-dialog-modal"])),
             ("AlertDialog", "cancel" | "reset") => state.confirmation = false,
@@ -88,8 +92,13 @@ impl Family for Samples {
             ("Skeleton", "reset") => state.skeleton_ready = false,
             ("Spinner", "start") => state.spinner_active = true,
             ("Spinner", "finish" | "reset") => state.spinner_active = false,
-            ("Tooltip", "remove") => state.tooltip_removed = true,
-            ("Tooltip", "reset") => state.tooltip_removed = false,
+            ("Tooltip", "remove") => state.tips.set_removed(true),
+            ("Tooltip", "restore") => state.tips.set_removed(false),
+            ("Tooltip", "reset") => state.tips = tooltip_examples::Examples::default(),
+            (
+                "Tooltip",
+                "search" | "info" | "right" | "immediate" | "default" | "slow" | "custom",
+            ) => return Ok(Update::None),
             _ => return Err(input_error("Choose a named overlay command")),
         }
         Ok(Update::Replace)
@@ -100,6 +109,7 @@ pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
     popover_examples::register::<SERVER>(actions)?;
+    tooltip_examples::register::<SERVER>(actions)?;
     sample_actions::register::<SERVER, Samples>(actions)
 }
 
@@ -124,29 +134,6 @@ fn cancel<const SERVER: bool>(key: &str, command: &str, label: impl Into<HtmlTex
     text.text = Some(label.into());
     button.children.push(text);
     button
-}
-
-fn alert<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let warning = (!state.warning_dismissed).then(|| {
-        let mut alert = Alert::new(
-            "alert-warning",
-            Severity::Warning,
-            foundation_i18n::text!(ctx, "Save your draft before closing this example."),
-        )
-        .with_dismiss(
-            foundation_i18n::text!(ctx, "Dismiss warning"),
-            sample_actions::action::<SERVER, Samples>(),
-        )
-        .render();
-        if let Some(button) = alert.children.last_mut() {
-            button.attributes.push((
-                "value".into(),
-                sample_actions::value("Alert", "warning-dismiss").into(),
-            ));
-        }
-        alert
-    });
-    foundation_ui_runtime::html! { <Stack>{warning}</Stack> }
 }
 
 fn confirmation<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
@@ -1084,23 +1071,6 @@ fn spinner<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     foundation_ui_runtime::html! { <Stack>{sample}{start}{finish}</Stack> }
 }
 
-fn tooltip<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let trigger = (!state.tooltip_removed).then(|| {
-        control::<SERVER>(
-            "Tooltip",
-            "remove",
-            foundation_i18n::text!(ctx, "Remove the shortcut target"),
-        )
-    });
-    let hint = Tooltip::new(
-        "tooltip-shortcut",
-        foundation_i18n::text!(ctx, "Press Enter to remove this target."),
-    )
-    .with_desktop_trigger()
-    .render(trigger);
-    foundation_ui_runtime::html! { <Stack>{hint}</Stack> }
-}
-
 fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
@@ -1110,7 +1080,7 @@ fn render<const SERVER: bool>(
 ) -> Html {
     let state = &document.panel_state.overlays;
     let content = match key {
-        "Alert" => alert::<SERVER>(state, ctx),
+        "Alert" => state.alerts.render::<SERVER>(),
         "AlertDialog" => confirmation::<SERVER>(state, ctx),
         "HoverCard" => hover_card::<SERVER>(state, ctx),
         "Notification" => notifications::<SERVER>(state, ctx),
@@ -1120,7 +1090,7 @@ fn render<const SERVER: bool>(
         "Shimmer" => shimmer::<SERVER>(state, ctx),
         "Skeleton" => skeleton::<SERVER>(state, ctx),
         "Spinner" => spinner::<SERVER>(state, ctx),
-        "Tooltip" => tooltip::<SERVER>(state, ctx),
+        "Tooltip" => tooltip_examples::render::<SERVER>(&state.tips),
         _ => unreachable!("Render a registered overlay sample"),
     };
     let reset = control::<SERVER>(key, "reset", foundation_i18n::text!(ctx, "Reset sample"));
@@ -1131,7 +1101,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Alert",
         |ctx| foundation_i18n::text!(ctx, "Alert"),
-        |ctx| foundation_i18n::text!(ctx, "Dismiss a warning while keeping your work."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Communicate important status changes without interrupting the user's workflow."
+            )
+        },
         "interrupt-draft",
         Category::Dialogs,
         [render::<false>, render::<true>],
@@ -1211,7 +1186,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Tooltip",
         |ctx| foundation_i18n::text!(ctx, "Tooltip"),
-        |ctx| foundation_i18n::text!(ctx, "Read a shortcut hint and remove its target."),
+        |ctx| foundation_i18n::text!(ctx, "Describe a control on hover."),
         "interrupt-draft",
         Category::Dialogs,
         [render::<false>, render::<true>],

@@ -1,6 +1,7 @@
 //! Demonstrate independent drafts and validated form controls.
 
 mod numbers;
+mod stars;
 
 use std::{
     borrow::Cow,
@@ -52,7 +53,7 @@ pub(super) struct State {
     questionnaire: Option<Questionnaire>,
     questionnaire_note: String,
     questionnaire_error: bool,
-    rating: usize,
+    rating: stars::Stars,
     speech: SpeechState,
     speech_attempt: Option<SpeechAttempt>,
     speech_revision: u64,
@@ -82,7 +83,7 @@ impl Default for State {
             questionnaire: None,
             questionnaire_note: String::new(),
             questionnaire_error: false,
-            rating: 2,
+            rating: stars::Stars::default(),
             speech: SpeechState::default(),
             speech_attempt: None,
             speech_revision: 0,
@@ -1618,32 +1619,7 @@ fn render<const SERVER: bool>(
         "Form" | "InputGroup" | "NumberInput" | "OtpInput" | "Questionnaire" => {
             entry_control::<SERVER>(state, ctx, site, key, action)
         }
-        "Rating" => {
-            let labels = [
-                "One star",
-                "Two stars",
-                "Three stars",
-                "Four stars",
-                "Five stars",
-            ];
-            let rate = Rating::new(
-                "rating-stars",
-                "Rating",
-                action.clone(),
-                labels.map(Into::into),
-            )
-            .render(state.rating, true);
-            let disabled = Rating::new(
-                "rating-locked",
-                "Locked rating",
-                action,
-                labels.map(Into::into),
-            )
-            .render(3, false);
-            let rate = sample_actions::with_class(rate, "explorer-wrapping-row");
-            let disabled = sample_actions::with_class(disabled, "explorer-wrapping-row");
-            foundation_ui_runtime::html! { <Stack>{rate}{disabled}</Stack> }
-        }
+        "Rating" => state.rating.render::<SERVER>(),
         "Speech" => Speech::new("speech-sample", "Speech input", action.clone(), action)
             .render(&state.speech, true),
         "Stepper" => stepper_sample::<SERVER>(&state.stepper, site, &action),
@@ -1680,7 +1656,7 @@ fn render<const SERVER: bool>(
         }
         _ => unreachable!("Render a registered forms panel"),
     };
-    if matches!(site, Site::Preview) || key == "Calendar" {
+    if matches!(site, Site::Preview) || matches!(key, "Calendar" | "Rating") {
         return content;
     }
     let reset = button("reset", "Reset example");
@@ -1710,6 +1686,16 @@ fn fields(key: &str) -> &'static [&'static str] {
             "rating-stars-3",
             "rating-stars-4",
             "rating-stars-5",
+            "rating-green-1",
+            "rating-green-2",
+            "rating-green-3",
+            "rating-green-4",
+            "rating-green-5",
+            "rating-size",
+            "rating-size-extra-small",
+            "rating-size-small",
+            "rating-size-medium",
+            "rating-size-large",
         ],
         "Speech" => &["speech-sample-start", "speech-sample-cancel"],
         "Textarea" => &["textarea-notes", "textarea-chat"],
@@ -1986,7 +1972,7 @@ fn title_rating(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_rating(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Choose a rating and compare a locked example.")
+    foundation_i18n::text!(ctx, "A simple interactive star rating component.")
 }
 
 fn title_speech(ctx: &Ctx) -> Cow<'static, str> {
@@ -2174,7 +2160,7 @@ fn change_form<const SERVER: bool, T>(
                     field,
                     &event.event_name,
                     value,
-                )
+                );
             }
             "OtpInput" => {
                 let mut control = otp(action::<SERVER>());
@@ -2203,11 +2189,9 @@ fn change_form<const SERVER: bool, T>(
                 }
             }
             "Rating" => {
-                state.rating = value
-                    .parse::<usize>()
-                    .ok()
-                    .filter(|value| (1..=5).contains(value))
-                    .ok_or_else(|| input_error("Choose a rating from one to five"))?;
+                if event.event_name != "tap" || field != value || !state.rating.activate(field) {
+                    return Err(input_error("Choose a star or size"));
+                }
             }
             "Stepper" => {
                 if state.stepper.disabled || field != value || event.event_name != "tap" {

@@ -1,5 +1,7 @@
 //! Demonstrate named choice, menu, and formatting controls.
 
+mod countries;
+mod select;
 mod sliders;
 
 use std::{borrow::Cow, collections::BTreeMap, num::NonZeroU32};
@@ -49,6 +51,7 @@ pub(super) struct State {
     menu: BTreeMap<&'static str, MenuSample>,
     radio: RadioSample,
     slider: sliders::Examples,
+    select: select::Gallery,
     auto_update: bool,
     toggle: ToggleSample,
     toolbar_bold: bool,
@@ -58,7 +61,6 @@ fn picker_prefix(key: &str) -> &'static str {
     match key {
         "Combobox" => "combobox-food",
         "Command" => "command-stock",
-        "Select" => "select-fruit",
         "Toolbar" => "toolbar-font",
         _ => unreachable!("Use a registered picker"),
     }
@@ -71,7 +73,6 @@ fn options(key: &str) -> &'static [(&'static str, &'static str, bool)] {
             ("aapl", "AAPL – Apple", true),
             ("msft", "MSFT – Microsoft", true),
         ],
-        "Select" => &[("apple", "Apple", true), ("pear", "Pear", true)],
         "Toolbar" => &[("serif", "Serif", true), ("sans", "Sans", true)],
         _ => &[],
     }
@@ -91,8 +92,6 @@ fn render_picker<const SERVER: bool>(key: &'static str, state: &State) -> Html {
             .with_results_panel(NonZeroU32::new(96).unwrap(), "No vegetables found"),
         "Command" => ChoicePicker::command(prefix, "Search stocks", actions, choices)
             .with_results_panel(NonZeroU32::new(320).unwrap(), "No stocks found"),
-        "Select" => ChoicePicker::select(prefix, "Choose a fruit", actions, choices)
-            .with_results_panel(NonZeroU32::new(96).unwrap(), "No fruit found"),
         _ => ChoicePicker::select(prefix, "Choose a font", actions, choices)
             .with_results_panel(NonZeroU32::new(96).unwrap(), "No fonts found"),
     };
@@ -118,7 +117,8 @@ impl Family for Commands {
         let state = &mut doc.panel_state.settings_samples;
         match (key, command) {
             ("Settings", "reset") => state.auto_update = false,
-            ("Combobox" | "Command" | "Select", "reset") => {
+            ("Select", "reset") => state.select = select::Gallery::default(),
+            ("Combobox" | "Command", "reset") => {
                 state.picker.remove(key);
             }
             ("Radio", "reset") => state.radio = RadioSample::default(),
@@ -492,7 +492,8 @@ fn render<const SERVER: bool>(
     let button = |command, label| sample_actions::button::<SERVER, Commands>(key, command, label);
     let content = match key {
         "Menu" | "NativeMenu" | "DropdownButton" => render_menu::<SERVER>(key, state),
-        "Combobox" | "Command" | "Select" => render_picker::<SERVER>(key, state),
+        "Select" => state.select.render::<SERVER>(),
+        "Combobox" | "Command" => render_picker::<SERVER>(key, state),
         "Radio" => render_radio::<SERVER>(&state.radio, site),
         "Settings" => {
             let switch =
@@ -528,7 +529,7 @@ fn render<const SERVER: bool>(
     if matches!(site, Site::Preview)
         || matches!(
             key,
-            "Settings" | "Menu" | "NativeMenu" | "DropdownButton" | "Kbd"
+            "Settings" | "Menu" | "NativeMenu" | "DropdownButton" | "Kbd" | "Select"
         )
     {
         return content;
@@ -538,40 +539,7 @@ fn render<const SERVER: bool>(
 }
 
 fn keyboard_hints() -> Html {
-    let hints = [
-        ("kbd-plus", "secondary-+", "+"),
-        ("kbd-minus", "secondary--", "-"),
-        ("kbd-escape", "escape", "Escape"),
-    ];
-    let controls = hints
-        .map(|(id, chord, fallback)| keyboard_hint(id, chord, fallback))
-        .to_vec();
-    foundation_ui_runtime::html! {
-        <Stack id="kbd-hints" axis="horizontal">{controls}</Stack>
-    }
-}
-
-fn keyboard_hint(id: &'static str, chord: &str, fallback: &'static str) -> Html {
-    #[cfg(all(
-        feature = "desktop",
-        any(target_os = "macos", target_os = "linux", target_os = "windows")
-    ))]
-    {
-        use foundation_ui::gpui::Kbd;
-        use gpui::OperatingSystem;
-        let os = match std::env::consts::OS {
-            "macos" => OperatingSystem::Mac,
-            "windows" => OperatingSystem::Windows,
-            _ => OperatingSystem::Linux,
-        };
-        if let Ok(hint) = Kbd::parse(id, chord, os) {
-            let mut keycap = hint.render();
-            crate::catalog::sample_class(&mut keycap, "explorer-keycap");
-            return keycap;
-        }
-    }
-    let _ = chord;
-    foundation_ui_runtime::html! { <Text id={id} class="explorer-keycap">{fallback}</Text> }
+    super::examples::keyboard()
 }
 
 fn change_action<const SERVER: bool>() -> String {
@@ -587,7 +555,7 @@ fn change_picker<const SERVER: bool, T>(
     document: &mut Document,
     event: &Interaction<T>,
 ) -> Option<ActionResult> {
-    for key in ["Combobox", "Command", "Select", "Toolbar"] {
+    for key in ["Combobox", "Command", "Toolbar"] {
         let Ok(site) = Site::for_panel(document, key) else {
             continue;
         };
@@ -656,6 +624,9 @@ fn change<const SERVER: bool, T>(
     with_state::<SERVER, _>(ctx, token, |document, _| {
         if let Some(update) = change_picker::<SERVER, _>(ctx, document, event) {
             return update;
+        }
+        if Site::for_panel(document, "Select").is_ok() && select::owns(document, event) {
+            return select::change::<SERVER, _>(ctx, document, event);
         }
         let key = ["Radio", "Settings", "Slider", "Toggle", "Toolbar"]
             .into_iter()
@@ -831,7 +802,7 @@ fn title_kbd(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_kbd(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Read keys for the available commands.")
+    foundation_i18n::text!(ctx, "A tag style to display keyboard shortcuts")
 }
 
 fn title_menu(ctx: &Ctx) -> Cow<'static, str> {
@@ -863,7 +834,10 @@ fn title_select(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_select(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Filter and choose a fruit.")
+    foundation_i18n::text!(
+        ctx,
+        "Displays a list of options for the user to pick from—triggered by a button."
+    )
 }
 
 fn title_settings_panel(ctx: &Ctx) -> Cow<'static, str> {

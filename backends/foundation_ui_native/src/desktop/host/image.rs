@@ -49,6 +49,19 @@ pub(super) fn render(
         observed: surface.image_fallbacks.clone(),
     };
     if let Some(path) = image_path(surface.image_paths.as_ref(), node) {
+        if has_class(node, "icon-tint")
+            && path.extension().is_some_and(|extension| extension == "svg")
+        {
+            let tone = color(node, surface, viewport.dark)
+                .and_then(|value| gpui::Rgba::try_from(value).ok());
+            if let (Some(color), Some(file)) = (tone, path.to_str()) {
+                let glyph = gpui::svg()
+                    .external_path(file.to_owned())
+                    .size_full()
+                    .text_color(color);
+                return image.child(glyph).into_any_element();
+            }
+        }
         let portrait = img(path)
             .size_full()
             .object_fit(ObjectFit::Cover)
@@ -63,6 +76,28 @@ pub(super) fn render(
         image = image.child(fallback.render());
     }
     image.into_any_element()
+}
+
+pub(super) fn color<'a>(node: &DesktopNode, surface: &'a Surface, dark: bool) -> Option<&'a str> {
+    let source = surface
+        .rating_hover
+        .and_then(|id| {
+            let root = surface.view.root();
+            let hovered = find_node_id(root, id)?;
+            let group = find_node_id(root, hovered.parent())?;
+            group
+                .children()
+                .iter()
+                .take_while(|item| item.id() != id)
+                .chain(std::iter::once(hovered))
+                .find(|item| {
+                    item.id() == node.parent()
+                        && item.is_enabled()
+                        && has_class(item, "rating-star")
+                })
+        })
+        .unwrap_or(node);
+    style::value(source, &surface.utilities, "color", dark)
 }
 
 fn has_class(node: &DesktopNode, name: &str) -> bool {

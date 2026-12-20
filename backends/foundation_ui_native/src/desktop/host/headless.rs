@@ -393,6 +393,15 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Read the named text element's theme color for the active window appearance.
+    #[must_use]
+    pub fn named_text_color(&mut self, name: &str) -> Option<String> {
+        self.0.update(|surface, window, _| {
+            let node = named(surface.view.root(), name)?;
+            super::image::color(node, surface, surface.is_dark(window)).map(str::to_owned)
+        })
+    }
+
     /// Return the text of a visible named element.
     pub fn named_text(&mut self, name: &str) -> Option<String> {
         self.0.update(|surface, _, _| {

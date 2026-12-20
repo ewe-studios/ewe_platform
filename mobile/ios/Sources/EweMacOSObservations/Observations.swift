@@ -208,7 +208,8 @@ public struct WindowObservation {
         var visited = Set<AXUIElement>()
         while let item = pending.popLast() {
             guard visited.insert(item).inserted else { continue }
-            if attribute(item, kAXRoleAttribute) as? String == role,
+            if let actual = attribute(item, kAXRoleAttribute) as? String,
+               matchesAccessibilityRole(actual, expected: role),
                attribute(item, kAXIdentifierAttribute) as? String == id {
                 return ElementObservation(element: item)
             }
@@ -367,6 +368,11 @@ private func sampleColor(image: CGImage, x: Int, y: Int) -> [UInt8]? {
         context.draw(cropped, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return Array(UnsafeRawBufferPointer(buffer).prefix(3))
     }
+}
+
+// AccessKit returns Heading for a named title. Other applications can return AXHeading.
+private func matchesAccessibilityRole(_ actual: String, expected: String) -> Bool {
+    actual == expected || (expected == kAXStaticTextRole && (actual == "Heading" || actual == "AXHeading"))
 }
 
 private extension ElementRole {

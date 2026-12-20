@@ -40,7 +40,7 @@ impl RatingNavigation for DesktopRating {
         [
             Star::EditableFourth,
             Star::EditableFifth,
-            Star::LockedThird,
+            Star::LockedSecond,
             Star::LockedFifth,
         ]
         .into_iter()
@@ -56,7 +56,7 @@ fn star_name(star: Star) -> &'static str {
     match star {
         Star::EditableFourth => "rating-stars-4",
         Star::EditableFifth => "rating-stars-5",
-        Star::LockedThird => "rating-locked-3",
-        Star::LockedFifth => "rating-locked-5",
+        Star::LockedSecond => "rating-disabled-2",
+        Star::LockedFifth => "rating-disabled-5",
     }
 }

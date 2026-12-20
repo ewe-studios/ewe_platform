@@ -670,3 +670,15 @@ All 338 reference cases pass. Four database browser cases and three Worker examp
 ## 154 · active
 
 The 91 script tests and 25 planner tests pass. Authentication now runs all features. Its server startup fails under #2622.
+
+## 155 · active
+
+Both native frame checks and 21 focused workflows pass. Merge with the companion panel registration and verify the desktop evidence.
+
+## 156 · active
+
+Accepted seven panel measurements in both modes and two native interaction tests. Finish strict lint, interaction checks and Authentication tests.
+
+## 157 · active
+
+Accepted the seven Explorer panels. Strict lint and nine more headless tests pass. The Authentication suite is running.
