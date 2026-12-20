@@ -766,3 +766,7 @@ The audit confirms one draft file and no published gallery tests. Separate worke
 ## 178 · active
 
 The Mac captures show the five sections. All 110 gallery tests pass. The combined preview build continues.
+
+## 179 · active
+
+The shared server serves Attachment. Issue 2755 covers the Avatar width and paint checks.

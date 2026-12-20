@@ -1,5 +1,10 @@
 # Findings
 
+## Avatar desktop on 20 December 2026
+
+The Avatar gallery limits each section to 512 pixels. The Kit reference shows 854 pixels at a window width of 1141 pixels.
+The existing checks cover borders and corners. The shadow needs a separate paint check.
+
 ## Attachment behavior on 20 December 2026
 
 The Gallery keeps eight fixed Composer examples. Retry shows one notification. Remove shows none.
