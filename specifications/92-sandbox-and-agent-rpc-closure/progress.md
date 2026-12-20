@@ -3221,3 +3221,27 @@ The test rejects corrupt data with only the operator feature enabled.
 All 38 single-feature selections, 15 named profiles and five WebAssembly checks pass for the sandbox.
 The final focused total is 83 sandbox tests. The ten native network tests run separately.
 [Pull request #2644](https://github.com/ewe-studios/ewe_platform/pull/2644) carries the changes. Hosted verification remains open.
+
+## Linux guest lint check for #2668
+
+The [Linux package check](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812216916) reports an unused receiver with only `guest-services`.
+Both request handlers check credentials before dispatch. Only builds with `control` attach caller metadata.
+The Mac passes 13 server tests, strict package Clippy and formatting. Linux verification continues.
+
+## Cloudflare lint check for #2669
+
+Kiri passes the Linux guest check for #2668 with the pinned compiler.
+The [hosted check](https://github.com/ewe-studios/ewe_platform/actions/runs/50505886262/job/155859707489) and Kiri report two similar names in personal provisioning.
+The local variable now identifies the Worker publisher. All 22 preset tests and strict Cloudflare Clippy pass on the Mac.
+
+## Provisioning fixture for #2670
+
+The Mac passes all 22 preset tests and strict Clippy for `deploy-cloudflare-cli` after the fixture change.
+The Linux checks continue with the same provider steps and assertions.
+
+## Final Linux package checks for #2668, #2669 and #2670
+
+Dark Tower does not resolve from the Mac. Kiri runs the Linux x86_64 project image with the pinned Rust compiler.
+The final run at `5678b4761` passes all 38 feature selections in one command.
+The second run passes 13 configured profiles, two additional deployment profiles and the separate guest check.
+The worker removes the temporary containers. Hosted package verification remains open on [pull request #2667](https://github.com/ewe-studios/ewe_platform/pull/2667).

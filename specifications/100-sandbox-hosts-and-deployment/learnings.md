@@ -1951,3 +1951,7 @@ The recovery command requires evidence that a preliminary read failed before the
 The second Worker initially offers no managed sign-in challenge. Issue #2660 tracks the diagnostic.
 After the challenge appears, the original command completes registration without another recovery confirmation.
 An unknown alias tests local routing. It cannot prove how a remote endpoint handles a signed request from another owner.
+
+## Sign-in evidence
+
+A callback timeout cannot distinguish an incomplete sign-in from an Access denial. Keep the signed cross-owner check open.

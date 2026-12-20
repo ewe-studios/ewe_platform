@@ -139,3 +139,13 @@ Evidence: On macOS, distinct replies use one service name. Both clients reject t
 Both owners register and run separate Python services. The hosted Cloudflare check passes. Keep the signed cross-owner request and three publication checks open.
 
 Evidence: Job 155824635484 passes on commit 0a4651364 in pull request #2654. The live clients reject unknown aliases. A signed cross-owner check needs another sign-in. JavaScript, WebAssembly and Rust need approved publication endpoints.
+
+## 27 · active
+
+The owner approves the additional sign-in and publication checks. Use separate clients and preserve both existing registrations.
+
+## 28 · waiting
+
+The cross-owner sign-in requires another browser response. The publication checks need the service in #2666.
+
+Evidence: On macOS the temporary client waits 600 seconds and exits with status 125. It saves no registration. The timeout cannot confirm denial. Both original registrations remain intact.

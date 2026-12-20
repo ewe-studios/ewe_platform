@@ -232,27 +232,32 @@ fn container_recovery_without_the_saved_worker_cannot_start_a_deployment() {
     assert!(!scratch.path().join("personal-deployments").exists());
 }
 
-fn check_interrupted_access_setup(upload_receipt: &str) {
-    let scratch = tempfile::tempdir().unwrap();
-    let owner = PersonalHostKey::new(ACCOUNT, "owner@example.test", "test-plane").unwrap();
-    let worker = format!("ewe-ph-{}", &owner.digest()[..56]);
-    module_bundle(scratch.path(), &owner, &worker);
-    let mut first = prefix(&worker, false);
-    first.extend([
-        step("POST", "/workers/workers", worker_response(&worker, false)),
-        step("GET", WORKER_PATH, worker_response(&worker, false)),
+fn bootstrap_upload_steps(worker: &str, upload_receipt: &str) -> VecDeque<ProviderStep> {
+    let mut steps = prefix(worker, false);
+    steps.extend([
+        step("POST", "/workers/workers", worker_response(worker, false)),
+        step("GET", WORKER_PATH, worker_response(worker, false)),
         step(
             "GET",
             "/workers/scripts",
             json!([{"id":worker,"tag":WORKER_ID}]),
         ),
-        step("GET", WORKER_PATH, worker_response(&worker, false)),
+        step("GET", WORKER_PATH, worker_response(worker, false)),
         step(
             "PUT",
             format!("/workers/scripts/{worker}"),
             json!({"id":worker,"tag":WORKER_ID,"deployment_id":upload_receipt,"startup_time_ms":1}),
         ),
     ]);
+    steps
+}
+
+fn check_interrupted_access_setup(upload_receipt: &str) {
+    let scratch = tempfile::tempdir().unwrap();
+    let owner = PersonalHostKey::new(ACCOUNT, "owner@example.test", "test-plane").unwrap();
+    let worker = format!("ewe-ph-{}", &owner.digest()[..56]);
+    module_bundle(scratch.path(), &owner, &worker);
+    let mut first = bootstrap_upload_steps(&worker, upload_receipt);
     let receipt = scratch
         .path()
         .join("personal-deployments/client/example")

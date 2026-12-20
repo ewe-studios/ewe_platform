@@ -80,14 +80,6 @@ impl BearerAuth {
         ctx
     }
 
-    #[cfg(not(feature = "control"))]
-    fn authenticated_context(
-        &self,
-        ctx: foundation_connectrpc::RpcCtx,
-    ) -> foundation_connectrpc::RpcCtx {
-        ctx
-    }
-
     /// The error that a refused call returns.
     fn error(&self) -> ErrorTrace<foundation_connectrpc::ConnectError> {
         ErrorTrace::new(SandboxError::Unauthorized.to_connect(self.max_error_message))
@@ -102,7 +94,9 @@ impl Interceptor for BearerAuth {
             let next = next.clone();
             Box::pin(async move {
                 this.check(&ctx).map_err(|_| this.error())?;
-                next(this.authenticated_context(ctx), call).await
+                #[cfg(feature = "control")]
+                let ctx = this.authenticated_context(ctx);
+                next(ctx, call).await
             })
         })
     }
@@ -119,7 +113,9 @@ impl Interceptor for BearerAuth {
                 let next = next.clone();
                 Box::pin(async move {
                     this.check(&ctx).map_err(|_| this.error())?;
-                    next(this.authenticated_context(ctx), call).await
+                    #[cfg(feature = "control")]
+                    let ctx = this.authenticated_context(ctx);
+                    next(ctx, call).await
                 })
             },
         )

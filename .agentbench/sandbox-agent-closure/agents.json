@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 388,
+  "revision": 416,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -434,7 +434,7 @@
       "role": "worker",
       "assignment": "Kiri can list images again. Resume approved provisioning and registration for both new Workers. Preserve the earlier deployments.",
       "status": "waiting",
-      "revision": 26,
+      "revision": 28,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -1597,6 +1597,137 @@
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
+    },
+    "publication_review": {
+      "name": "publication_review",
+      "record": "workers/publication_review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Check supported publication service setup for the approved three Worker formats. Review repository code and guides on the Mac. No live changes.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a28f7f-975f-75b3-b1b1-5e39eaf6ce1d",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "guest_lint": {
+      "name": "guest_lint",
+      "record": "workers/guest_lint.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix the Linux guest-services lint failure in #2668 under the approved #2633 repair. Verify both authentication paths.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a2903a-085d-7e82-bdbf-34eadb3d2e38",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "guest_linux": {
+      "name": "guest_linux",
+      "record": "workers/guest_linux.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify #2668 and the approved Linux sandbox package checks. Use Dark Tower first. Use Kiri on the Mac if necessary.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": "01a2903a-4a6b-7d93-930b-aebfd903adf6",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "cloudflare_lint": {
+      "name": "cloudflare_lint",
+      "record": "workers/cloudflare_lint.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Follow-up by guest_lint for #2669. Rename the local Cloudflare deployer and verify the provisioning tests on the Mac.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
+    },
+    "resume_lint": {
+      "name": "resume_lint",
+      "record": "workers/resume_lint.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Follow-up by guest_lint for #2670. Extract the interruption test setup and verify the command profile on the Mac.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1611,9 +1742,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 123,
-    "last_event": 73,
-    "reviewed_through": 73,
+    "sequence": 131,
+    "last_event": 78,
+    "reviewed_through": 78,
     "remaining_work": "blocked",
     "events": []
   },
@@ -1624,7 +1755,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 71,
+    "revision": 79,
     "resume_required": true,
     "pending": false,
     "history": [

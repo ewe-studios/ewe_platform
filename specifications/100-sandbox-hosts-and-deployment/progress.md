@@ -2949,3 +2949,9 @@ The [named deployment check](../../backends/foundation_sandbox/docs/guides/how-t
 Each client receives a distinct response. Each client rejects the other alias. The second Worker denies an anonymous list request.
 The second service stays available when the first stops. Both lists are empty after cleanup.
 The live check excludes signed cross-owner requests and publication of JavaScript, WebAssembly and Rust workloads.
+
+## Cross-owner sign-in check
+
+The Mac uses a separate client for the [cross-owner check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).
+The browser callback times out after 600 seconds. The client saves no registration. Both original registrations remain intact.
+Issue #2666 tracks the publication service that the other three workload formats need.
