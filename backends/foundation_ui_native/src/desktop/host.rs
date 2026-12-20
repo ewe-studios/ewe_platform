@@ -32,6 +32,8 @@ mod editor_input;
 mod form_input;
 mod image;
 mod layout_input;
+mod live;
+pub use live::{run_live_remote_action, LiveDesktopConfig, LiveDesktopReload, LiveDesktopRoute};
 mod overlay_input;
 mod popup;
 mod progress;
@@ -261,6 +263,7 @@ pub fn run_action(
             ActionRef::parse(&reference).is_ok_and(|action| action.origin == Origin::Host);
         let view = DesktopView::from_action(&core, reference).await?;
         Ok(Content {
+            live: None,
             view,
             core: Some(core),
             remote: BTreeMap::new(),
@@ -289,6 +292,7 @@ pub fn run_index<V: foundation_ui_runtime::view::RenderPlatform<State = (), Inpu
         let frame = verify_reply_frame(bytes, core.limits())?;
         let view = DesktopView::from_frame(&frame, core.limits())?;
         Ok(Content {
+            live: None,
             view,
             core: Some(core),
             remote: BTreeMap::new(),
@@ -320,6 +324,7 @@ pub fn run_remote_view(
             .await?;
         let view = DesktopView::from_frame(&frame, streams.limits())?;
         Ok(Content {
+            live: None,
             view,
             core: None,
             remote: BTreeMap::new(),
@@ -373,6 +378,7 @@ fn open_remote(
         let core = connect_remote(transport, action).await?;
         let view = DesktopView::from_action(&core, reference).await?;
         Ok(Content {
+            live: None,
             view,
             core: Some(core),
             remote: BTreeMap::new(),
@@ -453,6 +459,7 @@ pub fn run_combined_action(
             );
         }
         Ok(Content {
+            live: None,
             view,
             core: Some(core),
             remote,
@@ -480,6 +487,7 @@ pub fn run_frame(
     let view = DesktopView::from_frame(frame, limits)?;
     run_window(options, theme, launch, move |_| {
         std::future::ready(Ok(Content {
+            live: None,
             view,
             core: None,
             remote: BTreeMap::new(),
@@ -551,6 +559,7 @@ where
                                 let focus = cx.focus_handle();
                                 window.focus(&focus, cx);
                                 View {
+                                    watcher: None,
                                     content: None,
                                     splash,
                                     utilities: Rc::new(utilities),
@@ -577,8 +586,9 @@ where
                 }
                 let content = pending(cx.background_executor().clone()).await;
                 let outcome = match content {
-                    Ok(content) => {
+                    Ok(mut content) => {
                         let _closed_window = window.update(cx, |view, window, cx| {
+                            let live = content.live.take();
                             let utilities = Rc::clone(&view.utilities);
                             let local_core =
                                 content.local_images.then(|| content.core.clone()).flatten();
@@ -602,6 +612,9 @@ where
                                 surface.reconcile_streams(window, cx);
                             });
                             view.content = Some(surface);
+                            if let Some(watch) = live {
+                                watch.attach(view, launch.route_history_capacity, window, cx);
+                            }
                             cx.notify();
                         });
                         Ok(())
@@ -627,6 +640,7 @@ where
 }
 
 struct Content {
+    live: Option<live::Watch>,
     view: DesktopView,
     core: Option<Arc<NativeCore>>,
     remote: BTreeMap<String, InitialRegion>,
@@ -695,6 +709,7 @@ impl Content {
 }
 
 struct View {
+    watcher: Option<Task<()>>,
     content: Option<Entity<Surface>>,
     splash: Splash,
     utilities: Rc<NativeStyleValues>,
@@ -708,6 +723,7 @@ enum AppearancePreference {
 }
 
 struct Surface {
+    live: Option<live::Handle>,
     view: DesktopView,
     popups: BTreeMap<String, Vec<u32>>,
     overlay_input: overlay_input::State,
@@ -787,6 +803,7 @@ impl Surface {
         route_history_capacity: NonZeroUsize,
     ) -> Self {
         Self {
+            live: None,
             popups: view.popup_index(),
             overlay_input: overlay_input::State::default(),
             color_preview: None,
@@ -971,7 +988,22 @@ impl Surface {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.pending || !self.is_mounted() || !self.allows_event(&event) {
+        if !self.allows_event(&event) {
+            return;
+        }
+        if let Some(handle) = &self.live {
+            if event.event_name == "tap"
+                && find_node_id(self.view.root(), event.node_id).and_then(DesktopNode::name)
+                    == Some(handle.button.as_str())
+            {
+                if let Err(error) = handle.reload() {
+                    self.error = Some(error.to_string());
+                    cx.notify();
+                }
+                return;
+            }
+        }
+        if self.pending || !self.is_mounted() {
             return;
         }
         let Some(core) = self.core.clone() else {

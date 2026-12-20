@@ -290,6 +290,7 @@ fn screen_content<const SERVER: bool>(
     foundation_ui_runtime::html! {
         <Stack id="language-case" class="explorer-story-screen" lang={locale.tag()} dir={locale.direction()}>
             <NavigationTitle id="language-navigation" class="explorer-story-screen-title">Language</NavigationTitle>
+            {crate::catalog::live::story_control(state, language.case.name)}
             <Scroll id="language-scroll">
                 <Stack id="language-content" class="explorer-language" align="start" padding="20" spacing="24">
                     <Stack id="language-header" align="start" spacing="12">
@@ -370,12 +371,20 @@ impl<const SERVER: bool> RenderPlatform for Open<SERVER> {
             if uses_mounted_updates::<SERVER>(ctx) && !event.event_name.is_empty() {
                 state.check_event(case.name, &event)?;
             }
-            state.enter_language(case);
-            let render = render_context(ctx, state);
-            let view = screen::<SERVER>(state, &render)?;
-            open_view::<SERVER>(ctx, &render, state, &view)
+            open::<SERVER>(ctx, state, case)
         })?
     }
+}
+
+pub(super) fn open<const SERVER: bool>(
+    ctx: &Context,
+    state: &mut Document,
+    case: LanguageCase,
+) -> ActionResult {
+    state.enter_language(case);
+    let render = render_context(ctx, state);
+    let view = screen::<SERVER>(state, &render)?;
+    open_view::<SERVER>(ctx, &render, state, &view)
 }
 
 struct ChangeLocale<const SERVER: bool>;

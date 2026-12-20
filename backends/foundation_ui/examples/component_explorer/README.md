@@ -187,6 +187,52 @@ CARGO_BUILD_JOBS=2 cargo run --locked -p component_explorer \
 
 The launcher uses the catalog action and application state on the device.
 
+## Refresh the desktop after a service restart
+
+Use two terminals at the repository root. Start the service on a loopback address in the first terminal.
+
+```sh
+cargo run --locked -p component_explorer --bin component_explorer -- 127.0.0.1:8191
+```
+
+Wait for `READY http://127.0.0.1:8191`. Open the complete catalog in the second terminal.
+
+```sh
+cargo run --locked -p component_explorer --no-default-features --features desktop \
+  --bin component_explorer_desktop -- --server http://127.0.0.1:8191
+```
+
+1. Open a component or a story.
+2. Stop the service with Control+C in the first terminal. Keep the desktop window open.
+3. Change the service code. Repeat the first command at the same address.
+4. Check that the same window shows the updated page. Select another component to check the new session.
+5. Select **Reload catalog** at the top right to return to a fresh Components catalog.
+
+The desktop keeps the last page visible during an outage. The service sends its identity on `/live` every second.
+The desktop reconnects with a new signed session and requests the current public page.
+If the new service removes the page, the desktop opens Components. It discards pending edits and old replies.
+Changes to the native renderer, bundled assets or theme require a desktop rebuild.
+
+To reset one window from application code, keep its handle before you start the desktop host.
+
+```rust
+let config = LiveDesktopConfig::new("/action", "/live", "reload-catalog");
+let reload = config.reload_handle();
+```
+
+Pass `config` to `run_live_remote_action`. Call `reload.reload_catalog()?` from the control that requests a fresh catalog.
+
+An embedded service can reset every connected window. Store a shared signal before you create the application.
+
+```rust
+let live = component_explorer::server::LiveCatalog::default();
+ctx.store(live.clone());
+let app = component_explorer::server::app(ctx)?;
+```
+
+Call `live.reload_catalog()` to request a new Components catalog at the next service announcement.
+Each window receives its own session. The local desktop command above starts without a subscription.
+
 ## Check the cases
 
 Install Chrome or Chromium. The browser driver starts a separate headless browser for each check.

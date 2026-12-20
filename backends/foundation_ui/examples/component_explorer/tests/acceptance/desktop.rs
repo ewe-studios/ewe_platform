@@ -22,6 +22,8 @@ use foundation_ui_wire::WireLimits;
 mod components;
 #[path = "desktop/forms.rs"]
 mod forms;
+#[path = "desktop/live_restart.rs"]
+mod live_restart;
 #[path = "fixtures/native_server_overlap.rs"]
 mod native_server_overlap;
 #[path = "desktop/overlap.rs"]
@@ -46,6 +48,7 @@ fn desktop_acceptance_threads() -> usize {
 #[foundation_core::valtron::valtron(seed = 0, threads = desktop_acceptance_threads())]
 fn main() -> TestResult {
     match std::env::var("EWE_EXPLORER_DESKTOP_MODE").as_deref() {
+        Ok("live-restart") => live_restart::run(),
         Ok("local") => run_window("local", false),
         Ok("stories-scroll") => run_window("local", true),
         #[cfg(target_os = "macos")]
@@ -55,7 +58,7 @@ fn main() -> TestResult {
         Ok("server-fixture") => overlap::serve_fixture(),
         Err(std::env::VarError::NotPresent) if runner::dedicated_runner() => runner::run(),
         _ => Err(
-            "Set EWE_EXPLORER_DESKTOP_MODE to local, server, stories-scroll, or all on an isolated display".into(),
+            "Set EWE_EXPLORER_DESKTOP_MODE to local, server, live-restart, stories-scroll, or all on an isolated display".into(),
         ),
     }
 }

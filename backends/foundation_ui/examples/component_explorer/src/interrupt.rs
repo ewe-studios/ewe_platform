@@ -163,6 +163,7 @@ fn screen<const SERVER: bool>(state: &Document, interruption: Interruption, ctx:
     foundation_ui_runtime::html! {
         <Stack id="interrupt-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
             <NavigationTitle class="explorer-story-screen-title">Dialog</NavigationTitle>
+            {crate::catalog::live::story_control(state, interruption.case.name)}
             <Scroll>
                 <Stack class="explorer-detail-flow" align="start" spacing="16">
                     <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
@@ -182,7 +183,7 @@ fn inactive() -> ErrorTrace<ActionError> {
     input_error("Open a dialog case before changing its task")
 }
 
-fn open<const SERVER: bool>(
+pub(super) fn open<const SERVER: bool>(
     ctx: &Context,
     state: &mut Document,
     case: InterruptCase,

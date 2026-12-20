@@ -242,6 +242,7 @@ fn screen<const SERVER: bool>(state: &Document, visuals: Visuals, ctx: &Ctx) -> 
     foundation_ui_runtime::html! {
         <Stack id="visual-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
             <NavigationTitle class="explorer-story-screen-title">Visual information</NavigationTitle>
+            {crate::catalog::live::story_control(state, visuals.case.name)}
             <Scroll>
                 <Stack align="start" padding="20" spacing="14">
                     <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
@@ -271,7 +272,11 @@ fn visuals(state: &Document) -> Result<Visuals, ErrorTrace<ActionError>> {
     Ok(visuals)
 }
 
-fn open<const SERVER: bool>(ctx: &Context, state: &mut Document, case: VisualCase) -> ActionResult {
+pub(super) fn open<const SERVER: bool>(
+    ctx: &Context,
+    state: &mut Document,
+    case: VisualCase,
+) -> ActionResult {
     let next = Visuals::new(case);
     let previous = std::mem::replace(&mut state.case, CaseState::Visuals(next));
     let render = document::render_context(ctx, state);

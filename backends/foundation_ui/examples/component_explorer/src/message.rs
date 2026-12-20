@@ -167,6 +167,7 @@ fn screen<const SERVER: bool>(state: &Document, message: Message, draft: &str, c
     foundation_ui_runtime::html! {
         <Stack id="message-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
             <NavigationTitle class="explorer-story-screen-title">Message</NavigationTitle>
+            {crate::catalog::live::story_control(state, message.case.name)}
             <Scroll>
                 <Stack id="message-form" class="explorer-detail-flow" align="start" spacing="14">
                     <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
@@ -186,7 +187,7 @@ fn inactive() -> ErrorTrace<ActionError> {
     input_error("Open a message before using its attachment")
 }
 
-fn open<const SERVER: bool>(
+pub(super) fn open<const SERVER: bool>(
     ctx: &Context,
     state: &mut Document,
     case: MessageCase,

@@ -28,6 +28,7 @@ use foundation_ui_wire::{
 use super::named;
 
 mod editors;
+mod live;
 
 struct SessionServer {
     ctx: Ctx,
@@ -492,7 +493,7 @@ async fn catalog_panel_availability_follows_the_receiving_client() {
             Platform::Web,
             VOCABULARY_VERSION,
             true,
-            false,
+            true,
         ),
         (MountSurface::Web, Platform::Web, 16, false, false),
         (

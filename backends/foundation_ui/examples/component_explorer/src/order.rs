@@ -168,6 +168,7 @@ fn screen<const SERVER: bool>(document: &Document, order: &Order, view: &Context
     foundation_ui_runtime::html! {
         <Stack id="order-case" class={shell} lang={document.locale().tag()} dir={document.locale().direction()}>
             <NavigationTitle class="explorer-case-heading">Order form</NavigationTitle>
+            {crate::catalog::live::story_control(document, order.case.name)}
             <Scroll class="explorer-results">
                 <Stack id="quantity-form" class="explorer-detail" align="start">
                     <Button id="show-catalog" class="explorer-detail-back" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
@@ -197,7 +198,7 @@ fn order(document: &mut Document) -> Result<&mut Order, ErrorTrace<ActionError>>
     Ok(order)
 }
 
-fn open<const SERVER: bool>(
+pub(super) fn open<const SERVER: bool>(
     context: &Context,
     document: &mut Document,
     case: OrderCase,

@@ -128,6 +128,7 @@ fn screen<const SERVER: bool>(state: &Document, settings: &Settings, render: &Co
     foundation_ui_runtime::html! {
         <Stack id="settings-case" class={shell} lang={state.locale().tag()} dir={state.locale().direction()}>
             <NavigationTitle class="explorer-case-heading">Settings</NavigationTitle>
+            {crate::catalog::live::story_control(state, settings.case.name)}
             <Scroll class="explorer-results">
                 <Stack class="explorer-detail" align="start">
                     <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
@@ -158,7 +159,7 @@ fn settings_mut(state: &mut Document) -> Result<&mut Settings, ErrorTrace<Action
     Ok(settings)
 }
 
-fn open<const SERVER: bool>(
+pub(super) fn open<const SERVER: bool>(
     ctx: &Context,
     state: &mut Document,
     case: SettingCase,

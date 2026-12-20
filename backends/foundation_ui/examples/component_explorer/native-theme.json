@@ -89,6 +89,14 @@
     "accent-color": ["#5844cc", "#b7aaff"],
     "window-appearance": ["system", "system"]
   },
+  "live-toolbar": {
+    "align-items": ["center", "center"]
+  },
+  "live-story-toolbar": {
+    "fill-width": ["true", "true"],
+    "padding-horizontal": ["16", "16"],
+    "justify-content": ["end", "end"]
+  },
   "gallery-header": {
     "fill-width": ["true", "true"],
     "height": ["66", "66"],
