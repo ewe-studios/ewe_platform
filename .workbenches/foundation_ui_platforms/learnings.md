@@ -1,5 +1,10 @@
 # Findings
 
+## Bubble desktop on 20 December 2026
+
+The editable preview changes its reaction count. Kit keeps both gallery counts fixed.
+Check the disclosure after closing the failure details. Both controls must keep separate state.
+
 ## Breadcrumb desktop on 20 December 2026
 
 The description wraps when it shares a row with Back. The extra line moves both frames down 21 points.

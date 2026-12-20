@@ -814,3 +814,7 @@ The corrected header and narrow return focus pass in both modes. Sidebar checks 
 ## 190 · active
 
 All 51 Explorer checks and both Sidebar integration cases pass. The Mac lock blocks Badge and Breadcrumb window comparisons.
+
+## 191 · active
+
+The audit confirms the missing Bubble examples. The owner approves the component sequence. Mac captures still require an unlocked display.
