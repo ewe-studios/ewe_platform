@@ -3159,3 +3159,60 @@ No temporary Worker, container, or workload is created. The task records remain 
 
 This verifies hosted list synchronization. Hosted interrupted publication, recovery claims, and cancellation remain separate checks.
 [Hosted list history guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
+
+
+## Specification 100 acceptance on 20 December 2026
+
+This review supersedes the 15 December acceptance table. It uses master `f1a744278` and the recorded proof revisions.
+The [requirements](requirements.md) and [owner story](../../.workbenches/sandbox-agent-closure/stories/04-deploy-to-a-named-host/STORY.md) define the current scope.
+
+| Feature | Verified evidence | Remaining evidence |
+| --- | --- | --- |
+| [01 Operator and target](features/01-operator-and-target/feature.md) | A clean Mac and staged Linux operator select Docker and Firecracker on Dark Tower. Both guests answer and stop. The Windows Server virtual machine verifies packaged remote Docker management. [Driver checks](#driver-selection-and-staged-release-images) · [Windows client proof](#native-windows-package-and-client-verification) | The latest signed Mac package has a local proof. Current public Windows installation and a physical Windows client remain open. [Release gate](../77-foundation-platform-sandbox/progress.md#local-version-0011-package-verification-on-20-december-2026) |
+| [02 Host registration](features/02-host-registration/feature.md) | A signed Mac client enrolls on Dark Tower and reconnects from a fresh process after invitation expiry. Revocation denies one device and preserves the other. [Native proof](#native-macos-wireguard-connection) · [Enrollment guide](../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md) | The outside-network attempt has no matching Tower ingress. A verified gateway route and authenticated offsite request are still needed. [Offsite record](#offsite-wireguard-acceptance-status) · [Intermittent timeout](https://github.com/ewe-studios/ewe_platform/issues/1794) |
+| [03 Named routing](features/03-named-routing/feature.md) | Two Dark Tower listeners verify unique routing, ambiguous names, qualified replies and duplicate rejection. Native tests verify saved routes and complete owner keys. Both hosted owners use their own saved aliases. [Native review](#acceptance-review-on-15-december-2026) · [Linux rerun](#saved-host-routing-for-issue-2720) · [Hosted proof](#hosted-publication-check-on-20-december-2026) | Physical Windows client coverage remains with Feature 01. |
+| [04 Project deployment](features/04-project-deployment/feature.md) | A separate Mac client sends Python and boots an explicit disk and kernel on Dark Tower. Receiver tests cover paired staging, rejected input, interrupted transfer, and replacement. [Transfer checks](#remote-workload-transfer) · [Paired staging](#paired-native-transfer-verification-on-16-december-2026) | Hosted first-route readiness remains a follow-up. [Route issue](https://github.com/ewe-studios/ewe_platform/issues/1881) |
+| [05 Cloud hosts](features/05-cloud-hosts/feature.md) | Two approved Access owners provision independent planes and use saved aliases. Each deploys the same workload name in four formats. Replies differ, one service survives the other's stop, and exact candidates are absent after cleanup. Format advertisement passes locally. [Recovery](#live-recovery-and-python-verification-on-19-december-2026) · [Four formats](#hosted-publication-check-on-20-december-2026) · [Capability advertisement](#named-workload-capability-advertisement-on-20-december-2026) | The full hosted owner matrix remains open. Independent central Worker client evidence is still needed for Feature 05's injected registry scenario. [Identity issue](https://github.com/ewe-studios/ewe_platform/issues/2462) |
+| [06 Presets](features/06-presets/feature.md) | Dark Tower runs the native named agent preset and the ordinary Cloudflare Worker preset. The version 6 publisher verifies the complete signed input set. A separate hosted agent proof verifies two isolated model histories and teardown. [Cloudflare preset](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12) · [Version 6 publication](../77-foundation-platform-sandbox/progress.md#linux-version-6-installation-on-16-december-2026) · [Paired agents](../83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026) | The release catalog issue is closed. [Catalog issue](https://github.com/ewe-studios/ewe_platform/issues/2076) |
+| [07 Address reporter](features/07-address-reporter/feature.md) | Dark Tower verifies changes, retry, restart, destination replacement and the Linux router address query. The address-only gateway exchange has a real receipt. [Router source](#linux-router-address-discovery) · [Reporter checks](#acceptance-review-on-15-december-2026) | Public address reporting does not establish offsite management reachability. |
+| [08 Cross-platform WireGuard](features/08-cross-platform-wireguard/feature.md) | The feature plan defers implementation. Feature 02 supplies the native enrollment proof. | Physical Android and iOS routing, browser relay, and private Cloudflare transport remain deferred. |
+
+### Cross-feature gates
+
+Dark Tower proves the Linux guest paths and the Mac client proves local enrollment and saved routing.
+The outside-network sequence in the requirements still needs a successful packet and authenticated request receipt.
+The saved Mac credential survives a local restart. That result does not establish router forwarding.
+[Cross-feature requirements](requirements.md#acceptance-across-features) · [Offsite record](#offsite-wireguard-acceptance-status)
+
+The personal Cloudflare checks use the account-first owner and plane key.
+Local storage tests use four keys and reopen separate state for the same guest name and file.
+They cover one owner with two plane names, two owners with one name, and one owner and name in two accounts.
+Local token and Access fixtures reject obsolete or foreign identity data. Keep obsolete evidence unavailable and unchanged.
+Local container checks exercise both image classes. The provider fixture verifies generated configuration for the product image.
+The sandbox-only Worker has local build and runtime checks. The paired hosted proof uses the standard protected project Worker.
+The hosted checks cover two owners in one account, saved-alias workload commands, protected update, and successful provisioning recovery.
+They do not cover the full creation matrix, a second live account, or live replay in token mode.
+The owner excludes signed cross-owner checks from hosted acceptance. The local authorization tests cover rejection.
+The recorded hosted Task 08 revision supplies the creation command's email from the verified receipt.
+The new local revision path verifies the saved alias and requires a current owner registration before provider writes.
+Ordinary workload commands already use the saved alias.
+[Saved-alias update issue](https://github.com/ewe-studios/ewe_platform/issues/2763) · [Storage checks](#worker-storage-verification) · [Local token checks](#local-token-isolation-on-16-december-2026) · [Hosted Access policy check](#access-email-delivery-check-on-20-december-2026)
+
+On both existing Workers, `b701efb0d` verifies ordinary List history on a matching Mac operator.
+The repeat read advances only the client revision. Both event sequences and the remote revision stay the same.
+The test preserves both projects and creates no temporary resources. Hosted interrupted publication and recovery claims remain separate.
+[Hosted history record](#hosted-list-task-history-on-20-december-2026) · [Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
+
+
+### Local owner and readiness checks
+
+On Apple silicon macOS, 31 focused native checks pass. The committed Access fixture also passes against the matching Worker build.
+The fixtures check the complete identity, wrong credentials, old keys, and storage reopen.
+Three additional native checks verify account overrides, mixed old and current records, and rejected owner registrations.
+The local alias revision check rejects an unknown alias, a conflicting account or plane, and an unreadable credential before provider changes.
+The separate local Worker check rejects a foreign issuer and audience.
+The protected provisioning fixture retries an initial status 404, checks the verified challenge, and stops at the existing deadline.
+The ordinary route fixture retries the observed provider errors and returns the application's own status 404.
+A route that does not become ready reaches its deadline. The prior service remains selected.
+The fixture verifies cleanup of the inactive candidate. No live provider resource is created.
+[Publication fixture](../../infrastructure/sandbox_worker/test/local-worker-publication.mjs) · [Named workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally)

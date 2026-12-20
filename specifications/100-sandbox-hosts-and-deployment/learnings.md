@@ -2100,3 +2100,34 @@ On both projects it advances from 10 to 11. Both event sequences, the remote rev
 Keep timing separate for each writer. A writer reports the times that it observes.
 The hosted list check creates no workload and needs no recovery claim.
 [Hosted list history guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
+
+
+## Acceptance boundaries for the current release
+
+A paired workload proof checks aliases, workload formats, and isolation inside two existing planes.
+It does not replace the separate personal plane creation matrix in [#2462](https://github.com/ewe-studios/ewe_platform/issues/2462).
+The local storage matrix reopens four full identity keys with the same guest name and file path.
+It complements hosted provisioning recovery and the local signed authorization and token rejection checks.
+
+A provider read can establish access to one account resource.
+It does not establish permission for a later write.
+The plan allows an operation to proceed when Cloudflare provides no advance permission check.
+The local denial fixture retains the protected bootstrap if Access application creation fails.
+An update reads the saved Access application and verifies its policy before it stages a version.
+The hosted Task 08 proof uses the prior command, which passes the owner email from its verified receipt.
+The new local path resolves the alias and checks the current owner registration before it requests a provider change.
+Ordinary workload commands already use the saved alias. Reopening an obsolete identity is outside the approved contract.
+[Permission checks](features/05-cloud-hosts/plan.md#permission-checks-on-16-december-2026) · [Saved-alias update issue](https://github.com/ewe-studios/ewe_platform/issues/2763)
+
+Use the route receipt that matches the requirement.
+A local WireGuard restart confirms saved credentials. A router address reply confirms only address reporting.
+An offsite check needs a matching inbound packet and an authenticated command.
+Windows virtual-machine evidence and physical Windows client evidence describe different checks.
+Feature 08 defers mobile, browser relay, and private Cloudflare transport.
+
+The named Worker readiness check retries provider markers 1022 and 1042 before selection.
+An application can return status 404 from a ready route. The service fetch preserves that response and body.
+A replacement that reaches its readiness deadline leaves the prior service selected.
+A new protected control plane can return status 404 before Access sends its verified challenge.
+These are separate checks with separate deadlines and evidence.
+[Named Worker readiness](https://github.com/ewe-studios/ewe_platform/issues/1881) · [Access readiness](https://github.com/ewe-studios/ewe_platform/issues/2751)

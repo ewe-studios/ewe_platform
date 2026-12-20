@@ -90,7 +90,15 @@ The command waits 180 seconds for the sign-in by default.
 Add `--login-timeout SECONDS` to change the wait. The value must be from 1 to 3600.
 The email seeds the initial exact allow policy.
 The versioned identity contains the account identifier, normalized owner email, and plane name, in that order.
-Repeat the command from the same project to reuse the recorded deployment.
+Update an existing protected Worker from its original project directory with the saved alias.
+
+```sh
+ewe_sandbox create cloudflare --host work-dev --with-cf-access
+```
+
+The operator verifies the saved owner registration before it changes provider resources.
+The update keeps the current Access application and policy. It uses the saved session.
+A new plane still requires its name and owner email.
 Access mode removes the token reference before it reads secrets.
 For an Access-only plan with no other Worker secrets, use these entries in the existing `[plan]` section.
 

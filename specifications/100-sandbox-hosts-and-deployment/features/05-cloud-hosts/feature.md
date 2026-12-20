@@ -1,6 +1,6 @@
 # Register a cloud control plane
 
-**Status:** The original scope has implementation approval. The revised Cloudflare identity plan awaits explicit implementation approval. Acceptance is pending.
+**Status:** Approved personal identity and named workloads run on Cloudflare. The full hosted identity matrix remains open under #2462. [Current acceptance record](../../progress.md#specification-100-acceptance-on-20-december-2026).
 
 Cloud host state follows the shared [deployment storage plan](../../deployment-storage.md).
 Each plane gets a separate logical repository by default, scoped by the full verified identity.

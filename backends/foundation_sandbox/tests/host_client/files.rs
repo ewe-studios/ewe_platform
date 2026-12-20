@@ -666,6 +666,80 @@ fn an_obsolete_digest_does_not_open_its_registration_file() {
 }
 
 #[test]
+fn restarted_client_preserves_obsolete_and_unrelated_host_records() {
+    use foundation_sandbox::host_client::HostIdentity;
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let registry = FileHostRegistry::new(&ctx, NativeFs::new(&directory.0).unwrap());
+        let local_identity = registry.local_identity(&ctx).await.unwrap();
+        let remote = RegisteredHost {
+            registration: HostRegistration {
+                name: "remote".parse().unwrap(),
+                endpoint: HostEndpoint::WireGuard {
+                    address: "tower.example.test".into(),
+                    port: 51_820,
+                },
+                credential: "remote-key".into(),
+            },
+            identity: HostIdentity::new([4; 32]),
+        };
+        let current = RegisteredHost {
+            registration: HostRegistration {
+                name: "current".parse().unwrap(),
+                endpoint: HostEndpoint::CloudflareToken {
+                    url: "https://current.example.test".into(),
+                    host: PersonalHostKey::new(&"a".repeat(32), "owner@example.test", "dev")
+                        .unwrap(),
+                },
+                credential: "current-key".into(),
+            },
+            identity: HostIdentity::new([5; 32]),
+        };
+        registry.insert_host(remote.clone()).await.unwrap();
+        registry.insert_host(current.clone()).await.unwrap();
+        drop(registry);
+
+        let root = directory.0.join("sandbox-hosts");
+        let index = root.join("registry.toml");
+        let old_digest = "b".repeat(64);
+        let old_directory = root.join(&old_digest);
+        std::fs::create_dir(&old_directory).unwrap();
+        let old = old_directory.join("registrations.toml");
+        let obsolete = b"old personal registration for dev";
+        std::fs::write(&old, obsolete).unwrap();
+        let mut record: toml::Value =
+            toml::from_str(&std::fs::read_to_string(&index).unwrap()).unwrap();
+        record.as_table_mut().unwrap().insert(
+            "personal".into(),
+            toml::Value::Array(vec![toml::Value::String(old_digest)]),
+        );
+        let index_bytes = toml::to_string(&record).unwrap();
+        std::fs::write(&index, &index_bytes).unwrap();
+
+        let restarted_ctx = Ctx::host();
+        let restarted = FileHostRegistry::new(&restarted_ctx, NativeFs::new(&directory.0).unwrap());
+        assert_eq!(
+            restarted.existing_local_identity().await.unwrap(),
+            Some(local_identity)
+        );
+        assert_eq!(
+            restarted.host(&remote.registration.name).await.unwrap(),
+            remote
+        );
+        assert_eq!(
+            restarted.host(&current.registration.name).await.unwrap(),
+            current
+        );
+        assert_eq!(restarted.hosts().await.unwrap().len(), 2);
+        assert_eq!(std::fs::read_to_string(index).unwrap(), index_bytes);
+        assert_eq!(std::fs::read(old).unwrap(), obsolete);
+    });
+}
+
+#[test]
 fn personal_token_cannot_cross_account_or_endpoint() {
     use foundation_sandbox::host_client::NamedHostError;
     use foundation_sandbox::shared::personal_host::PersonalHostKey;

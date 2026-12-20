@@ -1,6 +1,6 @@
 # Named sandbox hosts and project deployment
 
-**Status:** The original scope has implementation approval. The revised Cloudflare identity plan awaits explicit implementation approval. Runtime acceptance is pending.
+**Status:** Implementation is approved, including the personal Cloudflare identity. The current release scope has verified native and hosted cases. The offsite and owner matrix checks remain open. [Current acceptance record](progress.md#specification-100-acceptance-on-20-december-2026).
 
 ## Terms
 

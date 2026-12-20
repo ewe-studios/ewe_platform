@@ -26,11 +26,11 @@ const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 20
 const jwk = { ...publicKey.export({ format: "jwk" }), kid: "fixture", alg: "RS256" };
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
-function assertion(subject) {
+function assertion(subject, claims = {}) {
   const now = Math.floor(Date.now() / 1000);
   const message = [
     b64({ alg: "RS256", kid: jwk.kid, typ: "JWT" }),
-    b64({ aud: [audience], exp: now + 60, iat: now, iss: issuer, sub: subject, email, type: "app" }),
+    b64({ aud: [audience], exp: now + 60, iat: now, iss: issuer, sub: subject, email, type: "app", ...claims }),
   ].join(".");
   return message + "." + sign("RSA-SHA256", Buffer.from(message), privateKey).toString("base64url");
 }
@@ -95,7 +95,7 @@ async function call(rpc, value, subject = "owner", stream = false, options = {})
     headers: {
       "Content-Type": stream ? "application/connect+json" : "application/json",
       "Connect-Protocol-Version": "1",
-      "CF-Access-JWT-Assertion": assertion(subject),
+      "CF-Access-JWT-Assertion": assertion(subject, options.claims),
       ...options.headers,
     },
     body: stream ? value : JSON.stringify(value),
@@ -155,6 +155,11 @@ async function success(rpc, value) {
 }
 
 try {
+  for (const claims of [{ aud: ["foreign"] }, { iss: "https://foreign.cloudflareaccess.com" }]) {
+    const denied = await call("WorkloadPreflight", { name: workload, kind: { Worker: { tool } } }, "owner", false, { claims });
+    assert.equal(denied.status, 401, await denied.clone().text());
+    assert.equal((await denied.json()).code, "unauthenticated");
+  }
   await success("WorkloadPreflight", { name: workload, kind: { Worker: { tool } } });
   const first = await reserve("export default {}");
   const request = (abandon) => ({ name: workload, abandon });

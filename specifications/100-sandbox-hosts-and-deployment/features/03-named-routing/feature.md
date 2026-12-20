@@ -1,6 +1,6 @@
 # Route commands to the intended sandbox
 
-**Status:** Approved for implementation. Acceptance is pending.
+**Status:** Verified for named native and approved personal Cloudflare hosts. [Current acceptance record](../../progress.md#specification-100-acceptance-on-20-december-2026).
 
 Named routes use the shared [deployment storage plan](../../deployment-storage.md).
 The verified identity scopes records. Existing sandbox identifiers and names stay distinct inside that identity.

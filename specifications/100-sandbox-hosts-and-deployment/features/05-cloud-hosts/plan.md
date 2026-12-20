@@ -194,6 +194,12 @@ The diagram shows the path for a container sandbox.
 11. On retry, reuse the recorded deployment. Preserve the current Access policy on redeploy.
 12. Register the verified endpoint in the calling client's host registry. Another client can register the same endpoint separately and read its authenticated owner binding.
 
+For an existing protected Worker revision, use `ewe_sandbox create cloudflare --host work-dev --with-cf-access`.
+Resolve the full personal identity from the saved owner registration and verify its current endpoint before provider changes.
+Keep the account, plane, policy, and storage. A missing or conflicting registration stops the revision.
+The project directory still supplies the prepared bundle and deployment journal. The update uses the saved session.
+[Saved-alias project revision](https://github.com/ewe-studios/ewe_platform/issues/2763)
+
 For a container inside an existing deployment, retain `create cloudflare container`.
 After registration, `ewe_sandbox create --host alice --name web` addresses Alice's control plane.
 Neither operation provisions another personal Worker. The deployment email applies to the Worker.

@@ -1,6 +1,6 @@
 # Register and pair a host
 
-**Status:** The original scope has implementation approval. The revised Cloudflare identity plan awaits explicit implementation approval. Acceptance is pending.
+**Status:** Native local enrollment, restart, and selective revocation pass. The outside-network reconnect remains open. [Current acceptance record](../../progress.md#specification-100-acceptance-on-20-december-2026).
 
 Host registration uses the shared [deployment storage plan](../../deployment-storage.md).
 Discovery saves a local alias and verified identity. It does not save secrets.
