@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1036,
+  "revision": 1041,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -267,6 +267,94 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "dialog-audit": {
+      "name": "dialog-audit",
+      "record": "workers/dialog-audit.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Compare AlertDialog code and tests with the Kit image and story 76.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "dialog-product": {
+      "name": "dialog-product",
+      "record": "workers/dialog-product.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Own dialog-product for AlertDialog issue 2744. Verify story 76 in both desktop modes.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "dialog-tests": {
+      "name": "dialog-tests",
+      "record": "workers/dialog-tests.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Own dialog-tests for AlertDialog issue 2744. Verify story 76 in both desktop modes.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "dialog-host": {
+      "name": "dialog-host",
+      "record": "workers/dialog-host.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Own dialog-host for AlertDialog issue 2744. Verify story 76 in both desktop modes.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -317,10 +405,19 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 484,
-    "last_event": 196,
+    "sequence": 485,
+    "last_event": 197,
     "reviewed_through": 196,
-    "remaining_work": "ready",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 197,
+        "name": "dialog-audit",
+        "status": "completed",
+        "record": ".agentbench/foundation_ui_platforms/workers/dialog-audit.md",
+        "outcome": ".workbenches/foundation_ui_platforms/stories/76-alert-dialog/checks/04-acceptance/visuals.md",
+        "revision": 1
+      }
+    ]
   }
 }
