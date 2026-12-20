@@ -834,3 +834,7 @@ All 76 Explorer checks pass. Both clients connect to port 8191. Live comparison 
 ## 195 · active
 
 Button has twelve groups. Three workers check and correct the gallery, host and tests for issues 2776 and 2643.
+
+## 196 · active
+
+The native tests cover pending Save, color, joined buttons and the press shadow. Continue the Button gallery checks.

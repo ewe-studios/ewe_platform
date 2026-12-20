@@ -1681,7 +1681,7 @@ impl Surface {
             self.regions.clear();
             let focused_control =
                 focused_control.and_then(|(old_id, name, kind, old_value, scope)| {
-                    let node = tabs_focus::find_control(self.view.root(), &name)?;
+                    let node = tabs_focus::retained_control(self.view.root(), &name)?;
                     if node.kind() != kind
                         || route_history::scope_for(self.view.root(), node.id()) != scope.as_deref()
                     {
@@ -1949,7 +1949,15 @@ impl Render for Surface {
         let mut buttons = BTreeSet::new();
         collect_button_keys(self.view.root(), &mut buttons, false, self.hovered_group);
         self.comparison.sync(self.view.root());
-        self.button_focus.retain(|key, _| buttons.contains(key));
+        // A disabled control keeps existing focus until the next navigation step.
+        let retained = focused
+            .and_then(|id| find_node_id(self.view.root(), id))
+            .filter(|node| {
+                node.kind() == NodeKind::BUTTON && !node.is_enabled() && !node.is_hidden()
+            })
+            .map(ButtonFocusKey::from);
+        self.button_focus
+            .retain(|key, _| buttons.contains(key) || Some(key) == retained.as_ref());
         for key in buttons {
             self.button_focus
                 .entry(key)
@@ -2925,7 +2933,7 @@ fn element_content(
                 } else {
                     Toggled::False
                 });
-                if selected {
+                if selected && !super::keyboard::has_class(node, "selected-face") {
                     button.border_2().border_color(gpui::rgb(if viewport.dark {
                         0x009a_b6ff
                     } else {
@@ -3054,13 +3062,32 @@ fn element_content(
                 .border_color(gpui::rgb(border))
                 .text_color(gpui::rgb(text));
         }
+        button = style::joined_button(button, node);
+        if super::keyboard::has_class(node, "center-face") {
+            button = button.flex().justify_center().items_center();
+        }
         if node.is_enabled() {
-            if style::value(node, &surface.utilities, "press-shadow", viewport.dark) == Some("true")
-            {
-                button = button.shadow_sm().active(gpui::Styled::shadow_none);
+            let active = style::value(node, &surface.utilities, "active-background", viewport.dark)
+                .and_then(|color| gpui::Rgba::try_from(color).ok());
+            let shadow = style::value(node, &surface.utilities, "press-shadow", viewport.dark)
+                == Some("true");
+            if shadow {
+                button = button.shadow_sm();
+            }
+            let loading = super::keyboard::has_class(node, "loading-face");
+            if !loading && (shadow || active.is_some()) {
+                button = button.active(|style| {
+                    let style = if shadow { style.shadow_none() } else { style };
+                    if let Some(color) = active {
+                        style.bg(color)
+                    } else {
+                        style
+                    }
+                });
             }
             if let Some(color) =
                 style::value(node, &surface.utilities, "hover-background", viewport.dark)
+                    .filter(|_| !loading)
                     .and_then(|color| gpui::Rgba::try_from(color).ok())
             {
                 button = button.hover(|style| style.bg(color));
@@ -3090,7 +3117,8 @@ fn element_content(
                 button = button.role(Role::SpinButton).aria_value(text.to_owned());
             }
             button = surface.reveal.track(node.id(), button);
-            let tab_stop = !super::keyboard::has_class(node, "skip-tab")
+            let tab_stop = node.is_enabled()
+                && !super::keyboard::has_class(node, "skip-tab")
                 && time_tab_stop
                     .or_else(|| form_input::calendar_tab_stop(surface.view.root(), node))
                     .or(tab_group_stop)

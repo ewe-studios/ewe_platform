@@ -5,6 +5,9 @@
 The [Button audit](stories/02-button/plans/03-story.md#desktop-audit-for-issue-2776) covers all twelve sections.
 Three workers address the gallery, native support and checks for issues 2776 and 2643.
 
+The Mac passes 84 native and 45 shared checks. The resource list matches all 46 media files.
+Save keeps focus while busy and rejects a repeat request. Tab moves to Finish.
+
 ## Bubble desktop on 20 December 2026
 
 The [Bubble audit](stories/78-bubble/plans/03-story.md#desktop-audit-for-issue-2592) confirms one reply in the published panel.

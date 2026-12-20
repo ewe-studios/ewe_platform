@@ -20,6 +20,8 @@ use foundation_ui_runtime::{
 };
 use foundation_ui_wire::{OwnedFrame, WireLimits};
 
+#[cfg(feature = "desktop-headless-tests")]
+mod button;
 mod carousel;
 #[cfg(feature = "desktop-headless-tests")]
 mod decorations;

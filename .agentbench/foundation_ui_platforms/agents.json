@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1113,
+  "revision": 1115,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -824,9 +824,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Worker /root/accordion_motion handles button-host on the Mac for issues 2776 and 2643.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -892,7 +892,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 195,
+    "revision": 196,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -933,9 +933,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 515,
-    "last_event": 221,
-    "reviewed_through": 221,
+    "sequence": 516,
+    "last_event": 222,
+    "reviewed_through": 222,
     "remaining_work": "ready",
     "events": []
   }
