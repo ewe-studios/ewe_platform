@@ -3002,3 +3002,19 @@ The site pins version 0.0.10. Update the tag and file digests when the site adop
 The [installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) uses the same command.
 On Apple silicon macOS, the published source script installs the operator and Linux guest in a clean profile.
 The version, help and libkrun checks pass. Failed downloads, changed files and installer errors stop installation.
+
+## Local version 0.0.11 package verification on 20 December 2026
+
+The newest published sandbox release is signed version 0.0.10.
+The next local candidate uses master `7120a013e` and includes the package repairs from pull request #2644.
+The private source copy sets version 0.0.11 in two manifests and five lockfiles.
+The release selector accepts `agent_sandbox-v0.0.11`. The candidate stays local.
+[Source revision](https://github.com/ewe-studios/ewe_platform/commit/7120a013e68549a3f08410c385545822c8f491e3) · [Package repairs](https://github.com/ewe-studios/ewe_platform/pull/2644)
+
+The candidate passes six macOS contract checks with default features disabled.
+Four Cloudflare host storage checks pass, including the identifier storage error check.
+The Worker passes strict WebAssembly lint with default features disabled and with the entry feature alone.
+The Arm64 macOS package build continues.
+The Secure Shell (SSH) connection to Dark Tower times out. Linux and Windows package checks wait for host access.
+The 1Password command-line tool needs an authenticated owner session. Release signing and signed installation remain open.
+[Release installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md)

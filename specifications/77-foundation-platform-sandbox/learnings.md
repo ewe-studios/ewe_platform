@@ -3666,3 +3666,16 @@ The file creation mask can remove read access for the jail monitor. Set the inte
 Bash reads the public command from a pipe. The release installer needs its own file path and a public key beside it.
 The site script creates a private directory for both files. It checks both digests and starts the installer from that directory.
 The release installer checks the signature and the package contents. The user supplies no key.
+
+## Local version 0.0.11 package build on 20 December 2026
+
+The release selector compares a candidate label with the package version in Cargo.
+The release signature covers the manifest label and the asset digests.
+Record the exact source revision and version-only patch with the candidate.
+[Release signing](../../docs/release-signing.md#what-the-signature-covers)
+
+On this Mac, the Rust 1.98.0 linker cannot find `libLLVM.dylib` when Cargo starts it.
+The linker wrapper works in a direct compiler probe. Cargo still selects its bundled linker in the release script.
+A local compiler wrapper passes an absolute path to the pinned linker wrapper.
+The pinned linker then builds a static Arm64 Linux probe through Cargo.
+[Mac linker issue](https://github.com/ewe-studios/ewe_platform/issues/2464) · [Compiler wrapper issue](https://github.com/ewe-studios/ewe_platform/issues/2478)

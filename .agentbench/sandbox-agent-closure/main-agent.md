@@ -342,3 +342,11 @@ The final native suite passes 202 tests and excludes four external network tests
 ## 82 · active
 
 The test checks two matching owners and rejects a mismatched owner. The Mac passes both routing cases. The hosted Linux rerun follows the push.
+
+## 83 · active
+
+Three workers cover four assignments. Project A passes an authenticated list. Project B waits for its browser callback. The Mac package build needs a linker fix and signing needs the owner vault session. Both task stores are in progress. Keep owner sign-in checks separate and skip cross-owner tests.
+
+## 84 · active
+
+Both hosted projects retain the expected owner bindings. Project A passes its list check. Project B waits for a callback. The 0.0.11 candidate passes six contract tests, four storage tests and two Worker lint checks. Signing and installation remain open.
