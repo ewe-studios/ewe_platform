@@ -23,6 +23,18 @@ async fn portrait_image_source_and_accessibility_roles_survive_the_gallery_round
         assert!(app.enter_named("panel-back"));
         app.redraw();
         let target = app.named_bounds("gallery-avatar-remove").unwrap().center();
+        eprintln!(
+            "Preview at 1141 × 1399: {:?}, remove {:?}",
+            app.named_bounds("gallery-preview-Avatar"),
+            app.named_bounds("gallery-avatar-remove")
+        );
+        assert!(
+            target.x >= px(0.)
+                && target.y >= px(0.)
+                && target.x < px(1141.)
+                && target.y < px(1399.),
+            "Reach Remove at {target:?}"
+        );
         app.pointer_press(target);
         app.pointer_release(target);
         app.redraw();
@@ -86,6 +98,7 @@ async fn standard_portraits_change_bounds_and_custom_portraits_stay_fixed() {
             assert!(app.named_bounds(choice).is_none());
             assert!(app.enter_named("avatar-current-size"));
             app.redraw();
+            check_menu_selection(&mut app, selected);
             let positions = choices.map(|(name, _, _)| {
                 assert_eq!(app.selected_flag(name), Some(name == selected), "{name}");
                 app.named_bounds(name).unwrap().top()
@@ -143,6 +156,7 @@ async fn standard_portraits_change_bounds_and_custom_portraits_stay_fixed() {
                     "{name}"
                 );
             }
+            check_custom_shadow(&mut app);
             for name in ["avatar-shape", "avatar-style"] {
                 assert!(app.resolved_image_path(name).is_some());
                 assert_eq!(
@@ -152,6 +166,9 @@ async fn standard_portraits_change_bounds_and_custom_portraits_stay_fixed() {
                 );
             }
         }
+        assert!(app.enter_named("avatar-current-size"));
+        app.redraw();
+        check_menu_selection(&mut app, selected);
     }
 }
 
@@ -289,6 +306,7 @@ async fn fallback_icons_paint_the_kit_user_and_building_outlines() {
 async fn custom_portraits_keep_their_corners_and_border() {
     for server in [false, true] {
         let mut app = open(server).await;
+        check_custom_shadow(&mut app);
         let scale = app.scale_factor();
         let quads = app.painted_quads();
         for (name, radius, border) in [("avatar-shape", 20., 1.), ("avatar-style", 50., 3.)] {
@@ -413,5 +431,217 @@ async fn narrow_avatar_preview_keeps_the_portrait_controls_available() {
             app.redraw();
         }
         assert!(app.resolved_image_path("gallery-avatar-jason").is_some());
+    }
+}
+
+fn check_avatar_frames(app: &foundation_ui_native::desktop::HeadlessDesktop, width: f32) {
+    let bounds = |name: &str| {
+        app.named_bounds(name)
+            .unwrap_or_else(|| panic!("Measure {name}"))
+    };
+    let trigger = bounds("avatar-current-size");
+    let column = bounds("avatar-image-frame");
+    assert!(
+        column.left() >= px(0.) && column.right() <= px(width),
+        "{column:?} at {width}"
+    );
+    assert!(
+        (trigger.right() - column.right()).abs() <= px(1.),
+        "Size {trigger:?} above {column:?}"
+    );
+    let mut previous = trigger.bottom();
+    for (key, y, height, first, last) in [
+        ("image", 239., 83., "jason", "anonymous"),
+        ("fallback", 408., 83., "initials", "building"),
+        ("group", 577., 150., "limited-1", "ellipsis"),
+        ("shape", 814., 134., "shape", "shape"),
+        ("style", 1035., 134., "style", "style"),
+    ] {
+        let frame = bounds(&format!("avatar-{key}-frame"));
+        let heading = bounds(&format!("avatar-{key}-heading"));
+        let help = bounds(&format!("avatar-{key}-description"));
+        eprintln!(
+            "Avatar {width} {key}: {frame:?}, heading {heading:?}, help {help:?}, Size {trigger:?}"
+        );
+        assert!(
+            heading.top() >= previous
+                && heading.bottom() <= help.top()
+                && help.bottom() <= frame.top(),
+            "Order {key}"
+        );
+        previous = frame.bottom();
+        for part in [frame, heading, help] {
+            assert!(
+                (part.left() - column.left()).abs() <= px(1.),
+                "Align {key} {part:?} with {column:?}"
+            );
+            assert!(
+                part.right() <= column.right() + px(1.),
+                "Keep {key} inside the frame"
+            );
+        }
+        assert!((frame.size.width - column.size.width).abs() <= px(1.));
+        let a = bounds(&format!("avatar-{first}"));
+        let b = bounds(&format!("avatar-{last}"));
+        assert!(
+            a.left() >= frame.left() && b.right() <= frame.right(),
+            "Fit {key} between {a:?} and {b:?} in {frame:?}"
+        );
+        assert!(
+            (a.left() - frame.left() - (frame.right() - b.right())).abs() <= px(2.),
+            "Center {key}"
+        );
+        if (width - 1141.).abs() < f32::EPSILON {
+            assert!((frame.left() - px(271.)).abs() <= px(2.));
+            assert!((frame.size.width - px(854.)).abs() <= px(2.));
+            assert!((frame.size.height - px(height)).abs() <= px(2.));
+            assert!(
+                (frame.top() - px(y)).abs() <= px(4.),
+                "Place {key} at {y}, got {frame:?}"
+            );
+            assert!(
+                (heading.top() - px(y - 47.)).abs() <= px(7.),
+                "Place {key} heading"
+            );
+            assert!(
+                (help.top() - px(y - 24.)).abs() <= px(7.),
+                "Place {key} description"
+            );
+        }
+    }
+}
+
+#[valtron_test]
+async fn first_avatar_view_matches_the_reference_column() {
+    for server in [false, true] {
+        let app = open(server).await;
+        check_avatar_frames(&app, 1141.);
+    }
+}
+
+#[valtron_test]
+async fn narrow_avatar_detail_keeps_all_five_examples_inside_the_window() {
+    for server in [false, true] {
+        for width in [800., 620., 390.] {
+            let app = crate::simulated_avatar::open_at_width(server, width).await;
+            check_avatar_frames(&app, width);
+        }
+    }
+}
+
+fn check_custom_shadow(app: &mut foundation_ui_native::desktop::HeadlessDesktop) {
+    let scale = app.scale_factor();
+    let portrait = app.named_bounds("avatar-style").unwrap().scale(scale);
+    let square = app.named_bounds("avatar-shape").unwrap().scale(scale);
+    let shadows = app.painted_shadows();
+    assert!(!shadows
+        .iter()
+        .any(|s| square.contains(&s.shape_bounds.center())));
+    let layers: Vec<_> = shadows
+        .iter()
+        .filter(|s| portrait.contains(&s.shape_bounds.center()))
+        .collect();
+    assert_eq!(layers.len(), 2, "Paint both layers of the small shadow");
+    for (blur, inset) in [(3., 0.), (2., 1.)] {
+        let layer = layers
+            .iter()
+            .find(|s| s.blur_radius == gpui::ScaledPixels(blur * scale))
+            .expect("Match the shadow blur");
+        let shape = layer.shape_bounds;
+        assert!(
+            layer.content_mask.bounds.bottom() > portrait.bottom(),
+            "Show the lower shadow"
+        );
+        assert_eq!(layer.shape_corner_radii.top_left, px(50.).scale(scale));
+        assert!((shape.center().x.0 - portrait.center().x.0).abs() <= 1.);
+        assert!((shape.center().y.0 - portrait.center().y.0 - scale).abs() <= 1.);
+        assert!((shape.size.width.0 - (100. - 2. * inset) * scale).abs() <= 1.);
+        assert!((layer.color.a - 0.1).abs() < 0.001);
+    }
+}
+
+fn check_menu_selection(app: &mut foundation_ui_native::desktop::HeadlessDesktop, selected: &str) {
+    let tree: serde_json::Value =
+        serde_json::from_str(&app.current_accessibility_tree().unwrap()).unwrap();
+    let entries = tree["nodes"]
+        .as_object()
+        .unwrap()
+        .values()
+        .map(|node| &node["aria"])
+        .filter(|aria| aria["role"] == "MenuItemRadio")
+        .collect::<Vec<_>>();
+    assert_eq!(entries.len(), 4, "Accessible Size choices: {entries:?}");
+    for label in ["XSmall", "Small", "Medium", "Large"] {
+        let id = format!("avatar-size-{}", label.to_lowercase());
+        let active = id == selected;
+        let choice = app.named_bounds(&id).expect("Measure a Size option");
+        let button = app
+            .named_bounds("avatar-current-size")
+            .expect("Measure Size");
+        // The popup has an eight-pixel inset and a one-pixel border.
+        let inset = button.right() - choice.right();
+        assert!(
+            (inset - px(9.)).abs() <= px(1.),
+            "Align {choice:?} with {button:?}"
+        );
+        assert_eq!(
+            app.named_menu_mark(&id).as_deref(),
+            active.then_some("✓"),
+            "{label}"
+        );
+        let aria = entries
+            .iter()
+            .find(|aria| aria["label"] == label)
+            .unwrap_or_else(|| panic!("Find {label} in {entries:?}"));
+        assert_eq!(aria["selected"], active, "{label}");
+        assert_eq!(
+            aria["toggled"],
+            if active { "True" } else { "False" },
+            "{label}"
+        );
+    }
+}
+
+#[valtron_test]
+async fn narrow_large_avatar_group_scrolls_to_both_ends() {
+    use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+
+    for server in [false, true] {
+        let mut app = crate::simulated_avatar::open_at_width(server, 390.).await;
+        for choice in ["avatar-current-size", "avatar-size-large"] {
+            assert!(app.enter_named(choice));
+            app.redraw();
+        }
+        let row = app
+            .named_bounds("avatar-limited-scroll")
+            .expect("Large group viewport");
+        assert!(row.left() >= px(0.) && row.right() <= px(390.), "{row:?}");
+        let first = app.named_bounds("avatar-limited-1").unwrap();
+        let dots = app.named_bounds("avatar-ellipsis").unwrap();
+        assert_eq!(first.size, size(px(80.), px(80.)));
+        assert!(
+            first.left() >= row.left() && first.right() <= row.right(),
+            "{row:?} starts at {first:?}"
+        );
+        assert!(
+            dots.right() > row.right(),
+            "Clip only the trailing content initially"
+        );
+        for (direction, name) in [(-1., "avatar-ellipsis"), (1., "avatar-limited-1")] {
+            app.scroll_event(ScrollEvent {
+                position: row.center(),
+                delta: ScrollDelta::Pixels(point(row.size.width * direction, px(0.))),
+                modifiers: Modifiers::default(),
+                touch_phase: TouchPhase::Moved,
+                source: ScrollSource::Pointer,
+            });
+            app.redraw();
+            let visible = app.named_bounds(name).unwrap();
+            assert!(
+                visible.left() >= row.left() && visible.right() <= row.right(),
+                "Reveal {name} {visible:?} in {row:?}"
+            );
+            assert_eq!(visible.top(), first.top(), "Keep the same group row");
+        }
     }
 }

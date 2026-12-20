@@ -778,3 +778,7 @@ The native suite passes 77 cases. The preview contains the new theme. The final 
 ## 181 · active
 
 All frame positions match Kit. One narrow capture needs an unlocked Mac. Final tests run.
+
+## 182 · active
+
+All 51 Explorer checks pass. Both updated clients use port 8191. One screenshot needs an unlocked Mac.

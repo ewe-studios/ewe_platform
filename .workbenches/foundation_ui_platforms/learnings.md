@@ -2,6 +2,9 @@
 
 ## Avatar desktop on 20 December 2026
 
+The full catalogue places Remove outside the viewport. Select Visuals before the pointer test.
+The invalid portrait fixture triggers a decoder error by design. The test checks the initials and restores the portrait.
+
 The Avatar gallery limits each section to 512 pixels. The Kit reference shows 854 pixels at a window width of 1141 pixels.
 The existing checks cover borders and corners. The headless test reads both shadow layers from the rendered scene.
 The menu has eight pixels of padding and a one-pixel border. Its items start nine pixels from the edge.
