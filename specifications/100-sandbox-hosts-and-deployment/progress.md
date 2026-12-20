@@ -3121,3 +3121,41 @@ The release Worker build passes. Strict Worker lint passes with default features
 The new advertisement has local verification.
 
 [Issue #1784](https://github.com/ewe-studios/ewe_platform/issues/1784) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally)
+
+
+## Task history timing and tool versions
+
+The task detail shows separate client and control plane timing. The summary
+uses the saved event sequence. The control plane records a request deadline
+when the runtime provides one. A retry records the time that its writer
+accepts the claim. New events report the running sandbox build version.
+Worker compilation retains the verified build tool version in build evidence.
+
+Older history records preserve the original event shape and timestamps. The
+preview operator and control plane use the same task metadata format. Local
+provisioning and recovery continue to use their existing journals.
+
+On `b701efb0d`, 19 focused tests pass on macOS and 19 pass on Linux in Kiri.
+Strict sandbox Clippy and the locked WebAssembly (Wasm) check pass on macOS.
+The native test checks an observed deadline. The restart test retains the
+original retry timestamp as the clock advances.
+[Task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)
+
+
+## Hosted list task history on 20 December 2026
+
+Both approved Cloudflare projects run the Worker built from `b701efb0d`.
+The protected update keeps the original Worker identity, namespaces, container, image, Access application, policy, and address.
+Both prior versions remain available for rollback. Both owners use their saved registrations.
+The Apple silicon Mac operator uses the same revision. The preview package checks pass with network access disabled.
+
+On each project, a normal list returns zero workloads and creates one completed task.
+The saved client and control plane records agree on the task identifier and result.
+Each task has four client events and two control plane events.
+Both writers report their observed timing and running build version.
+A repeat read advances only the client revision, from 10 to 11 on each project.
+Both event sequences, the remote revision, and the single server list result stay the same.
+No temporary Worker, container, or workload is created. The task records remain available.
+
+This verifies hosted list synchronization. Hosted interrupted publication, recovery claims, and cancellation remain separate checks.
+[Hosted list history guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)

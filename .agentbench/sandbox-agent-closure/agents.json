@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 471,
+  "revision": 479,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1801,9 +1801,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Implement Task 08. The local_deployer worker owns the shared operation model, persistent client store, commands and recovery integration on macOS.",
-      "status": "active",
-      "revision": 3,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 4,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-agent-closure",
@@ -1823,9 +1823,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "The named_workloads worker implements Task 08 on the control plane. Own authenticated history storage, event synchronization, recovery claims and server tests. Keep live sign-in separate.",
-      "status": "active",
-      "revision": 2,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-agent-closure",
@@ -1882,6 +1882,28 @@
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
+    },
+    "history_platform_checks": {
+      "name": "history_platform_checks",
+      "record": "workers/history_platform_checks.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify Task 08 on available Linux and Windows hosts. Use Dark Tower or the approved Kiri workflow for Linux on Mac. The provider worker owns the checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1896,28 +1918,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 140,
-    "last_event": 85,
-    "reviewed_through": 83,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 84,
-        "name": "named_workloads",
-        "status": "completed",
-        "record": ".agentbench/sandbox-agent-closure/workers/named_workloads.md",
-        "outcome": "Spec 100 records four live formats. Specs 83 and 92 record all three agent turns and verified cleanup.",
-        "revision": 39
-      },
-      {
-        "number": 85,
-        "name": "agent_pair",
-        "status": "completed",
-        "record": ".agentbench/sandbox-agent-closure/workers/agent_pair.md",
-        "outcome": "Spec 100 records four live formats. Specs 83 and 92 record all three agent turns and verified cleanup.",
-        "revision": 2
-      }
-    ]
+    "sequence": 143,
+    "last_event": 88,
+    "reviewed_through": 88,
+    "remaining_work": "none",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -1926,7 +1931,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 92,
+    "revision": 96,
     "resume_required": true,
     "pending": false,
     "history": [

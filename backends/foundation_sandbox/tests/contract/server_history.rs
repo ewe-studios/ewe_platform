@@ -1,9 +1,9 @@
 use foundation_sandbox::host_client::HostIdentity;
 use foundation_sandbox::shared::control::history::{HistoryAuthority, HistoryRecord};
 use foundation_sandbox::shared::task_history::{
-    TaskCaller, TaskDescriptor, TaskEvent, TaskHistoryRecoverRequest, TaskHistoryReleaseRequest,
-    TaskHistorySyncRequest, TaskOperation, TaskRecovery, TaskScope, TaskState, TaskStep,
-    TaskTarget, TaskWriter,
+    TaskCaller, TaskDescriptor, TaskEvent, TaskEventMetadata, TaskHistoryRecoverRequest,
+    TaskHistoryReleaseRequest, TaskHistorySyncRequest, TaskOperation, TaskRecovery, TaskScope,
+    TaskState, TaskStep, TaskTarget, TaskWriter,
 };
 
 fn fixture() -> (HistoryAuthority, TaskDescriptor) {
@@ -51,6 +51,7 @@ fn client_event(descriptor: &TaskDescriptor) -> TaskEvent {
         state: TaskState::Running,
         evidence: None,
         reason: None,
+        metadata: TaskEventMetadata::default(),
     }
 }
 
@@ -101,6 +102,10 @@ fn rejects_foreign_principals_and_conflicting_or_spoofed_events() {
 
     let mut query = sync_request(&descriptor);
     let event = client_event(&descriptor);
+    let mut false_retry = event.clone();
+    false_retry.metadata.retry_started = true;
+    query.events = vec![false_retry];
+    assert!(task.synchronize(&query, 16).is_err());
     let mut spoof = event.clone();
     spoof.writer = TaskWriter::ControlPlane;
     query.events = vec![event.clone(), spoof];
@@ -140,6 +145,35 @@ fn only_one_recovery_claim_wins_at_an_expected_revision() {
     assert_eq!(task.release(&release, 4).unwrap().state, TaskState::Queued);
     assert_eq!(task.release(&release, 5).unwrap().state, TaskState::Queued);
     assert!(task.recover(&input, 5).is_err());
+}
+
+#[test]
+fn server_history_persists_the_first_accepted_retry_time() {
+    use foundation_sandbox::shared::task_history::TaskTiming;
+
+    let (authority, descriptor) = fixture();
+    let mut task = HistoryRecord::new(descriptor.clone(), authority.clone()).unwrap();
+    let input = TaskHistoryRecoverRequest {
+        id: descriptor.id.clone(),
+        expected_revision: task.snapshot().revision,
+        action: TaskRecovery::Retry,
+        claim: "fedcba9876543210".parse().unwrap(),
+    };
+    assert_eq!(task.recover(&input, 12).unwrap().attempt, 2);
+    let saved = serde_json::to_vec(&task).unwrap();
+    let mut reopened: HistoryRecord = serde_json::from_slice(&saved).unwrap();
+    reopened.authorize(&authority).unwrap();
+    assert_eq!(reopened.recover(&input, 21).unwrap().attempt, 2);
+    let reply = reopened
+        .synchronize(&sync_request(&descriptor), 16)
+        .unwrap();
+    assert_eq!(reply.events.len(), 1);
+    assert!(reply.events[0].metadata.retry_started);
+    assert!(reply.events[0].metadata.tool_version.is_some());
+    assert_eq!(
+        TaskTiming::from_events(None, &reply.events).last_retry_ms,
+        Some(12)
+    );
 }
 
 #[test]

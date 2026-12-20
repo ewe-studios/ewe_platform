@@ -438,8 +438,9 @@ async fn register_build_task(
 ) {
     use foundation_sandbox::host_client::HostName;
     use foundation_sandbox::shared::task_history::{
-        TaskCaller, TaskDescriptor, TaskEvent, TaskEvidence, TaskHistorySyncRequest, TaskId,
-        TaskOperation, TaskScope, TaskState, TaskStep, TaskTarget, TaskWriter,
+        TaskCaller, TaskDescriptor, TaskEvent, TaskEventMetadata, TaskEvidence,
+        TaskHistorySyncRequest, TaskId, TaskOperation, TaskScope, TaskState, TaskStep, TaskTarget,
+        TaskWriter,
     };
     let id = TaskId::generate(ctx);
     let scoped = ctx.fork();
@@ -482,6 +483,7 @@ async fn register_build_task(
                     input: None,
                 }),
                 reason: None,
+                metadata: TaskEventMetadata::default(),
             }],
             after_client_sequence: 1,
             after_server_sequence: 0,

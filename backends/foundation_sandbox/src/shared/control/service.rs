@@ -1037,6 +1037,7 @@ impl SandboxService for ControlService {
                         TaskEvidence::NativeReceipt {
                             receipt: id.clone(),
                         },
+                        call.metadata(),
                     )
                 })
                 .await

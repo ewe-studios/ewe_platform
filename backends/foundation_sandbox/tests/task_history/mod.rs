@@ -9,9 +9,9 @@ use foundation_sandbox::native::task_history::{TaskRun, TaskStore, TaskStoreErro
 use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::personal_host::PersonalHostKey;
 use foundation_sandbox::shared::task_history::{
-    TaskCaller, TaskDescriptor, TaskEvent, TaskEvidence, TaskHistorySnapshot,
+    TaskCaller, TaskDescriptor, TaskEvent, TaskEventMetadata, TaskEvidence, TaskHistorySnapshot,
     TaskHistorySyncResponse, TaskId, TaskOperation, TaskReason, TaskScope, TaskState, TaskStep,
-    TaskTarget, TaskWriter,
+    TaskTarget, TaskTiming, TaskToolVersion, TaskWriter,
 };
 
 #[test]
@@ -79,6 +79,7 @@ fn task_sync_saves_duplicate_delivery_once_and_rejects_gaps() {
                 address: None,
             }),
             reason: None,
+            metadata: TaskEventMetadata::default(),
         };
         let response = TaskHistorySyncResponse {
             snapshot: TaskHistorySnapshot {
@@ -120,25 +121,48 @@ fn task_sync_saves_duplicate_delivery_once_and_rejects_gaps() {
 
 #[test]
 fn task_history_retains_the_retry_claim_across_interruption() {
+    use std::time::Duration;
+
+    use foundation_core::valtron::SimulatedClock;
+    use foundation_sandbox::shared::control::record::created_unix_ms;
     use foundation_sandbox::shared::task_history::TaskRecovery;
 
     crate::pool::block_on(async {
-        let ctx = Ctx::host();
+        let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
+        clock.advance_wall(Duration::from_millis(100));
+        let ctx = Ctx::with_seed(clock.clone(), 412);
         let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
         let files = NativeFs::new(root.path()).unwrap();
-        let store = Arc::new(TaskStore::new(&ctx, files, &SandboxLimits::default()));
-        let descriptor = selection(&ctx, "alice@example.test");
+        let limits = SandboxLimits::default();
+        let store = Arc::new(TaskStore::new(&ctx, files.clone(), &limits));
+        let mut descriptor = selection(&ctx, "alice@example.test");
+        descriptor.created_ms = created_unix_ms(&ctx);
         let run = TaskRun::start(&ctx, Arc::clone(&store), descriptor.clone(), None)
             .await
             .unwrap();
+        clock.advance_wall(Duration::from_millis(25));
         let claim = run
             .recovery_intent(&ctx, TaskRecovery::Retry)
             .await
             .unwrap();
         run.mark_release_ready(&claim).await.unwrap();
+        let original = run.current().await.unwrap();
+        assert_eq!(original.client_events.len(), 1);
+        assert_eq!(original.client_events[0].metadata.deadline_ms, None);
+        let retry = original.local_retries[0];
+        assert_eq!(retry.attempt, 2);
+        assert_eq!(retry.timestamp_ms, 125);
+        let version = original.client_events[0].metadata.tool_version.unwrap();
+        assert_eq!(
+            format!("{}.{}.{}", version.major, version.minor, version.patch),
+            foundation_sandbox::VERSION,
+        );
         drop(run);
+        drop(store);
+        clock.advance_wall(Duration::from_millis(300));
 
-        let run = TaskRun::recover(store, descriptor, None).await.unwrap();
+        let reopened = Arc::new(TaskStore::new(&ctx, files, &limits));
+        let run = TaskRun::recover(reopened, descriptor, None).await.unwrap();
         assert_eq!(
             run.recovery_intent(&ctx, TaskRecovery::Retry)
                 .await
@@ -151,9 +175,17 @@ fn task_history_retains_the_retry_claim_across_interruption() {
         ));
         let saved = run.current().await.unwrap();
         assert_eq!(saved.attempt, 2);
+        assert_eq!(saved.client_events, original.client_events);
+        assert_eq!(saved.local_retries, [retry]);
         assert!(saved.recovery.unwrap().release_ready);
         run.release_intent(&claim).await.unwrap();
-        assert!(run.current().await.unwrap().recovery.is_none());
+        let released = run.current().await.unwrap();
+        assert!(released.recovery.is_none());
+        let timing = released.client_timing();
+        assert_eq!(timing.created_ms, Some(100));
+        assert_eq!(timing.last_retry_ms, Some(125));
+        assert_eq!(timing.updated_ms, Some(125));
+        assert_eq!(timing.completed_ms, None);
     });
 }
 
@@ -178,6 +210,7 @@ fn task_history_rehydrates_cancellation_on_a_replacement_client() {
                 state: TaskState::Running,
                 evidence: None,
                 reason: None,
+                metadata: TaskEventMetadata::default(),
             },
             TaskEvent {
                 task: descriptor.id.clone(),
@@ -190,6 +223,7 @@ fn task_history_rehydrates_cancellation_on_a_replacement_client() {
                 state: TaskState::Running,
                 evidence: None,
                 reason: Some(TaskReason::CancelRequested),
+                metadata: TaskEventMetadata::default(),
             },
         ];
         let replayed = store
@@ -233,6 +267,37 @@ fn task_evidence_rejects_signed_links_and_arbitrary_receipts() {
         receipt: "raw command arguments".into()
     }
     .is_safe());
+}
+
+#[test]
+fn task_history_metadata_keeps_old_events_readable_and_rejects_free_text() {
+    let legacy = serde_json::json!({
+        "task": "0000000000000001",
+        "writer": "client",
+        "sequence": 1,
+        "attempt": 1,
+        "timestamp_ms": 10,
+        "step": "record_intent",
+        "previous": "queued",
+        "state": "running",
+        "evidence": null,
+        "reason": null,
+    });
+    let event: TaskEvent = serde_json::from_value(legacy.clone()).unwrap();
+    assert_eq!(event.metadata, TaskEventMetadata::default());
+    assert_eq!(serde_json::to_value(&event).unwrap(), legacy);
+    let timing = TaskTiming::from_events(Some(9), std::slice::from_ref(&event));
+    assert_eq!(timing.created_ms, Some(9));
+    assert_eq!(timing.started_ms, None);
+    assert_eq!(timing.updated_ms, Some(10));
+    assert_eq!(timing.last_deadline_ms, None);
+    assert_eq!(timing.last_retry_ms, None);
+    assert_eq!(timing.completed_ms, None);
+
+    let mut unsafe_event = legacy;
+    unsafe_event["metadata"] = serde_json::json!({ "authorization": "private-value" });
+    assert!(serde_json::from_value::<TaskEvent>(unsafe_event).is_err());
+    assert!(serde_json::from_value::<TaskToolVersion>(serde_json::json!("private-value")).is_err());
 }
 
 #[test]

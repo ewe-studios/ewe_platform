@@ -2071,3 +2071,32 @@ An older probe can omit the format field. Require acceptance of the exact reques
 A Wrangler recipe can produce JavaScript alone or include a separate WebAssembly module.
 Check the prepared bundle against the refreshed host response before upload. Stop if the advertised formats disappear.
 [Named workload capability check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally)
+
+
+## Task timing follows existing evidence
+
+Task sequence numbers give the order of events from each writer. A wall clock
+can change independently on either machine. Record times from the injected
+clock and use the event sequence to find the last step.
+
+A local retry updates its claim and timestamp together. The operation journal
+still ends at the previous checkpoint. This keeps a pending cleanup visible
+until the retry confirms the retired resource's outcome.
+
+A request deadline gives the time limit of one observed call. Provider write
+recovery still needs a verified receipt and provider state.
+
+
+## Hosted list history requires compatible builds
+
+The preview operator verifies the saved registration before it sends a named list.
+The previous hosted Worker version serves ordinary lists through the previous operator.
+The new operator reports a task synchronization failure against that older Worker.
+The matching `b701efb0d` update makes the list and its task record available through the saved alias.
+
+Compare the ordinary list result, the saved client record, and the confirmed control plane result.
+A repeat read advances the client revision when it saves the synchronized record.
+On both projects it advances from 10 to 11. Both event sequences, the remote revision, and the single server result stay the same.
+Keep timing separate for each writer. A writer reports the times that it observes.
+The hosted list check creates no workload and needs no recovery claim.
+[Hosted list history guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)

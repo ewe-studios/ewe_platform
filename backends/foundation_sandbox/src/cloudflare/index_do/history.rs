@@ -324,6 +324,7 @@ impl SandboxIndexObject {
                         TaskEvidence::Receipt {
                             receipt: input.receipt,
                         },
+                        input.task.metadata(),
                     );
                 }
                 record.confirm_receipt(input.receipt.as_str())?;
@@ -362,7 +363,18 @@ impl SandboxIndexObject {
                         Some(TaskReason::ProviderOutcomeUnknown),
                     ),
                 };
-                record.record(now, step, state, evidence, reason)
+                if state == TaskState::Running {
+                    record.record_with_metadata(
+                        now,
+                        step,
+                        state,
+                        evidence,
+                        reason,
+                        input.task.metadata(),
+                    )
+                } else {
+                    record.record(now, step, state, evidence, reason)
+                }
             })
             .await;
         if let Err(error) = result {
