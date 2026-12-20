@@ -32,6 +32,7 @@ mod drawing;
 mod editor_input;
 mod form_input;
 mod image;
+mod interactive;
 mod layout_input;
 mod overlay_input;
 mod popup;
@@ -715,6 +716,7 @@ struct Surface {
     overlay_input: overlay_input::State,
     color_preview: Option<color_input::Preview>,
     rating_hover: Option<u32>,
+    hovered_group: Option<u32>,
     #[cfg(feature = "desktop-headless-tests")]
     measured_bounds: headless::MeasuredBounds,
     #[cfg(feature = "desktop-headless-tests")]
@@ -795,6 +797,7 @@ impl Surface {
             overlay_input: overlay_input::State::default(),
             color_preview: None,
             rating_hover: None,
+            hovered_group: None,
             #[cfg(feature = "desktop-headless-tests")]
             measured_bounds: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
@@ -1846,7 +1849,12 @@ impl Render for Surface {
             &mut self.viewport_restore,
         );
         let mut scrolls = BTreeSet::new();
-        collect_scroll_ids(self.view.root(), &mut scrolls);
+        collect_scroll_ids(
+            self.view.root(),
+            &mut scrolls,
+            &self.utilities,
+            viewport.dark,
+        );
         self.scroll_handles.retain(|id, _| scrolls.contains(id));
         self.viewport_requests.retain(|id, _| scrolls.contains(id));
         self.tab_scroll_positions
@@ -1893,7 +1901,7 @@ impl Render for Surface {
                 .or_insert_with(|| cx.focus_handle().tab_stop(true));
         }
         let mut buttons = BTreeSet::new();
-        collect_button_keys(self.view.root(), &mut buttons, false);
+        collect_button_keys(self.view.root(), &mut buttons, false, self.hovered_group);
         self.comparison.sync(self.view.root());
         self.button_focus.retain(|key, _| buttons.contains(key));
         for key in buttons {
@@ -2437,7 +2445,13 @@ fn element_content(
         return Some(render_toggle(view, node, surface, viewport, cx));
     }
     if node.kind() == NodeKind::IMAGE {
-        return Some(image::render(view, node, surface, viewport));
+        return Some(image::render(
+            view,
+            node,
+            surface,
+            viewport,
+            cx.reduce_motion(),
+        ));
     }
     if node.is_text_field() {
         let id = node.id();
@@ -3091,6 +3105,9 @@ fn element_content(
         );
     }
     let mut view = style::apply(view, node, &surface.utilities, viewport);
+    if super::keyboard::has_class(node, "progress-ring") {
+        return Some(interactive::ring(view, node, surface, viewport.dark));
+    }
     if let Some(slot) = surface.comparison.slot(node.id()) {
         if slot.code() {
             return Some(slot.render(view, node, surface, viewport.dark, cx));
@@ -3207,7 +3224,14 @@ fn element_content(
             return Some(decorations::spinner(label, node, viewport.dark));
         }
         if super::keyboard::has_class(node, "shimmer") {
-            return Some(decorations::shimmer(label, node, direction, viewport.dark));
+            return Some(decorations::shimmer(
+                label,
+                node,
+                direction,
+                viewport.dark,
+                &surface.utilities,
+                cx.reduce_motion(),
+            ));
         }
         if let Some(cell) = collection_input::table_cell(surface.view.root(), node) {
             label = label.role(cell.role).flex_shrink_0();
@@ -3301,6 +3325,8 @@ fn element_content(
             .iter()
             .filter_map(|child| element(child, surface, viewport, direction, cx));
         let bars = scrollbar::axes(node);
+        let prop = |key| style::value(node, &surface.utilities, key, viewport.dark);
+        let horizontal = prop("scroll-direction") == Some("horizontal");
         let scroll = view.flex().flex_col().min_h_0().min_w_0();
         let scroll = if super::keyboard::has_class(node, "choice-fixed-results") {
             scroll.flex_none()
@@ -3311,12 +3337,12 @@ fn element_content(
         } else {
             scroll.flex_1()
         };
-        let scroll = if bars.is_none_or(|axis| axis.vertical) {
+        let scroll = if !horizontal && bars.is_none_or(|axis| axis.vertical) {
             scroll.overflow_y_scroll()
         } else {
             scroll
         };
-        let scroll = if bars.is_some_and(|axis| axis.horizontal) {
+        let scroll = if horizontal || bars.is_some_and(|axis| axis.horizontal) {
             scroll.overflow_x_scroll()
         } else {
             scroll
@@ -3347,7 +3373,7 @@ fn element_content(
                         .flex_none()
                         .h(px((spec.total - spec.end) as f32 * spec.height))
                 }))
-        } else if bars.is_some_and(|axis| axis.horizontal) {
+        } else if horizontal || bars.is_some_and(|axis| axis.horizontal) {
             scroll.items_start().children(children)
         } else if node.preserves_viewport() {
             scroll.children(node.viewport_rows().map(|child| {
@@ -3392,6 +3418,17 @@ fn element_content(
                 scroll
             };
             let scroll = scroll.track_scroll(handle).into_any_element();
+            let scroll = if let Some(width) = prop("scroll-fade")
+                .and_then(style::points)
+                .filter(|_| horizontal)
+            {
+                let color = prop("scroll-fade-color")
+                    .and_then(|color| Rgba::try_from(color).ok())
+                    .unwrap_or_else(|| gpui::rgb(0x00ff_ffff));
+                interactive::fade(scroll, handle.clone(), width, color)
+            } else {
+                scroll
+            };
             let scroll = if let Some(bars) = bars {
                 scrollbar::attach(scroll, bars, handle.clone(), node, surface, cx)
             } else {
@@ -3446,7 +3483,15 @@ fn element_content(
     } else {
         view
     };
-    let view = carousel_input::attach(view, node, cx);
+    let mut view = carousel_input::attach(view, node, cx);
+    if super::keyboard::has_class(node, "pressable") {
+        view = interactive::pressable(view, node, surface, cx);
+    }
+    if super::keyboard::has_class(node, "hover-group") {
+        return Some(interactive::group(
+            view, node, surface, viewport, direction, cx,
+        ));
+    }
     if let Some(region) = node.name().and_then(|name| surface.regions.get(name)) {
         return Some(view.child(region.surface.clone()).into_any_element());
     }
@@ -3945,6 +3990,7 @@ fn collect_button_keys(
     node: &DesktopNode,
     out: &mut BTreeSet<ButtonFocusKey>,
     inside_document: bool,
+    hovered: Option<u32>,
 ) {
     if node.is_hidden() {
         return;
@@ -3958,6 +4004,7 @@ fn collect_button_keys(
             && node
                 .drawing()
                 .is_some_and(|drawing| !drawing.marks.is_empty()))
+            || super::keyboard::has_class(node, "pressable")
             || matches!(node.kind(), NodeKind::SUBMIT_BUTTON | NodeKind::RADIO)
             || (matches!(node.kind(), NodeKind::BUTTON | NodeKind::CANCEL_BUTTON)
                 && (node.tap_action().is_some()
@@ -3974,15 +4021,24 @@ fn collect_button_keys(
         out.insert(ButtonFocusKey::from(node));
     }
     for child in node.children() {
-        collect_button_keys(child, out, inside_document);
+        if interactive::shown(node, child, hovered) {
+            collect_button_keys(child, out, inside_document, hovered);
+        }
     }
 }
 
-fn collect_scroll_ids(node: &DesktopNode, out: &mut BTreeSet<u32>) {
+fn collect_scroll_ids(
+    node: &DesktopNode,
+    out: &mut BTreeSet<u32>,
+    utilities: &NativeStyleValues,
+    dark: bool,
+) {
     if node.is_hidden() {
         return;
     }
     if node.tracks_focus_reveal()
+        || (node.kind() == NodeKind::SCROLL
+            && style::value(node, utilities, "scroll-direction", dark) == Some("horizontal"))
         || super::keyboard::has_class(node, foundation_ui::shared::tabs::TAB_SCROLL_CLASS)
         || node.preserves_viewport()
         || (cfg!(feature = "desktop-test-control") && node.kind() == NodeKind::SCROLL)
@@ -3990,7 +4046,7 @@ fn collect_scroll_ids(node: &DesktopNode, out: &mut BTreeSet<u32>) {
         out.insert(node.id());
     }
     for child in node.children() {
-        collect_scroll_ids(child, out);
+        collect_scroll_ids(child, out, utilities, dark);
     }
 }
 

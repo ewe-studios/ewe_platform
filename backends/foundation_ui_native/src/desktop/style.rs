@@ -65,6 +65,20 @@ pub(super) fn place_inline<E: Styled>(
 ) -> E {
     let element = match value(node, utilities, "position", dark) {
         Some("absolute-fill") => element.absolute().top_0().left_0().size_full(),
+        Some("absolute-end") => {
+            let top = value(node, utilities, "top", dark)
+                .and_then(signed_points)
+                .unwrap_or_default();
+            let inset = value(node, utilities, "right", dark)
+                .and_then(signed_points)
+                .unwrap_or_default();
+            let layer = element.absolute().top(top);
+            match direction {
+                DesktopDirection::LeftToRight => layer.right(inset),
+                DesktopDirection::RightToLeft => layer.left(inset),
+            }
+        }
+        Some("absolute-bottom") => element.absolute().bottom_0().left_0(),
         Some("absolute-start") => {
             let layer = element.absolute().top_0().h_full();
             match direction {
@@ -208,6 +222,18 @@ pub(super) fn apply<E: Styled>(
                 }
                 "box-shadow" if value == "small" => element.shadow_sm(),
                 "fill-width" if value == "true" => element.w_full(),
+                "flex-shrink" => match value.parse::<f32>() {
+                    Ok(shrink) if shrink.is_finite() && shrink >= 0. => element.flex_shrink(shrink),
+                    _ => element,
+                },
+                "border-style" if value == "dashed" => element.border_dashed(),
+                "overflow" if value == "hidden" => element.overflow_hidden(),
+                "width-percent" => match value.parse::<f32>() {
+                    Ok(percent) if (0.0..=100.0).contains(&percent) => {
+                        element.w(relative(percent / 100.))
+                    }
+                    _ => element,
+                },
                 "flex-wrap" if value == "wrap" => element.flex_wrap(),
                 "fill-height" if value == "true" => element.h_full(),
                 "fill-height-wide"
@@ -244,36 +270,7 @@ pub(super) fn apply<E: Styled>(
                 },
                 "padding-narrow" | "font-size-narrow" if viewport.width >= MEDIUM_WIDTH => element,
                 _ => match points(value) {
-                    Some(size) => match property {
-                        "width" => element.w(size),
-                        "width-wide" if uses_wide_layout(node, utilities, viewport) => {
-                            element.w(size)
-                        }
-                        "min-width-wide" if uses_wide_layout(node, utilities, viewport) => {
-                            element.min_w(size)
-                        }
-                        "height" => element.h(size),
-                        "min-width" => element.min_w(size),
-                        "flex-basis" => element.flex_basis(size),
-                        "min-height" => element.min_h(size),
-                        "padding" | "padding-narrow" => element.p(size),
-                        "padding-horizontal" => element.px(size),
-                        "padding-left" => element.pl(size),
-                        "padding-right" => element.pr(size),
-                        "padding-vertical" => element.py(size),
-                        "padding-top" => element.pt(size),
-                        "padding-bottom" => element.pb(size),
-                        "margin-top" => element.mt(size),
-                        "margin-bottom" => element.mb(size),
-                        "gap" => element.gap(size),
-                        "border-width" => element.border(size),
-                        "border-bottom-width" => element.border_b(size),
-                        "top-rule-width" => element.border_t(size),
-                        "border-radius" => element.rounded(size),
-                        "font-size" | "font-size-narrow" => element.text_size(size),
-                        "line-height" => element.line_height(size),
-                        _ => element,
-                    },
+                    Some(size) => apply_points(element, node, utilities, viewport, property, size),
                     None => element,
                 },
             };
@@ -311,4 +308,40 @@ fn signed_points(value: &str) -> Option<Pixels> {
         .ok()
         .filter(|value| value.is_finite())
         .map(px)
+}
+
+fn apply_points<E: Styled>(
+    element: E,
+    node: &DesktopNode,
+    utilities: &NativeStyleValues,
+    viewport: Viewport,
+    property: &str,
+    size: Pixels,
+) -> E {
+    match property {
+        "width" => element.w(size),
+        "width-wide" if uses_wide_layout(node, utilities, viewport) => element.w(size),
+        "min-width-wide" if uses_wide_layout(node, utilities, viewport) => element.min_w(size),
+        "height" => element.h(size),
+        "min-width" => element.min_w(size),
+        "flex-basis" => element.flex_basis(size),
+        "min-height" => element.min_h(size),
+        "padding" | "padding-narrow" => element.p(size),
+        "padding-horizontal" => element.px(size),
+        "padding-left" => element.pl(size),
+        "padding-right" => element.pr(size),
+        "padding-vertical" => element.py(size),
+        "padding-top" => element.pt(size),
+        "padding-bottom" => element.pb(size),
+        "margin-top" => element.mt(size),
+        "margin-bottom" => element.mb(size),
+        "gap" => element.gap(size),
+        "border-width" => element.border(size),
+        "border-bottom-width" => element.border_b(size),
+        "top-rule-width" => element.border_t(size),
+        "border-radius" => element.rounded(size),
+        "font-size" | "font-size-narrow" => element.text_size(size),
+        "line-height" => element.line_height(size),
+        _ => element,
+    }
 }

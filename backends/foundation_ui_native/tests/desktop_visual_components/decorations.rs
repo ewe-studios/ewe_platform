@@ -295,3 +295,106 @@ async fn modal_respects_window_edges_and_keeps_notifications_above_the_page() {
     close(narrow.left(), px(16.));
     close(narrow.right(), px(344.));
 }
+
+#[valtron_test]
+async fn hover_group_reveals_its_control_and_tip_only_inside_its_bounds() {
+    let (core, view) = mount(html! {
+        <Stack>
+            <Stack id="item" class="hover-group" width="160" height="80">
+                <Text>One item</Text>
+                <Button id="remove" class="hover-only" on:tap={super::OpenInbox}>Remove</Button>
+                <Text id="hint" class="hover-tooltip">Edit this item</Text>
+            </Stack>
+            <Text id="outside">More items</Text>
+        </Stack>
+    })
+    .await;
+    let mut host = HeadlessDesktop::open_with_core(view, Some(core), size(px(450.), px(240.)));
+    let outside = host.named_bounds("outside").unwrap().center();
+    host.pointer_hover(outside);
+    assert!(host.named_bounds("remove").is_none());
+    assert!(host.named_text("hint").is_none());
+    host.pointer_hover(host.named_bounds("item").unwrap().center());
+    assert!(host.named_bounds("remove").is_some());
+    assert!(host.named_bounds("hint").is_some());
+    assert_eq!(host.named_text("hint").as_deref(), Some("Edit this item"));
+    host.pointer_hover(outside);
+    assert!(host.named_bounds("remove").is_none());
+    assert!(host.named_text("hint").is_none());
+}
+
+#[valtron_test]
+async fn stack_value_drives_progress_and_pressable_content() {
+    let mut card = html! {
+        <Stack id="card" class="pressable" width="120" height="80">
+            <Stack id="fraction" class="progress-ring" value="37" width="20" height="20"/>
+        </Stack>
+    };
+    card.attributes.extend([
+        ("value".into(), "inbox".into()),
+        ("ewe:on:tap".into(), "host:visual_fixture_open_inbox".into()),
+    ]);
+    let (core, view) = mount(card).await;
+    let mut host = HeadlessDesktop::open_with_core(view, Some(core), size(px(450.), px(240.)));
+    assert_eq!(host.named_value("card").as_deref(), Some("inbox"));
+    assert_eq!(host.named_value("fraction").as_deref(), Some("37"));
+    close(host.named_bounds("fraction").unwrap().size.width, px(20.));
+    let center = host.named_bounds("card").unwrap().center();
+    host.pointer_press(center);
+    host.pointer_release(center);
+    host.redraw();
+    assert_eq!(
+        host.named_text("inbox-result").as_deref(),
+        Some("Inbox open")
+    );
+}
+
+#[valtron_test]
+async fn horizontal_scroll_shows_fades_only_at_clipped_edges() {
+    use foundation_ui_native::desktop::GeneratedTheme;
+    use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+    let theme = GeneratedTheme::from_static("", &[])
+        .with_native_manifest(
+            r#"{
+        "rail":{"scroll-direction":["horizontal","horizontal"],"scroll-fade":["24","24"],
+        "scroll-sizing":["content","content"],"fill-width":["true","true"]},
+        "strip":{"flex-shrink":["0","0"]}
+    }"#,
+        )
+        .unwrap();
+    let (core, view) = mount(html! {
+        <Stack align="center">
+            <Scroll id="rail" class="rail" height="60">
+                <Stack class="strip" width="520" height="50" axis="horizontal">
+                    <Text id="start">First</Text>
+                </Stack>
+            </Scroll>
+        </Stack>
+    })
+    .await;
+    let mut host =
+        HeadlessDesktop::open_with_theme(view, Some(core), size(px(300.), px(200.)), theme);
+    let rail = host.named_bounds("rail").unwrap();
+    let scale = host.scale_factor();
+    let fades = |app: &mut HeadlessDesktop| {
+        app.painted_quads()
+            .into_iter()
+            .filter(|q| q.bounds.size.width == px(24.).scale(scale))
+            .map(|q| q.bounds.left())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        fades(&mut host),
+        vec![(rail.right() - px(24.)).scale(scale)]
+    );
+    host.scroll_event(ScrollEvent {
+        position: rail.center(),
+        delta: ScrollDelta::Pixels(point(px(-520.), px(0.))),
+        modifiers: Modifiers::default(),
+        touch_phase: TouchPhase::Moved,
+        source: ScrollSource::Pointer,
+    });
+    host.redraw();
+    assert!(host.named_bounds("start").unwrap().left() < rail.left());
+    assert_eq!(fades(&mut host), vec![rail.left().scale(scale)]);
+}
