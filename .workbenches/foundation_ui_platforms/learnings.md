@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The web example has a separate lockfile. Changes to Explorer dependencies can require updates in both lockfiles.
+Run the Firecracker preparation step before the nested lockfile check.
+
 Git can skip patch paths inside a nested source copy. The first Explorer test run used the earlier renderer.
 Compare the source files with the staged files before testing. Rebuild the test binary with the verified sources.
 

@@ -1,9 +1,32 @@
 {
   "version": 1,
-  "revision": 883,
+  "revision": 888,
   "workbench": "foundation_ui_platforms",
   "status": "active",
-  "agents": {},
+  "agents": {
+    "android_query": {
+      "name": "android_query",
+      "record": "workers/android_query.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Repair the Android build query and test the output limits for #2676 on the Mac.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/native_lint",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    }
+  },
   "main_agent": {
     "name": "main-agent",
     "record": "main-agent.md",
@@ -11,7 +34,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 146,
+    "revision": 147,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -52,10 +75,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 413,
-    "last_event": 158,
-    "reviewed_through": 158,
-    "remaining_work": "none",
+    "sequence": 416,
+    "last_event": 159,
+    "reviewed_through": 159,
+    "remaining_work": "ready",
     "events": []
   }
 }

@@ -2,6 +2,10 @@
 
 ## Android bindings and strict Clippy checks
 
+The Explorer web lockfile now includes num-traits. Both Plan commands pass on the Mac.
+The check covers all 46 nested lockfiles after Firecracker preparation.
+[Issue 2676](https://github.com/ewe-studios/ewe_platform/issues/2676) tracks the Android build failure.
+
 The [Android job](https://github.com/ewe-studios/ewe_platform/actions/runs/50507939235/job/155845664185) reports missing drawing bindings.
 The generator updates nine Kotlin files. The second check and Android behavior check pass.
 Gradle compiles the binding and user interface modules. All 25 core tests pass on the Mac.

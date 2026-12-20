@@ -432,6 +432,7 @@ dependencies = [
  "foundation_ui",
  "foundation_ui_runtime",
  "foundation_ui_wire",
+ "num-traits",
  "serde",
  "serde_json",
 ]
