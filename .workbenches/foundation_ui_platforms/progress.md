@@ -6,7 +6,7 @@ All 80 native tests and four shared checks pass. The simulated frames start at r
 The narrow return focus check passes. All five integration cases and eight selection workflows pass.
 The signed session, shared navigation route and four Sidebar link checks pass.
 The [desktop checks](stories/53-breadcrumb/checks/04-acceptance/check.md) list the observations.
-The Mac lock blocks window captures. The full Sidebar run continues.
+All 51 Explorer checks pass, including both full Sidebar cases. The Mac lock blocks window captures.
 The gallery follows the [Breadcrumb plan](stories/53-breadcrumb/plans/03-story.md#desktop-audit-for-issue-2588).
 [Issue 2588](https://github.com/ewe-studios/ewe_platform/issues/2588) covers both paths and the selection report.
 

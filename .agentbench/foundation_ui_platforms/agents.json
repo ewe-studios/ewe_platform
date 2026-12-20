@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1090,
+  "revision": 1092,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -692,9 +692,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Worker /root/attachment_tests verifies breadcrumb-tests for issue 2588 on the Mac.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": null,
@@ -716,7 +716,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 189,
+    "revision": 190,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -757,10 +757,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 507,
-    "last_event": 215,
-    "reviewed_through": 215,
-    "remaining_work": "ready",
+    "sequence": 508,
+    "last_event": 216,
+    "reviewed_through": 216,
+    "remaining_work": "blocked",
     "events": []
   }
 }

@@ -810,3 +810,7 @@ The updated preview contains the corrected header. The narrow Back focus check c
 ## 189 · active
 
 The corrected header and narrow return focus pass in both modes. Sidebar checks continue.
+
+## 190 · active
+
+All 51 Explorer checks and both Sidebar integration cases pass. The Mac lock blocks Badge and Breadcrumb window comparisons.
