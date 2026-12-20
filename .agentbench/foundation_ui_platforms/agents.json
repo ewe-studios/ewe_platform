@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1041,
+  "revision": 1042,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -364,7 +364,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 174,
+    "revision": 175,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -407,17 +407,8 @@
     },
     "sequence": 485,
     "last_event": 197,
-    "reviewed_through": 196,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 197,
-        "name": "dialog-audit",
-        "status": "completed",
-        "record": ".agentbench/foundation_ui_platforms/workers/dialog-audit.md",
-        "outcome": ".workbenches/foundation_ui_platforms/stories/76-alert-dialog/checks/04-acceptance/visuals.md",
-        "revision": 1
-      }
-    ]
+    "reviewed_through": 197,
+    "remaining_work": "ready",
+    "events": []
   }
 }

@@ -1,5 +1,11 @@
 # Findings
 
+## AlertDialog evidence on 20 December 2026
+
+The Kit image shows seven groups and part of Keyboard. It does not show an open prompt.
+The local drafts group four focus transitions in one test.
+Use a new prompt for each transition. Check its starting focus before sending the key.
+
 ## Alert measurements on 20 December 2026
 
 Measure the clear space between banner edges separately from the distance between two lines of text.

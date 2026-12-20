@@ -750,3 +750,7 @@ Live desktop passes 21 session tests. The Alert audit confirms padding and banne
 ## 174 · active
 
 Alert passes all 32 Mac checks. Both delivery modes match at three widths. The shared preview includes Alert and Accordion. Continue the Kit review in order.
+
+## 175 · active
+
+AlertDialog audit confirms ten examples and one old confirmation. Three workers own product, native behavior and tests. Keep open dialog image checks separate.
