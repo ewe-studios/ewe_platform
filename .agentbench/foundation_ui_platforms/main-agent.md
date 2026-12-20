@@ -754,3 +754,7 @@ Alert passes all 32 Mac checks. Both delivery modes match at three widths. The s
 ## 175 · active
 
 AlertDialog audit confirms ten examples and one old confirmation. Three workers own product, native behavior and tests. Keep open dialog image checks separate.
+
+## 176 · active
+
+All 91 AlertDialog desktop checks pass after the last spacing correction. Three integration checks pass. The next Kit page is Attachment.
