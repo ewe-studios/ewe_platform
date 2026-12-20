@@ -2999,3 +2999,9 @@ The [operating guide](../../backends/foundation_sandbox/docs/guides/how-to-deplo
 Two optimized Rust builds with matching package names and versions return distinct responses on macOS.
 Issue #2705 covers the difference between the shared test output and the normal isolated snapshots.
 The hosted check still needs fresh owner sessions.
+
+## Pending Worker stop protection
+
+The [local Worker check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally) rejects stop and kill for a pending upload.
+The release Worker and the original Access check pass on macOS. The service contract checks both cleanup methods.
+The native suite passes 201 tests with four network tests excluded before the additional client cleanup changes.

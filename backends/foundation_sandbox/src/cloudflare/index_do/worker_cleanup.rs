@@ -107,6 +107,9 @@ impl SandboxIndexObject {
                     Some(value) if owner.as_ref().is_some_and(|caller| caller != &value.owner) => {
                         403
                     }
+                    // Stop can retire the selected generation or retry a
+                    // retirement. It cannot abandon an unselected upload.
+                    Some(value) if !selected && owner.is_some() && !value.retired => 409,
                     Some(mut value) if owner.is_some() || !selected => {
                         value.retire();
                         storage.put(&path, value).await?;
@@ -257,7 +260,10 @@ impl CleanupService {
                 pending.push(candidate);
             }
         }
-        Ok(WorkerCleanupBatch { candidates, pending })
+        Ok(WorkerCleanupBatch {
+            candidates,
+            pending,
+        })
     }
 
     async fn acknowledge(&self, ack: WorkerCleanupAck) -> SandboxResult<Empty> {

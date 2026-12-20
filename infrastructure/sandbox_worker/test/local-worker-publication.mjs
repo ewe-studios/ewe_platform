@@ -169,6 +169,8 @@ try {
 
   const interrupted = await reserve("export default { fetch() {} }", first.id);
   const pending = { receipt: interrupted.id, destination: interrupted.worker_destination };
+  await failure(await call("Stop", { sandbox_id: interrupted.id }));
+  await failure(await call("Kill", { sandbox_id: interrupted.id }));
   assert.deepEqual(await success("WorkerCleanupClaim", request(null)), {
     candidates: [],
     pending: [pending],

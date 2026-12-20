@@ -449,7 +449,7 @@ fn only_artifact_admission_streams_requests() {
 
     let mut router = Router::new();
     register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));
-    assert_eq!(router.len(), 28);
+    assert_eq!(router.len(), 30);
 
     let request_streams = |source: &'static str| {
         source
@@ -472,29 +472,39 @@ fn only_artifact_admission_streams_requests() {
     );
 }
 
-/// The status lookup accepts a unary Connect request on its registered route.
+/// Receipt status and cleanup accept unary Connect requests on their registered routes.
 #[test]
-fn workload_status_is_registered_as_a_unary_procedure() {
+fn workload_status_and_worker_cleanup_have_unary_procedures() {
     use foundation_context::Ctx;
     use foundation_netio::shared::http::{
         Proto, SendSafeBody, SimpleHeader, SimpleIncomingRequest, SimpleMethod, Status,
     };
-    use foundation_sandbox::shared::guest_deploy::WorkloadReceipt;
+    use serde_json::json;
 
     let mut router = Router::new();
     register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));
-    let receipt = WorkloadReceipt::new("fixture-receipt".into());
-    let request = SimpleIncomingRequest::builder()
-        .with_parsed_url("http://test/ewe.sandbox.control.v1.SandboxService/WorkloadStatus")
-        .with_proto(Proto::HTTP11)
-        .with_method(SimpleMethod::POST)
-        .add_header_raw(SimpleHeader::CONTENT_TYPE, "application/json")
-        .with_body(SendSafeBody::Bytes(serde_json::to_vec(&receipt).unwrap()))
-        .build()
-        .expect("build the unary status request");
-    let response =
-        futures::executor::block_on(router.into_handler().dispatch(Ctx::host(), request));
-    assert_eq!(response.status, Status::NotImplemented);
+    let handler = router.into_handler();
+    for (method, message) in [
+        ("WorkloadStatus", json!({"id": "fixture-receipt"})),
+        ("WorkerCleanupClaim", json!({"name": "fixture"})),
+        (
+            "WorkerCleanupAck",
+            json!({"name": "fixture", "receipt": "0123456789ab"}),
+        ),
+    ] {
+        let request = SimpleIncomingRequest::builder()
+            .with_parsed_url(format!(
+                "http://test/ewe.sandbox.control.v1.SandboxService/{method}"
+            ))
+            .with_proto(Proto::HTTP11)
+            .with_method(SimpleMethod::POST)
+            .add_header_raw(SimpleHeader::CONTENT_TYPE, "application/json")
+            .with_body(SendSafeBody::Bytes(serde_json::to_vec(&message).unwrap()))
+            .build()
+            .expect("build the unary request");
+        let response = futures::executor::block_on(handler.dispatch(Ctx::host(), request));
+        assert_eq!(response.status, Status::NotImplemented, "{method}");
+    }
 }
 
 /// A host report survives RPC.

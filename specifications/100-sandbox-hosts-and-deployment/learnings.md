@@ -1987,3 +1987,8 @@ The WebAssembly fetch client needs the response event type and a wrapped stream 
 The shared output directory in a manual check gives two distinct projects the same compiled Worker.
 The normal builder uses private snapshots. Both examples return the correct reply when each snapshot uses its own default build directory.
 The test removes both temporary build directories after verification.
+
+## Stop and pending uploads
+
+A stop request cannot establish that a pending provider upload ends.
+The control plane rejects stop and kill for a pending candidate. Only explicit abandonment can retire that pending receipt.
