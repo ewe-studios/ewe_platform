@@ -36,6 +36,10 @@ impl FrameCatalog {
         }
     }
 
+    pub(crate) fn view(&self) -> &DesktopView {
+        &self.view
+    }
+
     pub(crate) fn into_view(self) -> (DesktopView, Arc<NativeCore>) {
         (self.view, self.core)
     }

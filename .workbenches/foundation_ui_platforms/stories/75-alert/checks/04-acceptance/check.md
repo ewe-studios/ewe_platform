@@ -13,17 +13,21 @@ Compare the [measured layouts](visuals.md) in Local and signed Server modes.
 Run all 15 gallery examples in each mode. Check the complete page after each close or size change.
 Record each visual check separately. The dark capture ends before the calendar card.
 
-## Rust correspondence
+## Desktop acceptance checks
 
+Run this command at the repository root.
 
-**Pending local test mapping.** The paths and case names below refer to the local worktree. This documentation update excludes the revised tests.
+```sh
+cargo test --locked --profile uat -p component_explorer --test desktop_headless \
+  --features desktop-headless-acceptance -- --test-threads=1 alert::desktop_
+```
 
-The Rust specification (`backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs`) has 12 scenarios per mode.
-Start each Rust scenario with a fresh fixture. Keep the same page throughout the four size transitions.
-The size checks (`backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/dsl.rs`) record the initial Medium positions and spacing once.
-Each row starts with the previous selection. For an isolated row, replay the preceding choices as setup.
-Compare spacing with the previous row. Compare icon positions with the original Medium page.
-After the last choice, verify the original spacing and reopen the menu to check Medium alone.
+The [specification](../../../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/spec.rs) runs 15 cases in each mode.
+Each case opens a fresh document. The [simulated driver](../../../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/alert/simulated.rs) paints each response in a 1141 by 1800 pixel window.
+Each size case records the Medium positions. It selects the specified starting size before the action.
+The driver measures the padding inside each border and the distance from the icon to the text.
+The clear gap between banners stays at eight pixels. The gap between variants stays at twelve pixels.
+The distance between message lines changes with the vertical padding.
 
 | Gallery example | Rust scenario |
 | --- | --- |
@@ -37,7 +41,20 @@ After the last choice, verify the original spacing and reopen the menu to check 
 | Compare the leading symbols | `compare_leading_symbols_and_close_controls` |
 | Read the payment instructions | `read_payment_instructions` |
 | Read the scheduling conflict | `read_the_schedule_conflict` |
-| Medium to Small, Small to XSmall, XSmall to Large, Large to Medium | `change_the_checked_size_and_restore_medium` in that order |
+| Medium to Small | `choose_small` |
+| Small to XSmall | `choose_xsmall` |
+| XSmall to Large | `choose_large` |
+| Large to Medium | `choose_medium` |
 | Compare the visible headings and descriptions | `compare_headings_and_descriptions` |
 
 The Rust scenarios check the visible contents of each section. Verify scrolling and painted details with the [visual checks](visuals.md).
+
+## Mac results on 20 December 2026
+
+All 30 simulated desktop checks pass. Each delivery mode passes 15 checks. The runner skips no Alert checks.
+The simulated font wraps the Medium reporting and expiry messages across two lines.
+Those banners measure 68 pixels. Each single-line banner measures 45 pixels.
+The top and bottom padding each measure ten pixels inside a one-pixel border.
+All four clear gaps measure eight pixels. The native Mac captures show five single-line banners of 45 pixels each.
+The driver also checks one-pixel status borders, their colors, and the fills behind the messages.
+Use the native captures to check the shape of the selected mark. The driver checks the selected radio state.

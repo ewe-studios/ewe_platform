@@ -68,14 +68,19 @@ where
                 "disconnected-message",
             ],
         );
-        let pitch = |a: &str, b: &str| page[b].y - page[a].y;
-        let gap = pitch("update-message", "import-message");
+        // Wrapped messages use more lines. Compare the space between text blocks.
+        let separation = |a: &str, b: &str| page[b].y - page[a].y - page[a].height;
+        let gap = separation("update-message", "import-message");
+        assert!(
+            (gap - 30.).abs() <= 1.,
+            "Two Medium insets, two borders and eight clear pixels"
+        );
         for (a, b) in [
             ("reporting-message", "update-message"),
             ("import-message", "expiry-message"),
             ("expiry-message", "disconnected-message"),
         ] {
-            assert!((pitch(a, b) - gap).abs() <= 1.);
+            assert!((separation(a, b) - gap).abs() <= 1.);
         }
     }
     #[scenario]
@@ -152,8 +157,23 @@ where
     }
     #[scenario]
     #[valtron::test]
-    pub async fn change_the_checked_size_and_restore_medium(&mut self) {
-        self.alerts.sizes().await;
+    pub async fn choose_small(&mut self) {
+        self.alerts.change_size("Medium", "Small").await;
+    }
+    #[scenario]
+    #[valtron::test]
+    pub async fn choose_xsmall(&mut self) {
+        self.alerts.change_size("Small", "XSmall").await;
+    }
+    #[scenario]
+    #[valtron::test]
+    pub async fn choose_large(&mut self) {
+        self.alerts.change_size("XSmall", "Large").await;
+    }
+    #[scenario]
+    #[valtron::test]
+    pub async fn choose_medium(&mut self) {
+        self.alerts.change_size("Large", "Medium").await;
     }
     #[scenario]
     #[valtron::test]
