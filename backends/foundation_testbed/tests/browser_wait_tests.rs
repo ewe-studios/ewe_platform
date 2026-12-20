@@ -6,8 +6,7 @@
 //! real sleeps never moved the clock, so the runner could not finish. Now the
 //! pauses follow the clock, and a test steps them with `SimulatedClock`.
 //!
-//! The test needs a working Chromium binary. It skips when the browser cannot
-//! launch or attach a page before the poll loop starts.
+//! The test requires Chrome or Chromium. A launch or page error fails the test.
 
 #![cfg(feature = "wasm")]
 
@@ -77,15 +76,14 @@ fn the_runner_ends_when_the_simulated_clock_passes_the_deadline() {
     );
     let real = started.elapsed();
     stop.store(true, Ordering::Relaxed);
-    let _ = stepper.join();
+    stepper.join().expect("Join the clock driver");
 
     let err = result.expect_err("the page never writes a test result");
     let message = err.to_string();
-    if !message.contains("did not produce results") {
-        // The browser failed before the poll loop: no usable Chromium here.
-        eprintln!("skipped: the browser did not reach the poll loop ({message})");
-        return;
-    }
+    assert!(
+        message.contains("did not produce results"),
+        "The browser must reach the result deadline. {message}"
+    );
     // The 3 s settle and the 30 s deadline are clock time. The stepper moves
     // the clock 10 s per real second, so the real time stays below 33 s.
     assert!(

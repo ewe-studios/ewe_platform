@@ -1,5 +1,14 @@
 # Findings
 
+## Browser test selection on 20 December 2026
+
+Rust skips each test with an ignore attribute even when Chrome is available.
+The Explorer harness starts its own local server and uses a separate browser profile for each test.
+Local mode also needs a web build. Prepare the normal application and the overlap fixture before the suite.
+The server joins its thread during cleanup. Move this operation off the executor so pending requests can finish.
+The browser tests retain their executor. The native overlap checks need a separate process.
+The Settings catalog uses “Product updates”. The Settings page uses “Change product updates”.
+
 ## Android bindings and strict Clippy checks
 
 The accessibility service returns 1505 nodes in 75 milliseconds. Filter the snapshot by window and role before reading individual control names.

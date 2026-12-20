@@ -1,5 +1,13 @@
 # Progress
 
+## Headless browser coverage on 20 December 2026
+
+[Issue 2721](https://github.com/ewe-studios/ewe_platform/issues/2721) tracks the tests that skip browser checks.
+The Mac runs both Tabs and VirtualList checks with the default test selection and a name filter.
+All 79 native tests pass without skips. Both platform browser checks pass.
+The testbed reaches its deadline with Chrome. A forced launch error fails the test.
+The full Explorer run and the GitHub jobs still need verification.
+
 ## Android bindings and strict Clippy checks
 
 All six focused [Linux Alert checks](checks/explorer-test-migration/linux.md#linux-alert-verification-on-20-december-2026) pass. Both local and signed delivery use the existing viewport and deadlines.

@@ -5,7 +5,7 @@ Run the command from the assigned worktree with its configured Cargo storage.
 
 ```sh
 cargo test -p foundation_ui_native --features test-infrastructure --test integration \
-  choose::chrome::chrome_changes_a_setting -- --ignored
+  choose::chrome::chrome_changes_a_setting -- --exact
 ```
 
 The check opens an isolated browser and a loopback server. Both close after the case.
