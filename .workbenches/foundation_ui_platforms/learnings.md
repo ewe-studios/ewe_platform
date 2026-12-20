@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The ten local Tabs registrations each use a fresh browser session. The published grouped test checks the same outcomes in one session.
+The grouped test checks focus after every pointer action.
+
 The renderer draws a square center and clipped edges for a rounded portrait. Measure the full painted face and inspect each visible edge.
 The gallery uses a separate ellipsis. The shared component can show a numeric count when its caller requests one.
 

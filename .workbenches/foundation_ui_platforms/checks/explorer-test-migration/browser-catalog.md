@@ -36,3 +36,30 @@ CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache cargo test --locked -j 
 | Corrected source after removal of the temporary fault | Pass | Pass | Both complete workflows pass. Cargo reports two passes and exits with status zero. |
 
 The separate exact Local and signed Server runs each select one test and pass.
+
+## Tabs rerun on 20 December 2026
+
+This rerun supersedes the ten signed Tabs failures and the grouped footer failure from the earlier review.
+The earlier browser found no Tabs footer button at either width.
+
+All 13 signed Chromium checks pass on macOS.
+
+| Scope | Passes | Observation |
+| --- | ---: | --- |
+| Tabs at 390 and 1320 pixels | 10 | Each width has one footer target check. Three actions open the detail. Back restores focus to the card. |
+| Grouped footer | 1 | The footer uses one pointer target at both widths. |
+| [Drawing and scrolling](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/browser/portable_frames.rs) | 2 | Tabs paints its marks. Scrolling the virtual list changes the visible rows. |
+
+The clean export repeats the grouped footer and both rendering checks. All three pass.
+The ten individual checks use the local test inventory. The published export does not contain these ten registrations.
+The rerun does not check dynamic tab reordering or native devices.
+
+The [published grouped test](../../../../backends/foundation_ui/examples/component_explorer/tests/acceptance/catalog.rs#L183) checks the same ten Tabs outcomes in one session.
+The individual tests start a new session for each case.
+The grouped test also checks focus after each click.
+
+Install Chromium. Run this command from the repository root.
+
+```sh
+cargo test --locked --profile uat -p component_explorer --features server --test acceptance -- --ignored --exact catalog::gallery_footer_uses_one_pointer_target_at_wide_and_phone_widths --test-threads=1
+```

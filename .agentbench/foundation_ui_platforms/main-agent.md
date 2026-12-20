@@ -702,3 +702,15 @@ Accepted the locked simulation build and 28 tests. Resolve native lint and platf
 ## 162 · active
 
 Accepted iPhone query verification and Avatar measurements. Tracing limitations remain under issue 2719. Check Linux desktop discovery and release evidence.
+
+## 163 · active
+
+All 118 records and 676 links match the review index. Update the Tabs and Avatar evidence and complete Linux verification.
+
+## 164 · active
+
+Accepted the corrected review records and Linux traversal diagnosis. Verify desktop lookup behavior and test coverage.
+
+## 165 · active
+
+Confirmed the published grouped test checks all ten Tabs observations, including focus after each click. Verify the Linux control lookup.

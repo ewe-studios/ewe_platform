@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The [browser catalog](checks/explorer-test-migration/browser-catalog.md) now gives a command for the published grouped test.
+The updated review lists the Tabs results and the eight Avatar measurements.
+
 The [Avatar checks](checks/desktop-avatar-review/measurements.md) pass in Local and in-process Server modes. All eight measurements match within one pixel.
 The shared component test checks the exact limit and the count of three hidden portraits. The other 41 gallery cases still need verification.
 

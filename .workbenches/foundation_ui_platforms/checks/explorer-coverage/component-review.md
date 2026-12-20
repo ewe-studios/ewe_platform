@@ -6,8 +6,10 @@ Story 01 covers language across components. The component count starts at story 
 | Worker | Stories | Count | Example finding |
 | --- | --- | ---: | --- |
 | explorer_controls | [Button to Color Picker](stories-02-40.md) | 39 | Settings shows Auto Update and Reset. The gallery also needs Appearance, General, Font and search. |
-| explorer_inputs | [Color Select to Dialog](stories-41-79.md) | 39 | The browser cannot find Tabs footer buttons in ten signed Server cases. |
+| explorer_inputs | [Color Select to Dialog](stories-41-79.md) | 39 | The [Tabs results](../explorer-test-migration/browser-catalog.md#tabs-rerun-on-20-december-2026) supersede ten earlier failures. Both widths pass. |
 | explorer_lint | [Diff to Avatar Group](stories-80-119.md) | 40 | Message Scroller has manual controls. The story also checks automatic scrolling as messages arrive. |
+
+The [Avatar measurements](../desktop-avatar-review/measurements.md) cover four sizes in two modes. Another 41 gallery cases still need results.
 
 ## Read the evidence
 
