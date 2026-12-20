@@ -573,10 +573,11 @@ impl AccessClient {
         ctx: &Ctx,
         endpoint: &str,
     ) -> Result<SimpleResponse<SendSafeBody>, AccessOAuthError> {
+        use futures::future::{select, Either};
+
         let Some((timeout, backoff)) = self.provisioning_readiness else {
             return self.discovery_head(endpoint).await;
         };
-        use futures::future::{select, Either};
 
         let clock = ctx.try_clock().ok_or(AccessOAuthError::Environment)?;
         let timer = ctx.try_timer().map_err(|_| AccessOAuthError::Environment)?;

@@ -667,6 +667,11 @@ compatibility_date = "2026-05-12"
         "{error}"
     );
 
+    check_saved_project_alias_before_provider_access(root.path());
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+fn check_saved_project_alias_before_provider_access(root: &std::path::Path) {
     for (alias, constraints, expected) in [
         ("unsaved", Vec::new(), "host unsaved is not registered"),
         (
@@ -687,10 +692,10 @@ compatibility_date = "2026-05-12"
     ] {
         let output = Command::new(UNIFIED)
             .args(["create", "cloudflare", "--host", alias, "--project-root"])
-            .arg(root.path())
+            .arg(root)
             .args(constraints)
-            .env("EWE_SANDBOX_CONFIG_DIR", root.path())
-            .env("EWE_SANDBOX_REGISTRY_DIR", root.path())
+            .env("EWE_SANDBOX_CONFIG_DIR", root)
+            .env("EWE_SANDBOX_REGISTRY_DIR", root)
             .env_remove("CLOUDFLARE_ACCOUNT_ID")
             .env_remove("CLOUDFLARE_API_TOKEN")
             .output()
@@ -698,10 +703,9 @@ compatibility_date = "2026-05-12"
         assert_eq!(output.status.code(), Some(125));
         let error = String::from_utf8(output.stderr).unwrap();
         assert!(error.contains(expected), "{error}");
-        assert!(!root.path().join("personal-deployments").exists());
+        assert!(!root.join("personal-deployments").exists());
     }
 }
-
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 #[test]
 fn cloudflare_access_is_opt_in_for_create_and_registration() {
