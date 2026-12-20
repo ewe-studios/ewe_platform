@@ -165,39 +165,24 @@ impl Draft {
         };
     }
 
-    pub(super) fn key(
+    fn search_key(
         &mut self,
         current: &str,
-        classes: &str,
+        source: bool,
         event: &KeyDownEvent,
         cx: &mut App,
-    ) -> KeyResult {
-        self.tokens =
-            foundation_ui::shared::input_format::atomic_ranges(classes, current).collect();
-        let fresh = self.text != current;
-        self.sync(current);
+    ) -> bool {
         let key = event.keystroke.key.as_str();
         let modifiers = event.keystroke.modifiers;
-        let source = classes
-            .split_ascii_whitespace()
-            .any(|class| class == "editor-code-surface");
-        if source
-            && fresh
-            && classes
-                .split_ascii_whitespace()
-                .any(|class| class == foundation_ui::components::editor::CODE_EDITOR_CLASS)
-        {
-            self.selection = Selection::at(0);
-        }
         if source && modifiers.secondary(cx) && key == "f" {
             let mut find = Search::default();
             if let Some(range) = self.visible_selection(current) {
-                find.query = current[range].to_owned();
+                current[range].clone_into(&mut find.query);
                 find.selected = true;
             }
             self.find = Some(find);
             self.find_action("Refresh");
-            return KeyResult::Handled;
+            return true;
         }
         if let Some(find) = self.find.as_mut() {
             match key {
@@ -239,6 +224,36 @@ impl Draft {
                     }
                 }
             }
+            return true;
+        }
+        false
+    }
+
+    pub(super) fn key(
+        &mut self,
+        current: &str,
+        classes: &str,
+        event: &KeyDownEvent,
+        cx: &mut App,
+    ) -> KeyResult {
+        self.tokens =
+            foundation_ui::shared::input_format::atomic_ranges(classes, current).collect();
+        let fresh = self.text != current;
+        self.sync(current);
+        let key = event.keystroke.key.as_str();
+        let modifiers = event.keystroke.modifiers;
+        let source = classes
+            .split_ascii_whitespace()
+            .any(|class| class == "editor-code-surface");
+        if source
+            && fresh
+            && classes
+                .split_ascii_whitespace()
+                .any(|class| class == foundation_ui::components::editor::CODE_EDITOR_CLASS)
+        {
+            self.selection = Selection::at(0);
+        }
+        if self.search_key(current, source, event, cx) {
             return KeyResult::Handled;
         }
         let typing = source && !modifiers.secondary(cx) && key.chars().count() == 1;

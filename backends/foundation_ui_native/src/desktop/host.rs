@@ -702,6 +702,11 @@ struct View {
     focus: gpui::FocusHandle,
 }
 
+enum AppearancePreference {
+    System,
+    Opposite,
+}
+
 struct Surface {
     view: DesktopView,
     popups: BTreeMap<String, Vec<u32>>,
@@ -722,7 +727,7 @@ struct Surface {
     editor_lines: headless::EditorLines,
     #[cfg(feature = "desktop-headless-tests")]
     find_buttons: headless::FindButtons,
-    invert_appearance: bool,
+    appearance: AppearancePreference,
     #[cfg(feature = "desktop-headless-tests")]
     image_fallbacks: image::ObservedFallbacks,
     plot_guides: drawing::PlotGuides,
@@ -796,10 +801,10 @@ impl Surface {
             #[cfg(feature = "desktop-headless-tests")]
             painted_grids: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
-            editor_lines: Default::default(),
+            editor_lines: std::cell::RefCell::default(),
             #[cfg(feature = "desktop-headless-tests")]
-            find_buttons: Default::default(),
-            invert_appearance: false,
+            find_buttons: Rc::default(),
+            appearance: AppearancePreference::System,
             #[cfg(feature = "desktop-headless-tests")]
             image_fallbacks: Rc::default(),
             plot_guides: BTreeMap::new(),
@@ -868,14 +873,8 @@ impl Surface {
         parsed.has_host().then_some(address)
     }
 
-    fn activate(
-        &mut self,
-        reference: String,
-        event: EventInput,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let inside_modal = if event.event_name == "viewport" {
+    fn allows_event(&self, event: &EventInput) -> bool {
+        if event.event_name == "viewport" {
             self.modal_focus.current().is_none_or(|modal| {
                 find_node_id(self.view.root(), modal)
                     .and_then(|node| find_node_id(node, event.node_id))
@@ -883,13 +882,10 @@ impl Surface {
             })
         } else {
             self.modal_focus.allows(event.node_id)
-        };
-        if self.pending || !self.is_mounted() || !inside_modal {
-            return;
         }
-        let Some(core) = self.core.clone() else {
-            return;
-        };
+    }
+
+    fn track_overlay_close(&mut self, event: &EventInput) {
         if let Some((anchor, pane)) = collection_input::file_menu_return(self, event.node_id) {
             self.overlay_input.wait_for_close(anchor, pane);
         }
@@ -905,7 +901,14 @@ impl Surface {
                 self.overlay_input.wait_for_close(anchor, pane);
             }
         }
-        let export = (event.event_name == "tap" && !self.exports.is_empty())
+    }
+
+    fn export_action(
+        &self,
+        reference: &str,
+        event: &EventInput,
+    ) -> Option<(ExportHandler, String)> {
+        (event.event_name == "tap" && !self.exports.is_empty())
             .then(|| find_node_id(self.view.root(), event.node_id))
             .flatten()
             .filter(|node| {
@@ -918,11 +921,11 @@ impl Surface {
                     && node.value() == Some(event.value.as_str())
             })
             .and_then(|node| self.exports.get(node.name()?))
-            .map(|handler| (handler.clone(), event.value.clone()));
-        let completion = find_node_id(self.view.root(), event.node_id)
-            .is_some_and(|node| super::keyboard::has_class(node, "editor-completion-match"));
-        let return_focus = self
-            .active_layer
+            .map(|handler| (handler.clone(), event.value.clone()))
+    }
+
+    fn return_focus_target(&self, event: &EventInput, window: &Window) -> Option<String> {
+        self.active_layer
             .and_then(|id| find_node_id(self.view.root(), id))
             .and_then(|layer| find_node_id(layer, event.node_id))
             .and_then(|node| {
@@ -940,9 +943,11 @@ impl Surface {
                     .split_ascii_whitespace()
                     .find_map(|class| class.strip_prefix("editor-return-"))
                     .map(str::to_owned)
-            });
-        let link = self.link_address(&reference, &event);
-        let clipboard_value = (event.event_name == "tap")
+            })
+    }
+
+    fn clipboard_value(&self, event: &EventInput) -> Option<String> {
+        (event.event_name == "tap")
             .then(|| find_node_id(self.view.root(), event.node_id))
             .flatten()
             .filter(|node| {
@@ -954,7 +959,29 @@ impl Surface {
             })
             .and_then(DesktopNode::value)
             .filter(|value| *value == event.value.as_str())
-            .map(str::to_owned);
+            .map(str::to_owned)
+    }
+
+    fn activate(
+        &mut self,
+        reference: String,
+        event: EventInput,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.pending || !self.is_mounted() || !self.allows_event(&event) {
+            return;
+        }
+        let Some(core) = self.core.clone() else {
+            return;
+        };
+        self.track_overlay_close(&event);
+        let export = self.export_action(&reference, &event);
+        let completion = find_node_id(self.view.root(), event.node_id)
+            .is_some_and(|node| super::keyboard::has_class(node, "editor-completion-match"));
+        let return_focus = self.return_focus_target(&event, window);
+        let link = self.link_address(&reference, &event);
+        let clipboard_value = self.clipboard_value(&event);
         self.pending = true;
         self.error = None;
         #[cfg(feature = "desktop-test-control")]
@@ -1074,7 +1101,10 @@ impl Surface {
     }
 
     fn is_dark(&self, window: &Window) -> bool {
-        dark_appearance(window) != self.invert_appearance
+        match self.appearance {
+            AppearancePreference::System => dark_appearance(window),
+            AppearancePreference::Opposite => !dark_appearance(window),
+        }
     }
 
     fn focus_node(&self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
@@ -1508,6 +1538,18 @@ impl Surface {
         );
     }
 
+    fn retain_editor_drafts(&mut self) {
+        let root = self.view.root();
+        self.editor_drafts.retain(|name, draft| {
+            if tabs_focus::find_control(root, name)
+                .is_some_and(|field| super::keyboard::has_class(field, READ_ONLY))
+            {
+                draft.lock();
+            }
+            editor_input::contains_editor(root, name)
+        });
+    }
+
     fn apply_update(
         &mut self,
         update: DesktopUpdate,
@@ -1565,20 +1607,12 @@ impl Surface {
         self.popups = self.view.popup_index();
         self.overlay_input.retain_anchors(&self.popups);
         popup::schedule_load(self, loading, window, cx);
-        progress::schedule(self, previous_progress, window, cx);
+        progress::schedule(self, &previous_progress, window, cx);
         self.color_preview = self
             .color_preview
             .take()
             .filter(|preview| color_input::valid(preview, self.view.root()));
-        let root = self.view.root();
-        self.editor_drafts.retain(|name, draft| {
-            if tabs_focus::find_control(root, name)
-                .is_some_and(|field| super::keyboard::has_class(field, READ_ONLY))
-            {
-                draft.lock();
-            }
-            editor_input::contains_editor(root, name)
-        });
+        self.retain_editor_drafts();
         if replaces_surface {
             self.regions.clear();
             let focused_control =
@@ -1755,8 +1789,8 @@ impl Render for Surface {
             "window-appearance",
             dark_appearance(window),
         ) {
-            Some("system") => self.invert_appearance = false,
-            Some("opposite") => self.invert_appearance = true,
+            Some("system") => self.appearance = AppearancePreference::System,
+            Some("opposite") => self.appearance = AppearancePreference::Opposite,
             _ => {}
         }
         let viewport = style::Viewport {
@@ -2362,7 +2396,7 @@ fn element_content(
         let source_buffer =
             editor_name.is_some() && super::keyboard::has_class(node, "editor-code-surface");
         let shown = if source_buffer {
-            code_editor::buffer(shown, node, selection, viewport.dark, surface, cx)
+            code_editor::buffer(&shown, node, selection.as_ref(), viewport.dark, surface, cx)
         } else if let Some(selection) = selection {
             gpui::StyledText::new(shown)
                 .with_highlights([(
@@ -2841,7 +2875,7 @@ fn element_content(
         if node.is_enabled() {
             if style::value(node, &surface.utilities, "press-shadow", viewport.dark) == Some("true")
             {
-                button = button.shadow_sm().active(|style| style.shadow_none());
+                button = button.shadow_sm().active(gpui::Styled::shadow_none);
             }
             if let Some(color) =
                 style::value(node, &surface.utilities, "hover-background", viewport.dark)
@@ -3455,42 +3489,14 @@ fn render_search_icon(color: Rgba) -> AnyElement {
     .into_any_element()
 }
 
-fn render_checkbox(
+fn checkbox_indicator(
     node: &DesktopNode,
     state: CheckState,
-    surface: &Surface,
-    viewport: style::Viewport,
-    cx: &Context<Surface>,
-) -> AnyElement {
-    let label = node.label().or_else(|| node.text()).unwrap_or_default();
-    let identity: gpui::ElementId = node.name().map_or_else(
-        || (node.id() as usize).into(),
-        |name| format!("foundation-checkbox-{name}").into(),
-    );
-    let mut control = div().id(identity);
-    if let Some(name) = node.name() {
-        control = control.accessibility_id(name.to_owned());
-    }
-    let (mark, toggled) = match state {
-        CheckState::Unchecked => ("", Toggled::False),
-        CheckState::Checked => ("✓", Toggled::True),
-        CheckState::Indeterminate => ("−", Toggled::Mixed),
-    };
-    let border = gpui::rgb(if viewport.dark {
-        0x009A_9EA8
-    } else {
-        0x0062_6570
-    });
-    let focus_border = gpui::rgb(if viewport.dark {
-        0x008E_ABFF
-    } else {
-        0x0041_69E1
-    });
-    let check_fill = gpui::rgb(if viewport.dark {
-        0x0034_69D5
-    } else {
-        0x0024_5CCC
-    });
+    mark: &'static str,
+    dark: bool,
+) -> Div {
+    let border = gpui::rgb(if dark { 0x009A_9EA8 } else { 0x0062_6570 });
+    let check_fill = gpui::rgb(if dark { 0x0034_69D5 } else { 0x0024_5CCC });
     let indicator = div()
         .flex()
         .items_center()
@@ -3513,6 +3519,36 @@ fn render_checkbox(
             .text_color(gpui::white())
             .child(mark);
     }
+    box_view
+}
+
+fn render_checkbox(
+    node: &DesktopNode,
+    state: CheckState,
+    surface: &Surface,
+    viewport: style::Viewport,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let label = node.label().or_else(|| node.text()).unwrap_or_default();
+    let identity: gpui::ElementId = node.name().map_or_else(
+        || (node.id() as usize).into(),
+        |name| format!("foundation-checkbox-{name}").into(),
+    );
+    let mut control = div().id(identity);
+    if let Some(name) = node.name() {
+        control = control.accessibility_id(name.to_owned());
+    }
+    let (mark, toggled) = match state {
+        CheckState::Unchecked => ("", Toggled::False),
+        CheckState::Checked => ("✓", Toggled::True),
+        CheckState::Indeterminate => ("−", Toggled::Mixed),
+    };
+    let box_view = checkbox_indicator(node, state, mark, viewport.dark);
+    let focus_border = gpui::rgb(if viewport.dark {
+        0x008E_ABFF
+    } else {
+        0x0041_69E1
+    });
     let control = control
         .flex()
         .items_center()

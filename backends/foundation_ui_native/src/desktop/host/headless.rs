@@ -46,7 +46,7 @@ impl HeadlessDesktop {
         self.0.simulate_event(gpui::MouseDownEvent {
             position,
             button: gpui::MouseButton::Left,
-            modifiers: Default::default(),
+            modifiers: gpui::Modifiers::default(),
             click_count: 2,
             first_mouse: false,
         });

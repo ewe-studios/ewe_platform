@@ -6,6 +6,10 @@ The Android generator finds the first mismatch in DrawingCommand.kt.
 Regenerate all nine files before you check the result.
 On this Mac, the template compiler cannot resolve the registry link for uniffi_bindgen.
 A local compiler wrapper resolves the package path. The project keeps its configured Cargo storage.
+The desktop editor shares the text layout with pointer and keyboard controls.
+Keep that layout when you split the row renderer into smaller functions.
+The native code keeps two local lint expectations. One converts a display position to the precision of the display.
+The other keeps the asynchronous greeting interface that the platforms share.
 
 ## Read-only Find and Decorations
 

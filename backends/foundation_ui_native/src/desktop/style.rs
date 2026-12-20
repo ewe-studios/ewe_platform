@@ -154,12 +154,7 @@ pub(super) fn underline_tab<E: Styled + gpui::StatefulInteractiveElement>(
     }
 }
 
-pub(super) fn apply<E: Styled>(
-    mut element: E,
-    node: &DesktopNode,
-    utilities: &NativeStyleValues,
-    viewport: Viewport,
-) -> E {
+fn apply_dimensions<E: Styled>(mut element: E, node: &DesktopNode) -> E {
     if let Some(width) = node.width() {
         element = element.w(length(width));
     }
@@ -179,6 +174,16 @@ pub(super) fn apply<E: Styled>(
     if let Some(padding) = node.padding() {
         element = element.p(inset(padding));
     }
+    element
+}
+
+pub(super) fn apply<E: Styled>(
+    element: E,
+    node: &DesktopNode,
+    utilities: &NativeStyleValues,
+    viewport: Viewport,
+) -> E {
+    let mut element = apply_dimensions(element, node);
 
     for class in node.classes().split_whitespace() {
         for (property, values) in utilities.get(class).into_iter().flatten() {

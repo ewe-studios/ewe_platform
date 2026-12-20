@@ -47,9 +47,9 @@ pub(super) fn boundary(
 }
 
 pub(super) fn buffer(
-    text: String,
+    text: &str,
     node: &DesktopNode,
-    selection: Option<Range<usize>>,
+    selection: Option<&Range<usize>>,
     dark: bool,
     surface: &Surface,
     cx: &Context<Surface>,
@@ -57,20 +57,20 @@ pub(super) fn buffer(
     let classes = node.classes();
     let name = node.name().expect("The source buffer has a name");
     let draft = surface.editor_drafts.get(name);
-    let caret = draft.and_then(|draft| draft.caret(&text)).unwrap_or(0);
+    let caret = draft.and_then(|draft| draft.caret(text)).unwrap_or(0);
     let query = draft.and_then(|draft| draft.find.as_ref());
     let id = node.id();
     let rust = classes
         .split_ascii_whitespace()
         .any(|class| class == CODE_EDITOR_CLASS);
-    let folds = if rust { rust_folds(&text) } else { Vec::new() };
-    let marks = decorations::Marks::read(classes, &text);
+    let folds = if rust { rust_folds(text) } else { Vec::new() };
+    let marks = decorations::Marks::read(classes, text);
     let decorated = classes
         .split_ascii_whitespace()
         .any(|class| class == foundation_ui::components::editor::DECORATED_EDITOR_CLASS);
-    let annotations = spans(classes, "editor-mark-", &text, dark);
+    let annotations = spans(classes, "editor-mark-", text, dark);
     let mut highlights = if rust {
-        syntax(&text, dark)
+        syntax(text, dark)
     } else {
         annotations
     };
@@ -80,7 +80,7 @@ pub(super) fn buffer(
             highlights.push((
                 hit.clone(),
                 HighlightStyle {
-                    background_color: Some(gpui::rgba(0x5689dd55).into()),
+                    background_color: Some(gpui::rgba(0x5689_dd55).into()),
                     ..Default::default()
                 },
             ));
@@ -93,7 +93,18 @@ pub(super) fn buffer(
         .filter_map(|line| line.parse::<usize>().ok())
         .filter_map(|line| folds.iter().find(|fold| fold.first_line == line))
         .collect();
-    let gutter_color = gpui::rgb(if dark { 0x0096_9AA4 } else { 0x006C_7079 });
+    let renderer = EditorRows {
+        name,
+        id,
+        selection,
+        caret,
+        marks,
+        highlights,
+        surface,
+        dark,
+        decorated,
+        rust,
+    };
     let mut offset = 0;
     let rows = text.split('\n').enumerate().filter_map(|(line, source)| {
         let start = offset;
@@ -107,32 +118,279 @@ pub(super) fn buffer(
         }
         let folded = collapsed.iter().any(|fold| fold.first_line == line);
         let foldable = folds.iter().any(|fold| fold.first_line == line);
-        let selected = selection
+        Some(renderer.row(line, source, start, folded, foldable, cx))
+    });
+    div()
+        .flex()
+        .flex_col()
+        .w_full()
+        .min_w_0()
+        .mt(px(if decorated { -2. } else { 0. }))
+        .children(query.map(|search| renderer.find_bar(search, cx)))
+        .children(rows)
+        .into_any_element()
+}
+
+fn row_styles(
+    highlights: &[(Range<usize>, HighlightStyle)],
+    selection: Option<&Range<usize>>,
+    start: usize,
+    end: usize,
+) -> Vec<(Range<usize>, HighlightStyle)> {
+    let selected = selection.and_then(|range| relative_range(range, start, end));
+    let mut row_highlights = Vec::new();
+    for (range, style) in highlights {
+        let Some(local) = relative_range(range, start, end) else {
+            continue;
+        };
+        if let Some(hit) = selected
             .as_ref()
-            .and_then(|range| relative_range(range, start, end));
-        let mut row_highlights = Vec::new();
-        for (range, style) in &highlights {
-            let Some(local) = relative_range(range, start, end) else {
-                continue;
-            };
-            if let Some(hit) = selected
-                .as_ref()
-                .filter(|hit| hit.end > local.start && hit.start < local.end)
-            {
-                if local.start < hit.start {
-                    row_highlights.push((local.start..hit.start, *style));
-                }
-                if hit.end < local.end {
-                    row_highlights.push((hit.end..local.end, *style));
-                }
-            } else {
-                row_highlights.push((local, *style));
+            .filter(|hit| hit.end > local.start && hit.start < local.end)
+        {
+            if local.start < hit.start {
+                row_highlights.push((local.start..hit.start, *style));
             }
+            if hit.end < local.end {
+                row_highlights.push((hit.end..local.end, *style));
+            }
+        } else {
+            row_highlights.push((local, *style));
         }
-        if let Some(hit) = selected {
-            row_highlights.push((hit, selection_style()));
-            row_highlights.sort_by_key(|(range, _)| range.start);
+    }
+    if let Some(hit) = selected {
+        row_highlights.push((hit, selection_style()));
+        row_highlights.sort_by_key(|(range, _)| range.start);
+    }
+    row_highlights
+}
+
+fn cursor_overlay(
+    press: &gpui::TextLayout,
+    has_cursor: bool,
+    rust: bool,
+    source: &str,
+    caret: usize,
+    start: usize,
+    dark: bool,
+) -> Option<AnyElement> {
+    let indentation = source.bytes().take_while(|byte| *byte == b' ').count();
+    if has_cursor || (rust && indentation >= 4) {
+        let layout = press.clone();
+        Some(
+            canvas(
+                |_, _, _| (),
+                move |bounds, (), window, _| {
+                    if rust {
+                        for index in (0..indentation).step_by(4) {
+                            if let Some(origin) = layout.position_for_index(index) {
+                                window.paint_quad(fill(
+                                    Bounds::new(origin, size(px(1.), bounds.size.height)),
+                                    gpui::rgb(if dark { 0x0036_363e } else { 0x00ee_eeee }),
+                                ));
+                            }
+                        }
+                    }
+                    if !has_cursor {
+                        return;
+                    }
+                    let origin = layout
+                        .position_for_index(caret - start)
+                        .unwrap_or(bounds.origin);
+                    window.paint_quad(fill(
+                        Bounds::new(origin, size(px(1.5), layout.line_height())),
+                        gpui::rgb(if dark { 0x00ee_eeee } else { 0x0025_2525 }),
+                    ));
+                },
+            )
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .into_any_element(),
+        )
+    } else {
+        None
+    }
+}
+
+fn line_body(
+    styled: StyledText,
+    cursor: Option<AnyElement>,
+    name: &str,
+    id: u32,
+    range: Range<usize>,
+    cx: &Context<Surface>,
+) -> gpui::Div {
+    let Range { start, end } = range;
+    let press = styled.layout().clone();
+    let drag = press.clone();
+    let key = name.to_owned();
+    let drag_key = key.clone();
+    div()
+        .relative()
+        .flex_1()
+        .min_w_0()
+        .child(styled)
+        .children(cursor)
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |surface, event: &MouseDownEvent, window, cx| {
+                let value = surface.input_value(id);
+                let Some(line) = value.get(start..end) else {
+                    return;
+                };
+                let at = boundary(&press, event.position, line);
+                let draft = surface.editor_drafts.entry(key.clone()).or_default();
+                if event.click_count == 2 {
+                    draft.select_word(&value, start + at);
+                } else {
+                    draft.point(&value, (start + at).min(end), event.modifiers.shift);
+                }
+                surface.focus_node(id, window, cx);
+                cx.notify();
+            }),
+        )
+        .on_mouse_move(cx.listener(move |surface, event: &MouseMoveEvent, _, cx| {
+            if event.dragging() {
+                let value = surface.input_value(id);
+                let Some(line) = value.get(start..end) else {
+                    return;
+                };
+                let at = boundary(&drag, event.position, line);
+                surface
+                    .editor_drafts
+                    .entry(drag_key.clone())
+                    .or_default()
+                    .point(&value, (start + at).min(end), true);
+                cx.notify();
+            }
+        }))
+}
+
+fn fold_gutter(
+    line: usize,
+    mark: &'static str,
+    decorated: bool,
+    gutter_color: gpui::Rgba,
+    surface: &Surface,
+    cx: &Context<Surface>,
+) -> gpui::Div {
+    let mut gutter = div()
+        .flex_none()
+        .w(px(if decorated { 17. } else { 15. }))
+        .text_color(gutter_color)
+        .child(mark);
+    if let Some((action, event)) =
+        super::tabs_focus::find_control(surface.view.root(), &format!("editor-fold-{line}"))
+            .and_then(DesktopNode::tap_action)
+    {
+        let action = action.to_owned();
+        gutter = gutter.cursor_pointer().on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |surface, _: &MouseDownEvent, window, cx| {
+                surface.activate(action.clone(), event.clone(), window, cx);
+                cx.stop_propagation();
+            }),
+        );
+    }
+    gutter
+}
+
+struct EditorRows<'a> {
+    name: &'a str,
+    id: u32,
+    selection: Option<&'a Range<usize>>,
+    caret: usize,
+    marks: decorations::Marks<'a>,
+    highlights: Vec<(Range<usize>, HighlightStyle)>,
+    surface: &'a Surface,
+    dark: bool,
+    decorated: bool,
+    rust: bool,
+}
+
+impl EditorRows<'_> {
+    fn find_bar(&self, search: &super::comparison::Search, cx: &Context<Surface>) -> gpui::Div {
+        let id = self.id;
+        let (_, count) = search.count();
+        let mut bar = search.with_query(div().flex().items_center().gap_2());
+        for (caption, label, selected) in [
+            ("Aa", "Match case", search.sensitive),
+            ("W", "Whole word", search.words),
+            ("‹", "Previous match", false),
+            ("›", "Next match", false),
+            ("×", "Close Find", false),
+        ] {
+            let key = self.name.to_owned();
+            let mut button = div()
+                .id(label)
+                .role(gpui::Role::Button)
+                .aria_label(label)
+                .w(px(24.))
+                .text_center()
+                .child(caption);
+            #[cfg(feature = "desktop-headless-tests")]
+            {
+                let bounds = self.surface.find_buttons.clone();
+                button = button.relative().child(
+                    canvas(
+                        |_, _, _| (),
+                        move |rect, (), _, _| {
+                            bounds.borrow_mut().insert(label, rect);
+                        },
+                    )
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full(),
+                );
+            }
+            if selected {
+                button = button.bg(gpui::rgba(0x5294_ea77));
+            }
+            if count == 0 && matches!(caption, "‹" | "›") {
+                button = button.aria_disabled(true).opacity(0.4);
+            } else {
+                button = button.cursor_pointer().on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |surface, _: &MouseDownEvent, window, cx| {
+                        if let Some(draft) = surface.editor_drafts.get_mut(&key) {
+                            draft.find_action(label);
+                        }
+                        surface.focus_node(id, window, cx);
+                        cx.stop_propagation();
+                        cx.notify();
+                    }),
+                );
+            }
+            bar = bar.child(button);
         }
+        bar
+    }
+
+    fn row(
+        &self,
+        line: usize,
+        source: &str,
+        start: usize,
+        folded: bool,
+        foldable: bool,
+        cx: &Context<Surface>,
+    ) -> gpui::Div {
+        let Self {
+            name,
+            id,
+            selection,
+            caret,
+            surface,
+            dark,
+            decorated,
+            rust,
+            ..
+        } = *self;
+        let end = start + source.len();
+        let gutter_color = gpui::rgb(if dark { 0x0096_9AA4 } else { 0x006C_7079 });
+        let row_highlights = row_styles(&self.highlights, selection, start, end);
         let shown = if folded {
             format!("{source}  ⋯")
         } else {
@@ -146,7 +404,7 @@ pub(super) fn buffer(
             .text_right()
             .text_size(px(12.))
             .text_color(if active {
-                gpui::rgb(if dark { 0xeeeeee } else { 0x252525 })
+                gpui::rgb(if dark { 0x00ee_eeee } else { 0x0025_2525 })
             } else {
                 gutter_color
             })
@@ -167,87 +425,10 @@ pub(super) fn buffer(
             .entry(name.to_owned())
             .or_default()
             .push((start, end, press.clone()));
-        let (tint, overlay) = marks.row(start, end, dark, press.clone());
-        let drag = press.clone();
-        let key = name.to_owned();
-        let drag_key = key.clone();
+        let (tint, overlay) = self.marks.row(start, end, dark, press.clone());
         let has_cursor = active && selection.is_none();
-        let indentation = source.bytes().take_while(|byte| *byte == b' ').count();
-        let cursor = if has_cursor || (rust && indentation >= 4) {
-            let layout = press.clone();
-            Some(
-                canvas(
-                    |_, _, _| (),
-                    move |bounds, (), window, _| {
-                        if rust {
-                            for index in (0..indentation).step_by(4) {
-                                if let Some(origin) = layout.position_for_index(index) {
-                                    window.paint_quad(fill(
-                                        Bounds::new(origin, size(px(1.), bounds.size.height)),
-                                        gpui::rgb(if dark { 0x36363e } else { 0xeeeeee }),
-                                    ));
-                                }
-                            }
-                        }
-                        if !has_cursor {
-                            return;
-                        }
-                        let origin = layout
-                            .position_for_index(caret - start)
-                            .unwrap_or(bounds.origin);
-                        window.paint_quad(fill(
-                            Bounds::new(origin, size(px(1.5), layout.line_height())),
-                            gpui::rgb(if dark { 0xeeeeee } else { 0x252525 }),
-                        ));
-                    },
-                )
-                .absolute()
-                .top_0()
-                .left_0()
-                .size_full(),
-            )
-        } else {
-            None
-        };
-        let body = div()
-            .relative()
-            .flex_1()
-            .min_w_0()
-            .child(styled)
-            .children(cursor)
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |surface, event: &MouseDownEvent, window, cx| {
-                    let value = surface.input_value(id);
-                    let Some(line) = value.get(start..end) else {
-                        return;
-                    };
-                    let at = boundary(&press, event.position, line);
-                    let draft = surface.editor_drafts.entry(key.clone()).or_default();
-                    if event.click_count == 2 {
-                        draft.select_word(&value, start + at);
-                    } else {
-                        draft.point(&value, (start + at).min(end), event.modifiers.shift);
-                    }
-                    surface.focus_node(id, window, cx);
-                    cx.notify();
-                }),
-            )
-            .on_mouse_move(cx.listener(move |surface, event: &MouseMoveEvent, _, cx| {
-                if event.dragging() {
-                    let value = surface.input_value(id);
-                    let Some(line) = value.get(start..end) else {
-                        return;
-                    };
-                    let at = boundary(&drag, event.position, line);
-                    surface
-                        .editor_drafts
-                        .entry(drag_key.clone())
-                        .or_default()
-                        .point(&value, (start + at).min(end), true);
-                    cx.notify();
-                }
-            }));
+        let cursor = cursor_overlay(&press, has_cursor, rust, source, caret, start, dark);
+        let body = line_body(styled, cursor, name, id, start..end, cx);
         let mut row = div()
             .flex()
             .flex_none()
@@ -257,26 +438,9 @@ pub(super) fn buffer(
         if let Some(color) = tint {
             row = row.bg(color);
         } else if active {
-            row = row.bg(gpui::rgb(if dark { 0x303036 } else { 0xf7f7f7 }));
+            row = row.bg(gpui::rgb(if dark { 0x0030_3036 } else { 0x00f7_f7f7 }));
         }
-        let mut gutter = div()
-            .flex_none()
-            .w(px(if decorated { 17. } else { 15. }))
-            .text_color(gutter_color)
-            .child(mark);
-        if let Some((action, event)) =
-            super::tabs_focus::find_control(surface.view.root(), &format!("editor-fold-{line}"))
-                .and_then(DesktopNode::tap_action)
-        {
-            let action = action.to_owned();
-            gutter = gutter.cursor_pointer().on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |surface, _: &MouseDownEvent, window, cx| {
-                    surface.activate(action.clone(), event.clone(), window, cx);
-                    cx.stop_propagation();
-                }),
-            );
-        }
+        let gutter = fold_gutter(line, mark, decorated, gutter_color, surface, cx);
         if decorated {
             // Extend the tinted rows through the left padding of the source field.
             row = row
@@ -286,103 +450,11 @@ pub(super) fn buffer(
         } else {
             row = row.w_full();
         }
-        Some(
-            row.child(number)
-                .child(gutter)
-                .child(body)
-                .children(overlay),
-        )
-    });
-    div()
-        .flex()
-        .flex_col()
-        .w_full()
-        .min_w_0()
-        .mt(px(if decorated { -2. } else { 0. }))
-        .children(query.map(|search| {
-            let (current, count) = search.count();
-            let mut bar = div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(
-                    div()
-                        .id("search-query")
-                        .role(gpui::Role::SearchInput)
-                        .aria_label("Find")
-                        .aria_value(search.query.clone())
-                        .flex_1()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .child(if search.query.is_empty() {
-                            "Find".to_owned()
-                        } else {
-                            search.query.clone()
-                        }),
-                )
-                .child(
-                    div()
-                        .id("match-count")
-                        .role(gpui::Role::Label)
-                        .aria_label(format!("{current}/{count}"))
-                        .child(format!("{current}/{count}")),
-                );
-            for (caption, label, selected) in [
-                ("Aa", "Match case", search.sensitive),
-                ("W", "Whole word", search.words),
-                ("‹", "Previous match", false),
-                ("›", "Next match", false),
-                ("×", "Close Find", false),
-            ] {
-                let key = name.to_owned();
-                let mut button = div()
-                    .id(label)
-                    .role(gpui::Role::Button)
-                    .aria_label(label)
-                    .w(px(24.))
-                    .text_center()
-                    .child(caption);
-                #[cfg(feature = "desktop-headless-tests")]
-                {
-                    let bounds = surface.find_buttons.clone();
-                    button = button.relative().child(
-                        canvas(
-                            |_, _, _| (),
-                            move |rect, (), _, _| {
-                                bounds.borrow_mut().insert(label, rect);
-                            },
-                        )
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .size_full(),
-                    );
-                }
-                if selected {
-                    button = button.bg(gpui::rgba(0x5294ea77));
-                }
-                if count == 0 && matches!(caption, "‹" | "›") {
-                    button = button.aria_disabled(true).opacity(0.4);
-                } else {
-                    button = button.cursor_pointer().on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |surface, _: &MouseDownEvent, window, cx| {
-                            if let Some(draft) = surface.editor_drafts.get_mut(&key) {
-                                draft.find_action(label);
-                            }
-                            surface.focus_node(id, window, cx);
-                            cx.stop_propagation();
-                            cx.notify();
-                        }),
-                    );
-                }
-                bar = bar.child(button);
-            }
-            bar
-        }))
-        .children(rows)
-        .into_any_element()
+        row.child(number)
+            .child(gutter)
+            .child(body)
+            .children(overlay)
+    }
 }
 
 pub(super) fn completion(text: &str, classes: &str, dark: bool) -> Option<AnyElement> {
@@ -444,7 +516,7 @@ fn spans(
             match fields.next() {
                 Some("notice") => {
                     style.color = Some(color(0x00ff_2c35, 0x00FF_A4AA));
-                    style.background_color = Some(gpui::rgba(0xffb00033).into());
+                    style.background_color = Some(gpui::rgba(0xffb0_0033).into());
                     style.font_weight = Some(FontWeight::BOLD);
                 }
                 Some("color") => {

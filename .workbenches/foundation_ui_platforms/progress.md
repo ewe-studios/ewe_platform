@@ -5,7 +5,10 @@
 The [Android job](https://github.com/ewe-studios/ewe_platform/actions/runs/50507939235/job/155845664185) reports missing drawing bindings.
 The generator updates nine Kotlin files. The second check and Android behavior check pass.
 Gradle compiles the binding and user interface modules. All 25 core tests pass on the Mac.
-The strict Clippy checks continue for Component Explorer, the native renderer and Android Greeting.
+The native renderer passes strict Clippy with all features. Android Greeting passes its strict feature check.
+The Mac passes all 81 desktop language tests. The native feature list contains 6337 combinations.
+The local checks cover selected combinations. They do not verify every combination.
+The Explorer and Foundation library checks continue.
 
 ## Editor and Editor Diff review
 
