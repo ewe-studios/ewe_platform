@@ -154,6 +154,7 @@ fn screen<const SERVER: bool>(state: &Document, collection: &Collection, ctx: &C
     foundation_ui_runtime::html! {
         <Stack id="collection-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
             <NavigationTitle class="explorer-story-screen-title">Collection</NavigationTitle>
+            {crate::catalog::live::story_control(state, collection.case.name)}
             <Scroll>
                 <Stack class="explorer-detail-flow" align="start" spacing="12">
                     <Button id="show-catalog" class="explorer-detail-back" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
@@ -178,7 +179,7 @@ fn collection(state: &Document) -> Result<&Collection, ErrorTrace<ActionError>> 
     Ok(collection)
 }
 
-fn open<const SERVER: bool>(
+pub(super) fn open<const SERVER: bool>(
     ctx: &Context,
     state: &mut Document,
     case: CollectionCase,

@@ -53,6 +53,28 @@ impl DesktopStreams {
         })
     }
 
+    pub(super) fn fresh_transport(
+        &self,
+        action: &str,
+    ) -> Result<super::HttpActionTransport, DesktopError> {
+        Ok(super::HttpActionTransport::new(
+            self.service_url(action)?.into(),
+            Arc::clone(&self.client),
+            self.limits,
+        ))
+    }
+
+    pub(super) async fn subscribe_root(
+        &self,
+        endpoint: &str,
+    ) -> Result<BoxedSseFutureStream, DesktopError> {
+        let request = native_get(&self.service_url(endpoint)?, "text/event-stream")?;
+        self.client
+            .send_sse_async(request)
+            .await
+            .map_err(stream_error)
+    }
+
     pub(crate) async fn initial_view(&self, endpoint: &str) -> Result<OwnedFrame, DesktopError> {
         let request = native_get(&self.service_url(endpoint)?, FRAME_MEDIA_TYPE)?;
         let response = self

@@ -1164,3 +1164,11 @@ Put the starting state in `Given`. Use a separate example for each size change.
 
 Check that the Size menu opens before comparing colors at a different size.
 If the menu is absent, report the missing menu and leave the color comparison untested.
+
+## Live desktop connections on 20 December 2026
+
+A new service cannot reuse the document signature from the previous service.
+Send the public page name without a signature on first contact. The server validates the page and creates a session.
+An empty signature still requests verification. This caused three test failures until the fixture omitted the signature.
+The restart check delays an old reply. The new page stays visible after that reply arrives.
+The desktop binary contains its native theme. Restart the desktop when that theme changes.

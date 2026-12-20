@@ -85,7 +85,14 @@ pub(super) enum Appearance {
     System,
     Inverted,
 }
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) enum Delivery {
+    Standard,
+    LiveDesktop,
+}
+
 pub(super) struct Document {
+    pub(super) delivery: Delivery,
     pub(super) section: Section,
     pub(super) component_search: String,
     pub(super) panel_search: String,
@@ -108,6 +115,7 @@ pub(super) struct Document {
 impl Document {
     fn new(case: LanguageCase) -> Self {
         Self {
+            delivery: Delivery::Standard,
             section: Section::default(),
             component_search: String::new(),
             panel_search: String::new(),

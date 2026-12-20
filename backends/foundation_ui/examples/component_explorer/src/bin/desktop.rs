@@ -26,8 +26,8 @@ impl Destination for ExportDirectory {
 use component_explorer::desktop_assets::{launch_assets, native_theme};
 use foundation_ui_native::{
     desktop::{
-        point, px, run_action, run_remote_action, size, Bounds, HttpActionTransport,
-        TitlebarOptions, WindowBounds, WindowOptions,
+        point, px, run_action, run_live_remote_action, size, Bounds, DesktopStreams,
+        LiveDesktopConfig, TitlebarOptions, WindowBounds, WindowOptions,
     },
     NativeCore, NativePlatform,
 };
@@ -63,14 +63,15 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let launch = table_export::configure(launch_assets(), ctx.clone());
     let theme = native_theme()?;
     if let Some(endpoint) = server {
-        let transport = Arc::new(HttpActionTransport::new(
-            format!("{}/action", endpoint.trim_end_matches('/')),
+        let streams = DesktopStreams::new(
+            &endpoint,
             foundation_netio::default_http_client(),
             foundation_ui_wire::WireLimits::default(),
-        ));
-        run_remote_action(
-            transport,
+        )?;
+        run_live_remote_action(
+            streams,
             "component_catalog".into(),
+            LiveDesktopConfig::new("/action", "/live", "reload-catalog"),
             options,
             theme,
             launch,

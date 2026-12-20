@@ -1415,3 +1415,14 @@ The revised Rust test mappings remain local and pending. The structural checks d
 
 - Badge lacks the Size menu. The color comparison after a size change remains untested. See [issue 2600](https://github.com/ewe-studios/ewe_platform/issues/2600).
 - DescriptionList starts at horizontal position 281 pixels. The Kit frame starts at 338 pixels. See [issue 2598](https://github.com/ewe-studios/ewe_platform/issues/2598).
+
+## Live desktop on 20 December 2026
+
+The [live desktop plan](plans/live-desktop.md) covers issue 2734.
+Two macOS windows connect to the same Explorer server on port 8191.
+Each window keeps its own session. Both show Reload catalog at the top right.
+Four server checks pass. They cover separate sessions, story routes, unavailable pages and the standard desktop.
+A separate macOS window survives two server replacements at one address.
+It restores Accordion and Product updates. Both explicit reset methods open the catalog.
+The same restart sequence passes at widths of 558 and 1470 points. Two native host tests and strict Clippy pass.
+The current web client supports Icon. The availability check now expects the control on that client and a notice on older clients.
