@@ -118,6 +118,18 @@ Never delete a resource solely because its name matches.
 The macOS checks on 16 December 2026 use simulated Cloudflare responses.
 A denied container read stops deployment before any write. A later failure retains the known deployment identifier in the error.
 
+### Wait for the first Access challenge
+
+Use the Mac operator with the protected provisioning readiness check.
+After Cloudflare confirms a fresh protected deployment, its public address can briefly return status 404.
+The operator waits within the existing creation deadline for the verified Access challenge.
+The browser opens after discovery confirms the exact resource and issuer.
+If the deadline ends, the operator keeps the candidate and exits before it opens the browser.
+Retry the same project command with its existing journal after the address is ready.
+A permission denial still stops the attempt. Existing host registration uses its normal immediate discovery.
+
+[Access readiness issue](https://github.com/ewe-studios/ewe_platform/issues/2751)
+
 ### Recover after a creation conflict
 
 The client reserves the Worker name before it publishes an image or script.
