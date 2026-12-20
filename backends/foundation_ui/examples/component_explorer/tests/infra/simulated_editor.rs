@@ -1,5 +1,5 @@
 //! Translate Editor actions into real desktop events.
-use super::protocol::{Panel, Rect, Tab};
+use super::protocol::{Paint, Panel, Rect, Tab};
 use crate::simulated_owned_outcomes::FrameCatalog;
 use foundation_ui_native::desktop::{px, size, DesktopNode, HeadlessDesktop};
 
@@ -63,6 +63,34 @@ impl Panel for Desktop {
         self.0
             .draft_value(field(tab))
             .unwrap_or_else(|| panic!("Read {tab:?}"))
+    }
+    fn paint(&mut self) -> Vec<Paint> {
+        let scale = self.0.scale_factor();
+        self.0
+            .painted_quads()
+            .into_iter()
+            .filter_map(|q| {
+                let color: gpui::Rgba = q.background.as_solid()?.into();
+                let bounds = q.bounds.intersect(&q.content_mask.bounds);
+                Some(Paint {
+                    rect: Rect {
+                        left: bounds.left().0 / scale,
+                        right: bounds.right().0 / scale,
+                        top: bounds.top().0 / scale,
+                        bottom: bounds.bottom().0 / scale,
+                    },
+                    rgb: [color.r, color.g, color.b].map(|channel| (channel * 255.).round() as u8),
+                    alpha: color.a,
+                })
+            })
+            .collect()
+    }
+    fn position(&self, offset: usize) -> (f32, f32) {
+        let point = self
+            .0
+            .editor_position(field(Tab::Decorations), offset)
+            .expect("Locate marked text");
+        (point.x.into(), point.y.into())
     }
     fn focus(&mut self, tab: Tab) {
         assert!(self.0.focus_named(field(tab)), "Focus {tab:?}");

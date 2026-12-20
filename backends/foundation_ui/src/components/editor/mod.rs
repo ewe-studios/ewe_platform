@@ -9,6 +9,41 @@ pub const CODE_EDITOR_CLASS: &str = "editor-code-view";
 /// Render a document with explicit text and line annotations.
 pub const DECORATED_EDITOR_CLASS: &str = "editor-decorated-view";
 
+/// Track a byte range across one text replacement. Leave insertions at either edge outside.
+/// A replacement inside the range inherits its style. A deletion can collapse the range.
+#[must_use]
+pub fn track_range(before: &str, after: &str, range: Range<usize>) -> Range<usize> {
+    let prefix = before
+        .chars()
+        .zip(after.chars())
+        .take_while(|(a, b)| a == b)
+        .map(|(ch, _)| ch.len_utf8())
+        .sum::<usize>();
+    let suffix = before[prefix..]
+        .chars()
+        .rev()
+        .zip(after[prefix..].chars().rev())
+        .take_while(|(a, b)| a == b)
+        .map(|(ch, _)| ch.len_utf8())
+        .sum::<usize>();
+    let old_end = before.len() - suffix;
+    let new_end = after.len() - suffix;
+    if range.end <= prefix {
+        return range;
+    }
+    if range.start >= old_end {
+        return (range.start - old_end + new_end)..(range.end - old_end + new_end);
+    }
+    // A replacement that spans several marks must not give each mark the same text.
+    if prefix < range.start {
+        return new_end..new_end + range.end.saturating_sub(old_end);
+    }
+    if old_end > range.end {
+        return range.start..prefix;
+    }
+    range.start..new_end + (range.end - old_end)
+}
+
 /// Apply Rust syntax colors to a single read-only line.
 pub const CODE_LINE_CLASS: &str = "editor-diff-code";
 

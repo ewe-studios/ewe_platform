@@ -20,7 +20,39 @@ pub(super) type PaintedGrids = Rc<RefCell<BTreeMap<String, Vec<Bounds<Pixels>>>>
 
 pub(super) type EditorLines = RefCell<BTreeMap<String, Vec<(usize, usize, gpui::TextLayout)>>>;
 
+pub(super) type FindButtons = Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>;
+
 impl HeadlessDesktop {
+    /// Read the position of a Find button in the current frame.
+    #[must_use]
+    pub fn find_button(&self, label: &str) -> Option<Bounds<Pixels>> {
+        self.0
+            .read(|surface, _| surface.find_buttons.borrow().get(label).copied())
+    }
+
+    /// Read the current match number and the number of matches in an open search.
+    #[must_use]
+    pub fn editor_find_count(&self, name: &str) -> Option<(usize, usize)> {
+        self.0.read(|surface, _| {
+            let search = surface.editor_drafts.get(name)?.find.as_ref()?;
+            Some(search.count())
+        })
+    }
+
+    /// Select the word under the pointer through the window event dispatcher.
+    pub fn pointer_double_click(&mut self, position: gpui::Point<Pixels>) {
+        self.pointer_press(position);
+        self.pointer_release(position);
+        self.0.simulate_event(gpui::MouseDownEvent {
+            position,
+            button: gpui::MouseButton::Left,
+            modifiers: Default::default(),
+            click_count: 2,
+            first_mouse: false,
+        });
+        self.pointer_release(position);
+    }
+
     /// Locate a document byte in the last layout. Folded lines have no text position.
     #[must_use]
     pub fn editor_position(&self, name: &str, offset: usize) -> Option<gpui::Point<Pixels>> {

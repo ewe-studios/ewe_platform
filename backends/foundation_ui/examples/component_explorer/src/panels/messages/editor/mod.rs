@@ -5,7 +5,10 @@ use std::collections::BTreeSet;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui::components::{
-    editor::{rust_folds, CODE_EDITOR_CLASS, FOLDED_LINE_CLASS_PREFIX},
+    editor::{
+        rust_folds, track_range, CODE_EDITOR_CLASS, DECORATED_EDITOR_CLASS,
+        FOLDED_LINE_CLASS_PREFIX,
+    },
     messages::Editor,
 };
 use foundation_ui_runtime::{
@@ -133,6 +136,7 @@ impl Highlight {
 pub(super) struct State {
     active: Tab,
     buffers: [String; 3],
+    marks: Vec<(&'static str, &'static str, std::ops::Range<usize>)>,
     family: usize,
     size: usize,
     highlight: Highlight,
@@ -147,6 +151,25 @@ impl Default for State {
     fn default() -> Self {
         Self {
             active: Tab::Code,
+            marks: [
+                ("notice", "Decoration styles"),
+                ("color", "Color"),
+                ("italic", "Italic"),
+                ("underline", "Underline"),
+                ("fill", "marks a tracked range."),
+                ("frame", "outlines a tracked range."),
+                ("plus", "Added:"),
+                ("minus", "Removed:"),
+                ("star", "Bookmark:"),
+            ]
+            .into_iter()
+            .map(|(role, content)| {
+                let start = DECORATIONS
+                    .find(content)
+                    .expect("The sample contains the marked text");
+                (role, content, start..start + content.len())
+            })
+            .collect(),
             buffers: [SOURCE.into(), DECORATIONS.into(), String::new()],
             family: 0,
             size: 1,
@@ -269,6 +292,27 @@ pub(super) fn field<const SERVER: bool, T>(
     if state.readonly {
         return Some(Err(input_error("Enable editing before changing the text")));
     }
+    if active == Tab::Decorations {
+        let before = &state.buffers[active as usize];
+        for (_, original, range) in &mut state.marks {
+            let removed = range.start == range.end;
+            *range = track_range(before, &event.input_value, range.clone());
+            if removed {
+                // Undo can restore several deleted marks with one insertion.
+                let start = DECORATIONS
+                    .find(*original)
+                    .expect("The sample contains the marked text");
+                let restored = track_range(
+                    DECORATIONS,
+                    &event.input_value,
+                    start..start + original.len(),
+                );
+                if event.input_value.get(restored.clone()) == Some(*original) {
+                    *range = restored;
+                }
+            }
+        }
+    }
     state.buffers[active as usize].clone_from(&event.input_value);
     state.highlighted = 0;
     state.dismissed = false;
@@ -356,19 +400,13 @@ fn render_field<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         classes.push_str(&format!(" input-up-editor-up input-down-editor-down editor-accept-editor-complete-{word} editor-dismiss-editor-dismiss"));
     }
     if state.active == Tab::Decorations {
-        classes.push_str(" editor-decorated-view");
-        for (name, content) in [
-            ("notice", "Decoration styles"),
-            ("color", "Color"),
-            ("italic", "Italic"),
-            ("underline", "Underline"),
-            ("fill", "marks a tracked range."),
-            ("frame", "outlines a tracked range."),
-        ] {
-            if let Some(start) = state.buffer().find(content) {
+        classes.push(' ');
+        classes.push_str(DECORATED_EDITOR_CLASS);
+        for (name, _, range) in &state.marks {
+            if !range.is_empty() {
                 classes.push_str(&format!(
-                    " editor-mark-{name}-{start}-{}",
-                    start + content.len()
+                    " editor-mark-{name}-{}-{}",
+                    range.start, range.end
                 ));
             }
         }
