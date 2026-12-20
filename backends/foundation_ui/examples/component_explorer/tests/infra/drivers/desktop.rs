@@ -90,10 +90,15 @@ impl DesktopDriver {
         // Keep the native future type out of the generated scenario tests.
         Box::pin(async move {
             let name = example.route();
-            let window = self.search_example(name).await;
+            // A tall preview can put the footer below the window. The rail opens the same panel.
+            #[cfg(target_os = "linux")]
+            let button = format!("gallery-side-{name}");
+            #[cfg(not(target_os = "linux"))]
+            let button = name.to_owned();
+            let window = self.search_target(name, &button).await;
             self.observe(WindowRequest {
                 window: Some(window),
-                steps: vec![press(name)],
+                steps: vec![press(&button)],
                 required: vec![
                     selector("panel-description", ElementRole::Text),
                     selector("panel-back", ElementRole::Button),
@@ -105,6 +110,10 @@ impl DesktopDriver {
     }
 
     pub(crate) async fn search_example(&mut self, name: &str) -> u64 {
+        self.search_target(name, name).await
+    }
+
+    async fn search_target(&mut self, name: &str, button: &str) -> u64 {
         let search = "component-search";
         let field = selector(search, ElementRole::TextField);
         let mut query = self
@@ -140,11 +149,11 @@ impl DesktopDriver {
         }
         self.observe_until(
             WindowRequest {
-                required: vec![field, selector(name, ElementRole::Button)],
+                required: vec![field, selector(button, ElementRole::Button)],
                 ..WindowRequest::default()
             },
             DesktopFormOptions::default().interval,
-            |window| window.elements[search].text == name && button_is_in_window(window, name),
+            |window| window.elements[search].text == name && button_is_in_window(window, button),
         )
         .await
         .window

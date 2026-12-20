@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The accessibility service returns 1505 nodes in 75 milliseconds. Filter the snapshot by window and role before reading individual control names.
+Preserve duplicate checks. A successful scroll request does not prove movement. The Alert driver measures displacement after wheel input.
+
 The first discovery pass can return an empty tree before the view is ready. Test recovery after a failed lookup.
 A successful native window lookup does not establish that the application exposes its controls.
 

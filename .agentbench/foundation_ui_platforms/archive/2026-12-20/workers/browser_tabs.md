@@ -27,3 +27,15 @@ Evidence: .artefacts/ci2663/coverage-41.md
 All 13 signed browser checks pass. These include drawing pixels, viewport range changes, and both Tabs widths. The wire suite passes all 104 tests. The script suite passes 200 tests and skips one missing legacy fixture. Mac strict native lint passes. Linux builds continue in Kiri.
 
 Evidence: .artefacts/ci2663/native-targets/mac-integrated.log
+
+## 5 · verifying
+
+Kiri X11 passes four observer checks and both real wheel dismissal cases. Original window size, labels, colors and deadlines remain in force. Checking banner pixel samples and strict lint.
+
+Evidence: .artefacts/ci2663/select-build/alert-wheel.log
+
+## 6 · completed
+
+Kiri X11 passes six Alert checks in both modes, four window checks, strict Clippy and rustfmt. The checks preserve the viewport, deadlines, positions and colors. The shared driver uses the rail for setup. The footer checks remain. The isolated proof excludes Wayland.
+
+Evidence: .artefacts/ci2663/select-build/alert-lint.log

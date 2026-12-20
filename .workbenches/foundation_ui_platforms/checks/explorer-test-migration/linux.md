@@ -171,3 +171,29 @@ if row == "underline" {
 The clean case passes. The controlled case exits with status 101 and prints `Announce the selected Wrong Profile tab`.
 
 The run removes its temporary source fixtures, scripts and local archives after verification. The Linux logs and checksum manifests remain.
+
+## Linux Alert verification on 20 December 2026
+
+The isolated Kiri container uses X11 and a virtual display. The test keeps the normal application window and the original time limits.
+
+1. Open the local or signed Explorer application.
+2. Type Alert in the component search field.
+3. Open the visible Alert button in the sidebar.
+4. Read the first sections. Scroll to Banner and Custom icon.
+5. Check the five banner colors. Dismiss the reporting message.
+6. Verify that the desktop update stays visible and the reporting message stays closed.
+
+[Story 75](../../stories/75-alert/features/03-story.md) requires scrolling.
+The original driver reads visible controls at one scroll position. The reporting message starts below that view.
+The new driver uses the position of the Size control to compare measurements across views.
+The browser footer checks remain separate.
+
+| Check | Result |
+| --- | --- |
+| Open the four sections | Local and signed Server pass |
+| Compare the five banner strips | Local and signed Server pass |
+| Dismiss only reporting and keep it closed | Local and signed Server pass |
+| Read bounds and text, select a window and recover from a failed lookup | Four inspection tests pass |
+
+The six Alert cases take 131.88 seconds. The four inspection cases take 14.47 seconds.
+This run excludes Wayland and the other 120 desktop cases. It does not test duplicate names.

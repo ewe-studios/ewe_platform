@@ -14,9 +14,14 @@ fn selector(id: &str, role: ElementRole) -> ElementSelector {
     }
 }
 
-async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
+async fn snapshot(
+    driver: &mut DesktopDriver,
+    target: Option<&str>,
+    steps: Vec<WindowStep>,
+) -> Page {
     use ElementRole::{Button, Checkbox, Image, RadioButton, Text};
     let mut request = WindowRequest {
+        steps,
         required: vec![
             selector("panel-back", Button),
             selector("panel-description", Text),
@@ -93,6 +98,56 @@ async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
         .collect()
 }
 
+#[cfg(not(target_os = "linux"))]
+async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
+    snapshot(driver, target, vec![]).await
+}
+
+#[cfg(target_os = "linux")]
+fn scroll_to_banners() -> Vec<WindowStep> {
+    vec![WindowStep::Scroll {
+        id: "alert-recovery-icon".into(),
+        notches: 10,
+    }]
+}
+
+#[cfg(target_os = "linux")]
+fn scroll_to_variants() -> Vec<WindowStep> {
+    vec![WindowStep::Scroll {
+        id: "alert-update-icon".into(),
+        notches: -10,
+    }]
+}
+
+// The first viewport contains Default and Variants. Scroll to Banner and Custom icon.
+// The Size control moves with the examples. Use its measured displacement to join both views.
+#[cfg(target_os = "linux")]
+async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
+    let (mut top, bottom) = if target == Some("reporting-dismiss") {
+        let bottom = snapshot(driver, target, scroll_to_banners()).await;
+        let top = snapshot(driver, None, scroll_to_variants()).await;
+        (top, bottom)
+    } else {
+        let top = snapshot(driver, target, vec![]).await;
+        if target == Some("size") || top.contains_key("overlap-message") {
+            return top;
+        }
+        let bottom = snapshot(driver, None, scroll_to_banners()).await;
+        let restored = snapshot(driver, None, scroll_to_variants()).await;
+        assert!(
+            (restored["size"].y - top["size"].y).abs() <= 1.,
+            "Restore the initial Alert viewport"
+        );
+        (top, bottom)
+    };
+    let offset = top["size"].y - bottom["size"].y;
+    for (id, mut item) in bottom {
+        item.y += offset;
+        top.entry(id).or_insert(item);
+    }
+    top
+}
+
 impl AlertDriver for DesktopDriver {
     async fn open(&mut self) -> Page {
         self.open_example(Example::Alert).await;
@@ -103,8 +158,12 @@ impl AlertDriver for DesktopDriver {
             .iter()
             .map(|(key, _)| selector(&format!("alert-{key}-icon"), ElementRole::Image))
             .collect();
+        #[cfg(target_os = "linux")]
+        let banners = rows.iter().any(|(key, _)| *key == "update");
         let window = self
             .observe(WindowRequest {
+                #[cfg(target_os = "linux")]
+                steps: if banners { scroll_to_banners() } else { vec![] },
                 required: required.clone(),
                 ..WindowRequest::default()
             })
@@ -147,6 +206,18 @@ impl AlertDriver for DesktopDriver {
             })
             .await;
         assert_eq!(sampled.window, window.window);
+        #[cfg(target_os = "linux")]
+        if banners {
+            let restored = self
+                .observe(WindowRequest {
+                    window: Some(window.window),
+                    steps: scroll_to_variants(),
+                    required: vec![selector("alert-size", ElementRole::Button)],
+                    ..WindowRequest::default()
+                })
+                .await;
+            assert_eq!(restored.window, window.window);
+        }
     }
     async fn press(&mut self, target: &str) -> Page {
         read(self, Some(target)).await

@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+All six focused [Linux Alert checks](checks/explorer-test-migration/linux.md#linux-alert-verification-on-20-december-2026) pass. Both local and signed delivery use the existing viewport and deadlines.
+The Linux inspector and Explorer pass strict Clippy for the tested features. Wayland and the other 120 desktop cases remain outside this run.
+
 Linux passes four inspection checks in the isolated Kiri display. A missing control and a different window both fail as expected.
 The same driver then finds the original window. The fixture does not create duplicate control names.
 

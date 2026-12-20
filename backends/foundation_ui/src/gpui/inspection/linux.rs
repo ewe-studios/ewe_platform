@@ -223,7 +223,7 @@ async fn perform_steps(
                 let origin = window.origin();
                 for step in &request.steps {
                     match step {
-                        WindowStep::Press { id } => {
+                        WindowStep::Press { id } | WindowStep::Scroll { id, .. } => {
                             let bounds = accessibility
                                 .element_window_bounds(&target, id)
                                 .await
@@ -232,18 +232,37 @@ async fn perform_steps(
                                 ready = false;
                                 break;
                             };
-                            match display {
-                                Display::X11 => display
-                                    .click(
-                                        window.id,
-                                        origin,
-                                        bounds.x + bounds.width / 2.0,
-                                        bounds.y + bounds.height / 2.0,
-                                        timing.display_command,
-                                    )
+                            let point = (
+                                bounds.x + bounds.width / 2.0,
+                                bounds.y + bounds.height / 2.0,
+                            );
+                            let send = |button| {
+                                display.pointer(
+                                    window.id,
+                                    origin,
+                                    point,
+                                    button,
+                                    timing.display_command,
+                                )
+                            };
+                            match (display, step) {
+                                (_, WindowStep::Scroll { notches, .. }) => {
+                                    let button = if *notches > 0 { "5" } else { "4" };
+                                    for _ in 0..notches.unsigned_abs() {
+                                        if ctx.clock().now() >= deadline {
+                                            return Err(LinuxInspectionError::TimedOut {
+                                                detail: format!("Scroll at {id:?}"),
+                                            });
+                                        }
+                                        send(button).await.map_err(|error| {
+                                            LinuxInspectionError::Setup(error.into())
+                                        })?;
+                                    }
+                                }
+                                (Display::X11, _) => send("1")
                                     .await
                                     .map_err(|error| LinuxInspectionError::Setup(error.into()))?,
-                                Display::Sway => accessibility
+                                (Display::Sway, _) => accessibility
                                     .activate_element(&target, id)
                                     .await
                                     .map_err(LinuxInspectionError::Setup)?,

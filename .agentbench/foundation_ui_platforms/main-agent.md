@@ -722,3 +722,7 @@ Reviewed the isolated Linux test proposal for missing identifiers, window select
 ## 167 · active
 
 Accepted four Kiri inspection tests. Verify Alert scrolling and both delivery modes.
+
+## 168 · active
+
+Accepted six Alert results, four inspection results and strict Linux lint. Record the remaining Wayland and hosted checks. No outstanding worker assignments.

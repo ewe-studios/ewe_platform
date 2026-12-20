@@ -1,32 +1,9 @@
 {
   "version": 1,
-  "revision": 1000,
+  "revision": 1004,
   "workbench": "foundation_ui_platforms",
   "status": "active",
-  "agents": {
-    "browser_tabs": {
-      "name": "browser_tabs",
-      "record": "workers/browser_tabs.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Review stories 41 to 79 against the updated specifications. Verify browser Tabs and native platform fixes.",
-      "status": "verifying",
-      "revision": 4,
-      "resume_required": true,
-      "pending": false,
-      "history": [],
-      "worktree": ".worktrees/foundation_ui",
-      "worktree_owned": false,
-      "agent_id": "/root/explorer_inputs",
-      "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/foundation_ui",
-      "worktree_name": "foundation_ui",
-      "branch": "foundation_ui",
-      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
-      "harness": "codex"
-    }
-  },
+  "agents": {},
   "main_agent": {
     "name": "main-agent",
     "record": "main-agent.md",
@@ -34,7 +11,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 167,
+    "revision": 168,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -75,10 +52,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 464,
-    "last_event": 183,
-    "reviewed_through": 183,
-    "remaining_work": "ready",
+    "sequence": 465,
+    "last_event": 184,
+    "reviewed_through": 184,
+    "remaining_work": "none",
     "events": []
   }
 }

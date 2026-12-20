@@ -8,6 +8,7 @@ The [roster](roster.json) contains the assignments and final status.
 - [auth_startup](workers/auth_startup.md)
 - [avatar_review](workers/avatar_review.md)
 - [browser_fix](workers/browser_fix.md)
+- [browser_tabs](workers/browser_tabs.md)
 - [controls_view](workers/controls_view.md)
 - [desktop_review](workers/desktop_review.md)
 - [explorer_controls](workers/explorer_controls.md)
