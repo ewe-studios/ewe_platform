@@ -394,3 +394,7 @@ Master includes #2722. The integrated tree passes 19 focused Mac checks and the 
 ## 95 · active
 
 Verified the Mac and Linux results, cleanup, and guide. Windows remains unverified because Dark Tower does not respond. Hosted verification continues.
+
+## 96 · active
+
+All 68 assignments have results. Both hosted list checks pass. Windows is unavailable. Local fixtures cover interrupted upload, claims and cancellation. Hosted interruption scenarios remain unverified. The owner requests completion of available checks.

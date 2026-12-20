@@ -1229,3 +1229,13 @@ Task history still needs the remaining timing and tool version fields and hosted
 The follow-up records observed request deadlines, retry times and sandbox build versions.
 The Mac passes 19 focused checks. A controlled clock confirms that reopening the store preserves the original retry time.
 The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) explains the two timing summaries.
+
+## Final available checks on 20 December 2026
+
+[Pull request #2753](https://github.com/ewe-studios/ewe_platform/pull/2753) adds the timing and version fields.
+All 19 focused tests pass on both macOS and Linux. The Windows host does not respond.
+The two original projects run matching Workers from `b701efb0d`.
+The [hosted list check](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-list-task-history-on-20-december-2026) passes independently for both owners.
+The second read changes only the local revision. Each history retains one server result.
+Local fixtures cover interrupted publication, concurrent recovery and cancellation. These scenarios have no hosted result.
+The [hosted matrix](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#hosted-matrix-checks-on-20-december-2026) and the dependency issues remain separate.

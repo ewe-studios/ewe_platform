@@ -106,6 +106,35 @@ the receipt, input fingerprint, and observed status. Use the
 [remote image build guide](how-to-build-images-on-a-sandbox-host.md) for exact
 commands and for hosts that do not expose task history.
 
+## Check hosted list history
+
+On an Apple silicon Mac, use a preview operator and Cloudflare Worker from the same build revision.
+Use the saved registration for the approved owner. In the commands, replace `edge` with its alias.
+
+```sh
+ewe_sandbox list --host edge
+ewe_sandbox tasks list --host edge --type list --status completed
+```
+
+Copy the identifier of the new list task. Use that identifier in both reads.
+
+```sh
+ewe_sandbox tasks show "$TASK_ID" --host edge
+ewe_sandbox tasks show "$TASK_ID" --host edge
+```
+
+Check that the client and control plane show the same completed task.
+Compare the saved list count with the number of workloads in the first command.
+Verify that the second read adds no event.
+Check the times each writer observes and the build version in its new events.
+The check retains its task records. It creates no workload or temporary Worker.
+
+On 20 December 2026, both approved Cloudflare projects pass this check with operator and Worker revision `b701efb0d`.
+Both use their saved owner registrations. Each task retains four client events and two control plane events.
+The repeat read advances the client revision from 10 to 11. Both event sequences and the remote revision stay the same.
+This hosted check covers list synchronization and repeated reads.
+The local recovery checks below cover interrupted publication, cancellation, and claim contention.
+
 ## Verification
 
 On `b701efb0d`, 19 focused tests pass on macOS and 19 pass on Linux in Kiri.
@@ -130,5 +159,4 @@ a mismatched operation or sandbox. The
 [Worker runtime check](../../../../infrastructure/sandbox_worker/test/task-history.mjs)
 uses prepared modules and a pinned Wrangler binary on macOS. It checks a restart,
 caller scope, list results, cleanup acknowledgments, and exact candidate
-cancellation. Live recovery requires an updated control plane and remains
-pending.
+cancellation. Hosted interruption and recovery checks remain pending.

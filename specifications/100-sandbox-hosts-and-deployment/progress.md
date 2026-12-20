@@ -3140,3 +3140,22 @@ Strict sandbox Clippy and the locked WebAssembly (Wasm) check pass on macOS.
 The native test checks an observed deadline. The restart test retains the
 original retry timestamp as the clock advances.
 [Task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)
+
+
+## Hosted list task history on 20 December 2026
+
+Both approved Cloudflare projects run the Worker built from `b701efb0d`.
+The protected update keeps the original Worker identity, namespaces, container, image, Access application, policy, and address.
+Both prior versions remain available for rollback. Both owners use their saved registrations.
+The Apple silicon Mac operator uses the same revision. The preview package checks pass with network access disabled.
+
+On each project, a normal list returns zero workloads and creates one completed task.
+The saved client and control plane records agree on the task identifier and result.
+Each task has four client events and two control plane events.
+Both writers report their observed timing and running build version.
+A repeat read advances only the client revision, from 10 to 11 on each project.
+Both event sequences, the remote revision, and the single server list result stay the same.
+No temporary Worker, container, or workload is created. The task records remain available.
+
+This verifies hosted list synchronization. Hosted interrupted publication, recovery claims, and cancellation remain separate checks.
+[Hosted list history guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
