@@ -2,6 +2,11 @@
 
 ## Android bindings and strict Clippy checks
 
+The package runner uses all features by default. The separate-features list names the features that run individually.
+The Linux plan selects all features for 143 packages. Four packages split incompatible features. Ten use special test profiles.
+All 25 planner tests and 91 script tests pass. Authentication starts one test command.
+[Issue 2622](https://github.com/ewe-studios/ewe_platform/issues/2622) tracks a server startup failure in that command.
+
 The owner approves seven revised Explorer plans on 20 December 2026.
 Implementation starts for Alert, Kbd, Pagination, Rating, Select, Tag and Tooltip.
 The owner requests all features together unless a feature must run separately.

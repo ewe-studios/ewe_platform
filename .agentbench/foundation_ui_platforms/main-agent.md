@@ -666,3 +666,7 @@ Todo browser checks pass. The owner approves bounded feature checks and implemen
 ## 153 · active
 
 All 338 reference cases pass. Four database browser cases and three Worker examples pass. The feature policy and seven Explorer panels continue.
+
+## 154 · active
+
+The 91 script tests and 25 planner tests pass. Authentication now runs all features. Its server startup fails under #2622.

@@ -8,6 +8,7 @@ The [roster](roster.json) contains the assignments and final status.
 - [explorer_lint](workers/explorer_lint.md)
 - [explorer_tests](workers/explorer_tests.md)
 - [gallery_fix](workers/gallery_fix.md)
+- [matrix_fix](workers/matrix_fix.md)
 - [native_lint](workers/native_lint.md)
 - [offset_fix](workers/offset_fix.md)
 - [session_fix](workers/session_fix.md)

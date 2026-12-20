@@ -55,7 +55,7 @@ fn wrapper_nightly() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
 
-    let mut wrapper = TcpStreamWrapper::connect(addr, &ctx()).unwrap();
+    let wrapper = TcpStreamWrapper::connect(addr, &ctx()).unwrap();
 
     wrapper.set_linger(Some(Duration::from_secs(1))).unwrap();
     assert_eq!(wrapper.linger().unwrap(), Some(Duration::from_secs(1)));

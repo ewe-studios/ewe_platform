@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+Authentication declares 19 features. Some features enable others. The old planner runs 47,600 combinations for each step.
+A separate feature can return through a default feature or another alias. Check all dependencies before building the combined group.
+
 A hidden browser tab can suspend animation callbacks. Check readiness from the test host.
 The software graphics test needs the same adapter for the renderer and the canvas.
 The stream offset needs decimal digits in both fields. The earlier parser checks only the byte position.

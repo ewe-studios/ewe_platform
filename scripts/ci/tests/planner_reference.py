@@ -104,6 +104,7 @@ class Package:
     gate_packages: tuple[str, ...] = ()
     gate_paths: tuple[str, ...] = ()
     example_dirs: tuple[str, ...] = ()
+    features: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass
@@ -116,6 +117,7 @@ class Settings:
     clippy: str
     test: str
     runs: list[str]  # one `cargo test` per entry; each entry is its feature flags
+    build_runs: list[str]
     clippy_runs: list[str]  # one `cargo clippy` per entry; empty means `[runs[0]]`
     # True: every clippy run of the package gets `--no-deps -- -D warnings`, so a clippy
     # warning fails CI. Set it only for packages already at zero warnings.
@@ -239,6 +241,7 @@ def load_workspace() -> dict[str, Package]:
         dep_names = {by_id[d]["name"] for d in closures[pid]}
         packages[meta_pkg["name"]] = Package(
             name=meta_pkg["name"],
+            features=meta_pkg["features"],
             dir=Path(meta_pkg["manifest_path"]).parent.relative_to(ROOT).as_posix(),
             needs_llama=bool((dep_names | {meta_pkg["name"]}) & LLAMA_CRATES),
             external={by_id[d]["name"] for d in closures[pid] if d not in members},
@@ -320,7 +323,7 @@ def load_settings(packages: dict[str, Package]) -> dict[str, Settings]:
         raise SystemExit(f"ci/packages.toml names packages not in the workspace: {unknown}")
 
     return {
-        name: settings_for(name, defaults, overrides.get(name, {}))
+        name: settings_for(name, defaults, overrides.get(name, {}), packages[name].features)
         for name in packages
     }
 
@@ -368,7 +371,27 @@ def max_parallel() -> dict[str, int]:
     return result
 
 
-def settings_for(name: str, defaults: dict, package: dict) -> Settings:
+def native_runs(graph: dict, separate: list[str], unavailable: list[str]) -> list[str]:
+    """Compute the local feature closure independently from the Rust runner."""
+    def closure(feature: str) -> set[str]:
+        seen = set()
+        pending = [feature]
+        while pending:
+            name = pending.pop()
+            if name in graph and name not in seen:
+                seen.add(name)
+                pending.extend(edge.split("/")[0] for edge in graph[name])
+        return seen
+
+    if not separate and set(graph).isdisjoint(unavailable):
+        return ["--all-features"]
+    combined = sorted(name for name in graph if closure(name).isdisjoint(unavailable + separate))
+    groups = [",".join(combined)] if combined else []
+    groups.extend(name for name in separate if closure(name).isdisjoint(unavailable))
+    return [f"--no-default-features --features {group}" for group in groups] or ["--no-default-features"]
+
+
+def settings_for(name: str, defaults: dict, package: dict, graph: dict | None = None) -> Settings:
     """Merge `[defaults]` with one `[packages.<name>]` table and validate it."""
     merged = {**defaults, **package}
     # `env` merges key by key, so a package adds to [defaults.env] rather
@@ -393,7 +416,13 @@ def settings_for(name: str, defaults: dict, package: dict) -> Settings:
     linux_only = defaults.get("linux-only-features", [])
     if not isinstance(linux_only, list) or not all(isinstance(f, str) for f in linux_only):
         raise SystemExit("[defaults]: `linux-only-features` must be a list of strings")
-    runs = list(merged.get("runs", [""])) or [""]
+    explicit = bool(merged.get("runs") or merged.get("clippy-runs"))
+    separate = merged.get("separate-features", [])
+    graph = graph or {}
+    if explicit:
+        runs = list(merged.get("runs", [""])) or [""]
+    else:
+        runs = native_runs(graph, separate, [])
     platform_keys: dict[str, tuple] = {}
     for plat in ("macos", "windows"):
         runs_key = package.get(f"{plat}-runs")
@@ -422,8 +451,10 @@ def settings_for(name: str, defaults: dict, package: dict) -> Settings:
             effective = None
         elif runs_key is not None:
             effective = list(runs_key)
-        else:
+        elif explicit:
             effective = [r for r in runs if not run_is_linux_only(r, linux_only)] or None
+        else:
+            effective = native_runs(graph, separate, linux_only)
         effective_env = (
             dict(env_key)
             if env_key is not None
@@ -438,8 +469,9 @@ def settings_for(name: str, defaults: dict, package: dict) -> Settings:
         build=merged.get("build", "enforce"),
         clippy=merged.get("clippy", "enforce"),
         test=merged.get("test", "enforce"),
-        runs=list(merged.get("runs", [""])) or [""],
-        clippy_runs=list(merged.get("clippy-runs", [])),
+        runs=runs,
+        clippy_runs=list(merged.get("clippy-runs", [])) if explicit else runs,
+        build_runs=runs[:1] if explicit else runs,
         clippy_deny_warnings=bool(merged.get("clippy-deny-warnings", False)),
         wasm=merged.get("wasm", "off"),
         wasm_runs=list(merged.get("wasm-runs", [""])) or [""],
@@ -1010,9 +1042,10 @@ def commands(
     if s.build != "off":
         # Library, binaries, tests, examples and benches: compile errors show
         # up here, separately from test failures.
-        plan["build"].append(
-            ["cargo", "build", "--profile", profile, "-p", name, "--all-targets", *feature_flags(s.runs[0])]
-        )
+        for run in s.build_runs:
+            plan["build"].append(
+                ["cargo", "build", "--profile", profile, "-p", name, "--all-targets", *feature_flags(run)]
+            )
     if s.clippy != "off":
         for run in s.clippy_runs or [s.runs[0]]:
             cmd = ["cargo", "clippy", "--profile", profile, "-p", name, "--all-targets", *feature_flags(run)]
