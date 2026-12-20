@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 468,
+  "revision": 471,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -433,9 +433,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Kiri can list images again. Resume approved provisioning and registration for both new Workers. Preserve the earlier deployments.",
-      "status": "active",
-      "revision": 38,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 39,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1845,9 +1845,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify the approved two personal agent routes on the Mac. Prepare the positive owner checks and deterministic model fixtures without changing sandbox projects.",
-      "status": "active",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-agent-closure",
@@ -1896,18 +1896,26 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 138,
-    "last_event": 83,
-    "reviewed_through": 82,
+    "sequence": 140,
+    "last_event": 85,
+    "reviewed_through": 83,
     "remaining_work": "unknown",
     "events": [
       {
-        "number": 83,
-        "name": "workload_capabilities",
+        "number": 84,
+        "name": "named_workloads",
         "status": "completed",
-        "record": ".agentbench/sandbox-agent-closure/workers/workload_capabilities.md",
-        "outcome": "13 workload tests, 7 message tests, 18 Cloudflare tests and the local Worker fixture pass. Hosted format checks use the earlier build.",
-        "revision": 1
+        "record": ".agentbench/sandbox-agent-closure/workers/named_workloads.md",
+        "outcome": "Spec 100 records four live formats. Specs 83 and 92 record all three agent turns and verified cleanup.",
+        "revision": 39
+      },
+      {
+        "number": 85,
+        "name": "agent_pair",
+        "status": "completed",
+        "record": ".agentbench/sandbox-agent-closure/workers/agent_pair.md",
+        "outcome": "Spec 100 records four live formats. Specs 83 and 92 record all three agent turns and verified cleanup.",
+        "revision": 2
       }
     ]
   },
@@ -1918,7 +1926,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 91,
+    "revision": 92,
     "resume_required": true,
     "pending": false,
     "history": [

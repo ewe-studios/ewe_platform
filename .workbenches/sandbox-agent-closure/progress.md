@@ -1210,3 +1210,15 @@ The [hosted agent check](../../specifications/83-agent-rpc-serving-system/progre
 The [signed version 0.0.11 installation](../../specifications/77-foundation-platform-sandbox/progress.md#local-version-0011-package-verification-on-20-december-2026) passes on Apple silicon.
 The installer rejects a modified archive. The two signature checks use the committed release public key.
 This result covers the local Mac package only. It excludes Linux and Windows packages and a new runtime catalog.
+
+## Hosted agent results and task recovery on 20 December 2026
+
+Both owners use the same agent name and get different replies. Each turn has one completion.
+The [hosted agent check](../../specifications/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026) verifies independent histories and empty lists.
+The provider confirms removal of four temporary Workers, two Access applications, two container applications, six namespaces and two image tags.
+The original sandbox projects retain their registrations and policies. The owner excludes cross-owner sign-in tests.
+
+The full Mac image suite passes 534 tests. Four external tests stay outside the run.
+The restart test starts the ignored child helper twice. The helper has no separate test case.
+The [image build guide](../../backends/foundation_sandbox/docs/guides/how-to-build-images-on-a-sandbox-host.md) covers recovery by receipt.
+Task history still needs the remaining timing and tool version fields and hosted verification.

@@ -3280,8 +3280,24 @@ The local personal agent migration check passes on the current Worker.
 The paired agent check also passes locally on Apple Silicon. It uses the generated agent client and the AgentService route.
 Both owners create the same name. Their model routes return distinct text, and each stream has one successful completion.
 The repeated turn includes only the first owner's earlier prompt and reply. Both owner lists are empty after teardown.
-Hosted agent acceptance still needs two disposable agent bindings, approved owner sessions, and separate model routes.
-Provider authorization checks and teardown readback remain open.
 Keep existing personal project bindings intact. [Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) tracks agent owner authorization.
 
 [Named workload verification](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) · [Paired agent verification](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
+
+### Hosted agent sign-in attempt on 20 December 2026
+
+The hosted model fixtures return their separate replies. The first owner sign-in times out before registration.
+The second agent Worker stays unprovisioned. The hosted paired client test waits for two verified owner registrations.
+The operator removes the first-run resources and confirms their absence in the provider inventory.
+[Hosted sign-in evidence](../83-agent-rpc-serving-system/progress.md#hosted-owner-sign-in-attempt-on-20-december-2026)
+
+### Hosted positive agent check on retry
+
+Both owners register separate disposable Workers and reach the agent service from the Mac client.
+The same agent name yields distinct replies. All three turns complete and the repeated turn verifies the first owner's history.
+The runner destroys both agents and reads back two empty lists.
+Each public origin returns its Access challenge on an unauthenticated HEAD request.
+The owner excludes cross-owner sign-ins from the hosted check. Local synthetic authorization checks caller rejection before dispatch.
+Provider readback confirms removal of the disposable Workers, Access applications, containers, namespaces, and image tags.
+The operator removes both temporary client registries and both model secret files.
+[Hosted positive proof](../83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)

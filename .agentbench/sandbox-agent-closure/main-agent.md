@@ -378,3 +378,7 @@ The personal Worker checks owner authority before agent dispatch. Both local aut
 ## 91 · active
 
 The local exact-history model check passes. Both hosted model routes return the expected streams. Agent A awaits owner registration. The latest audit remains pending. Issue #2747 tracks the Windows guest shell check.
+
+## 92 · active
+
+Verified the capability checks and remote commit f11abb716. The live agent proof passes with separate histories and empty lists. Provider cleanup is in progress. Task 08 timing and version fields remain.

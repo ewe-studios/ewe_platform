@@ -55,4 +55,12 @@ The second model must see only the second owner's turn.
 
 Use the operator machine to remove the disposable Workers, their Access applications, and their model resources.
 Confirm those resources are absent in the provider inventory. Clear the disposable client sessions.
-Hosted acceptance needs separate authorization checks and the provider cleanup record.
+
+The hosted positive check passes on Apple Silicon macOS on 20 December 2026.
+Each owner receives the exact fixture reply and one completion per turn. Both agent lists are empty after removal.
+A request without credentials to each public origin returns status 401 and its Access challenge.
+Provider inventory confirms removal of the four disposable Workers, both Access applications, both container applications, six namespaces, and both image tags.
+The operator removes both temporary registries and both model secret files.
+The owner excludes cross-owner sign-ins from the hosted check.
+The [local synthetic authorization test](../../../../infrastructure/sandbox_worker/test/personal-agent-owner.mjs) checks caller rejection before agent dispatch.
+[Hosted proof](../../../../specifications/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)
