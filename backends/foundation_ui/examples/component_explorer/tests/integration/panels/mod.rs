@@ -58,7 +58,7 @@ pub(super) const OWNED_DETAILS: [(&str, &str); 28] = [
     ("Skeleton", "skeleton-slot"),
     ("Spinner", "spinner-start"),
     ("Tooltip", "tooltip-remove"),
-    ("Attachment", "attachment-file"),
+    ("Attachment", "attachment-composer-row"),
     ("Bubble", "bubble-message"),
     ("Clipboard", "clipboard-input"),
     ("Diff", "diff-next"),

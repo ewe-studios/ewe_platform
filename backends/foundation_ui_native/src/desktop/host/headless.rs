@@ -102,9 +102,7 @@ impl HeadlessDesktop {
     pub fn plot_guide_label(&self, plot: &str) -> Option<String> {
         self.0.read(|surface, _| {
             let choice = surface.plot_guides.get(plot)?;
-            named(surface.view.root(), &choice.name)?
-                .text()
-                .map(str::to_owned)
+            visible(surface, &choice.name)?.text().map(str::to_owned)
         })
     }
 
@@ -289,43 +287,36 @@ impl HeadlessDesktop {
     /// Read the current resource key for a named image.
     #[must_use]
     pub fn image_source(&self, name: &str) -> Option<String> {
-        self.0.read(|surface, _| {
-            named(surface.view.root(), name)?
-                .image_source()
-                .map(str::to_owned)
-        })
+        self.0
+            .read(|surface, _| visible(surface, name)?.image_source().map(str::to_owned))
     }
 
     /// Resolve one image key through the mounted view's configured registry.
     #[must_use]
     pub fn resolved_image_path(&self, name: &str) -> Option<Arc<std::path::Path>> {
-        self.0.read(|surface, _| {
-            image_path(
-                surface.image_paths.as_ref(),
-                named(surface.view.root(), name)?,
-            )
-        })
+        self.0
+            .read(|surface, _| image_path(surface.image_paths.as_ref(), visible(surface, name)?))
     }
 
     /// Return the current selected flag of a named row.
     #[must_use]
     pub fn selected_flag(&self, name: &str) -> Option<bool> {
         self.0
-            .read(|surface, _| named(surface.view.root(), name)?.tab_selected())
+            .read(|surface, _| visible(surface, name)?.tab_selected())
     }
 
     /// Return the checked state of a named choice control.
     #[must_use]
     pub fn checked_flag(&self, name: &str) -> Option<bool> {
         self.0
-            .read(|surface, _| named(surface.view.root(), name).map(DesktopNode::is_checked))
+            .read(|surface, _| visible(surface, name).map(DesktopNode::is_checked))
     }
 
     /// Read the native live priority assigned to a visible named region.
     #[must_use]
     pub fn live_priority(&self, name: &str) -> Option<accesskit::Live> {
         self.0.read(|surface, _| {
-            let node = named(surface.view.root(), name)?;
+            let node = visible(surface, name)?;
             let mut accessible = accesskit::Node::new(accesskit::Role::GenericContainer);
             node.apply_live_region_accessibility(&mut accessible)
                 .then(|| accessible.live())
@@ -397,7 +388,7 @@ impl HeadlessDesktop {
     #[must_use]
     pub fn named_text_color(&mut self, name: &str) -> Option<String> {
         self.0.update(|surface, window, _| {
-            let node = named(surface.view.root(), name)?;
+            let node = visible(surface, name)?;
             super::image::color(node, surface, surface.is_dark(window)).map(str::to_owned)
         })
     }
@@ -406,7 +397,7 @@ impl HeadlessDesktop {
     pub fn named_text(&mut self, name: &str) -> Option<String> {
         self.0.update(|surface, _, _| {
             surface
-                .display_text(named(surface.view.root(), name)?)
+                .display_text(visible(surface, name)?)
                 .map(str::to_owned)
         })
     }
@@ -414,7 +405,7 @@ impl HeadlessDesktop {
     /// Give focus to an enabled named control on the simulated platform.
     pub fn focus_named(&mut self, name: &str) -> bool {
         let focused = self.0.update(|surface, window, cx| {
-            let Some(id) = named(surface.view.root(), name)
+            let Some(id) = visible(surface, name)
                 .filter(|node| node.is_enabled())
                 .map(DesktopNode::id)
             else {
@@ -439,7 +430,7 @@ impl HeadlessDesktop {
     /// Run the current named tap action without moving focus to the control.
     pub fn invoke_named(&mut self, name: &str) -> bool {
         let invoked = self.0.update(|surface, window, cx| {
-            let Some((reference, event)) = named(surface.view.root(), name)
+            let Some((reference, event)) = visible(surface, name)
                 .and_then(DesktopNode::tap_action)
                 .map(|(reference, event)| (reference.to_owned(), event))
             else {
@@ -503,14 +494,14 @@ impl HeadlessDesktop {
     #[must_use]
     pub fn named_value(&self, name: &str) -> Option<String> {
         self.0
-            .read(|surface, _| named(surface.view.root(), name)?.value().map(str::to_owned))
+            .read(|surface, _| visible(surface, name)?.value().map(str::to_owned))
     }
 
     /// Read the current native text edit, including an uncommitted draft.
     #[must_use]
     pub fn draft_value(&self, name: &str) -> Option<String> {
         self.0.read(|surface, _| {
-            let node = named(surface.view.root(), name)?;
+            let node = visible(surface, name)?;
             node.is_text_field().then(|| surface.input_value(node.id()))
         })
     }
@@ -519,7 +510,7 @@ impl HeadlessDesktop {
     #[must_use]
     pub fn named_expanded(&self, name: &str) -> Option<bool> {
         self.0
-            .read(|surface, _| named(surface.view.root(), name)?.expanded_state())
+            .read(|surface, _| visible(surface, name)?.expanded_state())
     }
 
     /// Start a pointer gesture in the simulated window.
@@ -612,7 +603,7 @@ impl HeadlessDesktop {
     /// Panics when the named viewport has no mounted scroll handle.
     pub fn scroll_to_offset(&mut self, name: &str, offset: Pixels) {
         self.0.update(|surface, _, cx| {
-            let node = named(surface.view.root(), name).expect("Named viewport");
+            let node = visible(surface, name).expect("Named viewport");
             let handle = surface
                 .scroll_handles
                 .get(&node.id())
@@ -656,8 +647,8 @@ impl HeadlessDesktop {
     /// Check whether a named focus row fits in the current scroll viewport.
     pub fn focus_row_is_visible(&mut self, name: &str) -> bool {
         self.0.read(|surface, _| {
-            let Some((region, row)) = named(surface.view.root(), name)
-                .and_then(|node| surface.view.focus_reveal_target(node.id()))
+            let Some((region, row)) =
+                visible(surface, name).and_then(|node| surface.view.focus_reveal_target(node.id()))
             else {
                 return false;
             };
@@ -674,14 +665,24 @@ impl HeadlessDesktop {
     }
 }
 
-fn named<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {
-    if node.is_hidden() {
-        return None;
+fn visible<'a>(surface: &'a Surface, name: &str) -> Option<&'a DesktopNode> {
+    fn visit<'a>(
+        node: &'a DesktopNode,
+        name: &str,
+        hovered: Option<u32>,
+    ) -> Option<&'a DesktopNode> {
+        if node.is_hidden() {
+            return None;
+        }
+        if node.name() == Some(name) {
+            return Some(node);
+        }
+        node.children()
+            .iter()
+            .filter(|child| super::interactive::shown(node, child, hovered))
+            .find_map(|child| visit(child, name, hovered))
     }
-    if node.name() == Some(name) {
-        return Some(node);
-    }
-    node.children().iter().find_map(|child| named(child, name))
+    visit(surface.view.root(), name, surface.hovered_group)
 }
 
 pub(super) type MeasuredBounds = Rc<RefCell<BTreeMap<String, Bounds<Pixels>>>>;

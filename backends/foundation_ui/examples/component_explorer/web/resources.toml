@@ -107,6 +107,34 @@ name = "explorer-media/info.svg"
 path = "explorer-media/info.svg"
 
 [[resource]]
+name = "explorer-media/sdk.svg"
+path = "explorer-media/sdk.svg"
+
+[[resource]]
+name = "explorer-media/file-text.svg"
+path = "explorer-media/file-text.svg"
+
+[[resource]]
+name = "explorer-media/refresh-cw.svg"
+path = "explorer-media/refresh-cw.svg"
+
+[[resource]]
+name = "explorer-media/ban.svg"
+path = "explorer-media/ban.svg"
+
+[[resource]]
+name = "explorer-media/circle-check.svg"
+path = "explorer-media/circle-check.svg"
+
+[[resource]]
+name = "explorer-media/play.svg"
+path = "explorer-media/play.svg"
+
+[[resource]]
+name = "explorer-media/spinner.svg"
+path = "explorer-media/spinner.svg"
+
+[[resource]]
 name = "explorer-media/triangle-alert.svg"
 path = "explorer-media/triangle-alert.svg"
 

@@ -170,10 +170,10 @@ const PANELS: &[(&str, &[Step])] = &[
     (
         "Attachment",
         &[
-            Tap("attachment-file-retry"),
-            Tap("attachment-file-remove"),
-            Tap("attachment-complete-retry"),
-            Tap("attachment-reset"),
+            Tap("attachment-composer-image-failed-retry"),
+            Tap("attachment-composer-file-failed-retry-link"),
+            Tap("attachment-preview-card-open"),
+            Absent("attachment-file"),
         ],
     ),
     ("Bubble", &[Tap("bubble-react"), Tap("bubble-reset")]),

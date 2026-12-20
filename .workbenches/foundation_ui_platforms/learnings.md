@@ -2,7 +2,9 @@
 
 ## Attachment behavior on 20 December 2026
 
-The Gallery keeps eight fixed Composer examples. Retry and Remove each show one notification.
+The Gallery keeps eight fixed Composer examples. Retry shows one notification. Remove shows none.
+The scroll overlay needs the width of its parent. A wider overlay moves the first file outside the visible row.
+The pointer can land on a tooltip target after horizontal scrolling. Move it to the heading before checking the hidden state.
 The Base workflow changes a real draft. Removal during retry must prevent a late result from restoring the file.
 The Composer row must scroll horizontally. Reducing chip widths to show every example would hide this behavior.
 
