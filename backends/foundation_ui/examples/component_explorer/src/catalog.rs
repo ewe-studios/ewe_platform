@@ -955,7 +955,7 @@ fn panel_detail<const SERVER: bool>(
 fn gallery_controls(key: &str) -> bool {
     matches!(
         key,
-        "Alert" | "Tag" | "Tooltip" | "Kbd" | "Pagination" | "Rating" | "Select"
+        "Accordion" | "Alert" | "Tag" | "Tooltip" | "Kbd" | "Pagination" | "Rating" | "Select"
     )
 }
 

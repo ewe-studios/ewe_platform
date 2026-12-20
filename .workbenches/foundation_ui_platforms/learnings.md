@@ -1,5 +1,11 @@
 # Findings
 
+## Accordion behavior on 20 December 2026
+
+The first group opens one answer at a time. The second group keeps unrelated answers open.
+Check the settled layout with reduced motion. Test animation separately with a controlled clock.
+Opening the size menu with Enter must focus the selected item before an arrow key moves focus.
+
 ## Kit coverage on 20 December 2026
 
 The review includes 33 rows that cite local test drafts. Confirm published tests before reporting coverage.

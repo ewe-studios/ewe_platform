@@ -738,3 +738,7 @@ All 57 Explorer tests pass on the Mac. Continue the Kit audit and implement each
 ## 171 · active
 
 Review confirms 118 unique stories, 14 source differences and no missing local links. Accordion implementation and tests proceed.
+
+## 172 · active
+
+The local and server motion reversal tests pass. Additional keyboard checks run. The owner approves live updates of the current desktop route.

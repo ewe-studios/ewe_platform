@@ -53,12 +53,11 @@ pub(crate) enum Media {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Target {
     Accordion,
-    AccordionLocked,
-    AccordionLockedContent,
-    AccordionNotices,
-    AccordionReset,
-    AccordionRich,
-    AccordionRichContent,
+    AccordionAccessibleAnswer,
+    AccordionAccountAnswer,
+    AccordionContent,
+    AccordionContentAnswer,
+    AccordionDisabled,
     Avatar,
     AvatarFail,
     AvatarJason,

@@ -174,12 +174,11 @@ fn key_name(key: Key) -> &'static str {
 target_names! {
 
     Target::Accordion => "Accordion",
-    Target::AccordionLocked => "accordion-locked",
-    Target::AccordionLockedContent => "accordion-locked-content",
-    Target::AccordionNotices => "accordion-notices",
-    Target::AccordionReset => "accordion-reset",
-    Target::AccordionRich => "accordion-rich",
-    Target::AccordionRichContent => "accordion-rich-content",
+    Target::AccordionAccessibleAnswer => "accordion-accessible-answer",
+    Target::AccordionAccountAnswer => "accordion-account-answer",
+    Target::AccordionContent => "accordion-content",
+    Target::AccordionContentAnswer => "accordion-content-answer",
+    Target::AccordionDisabled => "accordion-disabled-item",
     Target::Avatar => "Avatar",
     Target::AvatarFail => "gallery-avatar-fail",
     Target::AvatarJason => "gallery-avatar-jason",

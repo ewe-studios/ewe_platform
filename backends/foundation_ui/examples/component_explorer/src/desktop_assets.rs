@@ -18,7 +18,17 @@ pub fn launch_assets() -> LaunchAssets {
             (format!("/explorer-media/{name}"), Arc::from(path.as_path()))
         })
         .collect();
-    for symbol in ["minus", "plus"] {
+    for symbol in [
+        "minus",
+        "plus",
+        "chevron-down",
+        "settings",
+        "eye",
+        "info",
+        "moon",
+        "inbox",
+        "chevron-up",
+    ] {
         let path = directory.join(format!("{symbol}.svg"));
         paths.insert(symbol.to_owned(), Arc::from(path.as_path()));
     }

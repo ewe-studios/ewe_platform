@@ -148,13 +148,30 @@ impl Accordion {
         let Some(item) = items.iter().find(|item| item.key == key && item.enabled) else {
             return false;
         };
-        if !self.open.remove(key) {
+        self.toggle_key(item.key.clone());
+        true
+    }
+
+    /// Change the mode without closing the current answers.
+    pub fn set_multiple(&mut self, multiple: bool) {
+        self.multiple = multiple;
+    }
+
+    /// Check the open state when rendering a custom row.
+    #[must_use]
+    pub fn is_open(&self, key: &str) -> bool {
+        self.open.contains(key)
+    }
+
+    /// Toggle an enabled key after the caller checks a custom row's availability.
+    pub fn toggle_key(&mut self, key: impl Into<Cow<'static, str>>) {
+        let key = key.into();
+        if !self.open.remove(&key) {
             if !self.multiple {
                 self.open.clear();
             }
-            self.open.insert(item.key.clone());
+            self.open.insert(key);
         }
-        true
     }
 
     /// Render the provided items in order with their current expansion.

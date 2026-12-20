@@ -11,6 +11,8 @@ macro_rules! target_names {
     };
 }
 
+#[path = "../acceptance/controls/accordion/mod.rs"]
+mod accordion;
 #[path = "../acceptance/controls/avatar/mod.rs"]
 mod avatar;
 #[path = "../integration/panels/avatar_simulated_desktop.rs"]

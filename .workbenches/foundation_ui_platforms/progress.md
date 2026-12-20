@@ -1,5 +1,11 @@
 # Progress
 
+## Accordion desktop on 20 December 2026
+
+The [eight Mac captures](stories/52-accordion/checks/04-acceptance/desktop/results.md) show both groups and the shared controls.
+All 76 desktop checks pass. Each delivery mode covers keyboard selection and a change in direction during animation.
+All six navigation checks and the web resource test pass. Other components still need individual reviews.
+
 ## Kit review and desktop implementation on 20 December 2026
 
 The owner approves the Kit work for all components. Update each plan with its reference before implementation.

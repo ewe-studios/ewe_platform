@@ -93,3 +93,27 @@ path = "explorer-media/minus.svg"
 [[resource]]
 name = "explorer-media/plus.svg"
 path = "explorer-media/plus.svg"
+
+[[resource]]
+name = "explorer-media/settings.svg"
+path = "explorer-media/settings.svg"
+
+[[resource]]
+name = "explorer-media/eye.svg"
+path = "explorer-media/eye.svg"
+
+[[resource]]
+name = "explorer-media/info.svg"
+path = "explorer-media/info.svg"
+
+[[resource]]
+name = "explorer-media/moon.svg"
+path = "explorer-media/moon.svg"
+
+[[resource]]
+name = "explorer-media/inbox.svg"
+path = "explorer-media/inbox.svg"
+
+[[resource]]
+name = "explorer-media/chevron-up.svg"
+path = "explorer-media/chevron-up.svg"

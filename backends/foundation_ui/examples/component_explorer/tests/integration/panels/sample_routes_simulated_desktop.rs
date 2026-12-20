@@ -52,7 +52,7 @@ const NAVIGATION: &[ComponentRoute] = &[
         card: "Accordion",
         sequence: "ACCORDION",
         panel: Target::Accordion,
-        control: "accordion-plain",
+        control: "accordion-accessible",
     },
     ComponentRoute {
         card: "Breadcrumb",
@@ -236,6 +236,9 @@ async fn visit_components(category: &str, routes: &[ComponentRoute]) {
                 route.control
             );
             replay_sample_after_opening(&mut desktop, route.sequence, route.panel).await;
+            if route.panel == Target::Accordion {
+                desktop.set_reduce_motion(false);
+            }
             assert_eq!(desktop.focused_name().as_deref(), Some(route.card));
         }
     }

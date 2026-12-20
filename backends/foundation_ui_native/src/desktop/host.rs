@@ -26,6 +26,7 @@ mod collection_input;
 mod color_input;
 mod comparison;
 mod decorations;
+mod disclosure;
 mod dot_grid;
 mod drawing;
 mod editor_input;
@@ -756,6 +757,7 @@ struct Surface {
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
     requested_form_focus: Option<u32>,
     time_entry: form_input::TimeEntry,
+    disclosures: disclosure::Disclosures,
     viewport_anchors: Vec<viewport::Anchor>,
     viewport_restore: BTreeMap<u32, viewport::Restore>,
     viewport_jumps: BTreeMap<String, usize>,
@@ -835,6 +837,7 @@ impl Surface {
             scroll_handles: BTreeMap::new(),
             requested_form_focus: None,
             time_entry: form_input::TimeEntry::default(),
+            disclosures: disclosure::Disclosures::default(),
             viewport_anchors: Vec::new(),
             viewport_restore: BTreeMap::new(),
             viewport_jumps: BTreeMap::new(),
@@ -1406,6 +1409,18 @@ impl Surface {
                     .or_else(|| field.value());
             }
         }
+        if node.kind() == NodeKind::TOGGLE {
+            return if super::keyboard::has_class(node, "switch-bare") {
+                None
+            } else {
+                node.text().or_else(|| node.label())
+            };
+        }
+        if node.checkbox_state().is_some()
+            && super::keyboard::has_class(node, "checkbox-show-label")
+        {
+            return node.text().or_else(|| node.label());
+        }
         color_input::text(node, self)
     }
 
@@ -1787,6 +1802,7 @@ impl Render for Surface {
         reason = "Surface rendering wires the frame and its related event handlers in one pass"
     )]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.disclosures.update(self.view.root(), window, cx);
         // Keep the window preference when a route has no appearance control.
         match style::value(
             self.view.root(),
@@ -2211,7 +2227,18 @@ fn element(
     if node.popup_anchor().is_some() {
         return None;
     }
-    let trigger = element_content(node, surface, viewport, inherited_direction, cx)?;
+    let trigger = if let Some(reveal) = surface.disclosures.body(node) {
+        let child = element_content(
+            reveal.contents()?,
+            surface,
+            viewport,
+            inherited_direction,
+            cx,
+        )?;
+        reveal.clip(child)
+    } else {
+        element_content(node, surface, viewport, inherited_direction, cx)?
+    };
     #[cfg(feature = "desktop-headless-tests")]
     let trigger = headless::measure(surface, node, trigger);
     let Some((anchor, popup_ids)) = node
@@ -2866,7 +2893,14 @@ fn element_content(
                 });
             }
         }
-        if !node.is_enabled() {
+        if !node.is_enabled()
+            && style::value(
+                node,
+                &surface.utilities,
+                "keep-button-palette",
+                viewport.dark,
+            ) != Some("true")
+        {
             let (fill, border, text) = if viewport.dark {
                 (0x002a_3344, 0x0047_566d, 0x00af_bacc)
             } else {
@@ -3568,7 +3602,7 @@ fn render_checkbox(
         .aria_label(label.to_owned())
         .aria_disabled(!node.is_enabled())
         .child(box_view)
-        .children(node.text().map(str::to_owned));
+        .children(surface.display_text(node).map(str::to_owned));
     // The macOS adapter turns its toggled value into a Boolean.
     // The native mixed value is 2 and requires the numeric value path.
     let control = if cfg!(target_os = "macos") && state == CheckState::Indeterminate {

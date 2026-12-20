@@ -119,6 +119,8 @@ fn menu_commands(menu: &DesktopNode) -> impl Iterator<Item = &DesktopNode> {
         .filter_map(|item| {
             if is_menu(item) {
                 picker_trigger(item)
+            } else if has_class(item, "button-with-content") {
+                tab_choice(item).filter(|button| button.is_enabled() && !button.is_hidden())
             } else {
                 Some(item)
             }

@@ -36,6 +36,10 @@ impl FrameCatalog {
         }
     }
 
+    pub(crate) fn into_view(self) -> (DesktopView, Arc<NativeCore>) {
+        (self.view, self.core)
+    }
+
     pub(crate) fn node(&self, name: &str) -> Option<&DesktopNode> {
         find(self.view.root(), name)
     }
