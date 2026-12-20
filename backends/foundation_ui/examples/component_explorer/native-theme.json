@@ -1457,11 +1457,14 @@
     "flex-direction": ["row-reverse", "row-reverse"]
   },
   "avatar-examples": {
-    "width": ["512", "512"],
-    "max-width": ["100%", "100%"],
-    "align-items": ["center", "center"]
+    "fill-width": ["true", "true"],
+    "min-width": ["0", "0"]
   },
   "avatar-portrait-frame": {
+    "margin-top": ["12", "12"],
+    "margin-bottom": ["36", "36"],
+    "min-width": ["0", "0"],
+    "overflow": ["hidden", "hidden"],
     "fill-width": ["true", "true"],
     "justify-content": ["center", "center"],
     "align-items": ["center", "center"],
@@ -1469,6 +1472,17 @@
     "border-width": ["1", "1"],
     "border-radius": ["8", "8"],
     "border-color": ["#e5e5e5", "#404040"]
+  },
+  "avatar-group-scroll": {
+    "width": ["388", "388"],
+    "max-width": ["100%", "100%"],
+    "scroll-direction": ["horizontal", "horizontal"],
+    "scroll-sizing": ["content", "content"],
+    "scroll-axis-only": ["true", "true"]
+  },
+  "avatar-large-row": {
+    "min-width": ["388", "388"],
+    "flex-shrink": ["0", "0"]
   },
   "avatar-overlap-xs": {
     "margin-inline-start": ["-4.8", "-4.8"]
@@ -1483,10 +1497,15 @@
     "margin-inline-start": ["-24", "-24"]
   },
   "avatar-heading": {
+    "font-size": ["16", "16"],
+    "line-height": ["20", "20"],
+    "color": ["#525252", "#d4d4d4"],
     "font-weight": ["500", "500"],
     "fill-width": ["true", "true"]
   },
   "avatar-description": {
+    "margin-top": ["4", "4"],
+    "line-height": ["15", "15"],
     "font-size": ["12", "12"],
     "fill-width": ["true", "true"],
     "color": ["#737373", "#a3a3a3"]
@@ -1494,7 +1513,15 @@
   "avatar-preview": {
     "max-width": ["100%", "100%"]
   },
+  "avatar-size-trigger": {
+    "min-width": ["105", "105"]
+  },
+  "avatar-choice": {
+    "menu-checked-symbol": ["✓", "✓"],
+    "height": ["32", "32"]
+  },
   "avatar-toolbar": {
+    "margin-bottom": ["12", "12"],
     "fill-width": ["true", "true"],
     "justify-content": ["end", "end"]
   },

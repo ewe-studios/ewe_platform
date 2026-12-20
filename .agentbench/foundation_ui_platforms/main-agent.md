@@ -770,3 +770,11 @@ The Mac captures show the five sections. All 110 gallery tests pass. The combine
 ## 179 · active
 
 The shared server serves Attachment. Issue 2755 covers the Avatar width and paint checks.
+
+## 180 · active
+
+The native suite passes 77 cases. The preview contains the new theme. The final Explorer checks continue.
+
+## 181 · active
+
+All frame positions match Kit. One narrow capture needs an unlocked Mac. Final tests run.

@@ -786,14 +786,15 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         "explorer-detail-back explorer-desktop-detail-back".to_owned()
     };
-    let (header_class, title_class) = if matches!(panel.key, "AlertDialog" | "Attachment") {
-        (
-            "explorer-detail-header kit-confirm-header",
-            "explorer-desktop-detail-title kit-confirm-page-title",
-        )
-    } else {
-        ("explorer-detail-header", "explorer-desktop-detail-title")
-    };
+    let (header_class, title_class) =
+        if matches!(panel.key, "AlertDialog" | "Attachment" | "Avatar") {
+            (
+                "explorer-detail-header kit-confirm-header",
+                "explorer-desktop-detail-title kit-confirm-page-title",
+            )
+        } else {
+            ("explorer-detail-header", "explorer-desktop-detail-title")
+        };
     let description_class = if panel.key == "Alert" {
         "explorer-detail-description kit-alert-intro"
     } else {
@@ -973,6 +974,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Alert"
             | "AlertDialog"
             | "Attachment"
+            | "Avatar"
             | "Tag"
             | "Tooltip"
             | "Kbd"

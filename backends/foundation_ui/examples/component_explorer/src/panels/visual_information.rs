@@ -222,14 +222,14 @@ fn b<const SERVER: bool>(
 fn render<const SERVER: bool>(
     doc: &Document,
     ctx: &Ctx,
-    _: MountSurface,
+    surface: MountSurface,
     site: Site,
     key: &'static str,
 ) -> Html {
     let state = &doc.panel_state.visuals;
     let detail = matches!(site, Site::Detail);
     let sample = match key {
-        "Avatar" => avatar::<SERVER>(state, ctx, detail),
+        "Avatar" => avatar::<SERVER>(state, ctx, detail, surface),
         "Badge" => badge::<SERVER>(state, ctx, detail),
         "Carousel" => carousel::<SERVER>(state, ctx, detail),
         "Chart" => chart::<SERVER>(state, ctx, detail),
@@ -398,8 +398,18 @@ fn avatar_toolbar<const SERVER: bool>(size: AvatarSize, open: bool, ctx: &Ctx) -
             })
         })
         .collect();
-    let trigger = sample_actions::button::<SERVER, Visuals>("Avatar", "current-size", current);
-    let menu = Menu::new("avatar-size-menu", size_label, trigger, choices).render(open);
+    let trigger = sample_actions::button::<SERVER, Visuals>("Avatar", "current-size", current)
+        .with_utility_classes("kit-alert-trigger avatar-size-trigger");
+    let mut menu = Menu::new("avatar-size-menu", size_label, trigger, choices).render(open);
+    if let Some(entries) = menu.children.get_mut(1) {
+        for choice in &mut entries.children {
+            crate::catalog::sample_class(choice, "accordion-option avatar-choice");
+        }
+        crate::catalog::sample_class(
+            entries,
+            "accordion-menu popup-anchor-avatar-current-size popup-top-right",
+        );
+    }
     foundation_ui_runtime::html! {
         <Stack axis="horizontal" class="avatar-toolbar">{menu}</Stack>
     }
@@ -475,7 +485,7 @@ fn avatar_placeholders(size: AvatarSize) -> Html {
         &format!("avatar-initials {}", size.class()),
     );
     foundation_ui_runtime::html! {
-        <Stack axis="horizontal" spacing="16" class="avatar-portrait-frame">{initials}{user}{building}</Stack>
+        <Stack id="avatar-fallback-frame" axis="horizontal" spacing="16" class="avatar-portrait-frame avatar-row">{initials}{user}{building}</Stack>
     }
 }
 
@@ -575,7 +585,12 @@ fn portrait_preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     }
 }
 
-fn avatar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+fn avatar<const SERVER: bool>(
+    state: &State,
+    ctx: &Ctx,
+    detail: bool,
+    surface: MountSurface,
+) -> Html {
     if !detail {
         return portrait_preview::<SERVER>(state, ctx);
     }
@@ -595,6 +610,15 @@ fn avatar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
     let placeholders = avatar_placeholders(size);
     let upper = portrait_group("default", 6, 3, false, size);
     let lower = portrait_group("limited", 11, 5, true, size);
+    let lower = if surface == MountSurface::Native && size == AvatarSize::Large {
+        // Five overlapping portraits span 304 points. Leave four points before the 80-point overflow indicator.
+        let row = sample_actions::with_class(lower, "avatar-large-row");
+        foundation_ui_runtime::html! {
+            <Scroll id="avatar-limited-scroll" class="avatar-group-scroll">{row}</Scroll>
+        }
+    } else {
+        lower
+    };
     let shape = picture("avatar-shape", 0, "avatar-shape");
     let style = picture("avatar-style", 2, "avatar-style");
     let image_title = foundation_i18n::text!(ctx, "Image");
@@ -610,23 +634,23 @@ fn avatar<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
     let shape_help = foundation_i18n::text!(ctx, "Set an explicit size and corner radius.");
     let style_help = foundation_i18n::text!(ctx, "Add borders and shadows to the image.");
     foundation_ui_runtime::html! {
-        <Stack spacing="8" class="avatar-examples">
+        <Stack class="avatar-examples">
             {toolbar}
             <Text id="avatar-image-heading" class="avatar-heading">{image_title}</Text>
             <Text id="avatar-image-description" class="avatar-description">{image_help}</Text>
-            <Stack axis="horizontal" spacing="16" class="avatar-portrait-frame">{avatar}{anonymous}</Stack>
+            <Stack id="avatar-image-frame" axis="horizontal" spacing="16" class="avatar-portrait-frame avatar-row">{avatar}{anonymous}</Stack>
             <Text id="avatar-fallback-heading" class="avatar-heading">{fallback_title}</Text>
             <Text id="avatar-fallback-description" class="avatar-description">{fallback_help}</Text>
             {placeholders}
             <Text id="avatar-group-heading" class="avatar-heading">{group_title}</Text>
             <Text id="avatar-group-description" class="avatar-description">{group_help}</Text>
-            <Stack spacing="20" align="center" class="avatar-portrait-frame">{upper}{lower}</Stack>
+            <Stack id="avatar-group-frame" spacing="20" align="center" class="avatar-portrait-frame">{upper}{lower}</Stack>
             <Text id="avatar-shape-heading" class="avatar-heading">{shape_title}</Text>
             <Text id="avatar-shape-description" class="avatar-description">{shape_help}</Text>
-            <Stack class="avatar-portrait-frame">{shape}</Stack>
+            <Stack id="avatar-shape-frame" class="avatar-portrait-frame">{shape}</Stack>
             <Text id="avatar-style-heading" class="avatar-heading">{style_title}</Text>
             <Text id="avatar-style-description" class="avatar-description">{style_help}</Text>
-            <Stack class="avatar-portrait-frame">{style}</Stack>
+            <Stack id="avatar-style-frame" class="avatar-portrait-frame">{style}</Stack>
         </Stack>
     }
 }
