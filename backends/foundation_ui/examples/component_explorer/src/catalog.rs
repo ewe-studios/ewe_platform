@@ -788,7 +788,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     };
     let (header_class, title_class) = if matches!(
         panel.key,
-        "AlertDialog" | "Attachment" | "Avatar" | "Badge" | "Breadcrumb"
+        "AlertDialog" | "Attachment" | "Avatar" | "Badge" | "Breadcrumb" | "Bubble"
     ) {
         (
             "explorer-detail-header kit-confirm-header",
@@ -811,8 +811,13 @@ fn desktop_panel_detail<const SERVER: bool>(
             </Stack>
         }
     } else {
+        let viewport = if panel.key == "Bubble" {
+            "explorer-results explorer-detail-viewport reveal-tab-focus"
+        } else {
+            "explorer-results explorer-detail-viewport"
+        };
         foundation_ui_runtime::html! {
-            <Scroll id="panel-detail-scroll" class="explorer-results explorer-detail-viewport">
+            <Scroll id="panel-detail-scroll" class={viewport}>
                 <Stack class="explorer-detail-body">
                     {content}
                     {related}
@@ -1002,6 +1007,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Avatar"
             | "Badge"
             | "Breadcrumb"
+            | "Bubble"
             | "Tag"
             | "Tooltip"
             | "Kbd"

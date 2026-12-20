@@ -822,3 +822,7 @@ The audit confirms the missing Bubble examples. The owner approves the component
 ## 192 · active
 
 The native checks cover both focus directions and single activation. The gallery and acceptance records follow.
+
+## 193 · active
+
+All ten groups render in both modes. The Mac lock prevents live comparison.

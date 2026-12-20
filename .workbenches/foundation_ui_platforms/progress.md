@@ -7,6 +7,8 @@ Three workers implement the ten gallery sections, shared controls and acceptance
 
 All 87 native checks and five shared checks pass. Tab and Shift-Tab show the focused button in long rows.
 
+The desktop gallery has all ten Bubble sections. The editable preview keeps its own reaction count and Reset action.
+
 ## Breadcrumb desktop on 20 December 2026
 
 All 80 native tests and four shared checks pass. The simulated frames start at rows 203 and 359. All 30 path checks pass.

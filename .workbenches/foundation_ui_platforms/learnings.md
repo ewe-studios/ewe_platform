@@ -8,6 +8,8 @@ Check the disclosure after closing the failure details. Both controls must keep 
 A whole scroll row can exceed the window. Measure the focused button and include both borders when the host scrolls.
 A hover group must preserve the absolute position of its indicator. Check press and release separately to catch duplicate actions.
 
+The file tile measures 190 by 60 points. Limit the filename to its 112-point column to keep the text inside the tile.
+
 ## Breadcrumb desktop on 20 December 2026
 
 The description wraps when it shares a row with Back. The extra line moves both frames down 21 points.
