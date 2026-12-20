@@ -1,5 +1,13 @@
 # Verification findings
 
+## Local product and database checks on 20 December 2026
+
+A missing file produces a typed error when the client reads the stream.
+Opening the stream alone cannot verify isolation.
+The [product guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-isolation-in-a-cloudflare-sandbox-product-image) verifies distinct files and cleanup.
+Workerd counts index writes when it reports storage writes.
+The [central client test](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-the-central-worker-client-contract-locally) verifies changed rows and routing.
+
 ## Evidence boundaries on 20 December 2026
 
 The signed Mac candidate verifies the repaired installer on Apple Silicon.

@@ -9,6 +9,8 @@ Object (DO); minimum viable product (MVP); pull request (PR); continuous integra
 AeroSpace and Defence Industries Association of Europe (ASD), the owner of the STE standard
 ASD-STE100.
 
+**Current status, 20 December 2026.** All 23 active features have accepted evidence. See the [feature acceptance ledger](acceptance.md).
+
 ## Landed
 
 - 2026-11-11: the research. The Firecracker, libkrun (1.19 and `main`), libkrunfw,
@@ -3030,3 +3032,50 @@ The local installer reports `agent_sandbox 0.0.11`. All package checksums, comma
 The installer rejects a modified copy of the archive with the same byte count.
 The candidate stays local. The signed manifest digest is `ca270e42e479662ac0237734046c68fbbf9b51f185f0cd49e75ba9967ec0bbb9`.
 [Release installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#install-the-local-signed-version-0011-package)
+
+## Acceptance review on 20 December 2026
+
+The [feature ledger](acceptance.md) links the original scope and approved extensions to their evidence.
+The 45 focused contract checks and all four product deployment-plan checks pass on macOS with the locked dependencies.
+The deployment check uses both adapters with the product plan.
+The older hosted product test returns before it creates the second sandbox.
+The hosted job also verifies the shim digest, the guest entry point, the raw requests, and the missing guest fault.
+The deployed Worker has a separate container isolation proof.
+[Hosted skip receipt](https://github.com/ewe-studios/ewe_platform/actions/runs/47805838513/job/146583579771) · [Test repair #2758](https://github.com/ewe-studios/ewe_platform/issues/2758)
+
+The signed 0.0.10 release lists the named host process examples archive and its checksum.
+[Published assets](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10)
+
+### First local product isolation run
+
+The locked Apple Silicon Kiri run builds both Linux guest targets and starts the product Worker with Wrangler 4.170.0.
+The donor layer, shim digest, bearer checks, and raw command stream pass.
+The isolation check creates two distinct sandboxes and stops both. Its file check only inspects the stream open result.
+The process check reads the guest entry after an exact Rosetta wrapper on Apple Silicon.
+The focused rerun reads the exact guest error `SlaveErrorCode::NotFound` from the second file stream.
+The revised checks require this code and validate the guest path in both process argument forms.
+[#2758](https://github.com/ewe-studios/ewe_platform/issues/2758)
+
+### Operator product isolation on Apple Silicon
+
+The signed local 0.0.11 operator runs the published guide commands against the local product Worker in Kiri.
+It creates two different sandbox identifiers. The second lacks the marker, and the first still returns `kept`.
+Both stops succeed. Kiri shows no container from the guide fixture.
+[Product isolation guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-isolation-in-a-cloudflare-sandbox-product-image)
+
+### Focused product file-stream isolation in Kiri
+
+The locked product acceptance test passes on Apple Silicon macOS with the product Worker and Wrangler 4.170.0.
+It checks different sandbox identifiers, the typed guest missing-file error, the first file's original bytes, and both stops.
+Both identifiers are absent on a later Get request. The test reports one passed in 7.87 seconds.
+
+### Registered product suite in Kiri
+
+The locked registered product runner exits zero on Apple Silicon macOS with Kiri and Wrangler 4.170.0.
+The first Worker passes all seven live product checks in 4.81 seconds.
+The isolation test verifies two distinct identifiers, the guest missing-file code, and the unchanged first file.
+It stops both sandboxes and verifies both identifiers are absent.
+The process check verifies the exact Rosetta arguments and sandbox guest role.
+The second Worker passes the missing-guest fault in 1.37 seconds. That test waits for its own endpoint.
+Both Worker ports close. Kiri shows zero containers from the product run.
+[Product test repair #2758](https://github.com/ewe-studios/ewe_platform/issues/2758)

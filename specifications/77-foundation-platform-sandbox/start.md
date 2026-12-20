@@ -9,6 +9,7 @@ created: 2026-11-14
 
 ## Read first
 
+- [Feature acceptance ledger](acceptance.md).
 - `requirements.md` (mission, laws, the handle doctrine in section 6.0, the feature graph and
   success criteria).
 - `progress.md` and `learnings.md`, especially section 10 (the handle doctrine, the one-owner
@@ -31,8 +32,8 @@ created: 2026-11-14
 5. **ALWAYS UPDATE `learnings.md`** after each completed task or milestone.
 
 **Order:** 00 first. Then 01, 02, 03 and 04. Then 05, then 06 (MVP-A). Feature 07 starts after
-01 and 02. Then 08 (MVP-B). Then 09, 10 and 17. Then 11, 12, 13, 14 and 15. Feature 16 is a
-draft and is not scheduled.
+01 and 02. Then 08 (MVP-B). Then 09, 10 and 17. Then 12 through 15.
+The owner drops Feature 11 and rejects Feature 16.
 
 **Ownership:** this spec owns Cloudflare container control (feature 07 section 6.4.1, feature
 00 section 6.13) and Cloudflare deployment (feature 08 section 6.8). Spec 83 feature 06 builds

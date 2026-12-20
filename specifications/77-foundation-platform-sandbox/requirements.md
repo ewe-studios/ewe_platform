@@ -1,12 +1,12 @@
 ---
-description: "foundation_sandbox: one core library that starts sandboxes (Firecracker, Cloudflare containers and the Cloudflare Sandbox product, libkrun, Docker containers, the Docker Sandboxes product) and runs commands in them. A control plane (agent-sandbox) drives an in-sandbox slave (agent-slave) over Connect RPC. Binaries, the Cloudflare Durable Object and the Provider implementations are thin boundaries on the library."
-status: "in-progress"
+description: "foundation_sandbox: one core library that starts sandboxes (Firecracker, Cloudflare containers and the Cloudflare Sandbox product, libkrun, and Docker containers) and runs commands in them. A control plane (agent-sandbox) drives an in-sandbox slave (agent-slave) over Connect RPC. Binaries, the Cloudflare Durable Object and the Provider implementations are thin boundaries on the library."
+status: "completed"
 priority: "high"
 created: 2026-11-11
 author: "Main Agent"
 metadata:
   version: "0.4"
-  last_updated: 2026-11-12
+  last_updated: 2026-12-20
   estimated_effort: "large"
   tags: [sandbox, microvm, firecracker, libkrun, docker, cloudflare, durable-object, connectrpc, control-plane, valtron, provider]
   stack_files: [rust.md]
@@ -25,10 +25,10 @@ related_specs:
   - "specifications/completed/86-auth-primitives"
   - "specifications/completed/87-mutual-tls"
 features:
-  completed: 0
-  uncompleted: 18
-  total: 18
-  completion_percentage: 0%
+  completed: 23
+  uncompleted: 0
+  total: 23
+  completion_percentage: 100%
 ---
 
 # Spec 77: Sandboxes (`foundation_sandbox`)
@@ -615,6 +615,8 @@ graph LR
 
 _Caption: nine features give the MVP on Firecracker and on Cloudflare; the other substrates and the image tooling come after it and reuse its shape._
 
+See the [acceptance ledger](acceptance.md) for the current evidence and exclusions.
+
 | # | Feature | Model | Phase | Done when |
 |---|---|---|---|---|
 | 00 | [Contract](features/00-contract/feature.md) | sonnet | MVP | The crate, the domain types and both service definitions exist with their law tests. |
@@ -636,9 +638,12 @@ _Caption: nine features give the MVP on Firecracker and on Cloudflare; the other
 | 13 | [Container image source](features/13-container-image-source/feature.md) | sonnet | 3 | A Docker image becomes a sandbox image. |
 | 14 | [Sandboxfile builder](features/14-sandboxfile-builder/feature.md) | sonnet | 3 | A build file with `FROM`, `ADD`, `FETCH`, `RUN`, `CMD` gives a sandbox image, with a step cache. |
 | 15 | [Registry pull](features/15-registry-pull/feature.md) | sonnet | 3 | A container image is pulled from a registry with no Docker daemon. |
+| 19 | [Unified sandbox command](features/19-unified-sandbox-command/feature.md) | Worker | Follow-up | The operator command and release checks cover the supported host profiles. |
 | 20 | [Kernelfile builder](features/20-kernelfile-builder/feature.md) | Worker | Follow-up | Build and register a named Linux kernel for Firecracker guest images. |
 | 21 | [Create execution targets](features/21-create-targets/feature.md) | Worker | Follow-up | Select an existing execution driver in the create command. |
 | 22 | [Deploy to Cloudflare](features/22-deploy-cloudflare/feature.md) | Worker | Follow-up | Deploy and verify the sandbox control plane in the operator’s account. |
+| 23 | [Project deployment registry](features/23-project-deployment-registry/feature.md) | Worker | Follow-up | Register and verify separate Cloudflare project deployments. |
+| 24 | [Named host processes](features/24-named-host-slaves/feature.md) | Worker | Follow-up | Register or create a named host process and run a sandbox command. |
 
 ### 7.1 What the MVP is
 

@@ -3700,3 +3700,22 @@ The file digests also bind the source revision, version patch, and both package 
 Run the local installer with the committed production public key to verify the package before runtime setup.
 The installer rejects a modified archive even when its byte count matches the manifest.
 [Local signed installation](../../docs/release-signing.md#install-a-local-signed-archive)
+
+## Cloudflare product isolation evidence
+
+A green test can contain an early return. The product test returned before it created the second sandbox.
+The hosted container isolation proof uses the regular Cloudflare driver fixture.
+The product proof requires both sandboxes from the product image in one local Worker.
+The test records its isolation result only after it reads each sandbox and verifies both stops.
+[Skip receipt](https://github.com/ewe-studios/ewe_platform/actions/runs/47805838513/job/146583579771) · [#2758](https://github.com/ewe-studios/ewe_platform/issues/2758)
+
+A file lookup can return an error when the caller consumes the response stream.
+An isolation test must read the stream and verify the guest code `SlaveErrorCode::NotFound`.
+The control plane also has a separate missing-sandbox error. It uses that error after stop.
+On Apple Silicon, Kiri runs the product image's AMD64 guest through Rosetta.
+The process identifier 1 arguments include the exact wrapper path and a repeated guest path.
+The guest role follows both paths. The native check still requires the guest path and role at the start.
+
+The corrected Kiri run passes seven live product cases and the missing-guest fault.
+The two-sandbox product result supports Feature 17 acceptance.
+[Registered verification](progress.md#registered-product-suite-in-kiri)

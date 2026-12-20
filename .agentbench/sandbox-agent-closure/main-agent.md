@@ -418,3 +418,7 @@ Specification 83 passes all nine features. Specification 100 passes its availabl
 ## 101 · active
 
 Both Linux operator dependency checks pass. The Windows simulation and strict lint pass. GitHub still queues the hosted checks. The last local product suite runs on Kiri.
+
+## 102 · active
+
+Specifications 77 and 83 pass all active features. Specification 92 awaits hosted checks, key services and dependency fixes. Specification 100 awaits hosted accounts, recovery, physical Windows and offsite access. The branch contains the reviewed fixes in pull request #2761. Keep the existing worktree and its separate local fixture edit.
