@@ -258,6 +258,23 @@ Two Workers with the same plane name return different verified account and owner
 A token for the other Access application fails. A Worker with no account binding fails before it returns an identity.
 The fixture closes both local Workers and the invalid binding fixture when it finishes.
 
+## Check personal agent owner authorization locally
+
+On the Mac, build the preview Worker with both entry and agent features.
+Set `EWE_WORKER_MODULE_DIR` to the built module directory.
+Set `EWE_WRANGLER_BIN` to the pinned Wrangler executable.
+Run the [local owner check](../../../../infrastructure/sandbox_worker/test/personal-agent-owner.mjs) from the repository root.
+
+```sh
+node infrastructure/sandbox_worker/test/personal-agent-owner.mjs
+```
+
+The synthetic owner can read agent capabilities. The synthetic grantee receives status 401.
+A valid sandbox bearer still reaches the token-mode agent route. An invalid bearer receives status 401.
+The fixture stops both local Workers.
+On 20 December 2026, the check passes on Apple silicon macOS with Wrangler 4.170.0.
+See [issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737).
+
 ## Verify two personal agent Workers
 
 Use a preview build with the agent route and a project plan that includes the agent bindings.

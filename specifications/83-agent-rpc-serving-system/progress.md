@@ -813,3 +813,16 @@ It also needs a positive-only runner that uses each owner's authorized session.
 Keep hosted agent bindings disabled until that check passes.
 
 [Personal agent guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers) · [Named workload proof](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026)
+
+## Personal agent owner authorization on 20 December 2026
+
+The Access entry checks the verified owner before it forwards an agent request.
+Token-mode callers still use the configured bearer check.
+The grant handler keeps its own approved sandbox permissions.
+
+On Apple silicon macOS, the local owner fixture passes with Wrangler 4.170.0 and the locked Worker build.
+A synthetic owner reads agent capabilities. A synthetic grantee receives status 401.
+Token mode accepts the valid bearer and rejects an invalid bearer.
+The committed Access workload fixture also passes.
+[Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) records this check.
+The [local agent guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#check-personal-agent-owner-authorization-locally) gives the command.

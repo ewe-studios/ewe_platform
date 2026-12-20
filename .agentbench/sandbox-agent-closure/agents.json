@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 459,
+  "revision": 462,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1838,6 +1838,28 @@
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
+    },
+    "agent_pair": {
+      "name": "agent_pair",
+      "record": "workers/agent_pair.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify the approved two personal agent routes on the Mac. Prepare the positive owner checks and deterministic model fixtures without changing sandbox projects.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1854,18 +1876,9 @@
     },
     "sequence": 137,
     "last_event": 82,
-    "reviewed_through": 81,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 82,
-        "name": "spec77_closure",
-        "status": "completed",
-        "record": ".agentbench/sandbox-agent-closure/workers/spec77_closure.md",
-        "outcome": "The release tool and OpenSSL accept the signed manifest. The staged installation guide passes on Apple M5 macOS 27.2.1.",
-        "revision": 9
-      }
-    ]
+    "reviewed_through": 82,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -1874,7 +1887,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 88,
+    "revision": 90,
     "resume_required": true,
     "pending": false,
     "history": [

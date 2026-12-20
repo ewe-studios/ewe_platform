@@ -59,6 +59,12 @@ pub(super) async fn handle(request: Request, env: Env) -> worker::Result<Respons
         return Ok(response);
     }
 
+    let is_owner = host.owner().eq_ignore_ascii_case(&user.email);
+    #[cfg(feature = "agent")]
+    if super::is_agent_path(&request.path()) && !is_owner {
+        return super::connect_error_response(&request, &[], SandboxError::Unauthorized);
+    }
+
     let mut request = request.clone_mut()?;
     let command_caller = forwards_exec_caller(&request.path());
     let headers = request.headers_mut()?;
@@ -74,7 +80,6 @@ pub(super) async fn handle(request: Request, env: Env) -> worker::Result<Respons
     for name in private {
         headers.delete(&name)?;
     }
-    let is_owner = host.owner().eq_ignore_ascii_case(&user.email);
     let caller = if is_owner || command_caller {
         let AuthMethod::Jwt { issuer } = &user.principal.method else {
             return super::connect_error_response(&request, &[], SandboxError::Unauthorized);

@@ -1739,5 +1739,7 @@ Keep the listener checks together before model loading or address binding. This 
 
 A personal sandbox project can pass workload verification without the agent runtime.
 The agent proof needs its own runtime binding, model routes and upstream instance state.
-Apply the same verified owner boundary before dispatch to that runtime.
-[Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) records the missing owner check.
+The Access entry checks the verified owner before agent dispatch.
+Sandbox grants continue to use the grant handler.
+The local fixture checks the synthetic grantee case and confirms that token-mode authentication still works.
+[Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) records the repair.

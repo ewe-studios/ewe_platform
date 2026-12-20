@@ -366,3 +366,11 @@ Project A update succeeds. Project B callback still blocks the shared check. Git
 ## 88 · active
 
 Both owners pass authenticated list checks. Project A passes four live formats and cleanup. Project B update starts. The release archive passes both installs and three driver checks with one private profile. Issue #2736 tracks profile isolation.
+
+## 89 · active
+
+Verified the signed package checks and GitHub commit 6e1967b1e. Continue operation history and independent hosted agent checks.
+
+## 90 · active
+
+The personal Worker checks owner authority before agent dispatch. Both local authorization fixtures pass. The agent_pair worker prepares the independent agent and model check. The task history worker connects remaining server events.
