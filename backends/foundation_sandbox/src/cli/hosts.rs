@@ -59,6 +59,17 @@ pub struct HostsArgs {
     probe_parallelism: u16,
 }
 
+impl HostsArgs {
+    pub(super) fn task_operation(&self) -> crate::shared::task_history::TaskOperation {
+        use crate::shared::task_history::TaskOperation;
+        if self.command.is_some() {
+            TaskOperation::Register
+        } else {
+            TaskOperation::List
+        }
+    }
+}
+
 #[derive(Debug, Subcommand)]
 enum HostsCommand {
     /// Issue a signed invitation from the saved `WireGuard` host identity.

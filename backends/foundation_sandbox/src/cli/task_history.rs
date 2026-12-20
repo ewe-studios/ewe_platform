@@ -1,0 +1,716 @@
+//! Inspect and recover tasks through the verified operator scope.
+
+use std::sync::Arc;
+
+use clap::{Args, Subcommand};
+use foundation_context::Ctx;
+use foundation_tasks::TaskError;
+
+use crate::host_client::{FileHostRegistry, HostEndpoint, HostName, NamedHostClient};
+use crate::native::task_history::{TaskRecord, TaskRun, TaskStore, TaskStoreError};
+use crate::shared::control::{record::created_unix_ms, SandboxProvider};
+use crate::shared::ids::SlaveName;
+use crate::shared::limits::SandboxLimits;
+use crate::shared::task_history::{
+    TaskCaller, TaskClaim, TaskDescriptor, TaskEvidence, TaskHistoryQuery,
+    TaskHistoryRecoverRequest, TaskHistoryReleaseRequest, TaskHistorySyncRequest, TaskId,
+    TaskOperation, TaskReason, TaskRecovery, TaskScope, TaskState, TaskStep, TaskTarget,
+};
+
+/// Inspect retained sandbox operations.
+#[derive(Debug, Args)]
+pub struct TasksArgs {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// List task records in the selected scope.
+    List {
+        #[arg(long)]
+        host: Option<HostName>,
+        #[arg(long)]
+        workload: Option<SlaveName>,
+        #[arg(long)]
+        status: Option<String>,
+        #[arg(long = "type")]
+        operation: Option<String>,
+        #[arg(long)]
+        since_ms: Option<u64>,
+        #[arg(long)]
+        until_ms: Option<u64>,
+    },
+    /// Show the retained events and verified state of one task.
+    Show(Selection),
+    /// Continue from the confirmed checkpoint.
+    Resume(Selection),
+    /// Start a new attempt after reconciling the previous one.
+    Retry(Selection),
+    /// Request cancellation and remove a confirmed inactive candidate.
+    Cancel(Selection),
+}
+
+#[derive(Debug, Args)]
+struct Selection {
+    id: TaskId,
+    #[arg(long)]
+    host: Option<HostName>,
+}
+
+struct History {
+    scope: TaskScope,
+    host: HostName,
+    endpoint: Option<HostEndpoint>,
+    store: Arc<TaskStore>,
+    remote: Option<Arc<dyn SandboxProvider>>,
+}
+
+impl History {
+    async fn open(
+        ctx: &Ctx,
+        client: &NamedHostClient,
+        host: HostName,
+        limits: &SandboxLimits,
+    ) -> Result<Self, TaskError> {
+        let files = super::hosts::host_files(ctx)
+            .await
+            .map_err(TaskError::operation)?;
+        let (scope, endpoint, remote) = if host.is_local() {
+            let registry = FileHostRegistry::new(ctx, files.clone());
+            let plane = registry
+                .local_identity(ctx)
+                .await
+                .map_err(TaskError::operation)?;
+            (
+                TaskScope {
+                    plane,
+                    personal: None,
+                    caller: TaskCaller::Local,
+                },
+                None,
+                None,
+            )
+        } else {
+            let (session, scope, endpoint) = client
+                .task_session(&host)
+                .await
+                .map_err(TaskError::operation)?;
+            (scope, endpoint, Some(session.provider))
+        };
+        Ok(Self {
+            scope,
+            host,
+            endpoint,
+            store: Arc::new(TaskStore::new(ctx, files, limits)),
+            remote,
+        })
+    }
+
+    async fn list(
+        &self,
+        workload: Option<&SlaveName>,
+        limits: &SandboxLimits,
+    ) -> Result<Vec<TaskRecord>, TaskError> {
+        let mut records = self
+            .store
+            .list(&self.scope)
+            .await
+            .map_err(TaskError::operation)?;
+        if let Some(remote) = &self.remote {
+            let mut after = None;
+            loop {
+                let page = remote
+                    .task_history_list(TaskHistoryQuery {
+                        after: after.clone(),
+                        workload: workload.cloned(),
+                        limit: u16::try_from(limits.max_task_history_window).unwrap_or(u16::MAX),
+                    })
+                    .await
+                    .map_err(TaskError::operation)?;
+                for snapshot in page.tasks {
+                    if snapshot.descriptor.scope != self.scope {
+                        return Err(TaskError::operation(TaskStoreError::Conflict));
+                    }
+                    if let Some(saved) = records
+                        .iter_mut()
+                        .find(|record| record.descriptor.id == snapshot.descriptor.id)
+                    {
+                        if saved.descriptor != snapshot.descriptor
+                            || saved
+                                .remote
+                                .as_ref()
+                                .is_some_and(|current| snapshot.revision < current.revision)
+                        {
+                            return Err(TaskError::operation(TaskStoreError::Conflict));
+                        }
+                        saved.remote = Some(snapshot);
+                    } else {
+                        let mut record = self
+                            .store
+                            .import(snapshot.descriptor.clone())
+                            .await
+                            .map_err(TaskError::operation)?;
+                        record.remote = Some(snapshot);
+                        records.push(record);
+                    }
+                }
+                match page.next {
+                    None => break,
+                    Some(cursor) if after.as_ref().is_none_or(|last| last < &cursor) => {
+                        after = Some(cursor);
+                    }
+                    _ => return Err(TaskError::operation(TaskStoreError::Conflict)),
+                }
+            }
+        }
+        Ok(records)
+    }
+
+    async fn find(&self, id: &TaskId) -> Result<TaskRecord, TaskError> {
+        if let Some(record) = self
+            .store
+            .read(&self.scope, id)
+            .await
+            .map_err(TaskError::operation)?
+        {
+            if self.remote.is_some() {
+                match TaskRun::recover(
+                    self.store.clone(),
+                    record.descriptor.clone(),
+                    self.remote.clone(),
+                )
+                .await
+                {
+                    Ok(task) => return task.sync().await.map_err(TaskError::operation),
+                    Err(TaskStoreError::Busy) => {}
+                    Err(error) => return Err(TaskError::operation(error)),
+                }
+            }
+            return Ok(record);
+        }
+        let remote = self
+            .remote
+            .as_ref()
+            .ok_or_else(|| TaskError::operation(TaskStoreError::Missing))?;
+        let reply = remote
+            .task_history_sync(TaskHistorySyncRequest {
+                id: id.clone(),
+                initial: None,
+                events: Vec::new(),
+                after_server_sequence: 0,
+                after_client_sequence: 0,
+            })
+            .await
+            .map_err(TaskError::operation)?;
+        if reply.snapshot.descriptor.scope != self.scope || &reply.snapshot.descriptor.id != id {
+            return Err(TaskError::operation(TaskStoreError::Conflict));
+        }
+        self.store
+            .import(reply.snapshot.descriptor.clone())
+            .await
+            .map_err(TaskError::operation)?;
+        let run = TaskRun::recover(
+            self.store.clone(),
+            reply.snapshot.descriptor,
+            self.remote.clone(),
+        )
+        .await
+        .map_err(TaskError::operation)?;
+        run.sync().await.map_err(TaskError::operation)
+    }
+}
+
+/// Open a command context with its durable task and verified scope.
+pub(super) async fn start(
+    ctx: &Ctx,
+    limits: &SandboxLimits,
+    host: Option<&HostName>,
+    workload: Option<&SlaveName>,
+    operation: TaskOperation,
+) -> Result<Ctx, TaskError> {
+    let client = super::hosts::client(ctx, limits)
+        .await
+        .map_err(TaskError::operation)?;
+    let (host, replacing) = client
+        .task_host(host, workload)
+        .await
+        .map_err(TaskError::operation)?;
+    let history = History::open(ctx, &client, host, limits).await?;
+    let operation = if replacing && operation == TaskOperation::Deploy {
+        TaskOperation::Replace
+    } else {
+        operation
+    };
+    begin(ctx, &history, workload, operation, None).await
+}
+
+async fn begin(
+    ctx: &Ctx,
+    history: &History,
+    workload: Option<&SlaveName>,
+    operation: TaskOperation,
+    parent: Option<TaskId>,
+) -> Result<Ctx, TaskError> {
+    let descriptor = TaskDescriptor {
+        id: TaskId::generate(ctx),
+        parent,
+        operation,
+        scope: history.scope.clone(),
+        target: TaskTarget {
+            host: history.host.clone(),
+            workload: workload.cloned(),
+        },
+        created_ms: created_unix_ms(ctx),
+    };
+    let scope = ctx.fork();
+    let synchronized = history.remote.is_some();
+    let run = TaskRun::start(
+        ctx,
+        history.store.clone(),
+        descriptor,
+        history.remote.clone(),
+    )
+    .await
+    .map_err(TaskError::operation)?;
+    if synchronized {
+        scope.store(run.id().clone());
+        scope.store(history.scope.clone());
+    }
+    scope.store(run);
+    Ok(scope)
+}
+
+/// Record an operation that runs directly on this operator.
+pub(super) async fn start_local(
+    ctx: &Ctx,
+    limits: &SandboxLimits,
+    workload: Option<&SlaveName>,
+    operation: TaskOperation,
+) -> Result<Ctx, TaskError> {
+    start(ctx, limits, Some(&HostName::local()), workload, operation).await
+}
+
+pub(super) async fn complete_result(
+    ctx: &Ctx,
+    result: foundation_tasks::TaskResult,
+) -> foundation_tasks::TaskResult {
+    let saved = finish(ctx, result.is_ok()).await;
+    result.and(saved)
+}
+
+fn requires_remote_outcome(operation: TaskOperation) -> bool {
+    matches!(operation, TaskOperation::Deploy | TaskOperation::Replace)
+}
+
+/// Save the terminal status or leave an unresolved write visible.
+pub(super) async fn finish(ctx: &Ctx, success: bool) -> Result<(), TaskError> {
+    let run = ctx
+        .get::<TaskRun>()
+        .ok_or_else(|| TaskError::operation(TaskStoreError::Missing))?;
+    let current = run.current().await.map_err(TaskError::operation)?;
+    if matches!(
+        current.state,
+        TaskState::Blocked | TaskState::Canceled | TaskState::Completed
+    ) {
+        run.sync().await.map_err(TaskError::operation)?;
+        return Ok(());
+    }
+    if current.cancellation_requested
+        || current
+            .client_events
+            .last()
+            .is_some_and(|event| event.reason == Some(TaskReason::CleanupPending))
+    {
+        run.sync().await.map_err(TaskError::operation)?;
+        return Ok(());
+    }
+    let (state, reason) = if success {
+        let synchronized = run.sync().await.map_err(TaskError::operation)?;
+        if requires_remote_outcome(current.descriptor.operation)
+            && synchronized
+                .remote
+                .as_ref()
+                .is_some_and(|remote| remote.state != TaskState::Completed)
+        {
+            (TaskState::Waiting, Some(TaskReason::RemoteUnavailable))
+        } else {
+            (TaskState::Completed, None)
+        }
+    } else {
+        (TaskState::Failed, Some(TaskReason::RequestFailed))
+    };
+    run.event(ctx, TaskStep::Complete, state, None, reason)
+        .await
+        .map_err(TaskError::operation)?;
+    run.sync().await.map_err(TaskError::operation)?;
+    Ok(())
+}
+
+pub(super) async fn dispatch(ctx: &Ctx, args: TasksArgs, limits: &SandboxLimits) -> i32 {
+    match run(ctx, args.command, limits).await {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("ewe_sandbox tasks: {error}");
+            i32::from(error.exit_code())
+        }
+    }
+}
+
+async fn run(ctx: &Ctx, command: Command, limits: &SandboxLimits) -> Result<(), TaskError> {
+    let host = match &command {
+        Command::List { host, .. } => host.as_ref(),
+        Command::Show(selection)
+        | Command::Resume(selection)
+        | Command::Retry(selection)
+        | Command::Cancel(selection) => selection.host.as_ref(),
+    };
+    let client = super::hosts::client(ctx, limits)
+        .await
+        .map_err(TaskError::operation)?;
+    let history = History::open(
+        ctx,
+        &client,
+        host.cloned().unwrap_or_else(HostName::local),
+        limits,
+    )
+    .await?;
+    match command {
+        Command::List {
+            workload,
+            status,
+            operation,
+            since_ms,
+            until_ms,
+            ..
+        } => {
+            let status = status.map(parse_enum::<TaskState>).transpose()?;
+            let operation = operation.map(parse_enum::<TaskOperation>).transpose()?;
+            let records = history.list(workload.as_ref(), limits).await?;
+            for record in records {
+                let created = record.descriptor.created_ms;
+                let state = if requires_remote_outcome(record.descriptor.operation)
+                    && !matches!(record.state, TaskState::Blocked | TaskState::Waiting)
+                {
+                    record
+                        .remote
+                        .as_ref()
+                        .map_or(record.state, |remote| remote.state)
+                } else {
+                    record.state
+                };
+                if workload
+                    .as_ref()
+                    .is_some_and(|name| Some(name) != record.descriptor.target.workload.as_ref())
+                    || status.is_some_and(|expected| expected != state)
+                    || operation.is_some_and(|expected| expected != record.descriptor.operation)
+                    || since_ms.is_some_and(|minimum| created < minimum)
+                    || until_ms.is_some_and(|maximum| created > maximum)
+                {
+                    continue;
+                }
+                println!(
+                    "{} {:?} {:?} {}",
+                    record.descriptor.id,
+                    record.descriptor.operation,
+                    state,
+                    record.descriptor.target.host
+                );
+            }
+        }
+        Command::Show(selection) => {
+            let record = history.find(&selection.id).await?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&record).map_err(TaskError::operation)?
+            );
+        }
+        Command::Resume(selection) => {
+            recover(ctx, &history, &selection.id, TaskRecovery::Resume, limits).await?;
+        }
+        Command::Retry(selection) => {
+            recover(ctx, &history, &selection.id, TaskRecovery::Retry, limits).await?;
+        }
+        Command::Cancel(selection) => {
+            recover(ctx, &history, &selection.id, TaskRecovery::Cancel, limits).await?;
+        }
+    }
+    Ok(())
+}
+
+async fn recover(
+    ctx: &Ctx,
+    history: &History,
+    id: &TaskId,
+    action: TaskRecovery,
+    limits: &SandboxLimits,
+) -> Result<(), TaskError> {
+    let current = history.find(id).await?;
+    let action = if current.cancellation_requested {
+        TaskRecovery::Cancel
+    } else {
+        action
+    };
+    if matches!(current.state, TaskState::Completed | TaskState::Canceled)
+        && current.recovery.is_none()
+    {
+        return Err(TaskError::operation(TaskStoreError::Complete));
+    }
+    if action == TaskRecovery::Cancel && current.recovery.is_none() {
+        history
+            .store
+            .request_cancel(ctx, &history.scope, id)
+            .await
+            .map_err(TaskError::operation)?;
+    }
+    let task = match TaskRun::recover(
+        history.store.clone(),
+        current.descriptor,
+        history.remote.clone(),
+    )
+    .await
+    {
+        Ok(task) => task,
+        Err(TaskStoreError::Busy) if action == TaskRecovery::Cancel => return Ok(()),
+        Err(error) => return Err(TaskError::operation(error)),
+    };
+    let current = task.sync().await.map_err(TaskError::operation)?;
+    if let Some(intent) = current
+        .recovery
+        .as_ref()
+        .filter(|intent| intent.release_ready)
+    {
+        return release_claim(history, task, &current, &intent.id).await;
+    }
+    let scoped = ctx.fork();
+    if history.remote.is_some() {
+        scoped.store(id.clone());
+        scoped.store(history.scope.clone());
+    }
+    super::deploy::install_worker_deployer(&scoped, limits);
+    let client = super::hosts::client(&scoped, limits)
+        .await
+        .map_err(TaskError::operation)?;
+    if current.recovery.is_none()
+        && current
+            .remote
+            .as_ref()
+            .is_some_and(|remote| remote.state == TaskState::Completed)
+        && requires_remote_outcome(current.descriptor.operation)
+    {
+        return restore_confirmed_selection(
+            &scoped, &task, &client, history, &current, action, limits,
+        )
+        .await;
+    }
+    let claim = task
+        .recovery_intent(ctx, action)
+        .await
+        .map_err(TaskError::operation)?;
+    if let (Some(provider), Some(snapshot)) = (&history.remote, &current.remote) {
+        provider
+            .task_history_recover(TaskHistoryRecoverRequest {
+                id: id.clone(),
+                expected_revision: snapshot.revision,
+                action,
+                claim: claim.clone(),
+            })
+            .await
+            .map_err(TaskError::operation)?;
+        task.sync().await.map_err(TaskError::operation)?;
+        scoped.store(TaskClaim(claim.clone()));
+    }
+    let result = recover_operation(&scoped, &task, &client, history, action, limits).await;
+    task.mark_release_ready(&claim)
+        .await
+        .map_err(TaskError::operation)?;
+    let current = task.sync().await.map_err(TaskError::operation)?;
+    let released = release_claim(history, task, &current, &claim).await;
+    result.and(released)
+}
+
+async fn restore_confirmed_selection(
+    ctx: &Ctx,
+    task: &TaskRun,
+    client: &NamedHostClient,
+    history: &History,
+    current: &TaskRecord,
+    action: TaskRecovery,
+    limits: &SandboxLimits,
+) -> Result<(), TaskError> {
+    use crate::shared::guest_deploy::{WorkloadReceipt, WorkloadStatus};
+
+    let conflict = || TaskError::operation(TaskStoreError::Conflict);
+    let name = current
+        .descriptor
+        .target
+        .workload
+        .as_ref()
+        .ok_or_else(conflict)?;
+    let (id, address) = current
+        .server_events
+        .iter()
+        .rev()
+        .find_map(|event| match event.evidence.as_ref() {
+            Some(TaskEvidence::Selected { id, address }) => Some((id, address)),
+            _ => None,
+        })
+        .ok_or_else(conflict)?;
+    let receipt = current
+        .server_events
+        .iter()
+        .rev()
+        .find_map(|event| match event.evidence.as_ref() {
+            Some(TaskEvidence::Receipt { receipt } | TaskEvidence::Provider { receipt, .. }) => {
+                Some(receipt.to_string())
+            }
+            Some(TaskEvidence::NativeReceipt { receipt }) => Some(receipt.clone()),
+            _ => None,
+        })
+        .ok_or_else(conflict)?;
+    let route = client
+        .workload_route(Some(&history.host), name)
+        .await
+        .map_err(TaskError::operation)?;
+    if route.endpoint != history.endpoint {
+        return Err(conflict());
+    }
+    let status = route
+        .session
+        .provider
+        .workload_status(WorkloadReceipt::new(receipt))
+        .await
+        .map_err(TaskError::operation)?;
+    if !matches!(status, WorkloadStatus::Ready(result) if &result.id == id && &result.service_address == address)
+    {
+        return Err(conflict());
+    }
+    client
+        .save_workload_route(&route, name.clone(), id.clone())
+        .await
+        .map_err(TaskError::operation)?;
+    if address.is_some() && action != TaskRecovery::Cancel {
+        let cleanup = begin(
+            ctx,
+            history,
+            Some(name),
+            TaskOperation::Cleanup,
+            Some(task.id().clone()),
+        )
+        .await?;
+        super::deploy::install_worker_deployer(&cleanup, limits);
+        let client = super::hosts::client(&cleanup, limits)
+            .await
+            .map_err(TaskError::operation)?;
+        let result =
+            crate::native::workload::cleanup_worker(&cleanup, &client, &history.host, name, None)
+                .await
+                .map(|_| ())
+                .map_err(TaskError::operation);
+        complete_result(&cleanup, result).await?;
+    }
+    task.event(
+        ctx,
+        TaskStep::Complete,
+        TaskState::Completed,
+        Some(TaskEvidence::Selected {
+            id: id.clone(),
+            address: address.clone(),
+        }),
+        None,
+    )
+    .await
+    .map_err(TaskError::operation)?;
+    task.sync().await.map_err(TaskError::operation)?;
+    Ok(())
+}
+
+async fn recover_operation(
+    ctx: &Ctx,
+    task: &TaskRun,
+    client: &NamedHostClient,
+    history: &History,
+    action: TaskRecovery,
+    limits: &SandboxLimits,
+) -> Result<(), TaskError> {
+    let current = task.current().await.map_err(TaskError::operation)?;
+    let unstarted = current.remote.is_none()
+        && current.client_events.iter().all(|event| {
+            event.step == TaskStep::RecordIntent
+                || event.reason == Some(TaskReason::CancelRequested)
+        });
+    if action == TaskRecovery::Cancel && unstarted {
+        task.event(ctx, TaskStep::Complete, TaskState::Canceled, None, None)
+            .await
+            .map_err(TaskError::operation)?;
+        return Ok(());
+    }
+    if action != TaskRecovery::Cancel
+        && current
+            .client_events
+            .iter()
+            .any(|event| event.evidence == Some(TaskEvidence::SandboxList))
+    {
+        task.event(
+            ctx,
+            TaskStep::Read,
+            TaskState::Recovering,
+            Some(TaskEvidence::SandboxList),
+            None,
+        )
+        .await
+        .map_err(TaskError::operation)?;
+        task.sync().await.map_err(TaskError::operation)?;
+        let result = client.list(&history.host).await;
+        if let Ok(sandboxes) = &result {
+            for sandbox in sandboxes {
+                println!("{} {} {:?}", sandbox.id, sandbox.driver, sandbox.state);
+            }
+        }
+        let (state, reason) = match result {
+            Ok(_) => (TaskState::Completed, None),
+            Err(_) => (TaskState::Blocked, Some(TaskReason::RemoteUnavailable)),
+        };
+        task.event(ctx, TaskStep::Complete, state, None, reason)
+            .await
+            .map_err(TaskError::operation)?;
+        return result.map(|_| ()).map_err(TaskError::operation);
+    }
+    crate::native::workload::recover_worker_task(
+        ctx,
+        task,
+        client,
+        &history.host,
+        history.endpoint.as_ref(),
+        action,
+        limits,
+    )
+    .await
+    .map_err(TaskError::operation)
+}
+
+async fn release_claim(
+    history: &History,
+    task: TaskRun,
+    current: &TaskRecord,
+    claim: &TaskId,
+) -> Result<(), TaskError> {
+    if let (Some(provider), Some(snapshot)) = (&history.remote, &current.remote) {
+        provider
+            .task_history_release(TaskHistoryReleaseRequest {
+                id: task.id().clone(),
+                expected_revision: snapshot.revision,
+                claim: claim.clone(),
+            })
+            .await
+            .map_err(TaskError::operation)?;
+        task.sync().await.map_err(TaskError::operation)?;
+    }
+    task.release_intent(claim)
+        .await
+        .map_err(TaskError::operation)
+}
+
+fn parse_enum<T: serde::de::DeserializeOwned>(input: String) -> Result<T, TaskError> {
+    serde_json::from_value(serde_json::Value::String(input)).map_err(TaskError::operation)
+}

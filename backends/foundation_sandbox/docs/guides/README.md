@@ -22,6 +22,7 @@ downloads, driver requirements, and supported platforms are in the
 
 | Guide | Verification |
 | --- | --- |
+| [Recover an interrupted sandbox task](how-to-recover-a-sandbox-task.md) | The [task history tests](../../tests/task_history/) check saved intent, owner scope, and synchronized events. The [provider tests](../../tests/deploy/workload_provider.rs) check Worker module readback. |
 | [Check a background command after a request deadline](how-to-check-background-command-deadlines.md) | The owner reads the original output and exit status after a request deadline or disconnect. |
 | [Run local sandboxes](how-to-run-local-sandboxes.md) | A fresh Linux home ran a named Docker create, execute, and stop. [Native host tests](../../tests/native_host/) and [named lifecycle tests](../../tests/named_slaves/) cover local driver and routing behavior. |
 | [Bind existing native sandbox storage](how-to-migrate-native-storage.md) | The CLI tests on Apple Silicon macOS display resolved paths, reject mismatched confirmation, and reopen preserved files. |

@@ -73,6 +73,7 @@ foundation_compact = { workspace = true, features = ["std"] }
 async-fs = "2.3.0"
 futures-lite = { workspace = true }
 multer = "3.1.0"
+sha2 = { workspace = true }
 foundation_cloudflare_access = { path = "../access", version = "0.2.0", optional = true }
 foundation_cloudflare_accounts = { path = "../accounts", version = "0.2.0", optional = true }
 foundation_cloudflare_ai = { path = "../ai", version = "0.2.0", optional = true }

@@ -1,0 +1,82 @@
+# Recover an interrupted sandbox task
+
+A task records the intended operation, the steps that ran, and the evidence
+that each step produced. A receipt identifies one reservation on the control
+plane.
+
+## Prerequisites
+
+- On the operator machine, use a preview of `ewe_sandbox` that includes `tasks`.
+- To recover a remote task, register the same control plane and sign in as the
+  caller that started the task.
+- To recover a Worker publication, use the approved provider credential on the
+  operator machine. See the [Worker deployment guide](how-to-deploy-worker-to-project.md).
+
+## Find the last confirmed step
+
+On the operator machine, list tasks for the registered host. To inspect local
+records, omit `--host`.
+
+```sh
+ewe_sandbox tasks list --host edge
+ewe_sandbox tasks list --host edge --workload web --type deploy
+ewe_sandbox tasks show <task-id> --host edge
+```
+
+Use `--status` to select a state. Use `--since-ms` and `--until-ms` to select
+creation times in Unix milliseconds.
+
+The list prints a task identifier, operation, state, and host. The task detail
+shows the client events and the last confirmed control plane snapshot. Compare
+the acknowledged client sequence with the last client event. A difference
+identifies events that the client still needs to synchronize.
+
+## Continue or cancel the task
+
+Use the task identifier on the same operator machine or on a replacement
+machine that can verify the same registration.
+
+```sh
+ewe_sandbox tasks resume <task-id> --host edge
+ewe_sandbox tasks show <task-id> --host edge
+```
+
+For an interrupted Worker upload, the operator checks the receipt, active
+provider deployment, and module digests. If the checks agree, it verifies the route and continues
+activation from the saved receipt. A confirmed selection closes the deployment
+step. The selected generation continues to serve during cleanup.
+
+If the state is `blocked`, read the reason before you take action. For an
+unknown upload outcome, wait for the write to settle and run `tasks resume`
+again. Use `tasks retry` to request a new attempt for an eligible task.
+
+```sh
+ewe_sandbox tasks retry <task-id> --host edge
+ewe_sandbox tasks cancel <task-id> --host edge
+```
+
+A cancel request lets a pending write settle. The operator removes a Worker
+candidate only after it verifies the candidate and the control plane confirms
+that the candidate is inactive. Inspect the task again if cleanup is pending. When the control plane already
+confirms selection, a linked cleanup task records the retry.
+
+Recovery also supports a sandbox list request that uses the verified host.
+Other commands can require the original input or a confirmed remote result.
+If the task has neither, recovery reports the unresolved step. Check the
+original resource before submitting a new command with those inputs.
+
+## Verification
+
+The [operator and store tests](../../tests/task_history/mod.rs) pass on macOS.
+They check filtered listing, inspection, local cancellation, restart, caller
+scope, and duplicate delivery. The [recovery tests](../../tests/workload_client/worker/deployment.rs)
+use a mock provider and control plane. They check an interrupted upload,
+replacement cleanup, and cancellation without another upload. The
+[provider tests](../../tests/deploy/workload_provider.rs) check matching,
+conflicting, and missing evidence.
+
+The [Worker runtime check](../../../../infrastructure/sandbox_worker/test/task-history.mjs)
+uses prepared modules and a pinned Wrangler binary on macOS. It checks
+synchronization across a restart, recovery claims, and exact candidate
+cancellation. Live recovery requires an updated control plane and remains
+pending.

@@ -142,6 +142,20 @@ impl HostRegistry for Registry {
         Ok(())
     }
 
+    async fn replace_route(
+        &self,
+        previous: &SandboxRoute,
+        replacement: SandboxRoute,
+    ) -> Result<(), NamedHostError> {
+        let mut routes = self.0.lock().unwrap();
+        let saved = routes
+            .iter_mut()
+            .find(|saved| *saved == previous)
+            .ok_or(NamedHostError::RegistryFailure)?;
+        *saved = replacement;
+        Ok(())
+    }
+
     async fn remove_route(&self, route: &SandboxRoute) -> Result<(), NamedHostError> {
         #[cfg(feature = "deploy-cloudflare-cli")]
         if self.1.is_some() {

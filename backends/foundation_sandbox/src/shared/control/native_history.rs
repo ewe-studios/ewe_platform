@@ -167,6 +167,99 @@ impl NativeHistory {
     }
 }
 
+#[cfg(feature = "workload-delivery")]
+mod activation {
+    use foundation_connectrpc::RpcCtx;
+
+    use super::NativeHistory;
+    use crate::shared::control::history::{timestamp_ms, HistoryCall};
+    use crate::shared::control::ControlService;
+    use crate::shared::error::SandboxResult;
+    use crate::shared::guest_deploy::{WorkloadReceipt, WorkloadStatus};
+    use crate::shared::ids::SlaveName;
+    use crate::shared::task_history::{
+        TaskEvidence, TaskOperation, TaskReason, TaskState, TaskStep,
+    };
+
+    #[derive(Clone)]
+    pub(crate) struct ActivationHistory {
+        history: NativeHistory,
+        call: HistoryCall,
+        receipt: String,
+    }
+
+    impl ControlService {
+        pub(crate) async fn activation_history(
+            &self,
+            ctx: &RpcCtx,
+            receipt: &WorkloadReceipt,
+        ) -> SandboxResult<Option<ActivationHistory>> {
+            let Some(call) = HistoryCall::from_rpc(ctx)? else {
+                return Ok(None);
+            };
+            let history = self.native_history(ctx)?;
+            history
+                .update(&call.id, None, |record| {
+                    record.authorize_activation(&call, &receipt.id)
+                })
+                .await?;
+            Ok(Some(ActivationHistory {
+                history,
+                call,
+                receipt: receipt.id.clone(),
+            }))
+        }
+    }
+
+    impl ActivationHistory {
+        pub(crate) async fn begin(&self, workload: &SlaveName) -> SandboxResult<()> {
+            self.history
+                .update(&self.call.id, None, |record| {
+                    record.confirm_call(
+                        &self.call,
+                        &[TaskOperation::Deploy, TaskOperation::Replace],
+                        workload,
+                    )?;
+                    record.record(
+                        timestamp_ms(&self.history.ctx),
+                        TaskStep::Select,
+                        TaskState::Running,
+                        Some(TaskEvidence::NativeReceipt {
+                            receipt: self.receipt.clone(),
+                        }),
+                        None,
+                    )
+                })
+                .await
+        }
+
+        pub(crate) async fn finish(&self, status: &WorkloadStatus) -> SandboxResult<()> {
+            self.history
+                .update(&self.call.id, None, |record| {
+                    let now = timestamp_ms(&self.history.ctx);
+                    if let WorkloadStatus::Ready(result) = status {
+                        return record.confirm_selection(
+                            &self.call,
+                            &self.receipt,
+                            now,
+                            result.id.clone(),
+                            None,
+                        );
+                    }
+                    record.authorize_activation(&self.call, &self.receipt)?;
+                    record.record(
+                        now,
+                        TaskStep::Reconcile,
+                        TaskState::Blocked,
+                        None,
+                        Some(TaskReason::ProviderOutcomeUnknown),
+                    )
+                })
+                .await
+        }
+    }
+}
+
 fn caller(ctx: &RpcCtx) -> SandboxResult<(TaskCaller, String)> {
     #[cfg(feature = "native-lan")]
     if let Some(foundation_auth::client_auth::Principal {

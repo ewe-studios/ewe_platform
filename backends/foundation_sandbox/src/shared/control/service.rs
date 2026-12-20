@@ -242,6 +242,29 @@ impl ControlService {
     }
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+fn ensure_activation_request(ctx: &RpcCtx) -> ConnectResult<()> {
+    if ctx.remaining_timeout().is_some_and(|time| time.is_zero()) {
+        return Err(ConnectError::deadline_exceeded(
+            "workload activation request deadline elapsed",
+        )
+        .into());
+    }
+    if ctx.is_canceled() {
+        return Err(ConnectError::canceled("workload activation request cancelled").into());
+    }
+    Ok(())
+}
+
+#[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+type ActivationReply = Pin<
+    Box<
+        dyn FuturesStream<
+                Item = ConnectResult<crate::shared::guest_deploy::WorkloadActivationEvent>,
+            > + Send,
+    >,
+>;
+
 /// One event of the create response stream.
 type CreateStep = ConnectResult<CreateEvent>;
 
@@ -958,27 +981,19 @@ impl SandboxService for ControlService {
     }
 
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "keep receipt ownership, activation and durable terminal status in one flow"
+    )]
     async fn workload_activate(
         &self,
         ctx: RpcCtx,
         request: Request<crate::shared::guest_deploy::WorkloadReceipt>,
-    ) -> ConnectResult<
-        Pin<
-            Box<
-                dyn FuturesStream<
-                        Item = ConnectResult<crate::shared::guest_deploy::WorkloadActivationEvent>,
-                    > + Send,
-            >,
-        >,
-    > {
-        use super::history::{timestamp_ms, HistoryCall};
+    ) -> ConnectResult<ActivationReply> {
         use crate::native::workload_receive::{
             save_receipt_status, ActivationBudget, WorkloadCaller,
         };
         use crate::shared::guest_deploy::{WorkloadActivationEvent, WorkloadStatus};
-        use crate::shared::task_history::{
-            TaskEvidence, TaskOperation, TaskReason, TaskState, TaskStep,
-        };
         use futures::channel::mpsc;
 
         let owner = WorkloadCaller::from_call(&ctx, self.workload_caller.as_ref())
@@ -990,58 +1005,23 @@ impl SandboxService for ControlService {
         let arch = self
             .guest_arch
             .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
-        if ctx.remaining_timeout().is_some_and(|time| time.is_zero()) {
-            return Err(ConnectError::deadline_exceeded(
-                "workload activation request deadline elapsed",
-            )
-            .into());
-        }
-        if ctx.is_canceled() {
-            return Err(ConnectError::canceled("workload activation request cancelled").into());
-        }
+        ensure_activation_request(&ctx)?;
 
         let receipt = request.msg;
-        let call = HistoryCall::from_rpc(&ctx).map_err(|error| self.connect_error(&error))?;
-        let history = if let Some(call) = call {
-            let history = self
-                .native_history(&ctx)
-                .map_err(|error| self.connect_error(&error))?;
-            history
-                .update(&call.id, None, |record| {
-                    record.authorize_activation(&call, &receipt.id)
-                })
-                .await
-                .map_err(|error| self.connect_error(&error))?;
-            Some((history, call))
-        } else {
-            None
-        };
+        let history = self
+            .activation_history(&ctx, &receipt)
+            .await
+            .map_err(|error| self.connect_error(&error))?;
         let (begin, stage, claim) = self
             .pending_workloads
             .claim(&host_ctx, &owner, &receipt)
             .map_err(|error| self.connect_error(&error))?;
-        if let Some((history, call)) = &history {
+        if let Some(history) = &history {
             history
-                .update(&call.id, None, |record| {
-                    record.confirm_call(
-                        call,
-                        &[TaskOperation::Deploy, TaskOperation::Replace],
-                        &begin.requirements.name,
-                    )?;
-                    record.record(
-                        timestamp_ms(&host_ctx),
-                        TaskStep::Select,
-                        TaskState::Running,
-                        Some(TaskEvidence::NativeReceipt {
-                            receipt: receipt.id.clone(),
-                        }),
-                        None,
-                    )
-                })
+                .begin(&begin.requirements.name)
                 .await
                 .map_err(|error| self.connect_error(&error))?;
         }
-        let workload_name = begin.requirements.name.clone();
         save_receipt_status(
             &host_ctx,
             &receipt,
@@ -1054,10 +1034,9 @@ impl SandboxService for ControlService {
         let control = Arc::clone(&self.control);
         let limits = self.limits.clone();
         let service = self.clone();
-        let monitor = host_ctx.clone();
         let deadline = limits
             .create_timeout()
-            .map(|duration| monitor.clock().now() + duration);
+            .map(|duration| host_ctx.clock().now() + duration);
         let budget = ActivationBudget::new(deadline).with_receipt(receipt.clone());
         let execution_budget = budget.clone();
         let (send, progress) = mpsc::channel(0);
@@ -1079,7 +1058,11 @@ impl SandboxService for ControlService {
                 .map_err(|error| service.connect_error(&error))
         };
         let events = crate::native::workload_receive::activation_events(
-            monitor, &limits, budget, progress, activate,
+            status_ctx.clone(),
+            &limits,
+            budget,
+            progress,
+            activate,
         );
         let status_service = self.clone();
         let events = events.then(move |event| {
@@ -1089,7 +1072,6 @@ impl SandboxService for ControlService {
             let owner = owner.clone();
             let service = status_service.clone();
             let history = history.clone();
-            let workload_name = workload_name.clone();
             async move {
                 let status = match &event {
                     Ok(WorkloadActivationEvent::Ready(result)) => {
@@ -1098,36 +1080,12 @@ impl SandboxService for ControlService {
                     Err(_) => WorkloadStatus::Failed,
                     Ok(WorkloadActivationEvent::Progress(_)) => return event,
                 };
-                save_receipt_status(&ctx, &receipt, owner, status)
+                save_receipt_status(&ctx, &receipt, owner, status.clone())
                     .await
                     .map_err(|error| service.connect_error(&error))?;
-                if let Some((history, call)) = history {
-                    let (step, state, evidence, reason) = match &event {
-                        Ok(WorkloadActivationEvent::Ready(result)) => (
-                            TaskStep::Select,
-                            TaskState::Completed,
-                            Some(TaskEvidence::Selected {
-                                id: result.id.clone(),
-                                address: None,
-                            }),
-                            None,
-                        ),
-                        _ => (
-                            TaskStep::Reconcile,
-                            TaskState::Blocked,
-                            None,
-                            Some(TaskReason::ProviderOutcomeUnknown),
-                        ),
-                    };
+                if let Some(history) = history {
                     history
-                        .update(&call.id, None, |record| {
-                            record.confirm_call(
-                                &call,
-                                &[TaskOperation::Deploy, TaskOperation::Replace],
-                                &workload_name,
-                            )?;
-                            record.record(timestamp_ms(&ctx), step, state, evidence, reason)
-                        })
+                        .finish(&status)
                         .await
                         .map_err(|error| service.connect_error(&error))?;
                 }

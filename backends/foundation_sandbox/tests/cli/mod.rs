@@ -208,10 +208,7 @@ fn run_dispatches_explicit_remote_addresses_to_the_connector() {
         "true",
     ])
     .expect("the arguments parse");
-    assert_eq!(
-        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
-        64
-    );
+    assert_eq!(dispatch_run(cli), 64);
 }
 
 #[test]
@@ -223,10 +220,28 @@ fn run_dispatches_without_a_remote_address_to_the_local_manager() {
         .expect("the arguments parse");
     // This context has no sandbox host. The local manager must report that
     // error instead of a missing remote address.
-    assert_eq!(
-        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
-        125
-    );
+    assert_eq!(dispatch_run(cli), 125);
+}
+
+fn dispatch_run(cli: SandboxCli) -> i32 {
+    let ctx = foundation_context::Ctx::host();
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    let _root = {
+        use foundation_nativeapis::native::vfs::NativeFs;
+        use foundation_nativeapis::shared::vfs::dynfs::DynFs;
+        use foundation_sandbox::cli::hosts::HostRegistryRoot;
+
+        let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        let files = NativeFs::for_host(root.path()).unwrap();
+        let filesystem = DynFs::from_async(files.clone());
+        ctx.store(HostRegistryRoot::discover(&filesystem, |name| {
+            (name == "EWE_SANDBOX_REGISTRY_DIR")
+                .then(|| root.path().join("registry").to_string_lossy().into_owned())
+        }));
+        ctx.store(files);
+        root
+    };
+    crate::pool::block_on(run(ctx, cli))
 }
 
 #[test]

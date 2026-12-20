@@ -50,6 +50,9 @@ mod contract;
 
 mod host_client;
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+mod task_history;
+
 #[cfg(all(
     not(target_family = "wasm"),
     any(

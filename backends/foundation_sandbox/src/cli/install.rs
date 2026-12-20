@@ -73,11 +73,27 @@ pub async fn install(
     let request = prepare_request(task.context(), args)
         .await
         .map_err(TaskError::operation)?;
-    let result = crate::native::install::run(&task, request).await;
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    let task = {
+        let limits = crate::shared::limits::SandboxLimits::default();
+        let ctx = super::task_history::start_local(
+            task.context(),
+            &limits,
+            None,
+            crate::shared::task_history::TaskOperation::Install,
+        )
+        .await?;
+        foundation_tasks::TaskContext::new(ctx)
+    };
+    let result = crate::native::install::run(&task, request)
+        .await
+        .map_err(TaskError::operation);
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    let result = super::task_history::complete_result(task.context(), result).await;
     if task.cancellation().is_cancelled() {
         return Err(TaskError::Cancelled);
     }
-    result.map_err(TaskError::operation)
+    result
 }
 
 async fn prepare_request(

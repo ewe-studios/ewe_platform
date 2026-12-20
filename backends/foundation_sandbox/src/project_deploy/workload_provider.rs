@@ -4,6 +4,7 @@ use std::io::Read as _;
 use std::sync::Arc;
 
 use foundation_context::Ctx;
+use foundation_deployment_cloudflare::deploy::generated_api::WorkerContentDigest;
 use foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits;
 use foundation_deployment_cloudflare::deploy::{
     validate, CloudflareDeployHost, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
@@ -129,6 +130,91 @@ impl WorkerWorkloadDeployer {
             .await?
             .delete_configured_script()
             .await
+    }
+
+    /// Recover the deployment from exact provider content after an interrupted publication.
+    ///
+    /// # Errors
+    /// Rejects a different account, script, active deployment, or module bundle.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn reconcile(
+        &self,
+        host: &PersonalHostKey,
+        endpoint: &str,
+        receipt: &SandboxId,
+        destination: &WorkerPublicationDestination,
+        workload: &WorkerWorkload,
+        publication: Option<&WorkerPublication>,
+        token: Secret,
+    ) -> Result<WorkerPublication, DeployError> {
+        check_destination(host, &workload.project, endpoint, receipt, destination)?;
+        if publication.is_some_and(|known| known.address != destination.address) {
+            return Err(invalid_destination(
+                "the saved publication has a different address",
+            ));
+        }
+        workload
+            .validate(
+                self.bundle_limits.max_part_bytes,
+                self.bundle_limits.max_artifact_bytes,
+                self.bundle_limits.max_modules,
+            )
+            .map_err(|_| invalid_bundle("the saved module declaration is invalid"))?;
+        let modules: Vec<_> = workload
+            .modules
+            .iter()
+            .map(|module| WorkerContentDigest {
+                name: &module.name,
+                media: &module.content_type,
+                length: module.artifact.length,
+                sha256: &module.artifact.sha256,
+            })
+            .collect();
+        let api = self.provider(destination, token).await?;
+        let active = api
+            .reconcile_worker_content(
+                &destination.script,
+                publication.map(|known| known.deployment.as_str()),
+                &modules,
+                self.bundle_limits,
+            )
+            .await?;
+        Ok(WorkerPublication {
+            deployment: active.as_str().to_owned(),
+            address: destination.address.clone(),
+        })
+    }
+
+    /// Continue route setup for a confirmed publication.
+    ///
+    /// # Errors
+    /// Rejects a different account, script, address or deployment.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn resume_route(
+        &self,
+        host: &PersonalHostKey,
+        project: &HostIdentity,
+        endpoint: &str,
+        receipt: &SandboxId,
+        destination: &WorkerPublicationDestination,
+        publication: &WorkerPublication,
+        token: Secret,
+    ) -> Result<(), DeployError> {
+        use foundation_deployment_cloudflare::deploy::DeploymentId;
+
+        check_destination(host, project, endpoint, receipt, destination)?;
+        if publication.address != destination.address || publication.deployment.is_empty() {
+            return Err(invalid_destination(
+                "the recovered publication differs from its route",
+            ));
+        }
+        let api = self.provider(destination, token).await?;
+        api.allow_reconciled_address(
+            &destination.script,
+            DeploymentId::new(publication.deployment.clone()),
+            &destination.address,
+        )
+        .await
     }
 
     async fn provider(

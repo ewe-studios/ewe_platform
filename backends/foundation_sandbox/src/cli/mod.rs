@@ -34,6 +34,9 @@ pub mod storage;
 #[cfg(feature = "deploy-cloudflare-cli")]
 mod personal_worker;
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+mod task_history;
+
 #[cfg(all(feature = "slave", target_os = "linux"))]
 pub mod slave;
 

@@ -63,7 +63,7 @@ fn replacing_a_client_replays_each_writer_without_repeating_writes() {
     first.after_client_sequence = 1;
     let ack = task.synchronize(&first, 16).unwrap();
     assert_eq!(ack.acknowledged_client_sequence, 1);
-    assert!(ack.client_events.is_empty());
+    assert_eq!(ack.client_events, Vec::new());
     let duplicate = task.synchronize(&first, 16).unwrap();
     assert_eq!(duplicate.snapshot.revision, ack.snapshot.revision);
 
@@ -83,8 +83,8 @@ fn replacing_a_client_replays_each_writer_without_repeating_writes() {
     query.after_client_sequence = 1;
     query.after_server_sequence = 1;
     let acknowledged = replacement.synchronize(&query, 16).unwrap();
-    assert!(acknowledged.client_events.is_empty());
-    assert!(acknowledged.events.is_empty());
+    assert_eq!(acknowledged.client_events, Vec::new());
+    assert_eq!(acknowledged.events, Vec::new());
 }
 
 #[test]

@@ -7,3 +7,7 @@ Workbench: sandbox-agent-closure
 ## Assignment
 
 Implement Task 08. The local_deployer worker owns the shared operation model, persistent client store, commands and recovery integration on macOS.
+
+## 1 · active
+
+The Mac passes 214 tests, a separate cancellation test and strict lint. The operator includes tasks. Continue project application and verified fetch coverage.

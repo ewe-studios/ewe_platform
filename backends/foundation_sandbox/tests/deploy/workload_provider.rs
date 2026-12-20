@@ -1,6 +1,7 @@
 //! Check local provider publication. See the guide for the named Worker workflow.
 //!
 //! [Operator guide](../../docs/guides/how-to-deploy-worker-to-project.md)
+//! [Recovery guide](../../docs/guides/how-to-recover-a-sandbox-task.md)
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -46,27 +47,62 @@ const WASM: &[u8] = b"\0asm\x01\0\0\0";
 
 #[derive(Default)]
 pub(crate) struct Provider {
-    exchanges: Mutex<VecDeque<(String, Status, String)>>,
+    exchanges: Mutex<VecDeque<(String, SimpleResponse<SendSafeBody>)>>,
     on_deployment_read: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl Provider {
     pub(crate) fn expect(&self, path: String, status: Status, body: &str) {
-        self.exchanges
-            .lock()
-            .unwrap()
-            .push_back((path, status, body.into()));
+        self.expect_response(
+            path,
+            SimpleResponse::new(
+                status,
+                SimpleHeaders::new(),
+                SendSafeBody::Text(format!(
+                    r#"{{"success":true,"errors":[],"messages":[],"result":{body}}}"#
+                )),
+            ),
+        );
+    }
+
+    fn expect_response(&self, path: String, response: SimpleResponse<SendSafeBody>) {
+        self.exchanges.lock().unwrap().push_back((path, response));
+    }
+
+    pub(crate) fn expect_modules(&self, script: &str, javascript: &[u8]) {
+        let mut body = Vec::new();
+        for (name, media_type, data) in [
+            ("index.js", "application/javascript+module", javascript),
+            ("module.wasm", "application/wasm", WASM),
+        ] {
+            body.extend_from_slice(
+                format!("--stored\r\nContent-Disposition: form-data; name=\"{name}\"\r\nContent-Type: {media_type}\r\n\r\n").as_bytes(),
+            );
+            body.extend_from_slice(data);
+            body.extend_from_slice(b"\r\n");
+        }
+        body.extend_from_slice(b"--stored--\r\n");
+        let mut headers = SimpleHeaders::new();
+        headers.insert(
+            SimpleHeader::CONTENT_TYPE,
+            vec!["multipart/form-data; boundary=stored".into()],
+        );
+        self.expect_response(
+            format!("GET {script}/content/v2"),
+            SimpleResponse::new(Status::OK, headers, SendSafeBody::Bytes(body)),
+        );
+    }
+
+    pub(crate) fn expect_deployment(&self, script: &str, deployment: &str) {
+        self.expect(
+            format!("GET {script}/deployments"),
+            Status::OK,
+            &deployment_body(deployment),
+        );
     }
 
     pub(crate) fn expect_publication(&self, account: &str, script: &str, deployment: &str) {
-        let active = serde_json::json!({"deployments": [{
-            "id": deployment,
-            "created_on": "",
-            "source": "upload",
-            "strategy": "percentage",
-            "versions": [],
-        }]})
-        .to_string();
+        let active = deployment_body(deployment);
         for (method, path, body) in [
             (
                 "GET",
@@ -120,7 +156,7 @@ impl HttpClient for Provider {
             &[format!("Bearer {TOKEN}")]
         );
         assert!(request.extensions.get::<NoRedirects>().is_some());
-        let (expected, status, body) = self.exchanges.lock().unwrap().pop_front().unwrap();
+        let (expected, response) = self.exchanges.lock().unwrap().pop_front().unwrap();
         assert_eq!(
             format!("{} {}", request.method, request.url.path()),
             expected
@@ -144,13 +180,7 @@ impl HttpClient for Provider {
                 action();
             }
         }
-        Ok(SimpleResponse::new(
-            status,
-            SimpleHeaders::new(),
-            SendSafeBody::Text(format!(
-                r#"{{"success":true,"errors":[],"messages":[],"result":{body}}}"#
-            )),
-        ))
+        Ok(response)
     }
 
     async fn send_sse_async(
@@ -196,6 +226,17 @@ impl WebSocketConnector for Provider {
             "the provider has no WebSocket".into(),
         ))
     }
+}
+
+fn deployment_body(deployment: &str) -> String {
+    serde_json::json!({"deployments": [{
+        "id": deployment,
+        "created_on": "",
+        "source": "upload",
+        "strategy": "percentage",
+        "versions": [],
+    }]})
+    .to_string()
 }
 
 pub(crate) struct BuildFixture;
@@ -370,6 +411,47 @@ fn named_publication_verifies_the_candidate_and_uses_scoped_cleanup() {
             .unwrap();
         assert_eq!(result.address, destination.address);
         assert_eq!(result.deployment, "first");
+
+        let recover = |publication| {
+            deployer.reconcile(
+                &host,
+                &endpoint,
+                &receipt,
+                &destination,
+                &work,
+                publication,
+                Secret::new(TOKEN),
+            )
+        };
+        // A lost upload reply requires readback only.
+        provider.expect(subdomain.clone(), Status::OK, r#"{"subdomain":"example"}"#);
+        provider.expect_deployment(&script, "first");
+        provider.expect_modules(&script, JAVASCRIPT);
+        provider.expect_deployment(&script, "first");
+        assert_eq!(recover(None).await.unwrap(), result);
+
+        provider.expect(subdomain.clone(), Status::OK, r#"{"subdomain":"example"}"#);
+        provider.expect_deployment(&script, "first");
+        provider.expect_modules(&script, b"export default [];");
+        assert!(matches!(
+            recover(None).await,
+            Err(DeployError::Conflict { .. })
+        ));
+
+        provider.expect(subdomain.clone(), Status::OK, r#"{"subdomain":"example"}"#);
+        provider.expect_deployment(&script, "changed");
+        assert!(matches!(
+            recover(Some(&result)).await,
+            Err(DeployError::Conflict { .. })
+        ));
+
+        provider.expect(subdomain.clone(), Status::OK, r#"{"subdomain":"example"}"#);
+        provider.expect(
+            format!("GET {script}/deployments"),
+            Status::NotFound,
+            "null",
+        );
+        assert!(recover(None).await.is_err());
 
         provider.expect_publication(&account, &script, "foreign");
         assert!(matches!(

@@ -32,6 +32,7 @@ pub(in super::super) fn worker_client(
         receipts: Mutex::new(receipts.into()),
         selected: Mutex::new(None),
         pending: Mutex::new(BTreeSet::new()),
+        retired: Mutex::new(BTreeSet::new()),
         removed: Mutex::new(Vec::new()),
         contradictory: Mutex::new(None),
     });
@@ -104,6 +105,7 @@ pub(in super::super) struct WorkerState {
     receipts: Mutex<VecDeque<SandboxId>>,
     selected: Mutex<Option<WorkloadResult>>,
     pending: Mutex<BTreeSet<SandboxId>>,
+    retired: Mutex<BTreeSet<SandboxId>>,
     pub(in super::super) removed: Mutex<Vec<SandboxId>>,
     pub(in super::super) contradictory: Mutex<Option<SandboxId>>,
 }
@@ -162,7 +164,9 @@ impl WorkerState {
             id,
             service_address: Some(destination.address),
         };
-        *self.selected.lock().unwrap() = Some(result.clone());
+        if let Some(previous) = self.selected.lock().unwrap().replace(result.clone()) {
+            self.retired.lock().unwrap().insert(previous.id);
+        }
         result
     }
 
@@ -178,16 +182,17 @@ impl WorkerState {
             };
         }
         let mut pending = self.pending.lock().unwrap();
-        let candidates = request
-            .abandon
-            .into_iter()
-            .map(|receipt| {
-                assert_ne!(Some(&receipt), self.selected_id().as_ref());
-                assert!(pending.remove(&receipt));
-                WorkerCleanupCandidate {
-                    destination: self.destination(&receipt),
-                    receipt,
-                }
+        let mut retired = self.retired.lock().unwrap();
+        if let Some(receipt) = request.abandon {
+            assert_ne!(Some(&receipt), self.selected_id().as_ref());
+            assert!(pending.remove(&receipt));
+            retired.insert(receipt);
+        }
+        let candidates = retired
+            .iter()
+            .map(|receipt| WorkerCleanupCandidate {
+                destination: self.destination(receipt),
+                receipt: receipt.clone(),
             })
             .collect();
         let pending = pending
@@ -222,6 +227,7 @@ impl WorkerState {
 
     pub(super) fn ack(&self, request: WorkerCleanupAck) {
         assert_eq!(request.name.as_str(), "web");
+        assert!(self.retired.lock().unwrap().remove(&request.receipt));
         self.removed.lock().unwrap().push(request.receipt);
     }
 

@@ -6,6 +6,8 @@ mod vfs;
 #[cfg(feature = "deploy-cloudflare-cli")]
 mod worker;
 #[cfg(feature = "deploy-cloudflare-cli")]
+pub use worker::recover_worker_task;
+#[cfg(feature = "deploy-cloudflare-cli")]
 pub use worker::{cleanup_worker, stop_workload, WorkerLocalDeployment};
 
 #[cfg(feature = "deploy-cloudflare")]
@@ -610,6 +612,16 @@ where
         });
     }
     progress(DeployProgress::Accepted);
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    crate::native::task_history::record_step(
+        ctx,
+        crate::shared::task_history::TaskStep::Build,
+        requirements
+            .expected_id
+            .clone()
+            .map(|id| crate::shared::task_history::TaskEvidence::Previous { id }),
+    )
+    .await?;
     if let Some(project) = build {
         let builder = ctx.get::<GuestBuild>().ok_or_else(|| {
             io_failure(
@@ -619,6 +631,16 @@ where
         (builder.run)(project, target_arch).await?;
     }
     let prepared = prepare_upload(ctx, files, input, requirements, limits.clone()).await?;
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    crate::native::task_history::record_step(
+        ctx,
+        crate::shared::task_history::TaskStep::Stage,
+        Some(crate::shared::task_history::TaskEvidence::Archive {
+            length: prepared.metadata().length,
+            sha256: prepared.metadata().sha256.clone(),
+        }),
+    )
+    .await?;
     progress(DeployProgress::Packaged {
         bytes: prepared.metadata().length,
     });
@@ -656,9 +678,34 @@ async fn send_and_activate(
         .create_timeout()
         .map(|timeout| ctx.clock().now() + timeout);
     let receipt = stage_upload(frames, provider, limits.create_timeout()).await?;
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    crate::native::task_history::record_step(
+        ctx,
+        crate::shared::task_history::TaskStep::Select,
+        Some(match receipt.id.parse() {
+            Ok(id) => crate::shared::task_history::TaskEvidence::Receipt { receipt: id },
+            Err(_) => crate::shared::task_history::TaskEvidence::NativeReceipt {
+                receipt: receipt.id.clone(),
+            },
+        }),
+    )
+    .await?;
     let timeout = workload_time_remaining(ctx, deadline)?;
     let events = provider.workload_activate(receipt, timeout).await?;
-    finish_activation(ctx, events, deadline, limits, progress).await
+    let result = finish_activation(ctx, events, deadline, limits, progress).await?;
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    crate::native::task_history::record_outcome(
+        ctx,
+        crate::shared::task_history::TaskStep::Select,
+        crate::shared::task_history::TaskState::Running,
+        Some(crate::shared::task_history::TaskEvidence::Selected {
+            id: result.id.clone(),
+            address: None,
+        }),
+        None,
+    )
+    .await?;
+    Ok(result)
 }
 
 async fn stage_upload(

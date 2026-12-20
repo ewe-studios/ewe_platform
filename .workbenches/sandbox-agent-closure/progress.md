@@ -1180,3 +1180,12 @@ The [closure checklist](closure-checklist.md) covers four specifications. Assign
 
 The shared check uses each owner's own project. It requires no cross-owner sign-in attempt.
 [Task 08](tasks/08-operation-history/task.md) adds operation history to the workbench.
+
+## Operation recovery checks on 20 December 2026
+
+The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) describes the new commands.
+The Mac passes 214 tests. The run excludes four network tests.
+A separate test confirms that a replacement client restores a cancellation request.
+The local Worker retains its history after a restart. Two concurrent recovery requests produce one claim.
+The client tests confirm activation after a lost upload response. Cleanup retries preserve the selected deployment.
+Both owners can list workloads. Project A passes all four formats and cleanup. The two-project check continues.

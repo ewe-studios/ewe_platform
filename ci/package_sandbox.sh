@@ -249,7 +249,7 @@ else
     printf 'The archived operator --help command exited with status %s.\n' "$status" >&2
     exit "$status"
 fi
-expected='address-reporter cloudflare create deploy doctor exec exec-result help hosts image install invite kernel kill list migrate-native-storage run serve stop'
+expected='address-reporter cloudflare create deploy doctor exec exec-result help hosts image install invite kernel kill list migrate-native-storage run serve stop tasks'
 commands=$(awk '/^Commands:/{commands=1;next} /^Options:/{commands=0} commands && NF {print $1}' "$stage/operator-help.log" |
     LC_ALL=C sort | paste -sd ' ' -)
 if [[ "$commands" != "$expected" ]]; then

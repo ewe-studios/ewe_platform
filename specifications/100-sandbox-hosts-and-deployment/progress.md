@@ -3029,14 +3029,21 @@ Deployment records link verified receipts and selections. Recovery claims requir
 A cancel claim can retire only its recorded inactive candidate.
 On macOS, the 42 control plane contract tests pass. The locked WebAssembly build check passes.
 The tests confirm event replay, claim exclusion, exact workload scope, and cancellation scope.
+The [local Worker fixture](../../infrastructure/sandbox_worker/test/task-history.mjs) preserves receipt history across a runtime restart.
+A different authenticated subject sees no tasks.
+Two concurrent cancellation requests produce one claim. Only the recorded inactive candidate can pass cleanup.
+The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) covers the operator workflow.
 The [task plan](../../.workbenches/sandbox-agent-closure/tasks/08-operation-history/task.md) defines the verification and remaining operations.
 
 ## Hosted publication check on 20 December 2026
 
 On macOS, the first owner renews the session and lists workloads with the existing alias.
-The second callback ends without confirmation. Its saved registration stays in place.
+The second project's first renewal ends without a callback. Its saved registration stays in place.
 Both project bindings match the approved owners and plane keys. Preview addresses remain disabled.
 The local upload check preserves the metadata and updates the Worker module for each project.
-The first project update stops during the account subdomain read. Neither project receives a Worker write.
-The hosted four-format check remains open under #2666.
+The first update stops during the account subdomain read. A read-only check then confirms the same request works.
+A retry updates the first Worker and preserves its Durable Object namespaces, owner binding and exposure settings.
+Python, JavaScript, split WebAssembly and Rust return their expected responses on the first project.
+Each test workload stops. The first project lists no workloads after each test.
+The two-project overlap check remains open under #2666.
 See the [remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).

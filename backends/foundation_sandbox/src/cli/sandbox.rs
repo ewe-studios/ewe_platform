@@ -97,6 +97,9 @@ pub enum SandboxCommand {
     /// Register a sandbox control plane.
     #[cfg(feature = "deploy-cloudflare-cli")]
     Hosts(crate::cli::hosts::HostsArgs),
+    /// Inspect and recover saved operations.
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    Tasks(crate::cli::task_history::TasksArgs),
     /// Install or check the tools for this host.
     #[cfg(feature = "installer")]
     Install(crate::cli::install::InstallArgs),
@@ -787,7 +790,126 @@ impl LocalSandboxCommandEnv {
 /// Run one sandbox command and return its process exit code.
 #[must_use]
 pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    if let Some((host, workload, operation)) = command_task(&ctx, &cli.command) {
+        let limits = SandboxLimits::default();
+        let opened =
+            crate::cli::task_history::start(&ctx, &limits, host.as_ref(), workload, operation)
+                .await;
+        let ctx = match opened {
+            Ok(ctx) => ctx,
+            Err(error) => {
+                eprintln!("ewe_sandbox: {error}");
+                return i32::from(error.exit_code());
+            }
+        };
+        if let Err(error) = crate::native::task_history::record_step(
+            &ctx,
+            crate::shared::task_history::TaskStep::Execute,
+            None,
+        )
+        .await
+        {
+            return named_failure(&error);
+        }
+        let status = Box::pin(dispatch(ctx.clone(), cli.command)).await;
+        return match crate::cli::task_history::finish(&ctx, status == 0).await {
+            Ok(()) => status,
+            Err(error) => {
+                eprintln!("ewe_sandbox: {error}");
+                i32::from(error.exit_code())
+            }
+        };
+    }
     Box::pin(dispatch(ctx, cli.command)).await
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+fn command_task<'a>(
+    ctx: &Ctx,
+    command: &'a SandboxCommand,
+) -> Option<(
+    Option<HostName>,
+    Option<&'a crate::shared::ids::SlaveName>,
+    crate::shared::task_history::TaskOperation,
+)> {
+    use crate::shared::task_history::TaskOperation;
+
+    let selection = match command {
+        SandboxCommand::Create(args) => (
+            args.connect
+                .host
+                .clone()
+                .or_else(|| Some(HostName::local())),
+            args.name.as_ref(),
+            TaskOperation::Create,
+        ),
+        SandboxCommand::Run(args) => (
+            args.connect
+                .host
+                .clone()
+                .or_else(|| Some(HostName::local())),
+            None,
+            TaskOperation::Run,
+        ),
+        SandboxCommand::Exec(args) => (
+            history_host(ctx, &args.connect),
+            args.name.as_ref(),
+            TaskOperation::Exec,
+        ),
+        SandboxCommand::ExecResult(args) => (
+            args.connect
+                .host
+                .clone()
+                .or_else(|| Some(HostName::local())),
+            None,
+            TaskOperation::Fetch,
+        ),
+        SandboxCommand::List(args) => (
+            args.host.clone().or_else(|| Some(HostName::local())),
+            None,
+            TaskOperation::List,
+        ),
+        SandboxCommand::Stop(args) => (
+            history_host(ctx, &args.target.connect),
+            args.target.name.as_ref(),
+            TaskOperation::Stop,
+        ),
+        SandboxCommand::Kill(args) => (
+            history_host(ctx, &args.connect),
+            args.name.as_ref(),
+            TaskOperation::Kill,
+        ),
+        SandboxCommand::Hosts(args) => (Some(HostName::local()), None, args.task_operation()),
+        SandboxCommand::Cloudflare(_) => (Some(HostName::local()), None, TaskOperation::Register),
+        #[cfg(feature = "artifacts-remote")]
+        SandboxCommand::Kernel(_) => (Some(HostName::local()), None, TaskOperation::Build),
+        #[cfg(feature = "images")]
+        SandboxCommand::Image(args) => {
+            let operation = match args.command {
+                ImageCommand::List | ImageCommand::Verify { .. } => TaskOperation::List,
+                ImageCommand::Rm(_) => TaskOperation::Remove,
+                ImageCommand::Import(_) => TaskOperation::Upload,
+                #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+                ImageCommand::BuildResult(_) => TaskOperation::Fetch,
+                #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
+                ImageCommand::BuildCancel(_) => TaskOperation::Cleanup,
+                _ => TaskOperation::Build,
+            };
+            (Some(HostName::local()), None, operation)
+        }
+        _ => return None,
+    };
+    Some(selection)
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+fn history_host(ctx: &Ctx, connect: &HostConnectArgs) -> Option<HostName> {
+    if connect.uses_named_route(ctx) {
+        connect.host.clone()
+    } else {
+        Some(HostName::local())
+    }
 }
 
 async fn dispatch(ctx: Ctx, command: SandboxCommand) -> i32 {
@@ -820,6 +942,10 @@ async fn dispatch(ctx: Ctx, command: SandboxCommand) -> i32 {
         }
         #[cfg(feature = "deploy-cloudflare-cli")]
         SandboxCommand::Hosts(args) => crate::cli::hosts::run(ctx, args, limits).await,
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        SandboxCommand::Tasks(args) => {
+            crate::cli::task_history::dispatch(&ctx, args, &limits).await
+        }
         SandboxCommand::Run(args) => run_command(ctx, args, limits).await,
         SandboxCommand::Serve(args) => serve_command(ctx, args, limits).await,
         #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
@@ -2326,6 +2452,20 @@ async fn list_command(ctx: Ctx, args: HostConnectArgs, limits: SandboxLimits) ->
         Ok(provider) => provider,
         Err(code) => return code,
     };
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    if !args.uses_direct_endpoint() {
+        use crate::shared::task_history::{TaskEvidence, TaskStep};
+
+        if let Err(error) = crate::native::task_history::record_step(
+            &ctx,
+            TaskStep::Read,
+            Some(TaskEvidence::SandboxList),
+        )
+        .await
+        {
+            return named_failure(&error);
+        }
+    }
     match provider.list().await {
         Ok(sandboxes) => {
             for sandbox in sandboxes {

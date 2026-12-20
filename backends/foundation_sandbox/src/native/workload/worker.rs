@@ -1,5 +1,8 @@
 //! Publish a named Worker with the local Deployer.
 
+mod recovery;
+pub use recovery::recover_worker_task;
+
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -11,6 +14,7 @@ use futures::StreamExt as _;
 use crate::host_client::{
     HostEndpoint, HostIdentity, HostName, NamedHostClient, NamedHostError, WorkloadRoute,
 };
+use crate::native::task_history::{record_cleanup, record_outcome, record_step};
 use crate::project_deploy::workload_provider::WorkerWorkloadDeployer;
 use crate::shared::control::{ExitReport, SandboxProvider};
 use crate::shared::error::SandboxError;
@@ -22,6 +26,7 @@ use crate::shared::ids::{DriverId, SandboxId, SlaveName};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::personal_host::PersonalHostKey;
 use crate::shared::sandboxfile::WorkerBase;
+use crate::shared::task_history::{TaskEvidence, TaskReason, TaskState, TaskStep};
 use crate::shared::worker_workload::{
     WorkerCleanupAck, WorkerCleanupRequest, WorkerPublicationDestination, WorkerPublicationTarget,
 };
@@ -132,6 +137,12 @@ pub(super) async fn deploy_worker(
     }
     let previous = preflight.existing_id;
     requirements.expected_id.clone_from(&previous);
+    record_step(
+        ctx,
+        TaskStep::Build,
+        previous.clone().map(|id| TaskEvidence::Previous { id }),
+    )
+    .await?;
     let builder = ctx
         .get::<WorkerBuild>()
         .ok_or_else(|| io_failure("the client has no Worker builder"))?;
@@ -156,6 +167,14 @@ pub(super) async fn deploy_worker(
         return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
     }
     check_cancellation(ctx)?;
+    record_step(
+        ctx,
+        TaskStep::Stage,
+        Some(TaskEvidence::Build {
+            manifest: prepared.manifest.clone(),
+        }),
+    )
+    .await?;
     let length = prepared.archive.length;
     let header = WorkloadBegin {
         requirements,
@@ -194,6 +213,16 @@ pub(super) async fn deploy_worker(
         .filter(|_| receipt.worker_publication.is_none())
         .ok_or(NamedHostError::Sandbox(SandboxError::Unauthorized))?;
     scope.check_destination(&id, destination)?;
+    record_step(
+        ctx,
+        TaskStep::Publish,
+        Some(TaskEvidence::Provider {
+            receipt: id.clone(),
+            destination: destination.clone(),
+            publication: None,
+        }),
+    )
+    .await?;
     progress(DeployProgress::WorkerReserved {
         receipt: id.clone(),
     });
@@ -218,27 +247,50 @@ pub(super) async fn deploy_worker(
             ));
         }
     };
-    receipt.worker_publication = Some(
-        local
-            .deployer
-            .publish(
+    let published = local
+        .deployer
+        .publish(
+            ctx,
+            scope.host,
+            scope.endpoint,
+            &id,
+            destination,
+            &prepared.manifest,
+            &prepared.modules,
+            token,
+        )
+        .await;
+    let publication = match published {
+        Ok(publication) => publication,
+        Err(error) => {
+            record_outcome(
                 ctx,
-                scope.host,
-                scope.endpoint,
-                &id,
-                destination,
-                &prepared.manifest,
-                &prepared.modules,
-                token,
+                TaskStep::Publish,
+                TaskState::Blocked,
+                None,
+                Some(TaskReason::ProviderOutcomeUnknown),
             )
-            .await
-            .map_err(|error| {
-                worker_error(
-                    "publish the Worker",
-                    format_args!("{error}. Receipt {id} requires confirmation before cleanup"),
-                )
-            })?,
-    );
+            .await?;
+            return Err(worker_error(
+                "publish the Worker",
+                format_args!("{error}. Receipt {id} requires confirmation before cleanup"),
+            ));
+        }
+    };
+    record_outcome(
+        ctx,
+        TaskStep::Publish,
+        TaskState::Running,
+        Some(TaskEvidence::Provider {
+            receipt: id.clone(),
+            destination: destination.clone(),
+            publication: Some(publication.clone()),
+        }),
+        None,
+    )
+    .await?;
+    record_step(ctx, TaskStep::Select, None).await?;
+    receipt.worker_publication = Some(publication);
 
     let result = complete(
         ctx,
@@ -251,6 +303,17 @@ pub(super) async fn deploy_worker(
         deadline,
         limits,
         progress,
+    )
+    .await?;
+    record_outcome(
+        ctx,
+        TaskStep::Select,
+        TaskState::Running,
+        Some(TaskEvidence::Selected {
+            id: result.id.clone(),
+            address: result.service_address.clone(),
+        }),
+        None,
     )
     .await?;
     client
@@ -423,11 +486,29 @@ pub async fn stop_workload(
     } else {
         None
     };
+    record_step(
+        ctx,
+        TaskStep::Stop,
+        Some(TaskEvidence::Previous {
+            id: saved.id.clone(),
+        }),
+    )
+    .await?;
     let report = if kill {
         provider.kill(saved.id.clone()).await?
     } else {
         provider.stop(saved.id.clone()).await?
     };
+    record_outcome(
+        ctx,
+        TaskStep::Stop,
+        TaskState::Running,
+        Some(TaskEvidence::Removed {
+            id: saved.id.clone(),
+        }),
+        None,
+    )
+    .await?;
     if let Some(scope) = worker_scope {
         match claim_cleanup(ctx, provider, &scope, name, None, None).await {
             Ok(_) | Err(NamedHostError::Sandbox(SandboxError::UnsupportedCapability { .. })) => {}
@@ -492,6 +573,13 @@ async fn claim_cleanup(
     abandon: Option<SandboxId>,
     protected: Option<&SandboxId>,
 ) -> Result<Vec<SandboxId>, NamedHostError> {
+    record_cleanup(
+        ctx,
+        abandon
+            .clone()
+            .map(|receipt| TaskEvidence::Receipt { receipt }),
+    )
+    .await?;
     let batch = provider
         .worker_cleanup_claim(WorkerCleanupRequest {
             name: name.clone(),
@@ -524,24 +612,58 @@ async fn claim_cleanup(
         .ok_or(NamedHostError::ServicesMissing)?;
     let token = (local.credential)(scope.host)?;
     for candidate in batch.candidates {
-        local
-            .deployer
-            .cleanup(
-                scope.host,
-                scope.project,
-                scope.endpoint,
-                &candidate.receipt,
-                &candidate.destination,
-                token.clone(),
+        record_cleanup(
+            ctx,
+            Some(TaskEvidence::Provider {
+                receipt: candidate.receipt.clone(),
+                destination: candidate.destination.clone(),
+                publication: None,
+            }),
+        )
+        .await?;
+        let result = async {
+            local
+                .deployer
+                .cleanup(
+                    scope.host,
+                    scope.project,
+                    scope.endpoint,
+                    &candidate.receipt,
+                    &candidate.destination,
+                    token.clone(),
+                )
+                .await
+                .map_err(|error| worker_error("remove the inactive Worker", error))?;
+            provider
+                .worker_cleanup_ack(WorkerCleanupAck {
+                    name: name.clone(),
+                    receipt: candidate.receipt.clone(),
+                })
+                .await
+                .map_err(NamedHostError::from)
+        }
+        .await;
+        if let Err(error) = result {
+            record_outcome(
+                ctx,
+                TaskStep::Cleanup,
+                TaskState::Waiting,
+                None,
+                Some(TaskReason::CleanupPending),
             )
-            .await
-            .map_err(|error| worker_error("remove the inactive Worker", error))?;
-        provider
-            .worker_cleanup_ack(WorkerCleanupAck {
-                name: name.clone(),
-                receipt: candidate.receipt,
-            })
             .await?;
+            return Err(error);
+        }
+        record_outcome(
+            ctx,
+            TaskStep::Cleanup,
+            TaskState::Running,
+            Some(TaskEvidence::Removed {
+                id: candidate.receipt,
+            }),
+            None,
+        )
+        .await?;
     }
     Ok(pending)
 }

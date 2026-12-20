@@ -2022,5 +2022,7 @@ Keep the original operation and workload on the task. A recovery claim cannot re
 The provider plane name comes from the verified owner binding. The local alias comes from the saved registration.
 The project template also contains a placeholder name. The operator rejects that name before a provider write.
 After the first session renewal, the operator reaches the account subdomain read and reports transport status zero.
-A provider settings read through a separate client succeeds. The transport failure alone does not identify its cause.
+An authenticated native client reads the subdomain response with the same transport and redirect policy.
+The generated subdomain request also succeeds in a read-only check with the operator's compiled dependencies.
+The protected update succeeds on a retry with the same verified inputs. The transport status alone does not identify the earlier failure.
 A callback that ends without confirmation leaves the second session renewal unverified.
