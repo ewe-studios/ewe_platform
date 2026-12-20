@@ -374,3 +374,7 @@ Verified the signed package checks and GitHub commit 6e1967b1e. Continue operati
 ## 90 · active
 
 The personal Worker checks owner authority before agent dispatch. Both local authorization fixtures pass. The agent_pair worker prepares the independent agent and model check. The task history worker connects remaining server events.
+
+## 91 · active
+
+The local exact-history model check passes. Both hosted model routes return the expected streams. Agent A awaits owner registration. The latest audit remains pending. Issue #2747 tracks the Windows guest shell check.

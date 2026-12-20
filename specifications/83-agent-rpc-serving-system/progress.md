@@ -810,7 +810,8 @@ It checks session pairing, restart and foreign binding rejection.
 [Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) tracks the owner check before agent dispatch.
 
 The positive-only runner checks two personal AgentService Workers and two model Workers on Apple M5 with macOS 27.2.1.
-The Workers use Wrangler 4.170.0. The preview WebAssembly digest is `7abb63c440f78783b7c252274a6a56d03c6d19e31e56ef54a85b856b7c5341f6`.
+The Workers use Wrangler 4.170.0. The local build starts from `1816157fd` in the closure worktree.
+The WebAssembly digest is `9ecc4088a672d157dca03463839b0df2c6f1fa3c218cd18f0d4ac32aec335ae8`.
 Both services create the same agent name. Three turns return the exact owner replies and one completion each.
 The first model sees its original prompt and answer on the repeat turn. The second model sees only its own prompt.
 Both agent lists are empty after teardown. All four local Workers close.
