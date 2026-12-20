@@ -2955,3 +2955,12 @@ The live check excludes signed cross-owner requests and publication of JavaScrip
 The Mac uses a separate client for the [cross-owner check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).
 The browser callback times out after 600 seconds. The client saves no registration. Both original registrations remain intact.
 Issue #2666 tracks the publication service that the other three workload formats need.
+
+## Access email delivery check on 20 December 2026
+
+A read-only policy check confirms that the second project permits its owner's exact email address.
+The first project's exact-email allow policy excludes that address.
+On macOS, the second owner receives a code and completes sign-in with a fresh private client.
+The operator saves the temporary registration. The check removes that client directory and preserves both permanent registrations.
+This confirms code delivery for the permitted project. The check sends no signed cross-owner request.
+[Access email delivery check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-access-email-delivery)

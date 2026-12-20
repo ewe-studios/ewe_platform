@@ -138,6 +138,33 @@ The preflight rejects a different base digest or an unapproved startup command b
 The active name continues to serve its previous program after a rejection.
 Worker module publication through a configured project authority remains pending.
 
+### Check Access email delivery
+
+Use the Mac with the preview operator. Ask the provider operator to check the application's exact-email allow policy.
+Use the project that lists the test owner's email. Create a private client directory for this check.
+Set `plane` and `endpoint` to the permitted project's logical name and protected address before you run the command.
+
+```sh
+(
+  umask 077
+  client_dir=$(mktemp -d) || exit 1
+  printf 'Temporary client directory: %s\n' "$client_dir"
+  EWE_SANDBOX_CONFIG_DIR="$client_dir" EWE_SANDBOX_REGISTRY_DIR="$client_dir/registry" \
+    ewe_sandbox hosts add cloudflare "$plane" --endpoint "$endpoint" --with-cf-access
+)
+```
+
+Enter the permitted owner's email in the browser. Enter the received code in the same prompt.
+Expect the command to complete registration. Remove the temporary client directory and its saved sign-in after the check.
+Keep both permanent client directories and Access policies in place.
+
+Cloudflare sends codes only to addresses that an Access policy allows. The browser shows the same delivery message for blocked addresses.
+An owner outside the policy cannot complete this email sign-in or send a signed request through it.
+A callback timeout alone does not establish an Access denial. [Cloudflare one-time code behavior](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)
+
+The 20 December 2026 check verifies sign-in for the permitted owner on the second project on macOS.
+The operator saves the temporary registration. The check removes that client directory and keeps both permanent registrations.
+
 ## Deploy a project directory
 
 Put a `Sandboxfile` and the files it uses in the same project directory.
