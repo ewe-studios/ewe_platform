@@ -2,7 +2,7 @@
 
 ## Context
 
-Kit registers `AttachmentStory` for this component. Compare all five sections. These scenarios describe proposed Foundation outcomes.
+Kit registers `AttachmentStory` for this component. Compare all five sections. The [Mac comparison](../checks/04-acceptance/desktop/results.md) links both delivery modes.
 
 ## Actions
 
@@ -553,3 +553,15 @@ Keep a capture for each layout. The source links identify examples only.
 | Preview card | Open targets the file in the preview. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/attachment_story.rs#L202-L232) |
 | Sizes | Read large.pdf, medium.pdf, small.csv and xsmall.txt in order. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/attachment_story.rs#L235-L257) |
 | Custom style | Play overlays the image below the full-width accent file. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/attachment_story.rs#L260-L298) |
+
+## Desktop observations
+
+Compare the [Kit images](../research/01-source.md#reference-images) with the Mac captures.
+
+![Composer and Lifecycle](../checks/04-acceptance/desktop/local/Light-Top.png)
+
+![Preview card](../checks/04-acceptance/desktop/local/Light-Scroll.png)
+
+![Sizes and Custom style](../checks/04-acceptance/desktop/local/Light-Bottom.png)
+
+![Dark appearance](../checks/04-acceptance/desktop/local/Dark-Top.png)

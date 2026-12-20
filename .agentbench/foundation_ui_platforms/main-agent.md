@@ -762,3 +762,7 @@ All 91 AlertDialog desktop checks pass after the last spacing correction. Three 
 ## 177 · active
 
 The audit confirms one draft file and no published gallery tests. Separate workers implement desktop rendering, the five gallery sections and the acceptance checks.
+
+## 178 · active
+
+The Mac captures show the five sections. All 110 gallery tests pass. The combined preview build continues.

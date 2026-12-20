@@ -27,8 +27,53 @@ use foundation_ui_wire::{
 
 use super::named;
 
+mod attachment;
 mod editors;
 mod live;
+
+struct Panel {
+    server: SessionServer,
+    connection: Connection,
+    view: RefStore,
+    frame: Vec<u8>,
+}
+
+impl Panel {
+    async fn open(name: &str) -> Self {
+        let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+        let connection = Connection::stateless(
+            ClientCaps::native_current(Platform::Desktop),
+            MountSurface::Native,
+            7,
+        );
+        let mut view = RefStore::new();
+        assert!(view.receive(
+            &server
+                .dispatch(&connection, "server:component_catalog", None)
+                .await
+        ));
+        let frame = named_action_at(&server, &connection, &view, name).await;
+        assert!(view.receive(&frame));
+        Self {
+            server,
+            connection,
+            view,
+            frame,
+        }
+    }
+
+    async fn tap(&mut self, name: &str) {
+        self.frame = signed_panel_tap(
+            &self.server,
+            &self.connection,
+            &self.frame,
+            &self.view,
+            name,
+        )
+        .await;
+        assert!(self.view.receive(&self.frame), "Apply {name}");
+    }
+}
 
 struct SessionServer {
     ctx: Ctx,

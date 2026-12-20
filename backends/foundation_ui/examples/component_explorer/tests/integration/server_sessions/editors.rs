@@ -1,55 +1,8 @@
 //! Check the editor documents that the server sends after each signed action.
 
-use super::{
-    named, named_action_at, signed_action, signed_field_input, signed_panel_tap, ClientCaps,
-    Connection, MountSurface, Platform, RefStore, SessionConfig, SessionServer,
-};
+use super::{named, signed_action, signed_field_input, Panel, RefStore};
 use foundation_core::valtron::valtron_test;
 use serde_json::Value;
-
-struct Panel {
-    server: SessionServer,
-    connection: Connection,
-    view: RefStore,
-    frame: Vec<u8>,
-}
-
-impl Panel {
-    async fn open(name: &str) -> Self {
-        let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
-        let connection = Connection::stateless(
-            ClientCaps::native_current(Platform::Desktop),
-            MountSurface::Native,
-            7,
-        );
-        let mut view = RefStore::new();
-        assert!(view.receive(
-            &server
-                .dispatch(&connection, "server:component_catalog", None)
-                .await
-        ));
-        let frame = named_action_at(&server, &connection, &view, name).await;
-        assert!(view.receive(&frame));
-        Self {
-            server,
-            connection,
-            view,
-            frame,
-        }
-    }
-
-    async fn tap(&mut self, name: &str) {
-        self.frame = signed_panel_tap(
-            &self.server,
-            &self.connection,
-            &self.frame,
-            &self.view,
-            name,
-        )
-        .await;
-        assert!(self.view.receive(&self.frame), "Apply {name}");
-    }
-}
 
 #[valtron_test]
 async fn signed_editor_keeps_the_edited_buffer_across_font_and_tab_changes() {
