@@ -1,17 +1,15 @@
-#[derive(Clone, Copy)]
-pub(super) enum Control {
-    Locked,
-    Save,
-    Finish,
-}
-
-pub(super) struct SaveState {
-    pub count_text: Option<String>,
-    pub status: Option<String>,
+#[derive(Debug, PartialEq)]
+pub(super) struct PressState {
+    pub title: String,
+    pub label: String,
+    pub center: (f32, f32),
+    pub size: (f32, f32),
+    pub unexpected: Vec<&'static str>,
 }
 
 pub(super) trait ButtonPanel {
-    async fn press_enter(&mut self, control: Control) -> bool;
-    async fn click(&mut self, control: Control);
-    async fn save_state(&mut self) -> SaveState;
+    async fn focus_press_me(&mut self) -> bool;
+    async fn hold(&mut self);
+    async fn release(&mut self);
+    async fn state(&mut self) -> PressState;
 }

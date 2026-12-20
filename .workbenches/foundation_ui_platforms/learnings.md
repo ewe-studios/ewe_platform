@@ -11,6 +11,9 @@ The progress track uses the theme color with 20 percent opacity.
 Padding on Link and Text adds one 48-point row in Icons and 13 points in Outline. Keep both controls at their natural size.
 A 20 percent fill at 80 percent opacity gives a visible 16 percent fill.
 
+The draft loads artwork before it opens the simulated desktop. Its original compilation error did not recur.
+The simulated font puts the first Icons control at x288. Kit shows x307. Check both themes on the live Mac.
+
 ## Bubble desktop on 20 December 2026
 
 The editable preview changes its reaction count. Kit keeps both gallery counts fixed.

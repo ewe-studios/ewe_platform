@@ -842,3 +842,7 @@ The native tests cover pending Save, color, joined buttons and the press shadow.
 ## 197 · active
 
 All twelve Button frames match Kit in both modes. Continue the Save preview and independent Date Picker checks.
+
+## 198 · active
+
+All Button, Carousel and Date Picker checks pass across focused runs. Both clients connect. The Mac lock blocks live comparison for issue 2780.

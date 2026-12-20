@@ -31,6 +31,7 @@ mod attachment;
 mod badge;
 mod breadcrumb;
 mod bubble;
+mod button;
 mod editors;
 mod live;
 

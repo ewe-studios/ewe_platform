@@ -16,6 +16,47 @@ use crate::{
 async fn variants_fit_the_panel_at_both_review_widths() {
     for server in [false, true] {
         let mut desktop = open_gallery(server).await;
+        desktop.resize(size(px(1141.), px(1399.)));
+        // The continuation image scrolls the detail up by 961 pixels.
+        for (section, top, height) in [
+            ("pressed", 232., 66.),
+            ("variants", 397., 114.),
+            ("icons", 610., 66.),
+            ("progress", 775., 66.),
+            ("outline", 940., 149.),
+            ("dropdown", 1188., 114.),
+            ("horizontal", 1382., 66.),
+            ("vertical", 1528., 130.),
+            ("selection", 1757., 66.),
+            ("icon-only", 1922., 66.),
+            ("custom-size", 2087., 58.),
+            ("custom-color", 2225., 66.),
+        ] {
+            let region = desktop
+                .named_bounds(&format!("button-section-{section}-frame"))
+                .unwrap();
+            assert_eq!(region.origin, gpui::point(px(271.), px(top)), "{section}");
+            assert_eq!(region.size, size(px(854.), px(height)), "{section}");
+        }
+        let mut previous = None;
+        for id in [
+            "button-icon-1",
+            "button-icon-2",
+            "button-icon-3",
+            "button-icon-4",
+            "button-icon-5-ghost",
+            "button-icon-6-link",
+            "button-icon-6-text",
+        ] {
+            let bounds = desktop.named_bounds(id).unwrap();
+            assert_eq!(bounds.center().y, px(643.), "{id}");
+            if let Some(right) = previous {
+                assert_eq!(bounds.left(), right + px(16.), "{id}");
+            }
+            previous = Some(bounds.right());
+        }
+        let first = desktop.named_bounds("icon-button-primary").unwrap();
+        assert_eq!(first.center(), gpui::point(px(578.), px(1955.)));
         for width in REVIEW_WIDTHS {
             desktop.resize(size(px(width), px(760.)));
             let panel = desktop
@@ -36,29 +77,24 @@ async fn variants_fit_the_panel_at_both_review_widths() {
 }
 
 #[valtron_test]
-async fn compact_height_busy_indicators_and_reset_follow_option_changes() {
+async fn compact_width_busy_indicators_and_reset_follow_option_changes() {
     use GalleryOption::{Compact, Disabled, Loading, Selected};
 
     let primary = control_name(Control::Variant(Variant::Primary));
     for server in [false, true] {
         let mut desktop = open_gallery(server).await;
-        let normal = desktop
-            .named_bounds(primary)
-            .expect("Measure Primary")
-            .size
-            .height;
-        for option in [Disabled, Loading, Selected, Compact] {
+        let normal = desktop.named_bounds(primary).unwrap().size;
+        for option in [Disabled, Loading, Selected] {
             enter(&mut desktop, Control::Option(option));
         }
-        let compact = desktop
-            .named_bounds(primary)
-            .expect("Measure compact Primary")
-            .size
-            .height;
+        let busy = desktop.named_bounds(primary).unwrap().size;
+        enter(&mut desktop, Control::Option(Compact));
+        let compact = desktop.named_bounds(primary).unwrap().size;
         assert!(
-            compact < normal,
-            "Compact Primary is shorter, server = {server}"
+            compact.width < busy.width,
+            "Compact Primary is narrower, server = {server}"
         );
+        assert_eq!(compact.height, busy.height);
 
         enter(&mut desktop, Control::Option(Disabled));
         for example in &VARIANTS {
@@ -71,15 +107,15 @@ async fn compact_height_busy_indicators_and_reset_follow_option_changes() {
 
         enter(&mut desktop, Control::Option(Loading));
         enter(&mut desktop, Control::Variant(Variant::Primary));
-        enter(&mut desktop, Control::Reset);
+        enter(&mut desktop, Control::Option(Compact));
+        enter(&mut desktop, Control::Option(Selected));
         assert_eq!(
             desktop
                 .named_bounds(primary)
                 .expect("Measure reset Primary")
-                .size
-                .height,
+                .size,
             normal,
-            "Reset restores Primary height, server = {server}"
+            "Reset restores Primary size, server = {server}"
         );
     }
 }
@@ -169,7 +205,7 @@ async fn final_reference_example_scrolls_into_the_pointer_region() {
 }
 
 #[valtron_test]
-async fn primary_height_increases_with_each_size_at_both_review_widths() {
+async fn primary_matches_each_kit_height_at_both_review_widths() {
     let primary = control_name(Control::Variant(Variant::Primary));
     for server in [false, true] {
         let mut desktop = open_gallery(server).await;
@@ -184,13 +220,12 @@ async fn primary_height_increases_with_each_size_at_both_review_widths() {
         }
         for width in REVIEW_WIDTHS {
             desktop.resize(size(px(width), px(760.)));
-            let mut previous = px(0.);
+
             for button_size in SIZES {
-                let minimum = match button_size {
-                    ButtonSize::ExtraSmall => px(24.),
-                    ButtonSize::Small => px(30.),
-                    ButtonSize::Medium => px(38.),
-                    ButtonSize::Large => px(46.),
+                let expected = match button_size {
+                    ButtonSize::ExtraSmall => px(20.),
+                    ButtonSize::Small => px(24.),
+                    ButtonSize::Medium | ButtonSize::Large => px(32.),
                 };
                 enter(&mut desktop, Control::Size(button_size));
                 let height = desktop
@@ -198,17 +233,14 @@ async fn primary_height_increases_with_each_size_at_both_review_widths() {
                     .expect("Measure Primary")
                     .size
                     .height;
-                assert!(
-                    height >= minimum && height > previous,
-                    "{button_size:?} at width {width}: height {height:?}, minimum {minimum:?}, previous {previous:?}"
-                );
-                previous = height;
+                assert_eq!(height, expected, "{button_size:?} at width {width}");
             }
         }
     }
 }
 
 fn enter(desktop: &mut HeadlessDesktop, control: Control) {
+    crate::simulated_button_variants::show_choices(desktop, control);
     let name = control_name(control);
     assert!(desktop.enter_named(name), "Activate {name}");
     desktop.redraw();

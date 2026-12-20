@@ -1,4 +1,4 @@
-use super::protocol::{ButtonPanel, Control};
+use super::protocol::{ButtonPanel, PressState};
 
 pub(super) struct ButtonDsl<'a, D> {
     panel: &'a mut D,
@@ -9,77 +9,32 @@ impl<'a, D: ButtonPanel> ButtonDsl<'a, D> {
         Self { panel }
     }
 
-    pub(super) async fn given_save_has_not_started(&mut self) {
-        self.then_the_accepted_count_is(0).await;
+    pub(super) async fn given_press_me_has_focus(&mut self) -> PressState {
+        assert!(self.panel.focus_press_me().await);
+        let state = self.panel.state().await;
+        assert_eq!(state.title, "Button");
+        assert_eq!(state.label, "Press me");
+        assert!(state.size.0 > 0. && state.size.1 > 0.);
+        state
     }
 
-    pub(super) async fn given_locked_and_finish_have_rejected_input(&mut self) {
-        self.given_save_has_not_started().await;
-        let locked_accepted = self.panel.press_enter(Control::Locked).await;
-        Self::then_enter_is_rejected(locked_accepted);
-        let finish_accepted = self.panel.press_enter(Control::Finish).await;
-        Self::then_enter_is_rejected(finish_accepted);
-        self.panel.click(Control::Locked).await;
-        self.then_the_accepted_count_is(0).await;
+    pub(super) async fn when_held(&mut self) {
+        self.panel.hold().await;
+    }
+    pub(super) async fn when_released(&mut self) {
+        self.panel.release().await;
     }
 
-    pub(super) async fn given_save_is_in_progress(&mut self) {
-        self.given_save_has_not_started().await;
-        assert!(self.panel.press_enter(Control::Save).await);
-        self.then_the_accepted_count_is(1).await;
-        self.then_save_is_in_progress().await;
-    }
-
-    pub(super) async fn given_save_rejected_a_second_activation(&mut self) {
-        self.given_save_is_in_progress().await;
-        let accepted = self.panel.press_enter(Control::Save).await;
-        Self::then_enter_is_rejected(accepted);
-        self.then_the_accepted_count_is(1).await;
-        self.then_save_is_in_progress().await;
-    }
-
-    pub(super) async fn given_save_has_completed(&mut self) {
-        self.given_save_rejected_a_second_activation().await;
-        self.panel.click(Control::Finish).await;
-        self.then_the_accepted_count_is(2).await;
-        self.then_no_save_is_in_progress().await;
-    }
-
-    pub(super) async fn when_i_press_enter_on(&mut self, control: Control) -> bool {
-        self.panel.press_enter(control).await
-    }
-
-    pub(super) async fn when_i_click(&mut self, control: Control) {
-        self.panel.click(control).await;
-    }
-
-    pub(super) fn then_enter_is_rejected(accepted: bool) {
-        assert!(!accepted, "Reject the Enter activation");
-    }
-
-    pub(super) fn then_enter_is_accepted(accepted: bool) {
-        assert!(accepted, "Accept the Enter activation");
-    }
-
-    pub(super) async fn then_the_accepted_count_is(&mut self, count: usize) {
-        let expected = format!("Accepted activations: {count}");
-        assert_eq!(
-            self.panel.save_state().await.count_text.as_deref(),
-            Some(expected.as_str())
-        );
-    }
-
-    pub(super) async fn then_save_is_in_progress(&mut self) {
-        assert_eq!(
-            self.panel.save_state().await.status.as_deref(),
-            Some("Save in progress. Activate Finish save to complete.")
-        );
-    }
-
-    pub(super) async fn then_no_save_is_in_progress(&mut self) {
-        assert_eq!(
-            self.panel.save_state().await.status.as_deref(),
-            Some("No save is in progress.")
+    pub(super) async fn then_the_control_stays_in_place(&mut self, initial: &PressState) {
+        let current = self.panel.state().await;
+        assert_eq!(current.label, initial.label);
+        assert_eq!(current.title, initial.title);
+        assert_eq!(current.center, initial.center);
+        assert_eq!(current.size, initial.size);
+        assert!(
+            current.unexpected.is_empty(),
+            "Unexpected controls or receipts: {:?}",
+            current.unexpected
         );
     }
 }
