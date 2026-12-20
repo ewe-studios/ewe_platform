@@ -11,8 +11,8 @@ fn count_one_activation_at_a_time(driver: Driver) -> Result {
 }
 {% for target in RESOURCE_TARGETS %}
 #[test]
-#[ignore = "requires the {{ target }} host described in TESTING.md"]
-fn {{ target }}() -> Result {
+{% if target != "web" %}#[ignore = "requires the {{ target }} host described in TESTING.md"]
+{% endif %}fn {{ target }}() -> Result {
     count_one_activation_at_a_time(drivers::{{ target }}::run)
 }
 {% endfor %}

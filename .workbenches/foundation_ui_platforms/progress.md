@@ -6,6 +6,7 @@
 The Mac runs both Tabs and VirtualList checks with the default test selection and a name filter.
 All 79 native tests pass without skips. Both platform browser checks pass.
 The testbed reaches its deadline with Chrome. A forced launch error fails the test.
+All 11 project generation checks pass. The generated web test runs by default. Mobile checks need a selected device.
 The full Explorer run and the GitHub jobs still need verification.
 
 ## Android bindings and strict Clippy checks

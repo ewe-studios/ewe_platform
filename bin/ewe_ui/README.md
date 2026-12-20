@@ -74,7 +74,9 @@ cargo test --manifest-path application/Cargo.toml --test units
 cargo test --manifest-path application/Cargo.toml --test integration
 ```
 
-Run each acceptance test explicitly. The driver checks zero, presses Increment twice and captures all three results.
+For web projects, build the web application before the acceptance suite.
+The suite runs the browser test by default. Select mobile tests explicitly.
+The driver checks zero, presses Increment twice and captures all three results.
 
 ## Build and run
 
