@@ -425,6 +425,48 @@ A pending replacement expires at its activation deadline. The current service st
 The check then claims and acknowledges cleanup for the inactive candidate.
 The check stops its local Worker on exit. [Publication fixture](../../../../infrastructure/sandbox_worker/test/local-worker-publication.mjs)
 
+### Check the central Worker client contract locally
+
+On a Mac with the project Rust tools, run the client fixture from the repository root.
+It uses separate Structured Query Language (SQL) databases for host records and private credentials.
+The fixture supplies its own transport and two simulated control planes.
+
+```sh
+cargo test --locked --profile uat -p foundation_sandbox --no-default-features \
+  --features testing,native-lan,deploy-cloudflare-cli,workload-delivery,host-registry-db-tests \
+  --test mod injected_central_client_stores_select_the_registered_plane
+```
+
+The client verifies and registers both aliases. It then creates a named sandbox on the selected plane.
+The test checks one launch on the selected plane and zero launches on the other plane.
+The saved route carries the selected host and sandbox identifiers. Stop removes that route.
+The fixture needs no provider account or live credentials.
+The injected library contract check passes on Apple silicon macOS.
+The Workerd fixture runs the same client contract with Durable Object SQLite storage.
+It keeps host records and credentials in separate tables in a temporary database.
+It uses scoped synthetic tokens and two simulated control planes.
+
+On the Mac, use the configured Cargo storage, Node.js, `worker-build` 0.8.7, and Wrangler 4.170.0.
+Open the repository root. Set `EWE_WRANGLER_BIN` to the local Wrangler executable.
+Run the fixture in a temporary directory within the worktree.
+
+```sh
+(
+  umask 077
+  mkdir -p .tmp || exit 1
+  fixture_dir=$(mktemp -d "$PWD/.tmp/central-worker.XXXXXX") || exit 1
+  trap 'rmdir "$fixture_dir"' EXIT
+  export EWE_CENTRAL_CLIENT_FIXTURE_ROOT="$fixture_dir"
+  node infrastructure/sandbox_worker/test/central-client-worker.mjs
+)
+```
+
+The fixture checks the same launch and route results inside Workerd.
+It also checks the affected-row count for indexed inserts, a zero-row update, and a multiple-row update.
+The runner blocks external requests and removes the temporary Worker and database on exit.
+The Workerd check passes on Apple silicon macOS.
+[Workerd fixture](../../../../infrastructure/sandbox_worker/test/central-client-worker.mjs) · [Runtime issue](https://github.com/ewe-studios/ewe_platform/issues/2766) · [Affected-row issue](https://github.com/ewe-studios/ewe_platform/issues/2770)
+
 ### Two-machine preview
 
 The client ran in a Linux AMD64 Ubuntu 24.04 container on an Apple Silicon Mac.

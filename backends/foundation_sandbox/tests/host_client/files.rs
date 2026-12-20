@@ -284,6 +284,108 @@ mod routing {
         }
     }
 
+    /// The [central client fixture](../../docs/guides/how-to-deploy-a-remote-workload.md#check-the-central-worker-client-contract-locally) uses separate host stores.
+    #[cfg(feature = "host-registry-db-tests")]
+    #[test]
+    fn injected_central_client_stores_select_the_registered_plane() {
+        use foundation_db::SqliteDoSql;
+        use foundation_sandbox::host_client::{
+            DatabaseHostCredentials, DatabaseHostRegistry, HostCredentialStore, HostRegistry,
+        };
+        use foundation_sandbox::shared::personal_host::PersonalHostKey;
+
+        let _serial = support::serial();
+        support::block_on(async {
+            let ctx = Ctx::host();
+            let registry_db = Arc::new(SqliteDoSql::in_memory(ctx.clone()).await.unwrap());
+            let credential_db = Arc::new(SqliteDoSql::in_memory(ctx.clone()).await.unwrap());
+            let registry = Arc::new(DatabaseHostRegistry::open(registry_db).await.unwrap());
+            let credentials = Arc::new(
+                DatabaseHostCredentials::open(credential_db, &SandboxLimits::default())
+                    .await
+                    .unwrap(),
+            );
+            let mut transport = Transport::default();
+            let mut planes = Vec::new();
+            for (alias, owner, seed) in [
+                ("first", "first@example.test", 61_u8),
+                ("second", "second@example.test", 62_u8),
+            ] {
+                let (host_ctx, _clock) = support::ctx(u64::from(seed));
+                let driver = Arc::new(SimDriver::new(DriverId::Docker));
+                let slave = Arc::new(ScriptedSlave::new());
+                slave.with_shutdown_exit(driver.substrate());
+                let (manager, _store) = support::simple_manager(host_ctx, driver.clone(), slave);
+                let host = PersonalHostKey::new(&"a".repeat(32), owner, "dev").unwrap();
+                let url = format!("https://{alias}.example.test");
+                let token = format!("fixture-token-{seed}");
+                let bound = Secret::new(
+                    serde_json::json!({"host": host, "url": url, "token": token}).to_string(),
+                );
+                let reference = credentials.insert(&ctx, &bound).await.unwrap();
+                let identity = HostIdentity::new([seed; 32]);
+                transport.hosts.insert(
+                    url.clone(),
+                    (
+                        token,
+                        HostSession {
+                            identity: identity.clone(),
+                            probe: ProbeResponse {
+                                reports: Vec::new(),
+                                host_identity: Some(identity.clone()),
+                                personal_host: Some(host.clone()),
+                                guest_arch: None,
+                                workload_capabilities: None,
+                            },
+                            provider: Arc::new(manager),
+                        },
+                    ),
+                );
+                planes.push((
+                    HostRegistration {
+                        name: alias.parse().unwrap(),
+                        endpoint: HostEndpoint::CloudflareToken { url, host },
+                        credential: reference,
+                    },
+                    identity,
+                    driver,
+                ));
+            }
+            let transport = Arc::new(transport);
+            ctx.store(NamedHostServices {
+                registry: registry.clone(),
+                credentials,
+                transport: transport.clone(),
+            });
+            let client = NamedHostClient::from_ctx(&ctx).unwrap();
+            for (registration, identity, _) in &planes {
+                client
+                    .register(registration.clone(), Some(identity))
+                    .await
+                    .unwrap();
+            }
+            let (selected, selected_identity, selected_driver) = &planes[1];
+            let saved = client.registration(&selected.name).await.unwrap();
+            let verified = client.inspect_registration(&saved).await.unwrap();
+            assert_eq!(verified.host_identity.as_ref(), Some(selected_identity));
+            let name: SlaveName = "build".parse().unwrap();
+            let sandbox = client
+                .create(selected.name.clone(), name.clone(), spec())
+                .await
+                .unwrap();
+            assert_eq!(transport.attempts.load(Ordering::SeqCst), 4);
+            assert_eq!(planes[0].2.launch_calls(), 0);
+            assert_eq!(selected_driver.launch_calls(), 1);
+            let routes = registry.routes(&name).await.unwrap();
+            assert_eq!(routes.len(), 1);
+            assert_eq!(routes[0].host, selected.name);
+            assert_eq!(&routes[0].identity, selected_identity);
+            assert_eq!(&routes[0].id, sandbox.id());
+            client.stop(Some(&selected.name), &name).await.unwrap();
+            assert_eq!(registry.routes(&name).await.unwrap(), Vec::new());
+        });
+    }
+
     #[test]
     fn named_lookup_qualifies_an_ambiguous_route_after_restart() {
         let _serial = support::serial();

@@ -2131,3 +2131,15 @@ A replacement that reaches its readiness deadline leaves the prior service selec
 A new protected control plane can return status 404 before Access sends its verified challenge.
 These are separate checks with separate deadlines and evidence.
 [Named Worker readiness](https://github.com/ewe-studios/ewe_platform/issues/1881) · [Access readiness](https://github.com/ewe-studios/ewe_platform/issues/2751)
+
+
+## Central client contract and runtime coverage
+
+Separate host and credential stores keep the client independent of its execution platform.
+The recording transport can confirm which registered plane receives a command.
+The native fixture uses two SQL databases. The Workerd fixture uses two stores in one Durable Object database.
+Both fixtures supply a transport that checks the complete identity and the matching synthetic credential.
+A credential insert fails when the adapter counts index entries as changed table rows.
+Workerd reports two writes for one row in an indexed table.
+The SQLite change count excludes index entries. The adapter samples it before and after the synchronous statement.
+[Central Worker runtime issue](https://github.com/ewe-studios/ewe_platform/issues/2766) · [Affected-row issue](https://github.com/ewe-studios/ewe_platform/issues/2770)
