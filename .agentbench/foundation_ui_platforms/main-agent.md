@@ -618,3 +618,7 @@ The [archive](archive/2026-12-19/README.md) contains all 250 worker reports. It 
 The separate Mac capture confirms the plus, minus and filled star on lines 10 to 12. Their centers are 20 points apart. The capture uses the dark theme. Archive the completed icon review. No assignment remains active.
 
 Evidence: .workbenches/foundation_ui_platforms/checks/explorer-test-migration/editor-captures/decorations-macos.png
+
+## 142 · active
+
+The owner requests Android generation and strict Clippy fixes after pull request 2663. All nine staged Kotlin files match the generator output. A second check passes. Both Kotlin modules compile. All 25 core tests pass. Three workers check the native renderer and Explorer.

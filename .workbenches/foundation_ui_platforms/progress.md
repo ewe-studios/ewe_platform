@@ -1,5 +1,12 @@
 # Progress
 
+## Android bindings and strict Clippy checks
+
+The [Android job](https://github.com/ewe-studios/ewe_platform/actions/runs/50507939235/job/155845664185) reports missing drawing bindings.
+The generator updates nine Kotlin files. The second check and Android behavior check pass.
+Gradle compiles the binding and user interface modules. All 25 core tests pass on the Mac.
+The strict Clippy checks continue for Component Explorer, the native renderer and Android Greeting.
+
 ## Editor and Editor Diff review
 
 [Issue 2574](https://github.com/ewe-studios/ewe_platform/issues/2574) tracks both examples.

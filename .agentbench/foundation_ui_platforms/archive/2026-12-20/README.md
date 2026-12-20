@@ -1,0 +1,5 @@
+# Completed workers on 20 December 2026
+
+The [roster](roster.json) contains the assignments and final status.
+
+- [android_sync](workers/android_sync.md)

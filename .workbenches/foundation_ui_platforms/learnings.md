@@ -1,5 +1,12 @@
 # Findings
 
+## Android bindings and strict Clippy checks
+
+The Android generator finds the first mismatch in DrawingCommand.kt.
+Regenerate all nine files before you check the result.
+On this Mac, the template compiler cannot resolve the registry link for uniffi_bindgen.
+A local compiler wrapper resolves the package path. The project keeps its configured Cargo storage.
+
 ## Read-only Find and Decorations
 
 The [Decorations reference](design/explorer-review/reference/states/kit-editor-decorations.png) measures 1600 by 1200 pixels.

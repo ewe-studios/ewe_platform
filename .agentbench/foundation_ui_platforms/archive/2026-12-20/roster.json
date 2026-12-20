@@ -1,0 +1,34 @@
+{
+  "workbench": "foundation_ui_platforms",
+  "workers": {
+    "android_sync": {
+      "name": "android_sync",
+      "record": "workers/android_sync.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Mac. Regenerate Android bindings and verify the Android sync check for the failed Android examples job.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+          "harness": "codex",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/android_sync",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    }
+  }
+}
