@@ -4,7 +4,6 @@ use super::{click, read, run_browser, wait_until_ready, POLL, TIMEOUT};
 use foundation_core::valtron::block_on_future_scoped;
 
 #[test]
-#[ignore = "Requires Chromium and the signed Explorer service"]
 fn tabs_paint_their_inline_marks() {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();
@@ -32,7 +31,6 @@ fn tabs_paint_their_inline_marks() {
 }
 
 #[test]
-#[ignore = "Requires Chromium and the signed Explorer service"]
 fn scrolling_the_virtual_list_replaces_the_row_range() {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();

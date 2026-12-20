@@ -12,15 +12,27 @@ use foundation_ui_http::http::{
 };
 
 use super::browser::{
-    assert_focused, check_direction, click, command, read, run_browser, wait_until_ready, POLL,
-    TIMEOUT,
+    assert_focused, check_direction, command, open_story, read, run_browser, wait_until_ready,
+    POLL, TIMEOUT,
 };
 
 #[test]
-#[ignore = "Uses the generated local overlap fixture and installed Chromium"]
 fn local_browser_delivers_each_overlap_order() {
-    let dist = std::path::PathBuf::from(
-        std::env::var_os("EWE_OVERLAP_BROWSER_DIST").expect("Run prepare_local_overlap.py"),
+    let dist = std::env::var_os("EWE_OVERLAP_BROWSER_DIST").map_or_else(
+        || {
+            let record = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+                "../../../../.artefacts/foundation-ui-platforms/language/browser-local-overlap.txt",
+            );
+            std::path::PathBuf::from(
+                std::fs::read_to_string(record)
+                    .expect("Run prepare_local_overlap.py --prepare-only"),
+            )
+        },
+        std::path::PathBuf::from,
+    );
+    assert!(
+        dist.join("index.html").is_file(),
+        "Rebuild the local fixture with prepare_local_overlap.py --prepare-only"
     );
     let ctx = foundation_core::env::host();
     let mut app: HttpApp<Arc<dyn Serve>> = HttpApp::with_context(ctx.clone());
@@ -41,7 +53,7 @@ fn local_browser_delivers_each_overlap_order() {
             for (locale, label) in [("fr", "Fichier"), ("ar", "ملف")] {
                 page.goto(address).unwrap();
                 wait_until_ready(page);
-                click(page, "concurrent-list");
+                open_story(page, "concurrent-list");
                 command(page, "File");
                 read(page, "next-file", "Notes");
                 page.locator("#show-catalog").press("Tab").unwrap();

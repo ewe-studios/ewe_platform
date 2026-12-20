@@ -23,7 +23,7 @@ The signed Server run starts a loopback Explorer service.
 See the [web build commands](browser-language.md#run-on-the-mac).
 
 ```sh
-CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache cargo test --locked -j 2 -p component_explorer --test acceptance catalog_restores_the_component_after_the_related_workflow -- --ignored --test-threads=1
+CARGO_HOME=/Volumes/MacSSD/worktrees/foundation_ui/cache cargo test --locked -j 2 -p component_explorer --test acceptance catalog_restores_the_component_after_the_related_workflow -- --test-threads=1
 ```
 
 ## Results on macOS 27.2.1 and Chrome 159.0.8154.59
@@ -61,5 +61,5 @@ The grouped test also checks focus after each click.
 Install Chromium. Run this command from the repository root.
 
 ```sh
-cargo test --locked --profile uat -p component_explorer --features server --test acceptance -- --ignored --exact catalog::gallery_footer_uses_one_pointer_target_at_wide_and_phone_widths --test-threads=1
+cargo test --locked --profile uat -p component_explorer --features server --test acceptance -- --exact catalog::gallery_footer_uses_one_pointer_target_at_wide_and_phone_widths --test-threads=1
 ```

@@ -189,6 +189,11 @@ The launcher uses the catalog action and application state on the device.
 
 ## Check the cases
 
+Install Chrome or Chromium. The browser driver starts a separate headless browser for each check.
+Set `PRIMAL_TEST_CHROMIUM_BIN` to select a specific executable.
+Run `ewe_ui build --target web` in the Explorer example directory before the tests.
+Run the test commands from the repository root.
+
 The Rust integration suite opens every case through the registered application actions and reads the returned frames.
 The Chromium checks open the cases in both server and local WebAssembly modes.
 They also check all four languages across the case, menu and catalog.
@@ -196,7 +201,7 @@ The command keeps keyboard focus during a language change. The chosen language s
 
 ```sh
 CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer --test integration
-CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer --test acceptance -- --ignored --test-threads=1
+CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer --test acceptance -- --test-threads=1
 ```
 
 Build the local browser host before you run the standard browser checks.
@@ -208,7 +213,7 @@ Each file name gives the delivery mode and case.
 To run the settings browser checks, use the same local build and Chromium profile setup.
 
 ```sh
-CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer --test acceptance settings:: -- --ignored --test-threads=1
+CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer --test acceptance settings:: -- --test-threads=1
 ```
 
 The [settings evidence](../../../../.workbenches/foundation_ui_platforms/stories/02-choose/evidence.md) records the host results.
@@ -218,12 +223,14 @@ The test starts its own stream. It uses the same server actions and browser asse
 
 ```sh
 CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer \
-  --features overlap-acceptance --test acceptance overlap::pending_ -- --ignored --test-threads=1
+  --features overlap-acceptance --test acceptance overlap::pending_ -- --test-threads=1
 ```
 
 Use the local overlap check to exercise both arrival orders in French and Arabic.
 Run it from the repository root with Python 3.11 or later and the standard `ewe_ui` builder on `PATH`.
 The script keeps the generated test host and its browser files under `.artefacts/foundation-ui-platforms/language/`.
+Use `--prepare-all` to build both Explorer and the fixture without starting the tests.
+Use `--prepare-only` to save the fixture path for a separate test run with `--features overlap-acceptance`.
 The check verifies the final command label, layout direction, focused control, and both file names.
 
 ```sh
@@ -236,7 +243,7 @@ Start one loopback fixture per mobile arrival order. Set `EWE_NATIVE_OVERLAP_PLA
 
 ```sh
 EWE_NATIVE_OVERLAP_PLATFORM=ios CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer \
-  --features overlap-acceptance --test acceptance native_server_overlap::serve_native_overlap_fixture \
+  --features overlap-acceptance --test native_overlap native_server_overlap::serve_native_overlap_fixture \
   -- --exact --ignored --nocapture
 ```
 

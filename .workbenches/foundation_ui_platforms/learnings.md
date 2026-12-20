@@ -7,6 +7,8 @@ The Explorer harness starts its own local server and uses a separate browser pro
 Local mode also needs a web build. Prepare the normal application and the overlap fixture before the suite.
 The server joins its thread during cleanup. Move this operation off the executor so pending requests can finish.
 The browser tests retain their executor. The native overlap checks need a separate process.
+Open Stories before choosing the concurrent list. The initial catalog hides that entry.
+Build the browser runtime from the same sources as Explorer. The older builder lacks the portable drawing operation.
 The Settings catalog uses “Product updates”. The Settings page uses “Change product updates”.
 
 ## Android bindings and strict Clippy checks

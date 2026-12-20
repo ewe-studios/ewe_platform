@@ -726,3 +726,11 @@ Accepted four Kiri inspection tests. Verify Alert scrolling and both delivery mo
 ## 168 · active
 
 Accepted six Alert results, four inspection results and strict Linux lint. Record the remaining Wayland and hosted checks. No outstanding worker assignments.
+
+## 169 · active
+
+Native, platform, template and media checks pass. Both native probes pass separately from browser tests. The Kit audit and full Explorer test continue.
+
+## 170 · active
+
+All 57 Explorer tests pass on the Mac. Continue the Kit audit and implement each approved component in order.

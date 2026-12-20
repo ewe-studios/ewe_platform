@@ -364,7 +364,7 @@ jobs:
 
       - name: Install the pinned browser binding tool
         # Match the wasm-bindgen crate in Cargo.lock.
-        if: matrix.package == 'ui_todo' || matrix.package == 'ui_gallery' || matrix.package == 'foundation_db_browser_rusqlite_tests' || matrix.package == 'foundation_db_browser_turso_tests'
+        if: matrix.package == 'component_explorer' || matrix.package == 'ui_todo' || matrix.package == 'ui_gallery' || matrix.package == 'foundation_db_browser_rusqlite_tests' || matrix.package == 'foundation_db_browser_turso_tests'
         shell: bash
         env:
           MISE_LOCKED: "1"
@@ -445,7 +445,15 @@ jobs:
       - name: Cache the pinned Chromium build
         # Spec 88 T8. The task installs `chrome-headless-shell` into this
         # directory; later runs restore it instead of downloading it again.
-        if: matrix.package == 'wasm-tests' || matrix.package == 'foundation_db_browser_rusqlite_tests' || matrix.package == 'foundation_db_browser_turso_tests'
+        if: &needs-chromium >-
+          matrix.package == 'wasm-tests' ||
+          matrix.package == 'component_explorer' ||
+          matrix.package == 'foundation_ui_native' ||
+          matrix.package == 'foundation_browser' ||
+          matrix.package == 'foundation_platform' ||
+          matrix.package == 'foundation_testbed' ||
+          matrix.package == 'foundation_db_browser_rusqlite_tests' ||
+          matrix.package == 'foundation_db_browser_turso_tests'
         uses: actions/cache@v6
         with:
           path: ~/.cache/foundation/chromium
@@ -454,8 +462,8 @@ jobs:
       - name: Install Chromium when the image has none
         # The Linux image links Google Chrome on PATH, so the task prints that
         # path and downloads nothing. The cache covers a runner that lost it.
-        if: matrix.package == 'wasm-tests' || matrix.package == 'foundation_db_browser_rusqlite_tests' || matrix.package == 'foundation_db_browser_turso_tests'
-        run: mise run test:browsers:chromium
+        if: *needs-chromium
+        run: cargo run --locked --profile uat -p foundation_ci -- prepare-chromium
 
       - name: Test the WebCrypto sealer in a headless browser
         # Spec 92 feature 00 T6. The sealer imports a non-extractable WebCrypto
@@ -644,6 +652,10 @@ jobs:
       - name: clippy
         run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step clippy ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
+      - name: Prepare Chromium for browser tests in the image
+        if: *needs-chromium
+        run: docker exec ci cargo run --locked --profile uat -p foundation_ci -- prepare-chromium
+
       - name: io_uring probe
         if: matrix.package == 'foundation_iogate'
         run: docker exec ci cargo test --profile "$CI_PROFILE" -p foundation_iogate --test io_uring_probe -- --nocapture
@@ -823,14 +835,14 @@ jobs:
 
       - &ui-test-tool-manager
         name: Set up the browser test tool manager
-        if: contains(format(' {0} ', matrix.packages), ' ui_todo ') || contains(format(' {0} ', matrix.packages), ' ui_gallery ')
+        if: contains(format(' {0} ', matrix.packages), ' component_explorer ') || contains(format(' {0} ', matrix.packages), ' ui_todo ') || contains(format(' {0} ', matrix.packages), ' ui_gallery ')
         uses: jdx/mise-action@v5.6.1
         with:
           install: false
 
       - &ui-test-browser-binding
         name: Install the pinned browser binding tool
-        if: contains(format(' {0} ', matrix.packages), ' ui_todo ') || contains(format(' {0} ', matrix.packages), ' ui_gallery ')
+        if: contains(format(' {0} ', matrix.packages), ' component_explorer ') || contains(format(' {0} ', matrix.packages), ' ui_todo ') || contains(format(' {0} ', matrix.packages), ' ui_gallery ')
         shell: bash
         run: |
           mise trust --yes mise.toml
@@ -985,7 +997,7 @@ jobs:
         run: bash ci/install-pinned-protoc.sh
 
       - name: Install the browser WebAssembly target
-        if: contains(format(' {0} ', matrix.packages), ' ui_todo ') || contains(format(' {0} ', matrix.packages), ' ui_gallery ')
+        if: contains(format(' {0} ', matrix.packages), ' component_explorer ') || contains(format(' {0} ', matrix.packages), ' ui_todo ') || contains(format(' {0} ', matrix.packages), ' ui_gallery ')
         run: rustup target add wasm32-unknown-unknown
 
       - *ui-test-tool-manager
