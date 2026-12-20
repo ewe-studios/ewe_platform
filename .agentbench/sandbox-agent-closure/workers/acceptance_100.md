@@ -11,3 +11,9 @@ Complete specification 100 against its agreed requirements and verify each featu
 ## 1 · active
 
 The worker reviews specification 100 against master f1a744278. The earlier assignments stay closed.
+
+## 2 · blocked
+
+Local checks pass for route readiness, saved aliases, the central Worker client and database row counts. Hosted account coverage, an authenticated update, hosted recovery, Windows and offsite access remain open. Feature 08 stays deferred.
+
+Evidence: specifications/100-sandbox-hosts-and-deployment/progress.md

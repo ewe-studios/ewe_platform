@@ -1,6 +1,6 @@
 # Register a cloud control plane
 
-**Status:** Approved personal identity and named workloads run on Cloudflare. The full hosted identity matrix remains open under #2462. [Current acceptance record](../../progress.md#specification-100-acceptance-on-20-december-2026).
+**Status:** Approved personal identity and named workloads run on Cloudflare. The [local Workerd check](../../progress.md#central-worker-client-contract) verifies central client routing with simulated planes. The full hosted identity matrix remains open under #2462. [Current acceptance record](../../progress.md#specification-100-acceptance-on-20-december-2026).
 
 Cloud host state follows the shared [deployment storage plan](../../deployment-storage.md).
 Each plane gets a separate logical repository by default, scoped by the full verified identity.

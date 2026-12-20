@@ -410,3 +410,7 @@ Four new specification acceptance assignments follow the owner request. Three wo
 ## 99 · active
 
 Review continues in pull request #2761. Commit 645958201 fixes the prepared operator lock for both Linux targets. Commit 1889b354c verifies route propagation and rollback. The owner decision on the proposed operator job remains pending. The full master check waits in the queue. Three workers cover four assignments.
+
+## 100 · active
+
+Specification 83 passes all nine features. Specification 100 passes its available local checks. The remaining hosted and physical checks need additional environments. Two workers finish the product and Windows regression checks.

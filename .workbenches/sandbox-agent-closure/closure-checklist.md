@@ -7,7 +7,7 @@
 | [77 Platform](../../specifications/77-foundation-platform-sandbox/progress.md) | A signed local 0.0.11 candidate passes the Mac installation checks. | Verify two local containers in one run. |
 | [83 Agent serving](../../specifications/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026) | Two owners receive separate replies and histories. Cleanup passes. | [All nine features pass](../../specifications/83-agent-rpc-serving-system/acceptance.md). The owner excludes further cross-owner sign-ins. |
 | [92 Closure](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md) | Both live owner checks pass. | Check all packages on master and resolve [#447](https://github.com/ewe-studios/ewe_platform/issues/447) and [#2577](https://github.com/ewe-studios/ewe_platform/issues/2577). |
-| [100 Deployment](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) | Python, JavaScript, WebAssembly and Rust pass for both owners. Cleanup passes. | Verify route readiness, account separation and offsite access. |
+| [100 Deployment](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) | Python, JavaScript, WebAssembly and Rust pass for both owners. Cleanup passes. | Local route readiness and central client checks pass. Verify the hosted account matrix, saved-alias update, recovery, physical Windows client and offsite access. |
 
 ## Earlier reviews
 
