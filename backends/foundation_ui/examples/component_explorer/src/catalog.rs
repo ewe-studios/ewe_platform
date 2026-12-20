@@ -787,7 +787,7 @@ fn desktop_panel_detail<const SERVER: bool>(
         "explorer-detail-back explorer-desktop-detail-back".to_owned()
     };
     let (header_class, title_class) =
-        if matches!(panel.key, "AlertDialog" | "Attachment" | "Avatar") {
+        if matches!(panel.key, "AlertDialog" | "Attachment" | "Avatar" | "Badge") {
             (
                 "explorer-detail-header kit-confirm-header",
                 "explorer-desktop-detail-title kit-confirm-page-title",
@@ -975,6 +975,7 @@ fn gallery_controls(key: &str) -> bool {
             | "AlertDialog"
             | "Attachment"
             | "Avatar"
+            | "Badge"
             | "Tag"
             | "Tooltip"
             | "Kbd"

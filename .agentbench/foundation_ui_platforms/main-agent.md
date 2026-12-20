@@ -786,3 +786,7 @@ All 51 Explorer checks pass. Both updated clients use port 8191. One screenshot 
 ## 183 · active
 
 The Badge audit confirms the six groups and 17 indicators. Three workers check issue 2600.
+
+## 184 · active
+
+The native suite passes 79 checks. All 39 media files match. The gallery and test checks continue.
