@@ -398,3 +398,116 @@ async fn horizontal_scroll_shows_fades_only_at_clipped_edges() {
     assert!(host.named_bounds("start").unwrap().left() < rail.left());
     assert_eq!(fades(&mut host), vec![rail.left().scale(scale)]);
 }
+
+// Earlier portraits cover later portraits at the leading edge in both reading directions.
+#[valtron_test]
+async fn avatar_row_reverses_paint_order_and_keeps_the_overflow_gap() {
+    use foundation_ui_native::desktop::GeneratedTheme;
+
+    for direction in [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft] {
+        let sample = direction.apply(
+            html! {
+                <Stack axis="horizontal" class="portraits">
+                    <Stack id="more" class="face gap" />
+                    <Stack id="second" class="face overlap" />
+                    <Stack id="first" class="face" />
+                </Stack>
+            },
+            "en",
+        );
+        let (core, view) = mount(sample).await;
+        let theme = GeneratedTheme::from_static("", &[]).with_native_manifest(
+            r##"{
+                "portraits": {"flex-direction":["row-reverse","row-reverse"],"gap":["0","0"]},
+                "face": {"width":["40","40"],"height":["40","40"],"background":["#abcdef","#abcdef"],"border-radius":["20","20"]},
+                "overlap": {"margin-inline-start":["-12","-12"]},
+                "gap": {"margin-inline-start":["4","4"],"box-shadow":["small","small"]}
+            }"##
+        ).unwrap();
+        let mut host =
+            HeadlessDesktop::open_with_theme(view, Some(core), size(px(400.), px(220.)), theme);
+        let first = host.named_bounds("first").unwrap();
+        let second = host.named_bounds("second").unwrap();
+        let more = host.named_bounds("more").unwrap();
+        if direction == LayoutDirection::LeftToRight {
+            close(first.right() - second.left(), px(12.));
+            close(more.left() - second.right(), px(4.));
+        } else {
+            close(second.right() - first.left(), px(12.));
+            close(second.left() - more.right(), px(4.));
+        }
+        let scale = host.scale_factor();
+        let quads = host.painted_quads();
+        // The renderer assigns depth by the final quad index. One batch can contain both faces.
+        let order = |bounds| quads.iter().position(|quad| quad.bounds == bounds).unwrap();
+        assert!(order(first.scale(scale)) > order(second.scale(scale)));
+    }
+}
+
+#[valtron_test]
+async fn custom_portrait_paints_a_soft_circular_shadow_only_on_the_styled_image() {
+    use foundation_ui_native::desktop::GeneratedTheme;
+
+    let theme = GeneratedTheme::from_static("", &[]).with_native_manifest(
+        r##"{
+            "portrait":{"width":["100","100"],"height":["100","100"]},
+            "neutral":{"border-radius":["20","20"]},
+            "styled":{"border-radius":["50","50"],"border-width":["3","3"],"border-color":["#0a0a0a","#fafafa"],"box-shadow":["small","small"]}
+        }"##
+    ).unwrap();
+    let (core, view) = mount(html! {
+        <Stack axis="horizontal" spacing="20">
+            <Image id="plain" class="avatar portrait neutral" source="one"/>
+            <Image id="styled" class="avatar portrait styled" source="two"/>
+        </Stack>
+    })
+    .await;
+    let mut host =
+        HeadlessDesktop::open_with_theme(view, Some(core), size(px(340.), px(180.)), theme);
+    let scale = host.scale_factor();
+    let styled = host.named_bounds("styled").unwrap();
+    let plain = host.named_bounds("plain").unwrap().scale(scale);
+    let shadows = host.painted_shadows();
+    assert_eq!(shadows.len(), 2);
+    for blur in [2., 3.] {
+        let layer = shadows
+            .iter()
+            .find(|s| s.blur_radius == px(blur).scale(scale))
+            .unwrap();
+        assert!(!layer.bounds.contains(&plain.center()));
+        assert_eq!(
+            layer.shape_bounds.center(),
+            (styled.center() + gpui::point(px(0.), px(1.))).scale(scale)
+        );
+        assert_eq!(layer.shape_corner_radii.top_left, px(50.).scale(scale));
+        assert!(layer.color.a > 0. && layer.color.a < 0.2);
+        assert!(layer.content_mask.bounds.bottom() > styled.scale(scale).bottom());
+    }
+}
+
+#[valtron_test]
+async fn checked_menu_items_keep_their_labels_and_paint_only_the_selected_mark() {
+    use foundation_ui_native::desktop::GeneratedTheme;
+    let theme = GeneratedTheme::from_static("", &[])
+        .with_native_manifest(r#"{"choice":{"menu-checked-symbol":["✓","✓"]}}"#)
+        .unwrap();
+    let choice = |name, label, selected| {
+        Button::new(name, label, "host:visual_fixture_open_inbox")
+            .with_selected(selected)
+            .with_utility_classes("menu-item choice")
+            .render(true)
+    };
+    let current = choice("current", "Blue", true);
+    let other = choice("other", "Red", false);
+    let (core, view) = mount(html! { <Stack>{current}{other}</Stack> }).await;
+    let mut host =
+        HeadlessDesktop::open_with_theme(view, Some(core), size(px(320.), px(160.)), theme);
+    assert_eq!(host.named_menu_mark("current").as_deref(), Some("✓"));
+    assert_eq!(host.named_menu_mark("other"), None);
+    assert_eq!(host.named_text("current").as_deref(), Some("Blue"));
+    assert_eq!(host.named_text("other").as_deref(), Some("Red"));
+    let tree = host.current_accessibility_tree().unwrap();
+    assert_eq!(tree.matches("MenuItemRadio").count(), 2, "{tree}");
+    assert!(host.enter_named("other"));
+    assert_eq!(host.named_menu_mark("current"), None);
+}
