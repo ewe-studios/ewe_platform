@@ -8,6 +8,9 @@ The local icon tests differ from the published tests. Verify the compiled test l
 The renderer paints three edges separately on the middle button. Inspect the visible strips to check each joined border.
 The progress track uses the theme color with 20 percent opacity.
 
+Padding on Link and Text adds one 48-point row in Icons and 13 points in Outline. Keep both controls at their natural size.
+A 20 percent fill at 80 percent opacity gives a visible 16 percent fill.
+
 ## Bubble desktop on 20 December 2026
 
 The editable preview changes its reaction count. Kit keeps both gallery counts fixed.

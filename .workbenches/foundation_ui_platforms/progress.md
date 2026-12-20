@@ -8,6 +8,9 @@ Three workers address the gallery, native support and checks for issues 2776 and
 The Mac passes 84 native and 45 shared checks. The resource list matches all 46 media files.
 Save keeps focus while busy and rejects a repeat request. Tab moves to Finish.
 
+All twelve frames match the Kit measurements at 1141 by 1399 in both headless modes.
+The first frame starts at (271, 232). Icon-only starts at (271, 1922). The live comparison still needs the unlocked Mac.
+
 ## Bubble desktop on 20 December 2026
 
 The [Bubble audit](stories/78-bubble/plans/03-story.md#desktop-audit-for-issue-2592) confirms one reply in the published panel.

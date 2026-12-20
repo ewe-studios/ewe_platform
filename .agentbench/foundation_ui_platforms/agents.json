@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1115,
+  "revision": 1117,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -846,9 +846,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Worker /root/accordion_desktop handles button-product on the Mac for issues 2776 and 2643.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -892,7 +892,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 196,
+    "revision": 197,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -933,9 +933,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 516,
-    "last_event": 222,
-    "reviewed_through": 222,
+    "sequence": 517,
+    "last_event": 223,
+    "reviewed_through": 223,
     "remaining_work": "ready",
     "events": []
   }
