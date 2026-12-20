@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Check disposable registered Cloudflare projects with the ordinary operator.
+# See ../../../docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects.
 set -euo pipefail
 
 : "${EWE_NAMED_HOST_A:?Set the first disposable registered host}"
@@ -20,18 +21,21 @@ current=""
 active_a=0
 active_b=0
 
-run_for_host() {
-    local host=$1 registry
+run_for_host() (
+    local host=$1 registry provider_token
     shift
     if [[ "$host" == "$EWE_NAMED_HOST_A" ]]; then
         registry=$registry_a
+        provider_token=${EWE_NAMED_PROVIDER_TOKEN_A:-${CLOUDFLARE_API_TOKEN:-}}
     elif [[ "$host" == "$EWE_NAMED_HOST_B" ]]; then
         registry=$registry_b
+        provider_token=${EWE_NAMED_PROVIDER_TOKEN_B:-${CLOUDFLARE_API_TOKEN:-}}
     else
         return 1
     fi
-    EWE_SANDBOX_REGISTRY_DIR="$registry" "$operator" "$@"
-}
+    unset EWE_NAMED_PROVIDER_TOKEN_A EWE_NAMED_PROVIDER_TOKEN_B
+    EWE_SANDBOX_REGISTRY_DIR="$registry" CLOUDFLARE_API_TOKEN="$provider_token" "$operator" "$@"
+)
 
 assert_empty() {
     local entries

@@ -344,6 +344,36 @@ pub trait SandboxProvider: Send + Sync + 'static {
         )))
     }
 
+    /// Reads a receipt without starting activation.
+    fn workload_status(
+        &self,
+        _receipt: crate::shared::guest_deploy::WorkloadReceipt,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadStatus>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Reads the inactive Worker candidates authorized for cleanup.
+    fn worker_cleanup_claim(
+        &self,
+        _request: crate::shared::worker_workload::WorkerCleanupRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::worker_workload::WorkerCleanupBatch>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Acknowledges cleanup of an inactive Worker candidate.
+    fn worker_cleanup_ack(
+        &self,
+        _ack: crate::shared::worker_workload::WorkerCleanupAck,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
     /// Fetches an HTTP reply from a published workload service.
     fn workload_fetch(
         &self,

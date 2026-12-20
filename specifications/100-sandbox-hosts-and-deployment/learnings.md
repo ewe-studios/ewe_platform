@@ -1968,3 +1968,38 @@ The hosted check sends no signed cross-owner request. Keep the local signed fixt
 
 The native builder compares the recipe version with the deployment crate version before it builds the modules.
 The preview crate uses 0.4.0. The old 0.3.0 example fails this check.
+
+## Shared syntax types in the build
+
+The update to syn 3 changes the syntax types that the macros use. The formatter prettyplease 0.2.37 expects syn 2.
+The workspace needs the same syntax types at this boundary. Issue #2695 records the build failure.
+
+## Named Worker publication and interruption
+
+A lost upload response cannot establish whether the provider accepts a script.
+The control plane lists pending receipts separately from inactive scripts that the client can remove.
+The owner can abandon a pending receipt after the upload ends. The server protects the selected script.
+The client checks each destination before using its local provider credential. The server confirms readiness before selection.
+The WebAssembly fetch client needs the response event type and a wrapped stream to keep the response asynchronous.
+
+## Rust project isolation
+
+The shared output directory in a manual check gives two distinct projects the same compiled Worker.
+The normal builder uses private snapshots. Both examples return the correct reply when each snapshot uses its own default build directory.
+The test removes both temporary build directories after verification.
+
+## Stop and pending uploads
+
+A stop request cannot establish that a pending provider upload ends.
+The control plane rejects stop and kill for a pending candidate. Only explicit abandonment can retire that pending receipt.
+
+## Independent cleanup checks
+
+The client compares the cleanup list with its saved selection before it removes any resource.
+A valid provider destination can still refer to the active Worker. Issue #2706 covers this case.
+Check the driver before stop. A Python container does not need provider cleanup. Issue #2707 covers this case.
+
+## Simulated host identities
+
+The saved alias test omits the personal host key from the simulated response. The client correctly rejects that incomplete response.
+The fixture must report the account, owner and plane. The negative case changes only the reported owner.

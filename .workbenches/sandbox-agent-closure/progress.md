@@ -1150,3 +1150,8 @@ The full installation from the published source passes on Apple silicon macOS wi
 The [package evidence](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#final-mac-package-checks-on-19-december-2026) covers the Mac checks.
 The [Worker preparation](../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-worker-preparation-on-19-december-2026) passes offline.
 Issue #2636 still needs a working guest image service and two owner registrations.
+
+## Operation history on 20 December 2026
+
+The owner approves the common task model. [Task 08](tasks/08-operation-history/task.md) records the proposed fields, commands, recovery rules and acceptance examples.
+The owner requires task storage on both the client and the control plane. Both stores synchronize progress. Work on named deployment continues separately.

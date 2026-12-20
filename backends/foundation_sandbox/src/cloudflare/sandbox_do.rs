@@ -26,21 +26,21 @@ use crate::shared::cloudflare::workload::{
 };
 use crate::shared::cloudflare::{
     is_create_path, CloudflareConfig, CloudflareHost, DoAlarm, DoControlPlane, DoRecordStore,
-    GuestServiceLaunch, SandboxIndex, SendStream,
+    GuestServiceLaunch, SendStream,
 };
 use crate::shared::container::PortRequest;
 use crate::shared::control::{authorize, HostSpawn};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{
-    WorkloadActivationEvent, WorkloadBegin, WorkloadKind, WorkloadMember, WorkloadReceipt,
-    WorkloadResult, WorkloadStatus, WorkloadUpload,
+    WorkloadActivationEvent, WorkloadBegin, WorkloadKind, WorkloadReceipt, WorkloadResult,
+    WorkloadStatus, WorkloadUpload,
 };
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::{ContainerFetchEvent, Scoped};
-use crate::shared::rpc::worker_publication::{WorkerPublicationBegin, WorkerPublicationCleanup};
 use crate::shared::rpc::{register_sandbox_service, SandboxService};
 use crate::shared::spec::SANDBOX_NAME_LABEL;
+use crate::shared::worker_workload::WorkerPublication;
 use crate::shared::{BoxByteStream, Secret};
 
 use super::http::{simple_request, worker_response};
@@ -372,15 +372,8 @@ impl SandboxObject {
                     .await
                     .map_err(worker_error_from_sandbox)?;
                 if selected.is_none_or(|record| record.id != candidate.receipt.as_str()) {
-                    delete_worker_candidate(
-                        &self.env,
-                        &self.ctx,
-                        self.limits.rpc_timeout,
-                        &candidate,
-                    )
-                    .await
-                    .map_err(worker_error_from_sandbox)?;
-                    slot.write_worker_candidate(None)
+                    index
+                        .retire_expired_worker(&candidate)
                         .await
                         .map_err(worker_error_from_sandbox)?;
                 }
@@ -867,38 +860,33 @@ impl SandboxService for WorkloadStageService {
             )
             .into());
         };
-        let admissible = foundation_compact::SendWrapper::new(async {
-            let WorkloadKind::Worker { tool } = &begin.requirements.kind else {
-                return self
-                    .runtime
+        let destination = foundation_compact::SendWrapper::new(async {
+            if !matches!(begin.requirements.kind, WorkloadKind::Worker { .. }) {
+                self.runtime
                     .as_ref()
                     .ok_or(SandboxError::HostNotConfigured)?
-                    .confirm(begin.requirements.runtime.as_ref());
-            };
-            let project = self.owner.project();
+                    .confirm(begin.requirements.runtime.as_ref())?;
+                return Ok(None);
+            }
             if begin
                 .manifest
                 .worker
                 .as_ref()
-                .is_none_or(|manifest| &manifest.project != project)
+                .is_none_or(|manifest| &manifest.project != self.owner.project())
             {
                 return Err(SandboxError::Unauthorized.into());
             }
-            let publisher = super::worker_publisher(&self.env, &self.ctx, self.limits.rpc_timeout)?;
-            publisher
-                .preflight(crate::shared::worker_workload::WorkerPublicationTarget {
-                    project: project.clone(),
-                    name: begin.requirements.name.clone(),
-                    tool: tool.clone(),
-                })
-                .await
+            let destination = super::worker_destination(&self.env, self.owner.project(), &self.id)?;
+            Ok::<_, foundation_errstacks::ErrorTrace<SandboxError>>(Some(destination))
         })
-        .await;
-        admissible.map_err(|error| {
+        .await
+        .map_err(|error| {
             error
                 .current_context()
                 .to_connect(self.limits.max_error_message)
         })?;
+        let workload_name = begin.requirements.name.clone();
+        let previous = begin.requirements.expected_id.clone();
         self.slot
             .stage_receipt(
                 &self.ctx,
@@ -914,9 +902,31 @@ impl SandboxService for WorkloadStageService {
                     .current_context()
                     .to_connect(self.limits.max_error_message)
             })?;
-        Ok(Response::new(WorkloadReceipt {
-            id: self.id.to_string(),
-        }))
+        let mut receipt = WorkloadReceipt::new(self.id.to_string());
+        if let Some(destination) = destination {
+            foundation_compact::SendWrapper::new(async {
+                let candidate = WorkerCandidate {
+                    project: self.owner.project().clone(),
+                    receipt: self.id.clone(),
+                    name: workload_name,
+                    previous,
+                    publication: None,
+                };
+                self.slot.write_worker_candidate(Some(&candidate)).await?;
+                self.slot.bind_owner(&self.owner).await?;
+                WorkerSandboxIndex::new((*self.env).clone())
+                    .reserve_worker(&candidate, &self.owner, destination.clone())
+                    .await
+            })
+            .await
+            .map_err(|error| {
+                error
+                    .current_context()
+                    .to_connect(self.limits.max_error_message)
+            })?;
+            receipt.worker_destination = Some(destination);
+        }
+        Ok(Response::new(receipt))
     }
 }
 
@@ -1036,19 +1046,17 @@ impl WorkloadActivationService {
         {
             return Err(SandboxError::Unauthorized.into());
         }
-        delete_worker_candidate(&self.env, &self.ctx, self.limits.rpc_timeout, &worker).await?;
-        self.index.remove(&self.id).await?;
-        self.slot.write_worker_candidate(None).await?;
+        self.index.retire_worker(&worker, &self.owner).await?;
         Ok(crate::shared::control::ExitReport {
             substrate_exit_code: None,
             killed,
         })
     }
 
-    async fn publish_worker(
+    async fn select_published_worker(
         &self,
         begin: WorkloadBegin,
-        bytes: BoxByteStream,
+        publication: WorkerPublication,
         call: &RpcCtx,
     ) -> SandboxResult<WorkloadResult> {
         let manifest = begin
@@ -1058,81 +1066,43 @@ impl WorkloadActivationService {
         if &manifest.project != self.owner.project() {
             return Err(SandboxError::Unauthorized.into());
         }
-        let timeout = call
-            .remaining_timeout()
-            .unwrap_or(self.execution_timeout)
-            .min(self.limits.create_deadline());
-        let publisher = super::worker_publisher(&self.env, &self.ctx, timeout)?
-            .with_upload_idle_timeout(self.limits.upload_idle_timeout);
-        let mut candidate = WorkerCandidate {
-            project: manifest.project.clone(),
-            receipt: self.id.clone(),
-            name: begin.requirements.name,
-            previous: begin
-                .requirements
-                .expected_id
-                .clone()
-                .filter(|id| id != &self.id),
-            publication: None,
-        };
-        self.slot.write_worker_candidate(Some(&candidate)).await?;
-        let source_sha256 = manifest.source_sha256.clone();
-        let recipe_sha256 = manifest.sandboxfile_sha256.clone();
-        let attempted = publisher
-            .publish(
-                WorkerPublicationBegin {
-                    receipt: self.id.clone(),
-                    workload: manifest,
-                    archive: WorkloadMember {
-                        length: begin.length,
-                        sha256: begin.sha256.clone(),
-                    },
-                },
-                bytes,
-            )
-            .await;
-        let selected = async {
-            let publication = attempted?;
-            candidate.publication = Some(publication.clone());
-            self.slot.write_worker_candidate(Some(&candidate)).await?;
-            ensure_activation_current(call)?;
-            let record = worker_record(
-                &self.ctx,
-                &candidate,
-                &publication,
-                begin.sha256,
-                source_sha256,
-                recipe_sha256,
-            );
-            self.index
-                .select_workload(record, begin.requirements.expected_id.clone())
-                .await?;
-            Ok(WorkloadResult {
-                id: self.id.clone(),
-                service_address: Some(publication.address),
-            })
+        let destination = super::worker_destination(&self.env, self.owner.project(), &self.id)?;
+        if publication.address != destination.address || publication.deployment.is_empty() {
+            return Err(SandboxError::Unauthorized.into());
         }
-        .await;
-        let result = match selected {
-            Ok(result) => result,
-            Err(error) => {
-                let indexed = self.index.selected_workload(&candidate.name).await;
-                if indexed
-                    .is_ok_and(|record| record.is_none_or(|record| record.id != self.id.as_str()))
-                {
-                    let disposed = publisher
-                        .cleanup(WorkerPublicationCleanup {
-                            project: candidate.project,
-                            receipt: self.id.clone(),
-                        })
-                        .await;
-                    if disposed.is_ok() {
-                        self.slot.write_worker_candidate(None).await?;
-                        self.slot.abort(&self.owner).await?;
-                    }
-                }
-                return Err(error);
-            }
+        let mut candidate = self
+            .slot
+            .read_worker_candidate()
+            .await?
+            .ok_or(SandboxError::StreamLost)?;
+        if candidate.receipt != self.id || candidate.name != begin.requirements.name {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        if candidate
+            .publication
+            .as_ref()
+            .is_some_and(|saved| saved != &publication)
+        {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        candidate.publication = Some(publication.clone());
+        self.slot.write_worker_candidate(Some(&candidate)).await?;
+        super::verify_worker_ready(&destination.address, &self.ctx, call, &self.limits).await?;
+        ensure_activation_current(call)?;
+        let record = worker_record(
+            &self.ctx,
+            &candidate,
+            &publication,
+            begin.sha256,
+            manifest.source_sha256,
+            manifest.sandboxfile_sha256,
+        );
+        self.index
+            .select_workload(record, begin.requirements.expected_id)
+            .await?;
+        let result = WorkloadResult {
+            id: self.id.clone(),
+            service_address: Some(publication.address),
         };
         self.slot
             .complete_receipt(&self.ctx, &self.id, &self.owner, result.clone())
@@ -1152,11 +1122,47 @@ impl WorkloadActivationService {
     async fn accept_activation(
         self,
         observer: RpcCtx,
+        receipt: WorkloadReceipt,
         accepted: futures::channel::oneshot::Sender<SandboxResult<()>>,
         finished: futures::channel::oneshot::Sender<SandboxResult<WorkloadResult>>,
     ) {
         let slot = Arc::clone(&self.slot);
         let _activation = slot.lock_activation().await;
+        let publication = receipt.worker_publication;
+        let verified_candidate = async {
+            let candidate = slot.read_worker_candidate().await?;
+            match (&candidate, &publication) {
+                (None, None) if receipt.worker_destination.is_none() => {}
+                (Some(candidate), Some(publication)) => {
+                    let expected =
+                        super::worker_destination(&self.env, self.owner.project(), &self.id)?;
+                    if candidate.receipt != self.id
+                        || candidate.project != *self.owner.project()
+                        || receipt.worker_destination.as_ref() != Some(&expected)
+                        || publication.address != expected.address
+                        || publication.deployment.is_empty()
+                        || candidate
+                            .publication
+                            .as_ref()
+                            .is_some_and(|saved| saved != publication)
+                    {
+                        return Err(SandboxError::Unauthorized.into());
+                    }
+                }
+                _ => return Err(SandboxError::Unauthorized.into()),
+            }
+            Ok::<_, foundation_errstacks::ErrorTrace<SandboxError>>(candidate)
+        }
+        .await;
+        let candidate = match verified_candidate {
+            Ok(value) => value,
+            Err(error) => {
+                if accepted.send(Err(error)).is_err() {
+                    tracing::debug!("the workload observer stopped before authority verification");
+                }
+                return;
+            }
+        };
         let claimed = slot
             .claim_unconsumed(
                 &self.ctx,
@@ -1179,11 +1185,27 @@ impl WorkloadActivationService {
             tracing::debug!("the workload observer stopped after acceptance");
         }
 
-        let operation = RpcCtx::client(self.ctx.clone()).with_deadline(self.execution_timeout);
+        let operation = if candidate.is_some() {
+            observer
+        } else {
+            RpcCtx::client(self.ctx.clone()).with_deadline(self.execution_timeout)
+        };
         let result = match claimed {
             ClaimedWorkload::Activate { begin, bytes } => {
                 self.refresh_receipt_alarm().await;
-                let outcome = self.clone().activate(*begin, bytes, operation).await;
+                let outcome = self
+                    .clone()
+                    .activate(*begin, bytes, publication, operation)
+                    .await;
+                if outcome.is_err() {
+                    if let Some(candidate) = candidate.as_ref() {
+                        if self.index.retire_expired_worker(candidate).await.is_ok() {
+                            if let Err(error) = self.slot.abort(&self.owner).await {
+                                tracing::warn!(%error, "cannot remove the inactive Worker receipt");
+                            }
+                        }
+                    }
+                }
                 self.refresh_receipt_alarm().await;
                 outcome
             }
@@ -1210,6 +1232,7 @@ impl WorkloadActivationService {
         self,
         begin: WorkloadBegin,
         bytes: BoxByteStream,
+        publication: Option<WorkerPublication>,
         call: RpcCtx,
     ) -> SandboxResult<WorkloadResult> {
         let cancel = call.cancel_signal();
@@ -1228,15 +1251,8 @@ impl WorkloadActivationService {
                     }
                 }
             }
-            let compatible = begin.manifest.worker.as_ref().map_or(
-                active.driver == DriverId::CloudflareContainer,
-                |worker| {
-                    active.driver == DriverId::CloudflareWorker
-                        && active.labels.get(WORKER_SOURCE_LABEL) == Some(&worker.source_sha256)
-                        && active.labels.get(WORKER_RECIPE_LABEL)
-                            == Some(&worker.sandboxfile_sha256)
-                },
-            );
+            let compatible = begin.manifest.worker.is_none()
+                && active.driver == DriverId::CloudflareContainer;
             if compatible
                 && active.labels.get(WORKLOAD_DIGEST_LABEL) == Some(&begin.sha256)
                 && active.state == crate::shared::control::SandboxState::Ready
@@ -1255,7 +1271,10 @@ impl WorkloadActivationService {
             self.slot.bind_owner(owner).await?;
         }
         if matches!(begin.requirements.kind, WorkloadKind::Worker { .. }) {
-            return self.publish_worker(begin, bytes, &call).await;
+            let publication = publication.ok_or(SandboxError::Unauthorized)?;
+            return self
+                .select_published_worker(begin, publication, &call)
+                .await;
         }
         let previous = begin.requirements.expected_id.clone();
         let outcome = async {
@@ -1457,20 +1476,6 @@ async fn stop_replaced(
     }
 }
 
-async fn delete_worker_candidate(
-    env: &worker::Env,
-    ctx: &Ctx,
-    timeout: std::time::Duration,
-    candidate: &WorkerCandidate,
-) -> SandboxResult<()> {
-    super::worker_publisher(env, ctx, timeout)?
-        .cleanup(WorkerPublicationCleanup {
-            project: candidate.project.clone(),
-            receipt: candidate.receipt.clone(),
-        })
-        .await
-}
-
 impl SandboxService for WorkloadActivationService {
     async fn get(
         &self,
@@ -1635,7 +1640,7 @@ impl SandboxService for WorkloadActivationService {
             let (finished, result) = futures::channel::oneshot::channel();
             self.spawn
                 .try_spawn(Box::pin(foundation_compact::SendWrapper::new(
-                    service.accept_activation(ctx.clone(), accepted, finished),
+                    service.accept_activation(ctx.clone(), receipt.msg, accepted, finished),
                 )))
                 .map_err(|error| error.current_context().to_connect(max_error))?;
 

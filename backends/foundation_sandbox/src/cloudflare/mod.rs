@@ -524,6 +524,83 @@ async fn fetch_published_worker(
         .map_err(|error| crate::shared::cloudflare::port_fetch_error(&error))
 }
 
+async fn verify_worker_ready(
+    address: &str,
+    ctx: &foundation_context::Ctx,
+    call: &foundation_connectrpc::RpcCtx,
+    limits: &crate::shared::limits::SandboxLimits,
+) -> SandboxResult<()> {
+    use crate::shared::control::wait_until;
+    use futures::{FutureExt, StreamExt};
+
+    let clock = ctx.clock();
+    let deadline = clock.now()
+        + call
+            .remaining_timeout()
+            .unwrap_or_else(|| limits.create_deadline())
+            .min(limits.create_deadline());
+    let cancel = call.cancel_signal();
+    let expired = || SandboxError::ExecTimeout;
+    loop {
+        let request = crate::shared::container::PortRequest {
+            method: "GET".into(),
+            path: "/".into(),
+            headers: vec![("cache-control".into(), "no-cache".into())],
+            body: Vec::new(),
+        };
+        let response = futures::select! {
+            response = fetch_published_worker(address, request, limits.max_error_message).fuse() => response?,
+            timer = wait_until(deadline, ctx).fuse() => { timer?; return Err(expired().into()); },
+            () = cancel.cancelled().fuse() => return Err(SandboxError::StreamLost.into()),
+        };
+        let provider_error = response
+            .headers
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case("cf-error-type"))
+            .map(|(_, value)| value.as_str());
+        match provider_error {
+            Some("1022" | "1042") => {}
+            Some(_) => return Err(SandboxError::HostNotConfigured.into()),
+            None if response.status == 404
+                && response
+                    .headers
+                    .iter()
+                    .any(|(name, _)| name.eq_ignore_ascii_case("cf-ray")) =>
+            {
+                let mut body = response.body;
+                let mut message = Vec::new();
+                loop {
+                    let chunk = futures::select! {
+                        chunk = body.next().fuse() => chunk,
+                        timer = wait_until(deadline, ctx).fuse() => { timer?; return Err(expired().into()); },
+                        () = cancel.cancelled().fuse() => return Err(SandboxError::StreamLost.into()),
+                    };
+                    let Some(chunk) = chunk else {
+                        break;
+                    };
+                    let chunk = chunk?;
+                    if chunk.len() > limits.max_error_message.saturating_sub(message.len()) {
+                        return Ok(());
+                    }
+                    message.extend_from_slice(&chunk);
+                }
+                if !matches!(
+                    String::from_utf8_lossy(&message).trim(),
+                    "error code: 1022" | "error code: 1042"
+                ) {
+                    return Ok(());
+                }
+            }
+            None => return Ok(()),
+        }
+        let retry = (clock.now() + limits.start_retry_backoff).min(deadline);
+        wait_until(retry, ctx).await?;
+        if clock.now() >= deadline {
+            return Err(expired().into());
+        }
+    }
+}
+
 fn worker_port_response(
     mut response: worker::Response,
     limit: usize,
@@ -577,41 +654,20 @@ pub fn program_runtime(
     })
 }
 
-fn worker_publisher(
+fn worker_destination(
     env: &worker::Env,
-    ctx: &foundation_context::Ctx,
-    timeout: std::time::Duration,
-) -> SandboxResult<crate::shared::worker_publication_client::WorkerPublisher> {
-    let address = env
-        .var("SANDBOX_WORKER_AUTHORITY")
-        .map_err(|_| SandboxError::HostNotConfigured)?;
-    let address =
-        worker::Url::parse(&address.to_string()).map_err(|_| SandboxError::HostNotConfigured)?;
-    if address.scheme() != "https"
-        || address.host().is_none()
-        || !address.username().is_empty()
-        || address.password().is_some()
-        || address.query().is_some()
-        || address.fragment().is_some()
-    {
-        return Err(SandboxError::HostNotConfigured.into());
-    }
-    let credential = env
-        .secret("SANDBOX_WORKER_AUTHORITY_TOKEN")
-        .map_err(|_| SandboxError::HostNotConfigured)?;
-    let credential = crate::shared::Secret::new(credential.to_string());
-    if credential.is_empty() {
-        return Err(SandboxError::HostNotConfigured.into());
-    }
-    let transport = Arc::new(foundation_connectrpc::H1Transport::new(
-        foundation_netio::HttpClientBuilder::new().build(),
-    ));
-    crate::shared::worker_publication_client::WorkerPublisher::new(
-        ctx.clone(),
-        transport,
-        address.as_str(),
-        &credential,
-        timeout,
+    project: &crate::host_client::HostIdentity,
+    receipt: &crate::shared::ids::SandboxId,
+) -> SandboxResult<crate::shared::worker_workload::WorkerPublicationDestination> {
+    let key = personal_host_binding(env)
+        .map_err(|_| SandboxError::HostNotConfigured)?
+        .ok_or(SandboxError::HostNotConfigured)?;
+    let endpoint = env
+        .var("AGENT_RPC_PUBLIC_URL")
+        .map_err(|_| SandboxError::HostNotConfigured)?
+        .to_string();
+    crate::shared::worker_workload::WorkerPublicationDestination::for_receipt(
+        &key, project, &endpoint, receipt,
     )
 }
 

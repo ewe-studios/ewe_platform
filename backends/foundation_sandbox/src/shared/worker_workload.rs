@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::host_client::HostIdentity;
 use crate::shared::guest_deploy::WorkloadMember;
-use crate::shared::ids::SlaveName;
+use crate::shared::ids::{SandboxId, SlaveName};
+use crate::shared::personal_host::PersonalHostKey;
 use crate::shared::sandboxfile::WorkerBase;
 
 /// The exact recipe and generated modules of a Worker workload.
@@ -44,6 +45,127 @@ pub struct WorkerPublication {
     pub deployment: String,
     /// The authenticated project's workload address.
     pub address: String,
+}
+
+/// The only provider destination authorized for one staged receipt.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkerPublicationDestination {
+    /// The verified Cloudflare account.
+    pub account: String,
+    /// The receipt's provider script name.
+    pub script: String,
+    /// The exact HTTPS route of the script.
+    pub address: String,
+}
+
+/// Requests cleanup for one workload in the authenticated plane.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkerCleanupRequest {
+    /// The selected workload name.
+    pub name: SlaveName,
+    /// A receipt the caller no longer intends to activate.
+    pub abandon: Option<SandboxId>,
+}
+
+/// A receipt whose unselected provider resource can be removed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkerCleanupCandidate {
+    /// The receipt that owns the provider resource.
+    pub receipt: SandboxId,
+    /// The exact provider destination.
+    pub destination: WorkerPublicationDestination,
+}
+
+/// Cleanup authorized for one workload and authenticated caller.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkerCleanupBatch {
+    /// The inactive candidates. The selected candidate is absent.
+    pub candidates: Vec<WorkerCleanupCandidate>,
+    /// Reservations that still need an explicit abandonment decision.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pending: Vec<WorkerCleanupCandidate>,
+}
+
+/// Acknowledges removal of one inactive candidate by the local Deployer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkerCleanupAck {
+    /// The workload whose candidate the caller removes.
+    pub name: SlaveName,
+    /// The retired candidate that the caller removed or verified absent.
+    pub receipt: SandboxId,
+}
+
+impl WorkerPublicationDestination {
+    /// Derive a candidate from the verified personal plane and full receipt.
+    ///
+    /// # Errors
+    /// Rejects an endpoint or binding that does not match the plane.
+    pub fn for_receipt(
+        host: &PersonalHostKey,
+        project: &HostIdentity,
+        endpoint: &str,
+        receipt: &SandboxId,
+    ) -> crate::shared::error::SandboxResult<Self> {
+        use sha2::{Digest, Sha256};
+
+        let subdomain = Self::verify_plane(host, project, endpoint)?;
+        let plane = host.digest();
+        let digest = Sha256::new()
+            .chain_update(b"ewe-sandbox-worker-candidate-v1")
+            .chain_update(plane)
+            .chain_update(receipt.as_str())
+            .finalize();
+        let encoded = format!("{digest:x}");
+        let script = format!("ewe-wl-{}", &encoded[..56]);
+        let address = format!("https://{script}.{subdomain}.workers.dev");
+        Ok(Self {
+            account: host.account().to_owned(),
+            script,
+            address,
+        })
+    }
+
+    /// Check the registered plane before selecting its saved credentials.
+    ///
+    /// # Errors
+    /// Rejects an endpoint or binding that does not match the plane.
+    pub fn verify_plane<'a>(
+        host: &PersonalHostKey,
+        project: &HostIdentity,
+        endpoint: &'a str,
+    ) -> crate::shared::error::SandboxResult<&'a str> {
+        use sha2::{Digest, Sha256};
+
+        let invalid = || crate::shared::error::SandboxError::Unauthorized;
+        let plane = host.digest();
+        let worker = format!("ewe-ph-{}", &plane[..56]);
+        let expected = HostIdentity::new(
+            Sha256::new()
+                .chain_update(host.account())
+                .chain_update([0_u8])
+                .chain_update(&worker)
+                .finalize()
+                .into(),
+        );
+        if project != &expected {
+            return Err(invalid().into());
+        }
+        let prefix = format!("https://{worker}.");
+        let endpoint = endpoint.strip_suffix('/').unwrap_or(endpoint);
+        endpoint
+            .strip_prefix(&prefix)
+            .and_then(|address| address.strip_suffix(".workers.dev"))
+            .filter(|name| {
+                !name.is_empty()
+                    && name.len() <= 63
+                    && !name.starts_with('-')
+                    && !name.ends_with('-')
+                    && name.bytes().all(|byte| {
+                        byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'
+                    })
+            })
+            .ok_or_else(|| invalid().into())
+    }
 }
 
 /// Checks whether this registered authority accepts the requested build format.

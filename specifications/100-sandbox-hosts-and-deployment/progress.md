@@ -2973,3 +2973,48 @@ The hosted check sends no signed cross-owner request. The local signed fixture r
 
 The [Rust Worker guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) and the deployment example select version 0.4.0 for issue #2693.
 The version matches the local deployment crate. The three hosted formats still need verification under #2666.
+
+## Build repair for issue #2695
+
+The workspace uses syn 2.0.119 for compatibility with the macros and the code generator.
+Seven named client tests pass on macOS with the locked dependencies. The Worker build reaches the sandbox crate.
+
+## Local publication for named Workers on 20 December 2026
+
+The [native deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) covers local publication and cleanup for #2666.
+The control plane reserves the script and checks its address. The native client uses the local Deployer and verifies the provider result.
+The optional service keeps its own tests. Ordinary deployments require no publisher credential.
+
+Eight native client tests and fourteen provider profile tests pass on macOS.
+The native test uses a simulated provider for two owners. The actual Wrangler build retains a separate WebAssembly module.
+The locked Worker build and [local authorization check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally) pass.
+The check covers interrupted receipts, replacement, active selection protection and cleanup.
+Issue #2697 covers the WebAssembly stream repair. Issue #2700 covers pending receipt recovery.
+The full native suite stalls in the external root filesystem download test. The focused checks do not establish full suite success.
+Both hosted sessions require renewal before the live four-format run. Issue #2694 tracks the separate administrator operation.
+
+## Rust Worker isolation on 20 December 2026
+
+The [operating guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) records successful local JavaScript, WebAssembly and Rust preparation.
+Two optimized Rust builds with matching package names and versions return distinct responses on macOS.
+Issue #2705 covers the difference between the shared test output and the normal isolated snapshots.
+The hosted check still needs fresh owner sessions.
+
+## Pending Worker stop protection
+
+The [local Worker check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally) rejects stop and kill for a pending upload.
+The release Worker and the original Access check pass on macOS. The service contract checks both cleanup methods.
+The native suite passes 201 tests with four network tests excluded before the additional client cleanup changes.
+
+## Client cleanup verification
+
+The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) explains how to retry stop after incomplete provider cleanup.
+The client protects the selected receipt during cleanup and skips Worker cleanup for Python containers.
+On macOS, 202 native integration tests pass. The run excludes four external network tests. Sandbox lint passes with warnings denied.
+The dependency lint warning remains under #1257. Hosted verification remains open under #2666.
+
+## Saved host routing for issue #2720
+
+The [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/50643818391/job/156269800105) passes 507 tests and fails one routing test.
+The corrected fixture reports each registered owner and checks rejection of a different owner. Both routing tests pass on macOS with the same feature set.
+The [named deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) describes the separate host checks. Linux verification remains pending.

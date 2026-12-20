@@ -8,3 +8,5 @@
 
 Features 02 and 03 use their [feature records](../features/index.md) for registration and routing.
 Feature 08 remains deferred.
+
+[Task 08](../../../tasks/08-operation-history/task.md) describes task history and recovery for named deployments.

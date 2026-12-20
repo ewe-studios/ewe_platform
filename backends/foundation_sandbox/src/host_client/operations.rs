@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::shared::command::Command;
 use crate::shared::control::{ExitReport, SandboxHandle, SandboxInfo, SandboxProvider};
+use crate::shared::error::SandboxError;
 use crate::shared::handles::ExecHandle;
 use crate::shared::ids::SlaveName;
 use crate::shared::rpc::messages::ProbeResponse;
@@ -424,6 +425,7 @@ pub(crate) struct WorkloadRoute {
     pub(crate) host: HostName,
     pub(crate) session: HostSession,
     pub(crate) saved: Option<SandboxRoute>,
+    pub(crate) endpoint: Option<HostEndpoint>,
 }
 
 /// Resolve names and send sandbox requests to verified control planes.
@@ -691,13 +693,21 @@ impl NamedHostClient {
         host: Option<&HostName>,
         name: &SlaveName,
     ) -> Result<(HostSession, SandboxRoute), NamedHostError> {
+        let (session, route, _) = self.open_route_target(host, name).await?;
+        Ok((session, route))
+    }
+
+    async fn open_route_target(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+    ) -> Result<(HostSession, SandboxRoute, Option<HostEndpoint>), NamedHostError> {
         let routes = self.matching_routes(name).await?;
         let route = resolve_sandbox_route(&routes, name, host)?.clone();
-        let session = self.connect(&route.host).await?;
-        if session.identity != route.identity {
-            return Err(NamedHostError::HostIdentityChanged { name: route.host });
-        }
-        Ok((session, route))
+        let (session, endpoint) = self
+            .connect_target(&route.host, Some(&route.identity), None, false)
+            .await?;
+        Ok((session, route, endpoint))
     }
 
     /// Open the service published by a saved workload through its verified host.
@@ -728,6 +738,40 @@ impl NamedHostClient {
         host: Option<&HostName>,
         name: &SlaveName,
     ) -> Result<WorkloadRoute, NamedHostError> {
+        self.resolve_workload_route(host, name, false).await
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn worker_workload_route(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+    ) -> Result<WorkloadRoute, NamedHostError> {
+        self.resolve_workload_route(host, name, true).await
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn stop_workload_route(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+    ) -> Result<WorkloadRoute, NamedHostError> {
+        let (session, saved, endpoint) = self.open_route_target(host, name).await?;
+        Ok(WorkloadRoute {
+            host: saved.host.clone(),
+            session,
+            saved: Some(saved),
+            endpoint,
+        })
+    }
+
+    #[cfg(feature = "workload-client")]
+    async fn resolve_workload_route(
+        &self,
+        host: Option<&HostName>,
+        name: &SlaveName,
+        verify_worker: bool,
+    ) -> Result<WorkloadRoute, NamedHostError> {
         let routes = self.matching_routes(name).await?;
         let saved = match resolve_sandbox_route(&routes, name, host) {
             Ok(route) => Some(route.clone()),
@@ -740,17 +784,15 @@ impl NamedHostClient {
             .or(host)
             .cloned()
             .unwrap_or_else(HostName::local);
-        let session = self.connect(&host).await?;
-        if saved
-            .as_ref()
-            .is_some_and(|route| route.identity != session.identity)
-        {
-            return Err(NamedHostError::HostIdentityChanged { name: host });
-        }
+        let expected = saved.as_ref().map(|route| &route.identity);
+        let (session, endpoint) = self
+            .connect_target(&host, expected, None, verify_worker)
+            .await?;
         Ok(WorkloadRoute {
             host,
             session,
             saved,
+            endpoint,
         })
     }
 
@@ -759,37 +801,69 @@ impl NamedHostClient {
         &self,
         route: &WorkloadRoute,
     ) -> Result<HostSession, NamedHostError> {
-        let session = self.connect(&route.host).await?;
-        if session.identity != route.session.identity {
-            return Err(NamedHostError::HostIdentityChanged {
-                name: route.host.clone(),
-            });
-        }
+        let (session, _) = self
+            .connect_target(
+                &route.host,
+                Some(&route.session.identity),
+                route.endpoint.as_ref(),
+                false,
+            )
+            .await?;
         Ok(session)
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn forget_workload_route(
+        &self,
+        route: &SandboxRoute,
+    ) -> Result<(), NamedHostError> {
+        self.0.registry.remove_route(route).await
     }
 
     #[cfg(feature = "workload-client")]
     pub(crate) async fn save_workload_route(
         &self,
-        route: WorkloadRoute,
+        route: &WorkloadRoute,
         name: SlaveName,
         id: crate::shared::ids::SandboxId,
     ) -> Result<(), NamedHostError> {
         let replacement = SandboxRoute {
-            host: route.host,
-            identity: route.session.identity,
+            host: route.host.clone(),
+            identity: route.session.identity.clone(),
             name,
             id,
         };
-        if let Some(previous) = route.saved {
-            return self.0.registry.replace_route(&previous, replacement).await;
+        if let Some(previous) = &route.saved {
+            return self.0.registry.replace_route(previous, replacement).await;
         }
         self.0.registry.insert_route(replacement).await
     }
 
     async fn connect(&self, host: &HostName) -> Result<HostSession, NamedHostError> {
+        self.connect_target(host, None, None, false)
+            .await
+            .map(|(session, _)| session)
+    }
+
+    async fn connect_target(
+        &self,
+        host: &HostName,
+        expected_identity: Option<&HostIdentity>,
+        expected_endpoint: Option<&HostEndpoint>,
+        verify_worker: bool,
+    ) -> Result<(HostSession, Option<HostEndpoint>), NamedHostError> {
+        let changed = || NamedHostError::HostIdentityChanged { name: host.clone() };
         if host.is_local() {
-            return self.0.transport.local().await;
+            if verify_worker {
+                return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+            }
+            let session = self.0.transport.local().await?;
+            if expected_identity.is_some_and(|expected| expected != &session.identity)
+                || expected_endpoint.is_some()
+            {
+                return Err(changed());
+            }
+            return Ok((session, None));
         }
         let record = match &self.1 {
             Some(selected) => {
@@ -807,11 +881,40 @@ impl NamedHostClient {
         if &record.registration.name != host {
             return Err(NamedHostError::RegistryFailure);
         }
+        if expected_identity.is_some_and(|expected| expected != &record.identity)
+            || expected_endpoint.is_some_and(|expected| expected != &record.registration.endpoint)
+        {
+            return Err(changed());
+        }
+        if verify_worker {
+            let endpoint = &record.registration.endpoint;
+            let (plane, url) = endpoint
+                .personal_plane()
+                .ok_or(NamedHostError::Sandbox(SandboxError::Unauthorized))?;
+            crate::shared::worker_workload::WorkerPublicationDestination::verify_plane(
+                plane,
+                &record.identity,
+                url,
+            )?;
+            if let HostEndpoint::CloudflarePersonal { session, .. } = endpoint {
+                if !session.signed_in_email.eq_ignore_ascii_case(plane.owner()) {
+                    return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+                }
+            }
+        }
         let session = self.authenticate(&record.registration).await?;
         if session.identity != record.identity {
-            return Err(NamedHostError::HostIdentityChanged { name: host.clone() });
+            return Err(changed());
         }
-        Ok(session)
+        if record
+            .registration
+            .endpoint
+            .personal_plane()
+            .is_some_and(|(host, _)| session.probe.personal_host.as_ref() != Some(host))
+        {
+            return Err(changed());
+        }
+        Ok((session, Some(record.registration.endpoint)))
     }
 
     async fn authenticate(

@@ -1,0 +1,567 @@
+//! Publish a named Worker with the local Deployer.
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use foundation_context::Ctx;
+use foundation_tasks::Cancellation;
+use futures::StreamExt as _;
+
+use crate::host_client::{
+    HostEndpoint, HostIdentity, HostName, NamedHostClient, NamedHostError, WorkloadRoute,
+};
+use crate::project_deploy::workload_provider::WorkerWorkloadDeployer;
+use crate::shared::control::{ExitReport, SandboxProvider};
+use crate::shared::error::SandboxError;
+use crate::shared::guest_deploy::{
+    WorkloadBegin, WorkloadKind, WorkloadManifest, WorkloadReceipt, WorkloadRequirements,
+    WorkloadResult, WorkloadStatus, WorkloadUpload,
+};
+use crate::shared::ids::{DriverId, SandboxId, SlaveName};
+use crate::shared::limits::SandboxLimits;
+use crate::shared::personal_host::PersonalHostKey;
+use crate::shared::sandboxfile::WorkerBase;
+use crate::shared::worker_workload::{
+    WorkerCleanupAck, WorkerCleanupRequest, WorkerPublicationDestination, WorkerPublicationTarget,
+};
+use crate::shared::Secret;
+
+use super::{
+    finish_activation, io_failure, stage_upload, workload_time_remaining, DeployProgress,
+    DeployRequest, WorkerBuild,
+};
+
+type ProviderCredential = dyn Fn(&PersonalHostKey) -> Result<Secret, NamedHostError> + Send + Sync;
+
+/// The local Deployer and credential source for named Worker operations.
+pub struct WorkerLocalDeployment {
+    deployer: WorkerWorkloadDeployer,
+    credential: Box<ProviderCredential>,
+}
+
+impl WorkerLocalDeployment {
+    /// Supply a local credential source that can use the verified personal plane.
+    #[must_use]
+    pub fn new(
+        deployer: WorkerWorkloadDeployer,
+        credential: impl Fn(&PersonalHostKey) -> Result<Secret, NamedHostError> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            deployer,
+            credential: Box::new(credential),
+        }
+    }
+}
+
+struct PublicationScope<'a> {
+    host: &'a PersonalHostKey,
+    project: &'a HostIdentity,
+    endpoint: &'a str,
+}
+
+impl<'a> PublicationScope<'a> {
+    fn new(route: &'a WorkloadRoute) -> Result<Self, NamedHostError> {
+        let (host, endpoint) = route
+            .endpoint
+            .as_ref()
+            .and_then(HostEndpoint::personal_plane)
+            .ok_or_else(|| {
+                io_failure("Worker publication requires a verified personal Cloudflare host")
+            })?;
+        Ok(Self {
+            host,
+            project: &route.session.identity,
+            endpoint,
+        })
+    }
+
+    fn check_destination(
+        &self,
+        receipt: &SandboxId,
+        supplied: &WorkerPublicationDestination,
+    ) -> Result<(), NamedHostError> {
+        let expected = WorkerPublicationDestination::for_receipt(
+            self.host,
+            self.project,
+            self.endpoint,
+            receipt,
+        )?;
+        if supplied != &expected {
+            return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+        }
+        Ok(())
+    }
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "receipt verification, local publication and selection share one sequence"
+)]
+pub(super) async fn deploy_worker(
+    ctx: &Ctx,
+    client: &NamedHostClient,
+    route: &WorkloadRoute,
+    request: &DeployRequest,
+    project: (PathBuf, WorkerBase),
+    limits: &SandboxLimits,
+    progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
+) -> Result<WorkloadResult, NamedHostError> {
+    let scope = PublicationScope::new(route)?;
+    let (project, tool) = project;
+    request.firecracker_launch.validate(None)?;
+    let mut requirements = WorkloadRequirements {
+        name: request.name.clone(),
+        expected_id: route.saved.as_ref().map(|saved| saved.id.clone()),
+        kind: WorkloadKind::Worker { tool: tool.clone() },
+        firecracker_launch: request.firecracker_launch,
+        runtime: None,
+        preset: None,
+    };
+    let preflight = route
+        .session
+        .provider
+        .workload_preflight(requirements.clone())
+        .await?;
+    if preflight.guest_arch.is_some()
+        || route.saved.as_ref().is_some_and(|saved| {
+            preflight.existing_id.as_ref() != Some(&saved.id) && !preflight.replaces_expected
+        })
+    {
+        return Err(io_failure("the selected host cannot activate this Worker"));
+    }
+    let previous = preflight.existing_id;
+    requirements.expected_id.clone_from(&previous);
+    let builder = ctx
+        .get::<WorkerBuild>()
+        .ok_or_else(|| io_failure("the client has no Worker builder"))?;
+    let local = ctx
+        .get::<WorkerLocalDeployment>()
+        .ok_or(NamedHostError::ServicesMissing)?;
+    progress(DeployProgress::Accepted);
+    let prepared = (builder.run)(
+        ctx.clone(),
+        project,
+        WorkerPublicationTarget {
+            project: scope.project.clone(),
+            name: request.name.clone(),
+            tool: tool.clone(),
+        },
+    )
+    .await?;
+    if &prepared.manifest.project != scope.project
+        || prepared.manifest.name != request.name
+        || prepared.manifest.tool != tool
+    {
+        return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+    }
+    check_cancellation(ctx)?;
+    let length = prepared.archive.length;
+    let header = WorkloadBegin {
+        requirements,
+        length,
+        sha256: prepared.archive.sha256,
+        manifest: WorkloadManifest {
+            sandboxfile_sha256: prepared.manifest.sandboxfile_sha256.clone(),
+            startup: Vec::new(),
+            service_port: None,
+            guest: None,
+            worker: Some(prepared.manifest.clone()),
+        },
+    };
+    progress(DeployProgress::Packaged { bytes: length });
+    let upload_progress = Arc::clone(&progress);
+    let mut sent = 0_u64;
+    let chunks = prepared.bytes.map(move |data| {
+        let data = data.map_err(NamedHostError::from)?;
+        sent = sent.saturating_add(data.len() as u64);
+        upload_progress(DeployProgress::Sending {
+            bytes: sent,
+            total: length,
+        });
+        Ok(WorkloadUpload::Chunk(data))
+    });
+    let frames = futures::stream::iter([Ok(WorkloadUpload::Begin(header))]).chain(chunks);
+    let session = client.reconnect_workload(route).await?;
+    let deadline = limits
+        .create_timeout()
+        .map(|timeout| ctx.clock().now() + timeout);
+    let mut receipt = stage_upload(frames, &session.provider, limits.create_timeout()).await?;
+    let id: SandboxId = receipt.id.parse().map_err(NamedHostError::Sandbox)?;
+    let destination = receipt
+        .worker_destination
+        .as_ref()
+        .filter(|_| receipt.worker_publication.is_none())
+        .ok_or(NamedHostError::Sandbox(SandboxError::Unauthorized))?;
+    scope.check_destination(&id, destination)?;
+    progress(DeployProgress::WorkerReserved {
+        receipt: id.clone(),
+    });
+
+    let token = check_cancellation(ctx)
+        .and_then(|()| workload_time_remaining(ctx, deadline))
+        .and_then(|_| (local.credential)(scope.host));
+    let token = match token {
+        Ok(token) => token,
+        Err(error) => {
+            return Err(with_cleanup(
+                error,
+                claim_cleanup(
+                    ctx,
+                    &*session.provider,
+                    &scope,
+                    &request.name,
+                    Some(id),
+                    previous.as_ref(),
+                )
+                .await,
+            ));
+        }
+    };
+    receipt.worker_publication = Some(
+        local
+            .deployer
+            .publish(
+                ctx,
+                scope.host,
+                scope.endpoint,
+                &id,
+                destination,
+                &prepared.manifest,
+                &prepared.modules,
+                token,
+            )
+            .await
+            .map_err(|error| {
+                worker_error(
+                    "publish the Worker",
+                    format_args!("{error}. Receipt {id} requires confirmation before cleanup"),
+                )
+            })?,
+    );
+
+    let result = complete(
+        ctx,
+        &*session.provider,
+        &scope,
+        &request.name,
+        &receipt,
+        &id,
+        previous.as_ref(),
+        deadline,
+        limits,
+        progress,
+    )
+    .await?;
+    client
+        .save_workload_route(route, request.name.clone(), result.id.clone())
+        .await?;
+    claim_cleanup(
+        ctx,
+        &*session.provider,
+        &scope,
+        &request.name,
+        None,
+        Some(&result.id),
+    )
+    .await?;
+    Ok(result)
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn complete(
+    ctx: &Ctx,
+    provider: &dyn SandboxProvider,
+    scope: &PublicationScope<'_>,
+    name: &SlaveName,
+    receipt: &WorkloadReceipt,
+    id: &SandboxId,
+    previous: Option<&SandboxId>,
+    deadline: Option<foundation_compact::Instant>,
+    limits: &SandboxLimits,
+    progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
+) -> Result<WorkloadResult, NamedHostError> {
+    let timeout = check_cancellation(ctx).and_then(|()| workload_time_remaining(ctx, deadline));
+    let attempted = timeout.is_ok();
+    let selected = async {
+        let events = provider
+            .workload_activate(receipt.clone(), timeout?)
+            .await?;
+        finish_activation(ctx, events, deadline, limits, progress).await
+    };
+    let selected = if let Some(cancel) = ctx.get::<Cancellation>().filter(|_| attempted) {
+        use futures::future::{select, Either};
+
+        match select(Box::pin(selected), Box::pin(cancel.cancelled())).await {
+            Either::Left((result, _)) => result,
+            Either::Right(((), _)) => Err(canceled()),
+        }
+    } else {
+        selected.await
+    };
+    let result = match selected {
+        Ok(result) => result,
+        Err(error) => {
+            let status = if attempted {
+                match provider
+                    .workload_status(WorkloadReceipt::new(receipt.id.clone()))
+                    .await
+                {
+                    Ok(status) => status,
+                    Err(status_error) => {
+                        return Err(worker_error(
+                            "confirm Worker selection",
+                            format_args!(
+                                "{error}. The receipt status is unavailable. {status_error}"
+                            ),
+                        ));
+                    }
+                }
+            } else {
+                WorkloadStatus::Pending
+            };
+            match status {
+                WorkloadStatus::Ready(result) => result,
+                WorkloadStatus::Pending | WorkloadStatus::Expired | WorkloadStatus::Failed => {
+                    let cleanup =
+                        claim_cleanup(ctx, provider, scope, name, Some(id.clone()), previous).await;
+                    return Err(with_cleanup(error, cleanup));
+                }
+                _ => return Err(error),
+            }
+        }
+    };
+    if &result.id != id
+        || result.service_address.as_deref()
+            != receipt
+                .worker_destination
+                .as_ref()
+                .map(|destination| destination.address.as_str())
+    {
+        return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+    }
+    Ok(result)
+}
+
+fn check_cancellation(ctx: &Ctx) -> Result<(), NamedHostError> {
+    if ctx
+        .get::<Cancellation>()
+        .is_some_and(|signal| signal.is_cancelled())
+    {
+        return Err(canceled());
+    }
+    Ok(())
+}
+
+fn canceled() -> NamedHostError {
+    NamedHostError::Sandbox(SandboxError::Rpc {
+        code: foundation_connectrpc::Code::Canceled.as_str().to_owned(),
+        message: "the Worker deployment was canceled".into(),
+    })
+}
+
+/// Remove inactive Worker resources and return the remaining pending receipts.
+///
+/// Supply an exact receipt to abandon after its provider upload settles.
+///
+/// # Errors
+/// Reports an invalid host, an unverified candidate or an incomplete cleanup.
+pub async fn cleanup_worker(
+    ctx: &Ctx,
+    client: &NamedHostClient,
+    host: &HostName,
+    name: &SlaveName,
+    abandon: Option<SandboxId>,
+) -> Result<Vec<SandboxId>, NamedHostError> {
+    let route = client.worker_workload_route(Some(host), name).await?;
+    let scope = PublicationScope::new(&route)?;
+    let provider = &*route.session.provider;
+    if let Some(id) = &abandon {
+        let status = provider
+            .workload_status(WorkloadReceipt::new(id.to_string()))
+            .await?;
+        if matches!(
+            status,
+            WorkloadStatus::Ready(_) | WorkloadStatus::Activating
+        ) {
+            return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+        }
+    }
+    let protected = route.saved.as_ref().map(|saved| &saved.id);
+    claim_cleanup(ctx, provider, &scope, name, abandon, protected).await
+}
+
+/// Stop a named sandbox and remove any inactive Worker resources.
+///
+/// # Errors
+/// Reports a failed stop, cleanup or route update.
+pub async fn stop_workload(
+    ctx: &Ctx,
+    client: &NamedHostClient,
+    host: Option<&HostName>,
+    name: &SlaveName,
+    kill: bool,
+) -> Result<ExitReport, NamedHostError> {
+    let route = client.stop_workload_route(host, name).await?;
+    let saved = route
+        .saved
+        .as_ref()
+        .ok_or_else(|| NamedHostError::UnknownSandbox { name: name.clone() })?;
+    let provider = &*route.session.provider;
+    let owns_plane = match route.endpoint.as_ref() {
+        Some(HostEndpoint::CloudflarePersonal { session, .. }) => session
+            .signed_in_email
+            .eq_ignore_ascii_case(session.host.owner()),
+        Some(HostEndpoint::CloudflareToken { .. }) => true,
+        _ => false,
+    };
+    let worker_scope = if owns_plane {
+        let scope = PublicationScope::new(&route)?;
+        is_worker_stop(provider, &scope, &saved.id)
+            .await?
+            .then_some(scope)
+    } else {
+        None
+    };
+    let report = if kill {
+        provider.kill(saved.id.clone()).await?
+    } else {
+        provider.stop(saved.id.clone()).await?
+    };
+    if let Some(scope) = worker_scope {
+        match claim_cleanup(ctx, provider, &scope, name, None, None).await {
+            Ok(_) | Err(NamedHostError::Sandbox(SandboxError::UnsupportedCapability { .. })) => {}
+            Err(NamedHostError::Sandbox(SandboxError::Rpc { code, .. }))
+                if code == foundation_connectrpc::Code::Unimplemented.as_str() => {}
+            Err(error) => return Err(error),
+        }
+    }
+    client.forget_workload_route(saved).await?;
+    Ok(report)
+}
+
+async fn is_worker_stop(
+    provider: &dyn SandboxProvider,
+    scope: &PublicationScope<'_>,
+    id: &SandboxId,
+) -> Result<bool, NamedHostError> {
+    match provider.get(id.clone()).await {
+        Ok(handle) => {
+            let info = handle.info();
+            if info.id != id.as_str() {
+                return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+            }
+            return Ok(info.driver == DriverId::CloudflareWorker);
+        }
+        Err(error) if matches!(error.current_context(), SandboxError::NotFound { .. }) => {}
+        Err(error) => return Err(error.into()),
+    }
+    // The previous stop can retire the Worker before its provider cleanup ends.
+    let status = provider
+        .workload_status(WorkloadReceipt::new(id.to_string()))
+        .await;
+    match status {
+        Ok(WorkloadStatus::Inactive(result)) => {
+            let destination = WorkerPublicationDestination::for_receipt(
+                scope.host,
+                scope.project,
+                scope.endpoint,
+                id,
+            )?;
+            Ok(result.id == *id
+                && result.service_address.as_deref() == Some(destination.address.as_str()))
+        }
+        Ok(_) => Ok(false),
+        Err(error)
+            if matches!(
+                error.current_context(),
+                SandboxError::Unauthorized | SandboxError::NotFound { .. }
+            ) =>
+        {
+            Ok(false)
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+async fn claim_cleanup(
+    ctx: &Ctx,
+    provider: &dyn SandboxProvider,
+    scope: &PublicationScope<'_>,
+    name: &SlaveName,
+    abandon: Option<SandboxId>,
+    protected: Option<&SandboxId>,
+) -> Result<Vec<SandboxId>, NamedHostError> {
+    let batch = provider
+        .worker_cleanup_claim(WorkerCleanupRequest {
+            name: name.clone(),
+            abandon,
+        })
+        .await?;
+    let mut verified = BTreeSet::new();
+    for candidate in &batch.candidates {
+        if Some(&candidate.receipt) == protected || !verified.insert(&candidate.receipt) {
+            return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+        }
+        scope.check_destination(&candidate.receipt, &candidate.destination)?;
+    }
+    for candidate in &batch.pending {
+        if !verified.insert(&candidate.receipt) {
+            return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+        }
+        scope.check_destination(&candidate.receipt, &candidate.destination)?;
+    }
+    let pending = batch
+        .pending
+        .into_iter()
+        .map(|candidate| candidate.receipt)
+        .collect();
+    if batch.candidates.is_empty() {
+        return Ok(pending);
+    }
+    let local = ctx
+        .get::<WorkerLocalDeployment>()
+        .ok_or(NamedHostError::ServicesMissing)?;
+    let token = (local.credential)(scope.host)?;
+    for candidate in batch.candidates {
+        local
+            .deployer
+            .cleanup(
+                scope.host,
+                scope.project,
+                scope.endpoint,
+                &candidate.receipt,
+                &candidate.destination,
+                token.clone(),
+            )
+            .await
+            .map_err(|error| worker_error("remove the inactive Worker", error))?;
+        provider
+            .worker_cleanup_ack(WorkerCleanupAck {
+                name: name.clone(),
+                receipt: candidate.receipt,
+            })
+            .await?;
+    }
+    Ok(pending)
+}
+
+fn with_cleanup(
+    error: NamedHostError,
+    cleanup: Result<Vec<SandboxId>, NamedHostError>,
+) -> NamedHostError {
+    match cleanup {
+        Ok(_) => error,
+        Err(cleanup) => worker_error(
+            "finish the failed Worker deployment",
+            format_args!("{error}. Cleanup requires a retry. {cleanup}"),
+        ),
+    }
+}
+
+fn worker_error(operation: &str, error: impl std::fmt::Display) -> NamedHostError {
+    NamedHostError::Sandbox(SandboxError::Io {
+        op: operation.to_owned(),
+        message: error.to_string(),
+    })
+}

@@ -404,6 +404,23 @@ The hosted check sends no signed cross-owner request. The local signed fixture v
 
 [Local Worker check](../../../../infrastructure/sandbox_worker/README.md#verify-personal-workload-authority-locally)
 
+### Check Worker publication authorization locally
+
+Use the Mac with Node.js, Wrangler 4.170.0, and a release Worker build.
+Build the Worker with `worker-build --release --no-opt` in `infrastructure/sandbox_worker`.
+Set `EWE_WRANGLER_BIN` to the Wrangler JavaScript entry file.
+Set `EWE_WORKER_MODULE_DIR` to the directory with the built Worker.
+Run the check from the repository root.
+
+```sh
+node infrastructure/sandbox_worker/test/local-worker-publication.mjs
+```
+
+The check simulates the provider route. Use no provider account or credentials.
+Expect a successful exit after it verifies receipt ownership, destination checks, and cleanup authorization.
+The macOS check passes with Wrangler 4.170.0. It verifies that cleanup protects the selected Worker.
+The check stops its local Worker on exit. [Publication fixture](../../../../infrastructure/sandbox_worker/test/local-worker-publication.mjs)
+
 ### Two-machine preview
 
 The client ran in a Linux AMD64 Ubuntu 24.04 container on an Apple Silicon Mac.

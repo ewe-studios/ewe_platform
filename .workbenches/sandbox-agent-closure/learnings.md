@@ -546,3 +546,8 @@ An unexpected non-empty identity remains fatal. The hosted log confirms both gue
 Cargo checks the interface runtime test dependency even when it selects only the authentication package.
 The runtime requires version 0.0.19. Cargo rejects the local 0.0.20 package until both versions change together.
 The isolated integration check confirms that the existing one-line update from `0c58bb8e7` resolves this conflict.
+
+## Recovery after an interrupted upload
+
+A missing client response leaves the provider outcome unknown. Recovery must verify the candidate before it repeats a write.
+[Task 08](tasks/08-operation-history/task.md) connects operation history to this recovery decision.

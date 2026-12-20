@@ -6,8 +6,8 @@ use foundation_core::valtron;
 use foundation_netio::http::NativeHttpClient;
 use foundation_netio::shared::client::HttpClient as _;
 use foundation_netio::shared::http::{HttpClientError, SimpleHeader};
-use foundation_testing::TestHttpServer;
 use foundation_testing::http::HttpResponse;
+use foundation_testing::TestHttpServer;
 use serial_test::serial;
 
 /// The caller context for the requests in this file.
@@ -72,17 +72,15 @@ fn test_redirect_chain_limit_enforced() {
 #[test]
 #[serial(valtron_pool)]
 fn async_request_can_refuse_redirects_without_changing_the_client() {
-    use foundation_netio::shared::client::{
-        request::NoRedirects, request_builder::PreparedRequestBuilder,
-    };
+    use foundation_netio::shared::client::request_builder::PreparedRequestBuilder;
 
     let _pool_guard = valtron::initialize_pool(42, None);
     let client = NativeHttpClient::from_system().max_redirects(2);
     let redirect = TestHttpServer::http_chain(vec![(302, "/second"), (200, "OK")]);
-    let mut request = PreparedRequestBuilder::get(&redirect.url("/first"))
-        .unwrap()
-        .build();
-    request.extensions.insert(NoRedirects);
+    let mut builder = PreparedRequestBuilder::get(&redirect.url("/first")).unwrap();
+    builder.set_bearer_token("redirect-test-only");
+    builder.disable_redirects();
+    let request = builder.build();
 
     let followed = TestHttpServer::http_chain(vec![(302, "/second"), (200, "OK")]);
     let follow_request = PreparedRequestBuilder::get(&followed.url("/first"))

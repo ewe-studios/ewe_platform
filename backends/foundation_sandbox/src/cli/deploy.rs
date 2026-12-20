@@ -58,6 +58,19 @@ pub struct DeployArgs {
 
 #[derive(Debug, Subcommand)]
 enum DeployTarget {
+    /// Remove inactive Worker resources through the registered host.
+    Cleanup {
+        /// The registered host for this workload.
+        #[arg(long)]
+        host: HostName,
+        /// The name of the workload with incomplete cleanup.
+        #[arg(long)]
+        name: SlaveName,
+        /// Abandon this pending receipt after its provider upload settles.
+        #[arg(long)]
+        abandon_receipt: Option<crate::shared::ids::SandboxId>,
+    },
+
     /// Read a published workload service through its saved host.
     Fetch {
         /// The registered host for this workload.
@@ -149,6 +162,13 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
             None => return deploy_workload(task, args).await,
             Some(DeployTarget::Fetch { host, name, path }) => {
                 return fetch_workload(task, host.as_ref(), &name, path).await;
+            }
+            Some(DeployTarget::Cleanup {
+                host,
+                name,
+                abandon_receipt,
+            }) => {
+                return cleanup_workload(&task, &host, &name, abandon_receipt).await;
             }
             Some(DeployTarget::Cloudflare {
                 name,
@@ -298,6 +318,35 @@ async fn fetch_workload(
     Ok(())
 }
 
+async fn cleanup_workload(
+    task: &TaskContext,
+    host: &HostName,
+    name: &SlaveName,
+    abandon_receipt: Option<crate::shared::ids::SandboxId>,
+) -> TaskResult {
+    let limits = crate::shared::limits::SandboxLimits::default();
+    let ctx = task.context().fork();
+    install_worker_deployer(&ctx, &limits);
+    let client = crate::cli::hosts::client(&ctx, &limits)
+        .await
+        .map_err(TaskError::operation)?;
+    let pending =
+        crate::native::workload::cleanup_worker(&ctx, &client, host, name, abandon_receipt)
+            .await
+            .map_err(TaskError::operation)?;
+    let output = &task.require::<TaskEnv>()?.output;
+    for receipt in pending {
+        output
+            .write(
+                OutputStream::Stdout,
+                format!("Pending Worker receipt {receipt}\n").as_bytes(),
+            )
+            .await
+            .map_err(TaskError::operation)?;
+    }
+    Ok(())
+}
+
 /// The private storage selected for local workload uploads.
 pub struct WorkloadStorage(NativeFs);
 
@@ -353,6 +402,8 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         .map_err(TaskError::operation)?;
     let staging = task.require::<WorkloadStorage>()?.0.clone();
     let context = task.context().fork();
+    context.store(task.cancellation().clone());
+    install_worker_deployer(&context, &limits);
     context.store(worker_builder(
         source.root().to_path_buf(),
         staging.root().to_path_buf(),
@@ -372,6 +423,9 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
             eprintln!("ewe_sandbox: sent {total} bytes, waiting for activation");
         }
         DeployProgress::Sending { .. } => {}
+        DeployProgress::WorkerReserved { receipt } => {
+            eprintln!("ewe_sandbox: reserved Worker receipt {receipt}");
+        }
         DeployProgress::Activating(step) => eprintln!("ewe_sandbox: activation {step:?}"),
     });
     let result =
@@ -387,6 +441,30 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         .write(OutputStream::Stdout, output.as_bytes())
         .await
         .map_err(TaskError::operation)
+}
+
+pub(super) fn install_worker_deployer(
+    ctx: &foundation_context::Ctx,
+    limits: &crate::shared::limits::SandboxLimits,
+) {
+    use crate::host_client::NamedHostError;
+    use crate::native::workload::WorkerLocalDeployment;
+    use crate::project_deploy::workload_provider::WorkerWorkloadDeployer;
+    use crate::shared::error::SandboxError;
+    use foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits;
+
+    let http = crate::native::deploy::deployment_http_client(limits);
+    let deployer = WorkerWorkloadDeployer::new(http, WranglerOutputLimits::default());
+    ctx.store(WorkerLocalDeployment::new(deployer, |_| {
+        required_env("CLOUDFLARE_API_TOKEN")
+            .map(Secret::new)
+            .map_err(|_| {
+                NamedHostError::Sandbox(SandboxError::Io {
+                    op: "read the local Cloudflare credential".into(),
+                    message: "CLOUDFLARE_API_TOKEN is required".into(),
+                })
+            })
+    }));
 }
 
 fn worker_builder(
@@ -447,6 +525,12 @@ impl foundation_deployment_cloudflare::deploy::CommandRunner for WorkerCommands 
                 let mut command = Command::new(spec.program);
                 command
                     .args(spec.args)
+                    .env_remove("CLOUDFLARE_API_TOKEN")
+                    .env_remove("CLOUDFLARE_API_KEY")
+                    .env_remove("CLOUDFLARE_EMAIL")
+                    .env_remove("CF_API_TOKEN")
+                    .env_remove("CF_API_KEY")
+                    .env_remove("CF_API_EMAIL")
                     .stdin(Stdio::null())
                     .stdout(Stdio::piped())
                     .stderr(Stdio::null());

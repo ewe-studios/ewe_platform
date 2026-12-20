@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check registry selection and cleanup without provider credentials.
+# Check registry and credential selection with synthetic values.
 # See ../../../docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects.
 set -euo pipefail
 
@@ -13,6 +13,8 @@ export EWE_NAMED_HOST_A=first-proof EWE_NAMED_HOST_B=second-proof
 export EWE_NAMED_REGISTRY_A="$scratch/first" EWE_NAMED_REGISTRY_B="$scratch/second"
 export EWE_NAMED_WORKLOAD_FIXTURES="$scratch/fixtures"
 export EWE_SANDBOX_BIN="$scratch/operator"
+export EWE_NAMED_PROVIDER_TOKEN_A=fixture-a CLOUDFLARE_API_TOKEN=fixture-default
+unset EWE_NAMED_PROVIDER_TOKEN_B
 mkdir "$EWE_NAMED_REGISTRY_A" "$EWE_NAMED_REGISTRY_B"
 EWE_NAMED_REGISTRY_A=$(cd "$EWE_NAMED_REGISTRY_A" && pwd -P)
 EWE_NAMED_REGISTRY_B=$(cd "$EWE_NAMED_REGISTRY_B" && pwd -P)
@@ -39,11 +41,19 @@ fi
 host=$2
 shift 2
 case "$host" in
-    first-proof) expected_registry=$EWE_NAMED_REGISTRY_A ;;
-    second-proof) expected_registry=$EWE_NAMED_REGISTRY_B ;;
+    first-proof)
+        expected_registry=$EWE_NAMED_REGISTRY_A
+        expected_token=fixture-a
+        ;;
+    second-proof)
+        expected_registry=$EWE_NAMED_REGISTRY_B
+        expected_token=${FIXTURE_TOKEN_B:-fixture-default}
+        ;;
     *) exit 2 ;;
 esac
 [[ "$EWE_SANDBOX_REGISTRY_DIR" == "$expected_registry" ]]
+[[ "$CLOUDFLARE_API_TOKEN" == "$expected_token" ]]
+[[ -z ${EWE_NAMED_PROVIDER_TOKEN_A:-}${EWE_NAMED_PROVIDER_TOKEN_B:-} ]]
 state="$expected_registry/state"
 printf '%s %s\n' "$command" "$host" >> "$expected_registry/trace"
 
@@ -91,7 +101,7 @@ for registry in "$EWE_NAMED_REGISTRY_A" "$EWE_NAMED_REGISTRY_B"; do
     [[ "$(grep -c '^stop ' "$registry/trace")" == 4 ]]
 done
 
-if FAIL_SECOND=1 bash "$script_dir/named-workload-formats.sh"; then
+if FAIL_SECOND=1 EWE_NAMED_PROVIDER_TOKEN_B=fixture-b FIXTURE_TOKEN_B=fixture-b bash "$script_dir/named-workload-formats.sh"; then
     printf '%s\n' 'Expected the second deployment to fail.' >&2
     exit 1
 fi
@@ -119,4 +129,4 @@ if EWE_NAMED_REGISTRY_B="$scratch/duplicate" bash "$script_dir/named-workload-fo
     exit 1
 fi
 
-printf '%s\n' 'Separate workload registries and cleanup pass.'
+printf '%s\n' 'Separate workload registries, credential selection, and cleanup pass.'
