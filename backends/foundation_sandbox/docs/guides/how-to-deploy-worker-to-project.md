@@ -4,11 +4,13 @@ This guide describes the preview workload format. The current public package doe
 
 ## Configure the project
 
-Use an existing [named Cloudflare control plane](how-to-run-a-cloudflare-sandbox.md).
-The personal deployment plan uses the existing local Deployer for provider operations.
-The native client builds the modules and keeps the provider credentials local.
-The existing control plane verifies each request and manages deployment state.
-Each project has its own account scope, Worker name prefix and permitted tool versions.
+On the native client, use an existing named personal Cloudflare control plane with Worker support. [Cloudflare setup](how-to-run-a-cloudflare-sandbox.md#reopen-a-personal-deployment)
+Sign in with the owner session or use the saved owner token.
+Set `CLOUDFLARE_API_TOKEN` on this client to authorize Worker operations in the registered account.
+The selected account must allow the token to read the Worker subdomain and read, publish and remove Worker scripts.
+The local Deployer uses this token at Cloudflare. The control plane uses its own saved caller credentials.
+The control plane reserves one provider script for the verified project and deployment receipt.
+The native client checks this reservation before it publishes the prepared modules.
 Hosted verification of this command path remains open. [Feature 05 publication plan](../../../../specifications/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#personal-deployment-through-the-existing-control-plane)
 
 ## Prepare a source directory
@@ -87,16 +89,33 @@ ewe_sandbox stop --host sample-project --name hello-worker
 The fetch output for the JavaScript example is `hello from the Worker`.
 The WebAssembly example returns `42`.
 The stop command removes the selected workload from its project.
+If removal is interrupted or fails, retry the provider cleanup from the same client scope.
+The cleanup command removes inactive candidates and lists any pending receipt identifiers.
+A pending receipt marks a provider upload that still needs confirmation.
 
-The publication path checks the candidate route before it returns an address.
+```sh
+ewe_sandbox deploy cleanup --host sample-project --name hello-worker
+```
+
+The deploy command reports the receipt identifier before the upload starts.
+If the upload is interrupted, confirm that it has ended before you abandon its pending receipt.
+Replace `RECEIPT_ID` with the pending identifier to cancel that candidate and remove it.
+
+```sh
+ewe_sandbox deploy cleanup --host sample-project --name hello-worker --abandon-receipt RECEIPT_ID
+```
+
+The control plane checks the candidate route before it selects the workload.
 The route check has a deadline and stops when the caller cancels.
-The publisher retries Cloudflare route errors 1022 and 1042. An application response with status 404 reaches the service.
+The control plane retries Cloudflare route errors 1022 and 1042.
+An application response with status 404 reaches the service.
 The route probe sends no authorization header. It does not follow redirects.
-On 16 December 2026, the macOS tests verified retry, cancellation and timeout with a simulated endpoint.
+On 16 December 2026, the retained service tests on macOS covered retry, cancellation and timeout with a simulated endpoint.
 If the route stays unavailable, deployment reports an error and removes the candidate.
 An existing selected workload remains available after that error.
 
 The tests build both recipe variants and verify the streamed bytes through the typed interface.
+The local provider test checks destination and checksum rejection, active deployment verification, and safe cleanup.
 A disposable hosted Worker reproduced the initial route error and then served the expected reply.
 The application's own error page still returned status 404.
 See the [provider receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-worker-route-response).
@@ -117,6 +136,8 @@ Each service responds at `/`. Set each `expected.txt` to its exact response.
 Use different response text in the two projects for every format.
 Set `EWE_NAMED_HOST_A` and `EWE_NAMED_HOST_B` to the two saved host names.
 Set `EWE_NAMED_REGISTRY_A` and `EWE_NAMED_REGISTRY_B` to their separate client registry directories.
+Use `CLOUDFLARE_API_TOKEN` when the same account authorization applies to both projects.
+For separate authorization, set `EWE_NAMED_PROVIDER_TOKEN_A` or `EWE_NAMED_PROVIDER_TOKEN_B` for the corresponding project.
 Set `EWE_NAMED_WORKLOAD_FIXTURES` to the fixture root.
 The check selects the matching registry for each request, including cleanup.
 
@@ -130,9 +151,9 @@ Expect four success lines and empty workload lists after the check.
 Inspect both provider scopes and staging roots for remnants. Then remove the disposable projects.
 
 The [credential-free harness check](../../examples/cf-sandbox-demo/test/named-workload-registries.sh)
-runs in the local Worker check. It verifies registry selection and cleanup after an interrupted run.
+runs in the local Worker check. It verifies registry and credential selection and cleanup after an interrupted run.
 
 On macOS, local preparation passes for JavaScript, JavaScript with WebAssembly, and Rust.
 The Kiri guest runs both private Python services and returns a different reply for each owner.
 The local check rejects foreign requests and stops both services.
-The hosted Python check passes for both owners. The three hosted Worker formats still need the ordinary local Deployer path.
+The hosted Python check passes for both owners.

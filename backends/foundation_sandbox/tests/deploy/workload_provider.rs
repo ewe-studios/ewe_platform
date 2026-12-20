@@ -1,0 +1,408 @@
+//! Check local provider publication. See the guide for the named Worker workflow.
+//!
+//! [Operator guide](../../docs/guides/how-to-deploy-worker-to-project.md)
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+
+use foundation_context::Ctx;
+use foundation_core::valtron::block_on_future;
+use foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits;
+use foundation_deployment_cloudflare::deploy::{
+    CommandOutput, CommandRunner, CommandSpec, DeployError, DeployFuture, DeploymentPlan,
+    FoundationCloudflareDeployer, WorkerDeployment,
+};
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_netio::shared::client::body_reader::collect_bytes_async;
+use foundation_netio::shared::client::http_client::{
+    BoxedSseFutureStream, BoxedSseIterator, HttpClient,
+};
+use foundation_netio::shared::client::request::{NoRedirects, PreparedRequest};
+use foundation_netio::shared::client::request_task::HttpExchangeClientTask;
+use foundation_netio::shared::http::{
+    HttpClientError, SendSafeBody, SimpleHeader, SimpleHeaders, SimpleResponse, Status,
+};
+use foundation_netio::websocket::shared::{
+    client::{MessageDelivery, WebSocketClient, WebSocketConnectConfig},
+    connector::{WebSocketConnector, WsExchangeTask},
+    error::WebSocketError,
+};
+use foundation_sandbox::host_client::HostIdentity;
+use foundation_sandbox::project_deploy::workload_build::prepare_ewe_project;
+use foundation_sandbox::project_deploy::workload_provider::WorkerWorkloadDeployer;
+use foundation_sandbox::shared::ids::SandboxId;
+use foundation_sandbox::shared::personal_host::PersonalHostKey;
+use foundation_sandbox::shared::sandboxfile::WorkerBase;
+use foundation_sandbox::shared::worker_workload::{
+    WorkerPublicationDestination, WorkerPublicationTarget,
+};
+use foundation_sandbox::shared::Secret;
+use sha2::{Digest, Sha256};
+
+pub(crate) const ACCOUNT: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+pub(crate) const TOKEN: &str = "test-provider-only";
+const JAVASCRIPT: &[u8] = b"export default {};";
+const WASM: &[u8] = b"\0asm\x01\0\0\0";
+
+#[derive(Default)]
+pub(crate) struct Provider {
+    exchanges: Mutex<VecDeque<(String, Status, String)>>,
+    on_deployment_read: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+}
+
+impl Provider {
+    pub(crate) fn expect(&self, path: String, status: Status, body: &str) {
+        self.exchanges
+            .lock()
+            .unwrap()
+            .push_back((path, status, body.into()));
+    }
+
+    pub(crate) fn expect_publication(&self, account: &str, script: &str, deployment: &str) {
+        let active = serde_json::json!({"deployments": [{
+            "id": deployment,
+            "created_on": "",
+            "source": "upload",
+            "strategy": "percentage",
+            "versions": [],
+        }]})
+        .to_string();
+        for (method, path, body) in [
+            (
+                "GET",
+                format!("{account}/subdomain"),
+                r#"{"subdomain":"example"}"#,
+            ),
+            ("GET", format!("{account}/scripts"), "[]"),
+            (
+                "PUT",
+                script.to_owned(),
+                r#"{"id":"fixture","deployment_id":"first","startup_time_ms":1}"#,
+            ),
+            (
+                "GET",
+                format!("{account}/subdomain"),
+                r#"{"subdomain":"example"}"#,
+            ),
+            (
+                "POST",
+                format!("{script}/subdomain"),
+                r#"{"enabled":true,"previews_enabled":false}"#,
+            ),
+            ("GET", format!("{script}/deployments"), &active),
+        ] {
+            self.expect(format!("{method} {path}"), Status::OK, body);
+        }
+    }
+
+    #[cfg(all(feature = "deploy-cloudflare-cli", feature = "workload-delivery"))]
+    pub(crate) fn on_next_deployment_read(&self, action: impl FnOnce() + Send + 'static) {
+        *self.on_deployment_read.lock().unwrap() = Some(Box::new(action));
+    }
+
+    pub(crate) fn assert_idle(&self) {
+        assert!(self.exchanges.lock().unwrap().is_empty());
+    }
+}
+
+#[async_trait::async_trait]
+impl HttpClient for Provider {
+    async fn send_async(
+        &self,
+        request: PreparedRequest,
+    ) -> Result<SimpleResponse<SendSafeBody>, HttpClientError> {
+        assert_eq!(
+            request.url.host_str().as_deref(),
+            Some("api.cloudflare.com")
+        );
+        assert_eq!(
+            request.headers.get(&SimpleHeader::AUTHORIZATION).unwrap(),
+            &[format!("Bearer {TOKEN}")]
+        );
+        assert!(request.extensions.get::<NoRedirects>().is_some());
+        let (expected, status, body) = self.exchanges.lock().unwrap().pop_front().unwrap();
+        assert_eq!(
+            format!("{} {}", request.method, request.url.path()),
+            expected
+        );
+        if expected.starts_with("PUT ") {
+            let mut incoming = request.into_simple_incoming_request()?;
+            let data = collect_bytes_async(incoming.take_async_body().unwrap())
+                .await
+                .unwrap();
+            assert!(data
+                .windows(JAVASCRIPT.len())
+                .any(|part| part == JAVASCRIPT));
+            assert!(data.windows(WASM.len()).any(|part| part == WASM));
+            assert!(!data
+                .windows(TOKEN.len())
+                .any(|part| part == TOKEN.as_bytes()));
+        }
+        if expected.starts_with("GET ") && expected.ends_with("/deployments") {
+            let action = self.on_deployment_read.lock().unwrap().take();
+            if let Some(action) = action {
+                action();
+            }
+        }
+        Ok(SimpleResponse::new(
+            status,
+            SimpleHeaders::new(),
+            SendSafeBody::Text(format!(
+                r#"{{"success":true,"errors":[],"messages":[],"result":{body}}}"#
+            )),
+        ))
+    }
+
+    async fn send_sse_async(
+        &self,
+        _request: PreparedRequest,
+    ) -> Result<BoxedSseFutureStream, HttpClientError> {
+        Err(HttpClientError::NotSupported)
+    }
+
+    fn send(
+        &self,
+        _request: PreparedRequest,
+    ) -> Result<SimpleResponse<SendSafeBody>, HttpClientError> {
+        Err(HttpClientError::NotSupported)
+    }
+
+    fn send_sse(&self, _request: PreparedRequest) -> Result<BoxedSseIterator, HttpClientError> {
+        Err(HttpClientError::NotSupported)
+    }
+
+    fn open_exchange(&self, _request: PreparedRequest) -> HttpExchangeClientTask {
+        panic!("the provider uses asynchronous requests")
+    }
+}
+
+impl WebSocketConnector for Provider {
+    fn open_websocket(
+        &self,
+        _url: &str,
+        _config: WebSocketConnectConfig,
+    ) -> Result<WebSocketClient, WebSocketError> {
+        Err(WebSocketError::ProtocolError(
+            "the provider has no WebSocket".into(),
+        ))
+    }
+
+    fn open_websocket_task(
+        &self,
+        _url: &str,
+        _config: WebSocketConnectConfig,
+    ) -> Result<(WsExchangeTask, MessageDelivery), WebSocketError> {
+        Err(WebSocketError::ProtocolError(
+            "the provider has no WebSocket".into(),
+        ))
+    }
+}
+
+pub(crate) struct BuildFixture;
+
+impl CommandRunner for BuildFixture {
+    fn run(&self, spec: CommandSpec) -> DeployFuture<'_, Result<CommandOutput, DeployError>> {
+        assert_eq!(spec.program, "worker-build");
+        let build = spec.cwd.unwrap().join("build");
+        std::fs::create_dir_all(&build).unwrap();
+        std::fs::write(build.join("index.js"), JAVASCRIPT).unwrap();
+        std::fs::write(build.join("module.wasm"), WASM).unwrap();
+        Box::pin(std::future::ready(Ok(CommandOutput {
+            code: 0,
+            stdout: String::new(),
+            stderr: String::new(),
+        })))
+    }
+}
+
+#[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "the fixture checks validation, publication and cleanup for one receipt"
+)]
+fn named_publication_verifies_the_candidate_and_uses_scoped_cleanup() {
+    let _pool = foundation_core::valtron::initialize_pool(63, Some(2));
+    block_on_future(async {
+        let ctx = Ctx::host();
+        let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        let files = NativeFs::for_host(root.path()).unwrap();
+        ctx.store(files.clone());
+        let provider = Arc::new(Provider::default());
+        let deployer =
+            WorkerWorkloadDeployer::new(provider.clone(), WranglerOutputLimits::default());
+        let host = PersonalHostKey::new(ACCOUNT, "owner@example.com", "dev").unwrap();
+        let plane = format!("ewe-ph-{}", &host.digest()[..56]);
+        let project = HostIdentity::new(
+            Sha256::new()
+                .chain_update(ACCOUNT)
+                .chain_update([0])
+                .chain_update(&plane)
+                .finalize()
+                .into(),
+        );
+        let endpoint = format!("https://{plane}.example.workers.dev");
+        let receipt: SandboxId = "0123456789ab".parse().unwrap();
+        let destination =
+            WorkerPublicationDestination::for_receipt(&host, &project, &endpoint, &receipt)
+                .unwrap();
+        let version = FoundationCloudflareDeployer::VERSION;
+        let tool = WorkerBase::Ewe(version.into());
+        let plan = DeploymentPlan {
+            worker: WorkerDeployment {
+                name: "web".into(),
+                main: "build/index.js".into(),
+                compatibility_date: "2026-05-12".into(),
+                cpu_ms: None,
+            },
+            bindings: vec![],
+            migrations: vec![],
+            containers: vec![],
+            routes: vec![],
+            secrets: vec![],
+        };
+        let modules = prepare_ewe_project(
+            &ctx,
+            &BuildFixture,
+            root.path(),
+            root.path(),
+            &plan,
+            version,
+            WranglerOutputLimits::default(),
+        )
+        .await
+        .unwrap();
+        let work = modules
+            .describe(
+                &files,
+                WorkerPublicationTarget {
+                    project: project.clone(),
+                    tool,
+                    name: "web".parse().unwrap(),
+                },
+                "a".repeat(64),
+                format!("FROM ewe/Cloudflare:{version}\n").as_bytes(),
+                WranglerOutputLimits::default(),
+            )
+            .await
+            .unwrap()
+            .manifest;
+
+        let mut forged = destination.clone();
+        forged.script = "foreign".into();
+        assert!(matches!(
+            deployer
+                .publish(
+                    &ctx,
+                    &host,
+                    &endpoint,
+                    &receipt,
+                    &forged,
+                    &work,
+                    &modules,
+                    Secret::new(TOKEN)
+                )
+                .await,
+            Err(DeployError::InvalidPlan { .. })
+        ));
+        assert!(matches!(
+            deployer
+                .cleanup(
+                    &host,
+                    &project,
+                    &endpoint,
+                    &receipt,
+                    &forged,
+                    Secret::new(TOKEN)
+                )
+                .await,
+            Err(DeployError::InvalidPlan { .. })
+        ));
+
+        let mut changed = work.clone();
+        changed.modules[0].artifact.sha256 = "0".repeat(64);
+        assert!(matches!(
+            deployer
+                .publish(
+                    &ctx,
+                    &host,
+                    &endpoint,
+                    &receipt,
+                    &destination,
+                    &changed,
+                    &modules,
+                    Secret::new(TOKEN)
+                )
+                .await,
+            Err(DeployError::InvalidPlan { .. })
+        ));
+
+        let account = format!("/client/v4/accounts/{ACCOUNT}/workers");
+        let script = format!("{account}/scripts/{}", destination.script);
+        let subdomain = format!("GET {account}/subdomain");
+        provider.expect(subdomain.clone(), Status::OK, r#"{"subdomain":"foreign"}"#);
+        assert!(matches!(
+            deployer
+                .cleanup(
+                    &host,
+                    &project,
+                    &endpoint,
+                    &receipt,
+                    &destination,
+                    Secret::new(TOKEN)
+                )
+                .await,
+            Err(DeployError::InvalidPlan { .. })
+        ));
+
+        provider.expect_publication(&account, &script, "first");
+        let result = deployer
+            .publish(
+                &ctx,
+                &host,
+                &endpoint,
+                &receipt,
+                &destination,
+                &work,
+                &modules,
+                Secret::new(TOKEN),
+            )
+            .await
+            .unwrap();
+        assert_eq!(result.address, destination.address);
+        assert_eq!(result.deployment, "first");
+
+        provider.expect_publication(&account, &script, "foreign");
+        assert!(matches!(
+            deployer
+                .publish(
+                    &ctx,
+                    &host,
+                    &endpoint,
+                    &receipt,
+                    &destination,
+                    &work,
+                    &modules,
+                    Secret::new(TOKEN),
+                )
+                .await,
+            Err(DeployError::Conflict { .. })
+        ));
+
+        for status in [Status::OK, Status::NotFound] {
+            provider.expect(subdomain.clone(), Status::OK, r#"{"subdomain":"example"}"#);
+            provider.expect(format!("DELETE {script}"), status, "null");
+            deployer
+                .cleanup(
+                    &host,
+                    &project,
+                    &endpoint,
+                    &receipt,
+                    &destination,
+                    Secret::new(TOKEN),
+                )
+                .await
+                .unwrap();
+        }
+        provider.assert_idle();
+    });
+}

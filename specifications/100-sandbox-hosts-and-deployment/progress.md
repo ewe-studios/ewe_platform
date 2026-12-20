@@ -2973,3 +2973,22 @@ The hosted check sends no signed cross-owner request. The local signed fixture r
 
 The [Rust Worker guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) and the deployment example select version 0.4.0 for issue #2693.
 The version matches the local deployment crate. The three hosted formats still need verification under #2666.
+
+## Build repair for issue #2695
+
+The workspace uses syn 2.0.119 for compatibility with the macros and the code generator.
+Seven named client tests pass on macOS with the locked dependencies. The Worker build reaches the sandbox crate.
+
+## Local publication for named Workers on 20 December 2026
+
+The [native deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) covers local publication and cleanup for #2666.
+The control plane reserves the script and checks its address. The native client uses the local Deployer and verifies the provider result.
+The optional service keeps its own tests. Ordinary deployments require no publisher credential.
+
+Eight native client tests and fourteen provider profile tests pass on macOS.
+The native test uses a simulated provider for two owners. The actual Wrangler build retains a separate WebAssembly module.
+The locked Worker build and [local authorization check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally) pass.
+The check covers interrupted receipts, replacement, active selection protection and cleanup.
+Issue #2697 covers the WebAssembly stream repair. Issue #2700 covers pending receipt recovery.
+The full native suite stalls in the external root filesystem download test. The focused checks do not establish full suite success.
+Both hosted sessions require renewal before the live four-format run. Issue #2694 tracks the separate administrator operation.

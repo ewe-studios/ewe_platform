@@ -206,6 +206,24 @@ pub struct WorkloadPreflight {
 pub struct WorkloadReceipt {
     /// The one-use key. The host also checks the original authenticated caller.
     pub id: String,
+    /// The verified provider destination for a Worker workload.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_destination: Option<crate::shared::worker_workload::WorkerPublicationDestination>,
+    /// The local publication result supplied during Worker activation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_publication: Option<crate::shared::worker_workload::WorkerPublication>,
+}
+
+impl WorkloadReceipt {
+    /// Create a receipt without Worker publication data.
+    #[must_use]
+    pub fn new(id: String) -> Self {
+        Self {
+            id,
+            worker_destination: None,
+            worker_publication: None,
+        }
+    }
 }
 
 /// The current state of a receipt owned by the authenticated caller.

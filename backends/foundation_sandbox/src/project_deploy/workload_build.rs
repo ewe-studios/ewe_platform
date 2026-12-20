@@ -8,7 +8,7 @@ use foundation_deployment_cloudflare::deploy::wrangler::{
     prepare_wrangler_output, WranglerOutputLimits,
 };
 use foundation_deployment_cloudflare::deploy::{
-    CommandRunner, CommandSpec, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
+    Binding, CommandRunner, CommandSpec, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
     PreparedWorkerBundle, PreparedWorkerModule, WorkerModuleKind,
 };
 use foundation_nativeapis::native::vfs::{
@@ -32,7 +32,9 @@ pub struct PreparedWorkloadModules {
     /// Verified build output for publication.
     pub bundle: PreparedWorkerBundle,
     stage: NativeStagingDirectory,
-    tool: WorkerBase,
+    pub(super) tool: WorkerBase,
+    pub(super) compatibility_date: String,
+    pub(super) bindings: Vec<Binding>,
 }
 
 /// Verified metadata for staging prepared modules.
@@ -258,6 +260,8 @@ pub async fn prepare_ewe_project(
         },
         stage,
         tool: WorkerBase::Ewe(version.to_owned()),
+        compatibility_date: plan.worker.compatibility_date.clone(),
+        bindings: plan.bindings.clone(),
     })
 }
 
@@ -379,6 +383,8 @@ pub async fn prepare_wrangler_project(
         bundle,
         stage,
         tool: WorkerBase::Wrangler(version.to_owned()),
+        compatibility_date: plan.worker.compatibility_date.clone(),
+        bindings: plan.bindings.clone(),
     })
 }
 
@@ -394,6 +400,8 @@ async fn run_wrangler(
             vec![
                 "deploy".into(),
                 "--dry-run".into(),
+                "--containers-rollout".into(),
+                "none".into(),
                 "--outdir".into(),
                 path_argument(out)?,
                 "--outfile".into(),

@@ -1968,3 +1968,16 @@ The hosted check sends no signed cross-owner request. Keep the local signed fixt
 
 The native builder compares the recipe version with the deployment crate version before it builds the modules.
 The preview crate uses 0.4.0. The old 0.3.0 example fails this check.
+
+## Shared syntax types in the build
+
+The update to syn 3 changes the syntax types that the macros use. The formatter prettyplease 0.2.37 expects syn 2.
+The workspace needs the same syntax types at this boundary. Issue #2695 records the build failure.
+
+## Named Worker publication and interruption
+
+A lost upload response cannot establish whether the provider accepts a script.
+The control plane lists pending receipts separately from inactive scripts that the client can remove.
+The owner can abandon a pending receipt after the upload ends. The server protects the selected script.
+The client checks each destination before using its local provider credential. The server confirms readiness before selection.
+The WebAssembly fetch client needs the response event type and a wrapped stream to keep the response asynchronous.

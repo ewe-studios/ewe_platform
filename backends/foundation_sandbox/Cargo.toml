@@ -239,6 +239,9 @@ host-registry-db-tests = ["host-registry-db", "foundation_db/turso"]
 host-registry-do-sql = ["host-registry-db", "foundation_db/do-sql", "dep:worker"]
 deployment-project-task = ["deployment-registry-files", "deploy-cloudflare", "dep:clap", "dep:foundation_tasks", "foundation_sandbox_release/worker-archives"]
 
+# Retained publication service for explicit library use and tests.
+worker-publication-service = ["deployment-project-task"]
+
 # Cloudflare deployment is a native host tool.
 deploy-cloudflare = ["control", "dep:foundation_deployment_cloudflare", "docker", "foundation_netio/ssl"]
 

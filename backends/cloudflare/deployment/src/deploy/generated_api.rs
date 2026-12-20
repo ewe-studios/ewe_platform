@@ -122,6 +122,7 @@ impl GeneratedCloudflareApi {
         let token = self.token.expose().to_string();
         move |builder: &mut PreparedRequestBuilder| {
             builder.set_bearer_token(&token);
+            builder.disable_redirects();
         }
     }
 

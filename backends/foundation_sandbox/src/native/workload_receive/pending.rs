@@ -91,7 +91,7 @@ impl PendingWorkloads {
         };
         let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
         pair.repository().reserve_workload_receipt(&id).await?;
-        let receipt = WorkloadReceipt { id: id.clone() };
+        let receipt = WorkloadReceipt::new(id.clone());
         save_receipt_status(ctx, &receipt, owner.clone(), WorkloadStatus::Pending).await?;
         let now = ctx.clock().now();
         let until = now + limits.upload_idle_timeout;

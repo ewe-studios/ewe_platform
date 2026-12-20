@@ -7,3 +7,19 @@ Workbench: sandbox-agent-closure
 ## Assignment
 
 Integrate local Worker publication with named native deployment for #2666. Own the native client and its tests on the Mac.
+
+## 1 · verifying
+
+Integrate named Worker publication, selection and cleanup with local credentials. Add tests for endpoint, caller and cleanup batch checks. Restore the six dependency files under issue #2695. The locked native test builds dependencies on the Mac.
+
+## 2 · active
+
+Seven named client tests pass on macOS after the syn 2 repair for #2695. Verification continues.
+
+## 3 · verifying
+
+Add durable pending receipt discovery and explicit abandon. Restore the native deployment fixture with two owners and a late cancellation. Fix the fixture path after the first run. The locked test and lint wait for the shared target.
+
+## 4 · active
+
+Eight native tests pass with locked dependencies. They cover two owners, separate modules, interruption, cancellation and cleanup. The broader run stalls in the external root file system check.

@@ -43,6 +43,7 @@ pub mod spec;
 pub mod unpack;
 pub mod user;
 /// Publish verified modules through an authenticated project authority.
+#[cfg(all(not(target_family = "wasm"), feature = "worker-publication-service"))]
 pub mod worker_publication_client;
 pub mod worker_workload;
 

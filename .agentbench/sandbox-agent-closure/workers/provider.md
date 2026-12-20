@@ -11,3 +11,11 @@ Implement local provider publication and cleanup for #2666. Own project_deploy a
 ## 1 · active
 
 The Rust examples now match deployment crate version 0.4.0. Provider integration continues under #2666.
+
+## 2 · active
+
+The native redirect test passes on the repaired workspace. Authenticated provider calls reject redirects. Ordinary requests retain their configured redirect behavior.
+
+## 3 · active
+
+The provider suite passes 14 tests after the workspace dependency repair. The installed Wrangler builds JavaScript and a separate WebAssembly module. The Rust fixture remains in progress.

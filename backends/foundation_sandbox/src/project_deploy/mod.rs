@@ -649,8 +649,11 @@ impl Drop for LocalWriteGuard {
     }
 }
 
-#[cfg(all(not(target_family = "wasm"), feature = "deployment-project-task"))]
+#[cfg(all(not(target_family = "wasm"), feature = "worker-publication-service"))]
 pub mod workload_authority;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-project-task"))]
 pub mod workload_build;
+
+#[cfg(all(not(target_family = "wasm"), feature = "deployment-project-task"))]
+pub mod workload_provider;

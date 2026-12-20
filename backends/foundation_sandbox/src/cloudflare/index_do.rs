@@ -18,7 +18,6 @@ use crate::shared::cloudflare::control::dispatch_streaming;
 use crate::shared::cloudflare::workload::{preflight, resolve_workload_name};
 use crate::shared::guest_deploy::{WorkloadKind, WorkloadPreflight, WorkloadRequirements};
 use crate::shared::rpc::{register_sandbox_service, SandboxService};
-use crate::shared::worker_workload::WorkerPublicationTarget;
 
 use crate::shared::cloudflare::SandboxIndex;
 use crate::shared::control::SandboxInfo;
@@ -29,6 +28,8 @@ use crate::shared::rpc::messages::ListResponse;
 use crate::shared::BoxFuture;
 
 use super::{connect_error_response, read_bounded_body, INDEX_BINDING, INDEX_PREFIX, LIST_PATH};
+
+mod worker_cleanup;
 
 const RECORD_PREFIX: &str = "sbx:";
 const WORKLOAD_PREFLIGHT_PATH: &str = "/ewe.sandbox.control.v1.SandboxService/WorkloadPreflight";
@@ -41,7 +42,6 @@ struct PromoteWorkload {
 }
 
 struct WorkloadPreflightService {
-    ctx: Ctx,
     env: SendWrapper<worker::Env>,
     records: ListResponse,
     runtime: Option<crate::shared::guest_deploy::CloudflareProgramRuntime>,
@@ -56,27 +56,16 @@ impl SandboxService for WorkloadPreflightService {
     ) -> ConnectResult<Response<WorkloadPreflight>> {
         let requirements = request.into_message();
         let answer = SendWrapper::new(async {
-            let WorkloadKind::Worker { tool } = &requirements.kind else {
+            let WorkloadKind::Worker { .. } = &requirements.kind else {
                 return preflight(
                     &requirements,
                     &self.records.sandboxes,
                     self.runtime.as_ref(),
                 );
             };
-            let project = self
-                .env
-                .var(HOST_IDENTITY_BINDING)
+            super::personal_host_binding(&self.env)
                 .map_err(|_| SandboxError::HostNotConfigured)?
-                .to_string()
-                .parse::<HostIdentity>()?;
-            let publisher = super::worker_publisher(&self.env, &self.ctx, self.limits.rpc_timeout)?;
-            publisher
-                .preflight(WorkerPublicationTarget {
-                    project,
-                    name: requirements.name.clone(),
-                    tool: tool.clone(),
-                })
-                .await?;
+                .ok_or(SandboxError::HostNotConfigured)?;
             resolve_workload_name(&requirements, &self.records.sandboxes, None)
         })
         .await;
@@ -103,7 +92,7 @@ pub struct SandboxIndexObject {
     state: worker::State,
     limits: SandboxLimits,
     ctx: Ctx,
-    writes: futures::lock::Mutex<()>,
+    writes: Arc<futures::lock::Mutex<()>>,
     env: worker::Env,
 }
 
@@ -116,7 +105,7 @@ impl SandboxIndexObject {
             limits,
             ctx,
             env,
-            writes: futures::lock::Mutex::new(()),
+            writes: Arc::new(futures::lock::Mutex::new(())),
         }
     }
 
@@ -128,6 +117,19 @@ impl SandboxIndexObject {
         super::verified_worker_binding(&self.env)?;
         let path = request.path();
         let limit = self.limits.max_message_bytes;
+        if let Some(tail) = path.strip_prefix(worker_cleanup::MUTATION_PATH) {
+            let id = match tail.parse() {
+                Ok(id) => id,
+                Err(error) => return self.error_response(&request, error),
+            };
+            return self.mutate_worker_publication(request, id).await;
+        }
+        if matches!(
+            path.as_str(),
+            worker_cleanup::CLAIM_PATH | worker_cleanup::ACK_PATH
+        ) {
+            return self.worker_cleanup_rpc(request).await;
+        }
         if let Some(tail) = path.strip_prefix(super::CLASS_ROUTE_PREFIX) {
             let id = match SandboxId::from_str(tail) {
                 Ok(id) => id,
@@ -343,7 +345,6 @@ impl SandboxIndexObject {
         register_sandbox_service(
             &mut router,
             Arc::new(WorkloadPreflightService {
-                ctx: self.ctx.clone(),
                 env: SendWrapper::new(self.env.clone()),
                 records: self.list().await?,
                 runtime: super::program_runtime(&self.env)?,
@@ -398,6 +399,14 @@ impl SandboxIndexObject {
                 let rows = storage
                     .list_with_options(worker::ListOptions::new().prefix(RECORD_PREFIX))
                     .await?;
+                if change.candidate.driver == crate::shared::ids::DriverId::CloudflareWorker
+                    && !worker_cleanup::reservation(&storage, &name, &change.candidate.id)
+                        .await?
+                        .is_some_and(|saved| saved.can_select(&change.candidate))
+                {
+                    return Ok(false);
+                }
+                let mut retired = None;
                 let mut update = std::collections::BTreeMap::new();
                 for mut existing in records(&rows)? {
                     let existing_name =
@@ -411,6 +420,12 @@ impl SandboxIndexObject {
                     if change.expected.as_ref().map(SandboxId::as_str) != Some(existing.id.as_str())
                     {
                         return Ok(false);
+                    }
+                    if let Some(mut saved) =
+                        worker_cleanup::reservation(&storage, &name, &existing.id).await?
+                    {
+                        saved.retire();
+                        retired = Some((worker_cleanup::key(&name, &existing.id), saved));
                     }
                     existing.labels.remove(SANDBOX_NAME_LABEL);
                     existing.labels.remove(HOST_SLAVE_NAME_LABEL);
@@ -429,6 +444,11 @@ impl SandboxIndexObject {
                 let values = worker::js_sys::Object::new();
                 for (key, info) in update {
                     let value = serde_wasm_bindgen::to_value(&info)?;
+                    worker::js_sys::Reflect::set(&values, &key.into(), &value)
+                        .map_err(|error| worker::Error::from(format!("{error:?}")))?;
+                }
+                if let Some((key, reservation)) = retired {
+                    let value = serde_wasm_bindgen::to_value(&reservation)?;
                     worker::js_sys::Reflect::set(&values, &key.into(), &value)
                         .map_err(|error| worker::Error::from(format!("{error:?}")))?;
                 }
