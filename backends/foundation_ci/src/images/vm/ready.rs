@@ -3,12 +3,12 @@ use super::{
     connection::{command, Connection},
     state, Guest,
 };
-use crate::execution::sleep;
+use crate::{execution::sleep, workspace::capture};
 use clap::Args;
 use foundation_tasks::{
     OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskResult, TaskSet,
 };
-use std::time::Duration;
+use std::{fs::File, io::Read, time::Duration};
 
 #[derive(Args)]
 struct Ready {
@@ -41,17 +41,69 @@ async fn logs(ctx: &TaskContext, id: &str, count: usize) -> TaskResult {
     .await
 }
 
-async fn ready(ctx: TaskContext, args: Ready) -> TaskResult {
-    let probe = match (args.connection.os, args.ssh_only) {
-        (Guest::Windows, true) => "exit 0",
-        (Guest::Macos, true) => "true",
-        (Guest::Windows, false) => {
-            "$ErrorActionPreference = 'Stop'; if (Test-Path 'C:/OEM/status/provisioned.ok') { exit 0 }; if (Test-Path 'C:/OEM/status/provision.failed') { exit 3 }; exit 2"
+// The guest first uses cmd.exe and later uses PowerShell 7.
+// A Windows PowerShell process reports one byte. The outer shell can change its exit code.
+const WINDOWS_PROVISIONING: &str = concat!(
+    r#"powershell.exe -NoLogo -NoProfile -NonInteractive -Command ""#,
+    "if (Test-Path -LiteralPath 'C:/OEM/status/provisioned.ok' -ErrorAction Stop) ",
+    "{ [Console]::Write('0') } ",
+    "elseif (Test-Path -LiteralPath 'C:/OEM/status/provision.failed' -ErrorAction Stop) ",
+    "{ [Console]::Write('3') } else { [Console]::Write('2') }",
+    r#"""#,
+);
+
+enum ProbeStatus {
+    Ready,
+    Failed,
+    Waiting(i32),
+}
+
+fn windows_status(mut output: File) -> Result<ProbeStatus, TaskError> {
+    if output.metadata().map_err(TaskError::operation)?.len() == 1 {
+        let mut status = [0];
+        output
+            .read_exact(&mut status)
+            .map_err(TaskError::operation)?;
+        match status[0] {
+            b'0' => return Ok(ProbeStatus::Ready),
+            b'2' => return Ok(ProbeStatus::Waiting(2)),
+            b'3' => return Ok(ProbeStatus::Failed),
+            _ => (),
         }
-        (Guest::Macos, false) => {
-            "if [ -f /usr/local/platform-images/status/provisioned.ok ]; then exit 0; elif [ -f /usr/local/platform-images/status/provision.failed ]; then exit 3; else exit 2; fi"
-        }
+    }
+    Err(TaskError::operation("Unexpected Windows readiness status"))
+}
+
+async fn probe(ctx: &TaskContext, args: &Ready) -> Result<ProbeStatus, TaskError> {
+    let (script, windows_provisioning) = match (args.connection.os, args.ssh_only) {
+        (Guest::Windows, true) => ("exit 0", false),
+        (Guest::Macos, true) => ("true", false),
+        (Guest::Windows, false) => (WINDOWS_PROVISIONING, true),
+        (Guest::Macos, false) => (
+            "if [ -f /usr/local/platform-images/status/provisioned.ok ]; then exit 0; elif [ -f /usr/local/platform-images/status/provision.failed ]; then exit 3; else exit 2; fi",
+            false,
+        ),
     };
+    let command = command(ctx, &args.connection, script)?;
+    if windows_provisioning {
+        return match capture(ctx, command).await {
+            Ok(output) => blocking::unblock(move || windows_status(output)).await,
+            Err(TaskError::Exit { code: 255, .. }) => Ok(ProbeStatus::Waiting(255)),
+            Err(error) => Err(error),
+        };
+    }
+    match ctx.exec(command).await {
+        Ok(()) => Ok(ProbeStatus::Ready),
+        Err(TaskError::Exit { code: 3, .. }) => Ok(ProbeStatus::Failed),
+        Err(TaskError::Exit {
+            code: code @ (2 | 255),
+            ..
+        }) => Ok(ProbeStatus::Waiting(code)),
+        Err(error) => Err(error),
+    }
+}
+
+async fn ready(ctx: TaskContext, args: Ready) -> TaskResult {
     let clock = ctx.context().clock();
     let start = clock.now();
     let mut last_log = start;
@@ -72,8 +124,8 @@ async fn ready(ctx: TaskContext, args: Ready) -> TaskResult {
                 args.name
             )));
         }
-        let code = match ctx.exec(command(&ctx, &args.connection, probe)?).await {
-            Ok(()) => {
+        let code = match probe(&ctx, &args).await? {
+            ProbeStatus::Ready => {
                 return output
                     .write(
                         OutputStream::Stdout,
@@ -82,17 +134,13 @@ async fn ready(ctx: TaskContext, args: Ready) -> TaskResult {
                     .await
                     .map_err(TaskError::operation);
             }
-            Err(TaskError::Exit { code: 3, .. }) => {
+            ProbeStatus::Failed => {
                 return Err(TaskError::operation(format!(
                     "Provisioning failed in {}. Check provision.log",
                     args.name
                 )));
             }
-            Err(TaskError::Exit {
-                code: code @ (2 | 255),
-                ..
-            }) => code,
-            Err(error) => return Err(error),
+            ProbeStatus::Waiting(code) => code,
         };
         let now = clock.now();
         let elapsed = now.saturating_duration_since(start);

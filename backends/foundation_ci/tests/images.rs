@@ -377,6 +377,16 @@ esac
 printf '<%s>' "$@" >> probes
 case "$MODE" in
   pending|replace) if test -f polled; then exit 0; fi; touch polled; exit 2 ;;
+  windows-early|windows-pwsh)
+    for probe do :; done
+    case "$probe" in "powershell.exe "*) ;; *) exit 1 ;; esac
+    if test "$MODE" = windows-pwsh && test ! -f windows-polled; then
+      touch windows-polled
+      printf 2
+    else
+      printf '%s' "$RESULT"
+    fi
+    ;;
   *) exit "$RESULT" ;;
 esac
 "#,
@@ -422,8 +432,19 @@ esac
     assert!(invoke("windows", "", "running", "0", &["--ssh-only"])
         .status
         .success());
-    let failure = invoke("windows", "", "running", "3", &[]);
+    assert!(invoke("windows", "windows-early", "running", "0", &[])
+        .status
+        .success());
+    assert!(invoke("windows", "windows-pwsh", "running", "0", &[])
+        .status
+        .success());
+    let failure = invoke("windows", "windows-early", "running", "3", &[]);
     assert!(String::from_utf8_lossy(&failure.stderr).contains("Provisioning failed"));
+    for bad_status in ["", "1", "0extra"] {
+        let invalid = invoke("windows", "windows-early", "running", bad_status, &[]);
+        assert!(String::from_utf8_lossy(&invalid.stderr)
+            .contains("Unexpected Windows readiness status"));
+    }
     let calls = fs::read_to_string(root.join("probes")).unwrap();
     assert!(calls.contains("/usr/local/platform-images/status/provisioned.ok"));
     assert!(calls.contains("C:/OEM/status/provision.failed") && calls.contains("<exit 0>"));
@@ -440,8 +461,10 @@ esac
     assert!(fs::read_to_string(root.join("log-calls"))
         .unwrap()
         .contains(&format!("logs --tail 50 {original}")));
-    let timeout = invoke("macos", "", "running", "255", &["--timeout-ms", "0"]);
-    assert!(String::from_utf8_lossy(&timeout.stderr).contains("SSH status 255"));
+    for os in ["macos", "windows"] {
+        let timeout = invoke(os, "", "running", "255", &["--timeout-ms", "0"]);
+        assert!(String::from_utf8_lossy(&timeout.stderr).contains("SSH status 255"));
+    }
     fs::remove_file(root.join("polled")).unwrap();
     let replaced = invoke("macos", "replace", "running", "0", &[]);
     assert!(String::from_utf8_lossy(&replaced.stderr).contains("was replaced or removed"));

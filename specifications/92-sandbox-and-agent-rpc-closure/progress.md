@@ -3347,3 +3347,12 @@ Both Linux targets resolve the repaired lock.
 An automated job can run this same setup before it checks or updates the operator lock.
 Use the product lock for the check. Keep the managed Cargo updater and the prepared job results separate.
 [Clean graph issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) · [Dependabot options](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)
+
+### Windows guest readiness repair
+
+The first readiness command fails in the early Windows command shell with exit status 1.
+The new probe runs Windows PowerShell explicitly and returns one status byte.
+The host checks that byte before it accepts a provisioning result.
+The focused integration test passes on Apple Silicon. It checks both shell modes and the connection error.
+The hosted Windows guest check remains open.
+[Issue #2747](https://github.com/ewe-studios/ewe_platform/issues/2747) · [Windows guest workflow](../../.github/workflows/platform-vms.yaml)

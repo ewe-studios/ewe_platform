@@ -7,13 +7,9 @@ are._
 (DO); Key Management Service (KMS); deterministic simulation testing (DST); AeroSpace and
 Defence Industries Association of Europe (ASD), the owner of the STE standard ASD-STE100.
 
-Status: **draft**, owner direction 2026-11-27. Features 08 and 09 plan the rename, the layering
-and the registrar supervision (2026-11-28).
-
-Features 00 to 06 and 10 are **complete** (2026-11-30).
-Feature 07 verifies two authenticated Cloud Run streams and cleanup (2026-12-09).
-Feature 08 separates the model service from sandbox control.
-Feature 09 verifies registrar supervision on the integration branch.
+Status on 20 December 2026: **acceptance remains open**.
+The [acceptance ledger](acceptance.md) records evidence for features 00 to 17.
+The full master audit, current credentialed tests, and remaining high-severity issues keep the spec open.
 The workstreams of the completed features live in
 [`specifications/96-issue-workstreams/`](../96-issue-workstreams/README.md).
 
@@ -53,7 +49,7 @@ A feature of this spec is done when its issues are closed, not when its code com
 
 Out of scope:
 
-- Feature 16 (Docker Sandboxes, `sbx`) is rejected by the owner (spec 77 decision D18).
+- The owner excludes Docker Sandboxes (`sbx`) under Spec 77, Feature 16 and decision D18.
 - New drivers, new deploy targets and new sandbox images.
 - The authentication issues (#1468, #1469) and the `foundation_auth` changes: another lane owns
   them.

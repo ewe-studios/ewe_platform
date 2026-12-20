@@ -2210,3 +2210,12 @@ A clean Actions checkout can run this command before it resolves the linked oper
 This preserves the release dependency graph.
 A managed updater cannot use that job result as its own successful run.
 [Clean graph issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577)
+
+## The Windows shell changes during provisioning
+
+OpenSSH starts before the guest selects PowerShell 7.
+Start Windows PowerShell explicitly for the readiness command.
+PowerShell 7 can reduce a child process exit status to 0 or 1.
+Read a checked status byte for the three provisioning states. Preserve connection failures as errors.
+The local fixture verifies the host task. A hosted guest still needs to verify the real shell transition.
+[Issue #2747](https://github.com/ewe-studios/ewe_platform/issues/2747)

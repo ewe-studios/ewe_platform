@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 490,
+  "revision": 491,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1956,7 +1956,7 @@
       "role": "worker",
       "assignment": "Complete specification 92 against its agreed requirements and verify each feature against the merged source. Record checks and unresolved dependencies.",
       "status": "active",
-      "revision": 1,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [],

@@ -11,3 +11,9 @@ Complete specification 92 against its agreed requirements and verify each featur
 ## 1 · active
 
 The worker reviews specification 92 against master f1a744278. The earlier assignments stay closed.
+
+## 2 · active
+
+The owner approves the separate operator dependency job in Task 06. The provider worker implements and checks the approved plan. Workspace Dependabot stays active.
+
+Evidence: .workbenches/sandbox-agent-closure/tasks/06-release-and-safety/task.md

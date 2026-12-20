@@ -226,9 +226,9 @@ The [offline tests](../../../../backends/foundation_deployment_gcp/tests/kms/liv
 They also cover an uncertain second creation and previous records without pending requests.
 See [recovery behaviour](../../../../specifications/92-sandbox-and-agent-rpc-closure/features/13-live-kms-tests/feature.md#google-cloud-cleanup-after-an-interrupted-create).
 
-## Proposed operator dependency automation for issue 2577
+## Approved operator dependency automation for issue 2577
 
-This proposal awaits the owner's decision. It extends decision 26 for the linked Linux operator only.
+The owner approves implementation on 20 December 2026. This plan extends decision 26 for the linked Linux operator only.
 The [feature plan](../../../../specifications/92-sandbox-and-agent-rpc-closure/features/15-open-high-issues/feature.md) keeps the separate workspace check.
 
 A scheduled or manual GitHub Actions job prepares the release source before Cargo checks the lock.
