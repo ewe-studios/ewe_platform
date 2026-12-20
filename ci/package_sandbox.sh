@@ -26,6 +26,9 @@ name="agent_sandbox-$tag-$target"
 stage=$(mktemp -d "${TMPDIR:-/tmp}/sandbox-package.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/$name" dist
+export EWE_SANDBOX_CONFIG_DIR="$stage/config"
+export EWE_SANDBOX_CACHE_DIR="$stage/cache"
+export EWE_SANDBOX_STATE_DIR="$stage/state"
 ext=
 linked_firecracker=0
 full_linux_package=0
@@ -272,8 +275,7 @@ grep -F -- '--driver-order' <<< "$doctor_help"
 check_doctor_selection() {
     local selection=$1 expected_drivers=$2 log="$stage/doctor-selection-$1.log"
     local status=0 drivers
-    EWE_SANDBOX_CACHE_DIR="$stage/doctor-cache" EWE_SANDBOX_STATE_DIR="$stage/doctor-state" \
-        "$binary" doctor --driver="$selection" > "$log" 2>&1 || status=$?
+    "$binary" doctor --driver="$selection" > "$log" 2>&1 || status=$?
     cat "$log"
     # Doctor can return 1 when the runner cannot use any selected driver.
     test "$status" -le 1
@@ -313,8 +315,6 @@ if [[ "$target" == *-linux-gnu ]]; then
         -p foundation_sandbox --no-default-features --features slave-cli --test mod \
         slave::release::packaged_slave_runs_commands_and_declared_services -- --exact
     printf 'guest_name=%s\n' "$guest_name" >> "${GITHUB_OUTPUT:-/dev/stdout}"
-    export EWE_SANDBOX_CONFIG_DIR="$stage/config"
-    export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"
     guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/ewe_sandbox_slave"
     firecracker="$EWE_SANDBOX_CACHE_DIR/tools/firecracker"
     # Require successful installation and accept a report of missing virtualization
@@ -357,8 +357,6 @@ if [[ "$target" == *-linux-gnu ]]; then
     fi
     grep -F 'ok: verified the private libkrun runtime' "$stage/libkrun-install.log"
 elif [[ "$target" == aarch64-apple-darwin ]]; then
-    export EWE_SANDBOX_CONFIG_DIR="$stage/config"
-    export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"
     guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/ewe_sandbox_slave"
     for attempt in 1 2; do
         if "$binary" install > "$stage/install.log" 2>&1; then

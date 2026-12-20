@@ -3015,6 +3015,9 @@ The candidate passes six macOS contract checks with default features disabled.
 Four Cloudflare host storage checks pass, including the identifier storage error check.
 The Worker passes strict WebAssembly lint with default features disabled and with the entry feature alone.
 The package build verifies its embedded Arm64 Linux guest and continues with the macOS runtime.
+The archived macOS operator matches the updated command inventory of 19 commands.
+The candidate includes the exact inventory repair from `c854b2ce7`.
+[Release gate repair](https://github.com/ewe-studios/ewe_platform/issues/2733)
 The Secure Shell (SSH) connection to Dark Tower times out. Linux and Windows package checks wait for host access.
 The 1Password desktop integration authenticates the signing account.
 Release signing and signed installation wait for the verified package.

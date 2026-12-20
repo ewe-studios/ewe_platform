@@ -358,3 +358,11 @@ Project B times out before the callback. Project A authenticates but its provide
 ## 86 · active
 
 The closure checklist covers 77, 83, 92 and 100. Shared live checks still affect 83 and 92. Issue #447 remains open. Three workers cover four active assignments. Three client tests and three server tests pass. The release build continues.
+
+## 87 · active
+
+Project A update succeeds. Project B callback still blocks the shared check. GitHub queues the current matrix. The operator dependency check lacks generated Firecracker sources. The local Mac package build includes the command inventory repair.
+
+## 88 · active
+
+Both owners pass authenticated list checks. Project A passes four live formats and cleanup. Project B update starts. The release archive passes both installs and three driver checks with one private profile. Issue #2736 tracks profile isolation.

@@ -3680,3 +3680,15 @@ A local compiler wrapper passes an absolute path to the pinned linker wrapper.
 The pinned linker then builds a static Arm64 Linux probe through Cargo.
 The package script uses the same wrapper and verifies the static Arm64 Linux guest.
 [Mac linker issue](https://github.com/ewe-studios/ewe_platform/issues/2464) · [Compiler wrapper issue](https://github.com/ewe-studios/ewe_platform/issues/2478)
+
+The release package gate compares the archived operator command list with an exact inventory.
+The stale inventory misses `exec-result` and `migrate-native-storage`. Both commands belong to the operator on all release targets.
+The repaired inventory matches all 19 commands in the macOS archive. Both added commands print help.
+The candidate records the inventory patch and its digest with the version patch.
+[Release gate repair](https://github.com/ewe-studios/ewe_platform/issues/2733)
+
+The kernel-build check runs before the package script sets private paths.
+An existing profile that needs migration stops this check before the host test.
+Set the private configuration, cache, and state paths when starting the script.
+The archived operator then reports the expected Linux host requirement.
+[Package profile isolation](https://github.com/ewe-studios/ewe_platform/issues/2736)
