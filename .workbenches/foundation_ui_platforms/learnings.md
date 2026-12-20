@@ -2,6 +2,10 @@
 
 ## Android bindings and strict Clippy checks
 
+The input formatter uses two class helpers only when the components feature is active.
+Apply the same feature condition to these helpers. The default build alone misses this problem.
+The browser behavior check compares the manifest with the runtime. Both must include the inline reveal action.
+
 The Android generator finds the first mismatch in DrawingCommand.kt.
 Regenerate all nine files before you check the result.
 On this Mac, the template compiler cannot resolve the registry link for uniffi_bindgen.

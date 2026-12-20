@@ -626,3 +626,11 @@ The owner requests Android generation and strict Clippy fixes after pull request
 ## 143 · active
 
 Commit 7ac498417 contains the nine generated files. The native renderer passes strict Clippy with all features. Android Greeting passes its strict feature check. All 81 desktop language tests pass on the Mac. The staged renderer files match the verified copy. The native worker continues the Foundation library checks under issue 2674.
+
+## 144 · active
+
+The staged files match the reviewed Explorer delivery. The local merge keeps all 84 changed test files intact. Feature checks continue.
+
+## 145 · active
+
+All 32 Foundation combinations pass. The reviewed patch matches the tested files. The combined Explorer check continues.

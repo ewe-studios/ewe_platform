@@ -16,6 +16,7 @@ pub enum Behaviour {
     Position,
     ScrollLock,
     Transition,
+    RevealInline,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BehaviourWire {
@@ -35,6 +36,7 @@ impl Behaviour {
         Self::Position,
         Self::ScrollLock,
         Self::Transition,
+        Self::RevealInline,
     ];
     #[must_use]
     pub fn name(self) -> &'static str {
@@ -50,6 +52,7 @@ impl Behaviour {
             Self::Position => "position",
             Self::ScrollLock => "scroll_lock",
             Self::Transition => "transition",
+            Self::RevealInline => "reveal_inline",
         }
     }
     #[must_use]

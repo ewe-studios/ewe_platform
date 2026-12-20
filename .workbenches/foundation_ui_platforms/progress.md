@@ -10,7 +10,10 @@ The Mac passes all 81 desktop language tests. The native feature list contains 6
 The local checks cover selected combinations. They do not verify every combination.
 All three focused visual component checks pass.
 The drawing serializer now checks both writes. Strict Clippy passes for the traits library with all features.
-The Explorer and Foundation library checks continue.
+All 32 Foundation library feature combinations pass strict Clippy.
+The combined changes pass 108 library tests and 84 desktop checks on the Mac.
+The browser behavior manifest includes the inline reveal action. All 15 Node.js checks pass.
+The Explorer check continues.
 
 ## Editor and Editor Diff review
 

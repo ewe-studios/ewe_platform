@@ -1,6 +1,8 @@
 //! Formatting and edit validation for single-line desktop fields.
 
-use alloc::{borrow::Cow, format, string::String};
+use alloc::string::String;
+#[cfg(feature = "components")]
+use alloc::{borrow::Cow, format};
 
 /// Clear the current draft on Escape. Other input fields retain their local value.
 pub const CLEAR_ON_ESCAPE: &str = "input-clear-on-escape";
@@ -39,6 +41,7 @@ pub enum InputPurpose {
 }
 
 impl InputPurpose {
+    #[cfg(feature = "components")]
     pub(crate) const fn class(self) -> &'static str {
         match self {
             Self::Name => "input-purpose-name",
@@ -98,6 +101,7 @@ pub enum InputFormat<'a> {
 }
 
 impl<'a> InputFormat<'a> {
+    #[cfg(feature = "components")]
     pub(crate) fn class(self) -> Cow<'static, str> {
         match self {
             Self::Decimal { fraction_digits } => format!("input-decimal-{fraction_digits}").into(),

@@ -11,6 +11,13 @@ pub struct SliderRange {
 }
 
 impl SliderRange {
+    #[cfg(feature = "components")]
+    pub(crate) const COLOR_CHANNEL: Self = Self {
+        min: 0,
+        max: u8::MAX as u32,
+        step: NonZeroU32::MIN,
+    };
+
     /// Return the range if its upper bound is above its lower bound.
     #[must_use]
     pub fn new(min: u32, max: u32, step: NonZeroU32) -> Option<Self> {
@@ -44,13 +51,15 @@ impl SliderRange {
         let step = u64::from(self.step.get());
         let distance = u64::from(value.saturating_sub(self.min));
         let steps = (distance + step / 2) / step;
-        (u64::from(self.min) + steps * step).min(u64::from(self.max)) as u32
+        u32::try_from(u64::from(self.min) + steps * step)
+            .unwrap_or(self.max)
+            .min(self.max)
     }
 
     /// Find the value nearest a position from zero to one along the track.
     #[must_use]
     pub fn at_fraction(self, fraction: f64) -> u32 {
-        let offset = (fraction.clamp(0.0, 1.0) * f64::from(self.max - self.min) + 0.5) as u32;
+        let offset = rounded_value(fraction.clamp(0.0, 1.0) * f64::from(self.max - self.min));
         self.snap(self.min.saturating_add(offset))
     }
 
@@ -64,8 +73,19 @@ impl SliderRange {
         } else {
             distance.saturating_sub(1) / step
         };
-        (u64::from(self.min) + steps * step).min(u64::from(self.max)) as u32
+        u32::try_from(u64::from(self.min) + steps * step)
+            .unwrap_or(self.max)
+            .min(self.max)
     }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Rounded slider values saturate at the unsigned range limits"
+)]
+fn rounded_value(value: f64) -> u32 {
+    (value + 0.5) as u32
 }
 
 /// A step or endpoint requested through the slider's keyboard bindings.
@@ -257,7 +277,7 @@ impl SliderScale {
         }
         let min = f64::from(range.min());
         let ratio = f64::from(range.max()) / min;
-        range.snap((min * libm::pow(ratio, fraction) + 0.5) as u32)
+        range.snap(rounded_value(min * libm::pow(ratio, fraction)))
     }
 
     /// Find the normalized track position for a value on the shared scale.

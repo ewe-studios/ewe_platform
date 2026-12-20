@@ -169,11 +169,7 @@ impl ChoicePicker {
         self
     }
 
-    /// Render the trigger and, when open, the current query and matching choices.
-    /// Application state keeps the accepted choice and decides when to close.
-    #[must_use]
-    pub fn render(&self, selected: Option<&str>, open: bool, query: &str, enabled: bool) -> Html {
-        let open = open && enabled;
+    fn trigger(&self, selected: Option<&str>, open: bool, enabled: bool) -> Html {
         let kind = match self.kind {
             Kind::Select => "Select",
             Kind::Combobox => "Combobox",
@@ -211,6 +207,15 @@ impl ChoicePicker {
             .with_value(if open { "close" } else { "open" })
             .render(enabled),
         );
+        control
+    }
+
+    /// Render the trigger and, when open, the current query and matching choices.
+    /// Application state keeps the accepted choice and decides when to close.
+    #[must_use]
+    pub fn render(&self, selected: Option<&str>, open: bool, query: &str, enabled: bool) -> Html {
+        let open = open && enabled;
+        let mut control = self.trigger(selected, open, enabled);
         if !open {
             return control;
         }
