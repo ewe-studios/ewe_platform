@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1051,
+  "revision": 1052,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -452,7 +452,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 176,
+    "revision": 177,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -495,17 +495,8 @@
     },
     "sequence": 489,
     "last_event": 201,
-    "reviewed_through": 200,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 201,
-        "name": "attachment-audit",
-        "status": "completed",
-        "record": ".agentbench/foundation_ui_platforms/workers/attachment-audit.md",
-        "outcome": ".workbenches/foundation_ui_platforms/stories/77-attachment/checks/04-acceptance/visuals.md",
-        "revision": 1
-      }
-    ]
+    "reviewed_through": 201,
+    "remaining_work": "ready",
+    "events": []
   }
 }

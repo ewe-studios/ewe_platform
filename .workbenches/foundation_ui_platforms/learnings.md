@@ -1,5 +1,11 @@
 # Findings
 
+## Attachment behavior on 20 December 2026
+
+The Gallery keeps eight fixed Composer examples. Retry and Remove each show one notification.
+The Base workflow changes a real draft. Removal during retry must prevent a late result from restoring the file.
+The Composer row must scroll horizontally. Reducing chip widths to show every example would hide this behavior.
+
 ## AlertDialog evidence on 20 December 2026
 
 The full Kit page shows seven groups and part of Keyboard. Separate captures show all ten open prompts.

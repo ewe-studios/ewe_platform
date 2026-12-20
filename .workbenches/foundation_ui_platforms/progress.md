@@ -1,5 +1,12 @@
 # Progress
 
+## Attachment desktop on 20 December 2026
+
+The [Attachment plan](stories/77-attachment/plans/03-story.md#desktop-audit-for-issue-2750) covers five sections.
+[Issue 2750](https://github.com/ewe-studios/ewe_platform/issues/2750) tracks the difference between the published file and the Kit examples.
+Three workers implement the gallery, native desktop behavior and checks.
+The reference images show the design. The two delivery modes still need verification.
+
 ## AlertDialog desktop on 20 December 2026
 
 The [AlertDialog audit](stories/76-alert-dialog/plans/03-story.md#desktop-audit-for-issue-2744) identifies one file prompt in the published gallery.
@@ -7,7 +14,6 @@ The [AlertDialog audit](stories/76-alert-dialog/plans/03-story.md#desktop-audit-
 The [Mac comparison](stories/76-alert-dialog/checks/04-acceptance/desktop/results.md) covers ten prompts and 58 matching local and server image pairs.
 All 69 native desktop checks pass. The [ten open Kit dialogs](stories/76-alert-dialog/checks/04-acceptance/kit/README.md) provide the reference dimensions.
 The final run passes all 91 desktop checks in 181.05 seconds. No tests fail or skip. Three integration checks also pass.
-The next Kit page is Attachment.
 
 ## Alert desktop on 20 December 2026
 
