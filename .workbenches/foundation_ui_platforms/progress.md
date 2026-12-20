@@ -1,5 +1,10 @@
 # Progress
 
+## Badge desktop on 20 December 2026
+
+[Pull request 2756](https://github.com/ewe-studios/ewe_platform/pull/2756) includes all 48 matching Avatar pairs in the comparison results.
+Three workers implement the [Badge plan](stories/100-badge/plans/03-story.md#desktop-audit-for-issue-2600).
+
 ## Avatar desktop on 20 December 2026
 
 [Pull request 2754](https://github.com/ewe-studios/ewe_platform/pull/2754) merges the Attachment gallery. Both desktop clients use port 8191.

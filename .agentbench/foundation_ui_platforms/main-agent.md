@@ -782,3 +782,7 @@ All frame positions match Kit. One narrow capture needs an unlocked Mac. Final t
 ## 182 · active
 
 All 51 Explorer checks pass. Both updated clients use port 8191. One screenshot needs an unlocked Mac.
+
+## 183 · active
+
+The Badge audit confirms the six groups and 17 indicators. Three workers check issue 2600.

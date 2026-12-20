@@ -1,5 +1,10 @@
 # Findings
 
+## Badge desktop on 20 December 2026
+
+The editable Inbox changes the unread count. The six fixed examples use one Size menu.
+Kit supplies only one light Medium image. The other sizes require the source measurements.
+
 ## Avatar desktop on 20 December 2026
 
 The full catalogue places Remove outside the viewport. Select Visuals before the pointer test.
