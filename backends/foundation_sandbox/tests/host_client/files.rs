@@ -439,7 +439,7 @@ mod routing {
 
     #[test]
     fn saved_aliases_route_equal_sandbox_names_to_independent_workers() {
-        use foundation_sandbox::host_client::{HostRegistry, RegisteredHost};
+        use foundation_sandbox::host_client::{HostName, HostRegistry, RegisteredHost};
         use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
         let _serial = support::serial();
         support::block_on(async {
@@ -450,16 +450,17 @@ mod routing {
                 NativeFs::new(&directory.0).unwrap(),
             ));
             let mut transport = Transport::default();
-            let alice_alias = "alice-lab"
-                .parse::<foundation_sandbox::host_client::HostName>()
-                .unwrap();
-            let bob_alias = "bob-lab"
-                .parse::<foundation_sandbox::host_client::HostName>()
-                .unwrap();
+            let alice_alias: HostName = "alice-lab".parse().unwrap();
+            let bob_alias: HostName = "bob-lab".parse().unwrap();
+            let mismatched_alias: HostName = "other-lab".parse().unwrap();
             let sandbox = "build".parse::<SlaveName>().unwrap();
-            for (owner, seed, alias) in [
-                ("alice@example.test", 41u8, &alice_alias),
-                ("bob@example.test", 42, &bob_alias),
+            let account = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            let alice_email = "alice@example.test";
+            let bob_email = "bob@example.test";
+            for (owner, reported_owner, plane, seed, alias) in [
+                (alice_email, alice_email, "lab", 41u8, &alice_alias),
+                (bob_email, bob_email, "lab", 42, &bob_alias),
+                (alice_email, bob_email, "other", 43, &mismatched_alias),
             ] {
                 let (host_ctx, _clock) = support::ctx(seed.into());
                 let driver = Arc::new(SimDriver::new(DriverId::Docker));
@@ -471,12 +472,7 @@ mod routing {
                 let endpoint = HostEndpoint::CloudflarePersonal {
                     url: url.clone(),
                     session: PersonalHostSession {
-                        host: PersonalHostKey::new(
-                            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                            owner,
-                            "lab",
-                        )
-                        .unwrap(),
+                        host: PersonalHostKey::new(account, owner, plane).unwrap(),
                         signed_in_email: owner.into(),
                         audience: format!("aud-{seed}"),
                         application: format!("app-{seed}"),
@@ -502,7 +498,9 @@ mod routing {
                             probe: ProbeResponse {
                                 reports: vec![],
                                 host_identity: Some(identity),
-                                personal_host: None,
+                                personal_host: Some(
+                                    PersonalHostKey::new(account, reported_owner, plane).unwrap(),
+                                ),
                                 guest_arch: None,
                             },
                             provider: Arc::new(manager),
@@ -515,14 +513,18 @@ mod routing {
                 transport: Arc::new(transport),
                 credentials: Arc::new(SessionTokens),
             });
-            let alice = owner_client(&ctx, "alice@example.test");
-            let bob = owner_client(&ctx, "bob@example.test");
+            let alice = owner_client(&ctx, alice_email);
+            let bob = owner_client(&ctx, bob_email);
             let first = create_named_sandbox(&alice, &alice_alias, &sandbox).await;
             let second = create_named_sandbox(&bob, &bob_alias, &sandbox).await;
             assert_ne!(first.id(), second.id());
             assert!(matches!(
                 alice.inspect(&bob_alias).await,
                 Err(NamedHostError::UnknownHost { .. })
+            ));
+            assert!(matches!(
+                alice.create(mismatched_alias.clone(), sandbox.clone(), spec()).await,
+                Err(NamedHostError::HostIdentityChanged { name }) if name == mismatched_alias
             ));
 
             assert_eq!(alice.list(&alice_alias).await.unwrap().len(), 1);

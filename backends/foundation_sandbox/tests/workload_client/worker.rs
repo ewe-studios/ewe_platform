@@ -8,17 +8,42 @@ use foundation_context::Ctx;
 use foundation_sandbox::host_client::{
     HostEndpoint, HostIdentity, HostRegistration, NamedHostError, RegisteredHost,
 };
-use foundation_sandbox::native::workload::cleanup_worker;
+use foundation_sandbox::native::workload::{cleanup_worker, stop_workload};
 use foundation_sandbox::shared::error::SandboxError;
+use foundation_sandbox::shared::ids::SlaveName;
 use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
 use foundation_sandbox::shared::worker_workload::{
     WorkerCleanupCandidate, WorkerPublicationDestination,
 };
 use sha2::{Digest as _, Sha256};
 
-use super::transport::personal_client;
+use super::transport::{personal_client, program_client};
 
 mod deployment;
+
+#[test]
+fn stopping_a_named_python_program_removes_its_route_without_worker_cleanup() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let (owner, identity, url) = plane("owner@example.net");
+        let registration =
+            registration(HostEndpoint::CloudflareToken { host: owner, url }, identity);
+        let host = registration.registration.name.clone();
+        let name: SlaveName = "python".parse().unwrap();
+        let (client, registry) = program_client(
+            &ctx,
+            registration,
+            "000000000001".parse().unwrap(),
+            name.clone(),
+        )
+        .await;
+        let stopped = stop_workload(&ctx, &client, Some(&host), &name, false)
+            .await
+            .unwrap();
+        assert_eq!(stopped.substrate_exit_code, Some(0));
+        assert_eq!(registry.routes(&name).await.unwrap(), Vec::new());
+    });
+}
 
 #[test]
 fn worker_cleanup_with_no_candidates_needs_only_the_verified_host_session() {

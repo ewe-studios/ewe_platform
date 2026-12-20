@@ -18,7 +18,7 @@ use crate::shared::guest_deploy::{
     WorkloadBegin, WorkloadKind, WorkloadManifest, WorkloadReceipt, WorkloadRequirements,
     WorkloadResult, WorkloadStatus, WorkloadUpload,
 };
-use crate::shared::ids::{SandboxId, SlaveName};
+use crate::shared::ids::{DriverId, SandboxId, SlaveName};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::personal_host::PersonalHostKey;
 use crate::shared::sandboxfile::WorkerBase;
@@ -387,7 +387,8 @@ pub async fn cleanup_worker(
             return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
         }
     }
-    claim_cleanup(ctx, provider, &scope, name, abandon, None).await
+    let protected = route.saved.as_ref().map(|saved| &saved.id);
+    claim_cleanup(ctx, provider, &scope, name, abandon, protected).await
 }
 
 /// Stop a named sandbox and remove any inactive Worker resources.
@@ -407,11 +408,6 @@ pub async fn stop_workload(
         .as_ref()
         .ok_or_else(|| NamedHostError::UnknownSandbox { name: name.clone() })?;
     let provider = &*route.session.provider;
-    let report = if kill {
-        provider.kill(saved.id.clone()).await?
-    } else {
-        provider.stop(saved.id.clone()).await?
-    };
     let owns_plane = match route.endpoint.as_ref() {
         Some(HostEndpoint::CloudflarePersonal { session, .. }) => session
             .signed_in_email
@@ -419,8 +415,20 @@ pub async fn stop_workload(
         Some(HostEndpoint::CloudflareToken { .. }) => true,
         _ => false,
     };
-    if owns_plane {
+    let worker_scope = if owns_plane {
         let scope = PublicationScope::new(&route)?;
+        is_worker_stop(provider, &scope, &saved.id)
+            .await?
+            .then_some(scope)
+    } else {
+        None
+    };
+    let report = if kill {
+        provider.kill(saved.id.clone()).await?
+    } else {
+        provider.stop(saved.id.clone()).await?
+    };
+    if let Some(scope) = worker_scope {
         match claim_cleanup(ctx, provider, &scope, name, None, None).await {
             Ok(_) | Err(NamedHostError::Sandbox(SandboxError::UnsupportedCapability { .. })) => {}
             Err(NamedHostError::Sandbox(SandboxError::Rpc { code, .. }))
@@ -430,6 +438,50 @@ pub async fn stop_workload(
     }
     client.forget_workload_route(saved).await?;
     Ok(report)
+}
+
+async fn is_worker_stop(
+    provider: &dyn SandboxProvider,
+    scope: &PublicationScope<'_>,
+    id: &SandboxId,
+) -> Result<bool, NamedHostError> {
+    match provider.get(id.clone()).await {
+        Ok(handle) => {
+            let info = handle.info();
+            if info.id != id.as_str() {
+                return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+            }
+            return Ok(info.driver == DriverId::CloudflareWorker);
+        }
+        Err(error) if matches!(error.current_context(), SandboxError::NotFound { .. }) => {}
+        Err(error) => return Err(error.into()),
+    }
+    // The previous stop can retire the Worker before its provider cleanup ends.
+    let status = provider
+        .workload_status(WorkloadReceipt::new(id.to_string()))
+        .await;
+    match status {
+        Ok(WorkloadStatus::Inactive(result)) => {
+            let destination = WorkerPublicationDestination::for_receipt(
+                scope.host,
+                scope.project,
+                scope.endpoint,
+                id,
+            )?;
+            Ok(result.id == *id
+                && result.service_address.as_deref() == Some(destination.address.as_str()))
+        }
+        Ok(_) => Ok(false),
+        Err(error)
+            if matches!(
+                error.current_context(),
+                SandboxError::Unauthorized | SandboxError::NotFound { .. }
+            ) =>
+        {
+            Ok(false)
+        }
+        Err(error) => Err(error.into()),
+    }
 }
 
 async fn claim_cleanup(

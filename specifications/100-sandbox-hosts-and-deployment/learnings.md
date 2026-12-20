@@ -1981,3 +1981,25 @@ The control plane lists pending receipts separately from inactive scripts that t
 The owner can abandon a pending receipt after the upload ends. The server protects the selected script.
 The client checks each destination before using its local provider credential. The server confirms readiness before selection.
 The WebAssembly fetch client needs the response event type and a wrapped stream to keep the response asynchronous.
+
+## Rust project isolation
+
+The shared output directory in a manual check gives two distinct projects the same compiled Worker.
+The normal builder uses private snapshots. Both examples return the correct reply when each snapshot uses its own default build directory.
+The test removes both temporary build directories after verification.
+
+## Stop and pending uploads
+
+A stop request cannot establish that a pending provider upload ends.
+The control plane rejects stop and kill for a pending candidate. Only explicit abandonment can retire that pending receipt.
+
+## Independent cleanup checks
+
+The client compares the cleanup list with its saved selection before it removes any resource.
+A valid provider destination can still refer to the active Worker. Issue #2706 covers this case.
+Check the driver before stop. A Python container does not need provider cleanup. Issue #2707 covers this case.
+
+## Simulated host identities
+
+The saved alias test omits the personal host key from the simulated response. The client correctly rejects that incomplete response.
+The fixture must report the account, owner and plane. The negative case changes only the reported owner.

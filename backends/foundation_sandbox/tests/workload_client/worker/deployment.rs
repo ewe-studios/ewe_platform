@@ -91,6 +91,13 @@ fn named_worker_deploys_without_a_guest_and_preserves_selection_after_failure() 
         );
         assert_eq!(registry.routes(&request.name).await.unwrap()[0].id, current);
 
+        *server.contradictory.lock().unwrap() = Some(current.clone());
+        assert!(matches!(
+            cleanup_worker(&ctx, &client, host, &request.name, None).await,
+            Err(NamedHostError::Sandbox(SandboxError::Unauthorized))
+        ));
+        provider.assert_idle();
+
         let candidate = script_path(&account, &server.destination(&failed));
         provider.expect_publication(&account, &candidate, "foreign");
         let error = deploy(
@@ -107,8 +114,9 @@ fn named_worker_deploys_without_a_guest_and_preserves_selection_after_failure() 
         assert_eq!(
             cleanup_worker(&ctx, &client, host, &request.name, None)
                 .await
-                .unwrap(),
-            [failed.clone()]
+                .unwrap()
+                .as_slice(),
+            std::slice::from_ref(&failed)
         );
         provider.assert_idle();
         assert!(matches!(
@@ -116,11 +124,11 @@ fn named_worker_deploys_without_a_guest_and_preserves_selection_after_failure() 
             Err(NamedHostError::Sandbox(SandboxError::Unauthorized))
         ));
         expect_cleanup(&provider, &account, &candidate, Status::OK);
-        assert!(
+        assert_eq!(
             cleanup_worker(&ctx, &client, host, &request.name, Some(failed.clone()))
                 .await
-                .unwrap()
-                .is_empty()
+                .unwrap(),
+            Vec::<SandboxId>::new()
         );
         assert_eq!(*server.removed.lock().unwrap(), [failed]);
         assert_eq!(server.selected_id(), Some(current.clone()));
