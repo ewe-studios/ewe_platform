@@ -1,5 +1,10 @@
 # Progress
 
+## Button desktop on 20 December 2026
+
+The [Button audit](stories/02-button/plans/03-story.md#desktop-audit-for-issue-2776) covers all twelve sections.
+Three workers address the gallery, native support and checks for issues 2776 and 2643.
+
 ## Bubble desktop on 20 December 2026
 
 The [Bubble audit](stories/78-bubble/plans/03-story.md#desktop-audit-for-issue-2592) confirms one reply in the published panel.

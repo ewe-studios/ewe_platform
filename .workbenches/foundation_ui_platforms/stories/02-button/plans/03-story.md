@@ -46,3 +46,21 @@ Use the [source evidence](../research/01-source.md).
 - [Light top](../../../design/explorer-review/reference/light/10-button.jpg)
 - [Light continuation](../../../design/explorer-review/reference/light/10-button-page2.jpg)
 - [Dark top](../../../design/explorer-review/reference/dark/10-button.jpg)
+
+## Desktop audit for issue 2776
+
+The published gallery includes twelve sections. It also shows Save, inline controls and action receipts.
+[Issue 2776](https://github.com/ewe-studios/ewe_platform/issues/2776) tracks these differences.
+Use the three Kit captures above and the [measured icon examples](../features/03-story.md#scenarios).
+
+[![Button in the light theme](../../../design/explorer-review/reference/light/10-button.jpg)](../../../design/explorer-review/reference/light/10-button.jpg)
+[![Button in the dark theme](../../../design/explorer-review/reference/dark/10-button.jpg)](../../../design/explorer-review/reference/dark/10-button.jpg)
+
+1. Keep Save in the application example. Check that a second activation during Save starts no request.
+2. Restore Size and Options. Synchronize the selection group. Check single and multiple selection separately.
+3. Match the Kit headings, descriptions, centered frames and order. Check the Press me shadow during press and release.
+4. At 1141 pixels, check two rows of five variants. Check three, four and two outline controls in successive rows.
+5. Check two dropdown rows of three controls. Show four progress buttons. Preserve joined borders during loading.
+6. Check all six icon positions and the heart at each size. Check two rings and four spoke indicators during loading.
+7. Compare both delivery modes. Run Button, Carousel and Date Picker for [issue 2643](https://github.com/ewe-studios/ewe_platform/issues/2643).
+8. Record live image gaps separately from automated results.

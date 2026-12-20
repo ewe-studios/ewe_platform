@@ -830,3 +830,7 @@ All ten groups render in both modes. The Mac lock prevents live comparison.
 ## 194 · active
 
 All 76 Explorer checks pass. Both clients connect to port 8191. Live comparison needs the unlocked desktop. Review Button next.
+
+## 195 · active
+
+Button has twelve groups. Three workers check and correct the gallery, host and tests for issues 2776 and 2643.

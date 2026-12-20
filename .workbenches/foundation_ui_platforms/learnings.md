@@ -1,5 +1,10 @@
 # Findings
 
+## Button desktop on 20 December 2026
+
+The section count alone misses layout and behavior differences. Check the menus, joined borders and loading symbols separately.
+The local icon tests differ from the published tests. Verify the compiled test list before closing issue 2643.
+
 ## Bubble desktop on 20 December 2026
 
 The editable preview changes its reaction count. Kit keeps both gallery counts fixed.
