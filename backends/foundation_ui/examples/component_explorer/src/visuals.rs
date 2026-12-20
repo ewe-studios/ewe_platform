@@ -89,6 +89,22 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/avatar-jason.png"),
     ),
     (
+        "/explorer-media/avatar-28998859.png",
+        include_bytes!("../web/explorer-media/avatar-28998859.png"),
+    ),
+    (
+        "/explorer-media/avatar-20092316.jpg",
+        include_bytes!("../web/explorer-media/avatar-20092316.jpg"),
+    ),
+    (
+        "/explorer-media/avatar-22312482.jpg",
+        include_bytes!("../web/explorer-media/avatar-22312482.jpg"),
+    ),
+    (
+        "/explorer-media/avatar-150917089.png",
+        include_bytes!("../web/explorer-media/avatar-150917089.png"),
+    ),
+    (
         "/explorer-media/visits.png",
         include_bytes!("../web/explorer-media/visits.png"),
     ),
@@ -103,6 +119,34 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
     (
         "/explorer-media/shares.png",
         include_bytes!("../web/explorer-media/shares.png"),
+    ),
+    (
+        "/explorer-media/settings.svg",
+        include_bytes!("../web/explorer-media/settings.svg"),
+    ),
+    (
+        "/explorer-media/eye.svg",
+        include_bytes!("../web/explorer-media/eye.svg"),
+    ),
+    (
+        "/explorer-media/info.svg",
+        include_bytes!("../web/explorer-media/info.svg"),
+    ),
+    (
+        "/explorer-media/triangle-alert.svg",
+        include_bytes!("../web/explorer-media/triangle-alert.svg"),
+    ),
+    (
+        "/explorer-media/moon.svg",
+        include_bytes!("../web/explorer-media/moon.svg"),
+    ),
+    (
+        "/explorer-media/inbox.svg",
+        include_bytes!("../web/explorer-media/inbox.svg"),
+    ),
+    (
+        "/explorer-media/chevron-up.svg",
+        include_bytes!("../web/explorer-media/chevron-up.svg"),
     ),
     (
         "/explorer-media/star.svg",
@@ -226,6 +270,7 @@ fn screen<const SERVER: bool>(state: &Document, visuals: Visuals, ctx: &Ctx) -> 
     foundation_ui_runtime::html! {
         <Stack id="visual-case" class="explorer-story-screen" lang={state.locale().tag()} dir={state.locale().direction()}>
             <NavigationTitle class="explorer-story-screen-title">Visual information</NavigationTitle>
+            {crate::catalog::live::story_control(state, visuals.case.name)}
             <Scroll>
                 <Stack align="start" padding="20" spacing="14">
                     <Button id="show-catalog" value={state.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
@@ -255,7 +300,11 @@ fn visuals(state: &Document) -> Result<Visuals, ErrorTrace<ActionError>> {
     Ok(visuals)
 }
 
-fn open<const SERVER: bool>(ctx: &Context, state: &mut Document, case: VisualCase) -> ActionResult {
+pub(super) fn open<const SERVER: bool>(
+    ctx: &Context,
+    state: &mut Document,
+    case: VisualCase,
+) -> ActionResult {
     let next = Visuals::new(case);
     let previous = std::mem::replace(&mut state.case, CaseState::Visuals(next));
     let render = document::render_context(ctx, state);

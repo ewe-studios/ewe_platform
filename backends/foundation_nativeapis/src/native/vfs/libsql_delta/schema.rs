@@ -1,7 +1,7 @@
-//! SQL schema definitions for LibsqlDelta.
+//! SQL schema definitions for `LibsqlDelta`.
 
 /// All schema creation SQL in one batch (idempotent via IF NOT EXISTS).
-pub const CREATE_ALL: &str = r#"
+pub const CREATE_ALL: &str = r"
 CREATE TABLE IF NOT EXISTS vfs_dentry (
     ino           INTEGER PRIMARY KEY AUTOINCREMENT,
     name          TEXT NOT NULL,
@@ -55,7 +55,7 @@ VALUES
      CAST(strftime('%s', 'now') * 1000 AS INTEGER),
      CAST(strftime('%s', 'now') * 1000 AS INTEGER),
      65536);
-"#;
+";
 
 /// WAL mode pragmas.
 pub const PRAGMAS: &[&str] = &[

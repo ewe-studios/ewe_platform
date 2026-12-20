@@ -193,15 +193,12 @@ fn web_tables_cover_all_kinds_and_events() {
             (EventId::SUBMIT, "submit"),
             (EventId::FOCUS, "focus"),
             (EventId::BLUR, "blur"),
+            (EventId::SCROLL_VIEWPORT, "viewport"),
         ],
     );
     assert_eq!(
         WEB_EVENTS.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
-        EventId::ENUM_VALUES[1..]
-            .iter()
-            .copied()
-            .filter(|event| *event != EventId::SCROLL_VIEWPORT)
-            .collect::<Vec<_>>(),
+        &EventId::ENUM_VALUES[1..],
     );
     for row in WEB_KINDS {
         if [

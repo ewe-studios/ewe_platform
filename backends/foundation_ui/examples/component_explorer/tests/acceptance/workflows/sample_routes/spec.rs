@@ -115,20 +115,16 @@ macro_rules! sample_examples {
                 _ => Action::Enter(Target::GalleryCategory), [],
                 _ => Action::Enter(Target::CategoryNavigation), [],
                 _ => Action::Enter(Target::Accordion), [],
-                _ => Action::Enter(Target::AccordionRich), [],
-                opening_notices_selects_it => Action::Enter(Target::AccordionNotices), [
-                    Observation::Checked(Target::AccordionNotices, true),
+                _ => Action::ReduceMotion, [],
+                opening_accordion_content_keeps_account_open => Action::Enter(Target::AccordionContent), [
+                    Observation::Shown(Target::AccordionAccessibleAnswer, false),
+                    Observation::Shown(Target::AccordionContentAnswer, true),
+                    Observation::Shown(Target::AccordionAccountAnswer, true),
                 ],
-                locked_accordion_section_rejects_activation => Action::Reject(Target::AccordionLocked), [
-                    Observation::Shown(Target::AccordionLockedContent, false),
+                disabled_accordion_item_preserves_both_answers => Action::Reject(Target::AccordionDisabled), [
+                    Observation::Shown(Target::AccordionContentAnswer, true),
+                    Observation::Shown(Target::AccordionAccountAnswer, true),
                 ],
-                resetting_accordion_closes_rich_content => Action::Enter(Target::AccordionReset), [
-                    Observation::Shown(Target::AccordionRichContent, false),
-                ],
-                opening_rich_content_after_reset_keeps_notices_closed => Action::Enter(Target::AccordionRich), [
-                    Observation::Checked(Target::AccordionNotices, false),
-                ],
-                _ => Action::Enter(Target::AccordionReset), [],
                 returning_from_accordion_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::Accordion),
                 ],
@@ -404,18 +400,15 @@ macro_rules! sample_examples {
             }
             AVATAR {
                 _ => Action::Enter(Target::CatalogComponents), [],
-                _ => Action::Enter(Target::GalleryCategory), [],
-                _ => Action::Enter(Target::CategoryVisuals), [],
-                _ => Action::Enter(Target::Avatar), [],
+                _ => Action::Type(Target::ComponentSearch, "avatar"), [],
                 failed_portrait_uses_jasons_initials => Action::Enter(Target::AvatarFail), [
                     Observation::Fallback(Target::AvatarJason, "JL"),
                 ],
-                avatar_overflow_shows_three_more_people => Action::Enter(Target::AvatarOverflow), [
-                    Observation::Text(Target::AvatarOverflowCount, "+3"),
-                ],
-                resetting_avatars_hides_overflow_and_clears_the_fallback => Action::Enter(Target::AvatarReset), [
-                    Observation::Shown(Target::AvatarOverflowCount, false),
+                resetting_avatars_clears_the_fallback => Action::Enter(Target::AvatarReset), [
                     Observation::NoFallback(Target::AvatarJason),
+                ],
+                opening_avatar_shows_the_ellipsis => Action::Enter(Target::Avatar), [
+                    Observation::Text(Target::AvatarEllipsis, "⋯"),
                 ],
                 returning_from_avatar_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::Avatar),

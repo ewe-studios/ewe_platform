@@ -1,6 +1,6 @@
 # Attachment — base behavior plan
 
-The prior plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
+The owner approves the component review and implementation sequence on 20 December 2026.
 
 [Feature](../features/01-base.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 

@@ -2,11 +2,13 @@
 """Build the generated local browser fixture and run its live overlap test."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import tomllib
 
@@ -66,20 +68,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="Use cached build dependencies")
     parser.add_argument("--prepare-only", action="store_true", help="Build without launching Chromium")
+    parser.add_argument("--prepare-all", action="store_true", help="Build Explorer and the fixture without tests")
     args = parser.parse_args()
 
     explorer = Path(__file__).resolve().parents[3]
-    repo = Path(
-        subprocess.check_output(
-            ["git", "rev-parse", "--show-toplevel"], cwd=explorer, text=True
-        ).strip()
-    )
-    target = repo / "target"
-    if not target.is_dir():
-        raise RuntimeError("Set up the shared Cargo target before running this check")
+    repo = explorer.parents[3]
     ewe_ui = os.environ.get("EWE_UI_BIN") or shutil.which("ewe_ui")
     if not ewe_ui:
         raise RuntimeError("Set EWE_UI_BIN to the standard project builder")
+
+    if sys.platform == "darwin":
+        metadata = subprocess.check_output(
+            ["cargo", "metadata", "--no-deps", "--format-version", "1"],
+            cwd=repo,
+            text=True,
+        )
+        target = Path(json.loads(metadata)["target_directory"])
+        if not target.is_dir():
+            raise RuntimeError("Set up the shared Cargo target before running this check")
 
     artifacts = repo / ".artefacts/foundation-ui-platforms/language"
     artifacts.mkdir(parents=True, exist_ok=True)
@@ -88,10 +94,18 @@ def main():
     install_probe(repo, fixture)
 
     offline = ["--offline"] if args.offline else []
-    links = [fixture / folder / "target" for folder in ("application", "web")]
+    links = []
     try:
-        for link in links:
-            link.symlink_to(target, target_is_directory=True)
+        if sys.platform == "darwin":
+            for root in ([explorer, fixture] if args.prepare_all else [fixture]):
+                for folder in ("application", "web"):
+                    link = root / folder / "target"
+                    if link.resolve() == target.resolve():
+                        continue
+                    link.symlink_to(target, target_is_directory=True)
+                    links.append(link)
+        if args.prepare_all:
+            subprocess.run([ewe_ui, "build", "--target", "web", *offline], cwd=explorer, check=True)
         subprocess.run(
             ["cargo", "metadata", *offline, "--format-version", "1"],
             cwd=fixture / "web",
@@ -105,14 +119,15 @@ def main():
                 link.unlink()
 
     dist = fixture / "web/dist"
+    (artifacts / "browser-local-overlap.txt").write_text(str(dist), encoding="utf-8")
     print(f"Local browser overlap fixture: {dist}", flush=True)
-    if not args.prepare_only:
+    if not (args.prepare_only or args.prepare_all):
         env = os.environ | {"EWE_OVERLAP_BROWSER_DIST": str(dist)}
         subprocess.run(
             [
                 "cargo", "test", "--locked", *offline, "-p", "component_explorer",
                 "--features", "overlap-acceptance", "--test", "acceptance",
-                "local_overlap::", "--", "--ignored", "--test-threads=1",
+                "local_overlap::", "--", "--test-threads=1",
             ],
             cwd=repo,
             env=env,

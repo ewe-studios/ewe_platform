@@ -246,3 +246,52 @@ async fn desktop_marker_aligns_and_honors_reduced_motion() {
         Some("Downloading project files")
     );
 }
+
+#[valtron_test]
+async fn modal_respects_window_edges_and_keeps_notifications_above_the_page() {
+    use foundation_ui_native::desktop::GeneratedTheme;
+
+    let theme = GeneratedTheme::from_static("", &[])
+        .with_native_manifest(
+            r##"{
+            "prompt": {"modal-overlay":["#0000000D","#0000000D"],
+                       "modal-top-share":["0.1","0.1"],"modal-margin":["16","16"]},
+            "message": {"position":["toast","toast"]},
+            "body": {"scroll-sizing":["content","content"]}
+        }"##,
+        )
+        .unwrap();
+    let (core, view) = mount(html! {
+        <Stack>
+            <Button id="behind" on:tap={super::OpenInbox}>Inbox</Button>
+            <Modal id="prompt" class="prompt" width="448" a11y_label="Confirmation">
+                <Scroll class="body"><Text id="question">Continue?</Text></Scroll>
+                <CancelButton id="stay" on:tap={super::OpenInbox}>Stay</CancelButton>
+                <Button id="leave" on:tap={super::OpenInbox}>Leave</Button>
+            </Modal>
+            <Text id="result" class="message">Waiting</Text>
+        </Stack>
+    })
+    .await;
+    let mut host =
+        HeadlessDesktop::open_with_theme(view, Some(core), size(px(800.), px(600.)), theme);
+    let prompt = host.named_bounds("prompt").unwrap();
+    close(prompt.top(), px(60.));
+    close(prompt.left(), px(176.));
+    close(prompt.size.width, px(448.));
+    assert!(prompt.contains(&host.named_bounds("question").unwrap().center()));
+    assert!(host.named_bounds("result").unwrap().left() > prompt.right());
+    assert!(host.focus_named("stay"));
+    host.press_key("shift-tab");
+    assert_eq!(host.focused_name().as_deref(), Some("leave"));
+    host.press_key("tab");
+    assert_eq!(host.focused_name().as_deref(), Some("stay"));
+    let outside = host.named_bounds("behind").unwrap().center();
+    host.pointer_press(outside);
+    host.pointer_release(outside);
+    assert!(host.named_bounds("prompt").is_some());
+    host.resize(size(px(360.), px(500.)));
+    let narrow = host.named_bounds("prompt").unwrap();
+    close(narrow.left(), px(16.));
+    close(narrow.right(), px(344.));
+}

@@ -14,6 +14,31 @@ final class LanguageUITests: XCTestCase {
 
   private var environment: [String: String] { ProcessInfo.processInfo.environment }
 
+  func testLocalCatalogRapidSearch() throws {
+    continueAfterFailure = false
+    let bundle = try XCTUnwrap(environment["EWE_EXPLORER_IOS_LOCAL_APP"])
+    let app = XCUIApplication(bundleIdentifier: bundle)
+    app.launch()
+    let components = app.segmentedControls.buttons["Components"]
+    XCTAssertTrue(components.waitForExistence(timeout: 50))
+    XCTAssertTrue(components.isSelected)
+    let checkbox = app.staticTexts["gallery-title-Checkbox"]
+    XCTAssertTrue(checkbox.waitForExistence(timeout: 10))
+
+    let search = app.searchFields.firstMatch
+    XCTAssertTrue(search.waitForExistence(timeout: 10))
+    search.tap()
+    search.typeText("Avatar")
+    let found = app.staticTexts["gallery-title-Avatar"].waitForExistence(timeout: 10)
+    capture(app, "rapid-search-result")
+    XCTAssertEqual(search.value as? String, "Avatar")
+    XCTAssertTrue(found)
+    XCTAssertFalse(checkbox.exists)
+
+    search.buttons["Clear text"].tap()
+    XCTAssertTrue(checkbox.waitForExistence(timeout: 10))
+  }
+
   func testLocalLanguageCases() throws { try cases(.local) }
   func testServerLanguageCases() throws { try cases(.server) }
   func testLocalKeyboard() throws { try keyboard(.local) }

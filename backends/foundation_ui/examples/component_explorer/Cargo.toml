@@ -67,6 +67,11 @@ name = "acceptance"
 path = "tests/acceptance/mod.rs"
 
 [[test]]
+name = "native_overlap"
+path = "tests/acceptance/native_overlap.rs"
+required-features = ["overlap-acceptance"]
+
+[[test]]
 name = "integration"
 path = "tests/integration/mod.rs"
 

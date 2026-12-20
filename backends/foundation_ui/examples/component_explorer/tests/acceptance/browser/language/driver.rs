@@ -2,7 +2,7 @@ use std::path::Path;
 
 use foundation_browser::{BrowserError, Page};
 
-use super::super::{POLL, TIMEOUT, click, open_stories, open_story, wait_until_ready};
+use super::super::{click, open_stories, open_story, wait_until_ready, POLL, TIMEOUT};
 use super::protocol::{
     Action, Direction, Focus, Input, Language, LanguageDriver, Layout, Side, Story, Surface, Text,
 };

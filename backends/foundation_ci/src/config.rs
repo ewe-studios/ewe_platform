@@ -37,6 +37,7 @@ pub struct Settings {
     pub test_args: Vec<String>,
     pub(crate) desktop_tests: Vec<DesktopTest>,
     pub browser_preparation: bool,
+    pub explorer_preparation: bool,
     pub clippy_deny_warnings: bool,
     /// Each listed feature gets its own native run without defaults.
     pub separate_features: Vec<String>,
@@ -74,6 +75,7 @@ impl Default for Settings {
             test_args: Vec::new(),
             desktop_tests: Vec::new(),
             browser_preparation: false,
+            explorer_preparation: false,
             clippy_deny_warnings: false,
             separate_features: Vec::new(),
             build_runs: Vec::new(),

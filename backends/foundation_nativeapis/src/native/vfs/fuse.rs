@@ -17,6 +17,15 @@ use crate::shared::vfs::types::{OpenMode, VfsDirEntry, VfsFileType, VfsMetadata}
 
 pub const ROOT_INO: u64 = 1;
 
+/// Convert a file position from a mount request to a storage offset.
+///
+/// # Errors
+/// Returns a conversion error for negative positions.
+pub fn file_offset(offset: i64) -> Result<u64, std::num::TryFromIntError> {
+    u64::try_from(offset)
+}
+
+#[must_use]
 pub fn vfs_error_to_errno(e: &VfsError) -> i32 {
     match e {
         VfsError::NotFound { .. } => libc::ENOENT,
@@ -25,14 +34,12 @@ pub fn vfs_error_to_errno(e: &VfsError) -> i32 {
         VfsError::NotAFile { .. } => libc::EISDIR,
         VfsError::NotADirectory { .. } => libc::ENOTDIR,
         VfsError::Unsupported { .. } => libc::ENOSYS,
-        VfsError::Io { .. } => libc::EIO,
-        VfsError::InvalidPath { .. } => libc::EINVAL,
+        VfsError::Io { .. } | VfsError::Backend { .. } => libc::EIO,
+        VfsError::InvalidPath { .. } | VfsError::NotASymlink { .. } => libc::EINVAL,
         VfsError::ReadOnly => libc::EROFS,
         VfsError::EntryPending { .. } => libc::EAGAIN,
         VfsError::SymlinkLoop { .. } => libc::ELOOP,
         VfsError::DirectoryNotEmpty { .. } => libc::ENOTEMPTY,
-        VfsError::NotASymlink { .. } => libc::EINVAL,
-        VfsError::Backend { .. } => libc::EIO,
     }
 }
 
@@ -143,7 +150,7 @@ impl<F: VfsFileSystem> std::fmt::Debug for FuseMount<F> {
         f.debug_struct("FuseMount")
             .field("options", &self.options)
             .field("next_fh", &self.next_fh.load(Ordering::Relaxed))
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -160,12 +167,16 @@ impl<F: VfsFileSystem + 'static> FuseMount<F> {
         }
     }
 
+    /// # Errors
+    /// Returns the system error if the mount session cannot start.
     pub fn mount(self, mountpoint: &str) -> VfsResult<Session<Self>> {
         let mount_options = self.build_mount_options();
         Session::new(self, std::path::Path::new(mountpoint), &mount_options)
             .map_err(|e| foundation_errstacks::ErrorTrace::new(VfsError::Io { source: e }))
     }
 
+    /// # Errors
+    /// Returns the system error if the mount or its background thread cannot start.
     pub fn mount_background(self, mountpoint: &str) -> VfsResult<BackgroundSession>
     where
         F: Send,
@@ -194,6 +205,7 @@ impl<F: VfsFileSystem + 'static> FuseMount<F> {
         self.next_fh.fetch_add(1, Ordering::Relaxed)
     }
 
+    #[must_use]
     pub fn child_path(parent: &str, name: &str) -> String {
         if parent == "/" {
             format!("/{name}")
@@ -209,16 +221,17 @@ impl<F: VfsFileSystem + 'static> FuseMount<F> {
             VfsFileType::Symlink => FileType::Symlink,
         };
         let now = self.ctx.clock().wall_now();
+        let [low, high, _, _] = meta.permissions.to_le_bytes();
         FileAttr {
             ino: meta.inode,
             size: meta.size,
-            blocks: (meta.size + 511) / 512,
+            blocks: meta.size.div_ceil(512),
             atime: meta.accessed.unwrap_or(now),
             mtime: meta.modified.unwrap_or(now),
             ctime: meta.modified.unwrap_or(now),
             crtime: meta.created.unwrap_or(now),
             kind,
-            perm: meta.permissions as u16,
+            perm: u16::from_le_bytes([low, high]),
             nlink: if meta.file_type == VfsFileType::Directory {
                 2
             } else {
@@ -256,12 +269,9 @@ impl<F: VfsFileSystem + 'static> Filesystem for FuseMount<F> {
             }
         };
 
-        let name_str = match name.to_str() {
-            Some(s) => s,
-            None => {
-                reply.error(libc::EINVAL);
-                return;
-            }
+        let Some(name_str) = name.to_str() else {
+            reply.error(libc::EINVAL);
+            return;
         };
 
         let child = Self::child_path(&parent_path, name_str);
@@ -386,20 +396,14 @@ impl<F: VfsFileSystem + 'static> Filesystem for FuseMount<F> {
             }
         };
 
-        let link_name_str = match link_name.to_str() {
-            Some(s) => s,
-            None => {
-                reply.error(libc::EINVAL);
-                return;
-            }
+        let Some(link_name_str) = link_name.to_str() else {
+            reply.error(libc::EINVAL);
+            return;
         };
 
-        let target_str = match target.to_str() {
-            Some(s) => s,
-            None => {
-                reply.error(libc::EINVAL);
-                return;
-            }
+        let Some(target_str) = target.to_str() else {
+            reply.error(libc::EINVAL);
+            return;
         };
 
         let link_path = Self::child_path(&parent_path, link_name_str);
@@ -435,12 +439,9 @@ impl<F: VfsFileSystem + 'static> Filesystem for FuseMount<F> {
             }
         };
 
-        let name_str = match name.to_str() {
-            Some(s) => s,
-            None => {
-                reply.error(libc::EINVAL);
-                return;
-            }
+        let Some(name_str) = name.to_str() else {
+            reply.error(libc::EINVAL);
+            return;
         };
 
         let child = Self::child_path(&parent_path, name_str);
@@ -468,12 +469,9 @@ impl<F: VfsFileSystem + 'static> Filesystem for FuseMount<F> {
             }
         };
 
-        let name_str = match name.to_str() {
-            Some(s) => s,
-            None => {
-                reply.error(libc::EINVAL);
-                return;
-            }
+        let Some(name_str) = name.to_str() else {
+            reply.error(libc::EINVAL);
+            return;
         };
 
         let child = Self::child_path(&parent_path, name_str);
@@ -493,12 +491,9 @@ impl<F: VfsFileSystem + 'static> Filesystem for FuseMount<F> {
             }
         };
 
-        let name_str = match name.to_str() {
-            Some(s) => s,
-            None => {
-                reply.error(libc::EINVAL);
-                return;
-            }
+        let Some(name_str) = name.to_str() else {
+            reply.error(libc::EINVAL);
+            return;
         };
 
         let child = Self::child_path(&parent_path, name_str);
@@ -591,8 +586,12 @@ impl<F: VfsFileSystem + 'static> Filesystem for FuseMount<F> {
             return;
         };
 
+        let Ok(offset) = file_offset(offset) else {
+            reply.error(libc::EINVAL);
+            return;
+        };
         let mut buf = vec![0u8; size as usize];
-        match handle.file.read_at(&mut buf, offset as u64) {
+        match handle.file.read_at(&mut buf, offset) {
             Ok(n) => reply.data(&buf[..n]),
             Err(e) => reply_err_from_vfs(&e, reply),
         }
@@ -616,8 +615,15 @@ impl<F: VfsFileSystem + 'static> Filesystem for FuseMount<F> {
             return;
         };
 
-        match handle.file.write_at(data, offset as u64) {
-            Ok(n) => reply.written(n as u32),
+        let Ok(offset) = file_offset(offset) else {
+            reply.error(libc::EINVAL);
+            return;
+        };
+        match handle.file.write_at(data, offset) {
+            Ok(n) => match u32::try_from(n) {
+                Ok(count) => reply.written(count),
+                Err(_) => reply.error(libc::EOVERFLOW),
+            },
             Err(e) => reply_err_from_vfs(&e, reply),
         }
     }
@@ -654,12 +660,9 @@ impl<F: VfsFileSystem + 'static> Filesystem for FuseMount<F> {
             }
         };
 
-        let name_str = match name.to_str() {
-            Some(s) => s,
-            None => {
-                reply.error(libc::EINVAL);
-                return;
-            }
+        let Some(name_str) = name.to_str() else {
+            reply.error(libc::EINVAL);
+            return;
         };
 
         let child = Self::child_path(&parent_path, name_str);
@@ -727,7 +730,10 @@ impl<F: VfsFileSystem + 'static> Filesystem for FuseMount<F> {
             return;
         };
 
-        let mut idx = offset as usize;
+        let Ok(mut idx) = usize::try_from(offset) else {
+            reply.error(libc::EINVAL);
+            return;
+        };
 
         // "." entry
         if idx == 0 {
@@ -745,7 +751,7 @@ impl<F: VfsFileSystem + 'static> Filesystem for FuseMount<F> {
             } else {
                 match self.fs.path_by_inode(ino) {
                     Ok(path) => {
-                        let parent = path.rfind('/').map(|pos| &path[..pos]).unwrap_or("/");
+                        let parent = path.rfind('/').map_or("/", |pos| &path[..pos]);
                         let parent = if parent.is_empty() { "/" } else { parent };
                         self.fs.inode(parent).unwrap_or(ROOT_INO)
                     }
@@ -766,7 +772,10 @@ impl<F: VfsFileSystem + 'static> Filesystem for FuseMount<F> {
                 VfsFileType::Directory => FileType::Directory,
                 VfsFileType::Symlink => FileType::Symlink,
             };
-            let next_offset = (i + 3) as i64;
+            let Ok(next_offset) = i64::try_from(i + 3) else {
+                reply.error(libc::EOVERFLOW);
+                return;
+            };
             if reply.add(entry.inode, next_offset, fuse_ft, &entry.name) {
                 break;
             }
@@ -792,10 +801,10 @@ impl<F: VfsFileSystem + 'static> Filesystem for FuseMount<F> {
     }
 }
 
+#[must_use]
 pub fn flags_to_open_mode(flags: i32) -> OpenMode {
     let access = flags & libc::O_ACCMODE;
     match access {
-        libc::O_RDONLY => OpenMode::Read,
         libc::O_WRONLY => OpenMode::Write,
         libc::O_RDWR => OpenMode::ReadWrite,
         _ => OpenMode::Read,

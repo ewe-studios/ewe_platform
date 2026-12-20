@@ -126,6 +126,11 @@ pub mod syscall_nr {
 // ── SyscallInterceptor trait ──
 
 pub trait SyscallInterceptor: Send + Sync {
+    /// Start a child process with the configured mounts.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the child or the tracer cannot start.
     fn spawn(
         &self,
         mount_table: MountTable,
@@ -144,6 +149,7 @@ pub struct InterceptorHandle {
 }
 
 impl InterceptorHandle {
+    #[must_use]
     pub fn new(
         child_pid: u32,
         join_handle: std::thread::JoinHandle<VfsResult<i32>>,
@@ -156,6 +162,11 @@ impl InterceptorHandle {
         }
     }
 
+    /// Wait for the traced process to exit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the tracer fails or its thread panics.
     pub fn wait(self) -> VfsResult<i32> {
         self.wait_traced().0
     }
@@ -164,7 +175,6 @@ impl InterceptorHandle {
     ///
     /// Use it in a test failure so the report holds the whole trace, including
     /// the events before the child exits.
-    #[must_use]
     pub fn wait_traced(self) -> (VfsResult<i32>, Vec<String>) {
         let Self {
             join_handle,
@@ -178,11 +188,11 @@ impl InterceptorHandle {
         });
         let trace = syscalls
             .lock()
-            .map(|trace| trace.iter().cloned().collect())
-            .unwrap_or_default();
+            .map_or_else(|_| Vec::new(), |trace| trace.iter().cloned().collect());
         (status, trace)
     }
 
+    #[must_use]
     pub fn pid(&self) -> u32 {
         self.child_pid
     }
@@ -195,8 +205,7 @@ impl InterceptorHandle {
     pub fn syscalls(&self) -> Vec<String> {
         self.syscalls
             .lock()
-            .map(|trace| trace.iter().cloned().collect())
-            .unwrap_or_default()
+            .map_or_else(|_| Vec::new(), |trace| trace.iter().cloned().collect())
     }
 }
 
@@ -222,6 +231,7 @@ impl Clone for MountTable {
 }
 
 impl MountTable {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -231,6 +241,7 @@ impl MountTable {
     pub fn set_default(&mut self, fs: DynFs) {
         self.default_fs = Some(fs);
     }
+    #[must_use]
     pub fn resolve(&self, path: &str) -> Option<&DynFs> {
         for (prefix, fs) in &self.entries {
             if path.starts_with(prefix.as_str()) {
@@ -239,6 +250,7 @@ impl MountTable {
         }
         self.default_fs.as_ref()
     }
+    #[must_use]
     pub fn is_virtual(&self, path: &str) -> bool {
         self.entries
             .iter()
@@ -312,7 +324,14 @@ pub struct VirtualFdTable {
     entries: Mutex<HashMap<(u32, u64), VirtualFdEntry>>,
 }
 
+impl Default for VirtualFdTable {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl VirtualFdTable {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             next_fd: AtomicU64::new(FD_VIRTUAL_BASE),
@@ -324,23 +343,36 @@ impl VirtualFdTable {
         self.next_fd.fetch_add(1, Ordering::Relaxed)
     }
 
+    /// # Panics
+    ///
+    /// Panics if a previous panic poisoned the descriptor table lock.
     pub fn insert(&self, pid: u32, fd: u64, entry: VirtualFdEntry) {
         self.entries.lock().unwrap().insert((pid, fd), entry);
     }
 
+    /// # Panics
+    ///
+    /// Panics if a previous panic poisoned the descriptor table lock.
     pub fn get(&self, pid: u32, fd: u64) -> Option<VirtualFdEntry> {
         self.entries.lock().unwrap().get(&(pid, fd)).cloned()
     }
 
+    /// # Panics
+    ///
+    /// Panics if a previous panic poisoned the descriptor table lock.
     pub fn remove(&self, pid: u32, fd: u64) -> Option<VirtualFdEntry> {
         self.entries.lock().unwrap().remove(&(pid, fd))
     }
 
+    #[must_use]
     pub fn is_virtual_fd(fd: u64) -> bool {
         fd >= FD_VIRTUAL_BASE
     }
 
     /// Clone FD entries from parent to child (for fork).
+    /// # Panics
+    ///
+    /// Panics if a previous panic poisoned the descriptor table lock.
     pub fn clone_for_child(&self, parent_pid: u32, child_pid: u32) {
         let mut entries = self.entries.lock().unwrap();
         let clones: Vec<_> = entries
@@ -354,12 +386,18 @@ impl VirtualFdTable {
     }
 
     /// Close all virtual FDs for a process (on exit).
+    /// # Panics
+    ///
+    /// Panics if a previous panic poisoned the descriptor table lock.
     pub fn close_all(&self, pid: u32) {
         let mut entries = self.entries.lock().unwrap();
         entries.retain(|(p, _), _| *p != pid);
     }
 
-    /// Close virtual FDs with O_CLOEXEC set (on exec).
+    /// Close virtual FDs with `O_CLOEXEC` set (on exec).
+    /// # Panics
+    ///
+    /// Panics if a previous panic poisoned the descriptor table lock.
     pub fn close_cloexec(&self, pid: u32) {
         let mut entries = self.entries.lock().unwrap();
         entries.retain(|(p, _), entry| {

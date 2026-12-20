@@ -3,7 +3,7 @@
 /// Spawns a sender thread that timestamps each message and a receiver that
 /// measures the receive delay. Reports latency in microseconds.
 ///
-/// Run: cargo run -p foundation_nativeapis --features ipc --example ipc_latency
+/// Run `cargo run -p foundation_nativeapis --features ipc --example ipc_latency`.
 #[cfg(all(target_os = "linux", feature = "ipc"))]
 fn main() {
     use foundation_macros::TypeUuid;
@@ -45,23 +45,22 @@ fn main() {
         }
     });
 
-    let mut total_us = 0u128;
+    let mut total = Duration::ZERO;
     for _ in 0..count {
         let msg = receiver.recv(Some(Duration::from_secs(5))).expect("recv");
         let latency = SystemTime::now()
             .duration_since(msg.payload.create)
             .unwrap_or_default();
-        let us = latency.as_micros();
-        total_us += us;
+        total += latency;
         println!(
             "seq={:>3}  latency={:.3}ms",
             msg.payload.seq,
-            us as f64 / 1000.0
+            latency.as_secs_f64() * 1000.0
         );
     }
     println!(
         "\nAverage latency: {:.3}ms over {} messages",
-        (total_us as f64 / count as f64) / 1000.0,
+        total.as_secs_f64() * 1000.0 / f64::from(count),
         count
     );
 }

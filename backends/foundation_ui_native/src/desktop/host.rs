@@ -26,12 +26,15 @@ mod collection_input;
 mod color_input;
 mod comparison;
 mod decorations;
+mod disclosure;
 mod dot_grid;
 mod drawing;
 mod editor_input;
 mod form_input;
 mod image;
 mod layout_input;
+mod live;
+pub use live::{run_live_remote_action, LiveDesktopConfig, LiveDesktopReload, LiveDesktopRoute};
 mod overlay_input;
 mod popup;
 mod progress;
@@ -261,6 +264,7 @@ pub fn run_action(
             ActionRef::parse(&reference).is_ok_and(|action| action.origin == Origin::Host);
         let view = DesktopView::from_action(&core, reference).await?;
         Ok(Content {
+            live: None,
             view,
             core: Some(core),
             remote: BTreeMap::new(),
@@ -289,6 +293,7 @@ pub fn run_index<V: foundation_ui_runtime::view::RenderPlatform<State = (), Inpu
         let frame = verify_reply_frame(bytes, core.limits())?;
         let view = DesktopView::from_frame(&frame, core.limits())?;
         Ok(Content {
+            live: None,
             view,
             core: Some(core),
             remote: BTreeMap::new(),
@@ -320,6 +325,7 @@ pub fn run_remote_view(
             .await?;
         let view = DesktopView::from_frame(&frame, streams.limits())?;
         Ok(Content {
+            live: None,
             view,
             core: None,
             remote: BTreeMap::new(),
@@ -373,6 +379,7 @@ fn open_remote(
         let core = connect_remote(transport, action).await?;
         let view = DesktopView::from_action(&core, reference).await?;
         Ok(Content {
+            live: None,
             view,
             core: Some(core),
             remote: BTreeMap::new(),
@@ -453,6 +460,7 @@ pub fn run_combined_action(
             );
         }
         Ok(Content {
+            live: None,
             view,
             core: Some(core),
             remote,
@@ -480,6 +488,7 @@ pub fn run_frame(
     let view = DesktopView::from_frame(frame, limits)?;
     run_window(options, theme, launch, move |_| {
         std::future::ready(Ok(Content {
+            live: None,
             view,
             core: None,
             remote: BTreeMap::new(),
@@ -551,6 +560,7 @@ where
                                 let focus = cx.focus_handle();
                                 window.focus(&focus, cx);
                                 View {
+                                    watcher: None,
                                     content: None,
                                     splash,
                                     utilities: Rc::new(utilities),
@@ -577,8 +587,9 @@ where
                 }
                 let content = pending(cx.background_executor().clone()).await;
                 let outcome = match content {
-                    Ok(content) => {
+                    Ok(mut content) => {
                         let _closed_window = window.update(cx, |view, window, cx| {
+                            let live = content.live.take();
                             let utilities = Rc::clone(&view.utilities);
                             let local_core =
                                 content.local_images.then(|| content.core.clone()).flatten();
@@ -602,6 +613,9 @@ where
                                 surface.reconcile_streams(window, cx);
                             });
                             view.content = Some(surface);
+                            if let Some(watch) = live {
+                                watch.attach(view, launch.route_history_capacity, window, cx);
+                            }
                             cx.notify();
                         });
                         Ok(())
@@ -627,6 +641,7 @@ where
 }
 
 struct Content {
+    live: Option<live::Watch>,
     view: DesktopView,
     core: Option<Arc<NativeCore>>,
     remote: BTreeMap<String, InitialRegion>,
@@ -695,6 +710,7 @@ impl Content {
 }
 
 struct View {
+    watcher: Option<Task<()>>,
     content: Option<Entity<Surface>>,
     splash: Splash,
     utilities: Rc<NativeStyleValues>,
@@ -708,8 +724,10 @@ enum AppearancePreference {
 }
 
 struct Surface {
+    live: Option<live::Handle>,
     view: DesktopView,
     popups: BTreeMap<String, Vec<u32>>,
+    toasts: std::cell::RefCell<Vec<AnyElement>>,
     overlay_input: overlay_input::State,
     color_preview: Option<color_input::Preview>,
     rating_hover: Option<u32>,
@@ -756,6 +774,7 @@ struct Surface {
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
     requested_form_focus: Option<u32>,
     time_entry: form_input::TimeEntry,
+    disclosures: disclosure::Disclosures,
     viewport_anchors: Vec<viewport::Anchor>,
     viewport_restore: BTreeMap<u32, viewport::Restore>,
     viewport_jumps: BTreeMap<String, usize>,
@@ -787,7 +806,9 @@ impl Surface {
         route_history_capacity: NonZeroUsize,
     ) -> Self {
         Self {
+            live: None,
             popups: view.popup_index(),
+            toasts: std::cell::RefCell::default(),
             overlay_input: overlay_input::State::default(),
             color_preview: None,
             rating_hover: None,
@@ -835,6 +856,7 @@ impl Surface {
             scroll_handles: BTreeMap::new(),
             requested_form_focus: None,
             time_entry: form_input::TimeEntry::default(),
+            disclosures: disclosure::Disclosures::default(),
             viewport_anchors: Vec::new(),
             viewport_restore: BTreeMap::new(),
             viewport_jumps: BTreeMap::new(),
@@ -971,7 +993,22 @@ impl Surface {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.pending || !self.is_mounted() || !self.allows_event(&event) {
+        if !self.allows_event(&event) {
+            return;
+        }
+        if let Some(handle) = &self.live {
+            if event.event_name == "tap"
+                && find_node_id(self.view.root(), event.node_id).and_then(DesktopNode::name)
+                    == Some(handle.button.as_str())
+            {
+                if let Err(error) = handle.reload() {
+                    self.error = Some(error.to_string());
+                    cx.notify();
+                }
+                return;
+            }
+        }
+        if self.pending || !self.is_mounted() {
             return;
         }
         let Some(core) = self.core.clone() else {
@@ -1112,6 +1149,7 @@ impl Surface {
     fn focus_node(&self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
         let viewport = style::Viewport {
             width: window.viewport_size().width.into(),
+            height: window.viewport_size().height.into(),
             dark: self.is_dark(window),
         };
         if viewport_hidden_ancestor(self.view.root(), id, &self.utilities, viewport).is_some() {
@@ -1405,6 +1443,18 @@ impl Surface {
                     .map(String::as_str)
                     .or_else(|| field.value());
             }
+        }
+        if node.kind() == NodeKind::TOGGLE {
+            return if super::keyboard::has_class(node, "switch-bare") {
+                None
+            } else {
+                node.text().or_else(|| node.label())
+            };
+        }
+        if node.checkbox_state().is_some()
+            && super::keyboard::has_class(node, "checkbox-show-label")
+        {
+            return node.text().or_else(|| node.label());
         }
         color_input::text(node, self)
     }
@@ -1787,6 +1837,7 @@ impl Render for Surface {
         reason = "Surface rendering wires the frame and its related event handlers in one pass"
     )]
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.disclosures.update(self.view.root(), window, cx);
         // Keep the window preference when a route has no appearance control.
         match style::value(
             self.view.root(),
@@ -1800,6 +1851,7 @@ impl Render for Surface {
         }
         let viewport = style::Viewport {
             width: window.viewport_size().width.into(),
+            height: window.viewport_size().height.into(),
             dark: self.is_dark(window),
         };
         let focused = self.focused_node(window);
@@ -2051,6 +2103,7 @@ impl Render for Surface {
                 cx,
             ))
             .children(modal)
+            .children(render_toasts(self.toasts.take()))
             .children(self.error.as_deref().map(render_error))
     }
 }
@@ -2119,6 +2172,20 @@ fn match_node_direction(
         .find_map(|child| match_node_direction(child, id, direction))
 }
 
+fn render_toasts(list: Vec<AnyElement>) -> Option<AnyElement> {
+    (!list.is_empty()).then(|| {
+        div()
+            .absolute()
+            .top_4()
+            .right_4()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .children(list)
+            .into_any_element()
+    })
+}
+
 fn render_modal(
     node: &DesktopNode,
     surface: &Surface,
@@ -2173,6 +2240,17 @@ fn render_modal(
             .iter()
             .filter_map(|child| element(child, surface, viewport, direction, cx)),
     );
+    let property = |key| style::value(node, &surface.utilities, key, viewport.dark);
+    let overlay = property("modal-overlay")
+        .and_then(|v| Rgba::try_from(v).ok())
+        .unwrap_or_else(|| gpui::rgba(0x261A_3161));
+    let margin = property("modal-margin")
+        .and_then(style::points)
+        .unwrap_or_default();
+    let top = property("modal-top-share")
+        .and_then(|value| value.parse::<f32>().ok())
+        .filter(|v| (0.0..1.0).contains(v))
+        .map(|v| px(viewport.height * v).max(margin));
     let layer = div()
         .id(("desktop-modal-layer", node.id() as usize))
         .absolute()
@@ -2181,23 +2259,33 @@ fn render_modal(
         .size_full()
         .flex()
         .occlude()
-        .bg(gpui::rgba(0x261A_3161));
+        .bg(overlay)
+        .p(margin);
     let edge = node
         .classes()
         .split_ascii_whitespace()
         .find(|class| matches!(*class, "sheet-start" | "sheet-end" | "sheet-bottom"));
-    let layer = match (edge, direction) {
-        (Some("sheet-bottom"), _) => layer.items_end().justify_center(),
-        (Some("sheet-start"), DesktopDirection::LeftToRight)
-        | (Some("sheet-end"), DesktopDirection::RightToLeft) => {
+    let layer = match (edge, direction, top) {
+        (Some("sheet-bottom"), _, _) => layer.items_end().justify_center(),
+        (Some("sheet-start"), DesktopDirection::LeftToRight, _)
+        | (Some("sheet-end"), DesktopDirection::RightToLeft, _) => {
             layer.items_center().justify_start()
         }
-        (Some("sheet-end"), DesktopDirection::LeftToRight)
-        | (Some("sheet-start"), DesktopDirection::RightToLeft) => {
+        (Some("sheet-end"), DesktopDirection::LeftToRight, _)
+        | (Some("sheet-start"), DesktopDirection::RightToLeft, _) => {
             layer.items_center().justify_end()
         }
+        (_, _, Some(offset)) => layer.pt(offset).items_start().justify_center(),
         _ => layer.items_center().justify_center(),
     };
+    let card = if property("modal-margin").is_some() || top.is_some() {
+        card.max_w((px(viewport.width) - margin * 2.).max(px(0.)))
+            .max_h((px(viewport.height) - top.unwrap_or(margin) - margin).max(px(0.)))
+    } else {
+        card
+    };
+    #[cfg(feature = "desktop-headless-tests")]
+    let card = headless::measure(surface, node, card.into_any_element());
     layer.child(card).into_any_element()
 }
 
@@ -2211,9 +2299,25 @@ fn element(
     if node.popup_anchor().is_some() {
         return None;
     }
-    let trigger = element_content(node, surface, viewport, inherited_direction, cx)?;
+    let trigger = if let Some(reveal) = surface.disclosures.body(node) {
+        let child = element_content(
+            reveal.contents()?,
+            surface,
+            viewport,
+            inherited_direction,
+            cx,
+        )?;
+        reveal.clip(child)
+    } else {
+        element_content(node, surface, viewport, inherited_direction, cx)?
+    };
     #[cfg(feature = "desktop-headless-tests")]
     let trigger = headless::measure(surface, node, trigger);
+    // Defer the notice until the host paints the page and the modal layer.
+    if style::value(node, &surface.utilities, "position", viewport.dark) == Some("toast") {
+        surface.toasts.borrow_mut().push(trigger);
+        return None;
+    }
     let Some((anchor, popup_ids)) = node
         .name()
         .and_then(|name| surface.popups.get(name).map(|ids| (name, ids)))
@@ -2866,7 +2970,14 @@ fn element_content(
                 });
             }
         }
-        if !node.is_enabled() {
+        if !node.is_enabled()
+            && style::value(
+                node,
+                &surface.utilities,
+                "keep-button-palette",
+                viewport.dark,
+            ) != Some("true")
+        {
             let (fill, border, text) = if viewport.dark {
                 (0x002a_3344, 0x0047_566d, 0x00af_bacc)
             } else {
@@ -3225,6 +3336,10 @@ fn element_content(
         let scroll = view.flex().flex_col().min_h_0().min_w_0();
         let scroll = if super::keyboard::has_class(node, "choice-fixed-results") {
             scroll.flex_none()
+        } else if style::value(node, &surface.utilities, "scroll-sizing", viewport.dark)
+            == Some("content")
+        {
+            scroll.flex_shrink(1.0)
         } else {
             scroll.flex_1()
         };
@@ -3568,7 +3683,7 @@ fn render_checkbox(
         .aria_label(label.to_owned())
         .aria_disabled(!node.is_enabled())
         .child(box_view)
-        .children(node.text().map(str::to_owned));
+        .children(surface.display_text(node).map(str::to_owned));
     // The macOS adapter turns its toggled value into a Boolean.
     // The native mixed value is 2 and requires the numeric value path.
     let control = if cfg!(target_os = "macos") && state == CheckState::Indeterminate {
@@ -3697,17 +3812,27 @@ fn radio_content(
     } else {
         (20., None)
     };
-    let dot = div().size(px(diameter * 0.6)).rounded_full().bg(outline);
     let indicator = div()
         .size(px(diameter))
         .flex_none()
         .flex()
         .items_center()
-        .justify_center()
-        .rounded_full()
-        .border_1()
-        .border_color(outline)
-        .children(selected.then_some(dot));
+        .justify_center();
+    let indicator = if let Some(symbol) = style::value(
+        node,
+        &surface.utilities,
+        "radio-checked-symbol",
+        viewport.dark,
+    ) {
+        indicator.children(selected.then(|| symbol.to_owned()))
+    } else {
+        let dot = div().size(px(diameter * 0.6)).rounded_full().bg(outline);
+        indicator
+            .rounded_full()
+            .border_1()
+            .border_color(outline)
+            .children(selected.then_some(dot))
+    };
     let mut radio = style::apply(
         view.flex().items_center().gap_2().px_2().py_1(),
         node,

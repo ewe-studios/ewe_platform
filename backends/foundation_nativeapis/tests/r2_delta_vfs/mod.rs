@@ -37,7 +37,7 @@ fn is_local_cf_available() -> bool {
     }
 }
 
-/// Create a SyncFs<R2Delta> pointed at local emulator, or None if unavailable
+/// Connect to the local emulator. Return `None` if the emulator is unavailable.
 fn make_sync_r2() -> Option<SyncFs<R2Delta>> {
     if !is_local_cf_available() {
         return None;

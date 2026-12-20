@@ -474,6 +474,12 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Return the angle in radians from the downward position of a named disclosure chevron.
+    #[must_use]
+    pub fn disclosure_angle(&self, name: &str) -> Option<f32> {
+        self.0.read(|surface, _| surface.disclosures.angle(name))
+    }
+
     /// Advance the simulated executor clock and draw the next frame.
     pub fn advance_animation(&mut self, elapsed: std::time::Duration) {
         let executor = self.0.read(|_, cx| cx.background_executor().clone());

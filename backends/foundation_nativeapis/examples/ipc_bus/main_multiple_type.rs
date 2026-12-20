@@ -3,7 +3,7 @@
 /// Defines two custom message types and an enum wrapper using `#[derive(MessageBox)]`.
 /// The sender transmits different variant types, and the receiver dispatches by UUID.
 ///
-/// Run: cargo run -p foundation_nativeapis --features ipc --example ipc_multiple_type
+/// Run `cargo run -p foundation_nativeapis --features ipc --example ipc_multiple_type`.
 #[cfg(all(target_os = "linux", feature = "ipc"))]
 fn main() {
     use foundation_macros::{MessageBox, TypeUuid};
@@ -81,7 +81,7 @@ fn main() {
             AppMessage::File(e) => println!("FileEvent: {} (kind={})", e.path, e.kind),
             AppMessage::Log(e) => println!("LogEntry: [{}] {}", e.level, e.message),
             AppMessage::Bytes(b) => {
-                println!("BytesMessage: format={} len={}", b.format, b.data.len())
+                println!("BytesMessage: format={} len={}", b.format, b.data.len());
             }
         }
     }

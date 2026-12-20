@@ -331,3 +331,48 @@ named_text_tests!(named_text, LinuxFixture);
 bounds_tests!(bounds, LinuxFixture);
 capture_tests!(capture, LinuxFixture);
 pixel_tests!(pixel_samples, LinuxFixture);
+
+#[valtron::test]
+async fn reject_a_missing_control_and_a_different_window() {
+    use foundation_ui::gpui::inspection::{linux::LinuxInspectionError, WindowRequest};
+
+    let mut fixture = LinuxFixture::setup();
+    let driver = fixture.protocol_driver();
+    given_i_open_the_embedded_demo(driver).await;
+    let original = when_i_find_its_greeting_window(driver).await;
+    let other = if original == 1 { 2 } else { 1 };
+    let missing = "missing-greeting";
+    let timeout_millis = u64::try_from(SAMPLE_TIMEOUT.as_millis()).unwrap();
+
+    for (window, required, reason) in [
+        (
+            original,
+            vec![text(SHARED_GREETING, false), text(missing, false)],
+            missing,
+        ),
+        (
+            other,
+            vec![text(SHARED_GREETING, false)],
+            "no matching visible window",
+        ),
+    ] {
+        let error = driver
+            .inspector()
+            .observe(WindowRequest {
+                window: Some(window),
+                required,
+                timeout_millis,
+                ..WindowRequest::default()
+            })
+            .await
+            .expect_err("Reject a partial match or a different window");
+        let DesktopError::Linux(LinuxInspectionError::TimedOut { detail }) = error else {
+            panic!("Unexpected observation error: {error}");
+        };
+        assert!(detail.contains(reason), "Unexpected failure: {detail}");
+    }
+
+    let selected = when_i_select_window(driver, original).await;
+    then_i_see_the_original_window(original, selected);
+    fixture.shutdown();
+}

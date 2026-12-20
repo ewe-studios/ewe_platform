@@ -486,15 +486,28 @@ impl PackageRun<'_> {
                 self.env,
                 self.group,
             )?;
-            if prepare_browser
-                && !commands.is_empty()
-                && matches!(step.as_str(), "build" | "clippy" | "test" | "desktop-test")
-            {
-                let pkg = &self.ws.packages[self.name];
-                let entry = recipes::prepare_browser(
-                    self.profile,
-                    &self.ws.root.join(&pkg.dir).join("Cargo.toml"),
-                );
+            let mut preparation = Vec::new();
+            if !commands.is_empty() {
+                let dir = self.ws.command_root.join(&self.ws.packages[self.name].dir);
+                if self.settings.explorer_preparation && step == "test" {
+                    preparation.extend(recipes::prepare_explorer(
+                        self.profile,
+                        self.os,
+                        &dir,
+                        &self.ws.target_directory,
+                    ));
+                }
+                if prepare_browser
+                    && matches!(step.as_str(), "build" | "clippy" | "test" | "desktop-test")
+                {
+                    preparation.push(recipes::prepare_browser(
+                        self.profile,
+                        &dir.join("Cargo.toml"),
+                    ));
+                    prepare_browser = false;
+                }
+            }
+            for entry in preparation {
                 let (report, expired) = self
                     .run_command(entry, "browser-prepare", "enforce", deadline)
                     .await?;
@@ -505,7 +518,6 @@ impl PackageRun<'_> {
                 if expired {
                     return Ok(reports);
                 }
-                prepare_browser = false;
             }
             for entry in commands {
                 let (report, expired) = self.run_command(entry, step, mode, deadline).await?;

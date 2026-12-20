@@ -275,6 +275,7 @@ fn screen<const SERVER: bool>(
     foundation_ui_runtime::html! {
         <Stack id="workspace-case" class={root_class} lang={document.locale().tag()} dir={document.locale().direction()}>
             <NavigationTitle class="explorer-story-screen-title">Workspace</NavigationTitle>
+            {crate::catalog::live::story_control(document, workspace.case.name)}
             <Scroll>
                 <Stack align="start" padding="20" spacing="18">
                     <Button id="show-catalog" value={document.action_value("")} on:tap={Catalog::<SERVER>}>Back to stories</Button>
@@ -308,7 +309,7 @@ fn workspace_mut(document: &mut Document) -> Result<&mut Workspace, ErrorTrace<A
     Ok(workspace)
 }
 
-fn open<const SERVER: bool>(
+pub(super) fn open<const SERVER: bool>(
     ctx: &Context,
     state: &mut Document,
     case: WorkspaceCase,

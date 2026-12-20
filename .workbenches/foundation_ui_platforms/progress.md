@@ -1,6 +1,102 @@
 # Progress
 
+## Attachment desktop on 20 December 2026
+
+The [Attachment plan](stories/77-attachment/plans/03-story.md#desktop-audit-for-issue-2750) covers five sections.
+[Issue 2750](https://github.com/ewe-studios/ewe_platform/issues/2750) tracks the difference between the published file and the Kit examples.
+Three workers implement the gallery, native desktop behavior and checks.
+The reference images show the design. The two delivery modes still need verification.
+
+## AlertDialog desktop on 20 December 2026
+
+The [AlertDialog audit](stories/76-alert-dialog/plans/03-story.md#desktop-audit-for-issue-2744) identifies one file prompt in the published gallery.
+[Issue 2744](https://github.com/ewe-studios/ewe_platform/issues/2744) tracks ten Kit sections.
+The [Mac comparison](stories/76-alert-dialog/checks/04-acceptance/desktop/results.md) covers ten prompts and 58 matching local and server image pairs.
+All 69 native desktop checks pass. The [ten open Kit dialogs](stories/76-alert-dialog/checks/04-acceptance/kit/README.md) provide the reference dimensions.
+The final run passes all 91 desktop checks in 181.05 seconds. No tests fail or skip. Three integration checks also pass.
+
+## Alert desktop on 20 December 2026
+
+The [Alert plan](stories/75-alert/plans/03-story.md) covers the approved changes for issue 2731.
+The [Mac captures](stories/75-alert/checks/04-acceptance/desktop/results.md) match in both modes.
+The gallery uses fixed banner gaps and a check mark for the selected size. All 32 simulated checks pass.
+The live desktop includes Alert and Accordion. Both windows connect to one service on port 8191.
+
+## Accordion desktop on 20 December 2026
+
+The [eight Mac captures](stories/52-accordion/checks/04-acceptance/desktop/results.md) show both groups and the shared controls.
+All 76 desktop checks pass. Each delivery mode covers keyboard selection and a change in direction during animation.
+All six navigation checks and the web resource test pass. Other components still need individual reviews.
+
+## Kit review and desktop implementation on 20 December 2026
+
+The owner approves the Kit work for all components. Update each plan with its reference before implementation.
+The [Kit audit](checks/explorer-coverage/kit-audit.md) covers 118 stories. It confirms 14 source differences.
+ Separate workers implement and test each component after the audit.
+[Accordion](stories/52-accordion/plans/03-story.md) comes first. Its old example has three rows in one group.
+The [open issue](https://github.com/ewe-studios/ewe_platform/issues/2727) requires seven headers across two groups.
+
+## Headless browser coverage on 20 December 2026
+
+[Issue 2721](https://github.com/ewe-studios/ewe_platform/issues/2721) tracks the tests that skip browser checks.
+The Mac runs both Tabs and VirtualList checks with the default test selection and a name filter.
+All 79 native tests pass without skips. Both platform browser checks pass.
+The testbed reaches its deadline with Chrome. A forced launch error fails the test.
+All 11 project generation checks pass. The generated web test runs by default. Mobile checks need a selected device.
+All 57 Explorer acceptance tests pass on the Mac without filters or skips. Both native probes pass separately.
+The GitHub jobs still need verification. These tests do not establish full gallery compliance.
+
 ## Android bindings and strict Clippy checks
+
+All six focused [Linux Alert checks](checks/explorer-test-migration/linux.md#linux-alert-verification-on-20-december-2026) pass. Both local and signed delivery use the existing viewport and deadlines.
+The Linux inspector and Explorer pass strict Clippy for the tested features. Wayland and the other 120 desktop cases remain outside this run.
+
+Linux passes four inspection checks in the isolated Kiri display. A missing control and a different window both fail as expected.
+The same driver then finds the original window. The fixture does not create duplicate control names.
+
+The [browser catalog](checks/explorer-test-migration/browser-catalog.md) now gives a command for the published grouped test.
+The updated review lists the Tabs results and the eight Avatar measurements.
+
+The [Avatar checks](checks/desktop-avatar-review/measurements.md) pass in Local and in-process Server modes. All eight measurements match within one pixel.
+The shared component test checks the exact limit and the count of three hidden portraits. The other 41 gallery cases still need verification.
+
+Strict Clippy passes for the native package on Linux with all targets and features. All 21 changed files match the tested source.
+The Linux tracing suite reports 23 passes and 18 failures on the original and final code in Kiri.
+Issue #2719 tracks native runner verification. The container does not support the required tracing and asynchronous kernel operations.
+
+Linux reports 22 passing watcher tests and 22 passing file mount tests. The three new regression cases also pass separately.
+Three live mount cases return early because the Kiri container has no /dev/fuse. These results do not verify a live mount.
+
+All ten signed browser Tabs checks pass at 390 and 1320 pixels. The grouped footer, drawing and scrolling checks also pass.
+The clean export repeats all three grouped and rendering checks. The wire package passes 104 tests and JavaScript passes 200.
+Issue #2718 tracks the skipped legacy fixture. Strict Clippy passes for Explorer and the wire package.
+
+The iPhone simulator passes six search unit tests. The rapid Avatar query passes twice on the local app and the paced query passes.
+The run uses the native archive from 16 December and the current Swift renderer on the iOS 27 simulator.
+This check covers the search field, the matching card title and clearing the query. It does not verify the preview or server delivery.
+
+All native targets and features pass strict Clippy on macOS. The executor passes 11 tests. The other focused targets pass 13 checks.
+The Linux checks continue. The Mac mount example reports that the host does not support the operation.
+
+SQLite passes 22 file and seek tests with all features and again with the SQLite feature alone. The WebAssembly check passes.
+The regression tests cover a failed second chunk, sparse writes, truncation and unchanged file data after rollback.
+
+The [component review](checks/explorer-coverage/component-review.md) covers all 118 component stories. The four review files contain 676 links to local records and source files.
+All link paths resolve. The review separates local drafts from published examples. Execution and visual verification continue.
+
+The native library passes the focused strict check on macOS. Four test targets pass 79 tests. One privileged network test stays disabled.
+The new seek test checks the cursor and the file after an invalid position.
+The three workers review stories 02 to 40, 41 to 79 and 80 to 119 against the updated specifications.
+
+Strict Explorer Clippy passes on Linux and macOS. The 19 Select scenarios keep their existing assertions.
+All 17 selected macro tests pass. The locked simulation build passes strict Clippy and four tests.
+All 16 search tests and eight host tests pass. The seven lockfiles resolve for Linux.
+Issues #2708 and #2709 track native lint and platform checks.
+
+The key store test crate uses the compiler depth of 256. All 36 tests pass with all features on macOS.
+The new compiler run reports no recursion warning. Pull request 2703 contains the Select and macro dependency changes.
+
+The two packages now pass the formatting checks from pull request 2673. The isolated check covers five Explorer files and one simulation file.
 
 The follow-up branch starts at 4eb5967f7 after the merge of pull request 2673.
 The Select protocol returns a boxed future for the initial observation. All 19 scenarios retain their assertions.
@@ -1355,3 +1451,14 @@ The revised Rust test mappings remain local and pending. The structural checks d
 
 - Badge lacks the Size menu. The color comparison after a size change remains untested. See [issue 2600](https://github.com/ewe-studios/ewe_platform/issues/2600).
 - DescriptionList starts at horizontal position 281 pixels. The Kit frame starts at 338 pixels. See [issue 2598](https://github.com/ewe-studios/ewe_platform/issues/2598).
+
+## Live desktop on 20 December 2026
+
+The [live desktop plan](plans/live-desktop.md) covers issue 2734.
+Two macOS windows connect to the same Explorer server on port 8191.
+Each window keeps its own session. Both show Reload catalog at the top right.
+Four server checks pass. They cover separate sessions, story routes, unavailable pages and the standard desktop.
+A separate macOS window survives two server replacements at one address.
+It restores Accordion and Product updates. Both explicit reset methods open the catalog.
+The same restart sequence passes at widths of 558 and 1470 points. Two native host tests and strict Clippy pass.
+The current web client supports Icon. The availability check now expects the control on that client and a notice on older clients.

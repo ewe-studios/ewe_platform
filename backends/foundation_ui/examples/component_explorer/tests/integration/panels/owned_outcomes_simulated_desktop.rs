@@ -75,9 +75,9 @@ const PANELS: &[(&str, &[Step])] = &[
     (
         "AlertDialog",
         &[
-            Tap("alert-dialog-open"),
-            Tap("alert-dialog-confirm"),
+            Tap("alert-dialog-draft"),
             Tap("alert-dialog-cancel"),
+            Absent("alert-dialog-modal"),
             Tap("alert-dialog-reset"),
         ],
     ),

@@ -26,9 +26,10 @@
       bar.placeholder = node.props[.placeholder]?.description
       bar.searchTextField.accessibilityLabel = node.props[.a11yLabel]?.description
       bar.searchTextField.isEnabled = node.isEnabled
-      if coordinator.modelValue != node.value {
-        coordinator.modelValue = node.value
-        if bar.text != node.value { bar.text = node.value }
+      if coordinator.edits.apply(node.value, editing: bar.searchTextField.isFirstResponder),
+        bar.text != node.value
+      {
+        bar.text = node.value
       }
     }
 
@@ -46,12 +47,27 @@
       return CGSize(width: finiteWidth ?? fitted.width, height: fitted.height)
     }
 
+    /// Keep a newer local edit when the model returns an earlier query.
+    struct Edits {
+      private var model: String?
+      var pending: String?
+
+      mutating func apply(_ value: String, editing: Bool) -> Bool {
+        if editing, let pending, pending != value { return false }
+        pending = nil
+        guard value != model else { return false }
+        model = value
+        return true
+      }
+    }
+
     @MainActor final class Coordinator: NSObject, UISearchBarDelegate {
       var field: EweSearchField
-      var modelValue: String?
+      var edits = Edits()
       init(_ field: EweSearchField) { self.field = field }
 
       func searchBar(_ searchBar: UISearchBar, textDidChange text: String) {
+        edits.pending = text
         field.bridge.send(.change, node: field.node.id, value: text)
       }
 

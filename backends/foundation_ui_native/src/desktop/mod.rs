@@ -18,8 +18,9 @@ mod view;
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub use host::{
-    point, px, run_action, run_combined_action, run_frame, run_index, run_remote_action,
-    run_remote_action_with_streams, run_remote_view, size, Bounds, GeneratedTheme, LaunchAssets,
+    point, px, run_action, run_combined_action, run_frame, run_index, run_live_remote_action,
+    run_remote_action, run_remote_action_with_streams, run_remote_view, size, Bounds,
+    GeneratedTheme, LaunchAssets, LiveDesktopConfig, LiveDesktopReload, LiveDesktopRoute,
     RemoteRegion, TitlebarOptions, WindowBounds, WindowOptions,
 };
 

@@ -159,7 +159,6 @@ fn check_story_locale(page: &Page<'_>) {
 // Why: The server catalog must keep independent search and navigation across requests.
 // What: A browser opens Settings from Checkbox and returns to the filtered, focused row.
 #[test]
-#[ignore = "Requires an installed Chromium browser"]
 fn server_catalog_restores_the_component_after_the_related_workflow() {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();
@@ -171,7 +170,6 @@ fn server_catalog_restores_the_component_after_the_related_workflow() {
 // Why: Local and Server modes must offer the same catalog navigation.
 // What: The compiled browser application restores the filtered component and its focus.
 #[test]
-#[ignore = "Requires Chromium and the Component Explorer web build"]
 fn local_catalog_restores_the_component_after_the_related_workflow() {
     let ctx = foundation_core::env::host();
     let app = local_app(ctx.clone());
@@ -183,7 +181,6 @@ fn local_catalog_restores_the_component_after_the_related_workflow() {
 // Why: The visible title, description, and arrow must open the associated detail.
 // What: Trusted pointer clicks hit one named footer control and Back restores focus.
 #[test]
-#[ignore = "Requires an installed Chromium browser"]
 fn gallery_footer_uses_one_pointer_target_at_wide_and_phone_widths() {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();
@@ -235,7 +232,6 @@ fn gallery_footer_uses_one_pointer_target_at_wide_and_phone_widths() {
 // Why: A Stories visitor must reach the last case on wide and narrow screens.
 // What: A trusted End key scrolls the final Messages case into view. Back returns to Stories.
 #[test]
-#[ignore = "Requires an installed Chromium browser"]
 fn stories_can_scroll_to_the_final_message_and_return() {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();

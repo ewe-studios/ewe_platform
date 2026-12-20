@@ -30,7 +30,7 @@ Use a fixture to own the host driver and reset each case. Keep host operations o
 
 ## Evidence
 
-Record the host, inputs, observed results and available actionss. Attach captures for visible changes.
+Record the host, inputs, observed results and available actions. Attach captures for visible changes.
 Run the [writing check](../checks/01-coverage/check.md) separately.
 
 [Kit visual references](../research/01-source.md#reference-images)
@@ -39,3 +39,20 @@ Run the [writing check](../checks/01-coverage/check.md) separately.
 
 Run the [15 gallery examples](../features/03-story.md#scenarios) in both modes. Compare [the Kit images](../checks/04-acceptance/visuals.md).
 Check the ordered choices and all eleven notices. Close maintenance before and after reporting in separate cases.
+
+## Desktop review for issue 2731
+
+The owner approves the component review and implementation sequence on 20 December 2026.
+The audit confirms that the current gallery changes the distance between banners when the user changes Size.
+Use the [light page](../../../design/explorer-review/reference/light/03-alert.jpg), [continuation](../../../design/explorer-review/reference/light/03-alert-page2.jpg) and [dark page](../../../design/explorer-review/reference/dark/03-alert.jpg).
+Use the [measured dimensions](../checks/04-acceptance/visuals.md#kit-layout-rules) for each size.
+
+1. Start each size check from a fresh local or server session.
+2. Measure the horizontal padding, vertical padding and icon gap at each size.
+3. Keep eight pixels between banners and twelve pixels between variants.
+4. Center the banner icons and use square banner corners.
+5. Match the status borders and the neutral information and calendar icons.
+6. Emphasize only “12 members” in the first list item.
+7. Give each close control a cross and the accessible name “Close”.
+8. Check that only the reporting banner closes. Keep the maintenance banner visible.
+9. Compare both themes and the continuation with the reference images. Save the results beside the story.

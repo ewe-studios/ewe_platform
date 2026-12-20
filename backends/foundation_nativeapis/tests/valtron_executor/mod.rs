@@ -4,7 +4,7 @@
 //! `execute()` + `collect_one()`/`collect_result()`.
 //!
 //! Sub-modules:
-//! - `executor` — FileWatcherTask, FdMonitorTask, EventBroadcaster through valtron
+//! - `executor` — `FileWatcherTask`, `FdMonitorTask`, `EventBroadcaster` through valtron
 //! - `multi` — Multiple concurrent watchers through valtron multi-threaded pool
 
 mod executor;

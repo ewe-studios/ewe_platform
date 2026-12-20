@@ -36,6 +36,14 @@ impl FrameCatalog {
         }
     }
 
+    pub(crate) fn view(&self) -> &DesktopView {
+        &self.view
+    }
+
+    pub(crate) fn into_view(self) -> (DesktopView, Arc<NativeCore>) {
+        (self.view, self.core)
+    }
+
     pub(crate) fn node(&self, name: &str) -> Option<&DesktopNode> {
         find(self.view.root(), name)
     }
@@ -182,7 +190,9 @@ target_names! {
     Target::AlertWarningDismiss => "alert-reporting-dismiss",
     Target::AlertWarning => "alert-reporting",
     Target::AlertReset => "sample-reset-alert",
-    Target::AlertDialogOpen => "alert-dialog-open",
+    Target::AlertDialogDraft => "alert-dialog-draft",
+    Target::AlertDialogSync => "alert-dialog-sync",
+    Target::AlertDialogResult => "alert-dialog-result",
     Target::AlertDialogConfirm => "alert-dialog-confirm",
     Target::AlertDialogModal => "alert-dialog-modal",
     Target::AlertDialogCancel => "alert-dialog-cancel",

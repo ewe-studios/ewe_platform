@@ -239,7 +239,10 @@ fn older_clients_keep_the_view_without_language_properties() {
         label.clone(),
     ]);
     for caps in [native(), ClientCaps::web_current()] {
-        assert_eq!(write(vec![view.clone()], &caps).0, [view.clone()]);
+        assert_eq!(
+            write(vec![view.clone()], &caps).0,
+            std::slice::from_ref(&view)
+        );
         let older = ClientCaps {
             vocabulary_version: 13,
             ..caps
@@ -776,10 +779,10 @@ fn version_sixteen_keeps_range_endpoints_in_a_stack() {
     assert_eq!(report.replaced_kinds, [0]);
 }
 
-// WHY: A desktop viewport binding must never break a view on an older or different host.
-// WHAT: Retain the typed event only for a desktop reader that accepts vocabulary 18.
+// WHY: A viewport binding must never break a view on an older or unsupported host.
+// WHAT: Retain the typed event for desktop and browser readers that accept vocabulary 18.
 #[test]
-fn desktop_viewport_bindings_require_current_native_desktop_vocabulary() {
+fn viewport_bindings_require_a_supported_host_and_current_vocabulary() {
     let row = || {
         let mut action = BindActionT::default();
         action.node_id = 12;
@@ -801,20 +804,23 @@ fn desktop_viewport_bindings_require_current_native_desktop_vocabulary() {
     };
 
     let desktop = ClientCaps::native_current(Platform::Desktop);
-    let (current, filtered) = gate(vec![binding()], &desktop).unwrap();
-    assert_eq!(current.len(), 1);
-    assert!(filtered.is_empty());
+    for host in [desktop.clone(), ClientCaps::web_current()] {
+        for frame in [binding(), columnar()] {
+            let (current, filtered) = gate(vec![frame.clone()], &host).unwrap();
+            assert_eq!(current.len(), 1);
+            assert_eq!(filtered, []);
 
-    let old = ClientCaps {
-        vocabulary_version: 17,
-        ..desktop
-    };
-    let (legacy, filtered) = gate(vec![binding()], &old).unwrap();
-    assert!(legacy.is_empty());
-    assert_eq!(filtered[0].reason, FilterReason::UnknownVocabulary);
-
+            let old = ClientCaps {
+                vocabulary_version: 17,
+                ..host
+            };
+            let (legacy, filtered) = gate(vec![frame], &old).unwrap();
+            assert_eq!(legacy, []);
+            assert_eq!(filtered[0].reason, FilterReason::UnknownVocabulary);
+        }
+    }
     for platform in [
-        ClientCaps::web_current(),
+        ClientCaps::native_current(Platform::Web),
         ClientCaps {
             platform: Platform::Ios,
             ..desktop
@@ -822,7 +828,7 @@ fn desktop_viewport_bindings_require_current_native_desktop_vocabulary() {
     ] {
         for frame in [binding(), columnar()] {
             let (other, filtered) = gate(vec![frame], &platform).unwrap();
-            assert!(other.is_empty());
+            assert_eq!(other, []);
             assert_eq!(filtered[0].reason, FilterReason::OtherPlatform);
         }
     }

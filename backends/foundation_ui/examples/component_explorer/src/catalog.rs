@@ -28,6 +28,7 @@ use crate::{
 };
 
 mod desktop;
+pub(crate) mod live;
 mod stories;
 
 pub(super) use stories::Category as StoryCategory;
@@ -64,6 +65,7 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
         tab.attributes.push(("class".into(), class.into()));
     }
     if native_desktop(ctx) {
+        let reload = live::catalog_control(state);
         let hide_title = components && state.panel_open;
         let class = desktop::shell(state);
         let masthead = catalog_masthead(state, ctx);
@@ -95,6 +97,7 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
                         <NavigationTitle id="catalog-title" class="gallery-app-title" hidden={hide_title}>Component Explorer</NavigationTitle>
                         <Button id="catalog-theme" class="gallery-theme" a11y_label={theme_label} value={state.action_value("catalog-theme")} on:tap={desktop::ToggleTheme::<SERVER>}>{"☾"}</Button>
                     </Stack>
+                    {reload}
                 </Stack>
                 {title}
                 <Stack id="gallery-overview" class="gallery-overview" axis="horizontal" hidden={hide_title}>
@@ -201,6 +204,7 @@ impl<const SERVER: bool> RenderPlatform for SelectSection<SERVER> {
             let mounted = state.mount.is_some();
             desktop::close_drawer::<SERVER>(ctx, state)?;
             state.section = section;
+            live::refresh(ctx, state)?;
             if !mounted {
                 return show_catalog::<SERVER>(ctx, state);
             }
@@ -529,20 +533,7 @@ fn client_vocabulary(ctx: &Context) -> &'static VocabVersion {
         || ClientCaps::native_current(ctx.platform()).vocabulary_version,
         |caps| caps.vocabulary_version,
     );
-    let negotiated = vocab_version(version).unwrap_or(&VOCAB_VERSIONS[0]);
-    if ctx.surface() == MountSurface::Web {
-        // The browser frame renderer does not yet draw portable paths or send viewport events.
-        return VOCAB_VERSIONS
-            .iter()
-            .rev()
-            .find(|candidate| {
-                candidate.version <= negotiated.version
-                    && candidate.max_prop_id < PropId::DRAWING.0
-                    && candidate.max_event_id < EventId::SCROLL_VIEWPORT.0
-            })
-            .unwrap_or(&VOCAB_VERSIONS[0]);
-    }
-    negotiated
+    vocab_version(version).unwrap_or(&VOCAB_VERSIONS[0])
 }
 
 fn compatible_tree(view: &Html, version: &VocabVersion) -> bool {
@@ -795,6 +786,14 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         "explorer-detail-back explorer-desktop-detail-back".to_owned()
     };
+    let (header_class, title_class) = if panel.key == "AlertDialog" {
+        (
+            "explorer-detail-header kit-confirm-header",
+            "explorer-desktop-detail-title kit-confirm-page-title",
+        )
+    } else {
+        ("explorer-detail-header", "explorer-desktop-detail-title")
+    };
     let description_class = if panel.key == "Alert" {
         "explorer-detail-description kit-alert-intro"
     } else {
@@ -820,9 +819,9 @@ fn desktop_panel_detail<const SERVER: bool>(
     };
     foundation_ui_runtime::html! {
         <Stack id="panel-detail-main" class="explorer-detail-main">
-            <Stack id="panel-detail-heading" class="explorer-detail-header">
+            <Stack id="panel-detail-heading" class={header_class}>
                 <Stack class="explorer-detail-header-copy">
-                    <SheetTitle id="panel-title" class="explorer-desktop-detail-title">{title}</SheetTitle>
+                    <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
                     <Text id="panel-description" class={description_class}>{description}</Text>
                 </Stack>
                 <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
@@ -838,6 +837,7 @@ fn switch_desktop_detail<const SERVER: bool>(
     previous: &'static str,
     panel: &'static panels::Panel,
 ) -> ActionResult {
+    live::refresh(ctx, state)?;
     let render = render_context(ctx, state);
     let detail = desktop_panel_detail::<SERVER>(panel, state, &render, false);
     let list = panel_list::<SERVER>(state, &render);
@@ -866,6 +866,7 @@ fn switch_desktop_detail<const SERVER: bool>(
 }
 
 fn show_panel<const SERVER: bool>(ctx: &Context, state: &mut Document) -> ActionResult {
+    live::refresh(ctx, state)?;
     let render = render_context(ctx, state);
     let sidebar = if native_desktop(&render) {
         foundation_ui_runtime::html! {
@@ -968,7 +969,15 @@ fn panel_detail<const SERVER: bool>(
 fn gallery_controls(key: &str) -> bool {
     matches!(
         key,
-        "Alert" | "Tag" | "Tooltip" | "Kbd" | "Pagination" | "Rating" | "Select"
+        "Accordion"
+            | "Alert"
+            | "AlertDialog"
+            | "Tag"
+            | "Tooltip"
+            | "Kbd"
+            | "Pagination"
+            | "Rating"
+            | "Select"
     )
 }
 
@@ -1356,8 +1365,15 @@ impl<const SERVER: bool> RenderPlatform for Catalog<SERVER> {
     )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         #[cfg(all(feature = "server", not(target_family = "wasm")))]
-        if SERVER && event.event_name.is_empty() && event.input_value.is_empty() {
-            return with_new_document(ctx, |state| show_catalog::<SERVER>(ctx, state))?;
+        if SERVER && event.event_name.is_empty() {
+            if event.input_value.is_empty() {
+                return with_new_document(ctx, |state| show_catalog::<SERVER>(ctx, state))?;
+            }
+            if native_desktop(ctx) {
+                if let Some(route) = event.input_value.strip_prefix("live:") {
+                    return live::restore(ctx, route);
+                }
+            }
         }
         with_state::<SERVER, _>(ctx, &event.input_value, |state, _| {
             if uses_mounted_updates::<SERVER>(ctx) && !event.event_name.is_empty() {

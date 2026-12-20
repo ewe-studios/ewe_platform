@@ -1,6 +1,97 @@
 # Findings
 
+## Attachment behavior on 20 December 2026
+
+The Gallery keeps eight fixed Composer examples. Retry and Remove each show one notification.
+The Base workflow changes a real draft. Removal during retry must prevent a late result from restoring the file.
+The Composer row must scroll horizontally. Reducing chip widths to show every example would hide this behavior.
+
+## AlertDialog evidence on 20 December 2026
+
+The full Kit page shows seven groups and part of Keyboard. Separate captures show all ten open prompts.
+Each prompt measures 448 logical pixels across. The Update footer has a gray row inside a white margin.
+The permission message uses three lines. The 22.5 pixel line height and eight-pixel header gap reproduce the Kit height.
+The overlay and footer checks measure filled areas and individual border strips.
+The local drafts group four focus transitions in one test.
+Use a new prompt for each transition. Check its starting focus before sending the key.
+
+## Alert measurements on 20 December 2026
+
+Measure the clear space between banner edges separately from the distance between two lines of text.
+Vertical padding changes that text distance. The clear space stays at eight pixels.
+The native acceptance driver reads the controls. The simulated driver also measures frame bounds.
+At 390 points, long titles need an ellipsis. Wrap the membership line separately to keep it inside the card.
+The native app embeds its theme. A theme change requires a desktop rebuild.
+
+## Accordion behavior on 20 December 2026
+
+The first group opens one answer at a time. The second group keeps unrelated answers open.
+Check the settled layout with reduced motion. Test animation separately with a controlled clock.
+Opening the size menu with Enter must focus the selected item before an arrow key moves focus.
+
+## Kit coverage on 20 December 2026
+
+The review includes 33 rows that cite local test drafts. Confirm published tests before reporting coverage.
+A reference image establishes the expected appearance only. Compare the running example and record its state.
+The previous Accordion test checks three rows. It cannot prove that two groups keep separate answers open.
+
+## Browser test selection on 20 December 2026
+
+Rust skips each test with an ignore attribute even when Chrome is available.
+The Explorer harness starts its own local server and uses a separate browser profile for each test.
+Local mode also needs a web build. Prepare the normal application and the overlap fixture before the suite.
+The server joins its thread during cleanup. Move this operation off the executor so pending requests can finish.
+The browser tests retain their executor. The native overlap checks need a separate process.
+Open Stories before choosing the concurrent list. The initial catalog hides that entry.
+Build the browser runtime from the same sources as Explorer. The older builder lacks the portable drawing operation.
+The Settings catalog uses “Product updates”. The Settings page uses “Change product updates”.
+
 ## Android bindings and strict Clippy checks
+
+The accessibility service returns 1505 nodes in 75 milliseconds. Filter the snapshot by window and role before reading individual control names.
+Preserve duplicate checks. A successful scroll request does not prove movement. The Alert driver measures displacement after wheel input.
+
+The first discovery pass can return an empty tree before the view is ready. Test recovery after a failed lookup.
+A successful native window lookup does not establish that the application exposes its controls.
+
+The ten local Tabs registrations each use a fresh browser session. The published grouped test checks the same outcomes in one session.
+The grouped test checks focus after every pointer action.
+
+The renderer draws a square center and clipped edges for a rounded portrait. Measure the full painted face and inspect each visible edge.
+The gallery uses a separate ellipsis. The shared component can show a numeric count when its caller requests one.
+
+Compare the same tracing cases on the original and changed sources. The same 18 cases fail on both builds.
+The local tracing probe reports an input or output error. A passing compiler check cannot prove runtime support.
+
+A watcher record can start at an unaligned address. Read the header only when the full record fits.
+Reject an incomplete name before advancing the buffer. Reject negative file offsets before conversion.
+
+The browser validates the frame before it attaches the document. At that time the document has no window.
+Use the host window for observation. Send viewport events only for a compatible browser surface.
+Leave space for the complete card footer when the browser scrolls to an action on a narrow screen.
+
+The field must ignore an older reply during editing. This change alone preserves the text but leaves incorrect results.
+Send the newest pending query after the previous response updates the action state.
+
+The mount example needs a Linux platform condition as well as a feature condition. Its setup does not mount a file system.
+Issue #2711 tracks the missing example operation.
+
+A single insert for all file chunks can exceed the database parameter limit. A failed insert after deletion can lose data.
+The writer now updates chunks and file metadata in one transaction. Each statement uses a fixed number of parameters.
+
+Some draft tests exist only in the local checkout. The component review identifies them without links to unpublished files.
+A shared example can need a sequence of actions. History needs undo and redo checks. Touch selection needs input on a touch surface.
+
+A seek before the start of the file can wrap to a large positive offset. Check signed addition before updating the position.
+Test the cursor and file content after the error.
+
+The older file watcher receives incompatible path types from notify 9. The new search package uses the compatible watcher.
+The updated host parser allows one git2 version. The search adapter preserves the existing case and time budget behavior.
+
+The compiler checks whether the storage operation can move between threads. This check exceeds the default depth in the key store tests.
+The test crate now matches the depth of the related tests. Production settings stay the same.
+
+The hosted jobs report formatting separately from build and lint failures. Check each package from the same revision as the proposed changes.
 
 The update to syn 3 mixes incompatible syntax types in foundation_macros. The workspace uses syn 2.0.119 again.
 Issue #2702 tracks the migration prerequisites. The Select test reaches the compiler limit through nested asynchronous operations.
@@ -1108,3 +1199,11 @@ Put the starting state in `Given`. Use a separate example for each size change.
 
 Check that the Size menu opens before comparing colors at a different size.
 If the menu is absent, report the missing menu and leave the color comparison untested.
+
+## Live desktop connections on 20 December 2026
+
+A new service cannot reuse the document signature from the previous service.
+Send the public page name without a signature on first contact. The server validates the page and creates a session.
+An empty signature still requests verification. This caused three test failures until the fixture omitted the signature.
+The restart check delays an old reply. The new page stays visible after that reply arrives.
+The desktop binary contains its native theme. Restart the desktop when that theme changes.

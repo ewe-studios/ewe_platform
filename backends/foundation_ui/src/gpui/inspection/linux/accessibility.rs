@@ -1,10 +1,13 @@
-use std::{collections::BTreeMap, time::Duration};
+use std::{
+    collections::{BTreeMap, HashMap, VecDeque},
+    time::Duration,
+};
 
 use atspi::{
     object_ref::ObjectRefOwned,
     proxy::{
-        accessible::AccessibleProxy, action::ActionProxy, bus::BusProxy, component::ComponentProxy,
-        text::TextProxy,
+        accessible::AccessibleProxy, action::ActionProxy, bus::BusProxy, cache::CacheProxy,
+        component::ComponentProxy, text::TextProxy,
     },
     zbus::{
         connection::Builder, fdo::DBusProxy, names::BusName, proxy::CacheProperties, Connection,
@@ -97,12 +100,14 @@ impl Accessibility {
             return Ok(elements);
         }
         let selectors = request.required.iter().chain(&request.absent);
-        let mut pending = window.get_children().await?;
-        while let Some(object) = pending.pop() {
-            let node = self.proxy(&object).await?;
-            pending.extend(node.get_children().await?);
-            let atspi_role = node.get_role().await?;
-            let id = node.accessible_id().await?;
+        let cache = CacheProxy::builder(&self.connection)
+            .destination(window.inner().destination())?
+            .build()
+            .await?;
+        let snapshot = cache.get_items().await?;
+        let descendants = window_descendants(window, &snapshot)?;
+        for item in descendants {
+            let atspi_role = item.role;
             let role = match atspi_role {
                 Role::Label | Role::Heading => ElementRole::Text,
                 Role::Image => ElementRole::Image,
@@ -112,6 +117,14 @@ impl Accessibility {
                 Role::RadioButton => ElementRole::RadioButton,
                 _ => continue,
             };
+            if !selectors.clone().any(|selector| selector.role == role)
+                && !request.collect.iter().any(|group| group.role == role)
+            {
+                continue;
+            }
+            // The cache has roles and names. Only the live node has the author identifier.
+            let node = self.proxy(&item.object).await?;
+            let id = node.accessible_id().await?;
             let exact = selectors
                 .clone()
                 .any(|selector| selector.id == id && selector.role == role);
@@ -146,8 +159,8 @@ impl Accessibility {
         window: &AccessibleProxy<'_>,
         id: &str,
     ) -> Result<Option<ElementBounds>, BoxError> {
-        let mut pending = window.get_children().await?;
-        while let Some(object) = pending.pop() {
+        let mut pending = VecDeque::from(window.get_children().await?);
+        while let Some(object) = pending.pop_front() {
             let node = self.proxy(&object).await?;
             pending.extend(node.get_children().await?);
             if node.accessible_id().await? != id {
@@ -164,8 +177,8 @@ impl Accessibility {
         window: &AccessibleProxy<'_>,
         id: &str,
     ) -> Result<(), BoxError> {
-        let mut pending = window.get_children().await?;
-        while let Some(object) = pending.pop() {
+        let mut pending = VecDeque::from(window.get_children().await?);
+        while let Some(object) = pending.pop_front() {
             let node = self.proxy(&object).await?;
             pending.extend(node.get_children().await?);
             if node.accessible_id().await? != id {
@@ -189,6 +202,38 @@ impl Accessibility {
         }
         Err(format!("The element {id:?} is not present").into())
     }
+}
+
+/// Read a single window from the application snapshot. A partial tree cannot prove absence.
+fn window_descendants<'a>(
+    window: &AccessibleProxy<'_>,
+    snapshot: &'a [atspi::CacheItem],
+) -> Result<Vec<&'a atspi::CacheItem>, BoxError> {
+    let mut children = HashMap::<_, Vec<_>>::new();
+    let mut root = None;
+    let mut objects = std::collections::HashSet::new();
+    let destination = window.inner().destination().as_str();
+    for item in snapshot {
+        if item.object.name_as_str() != Some(destination) || !objects.insert(&item.object) {
+            return Err("Invalid object in the application accessibility cache".into());
+        }
+        if item.object.path() == window.inner().path() {
+            root = Some(item);
+        }
+        children.entry(&item.parent).or_default().push(item);
+    }
+    let root = root.ok_or("The accessibility snapshot does not contain the selected window")?;
+    let mut pending = vec![root];
+    let mut result = Vec::new();
+    while let Some(parent) = pending.pop() {
+        let descendants = children.remove(&parent.object).unwrap_or_default();
+        if usize::try_from(parent.children)? != descendants.len() {
+            return Err("The accessibility snapshot has missing or extra children".into());
+        }
+        result.extend_from_slice(&descendants);
+        pending.extend(descendants);
+    }
+    Ok(result)
 }
 
 async fn element(

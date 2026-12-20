@@ -56,7 +56,7 @@ fn socketpair() -> (RawFd, RawFd) {
 
 /// A connected, non-blocking TCP loopback pair `(client_fd, server_fd)`.
 ///
-/// SEND_ZC's zero-copy path (and its `F_NOTIF`) is a network-socket feature, so
+/// `SEND_ZC`'s zero-copy path (and its `F_NOTIF`) is a network-socket feature, so
 /// its test needs real TCP rather than an `AF_UNIX` socketpair. Both fds are
 /// owned by the caller (closed via [`close`]).
 fn tcp_pair() -> (RawFd, RawFd) {
@@ -79,7 +79,7 @@ fn read_available(fd: RawFd, buf: &mut [u8]) -> usize {
     if n < 0 {
         0
     } else {
-        n as usize
+        usize::try_from(n).expect("Read succeeded")
     }
 }
 
@@ -114,14 +114,14 @@ fn send_places_bytes_on_the_peer_socket() {
     let token = Token(1);
     let payload = b"hello over IORING_OP_SEND";
 
-    let taken = sel.submit_send(token, a, payload).expect("submit_send");
-    assert_eq!(taken, payload.len(), "small write is taken whole");
+    let accepted = sel.submit_send(token, a, payload).expect("submit_send");
+    assert_eq!(accepted, payload.len(), "small write is taken whole");
 
     let sends = poll_sends(&sel, token, Duration::from_secs(2));
     assert_eq!(sends.len(), 1, "exactly one send completion");
     match &sends[0] {
         SendCompletion::Written(n) => assert_eq!(*n, payload.len()),
-        other => panic!("expected Written, got {other:?}"),
+        other @ SendCompletion::Error(_) => panic!("expected Written, got {other:?}"),
     }
 
     // The peer receives exactly those bytes.
@@ -145,9 +145,9 @@ fn a_write_larger_than_the_pool_buffer_is_a_short_send() {
     let token = Token(7);
     let payload = b"0123456789ABCDEF"; // 16 bytes
 
-    let taken = sel.submit_send(token, a, payload).expect("submit_send");
+    let accepted = sel.submit_send(token, a, payload).expect("submit_send");
     assert_eq!(
-        taken, 8,
+        accepted, 8,
         "capped at the pool buffer size — caller resubmits the rest"
     );
 
@@ -170,8 +170,8 @@ fn successive_sends_deliver_in_order() {
     let token = Token(2);
 
     for msg in [b"one".as_slice(), b"two", b"three"] {
-        let taken = sel.submit_send(token, a, msg).expect("submit_send");
-        assert_eq!(taken, msg.len());
+        let accepted = sel.submit_send(token, a, msg).expect("submit_send");
+        assert_eq!(accepted, msg.len());
         let sends = poll_sends(&sel, token, Duration::from_secs(2));
         assert!(matches!(sends.as_slice(), [SendCompletion::Written(n)] if *n == msg.len()));
     }
@@ -197,10 +197,10 @@ fn send_zc_delivers_bytes_and_releases_the_buffer_on_the_notif() {
     let token = Token(11);
     let payload = b"zero-copy send via IORING_OP_SEND_ZC";
 
-    let taken = sel
+    let accepted = sel
         .submit_send_zc(token, a, payload)
         .expect("submit_send_zc");
-    assert_eq!(taken, payload.len());
+    assert_eq!(accepted, payload.len());
 
     // First CQE: bytes are on the wire.
     let sends = poll_sends(&sel, token, Duration::from_secs(2));

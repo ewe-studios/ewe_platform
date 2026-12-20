@@ -702,8 +702,74 @@ Keep a capture for each layout. The source links identify examples only.
 
 [Section measurements and open states](../checks/04-acceptance/visuals.md) · [Local Kit image](../../../design/explorer-review/reference/light/04-alertdialog.jpg)
 
-Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 40 tests.
+Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 43 tests.
 The light image shows seven full groups and part of Keyboard. Use the lower frames for the last three groups and the sync warning.
 
 The [case mapping](../checks/04-acceptance/check.md#case-mapping) separates the page description from the ten section descriptions.
-Run all 40 tests per mode, even when the page description differs.
+Run all 43 tests per mode, even when the page description differs.
+
+## Open Kit dialogs
+
+[Compare the Mac results with Kit](../checks/04-acceptance/desktop/results.md)
+
+[Window sizes and measurement method](../checks/04-acceptance/kit/README.md)
+
+### Discard Draft
+
+![Discard Draft in Kit](../checks/04-acceptance/kit/default.png)
+
+![Foundation on macOS](../checks/04-acceptance/desktop/draft-confirm.png)
+
+### Delete File
+
+![Delete File in Kit](../checks/04-acceptance/kit/imperative.png)
+
+![Foundation on macOS](../checks/04-acceptance/desktop/file-confirm.png)
+
+### Request Permission
+
+![Request Permission in Kit](../checks/04-acceptance/kit/icon.png)
+
+![Foundation on macOS](../checks/04-acceptance/desktop/permission-confirm.png)
+
+### Delete Account
+
+![Delete Account in Kit](../checks/04-acceptance/kit/destructive.png)
+
+![Foundation on macOS](../checks/04-acceptance/desktop/account-confirm.png)
+
+### Continue without Title
+
+![Continue without Title in Kit](../checks/04-acceptance/kit/untitled.png)
+
+![Foundation on macOS](../checks/04-acceptance/desktop/untitled-confirm.png)
+
+### Show Session Expiry
+
+![Show Session Expiry in Kit](../checks/04-acceptance/kit/expiry.png)
+
+![Foundation on macOS](../checks/04-acceptance/desktop/session-confirm.png)
+
+### Install Update
+
+![Install Update in Kit](../checks/04-acceptance/kit/update.png)
+
+![Foundation on macOS](../checks/04-acceptance/desktop/update-confirm.png)
+
+### Review Notice
+
+![Review Notice in Kit](../checks/04-acceptance/kit/keyboard.png)
+
+![Foundation on macOS](../checks/04-acceptance/desktop/notice-confirm.png)
+
+### Open Confirmation
+
+![Open Confirmation in Kit](../checks/04-acceptance/kit/confirm.png)
+
+![Foundation on macOS](../checks/04-acceptance/desktop/confirmation-cancel.png)
+
+### Close During Sync
+
+![Close During Sync in Kit](../checks/04-acceptance/kit/sync.png)
+
+![Foundation on macOS](../checks/04-acceptance/desktop/sync-confirm.png)

@@ -1,6 +1,6 @@
 # AlertDialog — styled component plan
 
-The prior plan records approval on 15 December 2026. The revised checks await review. Product work remains paused.
+The owner approves the component review and implementation sequence on 20 December 2026. See the [gallery plan](03-story.md).
 
 [Feature](../features/02-styled-component.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 

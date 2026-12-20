@@ -1025,6 +1025,17 @@ impl DesktopView {
 }
 
 impl DesktopNode {
+    /// Keep the last painted content while the closing disclosure leaves the live tree.
+    pub(super) fn detach_actions(&mut self) {
+        self.tap = None;
+        self.change = None;
+        self.submit = None;
+        self.viewport_action = None;
+        for child in &mut self.children {
+            child.detach_actions();
+        }
+    }
+
     pub(super) fn drawing(&self) -> Option<&Arc<Drawing>> {
         self.drawing.as_ref()
     }

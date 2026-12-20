@@ -316,7 +316,6 @@ fn platform_test_rejects_a_container_name_prefix_before_the_body() {
 }
 
 #[foundation_macros::platform_test(headless)]
-#[ignore = "requires Chromium"]
 fn platform_test_runs_javascript_in_a_headless_page() {
     assert!(session.is_online());
     page.goto("data:text/html,<title>Platform host</title><output id=result></output>")
@@ -330,9 +329,26 @@ fn platform_test_runs_javascript_in_a_headless_page() {
     );
 }
 
-#[foundation_macros::platform_test(headless)]
-#[ignore = "set PRIMAL_TEST_CHROMIUM_BIN to an executable that exits immediately"]
-#[should_panic(expected = "Platform test headless Chromium launch:")]
+#[test]
 fn platform_test_rejects_an_unavailable_browser_before_the_body() {
-    panic!("the browser test body ran after host setup failed");
+    // Only the child process uses a file that the operating system cannot execute.
+    let output =
+        std::process::Command::new(std::env::current_exe().expect("Locate the test runner"))
+            .args([
+                "--exact",
+                "platform_test_runs_javascript_in_a_headless_page",
+                "--nocapture",
+            ])
+            .env(
+                "PRIMAL_TEST_CHROMIUM_BIN",
+                concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"),
+            )
+            .output()
+            .expect("Run the browser test in a child process");
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "The browser launch must fail");
+    assert!(
+        error.contains("Platform test headless Chromium launch:"),
+        "{error}"
+    );
 }

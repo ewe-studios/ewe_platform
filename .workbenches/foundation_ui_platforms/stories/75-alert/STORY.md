@@ -70,9 +70,9 @@ The reporting banner disappears and the desktop update notice remains. For the n
 
 ## Features and plans
 
-- [Base behavior](features/01-base.md) · [Proposed plan](plans/01-base.md)
-- [Styled component](features/02-styled-component.md) · [Proposed plan](plans/02-styled-component.md)
-- [Gallery acceptance](features/03-story.md) · [Proposed plan](plans/03-story.md)
+- [Base behavior](features/01-base.md) · [Plan](plans/01-base.md)
+- [Styled component](features/02-styled-component.md) · [Plan](plans/02-styled-component.md)
+- [Gallery acceptance](features/03-story.md) · [Plan](plans/03-story.md)
 
 ## Checks
 
@@ -85,7 +85,7 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 
 [Goal](../../GOAL.md) · [Reference examples](../../checks/explorer-coverage/07-dialogs.md#alert)
 
-Kit registers `AlertStory` for this component. The proposed plans need owner approval before implementation.
+Kit registers `AlertStory` for this component. The owner approves the revised Alert plans for implementation.
 
 ### Related children and dependencies
 

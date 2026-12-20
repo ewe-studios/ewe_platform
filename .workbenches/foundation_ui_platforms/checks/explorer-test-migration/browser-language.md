@@ -63,8 +63,8 @@ Use the assigned worktree's Cargo home and target link. Build the local web appl
 ewe_ui build --target web
 cargo test --locked -j 2 -p component_explorer --test acceptance browser::language:: -- --list
 cargo test --locked -j 2 -p component_explorer --test acceptance browser::language::registrations_match_the_explorer_language_cases
-cargo test --locked -j 2 -p component_explorer --test acceptance browser::language::local -- --ignored --test-threads=1
-cargo test --locked -j 2 -p component_explorer --test acceptance browser::language::server -- --ignored --test-threads=1
+cargo test --locked -j 2 -p component_explorer --test acceptance browser::language::local -- --test-threads=1
+cargo test --locked -j 2 -p component_explorer --test acceptance browser::language::server -- --test-threads=1
 cargo test --locked -j 2 -p component_explorer --test integration server_sessions:: -- --test-threads=1
 cargo test --locked -j 2 -p component_explorer --test integration server_sessions::catalog_panel_availability_follows_the_receiving_client -- --exact
 node --test backends/foundation_wasm_ui/integration/test/frames-apply.test.js
