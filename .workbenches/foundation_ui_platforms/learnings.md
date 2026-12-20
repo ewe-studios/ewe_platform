@@ -2,6 +2,12 @@
 
 ## Badge desktop on 20 December 2026
 
+Kit draws an outer marker after the lower symbol. Four combinations hide part of the lower symbol.
+Move the upper marker only when its bottom edge crosses the top of the lower symbol.
+The first count moves up ten points at XSmall and two at Small.
+The third count moves up four points at XSmall. The last dot moves up six at Large.
+All Medium offsets stay unchanged.
+
 The editable Inbox changes the unread count. The six fixed examples use one Size menu.
 Kit supplies only one light Medium image. The other sizes require the source measurements.
 

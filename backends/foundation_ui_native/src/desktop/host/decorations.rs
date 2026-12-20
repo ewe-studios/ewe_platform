@@ -30,10 +30,18 @@ pub(super) fn badge(
                 element(indicator, surface, viewport, direction, cx),
             )
         });
+    let marker = node
+        .children()
+        .last()
+        .filter(|child| is_badge_indicator(child));
+    let view = if marker.and_then(badge_diameter).is_some() {
+        view.self_center()
+    } else {
+        view.self_start()
+    };
     let view = view
         .relative()
         .flex()
-        .self_start()
         .children(node.text().map(str::to_owned))
         .children(
             contents
@@ -55,22 +63,83 @@ pub(super) fn badge(
             .children(indicator)
             .into_any_element();
     }
+    let (top, end) = marker.map_or((px(0.), px(0.)), count_offsets);
+    let top = nested_top_limit(contents, marker, &surface.utilities, viewport.dark)
+        .map_or(top, |limit| top.min(limit));
     let layer = div().absolute();
-    let layer = if node
-        .children()
-        .last()
-        .is_some_and(|child| has_class(child, "badge-overlay"))
-    {
+    let layer = if marker.is_some_and(|child| has_class(child, "badge-overlay")) {
         layer.bottom_0()
     } else {
-        layer.top_0()
+        layer.top(top)
     };
     let layer = match direction {
-        DesktopDirection::LeftToRight => layer.right_0(),
-        DesktopDirection::RightToLeft => layer.left_0(),
+        DesktopDirection::LeftToRight => layer.right(end),
+        DesktopDirection::RightToLeft => layer.left(end),
     };
     view.children(indicator.map(|indicator| layer.child(indicator)))
         .into_any_element()
+}
+
+// Keep the upper indicator above a nested symbol when both share the same end edge.
+fn nested_top_limit(
+    contents: &[DesktopNode],
+    marker: Option<&DesktopNode>,
+    utilities: &NativeStyleValues,
+    dark: bool,
+) -> Option<gpui::Pixels> {
+    let [inner] = contents else { return None };
+    let [host, symbol] = inner.children() else {
+        return None;
+    };
+    if !has_class(inner, "badge") || !has_class(symbol, "badge-overlay") {
+        return None;
+    }
+    let marker = marker?;
+    let upper = if has_class(marker, "badge-dot") {
+        px(6.)
+    } else if has_class(marker, "badge-count") && badge_diameter(marker).is_some() {
+        px(14.)
+    } else {
+        return None;
+    };
+    let height = match style::value(host, utilities, "height", dark) {
+        Some(value) => style::points(value)?,
+        None => px(host
+            .height()
+            .filter(|h| h.unit == foundation_ui_wire::LengthUnit::Point)?
+            .value),
+    };
+    Some(height - px(badge_diameter(symbol)?) - upper)
+}
+
+fn badge_diameter(node: &DesktopNode) -> Option<f32> {
+    let large = has_class(node, "badge-large");
+    if large {
+        Some(24.)
+    } else if has_class(node, "badge-medium") {
+        Some(16.)
+    } else if has_class(node, "badge-small") || has_class(node, "badge-xsmall") {
+        Some(10.)
+    } else {
+        None
+    }
+}
+
+// The overhang follows the displayed digits and the optional plus sign.
+fn count_offsets(node: &DesktopNode) -> (gpui::Pixels, gpui::Pixels) {
+    if !has_class(node, "badge-count") {
+        return (px(0.), px(0.));
+    }
+    let length = node.text().map_or(0, str::len);
+    if has_class(node, "badge-large") {
+        (px(2.), px(-1.) * length)
+    } else if has_class(node, "badge-medium") {
+        (px(-3.), px(-3.) * length)
+    } else if has_class(node, "badge-small") || has_class(node, "badge-xsmall") {
+        (px(-4.), px(-4.) * length)
+    } else {
+        (px(0.), px(0.))
+    }
 }
 
 fn is_badge_indicator(node: &DesktopNode) -> bool {
@@ -113,13 +182,13 @@ pub(super) fn badge_indicator(
         return view;
     }
     let color = if has_class(node, "badge-green") {
-        0x0016_804c
+        0x0016_a34a
     } else if has_class(node, "badge-cyan") {
         0x0008_91b2
     } else if has_class(node, "badge-yellow") {
-        0x00fa_cc15
+        0x00ca_8a04
     } else if has_class(node, "badge-red") {
-        0x00ce_3047
+        0x00dc_2626
     } else if has_class(node, "badge-blue") {
         0x0025_63eb
     } else if dark {
@@ -127,16 +196,7 @@ pub(super) fn badge_indicator(
     } else {
         0x0028_4d9c
     };
-    let large = has_class(node, "badge-large");
-    let diameter = if large {
-        Some(24.)
-    } else if has_class(node, "badge-medium") {
-        Some(16.)
-    } else if has_class(node, "badge-small") || has_class(node, "badge-xsmall") {
-        Some(10.)
-    } else {
-        None
-    };
+    let diameter = badge_diameter(node);
     if has_class(node, "badge-dot") {
         if diameter.is_some() || node.classes().split_whitespace().count() > 1 {
             return view
@@ -159,11 +219,15 @@ pub(super) fn badge_indicator(
         .bg(rgb(color))
         .text_color(gpui::white());
     match diameter {
-        Some(side) if has_class(node, "badge-icon") => view.size(px(side)),
+        Some(side) if has_class(node, "badge-icon") => view
+            .size(px(side))
+            .border_1()
+            .border_color(rgb(if dark { 0x000a_0a0a } else { 0x00ff_ffff })),
         Some(_) => view
             .px(px(2.))
             .min_w(px(14.))
-            .h(px(if large { 18. } else { 14. }))
+            .h(px(14.))
+            .whitespace_nowrap()
             .text_size(px(10.))
             .line_height(relative(1.)),
         None => view.px_1(),

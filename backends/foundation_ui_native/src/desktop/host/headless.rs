@@ -492,6 +492,12 @@ impl HeadlessDesktop {
             .read(|surface, _| surface.menu_marks.borrow().get(name).cloned())
     }
 
+    /// Return monochrome glyphs and icons in scaled pixels for the current frame.
+    pub fn painted_monochrome_sprites(&mut self) -> Vec<gpui::MonochromeSprite> {
+        self.0
+            .update(|_, window, _| window.rendered_scene().monochrome_sprites.clone())
+    }
+
     /// Return the painted shadows of the last frame in scaled pixels.
     pub fn painted_shadows(&mut self) -> Vec<gpui::Shadow> {
         self.0
