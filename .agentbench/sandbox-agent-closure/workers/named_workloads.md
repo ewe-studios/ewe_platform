@@ -169,3 +169,7 @@ Project B accepts its owner through email sign-in. Registration exits with statu
 ## 33 · waiting
 
 The owner excludes live Cloudflare sign-in rejection from sandbox acceptance. The policy and email results match. No signed request runs. Feature 05 requires the local Deployer and existing control plane. JavaScript, WebAssembly and Rust still need verification without a separate publisher.
+
+## 34 · active
+
+The owner directs work on #2666 under the December 15 Feature 05 design. Implement ordinary named publication through the local Deployer.

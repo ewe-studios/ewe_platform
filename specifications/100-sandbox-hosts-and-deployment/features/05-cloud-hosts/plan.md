@@ -76,6 +76,11 @@ The native client prepares the modules. The control plane never runs Wrangler or
 
 ### Personal deployment through the existing control plane
 
+On 20 December 2026, the owner directs implementation of [issue #2666](https://github.com/ewe-studios/ewe_platform/issues/2666) under this design.
+Replace the publisher dependency in the initial checks, activation, replacement and cleanup.
+Verify the signed owner checks locally. Cloudflare controls email delivery.
+Use the sequence below for all three Worker formats. Preserve the Python container workflow.
+
 This revision replaces the separate publication service requirement.
 Keep the service source and its tests. Exclude it from normal builds for deployment and from provisioning.
 Do not add a publisher Worker, Durable Object, container, or listener.
