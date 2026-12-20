@@ -87,10 +87,13 @@ arguments and output stay with the existing command service. A command result
 can require its original invocation identifier. Run the original result
 command when the task has insufficient evidence to continue.
 
-An image build that uses an explicit connection keeps its accepted build
-receipt in the image build service. Use the commands in the
-[remote image build guide](how-to-build-images-on-a-sandbox-host.md) to inspect
-or cancel that build.
+On a native image build host, use `tasks --connect <address> list --type build`
+to find the original task. Keep the same connection and caller for `show`,
+`resume`, `retry`, and `cancel`. Resume and retry read the original receipt.
+Cancel verifies the accepted input and stops that receipt. The history stores
+the receipt, input fingerprint, and observed status. Use the
+[remote image build guide](how-to-build-images-on-a-sandbox-host.md) for exact
+commands and for hosts that do not expose task history.
 
 ## Verification
 
@@ -104,6 +107,9 @@ conflicting, and missing evidence. The
 [project task test](../../tests/project_deploy/mod.rs) checks saved intent and
 safe metadata. The [fetch test](../../tests/workload_client/worker.rs) checks
 the original scope, selected generation, and streamed response.
+The [image build service test](../../tests/sandboxfile/service.rs) uses a real
+Unix socket and a separate bearer listener on macOS. It checks list, show,
+resume, cancellation, and receipt verification after a lost response.
 
 The [native RPC test](../../tests/control/task_operations.rs) checks verified
 create, list, command, and kill events. It checks repeated reads and rejects

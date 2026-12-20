@@ -2045,3 +2045,20 @@ generation through a linked task. History keeps the status.
 A Worker cleanup acknowledgment confirms an inactive receipt in the control
 plane ledger. The client records the separate provider result. Both facts
 describe complete cleanup.
+
+
+## Native image build task evidence
+
+The HTTP application constructor creates an empty request context. An
+in-process service test bypasses this step. The native listener must inject
+the verified state store into requests. Only the Unix socket carries the local
+caller. Network authentication supplies a separate verified caller.
+
+A caller can reuse an image build receipt with changed input. The service
+rejects that submission. Recovery must compare the original admission
+fingerprint before reading the accepted result or requesting cancellation.
+The input fingerprint identifies the verified build metadata. The receipt
+can remain stable across a lost response.
+
+Local command fixtures need the same task registry bundle as the operator.
+Without it, task intent fails before the image command reaches its assertions.

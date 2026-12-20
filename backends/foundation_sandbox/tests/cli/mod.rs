@@ -47,6 +47,8 @@ fn image_build_exports_under_relative_and_absolute_contexts() {
     let working = temporary.path();
     let ctx = foundation_context::Ctx::host();
     ctx.store(NativeFs::for_host(working).expect("the working file system opens"));
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    install_task_registry(&ctx, working);
     let config = HostConfig {
         state_dir: working.join("state"),
         cache_dir: working.join("cache"),
@@ -115,6 +117,8 @@ fn image_build_sizes_a_fresh_tar_base() {
     let root = directory.path();
     let ctx = foundation_context::Ctx::host();
     ctx.store(NativeFs::for_host(root).expect("open the fixture filesystem"));
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    install_task_registry(&ctx, root);
     ctx.store(SandboxHost::native(HostConfig {
         state_dir: root.join("state"),
         cache_dir: root.join("cache"),
@@ -228,20 +232,27 @@ fn dispatch_run(cli: SandboxCli) -> i32 {
     #[cfg(feature = "deploy-cloudflare-cli")]
     let _root = {
         use foundation_nativeapis::native::vfs::NativeFs;
-        use foundation_nativeapis::shared::vfs::dynfs::DynFs;
-        use foundation_sandbox::cli::hosts::HostRegistryRoot;
 
         let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
-        let files = NativeFs::for_host(root.path()).unwrap();
-        let filesystem = DynFs::from_async(files.clone());
-        ctx.store(HostRegistryRoot::discover(&filesystem, |name| {
-            (name == "EWE_SANDBOX_REGISTRY_DIR")
-                .then(|| root.path().join("registry").to_string_lossy().into_owned())
-        }));
-        ctx.store(files);
+        ctx.store(NativeFs::for_host(root.path()).unwrap());
+        install_task_registry(&ctx, root.path());
         root
     };
     crate::pool::block_on(run(ctx, cli))
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+pub(super) fn install_task_registry(ctx: &foundation_context::Ctx, root: &std::path::Path) {
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_nativeapis::shared::vfs::dynfs::DynFs;
+    use foundation_sandbox::cli::hosts::HostRegistryRoot;
+
+    let files = ctx.get::<NativeFs>().expect("the fixture filesystem");
+    let filesystem = DynFs::from_async((*files).clone());
+    ctx.store(HostRegistryRoot::discover(&filesystem, |name| {
+        (name == "EWE_SANDBOX_REGISTRY_DIR")
+            .then(|| root.join("registry").to_string_lossy().into_owned())
+    }));
 }
 
 #[test]
@@ -633,15 +644,8 @@ fn cli_image_command_exit_codes() {
     use foundation_sandbox::cli::sandbox::{run, SandboxCli};
     use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 
-    // A source that no image source parses is a usage error.
-    let cli = SandboxCli::try_parse_from(["agent_sandbox", "image", "import", "nonsense"])
+    let invalid = SandboxCli::try_parse_from(["agent_sandbox", "image", "import", "nonsense"])
         .expect("the import command parses");
-    assert_eq!(
-        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
-        64
-    );
-
-    // `image list` over an empty cache prints nothing and exits with 0.
     crate::pool::pool();
     let directory = std::env::temp_dir().join(format!(
         "ewe-images-list-{}-{}",
@@ -662,6 +666,12 @@ fn cli_image_command_exit_codes() {
             .expect("open the test filesystem"),
     );
     ctx.store(SandboxHost::native(config));
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    install_task_registry(&ctx, &directory);
+
+    // A source that no image source parses is a usage error.
+    assert_eq!(crate::pool::block_on(run(ctx.clone(), invalid)), 64);
+    // `image list` over an empty cache prints nothing and exits with 0.
     let cli = SandboxCli::try_parse_from(["agent_sandbox", "image", "list"])
         .expect("the list command parses");
     assert_eq!(crate::pool::block_on(run(ctx, cli)), 0);
@@ -681,6 +691,11 @@ fn cli_image_build_flow() {
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).expect("the test directory is made");
 
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_nativeapis::native::vfs::NativeFs::for_host(&directory).unwrap());
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    install_task_registry(&ctx, &directory);
+
     // A syntax error names its line and exits with 125.
     let file = directory.join("Sandboxfile");
     std::fs::write(&file, "FROM alpine:3.22\nADD onlyone\n").expect("the file is written");
@@ -693,10 +708,7 @@ fn cli_image_build_flow() {
         directory.to_str().expect("the directory path is text"),
     ])
     .expect("the command parses");
-    assert_eq!(
-        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
-        125
-    );
+    assert_eq!(crate::pool::block_on(run(ctx.clone(), cli)), 125);
 
     // A missing file exits with 125.
     let cli = SandboxCli::try_parse_from([
@@ -708,10 +720,7 @@ fn cli_image_build_flow() {
         directory.to_str().expect("the directory path is text"),
     ])
     .expect("the command parses");
-    assert_eq!(
-        crate::pool::block_on(run(foundation_context::Ctx::host(), cli)),
-        125
-    );
+    assert_eq!(crate::pool::block_on(run(ctx, cli)), 125);
     let _ = std::fs::remove_dir_all(&directory);
 }
 

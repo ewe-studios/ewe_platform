@@ -254,6 +254,141 @@ impl HistoryRecord {
     }
 }
 
+#[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
+#[derive(Clone, Copy)]
+pub(super) enum ImageBuildAction<'a> {
+    Submit(&'a str),
+    Read,
+    Cancel,
+}
+
+#[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
+impl HistoryRecord {
+    pub(super) fn begin_image_build(
+        &mut self,
+        call: &HistoryCall,
+        receipt: &str,
+        action: ImageBuildAction<'_>,
+        now: u64,
+    ) -> SandboxResult<Option<String>> {
+        let operation = self.snapshot.descriptor.operation;
+        let allowed = match action {
+            ImageBuildAction::Submit(_) => {
+                operation == TaskOperation::Build && self.snapshot.state == TaskState::Queued
+            }
+            ImageBuildAction::Read => {
+                matches!(
+                    operation,
+                    TaskOperation::Build | TaskOperation::Fetch | TaskOperation::Cleanup
+                )
+            }
+            ImageBuildAction::Cancel => {
+                operation == TaskOperation::Cleanup
+                    || (operation == TaskOperation::Build
+                        && self
+                            .claim
+                            .as_ref()
+                            .is_some_and(|claim| claim.action == TaskRecovery::Cancel))
+            }
+        };
+        if !allowed
+            || call.id != self.snapshot.descriptor.id
+            || self.snapshot.descriptor.target.workload.is_some()
+            || self.claim.as_ref().map(|claim| &claim.id) != call.claim.as_ref()
+            || matches!(
+                self.snapshot.state,
+                TaskState::Completed | TaskState::Canceled
+            )
+        {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        let saved = self.server.iter().chain(&self.client).find_map(|event| {
+            match event.evidence.as_ref() {
+                Some(TaskEvidence::ImageBuild { receipt, .. }) => Some(receipt.as_str()),
+                _ => None,
+            }
+        });
+        if saved != Some(receipt) {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        let input = match action {
+            ImageBuildAction::Submit(fingerprint) => Some(fingerprint.to_owned()),
+            _ if operation == TaskOperation::Build => Some(
+                self.server
+                    .iter()
+                    .find_map(|event| match &event.evidence {
+                        Some(TaskEvidence::ImageBuild {
+                            receipt: saved,
+                            input,
+                            ..
+                        }) if saved == receipt => input.clone(),
+                        _ => None,
+                    })
+                    .ok_or_else(|| invalid("the image build has no verified submission input"))?,
+            ),
+            _ => None,
+        };
+        self.record(
+            now,
+            TaskStep::Build,
+            TaskState::Running,
+            Some(TaskEvidence::ImageBuild {
+                receipt: receipt.to_owned(),
+                status: None,
+                input: input.clone(),
+            }),
+            None,
+        )?;
+        Ok(input)
+    }
+
+    pub(super) fn observe_image_build(
+        &mut self,
+        call: &HistoryCall,
+        receipt: &str,
+        input: Option<&str>,
+        status: Option<crate::shared::task_history::ImageBuildStatus>,
+        now: u64,
+    ) -> SandboxResult<()> {
+        use crate::shared::task_history::ImageBuildStatus;
+
+        let original = call.claim.is_none()
+            && self
+                .claim
+                .as_ref()
+                .is_some_and(|claim| claim.previous == TaskState::Running);
+        if call.id != self.snapshot.descriptor.id
+            || (!original && self.claim.as_ref().map(|claim| &claim.id) != call.claim.as_ref())
+            || !self.server.iter().any(|event| {
+                event.step == TaskStep::Build && event.state == TaskState::Running
+                    && matches!(&event.evidence, Some(TaskEvidence::ImageBuild { receipt: saved, .. }) if saved == receipt)
+            })
+        {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        let (state, reason) = match status {
+            Some(ImageBuildStatus::Running) => (TaskState::Waiting, None),
+            Some(ImageBuildStatus::Ready) => (TaskState::Completed, None),
+            Some(ImageBuildStatus::Canceled) => (TaskState::Canceled, Some(TaskReason::Canceled)),
+            Some(
+                ImageBuildStatus::Failed | ImageBuildStatus::TimedOut | ImageBuildStatus::Expired,
+            ) => (TaskState::Failed, Some(TaskReason::RequestFailed)),
+            None => (TaskState::Blocked, Some(TaskReason::ProviderOutcomeUnknown)),
+        };
+        self.record(
+            now,
+            TaskStep::Build,
+            state,
+            Some(TaskEvidence::ImageBuild {
+                receipt: receipt.to_owned(),
+                status,
+                input: input.map(str::to_owned),
+            }),
+            reason,
+        )
+    }
+}
+
 /// One immutable authenticated subject within the verified task scope.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct HistoryAuthority {

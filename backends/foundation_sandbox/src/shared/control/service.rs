@@ -17,6 +17,8 @@ use foundation_errstacks::ErrorTrace;
 use futures::future::{select, Either};
 use futures::{Stream as FuturesStream, StreamExt};
 
+#[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
+use super::history::ImageBuildAction;
 #[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
 use super::history::{HistoryCall, RemoteAction, RemoteOutcome, RemoteTarget};
 #[cfg(not(target_family = "wasm"))]
@@ -1173,6 +1175,12 @@ impl SandboxService for ControlService {
             )
             .into());
         };
+        let input = crate::native::images::build::admission::input_fingerprint(&begin.context)
+            .map_err(|error| self.connect_error(&error))?;
+        let history = self
+            .begin_image_build_history(&ctx, &begin.operation, ImageBuildAction::Submit(&input))
+            .await
+            .map_err(|error| self.connect_error(&error))?;
         let body = requests.map(|frame| match frame? {
             ImageBuildUpload::Chunk(bytes) => Ok(WorkloadUpload::Chunk(bytes)),
             ImageBuildUpload::Begin(_) => Err(ConnectError::new(
@@ -1181,7 +1189,8 @@ impl SandboxService for ControlService {
             )
             .into()),
         });
-        self.image_builds
+        let result = self
+            .image_builds
             .accept(
                 host.clone(),
                 Arc::clone(&self.control),
@@ -1190,7 +1199,18 @@ impl SandboxService for ControlService {
                 Box::pin(body),
                 &self.limits,
             )
-            .await
+            .await;
+        if let Some(history) = history {
+            let event = result
+                .as_ref()
+                .ok()
+                .map(|_| crate::shared::rpc::image_build::ImageBuildEvent::Running);
+            history
+                .observe(event.as_ref())
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+        }
+        result
             .map(Response::new)
             .map_err(|error| self.connect_error(&error))
     }
@@ -1216,11 +1236,29 @@ impl SandboxService for ControlService {
             .workloads
             .as_ref()
             .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
-        let (status, completion) = self
-            .image_builds
-            .status(host, &owner, &request.msg, false)
+        let history = self
+            .begin_image_build_history(&ctx, &request.msg, ImageBuildAction::Read)
             .await
             .map_err(|error| self.connect_error(&error))?;
+        let result = self
+            .image_builds
+            .status(
+                host,
+                &owner,
+                &request.msg,
+                history.as_ref().and_then(|history| history.input()),
+                false,
+            )
+            .await;
+        if result.is_err() {
+            if let Some(history) = history.as_ref() {
+                history
+                    .observe(None)
+                    .await
+                    .map_err(|error| self.connect_error(&error))?;
+            }
+        }
+        let (status, completion) = result.map_err(|error| self.connect_error(&error))?;
         let terminal = futures::stream::iter(completion).then(|done| async move {
             done.await.map_err(|_| {
                 ConnectError::new(
@@ -1230,9 +1268,23 @@ impl SandboxService for ControlService {
                 .into()
             })
         });
-        Ok(Box::pin(
-            futures::stream::once(async move { Ok(status) }).chain(terminal),
-        ))
+        let history = history.map(Arc::new);
+        let maximum = self.limits.max_error_message;
+        let events = futures::stream::once(async move { Ok(status) })
+            .chain(terminal)
+            .then(move |item| {
+                let history = history.clone();
+                async move {
+                    if let Some(history) = history {
+                        history
+                            .observe(item.as_ref().ok())
+                            .await
+                            .map_err(|error| error.current_context().to_connect(maximum))?;
+                    }
+                    item
+                }
+            });
+        Ok(Box::pin(events))
     }
 
     #[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
@@ -1248,21 +1300,45 @@ impl SandboxService for ControlService {
             .workloads
             .as_ref()
             .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
-        let (status, completion) = self
-            .image_builds
-            .status(host, &owner, &request.msg, true)
+        let history = self
+            .begin_image_build_history(&ctx, &request.msg, ImageBuildAction::Cancel)
             .await
             .map_err(|error| self.connect_error(&error))?;
-        match completion {
-            Some(done) => done.await.map(Response::new).map_err(|_| {
+        let result = self
+            .image_builds
+            .status(
+                host,
+                &owner,
+                &request.msg,
+                history.as_ref().and_then(|history| history.input()),
+                true,
+            )
+            .await;
+        if result.is_err() {
+            if let Some(history) = history.as_ref() {
+                history
+                    .observe(None)
+                    .await
+                    .map_err(|error| self.connect_error(&error))?;
+            }
+        }
+        let (status, completion) = result.map_err(|error| self.connect_error(&error))?;
+        let result = match completion {
+            Some(done) => done.await.map_err(|_| {
                 ConnectError::new(
                     foundation_connectrpc::Code::Unavailable,
                     "the image build task stopped",
                 )
-                .into()
             }),
-            None => Ok(Response::new(status)),
+            None => Ok(status),
+        };
+        if let Some(history) = history {
+            history
+                .observe(result.as_ref().ok())
+                .await
+                .map_err(|error| self.connect_error(&error))?;
         }
+        result.map(Response::new).map_err(Into::into)
     }
 
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
@@ -1807,6 +1883,13 @@ pub struct SandboxRpcClient {
     client: Arc<SandboxServiceClient>,
     limits: crate::shared::limits::SandboxLimits,
     authority: String,
+    #[cfg(all(
+        unix,
+        feature = "deploy-cloudflare-cli",
+        feature = "images",
+        feature = "workload-delivery"
+    ))]
+    token: Option<Secret>,
     /// Runs the exec input and timeout futures on the host coroutine when this
     /// client hands out a remote handle (#1404).
     host_spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
@@ -1856,7 +1939,35 @@ impl SandboxRpcClient {
             client: Arc::new(client),
             limits,
             authority: authority.to_string(),
+            #[cfg(all(
+                unix,
+                feature = "deploy-cloudflare-cli",
+                feature = "images",
+                feature = "workload-delivery"
+            ))]
+            token: None,
             host_spawn: None,
+        }
+    }
+
+    /// Give a verified operation the same transport and authorization.
+    #[cfg(all(
+        unix,
+        feature = "deploy-cloudflare-cli",
+        feature = "images",
+        feature = "workload-delivery"
+    ))]
+    pub(crate) fn with_task_context(&self, ctx: Ctx) -> Self {
+        let client = Self::with_authority(
+            ctx,
+            self.transport.clone(),
+            self.limits.clone(),
+            &self.authority,
+        )
+        .with_host_spawn(self.host_spawn.clone());
+        match self.token.as_ref() {
+            Some(token) => client.with_token(token.clone()),
+            None => client,
         }
     }
 
@@ -1894,6 +2005,13 @@ impl SandboxRpcClient {
             client: Arc::new(client),
             limits: self.limits,
             authority: self.authority,
+            #[cfg(all(
+                unix,
+                feature = "deploy-cloudflare-cli",
+                feature = "images",
+                feature = "workload-delivery"
+            ))]
+            token: Some(token),
             host_spawn: self.host_spawn,
         }
     }

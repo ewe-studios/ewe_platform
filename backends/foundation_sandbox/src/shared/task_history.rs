@@ -163,6 +163,12 @@ pub enum TaskReason {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum TaskEvidence {
+    ImageBuild {
+        receipt: String,
+        status: Option<ImageBuildStatus>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        input: Option<String>,
+    },
     Listed {
         count: u64,
     },
@@ -224,6 +230,18 @@ pub enum TaskEvidence {
     Removed {
         id: SandboxId,
     },
+}
+
+/// The safe status of a retained image build.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImageBuildStatus {
+    Running,
+    Ready,
+    Failed,
+    Canceled,
+    TimedOut,
+    Expired,
 }
 
 /// One ordered event from a writer.
@@ -333,6 +351,10 @@ impl TaskEvidence {
             | Self::Receipt { .. }
             | Self::Removed { .. }
             | Self::Previous { .. } => true,
+            Self::ImageBuild { receipt, input, .. } => {
+                crate::shared::rpc::image_build::ImageBuildOperation::valid_receipt(receipt)
+                    && input.as_deref().is_none_or(digest)
+            }
             Self::HttpStatus { code } => (100..=599).contains(code),
             Self::ProjectRevision {
                 project,

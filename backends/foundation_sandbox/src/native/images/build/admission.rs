@@ -121,11 +121,7 @@ fn io(op: &str, error: impl std::fmt::Display) -> SandboxError {
 }
 
 fn record_name(id: &str) -> SandboxResult<String> {
-    if id.len() != 32
-        || !id
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
-    {
+    if !ImageBuildOperation::valid_receipt(id) {
         return Err(invalid(
             "use 32 lowercase hexadecimal characters for the operation identifier",
         )
@@ -183,6 +179,23 @@ fn match_input(record: &Record, owner: &WorkloadCaller, fingerprint: &str) -> Sa
         return Err(invalid("the operation identifier already has different input").into());
     }
     Ok(())
+}
+
+pub(crate) fn input_fingerprint(begin: &WorkloadBegin) -> SandboxResult<String> {
+    let identity =
+        serde_json::to_vec(begin).map_err(|error| io("identify image build input", error))?;
+    Ok(format!("{:x}", Sha256::digest(identity)))
+}
+
+fn authorize_status(
+    record: &Record,
+    owner: &WorkloadCaller,
+    expected: Option<&str>,
+) -> SandboxResult<()> {
+    match expected {
+        Some(fingerprint) => match_input(record, owner, fingerprint),
+        None => authorize(record, owner),
+    }
 }
 
 async fn prepare(
@@ -250,9 +263,7 @@ impl AcceptedImageBuilds {
             context: begin,
         } = request;
         let name = record_name(&operation.id)?;
-        let identity =
-            serde_json::to_vec(&begin).map_err(|error| io("identify image build input", error))?;
-        let fingerprint = format!("{:x}", Sha256::digest(identity));
+        let fingerprint = input_fingerprint(&begin)?;
         let records = registry(&ctx)?;
         if let Some(existing) = read(&records, &name).await? {
             match_input(&existing, &owner, &fingerprint)?;
@@ -372,6 +383,7 @@ impl AcceptedImageBuilds {
         ctx: &Ctx,
         owner: &WorkloadCaller,
         operation: &ImageBuildOperation,
+        expected: Option<&str>,
         cancel: bool,
     ) -> SandboxResult<(ImageBuildEvent, Option<Completion>)> {
         let name = record_name(&operation.id)?;
@@ -381,7 +393,7 @@ impl AcceptedImageBuilds {
             .ok_or_else(|| SandboxError::NotFound {
                 what: "image build operation".into(),
             })?;
-        authorize(&record, owner)?;
+        authorize_status(&record, owner, expected)?;
         if let Some(result) = completed(ctx, &record) {
             if result == ImageBuildEvent::Expired && record.result != ImageBuildEvent::Expired {
                 let expired = Record {
@@ -410,7 +422,7 @@ impl AcceptedImageBuilds {
         let record = read(&records, &name)
             .await?
             .ok_or_else(|| invalid("missing accepted build"))?;
-        authorize(&record, owner)?;
+        authorize_status(&record, owner, expected)?;
         let result = completed(ctx, &record).unwrap_or_else(|| ImageBuildEvent::Failed {
             message: "the host interrupted the accepted build".into(),
         });

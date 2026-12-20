@@ -205,6 +205,81 @@ impl NativeOperation {
     }
 }
 
+#[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
+pub(super) mod image {
+    use foundation_connectrpc::RpcCtx;
+
+    use super::NativeHistory;
+    use crate::shared::control::history::{timestamp_ms, HistoryCall, ImageBuildAction};
+    use crate::shared::control::ControlService;
+    use crate::shared::error::SandboxResult;
+    use crate::shared::rpc::image_build::{ImageBuildEvent, ImageBuildOperation};
+    use crate::shared::task_history::ImageBuildStatus;
+
+    pub(in crate::shared::control) struct ImageBuildHistory {
+        history: NativeHistory,
+        call: HistoryCall,
+        receipt: String,
+        input: Option<String>,
+    }
+
+    impl ControlService {
+        pub(in crate::shared::control) async fn begin_image_build_history(
+            &self,
+            ctx: &RpcCtx,
+            operation: &ImageBuildOperation,
+            action: ImageBuildAction<'_>,
+        ) -> SandboxResult<Option<ImageBuildHistory>> {
+            let Some(call) = HistoryCall::from_rpc(ctx)? else {
+                return Ok(None);
+            };
+            let history = self.native_history(ctx)?;
+            let input = history
+                .update(&call.id, None, |record| {
+                    record.begin_image_build(&call, &operation.id, action, timestamp_ms(&ctx.ctx))
+                })
+                .await?;
+            Ok(Some(ImageBuildHistory {
+                history,
+                call,
+                receipt: operation.id.clone(),
+                input,
+            }))
+        }
+    }
+
+    impl ImageBuildHistory {
+        pub(in crate::shared::control) fn input(&self) -> Option<&str> {
+            self.input.as_deref()
+        }
+
+        pub(in crate::shared::control) async fn observe(
+            &self,
+            event: Option<&ImageBuildEvent>,
+        ) -> SandboxResult<()> {
+            let status = event.map(|event| match event {
+                ImageBuildEvent::Running => ImageBuildStatus::Running,
+                ImageBuildEvent::Ready { .. } => ImageBuildStatus::Ready,
+                ImageBuildEvent::Failed { .. } => ImageBuildStatus::Failed,
+                ImageBuildEvent::Cancelled => ImageBuildStatus::Canceled,
+                ImageBuildEvent::TimedOut => ImageBuildStatus::TimedOut,
+                ImageBuildEvent::Expired => ImageBuildStatus::Expired,
+            });
+            self.history
+                .update(&self.call.id, None, |record| {
+                    record.observe_image_build(
+                        &self.call,
+                        &self.receipt,
+                        self.input(),
+                        status,
+                        timestamp_ms(&self.history.ctx),
+                    )
+                })
+                .await
+        }
+    }
+}
+
 #[cfg(feature = "workload-delivery")]
 mod activation {
     use foundation_connectrpc::RpcCtx;

@@ -891,9 +891,9 @@ fn command_task<'a>(
                 ImageCommand::Rm(_) => TaskOperation::Remove,
                 ImageCommand::Import(_) => TaskOperation::Upload,
                 #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
-                ImageCommand::BuildResult(_) => TaskOperation::Fetch,
-                #[cfg(all(feature = "workload-delivery", feature = "workload-client"))]
-                ImageCommand::BuildCancel(_) => TaskOperation::Cleanup,
+                ImageCommand::BuildRemote(_)
+                | ImageCommand::BuildResult(_)
+                | ImageCommand::BuildCancel(_) => return None,
                 _ => TaskOperation::Build,
             };
             (Some(HostName::local()), None, operation)
@@ -3430,18 +3430,42 @@ pub(super) async fn direct_rpc_client(
     args: &ConnectArgs,
     limits: &SandboxLimits,
 ) -> Result<SandboxRpcClient, i32> {
+    open_direct_client(ctx, args, limits)
+        .await
+        .map(|connection| connection.0)
+}
+
+pub(super) async fn open_direct_client(
+    ctx: &Ctx,
+    args: &ConnectArgs,
+    limits: &SandboxLimits,
+) -> Result<
+    (
+        SandboxRpcClient,
+        Option<crate::shared::task_history::TaskCaller>,
+    ),
+    i32,
+> {
+    use crate::native::connect::ConnectAddr;
+    use crate::shared::task_history::TaskCaller;
+
     let Some(value) = resolve_connect(args) else {
         return Err(usage("--connect or EWE_SANDBOX_CONNECT is needed"));
     };
     let addr = parse_connect(&value).map_err(|error| usage(&error))?;
+    let socket = matches!(addr, ConnectAddr::Unix(_));
     let mut client = SandboxRpcClient::connect(ctx.clone(), addr, limits.clone())
         .map_err(|error| failure(&error))?;
-    if let Some(token) =
-        read_token(ctx, args.token_file.as_deref(), limits.max_error_message).await?
-    {
+    let token = read_token(ctx, args.token_file.as_deref(), limits.max_error_message).await?;
+    let caller = if socket {
+        Some(TaskCaller::Local)
+    } else {
+        token.as_ref().map(|_| TaskCaller::Bearer)
+    };
+    if let Some(token) = token {
         client = client.with_token(token);
     }
-    Ok(client)
+    Ok((client, caller))
 }
 
 /// The bearer token: the file first, then the environment variable.

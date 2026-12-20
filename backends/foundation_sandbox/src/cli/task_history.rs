@@ -8,6 +8,8 @@ use foundation_tasks::TaskError;
 
 use crate::host_client::{FileHostRegistry, HostEndpoint, HostName, NamedHostClient};
 use crate::native::task_history::{TaskRecord, TaskRun, TaskStore, TaskStoreError};
+#[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+use crate::shared::control::SandboxRpcClient;
 use crate::shared::control::{record::created_unix_ms, SandboxProvider};
 use crate::shared::ids::SlaveName;
 use crate::shared::limits::SandboxLimits;
@@ -20,6 +22,9 @@ use crate::shared::task_history::{
 /// Inspect retained sandbox operations.
 #[derive(Debug, Args)]
 pub struct TasksArgs {
+    #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+    #[command(flatten)]
+    direct: super::sandbox::ConnectArgs,
     #[command(subcommand)]
     command: Command,
 }
@@ -64,6 +69,8 @@ struct History {
     endpoint: Option<HostEndpoint>,
     store: Arc<TaskStore>,
     remote: Option<Arc<dyn SandboxProvider>>,
+    #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+    direct: Option<Arc<SandboxRpcClient>>,
 }
 
 impl History {
@@ -104,7 +111,60 @@ impl History {
             endpoint,
             store: Arc::new(TaskStore::new(ctx, files, limits)),
             remote,
+            #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+            direct: None,
         })
+    }
+
+    #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+    async fn open_direct(
+        ctx: &Ctx,
+        client: Arc<SandboxRpcClient>,
+        caller: Option<TaskCaller>,
+        probe: &crate::shared::rpc::messages::ProbeResponse,
+        limits: &SandboxLimits,
+    ) -> Result<Option<Self>, TaskError> {
+        let Some((plane, caller)) = probe
+            .host_identity
+            .clone()
+            .zip(caller)
+            .filter(|_| probe.personal_host.is_none())
+        else {
+            return Ok(None);
+        };
+        let result = client
+            .task_history_list(TaskHistoryQuery {
+                after: None,
+                workload: None,
+                limit: 1,
+            })
+            .await;
+        if let Err(error) = result {
+            if error.current_context().code() == foundation_connectrpc::Code::Unimplemented
+                || matches!(
+                    error.current_context(),
+                    crate::shared::error::SandboxError::HostNotConfigured
+                )
+            {
+                return Ok(None);
+            }
+            return Err(TaskError::operation(error));
+        }
+        let files = super::hosts::host_files(ctx)
+            .await
+            .map_err(TaskError::operation)?;
+        Ok(Some(Self {
+            scope: TaskScope {
+                plane,
+                personal: None,
+                caller,
+            },
+            host: "direct".parse().map_err(TaskError::operation)?,
+            endpoint: None,
+            store: Arc::new(TaskStore::new(ctx, files, limits)),
+            remote: Some(client.clone()),
+            direct: Some(client),
+        }))
     }
 
     async fn list(
@@ -112,11 +172,15 @@ impl History {
         workload: Option<&SlaveName>,
         limits: &SandboxLimits,
     ) -> Result<Vec<TaskRecord>, TaskError> {
-        let mut records = self
-            .store
-            .list(&self.scope)
-            .await
-            .map_err(TaskError::operation)?;
+        // The server keeps bearer subjects separate within one public caller kind.
+        let mut records = if self.scope.caller == TaskCaller::Bearer {
+            Vec::new()
+        } else {
+            self.store
+                .list(&self.scope)
+                .await
+                .map_err(TaskError::operation)?
+        };
         if let Some(remote) = &self.remote {
             let mut after = None;
             loop {
@@ -168,6 +232,9 @@ impl History {
     }
 
     async fn find(&self, id: &TaskId) -> Result<TaskRecord, TaskError> {
+        if self.scope.caller == TaskCaller::Bearer {
+            return self.find_remote(id).await;
+        }
         if let Some(record) = self
             .store
             .read(&self.scope, id)
@@ -189,6 +256,10 @@ impl History {
             }
             return Ok(record);
         }
+        self.find_remote(id).await
+    }
+
+    async fn find_remote(&self, id: &TaskId) -> Result<TaskRecord, TaskError> {
         let remote = self
             .remote
             .as_ref()
@@ -206,18 +277,22 @@ impl History {
         if reply.snapshot.descriptor.scope != self.scope || &reply.snapshot.descriptor.id != id {
             return Err(TaskError::operation(TaskStoreError::Conflict));
         }
-        self.store
+        let saved = self
+            .store
             .import(reply.snapshot.descriptor.clone())
             .await
             .map_err(TaskError::operation)?;
-        let run = TaskRun::recover(
+        match TaskRun::recover(
             self.store.clone(),
             reply.snapshot.descriptor,
             self.remote.clone(),
         )
         .await
-        .map_err(TaskError::operation)?;
-        run.sync().await.map_err(TaskError::operation)
+        {
+            Ok(run) => run.sync().await.map_err(TaskError::operation),
+            Err(TaskStoreError::Busy) => Ok(saved),
+            Err(error) => Err(TaskError::operation(error)),
+        }
     }
 }
 
@@ -281,6 +356,21 @@ async fn begin(
     Ok(scope)
 }
 
+#[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+pub(super) async fn start_image_operation(
+    ctx: &Ctx,
+    limits: &SandboxLimits,
+    client: Arc<SandboxRpcClient>,
+    caller: Option<TaskCaller>,
+    probe: &crate::shared::rpc::messages::ProbeResponse,
+    operation: TaskOperation,
+) -> Result<Ctx, TaskError> {
+    if let Some(history) = History::open_direct(ctx, client, caller, probe, limits).await? {
+        return begin(ctx, &history, None, operation, None).await;
+    }
+    start_local(ctx, limits, None, operation).await
+}
+
 /// Record an operation that runs directly on this operator.
 pub(super) async fn start_local(
     ctx: &Ctx,
@@ -312,6 +402,7 @@ fn requires_remote_outcome(operation: TaskOperation) -> bool {
             | TaskOperation::Run
             | TaskOperation::Exec
             | TaskOperation::Cleanup
+            | TaskOperation::Build
     )
 }
 
@@ -360,7 +451,7 @@ pub(super) async fn finish(ctx: &Ctx, success: bool) -> Result<(), TaskError> {
 }
 
 pub(super) async fn dispatch(ctx: &Ctx, args: TasksArgs, limits: &SandboxLimits) -> i32 {
-    match run(ctx, args.command, limits).await {
+    match run(ctx, args, limits).await {
         Ok(()) => 0,
         Err(error) => {
             eprintln!("ewe_sandbox tasks: {error}");
@@ -369,24 +460,16 @@ pub(super) async fn dispatch(ctx: &Ctx, args: TasksArgs, limits: &SandboxLimits)
     }
 }
 
-async fn run(ctx: &Ctx, command: Command, limits: &SandboxLimits) -> Result<(), TaskError> {
-    let host = match &command {
+async fn run(ctx: &Ctx, args: TasksArgs, limits: &SandboxLimits) -> Result<(), TaskError> {
+    let host = match &args.command {
         Command::List { host, .. } => host.as_ref(),
         Command::Show(selection)
         | Command::Resume(selection)
         | Command::Retry(selection)
         | Command::Cancel(selection) => selection.host.as_ref(),
     };
-    let client = super::hosts::client(ctx, limits)
-        .await
-        .map_err(TaskError::operation)?;
-    let history = History::open(
-        ctx,
-        &client,
-        host.cloned().unwrap_or_else(HostName::local),
-        limits,
-    )
-    .await?;
+    let history = task_command_history(ctx, &args, host, limits).await?;
+    let command = args.command;
     match command {
         Command::List {
             workload,
@@ -450,6 +533,45 @@ async fn run(ctx: &Ctx, command: Command, limits: &SandboxLimits) -> Result<(), 
     Ok(())
 }
 
+async fn task_command_history(
+    ctx: &Ctx,
+    args: &TasksArgs,
+    host: Option<&HostName>,
+    limits: &SandboxLimits,
+) -> Result<History, TaskError> {
+    #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+    {
+        if args.direct.connect.is_some() || args.direct.token_file.is_some() {
+            if host.is_some() {
+                return Err(TaskError::operation("choose --host or --connect"));
+            }
+            let (client, caller) = super::sandbox::open_direct_client(ctx, &args.direct, limits)
+                .await
+                .map_err(|_| TaskError::operation("open the explicit image build host"))?;
+            let probe = client.probe_info().await.map_err(TaskError::operation)?;
+            return History::open_direct(ctx, Arc::new(client), caller, &probe, limits)
+                .await?
+                .ok_or_else(|| {
+                    TaskError::operation(
+                        "the explicit connection has no verified task history scope",
+                    )
+                });
+        }
+    }
+    #[cfg(not(all(unix, feature = "images", feature = "workload-delivery")))]
+    let _ = args;
+    let client = super::hosts::client(ctx, limits)
+        .await
+        .map_err(TaskError::operation)?;
+    History::open(
+        ctx,
+        &client,
+        host.cloned().unwrap_or_else(HostName::local),
+        limits,
+    )
+    .await
+}
+
 async fn recover(
     ctx: &Ctx,
     history: &History,
@@ -467,6 +589,13 @@ async fn recover(
         && current.recovery.is_none()
     {
         return Err(TaskError::operation(TaskStoreError::Complete));
+    }
+    #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+    if history.direct.is_some()
+        && current.descriptor.operation == TaskOperation::Fetch
+        && action == TaskRecovery::Cancel
+    {
+        return Err(TaskError::operation("cancel the original image build task"));
     }
     if action == TaskRecovery::Cancel && current.recovery.is_none() {
         history
@@ -498,6 +627,10 @@ async fn recover(
     if history.remote.is_some() {
         scoped.store(id.clone());
         scoped.store(history.scope.clone());
+    }
+    #[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+    if let Some(client) = &history.direct {
+        return recover_image(&scoped, task, history, &current, client, action).await;
     }
     super::deploy::install_worker_deployer(&scoped, limits);
     let client = super::hosts::client(&scoped, limits)
@@ -536,6 +669,111 @@ async fn recover(
     let current = task.sync().await.map_err(TaskError::operation)?;
     let released = release_claim(history, task, &current, &claim).await;
     result.and(released)
+}
+
+#[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+async fn recover_image(
+    ctx: &Ctx,
+    task: TaskRun,
+    history: &History,
+    current: &TaskRecord,
+    client: &SandboxRpcClient,
+    action: TaskRecovery,
+) -> Result<(), TaskError> {
+    let receipt = current
+        .server_events
+        .iter()
+        .chain(&current.client_events)
+        .find_map(|event| match event.evidence.as_ref() {
+            Some(TaskEvidence::ImageBuild { receipt, .. }) => Some(receipt.clone()),
+            _ => None,
+        })
+        .ok_or_else(|| TaskError::operation("the task has no image build receipt"))?;
+    let snapshot = current
+        .remote
+        .as_ref()
+        .ok_or_else(|| TaskError::operation(TaskStoreError::Remote))?;
+    let terminal = matches!(snapshot.state, TaskState::Completed | TaskState::Canceled);
+    if terminal && current.recovery.is_none() {
+        return confirm_image_terminal(ctx, &task, current, &receipt, snapshot.state, action).await;
+    }
+    let claim = task
+        .recovery_intent(ctx, action)
+        .await
+        .map_err(TaskError::operation)?;
+    client
+        .task_history_recover(TaskHistoryRecoverRequest {
+            id: task.id().clone(),
+            expected_revision: snapshot.revision,
+            action,
+            claim: claim.clone(),
+        })
+        .await
+        .map_err(TaskError::operation)?;
+    task.sync().await.map_err(TaskError::operation)?;
+    let result = if terminal {
+        confirm_image_terminal(ctx, &task, current, &receipt, snapshot.state, action).await
+    } else {
+        ctx.store(TaskClaim(claim.clone()));
+        let client = client.with_task_context(ctx.clone());
+        let operation = crate::shared::rpc::image_build::ImageBuildOperation { id: receipt };
+        super::image_build_service::recover_receipt(ctx, &task, &client, operation, action).await
+    };
+    task.mark_release_ready(&claim)
+        .await
+        .map_err(TaskError::operation)?;
+    let current = task.sync().await.map_err(TaskError::operation)?;
+    let released = release_claim(history, task, &current, &claim).await;
+    result.and(released)
+}
+
+#[cfg(all(unix, feature = "images", feature = "workload-delivery"))]
+async fn confirm_image_terminal(
+    ctx: &Ctx,
+    task: &TaskRun,
+    current: &TaskRecord,
+    receipt: &str,
+    state: TaskState,
+    action: TaskRecovery,
+) -> Result<(), TaskError> {
+    use crate::shared::task_history::ImageBuildStatus;
+
+    let status = if state == TaskState::Completed {
+        ImageBuildStatus::Ready
+    } else {
+        ImageBuildStatus::Canceled
+    };
+    let evidence = current
+        .server_events
+        .iter()
+        .rev()
+        .find_map(|event| {
+            if let Some(
+                evidence @ TaskEvidence::ImageBuild {
+                    receipt: saved,
+                    status: Some(observed),
+                    ..
+                },
+            ) = event.evidence.as_ref()
+            {
+                if saved == receipt && *observed == status && event.state == state {
+                    return Some(evidence.clone());
+                }
+            }
+            None
+        })
+        .ok_or_else(|| TaskError::operation(TaskStoreError::Conflict))?;
+    if current.state != state {
+        task.event(ctx, TaskStep::Build, state, Some(evidence), None)
+            .await
+            .map_err(TaskError::operation)?;
+        task.sync().await.map_err(TaskError::operation)?;
+    }
+    if state == TaskState::Completed && action == TaskRecovery::Cancel {
+        return Err(TaskError::operation(TaskStoreError::Complete));
+    }
+    println!("{receipt} {status:?}");
+    Ok(())
 }
 
 async fn reconcile_closed_task(

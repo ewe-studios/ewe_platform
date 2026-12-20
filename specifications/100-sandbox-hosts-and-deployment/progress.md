@@ -3082,3 +3082,24 @@ connections. Project registration, provisioning, and builds use local
 history and their existing journals. Commands with absent receipts or private
 inputs require their original workflow.
 [Task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)
+
+
+## Native image build task recovery
+
+An explicit image build connection saves client and control plane events under
+the host identity and verified caller. The original receipt identifies the
+accepted build. Resume and retry read that receipt. Cancellation checks the
+accepted input before it sends a cancellation request.
+
+The macOS fixture verifies the commands on a Unix socket. A separate bearer
+listener verifies caller isolation. The native listener passes the verified
+state store into each request. The listener sets the local caller only on the
+owner-only Unix socket.
+[Listener issue](https://github.com/ewe-studios/ewe_platform/issues/2746)
+[Input issue](https://github.com/ewe-studios/ewe_platform/issues/2748)
+[Image build guide](../../backends/foundation_sandbox/docs/guides/how-to-build-images-on-a-sandbox-host.md)
+
+The image command fixtures use a private task registry. The focused macOS
+listener and local archive checks pass. The control-only build, Worker check,
+and sandbox lint also pass.
+[Fixture issue](https://github.com/ewe-studios/ewe_platform/issues/2749)
