@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+Some draft tests exist only in the local checkout. The component review identifies them without links to unpublished files.
+A shared example can need a sequence of actions. History needs undo and redo checks. Touch selection needs input on a touch surface.
+
 A seek before the start of the file can wrap to a large positive offset. Check signed addition before updating the position.
 Test the cursor and file content after the error.
 

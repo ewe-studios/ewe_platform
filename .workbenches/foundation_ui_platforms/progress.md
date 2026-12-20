@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The [component review](checks/explorer-coverage/component-review.md) covers all 118 component stories. The four review files contain 676 links to local records and source files.
+All link paths resolve. The review separates local drafts from published examples. Execution and visual verification continue.
+
 The native library passes the focused strict check on macOS. Four test targets pass 79 tests. One privileged network test stays disabled.
 The new seek test checks the cursor and the file after an invalid position.
 The three workers review stories 02 to 40, 41 to 79 and 80 to 119 against the updated specifications.
