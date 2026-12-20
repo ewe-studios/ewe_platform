@@ -9,6 +9,9 @@ All 87 native checks and five shared checks pass. Tab and Shift-Tab show the foc
 
 The desktop gallery has all ten Bubble sections. The editable preview keeps its own reaction count and Reset action.
 
+All 76 Explorer checks pass. The story check reports no problems. Both desktop windows connect to the same server on port 8191.
+The Mac session is locked. Compare the live images, browser launch and accessible tooltip before closing the review.
+
 ## Breadcrumb desktop on 20 December 2026
 
 All 80 native tests and four shared checks pass. The simulated frames start at rows 203 and 359. All 30 path checks pass.

@@ -826,3 +826,7 @@ The native checks cover both focus directions and single activation. The gallery
 ## 193 · active
 
 All ten groups render in both modes. The Mac lock prevents live comparison.
+
+## 194 · active
+
+All 76 Explorer checks pass. Both clients connect to port 8191. Live comparison needs the unlocked desktop. Review Button next.

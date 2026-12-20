@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1106,
+  "revision": 1108,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -780,9 +780,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Worker /root/attachment_tests verifies bubble-tests for issue 2592 on the Mac.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -826,7 +826,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 193,
+    "revision": 194,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -867,9 +867,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 513,
-    "last_event": 219,
-    "reviewed_through": 219,
+    "sequence": 514,
+    "last_event": 220,
+    "reviewed_through": 220,
     "remaining_work": "ready",
     "events": []
   }

@@ -10,6 +10,8 @@ A hover group must preserve the absolute position of its indicator. Check press 
 
 The file tile measures 190 by 60 points. Limit the filename to its 112-point column to keep the text inside the tile.
 
+The guide check observes one browser request. It cannot confirm a visible browser window.
+
 ## Breadcrumb desktop on 20 December 2026
 
 The description wraps when it shares a row with Back. The extra line moves both frames down 21 points.

@@ -15,7 +15,8 @@ Run the shared examples (`backends/foundation_ui/examples/component_explorer/tes
 Run this command at the worktree root.
 
 ```sh
-cargo test --locked -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- bubble:: expanding_the_review_shows_the_menu_advice collapsing_the_review_keeps_the_opening_line
+cargo test --locked -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- bubble:: bubble_integration:: expanding_the_review_shows_the_menu_advice collapsing_the_review_keeps_the_opening_line replay_the_frame_sequence_for_all_twenty_eight_panels --test-threads=1
+cargo test --locked -p component_explorer --features desktop-headless-acceptance --test integration -- signed_bubble message_details_use_named_document_and_conversation_actions local_collection_interrupt_and_message_panels_open_all_twenty_eight_details --test-threads=1
 ```
 
 Each mode has 30 Bubble cases and two disclosure workflow cases. A fresh window opens for each case.
@@ -60,18 +61,24 @@ The sparkle is text. Check documentation activation separately with guide_destin
 Use like_by_space for Space after the first stop. Use like_by_pointer for the click.
 Check hover and departure separately with like_hint and leave_like, read_time and leave_read_indicator, error_hint and leave_error_control.
 
-## Current difference
+## Cross-section checks
 
-The existing Explorer shows one reply with Like and Reset. Kit shows ten sections.
-The Kit example has no reaction toggle. Only Show more and Show less change the review text.
-The original Kit images and the source agree on the reaction counts. Both images show resting states.
-Keep the product check open until each mode shows the required results.
+1. Start at Back. Press Tab five times and activate Show error details. Check Enter and Space separately.
+2. Activate the read indicator. Verify that the check remains and no failure opens.
+3. Expand the review. Open the failure and press Escape. Repeat with a click outside the popup.
+4. After each dismissal, check both extra sentences, Show less and both reaction counts.
+5. Activate Open report and the guide in turn. Repeat the pair. Each guide activation requests one visit to https://gpui-kit.com/.
+6. Change Like in the editable preview. Open the fixed gallery, then return. Check focus and reset the preview.
+7. Check all ten frame widths and the centered 680-point columns.
+8. Measure the guide and report. Check the eight-point link gap and both 12-point gaps.
+9. Press the primary pointer button on Show error details. Check the popup before and after releasing the button.
+10. Use signed actions to open the failure while the review stays expanded. Close the failure before collapsing the review.
 
 ## Evidence boundaries
 
 Use the 1141 × 1399 light window for the frame checks. The scroll case uses the same width and 530 pixels of height.
 Start at the failure message. Verify that scrolling moves the paragraph into view and leaves the whole tile visible.
-The driver checks the live painted surface and the accessible hint before and after pointer movement.
+The driver checks the painted surface and the visible hint text before and after pointer movement.
 The host rebuilds the accessibility tree in another window. A transient hint can be absent there.
 Record a missing accessible hint separately. Check the exact visible label and dismissal in the original window.
 
@@ -84,3 +91,20 @@ Record these live checks in each mode before closing the review.
 - Follow the documentation link in a browser. Verify that Open report creates no window, extra message or result.
 - Confirm the failure overlay has popover semantics. Check its attachment and dismissal on the live host.
 - Record the [base action](../../features/01-base.md) and [direction changes](../../features/02-styled-component.md) separately. The Kit gallery has static reactions.
+
+## Mac automated results on 20 December 2026
+
+All 76 focused tests pass. Each delivery mode passes 30 gallery cases and two disclosure workflows.
+Eight additional desktop checks each exercise Local and in-process Server.
+One shared panel sequence, two panel integration checks and one signed server session also pass.
+
+- All ten frames measure 854 points wide. Each centers its 680-point message column.
+- Each of the five Tab presses reveals the focused control without a browser request.
+- The guide requests one visit per activation. Open report requests none. The simulated host records requests without launching a browser.
+- The failure opens on press and stays open on release. Enter and Space also open it.
+- Both dismissal methods preserve the expanded text, Show less and both reaction counts.
+- The short-window test scrolls to a 190 by 60 tile and a separate 544 by 87 paragraph.
+- Reset clears the editable Like selection. The gallery reactions stay fixed.
+
+The original window supplies the visible hint text and painted bounds. The separate accessibility tree does not retain transient hover state.
+These automated checks leave live browser, accessibility and screenshot review separate.
