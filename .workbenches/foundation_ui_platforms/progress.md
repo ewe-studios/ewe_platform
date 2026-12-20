@@ -2,6 +2,10 @@
 
 ## Android bindings and strict Clippy checks
 
+Thirty focused tests pass for the package fixes. The clock check finds no violations.
+The Linux target passes the native file system and browser checks from the Mac.
+The default strict checks pass for seven packages. Selected feature combinations also pass.
+
 The hosted Plan and Android jobs pass at ed6d054c2. The wider package run exposes additional failures.
 The Mac passes nine browser tests and 20 mock session tests.
 The Linux target passes strict browser and desktop inspection checks from the Mac.

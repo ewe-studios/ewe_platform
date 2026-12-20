@@ -110,6 +110,8 @@ rcgen = { version = "0.14", default-features = false, features = ["ring", "pem",
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [target.'cfg(unix)'.dev-dependencies]
+# Select a provider for the peer certificate test when only the base Rustls feature is active.
+foundation_netio = { workspace = true, features = ["ssl-provider-ring"] }
 foundation_wireguard = { workspace = true, features = ["native-mesh"] }
 
 [features]

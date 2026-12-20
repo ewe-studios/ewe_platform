@@ -131,7 +131,7 @@ fn missing_credentials_are_reported_before_cargo_runs() {
     let diagnostic = String::from_utf8_lossy(&output.stderr);
     assert!(diagnostic.contains("Google Cloud test did not run"));
     assert!(!diagnostic.contains("mock-aws-secret"));
-    assert!(fixture.calls().is_empty());
+    assert_eq!(fixture.calls(), "");
 }
 
 #[test]
@@ -198,5 +198,5 @@ fn recovery_requires_exactly_one_provider() {
         .output()
         .expect("run simulated recovery selector");
     assert!(!output.status.success());
-    assert!(fixture.calls().is_empty());
+    assert_eq!(fixture.calls(), "");
 }

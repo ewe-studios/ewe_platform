@@ -89,7 +89,10 @@ fn tls_peer_certificates_reach_the_handler() {
     let ca_der: CertificateDer<'static> = ca_cert.der().clone();
     let client_der: CertificateDer<'static> = client_cert.der().clone();
 
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(
+        foundation_netio::native::ssl::rustls::initialize_tls_provider()
+            .expect("Select a TLS provider for the test"),
+    );
 
     let mut server_roots = RootCertStore::empty();
     server_roots.add(ca_der.clone()).expect("server root");

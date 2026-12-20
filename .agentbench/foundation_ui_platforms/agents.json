@@ -1,31 +1,9 @@
 {
   "version": 1,
-  "revision": 902,
+  "revision": 906,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
-    "browser_fix": {
-      "name": "browser_fix",
-      "record": "workers/browser_fix.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Review and resolve the browser_fix check for pull request 2673 on the Mac.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
-      "pending": false,
-      "history": [],
-      "worktree": ".worktrees/foundation_ui",
-      "worktree_owned": false,
-      "agent_id": "/root/explorer_lint",
-      "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/foundation_ui",
-      "worktree_name": "foundation_ui",
-      "branch": "foundation_ui",
-      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
-      "harness": "codex"
-    },
     "triage": {
       "name": "triage",
       "record": "workers/triage.md",
@@ -69,6 +47,28 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "todo_fix": {
+      "name": "todo_fix",
+      "record": "workers/todo_fix.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Repair the browser readiness and graphics adapter checks for Todo under #2433 and #2434. Use Mac Chrome.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/explorer_lint",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -78,7 +78,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 149,
+    "revision": 150,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -119,9 +119,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 422,
-    "last_event": 161,
-    "reviewed_through": 161,
+    "sequence": 424,
+    "last_event": 162,
+    "reviewed_through": 162,
     "remaining_work": "ready",
     "events": []
   }

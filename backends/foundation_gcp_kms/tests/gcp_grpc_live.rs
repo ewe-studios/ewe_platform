@@ -15,7 +15,7 @@ use foundation_context::Ctx;
 use foundation_core::env::Env;
 use foundation_core::valtron::valtron_test;
 use foundation_deployment_gcp::kms::{GcpKmsDeployment, GcpKmsTestResource};
-use foundation_deployment_gcp::{Deployable as _, test_client};
+use foundation_deployment_gcp::{test_client, Deployable as _};
 use foundation_gcp_kms::proto::google::cloud::kms::v1::crypto_key_version::CryptoKeyVersionState;
 use foundation_gcp_kms::{GcpKmsGrpcBackend, GcpKmsGrpcConfig};
 

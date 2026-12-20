@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The retry timer needs the clock that the task context provides. Store the context with the deadline.
+The peer certificate test needs a selected provider even when the package disables its default features.
+
 The sandbox removes its temporary container before it publishes the tag. Wait for the tag before verification.
 The browser needs an explicit lifetime only in its Mac constructor.
 The spin mutex remains usable after a panic. The standard mutex reports a poisoned lock.
