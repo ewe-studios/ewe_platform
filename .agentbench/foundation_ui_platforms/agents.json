@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 969,
+  "revision": 971,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -32,8 +32,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Review stories 41 to 79 against the updated specifications. Verify browser Tabs and native platform fixes.",
-      "status": "active",
-      "revision": 2,
+      "status": "verifying",
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -55,7 +55,7 @@
       "role": "worker",
       "assignment": "Review stories 80 to 119 against the updated specifications. Verify Avatar groups and native file handling.",
       "status": "verifying",
-      "revision": 3,
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [],

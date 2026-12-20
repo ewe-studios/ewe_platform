@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+All native targets and features pass strict Clippy on macOS. The executor passes 11 tests. The other focused targets pass 13 checks.
+The Linux checks continue. The Mac mount example reports that the host does not support the operation.
+
 SQLite passes 22 file and seek tests with all features and again with the SQLite feature alone. The WebAssembly check passes.
 The regression tests cover a failed second chunk, sparse writes, truncation and unchanged file data after rollback.
 

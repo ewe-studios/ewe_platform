@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The mount example needs a Linux platform condition as well as a feature condition. Its setup does not mount a file system.
+Issue #2711 tracks the missing example operation.
+
 A single insert for all file chunks can exceed the database parameter limit. A failed insert after deletion can lose data.
 The writer now updates chunks and file metadata in one transaction. Each statement uses a fixed number of parameters.
 

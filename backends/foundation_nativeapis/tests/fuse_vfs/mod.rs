@@ -1,3 +1,5 @@
+#![cfg(target_os = "linux")]
+
 use foundation_nativeapis::native::vfs::fuse::{
     flags_to_open_mode, vfs_error_to_errno, FuseMount, FuseMountOptions, ROOT_INO,
 };

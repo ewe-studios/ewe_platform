@@ -1,4 +1,4 @@
-/// Integration test: FileWatcherTask and FdMonitorTask run through the valtron executor.
+/// Integration test: `FileWatcherTask` and `FdMonitorTask` run through the valtron executor.
 use std::fs::File;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::path::PathBuf;
@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use foundation_core::valtron::{collect_one, collect_result, execute, initialize_pool, PoolGuard};
+use foundation_core::valtron::{PoolGuard, collect_one, collect_result, execute, initialize_pool};
 use foundation_nativeapis::{EventBroadcaster, FdMonitorTask, FileWatcherTask};
 use foundation_nativeapis::{NativeWatcher, PollWatcher};
 
@@ -60,14 +60,15 @@ fn init_pool() -> PoolGuard {
     initialize_pool(42, Some(3))
 }
 
-/// Test: FileWatcherTask executes through valtron and produces Stream::Next events.
-/// Uses collect_one to grab the first event then stop — no infinite blocking.
+/// Test: `FileWatcherTask` executes through valtron and produces `Stream::Next` events.
+/// Uses `collect_one` to grab the first event then stop — no infinite blocking.
 #[test]
 #[foundation_macros::timeout(60_000)]
 #[serial_test::serial]
 #[tracing_test::traced_test]
 fn file_watcher_task_valtron_execution() {
     let _guard = init_pool();
+    let ctx = foundation_core::valtron::multi::fork_ctx();
 
     let dir = TempDir::new();
 
@@ -97,12 +98,12 @@ fn file_watcher_task_valtron_execution() {
     );
 
     assert!(
-        rx.recv_timeout(Duration::from_secs(5)).is_ok(),
+        rx.recv_timeout(Duration::from_secs(5), &ctx).is_ok(),
         "subscriber missed event"
     );
 }
 
-/// Test: FdMonitorTask executes through valtron and invokes callback
+/// Test: `FdMonitorTask` executes through valtron and invokes callback
 #[test]
 #[foundation_macros::timeout(60_000)]
 #[serial_test::serial]
@@ -126,27 +127,20 @@ fn fd_monitor_task_valtron_execution() {
 
     // Write data before creating task — fd is already readable
     unsafe {
-        libc::write(
-            writer.as_raw_fd(),
-            b"valtron pipe data".as_ptr() as *const _,
-            17,
-        );
+        libc::write(writer.as_raw_fd(), b"valtron pipe data".as_ptr().cast(), 17);
     }
 
     let task = FdMonitorTask::new(registered).with_callback(move |fd| {
         let mut buf = [0u8; 64];
-        let n = unsafe { libc::read(fd.as_raw_fd(), buf.as_mut_ptr() as *mut _, buf.len()) };
+        let n = unsafe { libc::read(fd.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) };
         if n > 0 {
             data_clone
                 .lock()
                 .unwrap()
-                .extend_from_slice(&buf[..n as usize]);
+                .extend_from_slice(&buf[..usize::try_from(n).expect("positive read count")]);
             Ok(())
         } else {
-            Err(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "read returned 0",
-            ))
+            Err(std::io::Error::other("read returned 0"))
         }
     });
 
@@ -169,13 +163,14 @@ fn fd_monitor_task_valtron_execution() {
     assert_eq!(&received[..17], b"valtron pipe data");
 }
 
-/// Test: FileWatcherTask with multiple subscribers — all receive events
+/// Test: `FileWatcherTask` with multiple subscribers — all receive events
 #[test]
 #[foundation_macros::timeout(60_000)]
 #[serial_test::serial]
 #[tracing_test::traced_test]
 fn file_watcher_task_multi_subscriber_valtron() {
     let _guard = init_pool();
+    let ctx = foundation_core::valtron::multi::fork_ctx();
 
     let dir = TempDir::new();
 
@@ -199,16 +194,16 @@ fn file_watcher_task_multi_subscriber_valtron() {
     let event = collect_one(stream).expect("expected at least one event");
 
     let event1 = rx1
-        .recv_timeout(Duration::from_secs(5))
+        .recv_timeout(Duration::from_secs(5), &ctx)
         .expect("subscriber 1 missed event");
     let event2 = rx2
-        .recv_timeout(Duration::from_secs(5))
+        .recv_timeout(Duration::from_secs(5), &ctx)
         .expect("subscriber 2 missed event");
     assert_eq!(event.path, event1.path);
     assert_eq!(event1.path, event2.path);
 }
 
-/// Test: EventBroadcaster delivers to multiple subscribers
+/// Test: `EventBroadcaster` delivers to multiple subscribers
 #[test]
 #[foundation_macros::timeout(60_000)]
 #[serial_test::serial]
@@ -228,7 +223,7 @@ fn event_broadcast_to_multiple_subscribers() {
     assert_eq!(rx3.recv().unwrap(), "test_event");
 }
 
-/// Test: EventBroadcaster cleans up dead subscribers on broadcast
+/// Test: `EventBroadcaster` cleans up dead subscribers on broadcast
 #[test]
 #[foundation_macros::timeout(60_000)]
 #[serial_test::serial]
@@ -247,13 +242,14 @@ fn event_broadcast_cleans_up_dead_subscribers() {
     assert_eq!(rx1.recv().unwrap(), "event");
 }
 
-/// Test: FileWatcherTask with PollWatcher delivers events to subscriber
+/// Test: `FileWatcherTask` with `PollWatcher` delivers events to subscriber
 #[test]
 #[foundation_macros::timeout(60_000)]
 #[serial_test::serial]
 #[tracing_test::traced_test]
 fn file_watcher_task_delivers_events() {
     let _guard = init_pool();
+    let ctx = foundation_core::valtron::multi::fork_ctx();
 
     let dir = TempDir::new();
 
@@ -282,13 +278,13 @@ fn file_watcher_task_delivers_events() {
     );
 
     assert!(
-        rx.recv_timeout(Duration::from_secs(5)).is_ok(),
+        rx.recv_timeout(Duration::from_secs(5), &ctx).is_ok(),
         "subscriber missed event"
     );
 }
 
-/// Test: FileWatcherTask with no watches — should not panic.
-/// Uses StopSignal to terminate the task after verifying no events.
+/// Test: `FileWatcherTask` with no watches — should not panic.
+/// Uses `StopSignal` to terminate the task after verifying no events.
 #[test]
 #[foundation_macros::timeout(60_000)]
 #[serial_test::serial]
@@ -313,7 +309,7 @@ fn file_watcher_task_handles_poll_error() {
     assert!(results.is_empty(), "expected no events for empty watcher");
 }
 
-/// Test: FileWatcherTask with no subscribers works fine.
+/// Test: `FileWatcherTask` with no subscribers works fine.
 /// Events are still produced — the subscriber list just stays empty.
 #[test]
 #[foundation_macros::timeout(60_000)]
@@ -349,13 +345,14 @@ fn file_watcher_task_no_subscribers() {
     );
 }
 
-/// Test: FileWatcherTask unwatch works — no events after unwatching.
+/// Test: `FileWatcherTask` unwatch works — no events after unwatching.
 #[test]
 #[foundation_macros::timeout(60_000)]
 #[serial_test::serial]
 #[tracing_test::traced_test]
 fn file_watcher_task_unwatch() {
     let _guard = init_pool();
+    let ctx = foundation_core::valtron::multi::fork_ctx();
 
     let dir = TempDir::new();
 
@@ -384,17 +381,16 @@ fn file_watcher_task_unwatch() {
 
     assert!(
         results.is_empty(),
-        "expected no events after unwatch, got {:?}",
-        results
+        "expected no events after unwatch, got {results:?}"
     );
 
     assert!(
-        rx.recv_timeout(Duration::from_millis(200)).is_err(),
+        rx.recv_timeout(Duration::from_millis(200), &ctx).is_err(),
         "expected no events on subscriber after unwatch"
     );
 }
 
-/// Test: FileWatcherTask using InotifyWatcher (Linux only) — event-driven.
+/// Test: `FileWatcherTask` using InotifyWatcher (Linux only) — event-driven.
 #[cfg(target_os = "linux")]
 #[test]
 #[foundation_macros::timeout(60_000)]
@@ -404,6 +400,7 @@ fn file_watcher_task_inotify_execution() {
     use foundation_nativeapis::native::watcher::linux::InotifyWatcher;
 
     let _guard = init_pool();
+    let ctx = foundation_core::valtron::multi::fork_ctx();
 
     let dir = TempDir::new();
 
@@ -431,7 +428,7 @@ fn file_watcher_task_inotify_execution() {
     );
 
     assert!(
-        rx.recv_timeout(Duration::from_secs(5)).is_ok(),
+        rx.recv_timeout(Duration::from_secs(5), &ctx).is_ok(),
         "subscriber missed event"
     );
 }
@@ -446,6 +443,7 @@ fn file_watcher_task_inotify_multi_subscriber() {
     use foundation_nativeapis::native::watcher::linux::InotifyWatcher;
 
     let _guard = init_pool();
+    let ctx = foundation_core::valtron::multi::fork_ctx();
 
     let dir = TempDir::new();
 
@@ -468,10 +466,10 @@ fn file_watcher_task_inotify_multi_subscriber() {
     let event = collect_one(stream).expect("expected at least one event from inotify");
 
     let event1 = rx1
-        .recv_timeout(Duration::from_secs(5))
+        .recv_timeout(Duration::from_secs(5), &ctx)
         .expect("subscriber 1 missed event");
     let event2 = rx2
-        .recv_timeout(Duration::from_secs(5))
+        .recv_timeout(Duration::from_secs(5), &ctx)
         .expect("subscriber 2 missed event");
     assert_eq!(event.path, event1.path);
     assert_eq!(event1.path, event2.path);
@@ -487,6 +485,7 @@ fn file_watcher_task_inotify_unwatch() {
     use foundation_nativeapis::native::watcher::linux::InotifyWatcher;
 
     let _guard = init_pool();
+    let ctx = foundation_core::valtron::multi::fork_ctx();
 
     let dir = TempDir::new();
 
@@ -518,7 +517,7 @@ fn file_watcher_task_inotify_unwatch() {
     );
 
     assert!(
-        rx.recv_timeout(Duration::from_millis(200)).is_err(),
+        rx.recv_timeout(Duration::from_millis(200), &ctx).is_err(),
         "expected no events on subscriber after inotify unwatch"
     );
 }

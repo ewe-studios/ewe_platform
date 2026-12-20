@@ -12,7 +12,7 @@ fn main() {
         .watch(path.as_ref(), true)
         .expect("failed to watch path");
 
-    println!("Watching {} for changes...", path);
+    println!("Watching {path} for changes...");
     println!("Events: Created, Modified, Removed, Renamed");
     println!("(Ctrl+C to exit)");
 
@@ -22,13 +22,15 @@ fn main() {
             .expect("poll failed");
         for event in events {
             match event.kind {
-                WatchEventKind::Created => println!("  + {:?}", event.path),
-                WatchEventKind::Modified => println!("  ~ {:?}", event.path),
-                WatchEventKind::Removed => println!("  - {:?}", event.path),
+                WatchEventKind::Created => println!("  + {}", event.path.display()),
+                WatchEventKind::Modified => println!("  ~ {}", event.path.display()),
+                WatchEventKind::Removed => println!("  - {}", event.path.display()),
                 WatchEventKind::Renamed { from, to } => {
-                    println!("  {} -> {}", from.display(), to.display())
+                    println!("  {} -> {}", from.display(), to.display());
                 }
-                WatchEventKind::Rescan => println!("  ! events lost, rescan {:?}", event.path),
+                WatchEventKind::Rescan => {
+                    println!("  ! events lost, rescan {}", event.path.display());
+                }
             }
         }
     }
