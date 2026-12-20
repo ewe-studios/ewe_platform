@@ -189,6 +189,8 @@ clap = { version = "4.6", features = ["derive", "string"] }
 libc = "0.2"
 libm = "0.2.16"
 tempfile = "3.27"
+# notify 9.0.1 requires windows-sys 0.101 and windows-link 0.101.
+# Keep the 0.61 bindings for workspace callers until their APIs match.
 windows-sys = "0.61"
 foundation_tasks = { path = "backends/foundation_tasks", version = "0.2.0", default-features = false }
 foundation_ci = { path = "backends/foundation_ci", version = "0.1.2" }

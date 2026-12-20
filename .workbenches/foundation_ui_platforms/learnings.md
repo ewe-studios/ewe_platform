@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The older file watcher receives incompatible path types from notify 9. The new search package uses the compatible watcher.
+The updated host parser allows one git2 version. The search adapter preserves the existing case and time budget behavior.
+
 The compiler checks whether the storage operation can move between threads. This check exceeds the default depth in the key store tests.
 The test crate now matches the depth of the related tests. Production settings stay the same.
 

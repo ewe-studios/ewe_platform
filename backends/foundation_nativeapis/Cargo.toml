@@ -44,7 +44,8 @@ futures-util = { workspace = true, optional = true }
 hmac = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 regex = { version = "1.10", optional = true }
-fff-search = { version = "0.9.3", optional = true }
+# Version 0.12.1 uses the official debouncer for stable notify 9.
+fff-search = { version = "0.12.1", optional = true }
 
 # The Cloudflare Workers R2 binding, on wasm32. The binding is the generated
 # Cloudflare API surface from foundation_db.

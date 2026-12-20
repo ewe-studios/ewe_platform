@@ -2,6 +2,11 @@
 
 ## Android bindings and strict Clippy checks
 
+Strict Explorer Clippy passes on Linux and macOS. The 19 Select scenarios keep their existing assertions.
+All 17 selected macro tests pass. The locked simulation build passes strict Clippy and four tests.
+All 16 search tests and eight host tests pass. The seven lockfiles resolve for Linux.
+Issues #2708 and #2709 track native lint and platform checks.
+
 The key store test crate uses the compiler depth of 256. All 36 tests pass with all features on macOS.
 The new compiler run reports no recursion warning. Pull request 2703 contains the Select and macro dependency changes.
 

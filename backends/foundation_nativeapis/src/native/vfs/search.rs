@@ -434,13 +434,16 @@ impl VfsSearcher for FffSearcher {
                     max_file_size: fff_search::grep::MAX_FFFILE_SIZE,
                     max_matches_per_file: self.config.max_matches_per_file(),
                     smart_case: true,
+                    casing: None,
                     file_offset: 0,
                     page_limit: self.config.page_limit(),
                     mode: fff_search::grep::GrepMode::PlainText,
                     time_budget_ms,
+                    // As in 0.9, apply the budget after the second match.
+                    enforce_time_budget: false,
                     before_context: 0,
                     after_context: 0,
-                    classify_definitions: false,
+                    classify_definitions: fff_search::grep::DefinitionMode::Off,
                     trim_whitespace: true,
                     abort_signal: None,
                 };

@@ -30,6 +30,40 @@ fn make_fs() -> Arc<MemoryFs> {
     Arc::new(fs)
 }
 
+#[cfg(feature = "vfs-search-fff")]
+#[valtron_test]
+async fn fff_finds_files_and_respects_smart_case_for_text() {
+    use foundation_nativeapis::native::vfs::search::FffSearcher;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().canonicalize().unwrap();
+    let path = root.join("sample.txt");
+    std::fs::write(&path, "first line\nSampleText\nsampletext\n").unwrap();
+    let searcher = FffSearcher::new(root.to_str().unwrap()).unwrap();
+
+    let files = searcher
+        .search("sample", VfsSearchKind::Find, &[])
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(PathBuf::from(&files[0].path), path);
+
+    let lines = searcher
+        .search("SampleText", VfsSearchKind::Grep, &[])
+        .await
+        .unwrap();
+    assert_eq!(lines.len(), 1);
+    assert_eq!(PathBuf::from(&lines[0].path), path);
+    assert_eq!(lines[0].line_number, 2);
+    assert_eq!(lines[0].content, "SampleText");
+
+    let folded = searcher
+        .search("sampletext", VfsSearchKind::MultiGrep, &[])
+        .await
+        .unwrap();
+    assert_eq!(folded.len(), 2);
+}
+
 #[valtron_test]
 async fn grep_finds_matching_lines() {
     let fs = make_fs();

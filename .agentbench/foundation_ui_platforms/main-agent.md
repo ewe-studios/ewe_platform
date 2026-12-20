@@ -686,3 +686,15 @@ Accepted the seven Explorer panels. Strict lint and nine more headless tests pas
 ## 158 · active
 
 Accepted 490 Authentication tests and the corrected widths of 37 sample frames. Strict Clippy passes. Hosted jobs provide Linux verification.
+
+## 159 · active
+
+Accepted 17 macro tests and 36 key store tests. Verify the Linux lint run and file watcher dependency checks.
+
+## 160 · active
+
+Accepted strict Explorer lint on Linux and macOS plus both formatting checks. Continue native package verification.
+
+## 161 · active
+
+Accepted the locked simulation build and 28 tests. Resolve native lint and platform gates for issues 2708 and 2709.
