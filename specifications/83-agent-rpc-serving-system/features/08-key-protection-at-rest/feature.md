@@ -1,12 +1,12 @@
 ---
 feature: "Key Protection at Rest"
 description: "Deferred from feature 07 for the proof of concept: a KeyStore over foundation_db backends, keys that hosts make and store, private keys always encrypted at rest (KEK sources per platform, WebCrypto, envelope encryption with a remote KMS), passphrase-protected key files, and rotation by kid."
-status: "verified"
+status: "completed"
 priority: "low"
 depends_on: ["04-native-host-and-dst", "completed/81-foundation-auth/features/00-foundation-auth"]
 estimated_effort: "large"
 created: 2026-10-27
-last_updated: 2026-11-14
+last_updated: 2026-12-20
 author: "Main Agent"
 ---
 

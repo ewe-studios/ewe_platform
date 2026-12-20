@@ -406,3 +406,7 @@ The owner requests completion of each specification. All 68 earlier assignments 
 ## 98 · active
 
 Four new specification acceptance assignments follow the owner request. Three workers review source and results. The full master test run is pending.
+
+## 99 · active
+
+Review continues in pull request #2761. Commit 645958201 fixes the prepared operator lock for both Linux targets. Commit 1889b354c verifies route propagation and rollback. The owner decision on the proposed operator job remains pending. The full master check waits in the queue. Three workers cover four assignments.

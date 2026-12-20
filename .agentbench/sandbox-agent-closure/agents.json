@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 488,
+  "revision": 490,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1933,9 +1933,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Complete specification 83 against its agreed requirements and verify each feature against the merged source. Record checks and unresolved dependencies.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-agent-closure",
@@ -2006,11 +2006,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 143,
-    "last_event": 88,
+    "sequence": 144,
+    "last_event": 89,
     "reviewed_through": 88,
-    "remaining_work": "ready",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 89,
+        "name": "acceptance_83",
+        "status": "completed",
+        "record": ".agentbench/sandbox-agent-closure/workers/acceptance_83.md",
+        "outcome": "specifications/83-agent-rpc-serving-system/acceptance.md",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",
@@ -2019,7 +2028,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 98,
+    "revision": 99,
     "resume_required": true,
     "pending": false,
     "history": [

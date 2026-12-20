@@ -8,7 +8,7 @@ The review starts with the master tree at `f1a744278`. Each assignment keeps its
 | Assignment | Worker | Operation | Result and next check |
 | --- | --- | --- | --- |
 | [77](../../.agentbench/sandbox-agent-closure/workers/acceptance_77.md) | local_deployer | Verify installation and container isolation. | Signed Mac installation passes. Check both local containers. |
-| [83](../../.agentbench/sandbox-agent-closure/workers/acceptance_83.md) | local_deployer | Compare the service requirements with native and hosted results. | Both hosted owners pass. Review the remaining feature records. |
+| [83](../../.agentbench/sandbox-agent-closure/workers/acceptance_83.md) | local_deployer | Compare the service requirements with native and hosted results. | [All nine features pass](../../specifications/83-agent-rpc-serving-system/acceptance.md). Hosted checks cover both owners. Local tests cover denial. |
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | provider | Check the release dependencies and run all packages on master. | [Run 50673423818](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818) enters the queue. Check both dependency trees. |
 | [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | named_workloads | Check deployment, identity and route readiness. | Four formats pass. Check the remaining owner and network cases. |
 
