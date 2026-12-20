@@ -321,6 +321,7 @@ fn personal_readiness_lists_only_after_the_complete_identity_matches() {
                     host_identity: Some(identity.clone()),
                     personal_host: Some(reported_key),
                     guest_arch: None,
+                    workload_capabilities: None,
                 }),
                 deny_list,
                 ..Api::default()

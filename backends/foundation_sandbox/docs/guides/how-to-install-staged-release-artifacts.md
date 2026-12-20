@@ -109,6 +109,27 @@ Run `ewe_sandbox install` from the standalone operator.
 The executable verifies the archive and copies the firmware into private storage.
 The [loopback release check](../../tests/install/private_runtime_download.py) exercises this path on Apple Silicon.
 
+### Install the local signed version 0.0.11 package
+
+Use an Apple Silicon Mac with OpenSSL 3.5 or later.
+Work from the staged release directory. Keep the archive, manifest, signature, installer, and trusted release public key together.
+
+```sh
+profile=$(mktemp -d)
+SHELL=/bin/zsh ZDOTDIR="$profile" bash ./install-release.sh \
+  --tag agent_sandbox-v0.0.11 \
+  --archive ./agent_sandbox-agent_sandbox-v0.0.11-aarch64-apple-darwin.tar.gz \
+  --download-only --package-dir "$profile/versions" --bin-dir "$profile/bin"
+"$profile/bin/ewe_sandbox" --version
+```
+
+The installer verifies the signature and archive. The operator prints `agent_sandbox 0.0.11`.
+Remove the temporary profile after the check. For runtime setup, use the operator and the matching staged catalog.
+
+On Apple M5 with macOS 27.2.1, installation passes with the production release key.
+The installed operator probes its packaged libkrun firmware. A changed archive fails verification.
+[Release trust and local installation](../../../../docs/release-signing.md#install-a-local-signed-archive)
+
 ### Tagged macOS package verification
 
 The macOS Arm64 package from the tagged run passes its archive checksums and strict signature check.

@@ -17,6 +17,8 @@ use futures::StreamExt as _;
 use worker::wasm_bindgen::{closure::Closure, JsCast as _};
 use worker::web_sys::AbortSignal;
 
+use super::index_do::history::HistoryMutation;
+use super::WorkerActionContext;
 use crate::host_client::{HostIdentity, HOST_IDENTITY_BINDING};
 use crate::shared::cloudflare::control::{dispatch_streaming, dispatch_with_body};
 use crate::shared::cloudflare::routing::is_workload_stage_path;
@@ -29,6 +31,7 @@ use crate::shared::cloudflare::{
     GuestServiceLaunch, SendStream,
 };
 use crate::shared::container::PortRequest;
+use crate::shared::control::history::{HistoryCall, RemoteAction, RemoteOutcome, RemoteTarget};
 use crate::shared::control::{authorize, HostSpawn};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{
@@ -40,6 +43,7 @@ use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::{ContainerFetchEvent, Scoped};
 use crate::shared::rpc::{register_sandbox_service, SandboxService};
 use crate::shared::spec::SANDBOX_NAME_LABEL;
+use crate::shared::task_history::TaskEvidence;
 use crate::shared::worker_workload::WorkerPublication;
 use crate::shared::{BoxByteStream, Secret};
 
@@ -227,7 +231,25 @@ impl SandboxObject {
             Some(slot) => Some(slot.lock_activation().await),
             None => None,
         };
-        let parts = simple_request(&request, &body)?;
+        let mut parts = simple_request(&request, &body)?;
+        if HistoryCall::from_headers(&parts.headers)
+            .map_err(worker_error_from_sandbox)?
+            .is_some()
+        {
+            let owner = match self.workload_owner(&request) {
+                Ok(owner) => owner,
+                Err(error) => {
+                    return self.error_response(&request, &body, error.current_context().clone());
+                }
+            };
+            parts
+                .extensions
+                .get_or_insert_with(Default::default)
+                .insert(WorkerActionContext {
+                    index: Arc::new(WorkerSandboxIndex::new(self.env.clone())),
+                    owner,
+                });
+        }
         let control = match self.control(Some(id.clone())).await {
             Ok(Some(control)) => control,
             Ok(None) => {
@@ -849,7 +871,7 @@ struct WorkloadStageService {
 impl SandboxService for WorkloadStageService {
     async fn workload_stage(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         requests: impl futures::Stream<Item = ConnectResult<WorkloadUpload>> + Send,
     ) -> ConnectResult<Response<WorkloadReceipt>> {
         let mut requests = std::pin::pin!(requests);
@@ -887,6 +909,29 @@ impl SandboxService for WorkloadStageService {
         })?;
         let workload_name = begin.requirements.name.clone();
         let previous = begin.requirements.expected_id.clone();
+        let history = HistoryCall::from_rpc(&ctx).map_err(|error| {
+            error
+                .current_context()
+                .to_connect(self.limits.max_error_message)
+        })?;
+        let index =
+            foundation_compact::SendWrapper::new(WorkerSandboxIndex::new((*self.env).clone()));
+        if let Some(task) = &history {
+            index
+                .record_workload_task(
+                    task,
+                    &self.owner,
+                    &workload_name,
+                    &self.id,
+                    HistoryMutation::StageIntent,
+                )
+                .await
+                .map_err(|error| {
+                    error
+                        .current_context()
+                        .to_connect(self.limits.max_error_message)
+                })?;
+        }
         self.slot
             .stage_receipt(
                 &self.ctx,
@@ -908,7 +953,7 @@ impl SandboxService for WorkloadStageService {
                 let candidate = WorkerCandidate {
                     project: self.owner.project().clone(),
                     receipt: self.id.clone(),
-                    name: workload_name,
+                    name: workload_name.clone(),
                     previous,
                     publication: None,
                 };
@@ -925,6 +970,22 @@ impl SandboxService for WorkloadStageService {
                     .to_connect(self.limits.max_error_message)
             })?;
             receipt.worker_destination = Some(destination);
+        }
+        if let Some(task) = &history {
+            index
+                .record_workload_task(
+                    task,
+                    &self.owner,
+                    &workload_name,
+                    &self.id,
+                    HistoryMutation::Staged(receipt.worker_destination.clone()),
+                )
+                .await
+                .map_err(|error| {
+                    error
+                        .current_context()
+                        .to_connect(self.limits.max_error_message)
+                })?;
         }
         Ok(Response::new(receipt))
     }
@@ -1029,8 +1090,35 @@ impl WorkloadActivationService {
             })
     }
 
+    async fn begin_action(
+        &self,
+        ctx: &RpcCtx,
+        action: RemoteAction,
+        workload: Option<crate::shared::ids::SlaveName>,
+    ) -> SandboxResult<Option<super::WorkerOperation>> {
+        let Some(call) = HistoryCall::from_rpc(ctx)? else {
+            return Ok(None);
+        };
+        let context = WorkerActionContext {
+            index: self.index.clone(),
+            owner: self.owner.clone(),
+        };
+        context
+            .begin(
+                call,
+                RemoteTarget {
+                    action,
+                    workload,
+                    resource: Some(self.id.clone()),
+                },
+            )
+            .await
+            .map(Some)
+    }
+
     async fn stop_worker(
         &self,
+        ctx: &RpcCtx,
         request: crate::shared::rpc::messages::SandboxRef,
         killed: bool,
     ) -> SandboxResult<crate::shared::control::ExitReport> {
@@ -1046,7 +1134,31 @@ impl WorkloadActivationService {
         {
             return Err(SandboxError::Unauthorized.into());
         }
-        self.index.retire_worker(&worker, &self.owner).await?;
+        let history = self
+            .begin_action(
+                ctx,
+                if killed {
+                    RemoteAction::Kill
+                } else {
+                    RemoteAction::Stop
+                },
+                Some(worker.name.clone()),
+            )
+            .await?;
+        let result = self.index.retire_worker(&worker, &self.owner).await;
+        if let Some(history) = history {
+            let outcome = if result.is_ok() {
+                RemoteOutcome::Verified(Some(TaskEvidence::Stopped {
+                    id: self.id.clone(),
+                    code: None,
+                    killed,
+                }))
+            } else {
+                RemoteOutcome::Unconfirmed
+            };
+            history.record(outcome).await?;
+        }
+        result?;
         Ok(crate::shared::control::ExitReport {
             substrate_exit_code: None,
             killed,
@@ -1163,6 +1275,35 @@ impl WorkloadActivationService {
                 return;
             }
         };
+        let history = async {
+            let Some(task) = HistoryCall::from_rpc(&observer)? else {
+                return Ok(None);
+            };
+            let (_, name) = slot
+                .receipt_status(&self.ctx, &self.id, &self.owner)
+                .await?;
+            let name = name.ok_or(SandboxError::Unauthorized)?;
+            self.index
+                .record_workload_task(
+                    &task,
+                    &self.owner,
+                    &name,
+                    &self.id,
+                    HistoryMutation::SelectIntent,
+                )
+                .await?;
+            Ok::<_, foundation_errstacks::ErrorTrace<SandboxError>>(Some((task, name)))
+        }
+        .await;
+        let history = match history {
+            Ok(history) => history,
+            Err(error) => {
+                if accepted.send(Err(error)).is_err() {
+                    tracing::debug!("the workload observer stopped before task authorization");
+                }
+                return;
+            }
+        };
         let claimed = slot
             .claim_unconsumed(
                 &self.ctx,
@@ -1211,6 +1352,25 @@ impl WorkloadActivationService {
             }
             ClaimedWorkload::Complete(result) => Ok(result),
         };
+        let result = if let Some((task, name)) = history {
+            let outcome = match &result {
+                Ok(result) => HistoryMutation::Selected {
+                    id: result.id.clone(),
+                    address: result.service_address.clone(),
+                },
+                Err(_) => HistoryMutation::SelectionUnconfirmed,
+            };
+            match self
+                .index
+                .record_workload_task(&task, &self.owner, &name, &self.id, outcome)
+                .await
+            {
+                Ok(()) => result,
+                Err(error) => Err(error),
+            }
+        } else {
+            result
+        };
         if let Err(Err(error)) = finished.send(result) {
             tracing::warn!(
                 code = ?error.current_context().code(),
@@ -1251,8 +1411,8 @@ impl WorkloadActivationService {
                     }
                 }
             }
-            let compatible = begin.manifest.worker.is_none()
-                && active.driver == DriverId::CloudflareContainer;
+            let compatible =
+                begin.manifest.worker.is_none() && active.driver == DriverId::CloudflareContainer;
             if compatible
                 && active.labels.get(WORKLOAD_DIGEST_LABEL) == Some(&begin.sha256)
                 && active.state == crate::shared::control::SandboxState::Ready
@@ -1503,10 +1663,10 @@ impl SandboxService for WorkloadActivationService {
 
     async fn stop(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<crate::shared::rpc::messages::SandboxRef>,
     ) -> ConnectResult<Response<crate::shared::control::ExitReport>> {
-        foundation_compact::SendWrapper::new(self.stop_worker(request.into_message(), false))
+        foundation_compact::SendWrapper::new(self.stop_worker(&ctx, request.into_message(), false))
             .await
             .map(Response::new)
             .map_err(|error| {
@@ -1519,10 +1679,10 @@ impl SandboxService for WorkloadActivationService {
 
     async fn kill(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<crate::shared::rpc::messages::SandboxRef>,
     ) -> ConnectResult<Response<crate::shared::control::ExitReport>> {
-        foundation_compact::SendWrapper::new(self.stop_worker(request.into_message(), true))
+        foundation_compact::SendWrapper::new(self.stop_worker(&ctx, request.into_message(), true))
             .await
             .map(Response::new)
             .map_err(|error| {
@@ -1535,7 +1695,7 @@ impl SandboxService for WorkloadActivationService {
 
     async fn workload_fetch(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<Scoped<PortRequest>>,
     ) -> ConnectResult<
         std::pin::Pin<Box<dyn futures::Stream<Item = ConnectResult<ContainerFetchEvent>> + Send>>,
@@ -1546,31 +1706,64 @@ impl SandboxService for WorkloadActivationService {
             return Err(SandboxError::Unauthorized.into());
         }
         let result = foundation_compact::SendWrapper::new(async {
-            if let Some(candidate) = self.slot.read_worker_candidate().await? {
-                self.selected_worker(&request.sandbox_id, &candidate)
-                    .await?;
-                let publication = candidate
-                    .publication
-                    .ok_or(SandboxError::HostNotConfigured)?;
-                return super::fetch_published_worker(&publication.address, request.inner, max)
-                    .await;
-            }
-            if let Some(owner) = self.access_owner() {
-                return self
-                    .container_control()?
-                    .fetch_private_service(Some(owner), request.inner)
-                    .await;
-            }
-            let port =
-                self.slot
-                    .read_service_port()
+            let candidate = self.slot.read_worker_candidate().await?;
+            let history = if HistoryCall::from_rpc(&ctx)?.is_some() {
+                if request.inner.method != "GET" {
+                    return Err(SandboxError::Unauthorized.into());
+                }
+                let workload = match &candidate {
+                    Some(candidate) => Some(candidate.name.clone()),
+                    None => self
+                        .container_control()?
+                        .sandboxes()
+                        .get(self.id.clone())
+                        .await?
+                        .info()
+                        .name()?,
+                };
+                self.begin_action(&ctx, RemoteAction::Fetch, workload)
                     .await?
-                    .ok_or_else(|| SandboxError::NotFound {
-                        what: "workload service".into(),
-                    })?;
-            self.container_control()?
-                .fetch_workload_port(port, request.inner)
-                .await
+            } else {
+                None
+            };
+            let answer = async {
+                if let Some(candidate) = candidate {
+                    self.selected_worker(&request.sandbox_id, &candidate)
+                        .await?;
+                    let publication = candidate
+                        .publication
+                        .ok_or(SandboxError::HostNotConfigured)?;
+                    return super::fetch_published_worker(&publication.address, request.inner, max)
+                        .await;
+                }
+                if let Some(owner) = self.access_owner() {
+                    return self
+                        .container_control()?
+                        .fetch_private_service(Some(owner), request.inner)
+                        .await;
+                }
+                let port =
+                    self.slot
+                        .read_service_port()
+                        .await?
+                        .ok_or_else(|| SandboxError::NotFound {
+                            what: "workload service".into(),
+                        })?;
+                self.container_control()?
+                    .fetch_workload_port(port, request.inner)
+                    .await
+            }
+            .await;
+            if let Some(history) = history {
+                let outcome = match &answer {
+                    Ok(reply) => RemoteOutcome::Verified(Some(TaskEvidence::HttpStatus {
+                        code: reply.status,
+                    })),
+                    Err(_) => RemoteOutcome::Unconfirmed,
+                };
+                history.record(outcome).await?;
+            }
+            answer
         })
         .await;
         let answer = result.map_err(|error| error.current_context().to_connect(max))?;
@@ -1586,7 +1779,7 @@ impl SandboxService for WorkloadActivationService {
 
     async fn workload_status(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<WorkloadReceipt>,
     ) -> ConnectResult<Response<WorkloadStatus>> {
         if request.msg.id != self.id.as_str() {
@@ -1615,6 +1808,30 @@ impl SandboxService for WorkloadActivationService {
                     record.id == result.id.as_str()
                         && record.state == crate::shared::control::SandboxState::Ready
                 }) {
+                    let task = HistoryCall::from_rpc(&ctx).map_err(|error| {
+                        error
+                            .current_context()
+                            .to_connect(self.limits.max_error_message)
+                    })?;
+                    if let Some(task) = task {
+                        self.index
+                            .record_workload_task(
+                                &task,
+                                &self.owner,
+                                &name,
+                                &self.id,
+                                HistoryMutation::Selected {
+                                    id: result.id.clone(),
+                                    address: result.service_address.clone(),
+                                },
+                            )
+                            .await
+                            .map_err(|error| {
+                                error
+                                    .current_context()
+                                    .to_connect(self.limits.max_error_message)
+                            })?;
+                    }
                     WorkloadStatus::Ready(result)
                 } else {
                     WorkloadStatus::Inactive(result)

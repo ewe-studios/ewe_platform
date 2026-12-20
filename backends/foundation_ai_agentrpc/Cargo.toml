@@ -203,7 +203,14 @@ web-client = [
 # feature 08) and the Cloudflare plan tests (spec 83 feature 06). Never in a
 # release build. It enables the Cloudflare plan tests, so the plan module is
 # available to the test binary.
-testing = ["multi", "foundation_ai/testing", "sandbox", "deployment"]
+testing = [
+  "multi",
+  "foundation_ai/testing",
+  "sandbox",
+  "deployment",
+  "foundation_sandbox/deployment-registry-files",
+  "foundation_sandbox/managed-oauth",
+]
 
 [[test]]
 name = "kek_selection_tests"

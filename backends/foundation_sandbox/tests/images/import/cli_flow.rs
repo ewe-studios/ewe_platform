@@ -83,6 +83,8 @@ fn image_harness_for_driver(
         Some("/bin/mkfs.ext4"),
         true,
     );
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    crate::cli::install_task_registry(&harness.ctx, harness.directory.path());
     harness.docker.add_image(IMAGE);
     harness
         .docker
@@ -291,6 +293,8 @@ fn cli_tar_does_not_require_a_docker_client() {
     assert!(std::env::var_os("EWE_SANDBOX_CONNECT").is_none());
     let _serial = crate::control::support::serial();
     let harness = Harness::new(1572);
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    crate::cli::install_task_registry(&harness.ctx, harness.directory.path());
     let archive = harness.directory.path().join("fixture.tar");
     std::fs::write(&archive, archive_bytes()).expect("write the local archive");
     let source = format!("tar:{}", archive.display());

@@ -551,3 +551,9 @@ The isolated integration check confirms that the existing one-line update from `
 
 A missing client response leaves the provider outcome unknown. Recovery must verify the candidate before it repeats a write.
 [Task 08](tasks/08-operation-history/task.md) connects operation history to this recovery decision.
+
+## Separate checks for deployment and recovery
+
+An authenticated workload list confirms access to the control plane.
+The provider can still fail during the account check before an update.
+Record each check separately. Keep a saved registration when a browser callback times out.

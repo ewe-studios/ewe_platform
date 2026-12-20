@@ -40,12 +40,16 @@ pub mod sequence;
 pub mod serde_helpers;
 pub mod services;
 pub mod spec;
+/// The durable operation history contract.
+pub mod task_history;
 pub mod unpack;
 pub mod user;
 /// Publish verified modules through an authenticated project authority.
 #[cfg(all(not(target_family = "wasm"), feature = "worker-publication-service"))]
 pub mod worker_publication_client;
 pub mod worker_workload;
+/// The formats supported by a named cloud deployment.
+pub mod workload_capabilities;
 
 /// The Cloudflare part of the platform. Feature 07 fills this module.
 #[cfg(feature = "cloudflare")]

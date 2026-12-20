@@ -13,6 +13,7 @@ use crate::shared::handles::ExecHandle;
 use crate::shared::ids::SlaveName;
 use crate::shared::rpc::messages::ProbeResponse;
 use crate::shared::spec::SandboxSpec;
+use crate::shared::task_history::{TaskCaller, TaskScope};
 use crate::shared::Secret;
 
 use super::{resolve_sandbox_route, HostIdentity, HostName, NamedHostError, SandboxRoute};
@@ -428,9 +429,20 @@ pub(crate) struct WorkloadRoute {
     pub(crate) endpoint: Option<HostEndpoint>,
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+impl WorkloadRoute {
+    pub(crate) fn task_scope(&self) -> TaskScope {
+        task_scope(&self.session.identity, self.endpoint.as_ref())
+    }
+}
+
 /// Resolve names and send sandbox requests to verified control planes.
 #[derive(Clone)]
-pub struct NamedHostClient(Arc<NamedHostServices>, Option<Arc<PersonalHostSelection>>);
+pub struct NamedHostClient(
+    Arc<NamedHostServices>,
+    Option<Arc<PersonalHostSelection>>,
+    Option<Arc<TaskScope>>,
+);
 
 impl NamedHostClient {
     /// Open the client with the services installed by the host application.
@@ -440,6 +452,7 @@ impl NamedHostClient {
     pub fn from_ctx(ctx: &Ctx) -> Result<Self, NamedHostError> {
         Ok(Self(
             ctx.get().ok_or(NamedHostError::ServicesMissing)?,
+            ctx.get(),
             ctx.get(),
         ))
     }
@@ -732,6 +745,43 @@ impl NamedHostClient {
             .map_err(Into::into)
     }
 
+    /// Read the service root of the exact selected workload in this scope.
+    ///
+    /// # Errors
+    /// Rejects a changed selection or scope before issuing the read.
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub async fn workload_fetch_root(
+        &self,
+        host: &HostName,
+        name: &SlaveName,
+        selected: &crate::shared::ids::SandboxId,
+        scope: &TaskScope,
+    ) -> Result<crate::shared::container::PortResponse, NamedHostError> {
+        let route = self.saved_workload_route(Some(host), name).await?;
+        if route.task_scope() != *scope
+            || route
+                .saved
+                .as_ref()
+                .is_none_or(|saved| &saved.id != selected)
+        {
+            return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+        }
+        route
+            .session
+            .provider
+            .workload_fetch(
+                selected.clone(),
+                crate::shared::container::PortRequest {
+                    method: "GET".to_owned(),
+                    path: "/".to_owned(),
+                    headers: Vec::new(),
+                    body: Vec::new(),
+                },
+            )
+            .await
+            .map_err(Into::into)
+    }
+
     #[cfg(feature = "workload-client")]
     pub(crate) async fn workload_route(
         &self,
@@ -751,7 +801,7 @@ impl NamedHostClient {
     }
 
     #[cfg(feature = "deploy-cloudflare-cli")]
-    pub(crate) async fn stop_workload_route(
+    pub(crate) async fn saved_workload_route(
         &self,
         host: Option<&HostName>,
         name: &SlaveName,
@@ -845,6 +895,33 @@ impl NamedHostClient {
             .map(|(session, _)| session)
     }
 
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn task_host(
+        &self,
+        host: Option<&HostName>,
+        name: Option<&SlaveName>,
+    ) -> Result<(HostName, bool), NamedHostError> {
+        if let Some(name) = name {
+            let routes = self.matching_routes(name).await?;
+            match resolve_sandbox_route(&routes, name, host) {
+                Ok(route) => return Ok((route.host.clone(), true)),
+                Err(NamedHostError::UnknownSandbox { .. }) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok((host.cloned().unwrap_or_else(HostName::local), false))
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn task_session(
+        &self,
+        host: &HostName,
+    ) -> Result<(HostSession, TaskScope, Option<HostEndpoint>), NamedHostError> {
+        let (session, endpoint) = self.connect_target(host, None, None, false).await?;
+        let scope = task_scope(&session.identity, endpoint.as_ref());
+        Ok((session, scope, endpoint))
+    }
+
     async fn connect_target(
         &self,
         host: &HostName,
@@ -860,6 +937,10 @@ impl NamedHostClient {
             let session = self.0.transport.local().await?;
             if expected_identity.is_some_and(|expected| expected != &session.identity)
                 || expected_endpoint.is_some()
+                || self
+                    .2
+                    .as_deref()
+                    .is_some_and(|scope| scope != &task_scope(&session.identity, None))
             {
                 return Err(changed());
             }
@@ -883,6 +964,9 @@ impl NamedHostClient {
         }
         if expected_identity.is_some_and(|expected| expected != &record.identity)
             || expected_endpoint.is_some_and(|expected| expected != &record.registration.endpoint)
+            || self.2.as_deref().is_some_and(|scope| {
+                scope != &task_scope(&record.identity, Some(&record.registration.endpoint))
+            })
         {
             return Err(changed());
         }
@@ -930,5 +1014,30 @@ impl NamedHostClient {
             .transport
             .connect(&registration.endpoint, secret)
             .await
+    }
+}
+
+fn task_scope(identity: &HostIdentity, endpoint: Option<&HostEndpoint>) -> TaskScope {
+    let (personal, caller) = match endpoint {
+        None => (None, TaskCaller::Local),
+        Some(HostEndpoint::CloudflareToken { host, .. }) => {
+            (Some(host.clone()), TaskCaller::TokenOwner)
+        }
+        Some(HostEndpoint::CloudflarePersonal { session, .. }) => (
+            Some(session.host.clone()),
+            TaskCaller::Access {
+                email: session.signed_in_email.clone(),
+            },
+        ),
+        Some(HostEndpoint::HttpsMtls { .. }) => (None, TaskCaller::Certificate),
+        Some(HostEndpoint::WireGuardTls { trust, .. }) if trust.client_cert_pem.is_some() => {
+            (None, TaskCaller::Certificate)
+        }
+        Some(_) => (None, TaskCaller::Bearer),
+    };
+    TaskScope {
+        plane: identity.clone(),
+        personal,
+        caller,
     }
 }

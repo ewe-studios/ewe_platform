@@ -797,3 +797,61 @@ All three cleanup tests pass. No containers or image tags remain for run `67574-
 
 The host checks its listener configuration before startup. All five strict lint profiles pass on macOS for #2619.
 Nine stream tests, five native configuration tests and five terminal response tests pass.
+
+## Hosted personal agent prerequisites on 20 December 2026
+
+Both saved personal registrations authenticate and pass the paired hosted named workload check.
+The deployed project plans contain only the sandbox and index Durable Object bindings.
+They have no agent runtime binding or separate deterministic model routes.
+Keep the two sandbox projects and their bindings intact.
+
+The local agent migration fixture passes on macOS with the current Worker and Wrangler 4.170.0.
+It checks session pairing, restart and foreign binding rejection.
+[Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) tracks the owner check before agent dispatch.
+
+The positive-only runner checks two personal AgentService Workers and two model Workers on Apple M5 with macOS 27.2.1.
+The Workers use Wrangler 4.170.0. The local build starts from `1816157fd` in the closure worktree.
+The WebAssembly digest is `9ecc4088a672d157dca03463839b0df2c6f1fa3c218cd18f0d4ac32aec335ae8`.
+Both services create the same agent name. Three turns return the exact owner replies and one completion each.
+The first model sees its original prompt and answer on the repeat turn. The second model sees only its own prompt.
+Both agent lists are empty after teardown. All four local Workers close.
+
+The hosted check uses two disposable agent-enabled projects, two approved owner sign-ins, and two independent model routes.
+Keep the binding configurations of the existing sandbox projects intact.
+
+[Personal agent guide](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md) · [Named workload proof](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026)
+
+### Hosted owner sign-in attempt on 20 December 2026
+
+Both disposable model routes return their expected streams.
+The first agent Worker's owner sign-in expires before the client saves a registration.
+The second agent Worker stays unprovisioned. The native paired test waits for both verified registrations.
+The operator removes all first-run resources. Provider readback confirms that the temporary Worker and model resources are absent.
+
+### Hosted positive agent check on 20 December 2026
+
+Both owner sign-ins complete on retry. The two personal registrations and their separate Access applications pass verification.
+The native runner on Apple Silicon macOS creates the same new agent name on both Workers.
+The first model returns `first fixture reply` twice. The second model returns `second fixture reply` once.
+Each turn sends one completion and a successful final status.
+The first model accepts its own prior prompt and reply on the second turn. The second model accepts only its own prompt.
+Both destroy calls succeed and both agent lists are empty. The positive check takes 17.74 seconds.
+An unauthenticated HEAD request to each disposable public origin returns status 401 with its own Access challenge.
+The owner excludes cross-owner sign-ins from the hosted check.
+The local synthetic authorization fixture checks rejection before agent dispatch.
+Provider readback confirms removal of four Workers, two Access applications, two container applications, six Durable Object namespaces, and two image tags.
+The operator removes both temporary registries and both model secret files. The original sandbox projects pass their inventory comparison.
+[Local synthetic authorization](../../infrastructure/sandbox_worker/test/personal-agent-owner.mjs)
+
+## Personal agent owner authorization on 20 December 2026
+
+The Access entry checks the verified owner before it forwards an agent request.
+Token-mode callers still use the configured bearer check.
+The grant handler keeps its own approved sandbox permissions.
+
+On Apple silicon macOS, the local owner fixture passes with Wrangler 4.170.0 and the locked Worker build.
+A synthetic owner reads agent capabilities. A synthetic grantee receives status 401.
+Token mode accepts the valid bearer and rejects an invalid bearer.
+The committed Access workload fixture also passes.
+[Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) records this check.
+The [local agent guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#check-personal-agent-owner-authorization-locally) gives the command.

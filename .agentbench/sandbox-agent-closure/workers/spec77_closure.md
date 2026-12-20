@@ -43,3 +43,17 @@ Evidence: Specification 77 progress records signed run 49664915875, 48 published
 The latest signed release remains 0.0.10. Verify the fixes when a newer signed package becomes available.
 
 Evidence: Master contains the package repairs from pull request #2644 at f5b0150f3. The published 0.0.10 release predates those repairs.
+
+## 7 · active
+
+The owner directs completion of live verification, signed package checks and Task 08. Resume the assigned verification.
+
+## 8 · active
+
+Issue #2733 blocks the package. The archived Mac operator has 19 verified commands. Both missing entries pass help checks. The package rerun continues.
+
+## 9 · completed
+
+The local signed Mac 0.0.11 package passes installation and modified archive rejection. Dark Tower remains unavailable for separate Linux and Windows packages.
+
+Evidence: The release tool and OpenSSL accept the signed manifest. The staged installation guide passes on Apple M5 macOS 27.2.1.

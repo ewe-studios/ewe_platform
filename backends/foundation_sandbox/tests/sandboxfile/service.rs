@@ -1,4 +1,6 @@
 //! Verify service-owned builds across a disconnected control client.
+//!
+//! [Task recovery guide](../../docs/guides/how-to-recover-a-sandbox-task.md).
 
 use std::io::Write as _;
 
@@ -43,6 +45,8 @@ fn service_owned_image_build_reconnects_and_denies_the_foreign_caller() {
     let harness = Harness::new("service-owned-build");
     harness.ctx.store(harness.host.clone());
     crate::pool::block_on(crate::native_storage::bind_fixture(&harness.ctx));
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    install_build_history_fixture(&harness);
     harness.base(&base_name());
     harness.slave.with_gated_exec(
         vec![ExecEventKind::Started { pid: 7 }],
@@ -148,11 +152,22 @@ fn service_owned_image_build_reconnects_and_denies_the_foreign_caller() {
             read_error(&owner, incomplete).await,
             foundation_connectrpc::Code::NotFound
         );
-        let accepted = owner
-            .submit_image_build(upload(&operation, &one_step("RUN release")), Some(5))
-            .await
-            .unwrap();
-        assert_eq!(accepted, operation);
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        let task = {
+            let task =
+                accept_tracked_image(&ctx, &socket, &limits, &operation, "RUN release").await;
+            assert_foreign_build_history(&foreign, &task).await;
+            assert_changed_build_history(&ctx, &socket, &limits, &operation).await;
+            task
+        };
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        {
+            let accepted = owner
+                .submit_image_build(upload(&operation, &one_step("RUN release")), Some(5))
+                .await
+                .unwrap();
+            assert_eq!(accepted, operation);
+        }
         let mut progress = owner
             .read_image_build(operation.clone(), Some(Duration::from_secs(5)))
             .await
@@ -211,9 +226,26 @@ fn service_owned_image_build_reconnects_and_denies_the_foreign_caller() {
             .exec_signal(ExecSignalRequest { exec_id, signal: 0 })
             .await
             .unwrap();
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        replay_build_task(&ctx, &socket, &owner, &task, "resume").await;
         let result = read_completed(&owner, &operation).await;
         assert!(matches!(result, ImageBuildEvent::Ready { .. }));
         assert_eq!(read_completed(&owner_client(), &operation).await, result);
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        {
+            let terminal =
+                accept_tracked_image(&ctx, &socket, &limits, &operation, "RUN release").await;
+            let scoped = ctx.fork();
+            scoped.store(terminal.clone());
+            let reader = SandboxRpcClient::connect(
+                scoped,
+                ConnectAddr::Unix(socket.clone()),
+                limits.clone(),
+            )
+            .unwrap();
+            assert_eq!(read_completed(&reader, &operation).await, result);
+            replay_build_task(&ctx, &socket, &owner, &terminal, "resume").await;
+        }
         assert_eq!(harness.driver.launch_calls(), 1);
         let cancellation = ImageBuildOperation {
             id: "ca".repeat(16),
@@ -225,17 +257,25 @@ fn service_owned_image_build_reconnects_and_denies_the_foreign_caller() {
                 signal: None,
             },
         );
-        owner
-            .submit_image_build(upload(&cancellation, &one_step("RUN cancel")), Some(5))
-            .await
-            .unwrap();
-        assert_eq!(
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        {
+            let cancel_task = submit_build_cli(&harness, &socket, &owner, &cancellation).await;
+            replay_build_task(&ctx, &socket, &owner, &cancel_task, "cancel").await;
+        }
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        {
             owner
-                .cancel_image_build(cancellation.clone())
+                .submit_image_build(upload(&cancellation, &one_step("RUN cancel")), Some(5))
                 .await
-                .unwrap(),
-            ImageBuildEvent::Cancelled
-        );
+                .unwrap();
+            assert_eq!(
+                owner
+                    .cancel_image_build(cancellation.clone())
+                    .await
+                    .unwrap(),
+                ImageBuildEvent::Cancelled
+            );
+        }
         assert_eq!(
             read_completed(&owner, &cancellation).await,
             ImageBuildEvent::Cancelled
@@ -342,6 +382,300 @@ fn upload(
         ImageBuildUpload::Begin(begin),
         ImageBuildUpload::Chunk(bytes),
     ])
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+fn install_build_history_fixture(harness: &Harness) {
+    use foundation_sandbox::native::storage::NativeDeploymentStore;
+    use foundation_storage::DeploymentStore;
+
+    let ctx = &harness.ctx;
+    let pair = NativeDeploymentStore::from_ctx(ctx).unwrap();
+    ctx.store(pair.key().clone());
+    let root = harness.host.config.registry_dir.parent().unwrap();
+    crate::cli::install_task_registry(ctx, root);
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+async fn accept_tracked_image(
+    ctx: &Ctx,
+    socket: &std::path::Path,
+    limits: &SandboxLimits,
+    operation: &ImageBuildOperation,
+    recipe: &str,
+) -> foundation_sandbox::shared::task_history::TaskId {
+    let (id, client) = register_build_task(ctx, socket, limits, operation).await;
+    let different = ImageBuildOperation {
+        id: "99".repeat(16),
+    };
+    assert!(client
+        .submit_image_build(upload(&different, &one_step(recipe)), Some(5))
+        .await
+        .is_err());
+    assert_eq!(
+        client
+            .submit_image_build(upload(operation, &one_step(recipe)), Some(5))
+            .await
+            .unwrap(),
+        *operation,
+    );
+    assert!(client
+        .submit_image_build(upload(operation, &one_step(recipe)), Some(5))
+        .await
+        .is_err());
+    id
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+async fn register_build_task(
+    ctx: &Ctx,
+    socket: &std::path::Path,
+    limits: &SandboxLimits,
+    operation: &ImageBuildOperation,
+) -> (
+    foundation_sandbox::shared::task_history::TaskId,
+    SandboxRpcClient,
+) {
+    use foundation_sandbox::host_client::HostName;
+    use foundation_sandbox::shared::task_history::{
+        TaskCaller, TaskDescriptor, TaskEvent, TaskEvidence, TaskHistorySyncRequest, TaskId,
+        TaskOperation, TaskScope, TaskState, TaskStep, TaskTarget, TaskWriter,
+    };
+    let id = TaskId::generate(ctx);
+    let scoped = ctx.fork();
+    scoped.store(id.clone());
+    let client =
+        SandboxRpcClient::connect(scoped, ConnectAddr::Unix(socket.to_owned()), limits.clone())
+            .unwrap();
+    let plane = client.probe_info().await.unwrap().host_identity.unwrap();
+    let initial = TaskDescriptor {
+        id: id.clone(),
+        parent: None,
+        operation: TaskOperation::Build,
+        scope: TaskScope {
+            plane,
+            personal: None,
+            caller: TaskCaller::Local,
+        },
+        target: TaskTarget {
+            host: "direct".parse::<HostName>().unwrap(),
+            workload: None,
+        },
+        created_ms: 1,
+    };
+    client
+        .task_history_sync(TaskHistorySyncRequest {
+            id: id.clone(),
+            initial: Some(initial),
+            events: vec![TaskEvent {
+                task: id.clone(),
+                writer: TaskWriter::Client,
+                sequence: 1,
+                attempt: 1,
+                timestamp_ms: 1,
+                step: TaskStep::Build,
+                previous: TaskState::Queued,
+                state: TaskState::Running,
+                evidence: Some(TaskEvidence::ImageBuild {
+                    receipt: operation.id.clone(),
+                    status: None,
+                    input: None,
+                }),
+                reason: None,
+            }],
+            after_client_sequence: 1,
+            after_server_sequence: 0,
+        })
+        .await
+        .unwrap();
+    (id, client)
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+async fn assert_changed_build_history(
+    ctx: &Ctx,
+    socket: &std::path::Path,
+    limits: &SandboxLimits,
+    operation: &ImageBuildOperation,
+) {
+    use clap::Parser;
+    use foundation_sandbox::cli::sandbox::{run, SandboxCli};
+
+    let (id, client) = register_build_task(ctx, socket, limits, operation).await;
+    let error = client
+        .submit_image_build(upload(operation, &one_step("RUN rejected")), Some(5))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.current_context().code(),
+        foundation_connectrpc::Code::InvalidArgument
+    );
+    assert_eq!(
+        read_error(&client, operation.clone()).await,
+        foundation_connectrpc::Code::InvalidArgument
+    );
+    let cli = SandboxCli::try_parse_from([
+        "ewe_sandbox",
+        "tasks",
+        "--connect",
+        &format!("unix:{}", socket.display()),
+        "cancel",
+        id.as_str(),
+    ])
+    .unwrap();
+    assert_ne!(run(ctx.fork(), cli).await, 0);
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+async fn assert_foreign_build_history(
+    foreign: &SandboxRpcClient,
+    task: &foundation_sandbox::shared::task_history::TaskId,
+) {
+    use foundation_sandbox::shared::task_history::{TaskHistoryQuery, TaskHistorySyncRequest};
+
+    let page = foreign
+        .task_history_list(TaskHistoryQuery {
+            after: None,
+            workload: None,
+            limit: 10,
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        page.tasks,
+        [] as [foundation_sandbox::shared::task_history::TaskHistorySnapshot; 0]
+    );
+    let error = foreign
+        .task_history_sync(TaskHistorySyncRequest {
+            id: task.clone(),
+            initial: None,
+            events: Vec::new(),
+            after_client_sequence: 0,
+            after_server_sequence: 0,
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.current_context().code(),
+        foundation_connectrpc::Code::NotFound
+    );
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+async fn submit_build_cli(
+    harness: &Harness,
+    socket: &std::path::Path,
+    owner: &SandboxRpcClient,
+    receipt: &ImageBuildOperation,
+) -> foundation_sandbox::shared::task_history::TaskId {
+    use clap::Parser;
+    use foundation_sandbox::cli::sandbox::{run, SandboxCli};
+    use foundation_sandbox::native::host::native_host_file_system;
+    use foundation_sandbox::shared::task_history::{
+        TaskEvidence, TaskHistoryQuery, TaskHistorySyncRequest, TaskState,
+    };
+
+    let project = harness.host.config.state_dir.join("build-context");
+    std::fs::create_dir(&project).unwrap();
+    std::fs::write(project.join("Sandboxfile"), one_step("RUN cancel")).unwrap();
+    let ctx = harness.ctx.fork();
+    ctx.store(native_host_file_system().unwrap());
+    let cli = SandboxCli::try_parse_from([
+        "ewe_sandbox",
+        "image",
+        "build-remote",
+        "--connect",
+        &format!("unix:{}", socket.display()),
+        "--operation",
+        &receipt.id,
+        project.to_str().unwrap(),
+    ])
+    .unwrap();
+    assert_eq!(run(ctx, cli).await, 0);
+    let page = owner
+        .task_history_list(TaskHistoryQuery {
+            after: None,
+            workload: None,
+            limit: 10,
+        })
+        .await
+        .unwrap();
+    let task = page
+        .tasks
+        .into_iter()
+        .find(|task| task.state == TaskState::Waiting)
+        .unwrap();
+    let saved = owner
+        .task_history_sync(TaskHistorySyncRequest {
+            id: task.descriptor.id.clone(),
+            initial: None,
+            events: Vec::new(),
+            after_client_sequence: 0,
+            after_server_sequence: 0,
+        })
+        .await
+        .unwrap();
+    assert!(matches!(saved.events.last().unwrap().evidence.as_ref(),
+        Some(TaskEvidence::ImageBuild { receipt: saved, status: Some(_), .. }) if saved == &receipt.id));
+    assert!(saved
+        .client_events
+        .iter()
+        .any(|event| matches!(event.evidence, Some(TaskEvidence::Archive { .. }))));
+    task.descriptor.id
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+async fn replay_build_task(
+    ctx: &Ctx,
+    socket: &std::path::Path,
+    reader: &SandboxRpcClient,
+    id: &foundation_sandbox::shared::task_history::TaskId,
+    action: &str,
+) {
+    use clap::Parser;
+    use foundation_sandbox::cli::sandbox::{run, SandboxCli};
+    use foundation_sandbox::shared::task_history::{
+        TaskEvidence, TaskHistorySyncRequest, TaskState,
+    };
+
+    let endpoint = format!("unix:{}", socket.display());
+    for command in [
+        &["list", "--type", "build"][..],
+        &["show", id.as_str()],
+        &[action, id.as_str()],
+    ] {
+        let cli = SandboxCli::try_parse_from(
+            ["ewe_sandbox", "tasks", "--connect", &endpoint]
+                .into_iter()
+                .chain(command.iter().copied()),
+        )
+        .unwrap();
+        assert_eq!(run(ctx.fork(), cli).await, 0);
+    }
+    let saved = reader
+        .task_history_sync(TaskHistorySyncRequest {
+            id: id.clone(),
+            initial: None,
+            events: Vec::new(),
+            after_client_sequence: 0,
+            after_server_sequence: 0,
+        })
+        .await
+        .unwrap();
+    let expected = if action == "cancel" {
+        TaskState::Canceled
+    } else {
+        TaskState::Completed
+    };
+    assert_eq!(saved.snapshot.state, expected);
+    assert!(matches!(
+        saved.events.last().unwrap().evidence,
+        Some(TaskEvidence::ImageBuild {
+            status: Some(_),
+            ..
+        })
+    ));
+    assert!(!serde_json::to_string(&saved).unwrap().contains("RUN "));
 }
 
 async fn wait_for_exec(harness: &Harness) -> String {

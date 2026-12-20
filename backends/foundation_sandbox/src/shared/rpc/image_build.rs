@@ -12,6 +12,17 @@ pub struct ImageBuildOperation {
     pub id: String,
 }
 
+impl ImageBuildOperation {
+    /// Check the portable receipt format before selecting a build record.
+    #[must_use]
+    pub fn valid_receipt(value: &str) -> bool {
+        value.len() == 32
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    }
+}
+
 /// The metadata that precedes the build context.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImageBuildBegin {

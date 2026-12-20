@@ -181,3 +181,17 @@ The locked Worker build and the local release fixture pass. The control plane pr
 ## 36 · waiting
 
 The release Worker passes the pending stop and kill checks, the original Access fixture and local owner checks. The updated contract covers 30 methods. Both approved hosted projects require fresh owner sessions. No provider changes run.
+
+## 37 · active
+
+The owner directs completion of live verification, signed package checks and Task 08. Resume the assigned verification.
+
+## 38 · active
+
+Both projects pass the live four-format check and cleanup. All ten Worker candidates are absent. Continue the separate hosted agent work and the owner check in #2737.
+
+## 39 · completed
+
+Both hosted owners pass the approved checks. All temporary resources are absent. Original projects remain intact.
+
+Evidence: Spec 100 records four live formats. Specs 83 and 92 record all three agent turns and verified cleanup.

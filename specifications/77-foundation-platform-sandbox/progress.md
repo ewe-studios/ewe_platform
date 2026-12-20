@@ -3002,3 +3002,31 @@ The site pins version 0.0.10. Update the tag and file digests when the site adop
 The [installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) uses the same command.
 On Apple silicon macOS, the published source script installs the operator and Linux guest in a clean profile.
 The version, help and libkrun checks pass. Failed downloads, changed files and installer errors stop installation.
+
+## Local version 0.0.11 package verification on 20 December 2026
+
+The newest published sandbox release is signed version 0.0.10.
+The next local candidate uses master `7120a013e` and includes the package repairs from pull request #2644.
+The private source copy sets version 0.0.11 in two manifests and five lockfiles.
+The release selector accepts `agent_sandbox-v0.0.11`. The candidate stays local.
+[Source revision](https://github.com/ewe-studios/ewe_platform/commit/7120a013e68549a3f08410c385545822c8f491e3) · [Package repairs](https://github.com/ewe-studios/ewe_platform/pull/2644)
+
+The candidate passes six macOS contract checks with default features disabled.
+Four Cloudflare host storage checks pass, including the identifier storage error check.
+The Worker passes strict WebAssembly lint with default features disabled and with the entry feature alone.
+The package build verifies its embedded Arm64 Linux guest and continues with the macOS runtime.
+The archived macOS operator matches the updated command inventory of 19 commands.
+The candidate includes the exact inventory repair from `c854b2ce7`.
+[Release gate repair](https://github.com/ewe-studios/ewe_platform/issues/2733)
+The candidate includes private profile isolation from `0b6c9f29a`.
+Both installations verify the embedded guest. The three driver selections pass with the same private profile.
+[Package profile isolation](https://github.com/ewe-studios/ewe_platform/issues/2736)
+The Secure Shell (SSH) connection to Dark Tower times out. Linux and Windows package checks wait for host access.
+
+The release script builds and checks the tagged Mac package on Apple M5 with macOS 27.2.1.
+The production release key signs the manifest. The manifest covers the archive and all source revision records and patches.
+The release verifier and OpenSSL both accept this signature with the committed public key.
+The local installer reports `agent_sandbox 0.0.11`. All package checksums, command checks, and the private libkrun probe pass.
+The installer rejects a modified copy of the archive with the same byte count.
+The candidate stays local. The signed manifest digest is `ca270e42e479662ac0237734046c68fbbf9b51f185f0cd49e75ba9967ec0bbb9`.
+[Release installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#install-the-local-signed-version-0011-package)

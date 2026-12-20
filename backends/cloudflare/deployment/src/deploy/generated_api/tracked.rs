@@ -25,6 +25,8 @@ use crate::generated::workers::{
 use super::GeneratedCloudflareApi;
 
 mod namespace;
+mod content;
+pub use content::WorkerContentDigest;
 
 pub(super) fn conflict(message: &str) -> DeployError {
     DeployError::Conflict {

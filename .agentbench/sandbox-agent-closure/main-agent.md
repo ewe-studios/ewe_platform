@@ -342,3 +342,43 @@ The final native suite passes 202 tests and excludes four external network tests
 ## 82 · active
 
 The test checks two matching owners and rejects a mismatched owner. The Mac passes both routing cases. The hosted Linux rerun follows the push.
+
+## 83 · active
+
+Three workers cover four assignments. Project A passes an authenticated list. Project B waits for its browser callback. The Mac package build needs a linker fix and signing needs the owner vault session. Both task stores are in progress. Keep owner sign-in checks separate and skip cross-owner tests.
+
+## 84 · active
+
+Both hosted projects retain the expected owner bindings. Project A passes its list check. Project B waits for a callback. The 0.0.11 candidate passes six contract tests, four storage tests and two Worker lint checks. Signing and installation remain open.
+
+## 85 · active
+
+Project B times out before the callback. Project A authenticates but its provider preflight cannot send the request. The Mac verifies the static guest. The terminal confirms the signing account. Task 08 native and Worker checks compile. Recovery tests continue.
+
+## 86 · active
+
+The closure checklist covers 77, 83, 92 and 100. Shared live checks still affect 83 and 92. Issue #447 remains open. Three workers cover four active assignments. Three client tests and three server tests pass. The release build continues.
+
+## 87 · active
+
+Project A update succeeds. Project B callback still blocks the shared check. GitHub queues the current matrix. The operator dependency check lacks generated Firecracker sources. The local Mac package build includes the command inventory repair.
+
+## 88 · active
+
+Both owners pass authenticated list checks. Project A passes four live formats and cleanup. Project B update starts. The release archive passes both installs and three driver checks with one private profile. Issue #2736 tracks profile isolation.
+
+## 89 · active
+
+Verified the signed package checks and GitHub commit 6e1967b1e. Continue operation history and independent hosted agent checks.
+
+## 90 · active
+
+The personal Worker checks owner authority before agent dispatch. Both local authorization fixtures pass. The agent_pair worker prepares the independent agent and model check. The task history worker connects remaining server events.
+
+## 91 · active
+
+The local exact-history model check passes. Both hosted model routes return the expected streams. Agent A awaits owner registration. The latest audit remains pending. Issue #2747 tracks the Windows guest shell check.
+
+## 92 · active
+
+Verified the capability checks and remote commit f11abb716. The live agent proof passes with separate histories and empty lists. Provider cleanup is in progress. Task 08 timing and version fields remain.

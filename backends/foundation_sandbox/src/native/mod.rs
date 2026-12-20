@@ -56,6 +56,10 @@ pub mod operator;
 #[cfg(feature = "workload-client")]
 pub mod workload;
 
+/// Durable operation records and recovery for the native client.
+#[cfg(feature = "deployment-project-task")]
+pub mod task_history;
+
 /// The tools for a local or remote execution host.
 #[cfg(feature = "installer-runtime")]
 pub mod install;

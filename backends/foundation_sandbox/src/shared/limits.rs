@@ -97,6 +97,10 @@ pub struct SandboxLimits {
     ///
     /// Default 4 MiB: the default maximum message size of the gRPC protocol.
     pub max_message_bytes: usize,
+    /// The maximum number of entries in one task history page or event batch.
+    /// Default 100, which matches the GitHub REST API page limit.
+    #[serde(default = "default_task_history_window")]
+    pub max_task_history_window: usize,
     /// The largest byte chunk of one event, one input write or one file write.
     ///
     /// Default 64 KiB: the Linux pipe buffer size, so one pipe read is one
@@ -177,6 +181,10 @@ fn default_create_silence() -> Duration {
     Duration::from_secs(30)
 }
 
+fn default_task_history_window() -> usize {
+    100
+}
+
 fn default_workload_receipts() -> usize {
     100
 }
@@ -236,6 +244,7 @@ impl Default for SandboxLimits {
             create_timeout_ms: None,
             create_heartbeat_interval: default_create_heartbeat(),
             max_message_bytes: 4 * 1024 * 1024,
+            max_task_history_window: default_task_history_window(),
             chunk_bytes: 64 * 1024,
             max_exec_sessions: 128,
             max_captured_output: 1024 * 1024,
@@ -944,6 +953,13 @@ impl SandboxLimits {
         self
     }
 
+    /// Replaces [`Self::max_task_history_window`].
+    #[must_use]
+    pub fn with_max_task_history_window(mut self, value: usize) -> Self {
+        self.max_task_history_window = value;
+        self
+    }
+
     /// Replaces [`Self::chunk_bytes`].
     #[must_use]
     pub fn with_chunk_bytes(mut self, value: usize) -> Self {
@@ -1046,6 +1062,7 @@ impl SandboxLimits {
             && !self.shutdown_grace.is_zero()
             && !self.rpc_timeout.is_zero()
             && self.max_message_bytes > 0
+            && self.max_task_history_window > 0
             && self.chunk_bytes > 0
             && self.max_exec_sessions > 0
             && self.max_captured_output > 0

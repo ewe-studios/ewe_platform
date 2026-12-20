@@ -47,20 +47,33 @@ mod supported {
     };
     use crate::shared::spec::FirecrackerLaunch;
 
-    use super::super::sandbox::{direct_rpc_client, failure, image_ref_text, usage};
+    use super::super::sandbox::{failure, image_ref_text, open_direct_client, usage};
     use super::{OperationArgs, SubmitArgs};
+    use crate::shared::rpc::messages::ProbeResponse;
+    use crate::shared::task_history::TaskOperation;
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    use crate::shared::task_history::{TaskEvidence, TaskReason, TaskState, TaskStep};
 
     pub(crate) async fn submit(ctx: &Ctx, args: SubmitArgs, limits: &SandboxLimits) -> i32 {
-        let client = match direct_rpc_client(ctx, &args.connect, limits).await {
-            Ok(client) => client,
+        let id = args
+            .operation
+            .unwrap_or_else(|| format!("{}{}", UploadId::generate(ctx), UploadId::generate(ctx)));
+        let operation = ImageBuildOperation { id };
+        let (scoped, client, probe) = match open_image_operation(
+            ctx,
+            &args.connect,
+            limits,
+            TaskOperation::Build,
+            &operation,
+        )
+        .await
+        {
+            Ok(value) => value,
             Err(code) => return code,
         };
-        let arch = match client.probe_info().await {
-            Ok(info) => match info.guest_arch {
-                Some(arch) => arch,
-                None => return usage("the host did not report a guest architecture"),
-            },
-            Err(error) => return failure(&error),
+        let ctx = &scoped;
+        let Some(arch) = probe.guest_arch else {
+            return usage("the host did not report a guest architecture");
         };
         let Some(files) = ctx.get::<NativeFs>() else {
             return failure(&SandboxError::HostNotConfigured.into());
@@ -109,31 +122,91 @@ mod supported {
             Ok(prepared) => prepared,
             Err(error) => return usage(&error.to_string()),
         };
-        let id = args
-            .operation
-            .unwrap_or_else(|| format!("{}{}", UploadId::generate(ctx), UploadId::generate(ctx)));
-        let operation = ImageBuildOperation { id };
-        send_context(client, prepared, operation, args.timeout).await
+        send_context(ctx, client, prepared, operation, args.timeout).await
+    }
+
+    async fn open_image_operation(
+        ctx: &Ctx,
+        connection: &super::ConnectArgs,
+        limits: &SandboxLimits,
+        task_operation: TaskOperation,
+        operation: &ImageBuildOperation,
+    ) -> Result<(Ctx, SandboxRpcClient, ProbeResponse), i32> {
+        if !ImageBuildOperation::valid_receipt(&operation.id) {
+            return Err(usage(
+                "use 32 lowercase hexadecimal characters for the build receipt",
+            ));
+        }
+        let (client, caller) = open_direct_client(ctx, connection, limits).await?;
+        let probe = client.probe_info().await.map_err(|error| failure(&error))?;
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        {
+            let client = Arc::new(client);
+            let scoped = super::super::task_history::start_image_operation(
+                ctx,
+                limits,
+                client.clone(),
+                caller,
+                &probe,
+                task_operation,
+            )
+            .await
+            .map_err(|error| usage(&error.to_string()))?;
+            crate::native::task_history::record_step(
+                &scoped,
+                TaskStep::Build,
+                Some(TaskEvidence::ImageBuild {
+                    receipt: operation.id.clone(),
+                    status: None,
+                    input: None,
+                }),
+            )
+            .await
+            .map_err(|error| usage(&error.to_string()))?;
+            Ok((scoped.clone(), client.with_task_context(scoped), probe))
+        }
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        {
+            let _ = (caller, task_operation);
+            Ok((ctx.clone(), client, probe))
+        }
     }
 
     async fn send_context(
+        ctx: &Ctx,
         client: SandboxRpcClient,
         prepared: PreparedUpload<NativeFs>,
         operation: ImageBuildOperation,
         timeout: Option<u64>,
     ) -> i32 {
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        let _ = ctx;
         eprintln!("ewe_sandbox: image build operation {}", operation.id);
         let frames = match prepared.frames(Arc::new(|_| {})).await {
             Ok(frames) => frames,
             Err(error) => return usage(&error.to_string()),
         };
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        if let Err(error) = crate::native::task_history::record_step(
+            ctx,
+            TaskStep::Stage,
+            Some(TaskEvidence::Archive {
+                length: prepared.metadata().length,
+                sha256: prepared.metadata().sha256.clone(),
+            }),
+        )
+        .await
+        {
+            return usage(&error.to_string());
+        }
         let frame_error = Arc::new(Mutex::new(None));
         let frame_issue = Arc::clone(&frame_error);
+        let receipt = operation.clone();
         let frames = frames.filter_map(move |frame| {
             let outcome = match frame {
                 Ok(WorkloadUpload::Begin(context)) => {
                     Some(ImageBuildUpload::Begin(ImageBuildBegin {
-                        operation: operation.clone(),
+                        operation: receipt.clone(),
                         context,
                     }))
                 }
@@ -159,12 +232,70 @@ mod supported {
             return usage(&error.to_string());
         }
         match result {
-            Ok(accepted) => {
+            Ok(accepted) if accepted.id == operation.id => {
+                #[cfg(feature = "deploy-cloudflare-cli")]
+                if let Err(error) =
+                    record_image_event(ctx, &accepted, Some(&ImageBuildEvent::Running)).await
+                {
+                    return usage(&error.to_string());
+                }
                 println!("{}", accepted.id);
                 0
             }
-            Err(error) => failure(&error),
+            Ok(_) => usage("the host returned a different image build receipt"),
+            Err(error) => {
+                #[cfg(feature = "deploy-cloudflare-cli")]
+                if let Err(history) = record_image_event(ctx, &operation, None).await {
+                    return usage(&history.to_string());
+                }
+                failure(&error)
+            }
         }
+    }
+
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    async fn record_image_event(
+        ctx: &Ctx,
+        operation: &ImageBuildOperation,
+        event: Option<&ImageBuildEvent>,
+    ) -> Result<(), foundation_tasks::TaskError> {
+        use crate::native::task_history::TaskRun;
+        use crate::shared::task_history::ImageBuildStatus;
+        use foundation_tasks::TaskError;
+
+        let status = event.map(|event| match event {
+            ImageBuildEvent::Running => ImageBuildStatus::Running,
+            ImageBuildEvent::Ready { .. } => ImageBuildStatus::Ready,
+            ImageBuildEvent::Failed { .. } => ImageBuildStatus::Failed,
+            ImageBuildEvent::Cancelled => ImageBuildStatus::Canceled,
+            ImageBuildEvent::TimedOut => ImageBuildStatus::TimedOut,
+            ImageBuildEvent::Expired => ImageBuildStatus::Expired,
+        });
+        let (state, reason) = match status {
+            Some(ImageBuildStatus::Running) => (TaskState::Waiting, None),
+            Some(ImageBuildStatus::Ready) => (TaskState::Completed, None),
+            Some(ImageBuildStatus::Canceled) => (TaskState::Canceled, Some(TaskReason::Canceled)),
+            Some(_) => (TaskState::Failed, Some(TaskReason::RequestFailed)),
+            None => (TaskState::Blocked, Some(TaskReason::ProviderOutcomeUnknown)),
+        };
+        let Some(task) = ctx.get::<TaskRun>() else {
+            return Ok(());
+        };
+        task.event(
+            ctx,
+            TaskStep::Build,
+            state,
+            Some(TaskEvidence::ImageBuild {
+                receipt: operation.id.clone(),
+                status,
+                input: None,
+            }),
+            reason,
+        )
+        .await
+        .map_err(TaskError::operation)?;
+        task.sync().await.map_err(TaskError::operation)?;
+        Ok(())
     }
 
     fn output(event: ImageBuildEvent) -> Option<i32> {
@@ -187,20 +318,85 @@ mod supported {
     }
 
     pub(crate) async fn result(ctx: &Ctx, args: OperationArgs, limits: &SandboxLimits) -> i32 {
-        let client = match direct_rpc_client(ctx, &args.connect, limits).await {
-            Ok(client) => client,
+        let operation = ImageBuildOperation { id: args.operation };
+        let (scoped, client, _) = match open_image_operation(
+            ctx,
+            &args.connect,
+            limits,
+            TaskOperation::Fetch,
+            &operation,
+        )
+        .await
+        {
+            Ok(value) => value,
             Err(code) => return code,
         };
-        let mut response = match client
-            .read_image_build(ImageBuildOperation { id: args.operation }, None)
-            .await
+        observe_receipt(&scoped, &client, operation, false).await
+    }
+
+    pub(crate) async fn cancel(ctx: &Ctx, args: OperationArgs, limits: &SandboxLimits) -> i32 {
+        let operation = ImageBuildOperation { id: args.operation };
+        let (scoped, client, _) = match open_image_operation(
+            ctx,
+            &args.connect,
+            limits,
+            TaskOperation::Cleanup,
+            &operation,
+        )
+        .await
         {
+            Ok(value) => value,
+            Err(code) => return code,
+        };
+        observe_receipt(&scoped, &client, operation, true).await
+    }
+
+    async fn observe_receipt(
+        ctx: &Ctx,
+        client: &SandboxRpcClient,
+        operation: ImageBuildOperation,
+        cancel: bool,
+    ) -> i32 {
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        let _ = ctx;
+        if cancel {
+            let event = match client.cancel_image_build(operation.clone()).await {
+                Ok(event) => event,
+                Err(error) => {
+                    #[cfg(feature = "deploy-cloudflare-cli")]
+                    if let Err(history) = record_image_event(ctx, &operation, None).await {
+                        return usage(&history.to_string());
+                    }
+                    return failure(&error);
+                }
+            };
+            #[cfg(feature = "deploy-cloudflare-cli")]
+            if let Err(error) = record_image_event(ctx, &operation, Some(&event)).await {
+                return usage(&error.to_string());
+            }
+            return if event == ImageBuildEvent::Cancelled {
+                0
+            } else {
+                output(event).unwrap_or(0)
+            };
+        }
+        let mut response = match client.read_image_build(operation.clone(), None).await {
             Ok(response) => response,
-            Err(error) => return failure(&error),
+            Err(error) => {
+                #[cfg(feature = "deploy-cloudflare-cli")]
+                if let Err(history) = record_image_event(ctx, &operation, None).await {
+                    return usage(&history.to_string());
+                }
+                return failure(&error);
+            }
         };
         loop {
             match response.receive().await {
                 Ok(Some(event)) => {
+                    #[cfg(feature = "deploy-cloudflare-cli")]
+                    if let Err(error) = record_image_event(ctx, &operation, Some(&event)).await {
+                        return usage(&error.to_string());
+                    }
                     if let Some(code) = output(event) {
                         return code;
                     }
@@ -213,21 +409,32 @@ mod supported {
         }
     }
 
-    pub(crate) async fn cancel(ctx: &Ctx, args: OperationArgs, limits: &SandboxLimits) -> i32 {
-        let client = match direct_rpc_client(ctx, &args.connect, limits).await {
-            Ok(client) => client,
-            Err(code) => return code,
-        };
-        match client
-            .cancel_image_build(ImageBuildOperation { id: args.operation })
-            .await
-        {
-            Ok(ImageBuildEvent::Cancelled) => 0,
-            Ok(event) => output(event).unwrap_or(0),
-            Err(error) => failure(&error),
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub(crate) async fn recover_receipt(
+        ctx: &Ctx,
+        task: &crate::native::task_history::TaskRun,
+        client: &SandboxRpcClient,
+        operation: ImageBuildOperation,
+        action: crate::shared::task_history::TaskRecovery,
+    ) -> foundation_tasks::TaskResult {
+        use crate::shared::task_history::TaskRecovery;
+        use foundation_tasks::TaskError;
+
+        let scoped = ctx.fork();
+        scoped.store(task.clone());
+        let result =
+            observe_receipt(&scoped, client, operation, action == TaskRecovery::Cancel).await;
+        if result == 0 {
+            Ok(())
+        } else {
+            Err(TaskError::operation(
+                "the image build receipt does not have a successful result",
+            ))
         }
     }
 }
 
+#[cfg(all(unix, feature = "deploy-cloudflare-cli"))]
+pub(crate) use supported::recover_receipt;
 #[cfg(unix)]
 pub(crate) use supported::{cancel, result, submit};

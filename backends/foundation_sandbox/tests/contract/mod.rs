@@ -11,3 +11,6 @@ mod ids;
 mod message;
 mod sequence;
 mod spec;
+
+#[cfg(feature = "control")]
+mod server_history;

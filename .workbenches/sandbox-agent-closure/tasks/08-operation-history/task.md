@@ -8,7 +8,11 @@ This plan covers all sandbox backends. [Named deployment](../../stories/04-deplo
 
 **Storage decision.** The owner requires both the client and the control plane to store each shared task and its history.
 Both stores use one task identifier. Each side records its own steps before it reports progress.
-The sections below propose a design for review. This document does not start implementation.
+The owner directs implementation on 20 December 2026.
+Start with durable client records, verified remote operations and synchronized recovery.
+Use existing storage and authorization boundaries. Retain history unless an authorized retention policy permits removal.
+Only a verified caller with permission for the original operation can resume, retry or cancel it.
+The sequence diagram below defines recovery after a lost confirmation.
 
 ## Terms
 
@@ -84,9 +88,9 @@ flowchart TD
 Use queued, running, waiting, blocked, recovering, failed, canceled and completed states.
 Record cancellation requests separately until the operation settles. Show incomplete cleanup even when the main step succeeds.
 
-## Proposed commands
+## Operator commands
 
-These commands describe the intended interface. The current operator does not provide them.
+Use the task identifier from the list to inspect an operation or request recovery.
 
 ```sh
 ewe_sandbox tasks list
@@ -140,7 +144,7 @@ Synchronize safe metadata only. Keep credentials and local file contents out of 
 
 ## Delivery sequence
 
-1. Confirm retention rules and recovery permissions with the owner.
+1. Preserve task history and enforce the original operation permissions during recovery.
 2. Map each operation to its existing records, authority checks and external changes.
 3. Define the shared task types, durable store, event sequence and recovery rules.
 4. Connect named deployment, replacement and cleanup. Preserve current Python behavior.

@@ -17,6 +17,17 @@ use foundation_errstacks::ErrorTrace;
 use futures::future::{select, Either};
 use futures::{Stream as FuturesStream, StreamExt};
 
+#[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
+use super::history::ImageBuildAction;
+#[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+use super::history::{HistoryCall, RemoteAction, RemoteOutcome, RemoteTarget};
+#[cfg(not(target_family = "wasm"))]
+use super::native_history::NativeOperation as TrackedOperation;
+#[cfg(all(target_family = "wasm", feature = "cloudflare"))]
+use crate::cloudflare::WorkerOperation as TrackedOperation;
+#[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+use crate::shared::task_history::TaskEvidence;
+
 use crate::shared::control::handle::ScopedCalls;
 use crate::shared::control::probe::SlaveProbe;
 use crate::shared::control::send_box;
@@ -63,8 +74,8 @@ pub struct ControlService {
     #[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
     image_builds: Arc<crate::native::images::build::admission::AcceptedImageBuilds>,
     control: Arc<dyn crate::shared::control::SandboxProvider>,
-    limits: crate::shared::limits::SandboxLimits,
-    host_identity: Option<crate::host_client::HostIdentity>,
+    pub(super) limits: crate::shared::limits::SandboxLimits,
+    pub(super) host_identity: Option<crate::host_client::HostIdentity>,
     guest_arch: Option<crate::shared::spec::GuestArch>,
     #[cfg(not(target_family = "wasm"))]
     log: Option<(
@@ -166,6 +177,27 @@ impl ControlService {
                 .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
             let cancel = ctx.cancel_signal().clone();
             let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
+            if HistoryCall::from_rpc(&ctx)
+                .map_err(|error| self.connect_error(&error))?
+                .is_some()
+                && request.msg.inner.method != "GET"
+            {
+                return Err(self.connect_error(&SandboxError::Unauthorized.into()));
+            }
+            let history = self
+                .begin_operation(
+                    &ctx,
+                    RemoteTarget {
+                        action: RemoteAction::Fetch,
+                        workload: sandbox
+                            .info()
+                            .name()
+                            .map_err(|error| self.connect_error(&error))?,
+                        resource: Some(sandbox.id().clone()),
+                    },
+                )
+                .await
+                .map_err(|error| self.connect_error(&error))?;
             let reply = storage
                 .fetch(
                     host_context,
@@ -174,8 +206,20 @@ impl ControlService {
                     request.msg.inner,
                     &self.limits,
                 )
-                .await
-                .map_err(|error| self.connect_error(&error))?;
+                .await;
+            if let Some(history) = history {
+                let outcome = match &reply {
+                    Ok(reply) => RemoteOutcome::Verified(Some(TaskEvidence::HttpStatus {
+                        code: reply.status,
+                    })),
+                    Err(_) => RemoteOutcome::Unconfirmed,
+                };
+                history
+                    .record(outcome)
+                    .await
+                    .map_err(|error| self.connect_error(&error))?;
+            }
+            let reply = reply.map_err(|error| self.connect_error(&error))?;
             let head = futures::stream::iter([Ok(ContainerFetchEvent::Head {
                 status: reply.status,
                 headers: reply.headers,
@@ -189,6 +233,156 @@ impl ControlService {
             let response: WorkloadFetchResponse = Box::pin(head.chain(body));
             Ok(response)
         })
+    }
+
+    #[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+    async fn begin_operation(
+        &self,
+        ctx: &RpcCtx,
+        target: RemoteTarget,
+    ) -> SandboxResult<Option<TrackedOperation>> {
+        #[cfg(not(target_family = "wasm"))]
+        return self.begin_native_operation(ctx, target).await;
+        #[cfg(all(target_family = "wasm", feature = "cloudflare"))]
+        {
+            let Some(call) = HistoryCall::from_rpc(ctx)? else {
+                return Ok(None);
+            };
+            let context = ctx
+                .request
+                .extensions
+                .get::<crate::cloudflare::WorkerActionContext>()
+                .ok_or(SandboxError::Unauthorized)?;
+            foundation_compact::SendWrapper::new(context.begin(call, target))
+                .await
+                .map(Some)
+        }
+    }
+
+    #[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+    async fn begin_scoped_operation(
+        &self,
+        ctx: &RpcCtx,
+        action: RemoteAction,
+        sandbox: &SandboxHandle,
+    ) -> ConnectResult<Option<TrackedOperation>> {
+        if HistoryCall::from_rpc(ctx)
+            .map_err(|error| self.connect_error(&error))?
+            .is_none()
+        {
+            return Ok(None);
+        }
+        self.begin_operation(
+            ctx,
+            RemoteTarget {
+                action,
+                workload: sandbox
+                    .info()
+                    .name()
+                    .map_err(|error| self.connect_error(&error))?,
+                resource: Some(sandbox.id().clone()),
+            },
+        )
+        .await
+        .map_err(|error| self.connect_error(&error))
+    }
+
+    async fn terminate_sandbox(
+        &self,
+        ctx: RpcCtx,
+        request: SandboxRef,
+        kill: bool,
+    ) -> ConnectResult<Response<ExitReport>> {
+        #[cfg(all(target_family = "wasm", not(feature = "cloudflare")))]
+        let _ = &ctx;
+        let id: crate::shared::ids::SandboxId = request.sandbox_id.parse().map_err(|_| {
+            self.connect_error(
+                &SandboxError::NotFound {
+                    what: "sandbox".into(),
+                }
+                .into(),
+            )
+        })?;
+        #[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+        let history = if HistoryCall::from_rpc(&ctx)
+            .map_err(|error| self.connect_error(&error))?
+            .is_some()
+        {
+            let workload = match self.control.get(id.clone()).await {
+                Ok(sandbox) => sandbox
+                    .info()
+                    .name()
+                    .map_err(|error| self.connect_error(&error))?,
+                #[cfg(all(feature = "cloudflare", target_family = "wasm"))]
+                Err(_)
+                    if kill
+                        && ctx
+                            .ctx
+                            .get::<crate::shared::cloudflare::control::AcceptedKillCall>()
+                            .is_some() =>
+                {
+                    None
+                }
+                Err(error) => return Err(self.connect_error(&error)),
+            };
+            self.begin_operation(
+                &ctx,
+                RemoteTarget {
+                    action: if kill {
+                        RemoteAction::Kill
+                    } else {
+                        RemoteAction::Stop
+                    },
+                    workload,
+                    resource: Some(id.clone()),
+                },
+            )
+            .await
+            .map_err(|error| self.connect_error(&error))?
+        } else {
+            None
+        };
+        #[cfg(all(feature = "cloudflare", target_family = "wasm"))]
+        if kill {
+            if let Some(call) = ctx
+                .ctx
+                .get::<crate::shared::cloudflare::control::AcceptedKillCall>()
+            {
+                if let Some(report) = call
+                    .terminate_pending(&id, &ctx)
+                    .await
+                    .map_err(|error| self.connect_error(&error))?
+                {
+                    if let Some(history) = history {
+                        record_operation(&history, stopped(&id, &report))
+                            .await
+                            .map_err(|error| self.connect_error(&error))?;
+                    }
+                    return Ok(Response::new(report));
+                }
+            }
+        }
+        let result = if kill {
+            self.control.kill(id.clone()).await
+        } else {
+            self.control.stop(id.clone()).await
+        };
+        #[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+        if let Some(history) = history {
+            let outcome = match &result {
+                Ok(report) => stopped(&id, report),
+                Err(_) => RemoteOutcome::Unconfirmed,
+            };
+            record_operation(&history, outcome)
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+        }
+        let report = result.map_err(|error| self.connect_error(&error))?;
+        #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+        if let Some((workloads, _)) = &self.workloads {
+            workloads.forget(&id);
+        }
+        Ok(Response::new(report))
     }
 
     fn connect_error(&self, error: &ErrorTrace<SandboxError>) -> ErrorTrace<ConnectError> {
@@ -241,6 +435,29 @@ impl ControlService {
         Ok(handle)
     }
 }
+
+#[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+fn ensure_activation_request(ctx: &RpcCtx) -> ConnectResult<()> {
+    if ctx.remaining_timeout().is_some_and(|time| time.is_zero()) {
+        return Err(ConnectError::deadline_exceeded(
+            "workload activation request deadline elapsed",
+        )
+        .into());
+    }
+    if ctx.is_canceled() {
+        return Err(ConnectError::canceled("workload activation request cancelled").into());
+    }
+    Ok(())
+}
+
+#[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+type ActivationReply = Pin<
+    Box<
+        dyn FuturesStream<
+                Item = ConnectResult<crate::shared::guest_deploy::WorkloadActivationEvent>,
+            > + Send,
+    >,
+>;
 
 /// One event of the create response stream.
 type CreateStep = ConnectResult<CreateEvent>;
@@ -458,6 +675,70 @@ fn with_create_heartbeats(
     Box::pin(accepted.chain(body))
 }
 
+#[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+fn stopped(id: &crate::shared::ids::SandboxId, report: &ExitReport) -> RemoteOutcome {
+    RemoteOutcome::Verified(Some(TaskEvidence::Stopped {
+        id: id.clone(),
+        code: report.substrate_exit_code,
+        killed: report.killed,
+    }))
+}
+
+#[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+async fn record_operation(
+    operation: &TrackedOperation,
+    outcome: RemoteOutcome,
+) -> SandboxResult<()> {
+    #[cfg(not(target_family = "wasm"))]
+    return operation.record(outcome).await;
+    #[cfg(all(target_family = "wasm", feature = "cloudflare"))]
+    foundation_compact::SendWrapper::new(operation.record(outcome)).await
+}
+
+#[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+fn observe_create(
+    stream: impl FuturesStream<Item = ConnectResult<CreateEvent>> + Send,
+    history: Option<TrackedOperation>,
+    maximum: usize,
+) -> impl FuturesStream<Item = ConnectResult<CreateEvent>> + Send {
+    observe_operation(stream, history, maximum, |event| match event {
+        CreateEvent::Created(info) => Some(match info.id.parse() {
+            Ok(id) => RemoteOutcome::Verified(Some(TaskEvidence::Selected { id, address: None })),
+            Err(_) => RemoteOutcome::Unconfirmed,
+        }),
+        CreateEvent::Progress(_) => None,
+    })
+}
+
+#[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+fn observe_operation<T: Send>(
+    stream: impl FuturesStream<Item = ConnectResult<T>> + Send,
+    history: Option<TrackedOperation>,
+    maximum: usize,
+    observe: impl Fn(&T) -> Option<RemoteOutcome> + Clone + Send,
+) -> impl FuturesStream<Item = ConnectResult<T>> + Send {
+    futures::stream::unfold((Box::pin(stream), history), move |(mut stream, history)| {
+        let observe = observe.clone();
+        async move {
+            let event = stream.next().await?;
+            let outcome = match &event {
+                Ok(event) => observe(event),
+                Err(_) => Some(RemoteOutcome::Unconfirmed),
+            };
+            if let (Some(history), Some(outcome)) = (history.as_ref(), outcome) {
+                if let Err(error) = record_operation(history, outcome).await {
+                    return Some((
+                        Err(error.current_context().to_connect(maximum).into()),
+                        (stream, None),
+                    ));
+                }
+                return Some((event, (stream, None)));
+            }
+            Some((event, (stream, history)))
+        }
+    })
+}
+
 impl ControlService {
     pub(crate) async fn prepare_create(
         &self,
@@ -565,6 +846,7 @@ impl SandboxService for ControlService {
             host_identity: self.host_identity.clone(),
             personal_host: None,
             guest_arch: self.guest_arch,
+            workload_capabilities: None,
         }))
     }
 
@@ -574,6 +856,22 @@ impl SandboxService for ControlService {
         request: Request<CreateRequest>,
     ) -> ConnectResult<Pin<Box<dyn FuturesStream<Item = ConnectResult<CreateEvent>> + Send>>> {
         use futures::TryStreamExt;
+        #[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+        let history = self
+            .begin_operation(
+                &ctx,
+                RemoteTarget {
+                    action: RemoteAction::Create,
+                    workload: request
+                        .msg
+                        .spec
+                        .sandbox_name()
+                        .map_err(|error| self.connect_error(&error))?,
+                    resource: None,
+                },
+            )
+            .await
+            .map_err(|error| self.connect_error(&error))?;
         #[cfg(all(
             feature = "cloudflare",
             any(target_family = "wasm", feature = "testing")
@@ -582,10 +880,18 @@ impl SandboxService for ControlService {
             .ctx
             .get::<crate::shared::cloudflare::control::AcceptedCreateCall>()
         {
-            operation
+            let started = operation
                 .start(self.limits.clone(), request.msg.spec, &ctx)
-                .await
-                .map_err(|error| self.connect_error(&error))?;
+                .await;
+            #[cfg(all(target_family = "wasm", feature = "cloudflare"))]
+            if started.is_err() {
+                if let Some(history) = &history {
+                    record_operation(history, RemoteOutcome::Unconfirmed)
+                        .await
+                        .map_err(|error| self.connect_error(&error))?;
+                }
+            }
+            started.map_err(|error| self.connect_error(&error))?;
             let observer = ctx.clone();
             let max_error = self.limits.max_error_message;
             let response = futures::stream::once(async move {
@@ -595,6 +901,8 @@ impl SandboxService for ControlService {
                     .map(CreateEvent::Created)
                     .map_err(|error| error.current_context().to_connect(max_error).into())
             });
+            #[cfg(all(target_family = "wasm", feature = "cloudflare"))]
+            let response = observe_create(response, history, self.limits.max_error_message);
             return Ok(with_create_heartbeats(
                 ctx,
                 &self.limits,
@@ -613,6 +921,9 @@ impl SandboxService for ControlService {
             Ok(Box::pin(futures::stream::iter([event])) as CreateResponse)
         });
         let stream = futures::stream::select(events, prepare).try_flatten();
+        #[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+        let stream = observe_create(stream, history, self.limits.max_error_message);
+
         Ok(with_create_heartbeats(ctx, &self.limits, Box::pin(stream)))
     }
 
@@ -683,8 +994,10 @@ impl SandboxService for ControlService {
         requests: impl FuturesStream<Item = ConnectResult<crate::shared::guest_deploy::WorkloadUpload>>
             + Send,
     ) -> ConnectResult<Response<crate::shared::guest_deploy::WorkloadReceipt>> {
+        use super::history::{timestamp_ms, HistoryCall};
         use crate::native::workload_receive::WorkloadCaller;
         use crate::shared::guest_deploy::WorkloadUpload;
+        use crate::shared::task_history::{TaskEvidence, TaskOperation, TaskState, TaskStep};
 
         let owner = WorkloadCaller::from_call(&ctx, self.workload_caller.as_ref())
             .map_err(|error| self.connect_error(&error))?;
@@ -705,6 +1018,33 @@ impl SandboxService for ControlService {
                 .into(),
             ));
         };
+        let id = crate::native::workload_receive::PendingWorkloads::new_receipt_id(host_ctx)
+            .map_err(|error| self.connect_error(&error))?;
+        let call = HistoryCall::from_rpc(&ctx).map_err(|error| self.connect_error(&error))?;
+        let history = if let Some(call) = call {
+            let history = self
+                .native_history(&ctx)
+                .map_err(|error| self.connect_error(&error))?;
+            history
+                .update(&call.id, None, |record| {
+                    record.confirm_call(
+                        &call,
+                        &[TaskOperation::Deploy, TaskOperation::Replace],
+                        &begin.requirements.name,
+                    )?;
+                    record.reserve_receipt(
+                        timestamp_ms(host_ctx),
+                        TaskEvidence::NativeReceipt {
+                            receipt: id.clone(),
+                        },
+                    )
+                })
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+            Some((history, call))
+        } else {
+            None
+        };
         let stage = storage
             .verify_upload(
                 host_ctx,
@@ -716,9 +1056,98 @@ impl SandboxService for ControlService {
             )
             .await
             .map_err(|error| self.connect_error(&error))?;
-        self.pending_workloads
-            .issue(host_ctx, owner, begin, stage, &self.limits)
+        let receipt = self
+            .pending_workloads
+            .issue(host_ctx, id, owner, begin, stage, &self.limits)
             .await
+            .map_err(|error| self.connect_error(&error))?;
+        if let Some((history, call)) = history {
+            history
+                .update(&call.id, None, |record| {
+                    record.record(
+                        timestamp_ms(host_ctx),
+                        TaskStep::Stage,
+                        TaskState::Waiting,
+                        Some(TaskEvidence::NativeReceipt {
+                            receipt: receipt.id.clone(),
+                        }),
+                        None,
+                    )
+                })
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+        }
+        Ok(Response::new(receipt))
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    async fn task_history_sync(
+        &self,
+        ctx: RpcCtx,
+        request: Request<crate::shared::task_history::TaskHistorySyncRequest>,
+    ) -> ConnectResult<Response<crate::shared::task_history::TaskHistorySyncResponse>> {
+        let history = self
+            .native_history(&ctx)
+            .map_err(|error| self.connect_error(&error))?;
+        let result = history.sync(request.into_message()).await;
+        result
+            .map(Response::new)
+            .map_err(|error| self.connect_error(&error))
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    async fn task_history_list(
+        &self,
+        ctx: RpcCtx,
+        request: Request<crate::shared::task_history::TaskHistoryQuery>,
+    ) -> ConnectResult<Response<crate::shared::task_history::TaskHistoryPage>> {
+        let history = self
+            .native_history(&ctx)
+            .map_err(|error| self.connect_error(&error))?;
+        let result = history.list(request.into_message()).await;
+        result
+            .map(Response::new)
+            .map_err(|error| self.connect_error(&error))
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    async fn task_history_recover(
+        &self,
+        ctx: RpcCtx,
+        request: Request<crate::shared::task_history::TaskHistoryRecoverRequest>,
+    ) -> ConnectResult<Response<crate::shared::task_history::TaskHistorySnapshot>> {
+        let history = self
+            .native_history(&ctx)
+            .map_err(|error| self.connect_error(&error))?;
+        let result = {
+            let input = request.into_message();
+            let now = super::history::timestamp_ms(&ctx.ctx);
+            history
+                .update(&input.id, None, |row| row.recover(&input, now).cloned())
+                .await
+        };
+        result
+            .map(Response::new)
+            .map_err(|error| self.connect_error(&error))
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    async fn task_history_release(
+        &self,
+        ctx: RpcCtx,
+        request: Request<crate::shared::task_history::TaskHistoryReleaseRequest>,
+    ) -> ConnectResult<Response<crate::shared::task_history::TaskHistorySnapshot>> {
+        let history = self
+            .native_history(&ctx)
+            .map_err(|error| self.connect_error(&error))?;
+        let result = {
+            let input = request.into_message();
+            let now = super::history::timestamp_ms(&ctx.ctx);
+            history
+                .update(&input.id, None, |row| row.release(&input, now).cloned())
+                .await
+        };
+        result
             .map(Response::new)
             .map_err(|error| self.connect_error(&error))
     }
@@ -747,6 +1176,12 @@ impl SandboxService for ControlService {
             )
             .into());
         };
+        let input = crate::native::images::build::admission::input_fingerprint(&begin.context)
+            .map_err(|error| self.connect_error(&error))?;
+        let history = self
+            .begin_image_build_history(&ctx, &begin.operation, ImageBuildAction::Submit(&input))
+            .await
+            .map_err(|error| self.connect_error(&error))?;
         let body = requests.map(|frame| match frame? {
             ImageBuildUpload::Chunk(bytes) => Ok(WorkloadUpload::Chunk(bytes)),
             ImageBuildUpload::Begin(_) => Err(ConnectError::new(
@@ -755,7 +1190,8 @@ impl SandboxService for ControlService {
             )
             .into()),
         });
-        self.image_builds
+        let result = self
+            .image_builds
             .accept(
                 host.clone(),
                 Arc::clone(&self.control),
@@ -764,7 +1200,18 @@ impl SandboxService for ControlService {
                 Box::pin(body),
                 &self.limits,
             )
-            .await
+            .await;
+        if let Some(history) = history {
+            let event = result
+                .as_ref()
+                .ok()
+                .map(|_| crate::shared::rpc::image_build::ImageBuildEvent::Running);
+            history
+                .observe(event.as_ref())
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+        }
+        result
             .map(Response::new)
             .map_err(|error| self.connect_error(&error))
     }
@@ -790,11 +1237,29 @@ impl SandboxService for ControlService {
             .workloads
             .as_ref()
             .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
-        let (status, completion) = self
-            .image_builds
-            .status(host, &owner, &request.msg, false)
+        let history = self
+            .begin_image_build_history(&ctx, &request.msg, ImageBuildAction::Read)
             .await
             .map_err(|error| self.connect_error(&error))?;
+        let result = self
+            .image_builds
+            .status(
+                host,
+                &owner,
+                &request.msg,
+                history.as_ref().and_then(|history| history.input()),
+                false,
+            )
+            .await;
+        if result.is_err() {
+            if let Some(history) = history.as_ref() {
+                history
+                    .observe(None)
+                    .await
+                    .map_err(|error| self.connect_error(&error))?;
+            }
+        }
+        let (status, completion) = result.map_err(|error| self.connect_error(&error))?;
         let terminal = futures::stream::iter(completion).then(|done| async move {
             done.await.map_err(|_| {
                 ConnectError::new(
@@ -804,9 +1269,23 @@ impl SandboxService for ControlService {
                 .into()
             })
         });
-        Ok(Box::pin(
-            futures::stream::once(async move { Ok(status) }).chain(terminal),
-        ))
+        let history = history.map(Arc::new);
+        let maximum = self.limits.max_error_message;
+        let events = futures::stream::once(async move { Ok(status) })
+            .chain(terminal)
+            .then(move |item| {
+                let history = history.clone();
+                async move {
+                    if let Some(history) = history {
+                        history
+                            .observe(item.as_ref().ok())
+                            .await
+                            .map_err(|error| error.current_context().to_connect(maximum))?;
+                    }
+                    item
+                }
+            });
+        Ok(Box::pin(events))
     }
 
     #[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
@@ -822,37 +1301,57 @@ impl SandboxService for ControlService {
             .workloads
             .as_ref()
             .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
-        let (status, completion) = self
-            .image_builds
-            .status(host, &owner, &request.msg, true)
+        let history = self
+            .begin_image_build_history(&ctx, &request.msg, ImageBuildAction::Cancel)
             .await
             .map_err(|error| self.connect_error(&error))?;
-        match completion {
-            Some(done) => done.await.map(Response::new).map_err(|_| {
+        let result = self
+            .image_builds
+            .status(
+                host,
+                &owner,
+                &request.msg,
+                history.as_ref().and_then(|history| history.input()),
+                true,
+            )
+            .await;
+        if result.is_err() {
+            if let Some(history) = history.as_ref() {
+                history
+                    .observe(None)
+                    .await
+                    .map_err(|error| self.connect_error(&error))?;
+            }
+        }
+        let (status, completion) = result.map_err(|error| self.connect_error(&error))?;
+        let result = match completion {
+            Some(done) => done.await.map_err(|_| {
                 ConnectError::new(
                     foundation_connectrpc::Code::Unavailable,
                     "the image build task stopped",
                 )
-                .into()
             }),
-            None => Ok(Response::new(status)),
+            None => Ok(status),
+        };
+        if let Some(history) = history {
+            history
+                .observe(result.as_ref().ok())
+                .await
+                .map_err(|error| self.connect_error(&error))?;
         }
+        result.map(Response::new).map_err(Into::into)
     }
 
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "keep receipt ownership, activation and durable terminal status in one flow"
+    )]
     async fn workload_activate(
         &self,
         ctx: RpcCtx,
         request: Request<crate::shared::guest_deploy::WorkloadReceipt>,
-    ) -> ConnectResult<
-        Pin<
-            Box<
-                dyn FuturesStream<
-                        Item = ConnectResult<crate::shared::guest_deploy::WorkloadActivationEvent>,
-                    > + Send,
-            >,
-        >,
-    > {
+    ) -> ConnectResult<ActivationReply> {
         use crate::native::workload_receive::{
             save_receipt_status, ActivationBudget, WorkloadCaller,
         };
@@ -868,21 +1367,23 @@ impl SandboxService for ControlService {
         let arch = self
             .guest_arch
             .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
-        if ctx.remaining_timeout().is_some_and(|time| time.is_zero()) {
-            return Err(ConnectError::deadline_exceeded(
-                "workload activation request deadline elapsed",
-            )
-            .into());
-        }
-        if ctx.is_canceled() {
-            return Err(ConnectError::canceled("workload activation request cancelled").into());
-        }
+        ensure_activation_request(&ctx)?;
 
         let receipt = request.msg;
+        let history = self
+            .activation_history(&ctx, &receipt)
+            .await
+            .map_err(|error| self.connect_error(&error))?;
         let (begin, stage, claim) = self
             .pending_workloads
             .claim(&host_ctx, &owner, &receipt)
             .map_err(|error| self.connect_error(&error))?;
+        if let Some(history) = &history {
+            history
+                .begin(&begin.requirements.name)
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+        }
         save_receipt_status(
             &host_ctx,
             &receipt,
@@ -895,10 +1396,9 @@ impl SandboxService for ControlService {
         let control = Arc::clone(&self.control);
         let limits = self.limits.clone();
         let service = self.clone();
-        let monitor = host_ctx.clone();
         let deadline = limits
             .create_timeout()
-            .map(|duration| monitor.clock().now() + duration);
+            .map(|duration| host_ctx.clock().now() + duration);
         let budget = ActivationBudget::new(deadline).with_receipt(receipt.clone());
         let execution_budget = budget.clone();
         let (send, progress) = mpsc::channel(0);
@@ -920,7 +1420,11 @@ impl SandboxService for ControlService {
                 .map_err(|error| service.connect_error(&error))
         };
         let events = crate::native::workload_receive::activation_events(
-            monitor, &limits, budget, progress, activate,
+            status_ctx.clone(),
+            &limits,
+            budget,
+            progress,
+            activate,
         );
         let status_service = self.clone();
         let events = events.then(move |event| {
@@ -929,6 +1433,7 @@ impl SandboxService for ControlService {
             let receipt = receipt.clone();
             let owner = owner.clone();
             let service = status_service.clone();
+            let history = history.clone();
             async move {
                 let status = match &event {
                     Ok(WorkloadActivationEvent::Ready(result)) => {
@@ -937,9 +1442,15 @@ impl SandboxService for ControlService {
                     Err(_) => WorkloadStatus::Failed,
                     Ok(WorkloadActivationEvent::Progress(_)) => return event,
                 };
-                save_receipt_status(&ctx, &receipt, owner, status)
+                save_receipt_status(&ctx, &receipt, owner, status.clone())
                     .await
                     .map_err(|error| service.connect_error(&error))?;
+                if let Some(history) = history {
+                    history
+                        .finish(&status)
+                        .await
+                        .map_err(|error| service.connect_error(&error))?;
+                }
                 event
             }
         });
@@ -955,6 +1466,7 @@ impl SandboxService for ControlService {
     ) -> ConnectResult<Response<crate::shared::guest_deploy::WorkloadStatus>> {
         #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
         {
+            use super::history::{timestamp_ms, HistoryCall};
             use crate::native::workload_receive::WorkloadCaller;
             use crate::shared::guest_deploy::WorkloadStatus;
 
@@ -979,6 +1491,23 @@ impl SandboxService for ControlService {
                     .iter()
                     .any(|sandbox| sandbox.id == id && sandbox.state == super::SandboxState::Ready);
                 return Ok(Response::new(if active {
+                    let call =
+                        HistoryCall::from_rpc(&ctx).map_err(|error| self.connect_error(&error))?;
+                    if let Some(call) = call {
+                        self.native_history(&ctx)
+                            .map_err(|error| self.connect_error(&error))?
+                            .update(&call.id, None, |record| {
+                                record.confirm_selection(
+                                    &call,
+                                    &request.msg.id,
+                                    timestamp_ms(host_ctx),
+                                    result.id.clone(),
+                                    None,
+                                )
+                            })
+                            .await
+                            .map_err(|error| self.connect_error(&error))?;
+                    }
                     WorkloadStatus::Ready(result)
                 } else {
                     WorkloadStatus::Inactive(result)
@@ -1017,78 +1546,57 @@ impl SandboxService for ControlService {
 
     async fn list(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         _request: Request<Empty>,
     ) -> ConnectResult<Response<ListResponse>> {
-        let sandboxes = self
-            .control
-            .list()
+        #[cfg(target_family = "wasm")]
+        let _ = &ctx;
+        #[cfg(not(target_family = "wasm"))]
+        let history = self
+            .begin_operation(
+                &ctx,
+                RemoteTarget {
+                    action: RemoteAction::List,
+                    workload: None,
+                    resource: None,
+                },
+            )
             .await
             .map_err(|error| self.connect_error(&error))?;
+        let result = self.control.list().await;
+        #[cfg(not(target_family = "wasm"))]
+        if let Some(history) = history {
+            let outcome = match &result {
+                Ok(entries) => RemoteOutcome::Verified(Some(TaskEvidence::Listed {
+                    count: entries.len() as u64,
+                })),
+                Err(_) => RemoteOutcome::Unconfirmed,
+            };
+            history
+                .record(outcome)
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+        }
+        let sandboxes = result.map_err(|error| self.connect_error(&error))?;
         Ok(Response::new(ListResponse { sandboxes }))
     }
 
     async fn stop(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<SandboxRef>,
     ) -> ConnectResult<Response<ExitReport>> {
-        let id: crate::shared::ids::SandboxId = request.msg.sandbox_id.parse().map_err(|_| {
-            ErrorTrace::<ConnectError>::new(
-                SandboxError::NotFound {
-                    what: "sandbox".to_string(),
-                }
-                .to_connect(self.limits.max_error_message),
-            )
-        })?;
-        let report = self
-            .control
-            .stop(id.clone())
+        self.terminate_sandbox(ctx, request.into_message(), false)
             .await
-            .map_err(|error| self.connect_error(&error))?;
-        #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
-        if let Some((workloads, _)) = &self.workloads {
-            workloads.forget(&id);
-        }
-        Ok(Response::new(report))
     }
 
     async fn kill(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<SandboxRef>,
     ) -> ConnectResult<Response<ExitReport>> {
-        let id: crate::shared::ids::SandboxId = request.msg.sandbox_id.parse().map_err(|_| {
-            ErrorTrace::<ConnectError>::new(
-                SandboxError::NotFound {
-                    what: "sandbox".to_string(),
-                }
-                .to_connect(self.limits.max_error_message),
-            )
-        })?;
-        #[cfg(all(feature = "cloudflare", target_family = "wasm"))]
-        if let Some(call) = _ctx
-            .ctx
-            .get::<crate::shared::cloudflare::control::AcceptedKillCall>()
-        {
-            if let Some(report) = call
-                .terminate_pending(&id, &_ctx)
-                .await
-                .map_err(|error| self.connect_error(&error))?
-            {
-                return Ok(Response::new(report));
-            }
-        }
-        let report = self
-            .control
-            .kill(id.clone())
+        self.terminate_sandbox(ctx, request.into_message(), true)
             .await
-            .map_err(|error| self.connect_error(&error))?;
-        #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
-        if let Some((workloads, _)) = &self.workloads {
-            workloads.forget(&id);
-        }
-        Ok(Response::new(report))
     }
 
     async fn exec(
@@ -1097,6 +1605,10 @@ impl SandboxService for ControlService {
         request: Request<Scoped<ExecRequest>>,
     ) -> ConnectResult<Pin<Box<dyn FuturesStream<Item = ConnectResult<ExecEventMsg>> + Send>>> {
         let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
+        #[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+        let history = self
+            .begin_scoped_operation(&ctx, RemoteAction::Exec, &sandbox)
+            .await?;
         let calls = sandbox.calls();
         let stream = if request.msg.inner.background {
             let owner = Self::exec_caller(
@@ -1116,6 +1628,23 @@ impl SandboxService for ControlService {
                 ErrorTrace::new(error.current_context().to_connect(limits.max_error_message))
             })
         });
+        #[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+        let mapped =
+            observe_operation(
+                mapped,
+                history,
+                limits.max_error_message,
+                |event| match event.event {
+                    crate::shared::rpc::messages::ExecEventKind::Exit { code, signal } => {
+                        Some(RemoteOutcome::Verified(Some(TaskEvidence::ExecExit {
+                            code,
+                            signal,
+                            timed_out: false,
+                        })))
+                    }
+                    _ => None,
+                },
+            );
         Ok(Box::pin(mapped))
     }
 
@@ -1139,17 +1668,42 @@ impl SandboxService for ControlService {
         )
         .ok_or_else(|| self.connect_error(&SandboxError::Unauthorized.into()))?;
         let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
+        #[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+        let history = self
+            .begin_scoped_operation(&ctx, RemoteAction::ExecResult, &sandbox)
+            .await?;
         let stream = sandbox
             .calls()
             .exec_result_owned(request.msg.inner, owner)
             .await
             .map_err(|error| self.connect_error(&error))?;
         let limits = self.limits.clone();
-        Ok(Box::pin(stream.map(move |item| {
+        let mapped = stream.map(move |item| {
             item.map_err(|error| {
                 ErrorTrace::new(error.current_context().to_connect(limits.max_error_message))
             })
-        })))
+        });
+        #[cfg(any(not(target_family = "wasm"), feature = "cloudflare"))]
+        let mapped = observe_operation(mapped, history, limits.max_error_message, |event| {
+            use crate::shared::rpc::messages::ExecResultEvent;
+            match event {
+                ExecResultEvent::Finished {
+                    code,
+                    signal,
+                    timed_out,
+                    ..
+                } => Some(RemoteOutcome::Verified(Some(TaskEvidence::ExecExit {
+                    code: *code,
+                    signal: *signal,
+                    timed_out: *timed_out,
+                }))),
+                ExecResultEvent::Running | ExecResultEvent::Expired => {
+                    Some(RemoteOutcome::Verified(None))
+                }
+                _ => None,
+            }
+        });
+        Ok(Box::pin(mapped))
     }
 
     async fn exec_input(
@@ -1330,6 +1884,13 @@ pub struct SandboxRpcClient {
     client: Arc<SandboxServiceClient>,
     limits: crate::shared::limits::SandboxLimits,
     authority: String,
+    #[cfg(all(
+        unix,
+        feature = "deploy-cloudflare-cli",
+        feature = "images",
+        feature = "workload-delivery"
+    ))]
+    token: Option<Secret>,
     /// Runs the exec input and timeout futures on the host coroutine when this
     /// client hands out a remote handle (#1404).
     host_spawn: Option<Arc<dyn crate::shared::control::HostSpawn>>,
@@ -1370,7 +1931,7 @@ impl SandboxRpcClient {
         let client = SandboxServiceClient::new(
             Arc::clone(&transport),
             authority,
-            ClientOptions::new().with_codec("json"),
+            Self::client_options(&ctx),
         )
         .expect("the JSON SandboxService client builds");
         Self {
@@ -1379,7 +1940,35 @@ impl SandboxRpcClient {
             client: Arc::new(client),
             limits,
             authority: authority.to_string(),
+            #[cfg(all(
+                unix,
+                feature = "deploy-cloudflare-cli",
+                feature = "images",
+                feature = "workload-delivery"
+            ))]
+            token: None,
             host_spawn: None,
+        }
+    }
+
+    /// Give a verified operation the same transport and authorization.
+    #[cfg(all(
+        unix,
+        feature = "deploy-cloudflare-cli",
+        feature = "images",
+        feature = "workload-delivery"
+    ))]
+    pub(crate) fn with_task_context(&self, ctx: Ctx) -> Self {
+        let client = Self::with_authority(
+            ctx,
+            self.transport.clone(),
+            self.limits.clone(),
+            &self.authority,
+        )
+        .with_host_spawn(self.host_spawn.clone());
+        match self.token.as_ref() {
+            Some(token) => client.with_token(token.clone()),
+            None => client,
         }
     }
 
@@ -1408,9 +1997,7 @@ impl SandboxRpcClient {
         let client = SandboxServiceClient::new(
             Arc::clone(&self.transport),
             &self.authority,
-            ClientOptions::new()
-                .with_codec("json")
-                .with_header("AUTHORIZATION".to_string(), header),
+            Self::client_options(&self.ctx).with_header("AUTHORIZATION".to_string(), header),
         )
         .expect("the JSON SandboxService client builds");
         Self {
@@ -1419,6 +2006,13 @@ impl SandboxRpcClient {
             client: Arc::new(client),
             limits: self.limits,
             authority: self.authority,
+            #[cfg(all(
+                unix,
+                feature = "deploy-cloudflare-cli",
+                feature = "images",
+                feature = "workload-delivery"
+            ))]
+            token: Some(token),
             host_spawn: self.host_spawn,
         }
     }
@@ -1436,6 +2030,20 @@ impl SandboxRpcClient {
             .await
             .map(|response| response.msg)
             .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+    }
+
+    fn client_options(ctx: &Ctx) -> ClientOptions {
+        use crate::shared::task_history::{TaskClaim, TaskId, TASK_CLAIM_HEADER, TASK_ID_HEADER};
+
+        let options = ClientOptions::new().with_codec("json");
+        let options = match ctx.get::<TaskId>() {
+            Some(task) => options.with_header(TASK_ID_HEADER.to_string(), task.to_string()),
+            None => options,
+        };
+        match ctx.get::<TaskClaim>() {
+            Some(claim) => options.with_header(TASK_CLAIM_HEADER.to_string(), claim.0.to_string()),
+            None => options,
+        }
     }
 
     fn rpc_ctx(&self, timeout: Duration) -> RpcCtx {
@@ -1837,6 +2445,58 @@ impl crate::shared::control::SandboxProvider for SandboxRpcClient {
                 .worker_cleanup_ack(self.rpc_ctx(self.limits.rpc_timeout), Request::new(ack))
                 .await
                 .map(|_| ())
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    fn task_history_sync(
+        &self,
+        request: crate::shared::task_history::TaskHistorySyncRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::task_history::TaskHistorySyncResponse>> {
+        send_box(async move {
+            self.client
+                .task_history_sync(self.rpc_ctx(self.limits.rpc_timeout), Request::new(request))
+                .await
+                .map(|response| response.msg)
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    fn task_history_list(
+        &self,
+        request: crate::shared::task_history::TaskHistoryQuery,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::task_history::TaskHistoryPage>> {
+        send_box(async move {
+            self.client
+                .task_history_list(self.rpc_ctx(self.limits.rpc_timeout), Request::new(request))
+                .await
+                .map(|response| response.msg)
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    fn task_history_recover(
+        &self,
+        request: crate::shared::task_history::TaskHistoryRecoverRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::task_history::TaskHistorySnapshot>> {
+        send_box(async move {
+            self.client
+                .task_history_recover(self.rpc_ctx(self.limits.rpc_timeout), Request::new(request))
+                .await
+                .map(|response| response.msg)
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    fn task_history_release(
+        &self,
+        request: crate::shared::task_history::TaskHistoryReleaseRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::task_history::TaskHistorySnapshot>> {
+        send_box(async move {
+            self.client
+                .task_history_release(self.rpc_ctx(self.limits.rpc_timeout), Request::new(request))
+                .await
+                .map(|response| response.msg)
                 .map_err(|error| SandboxError::from_connect(error.current_context()).into())
         })
     }

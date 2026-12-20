@@ -19,6 +19,7 @@ use crate::native::deploy::{cloudflare_on_native_host, CloudflareAccount, Cloudf
 use crate::native::workload::{DeployFiles, DeployInput, DeployProgress, DeployRequest};
 use crate::shared::ids::SlaveName;
 use crate::shared::personal_host::PersonalHostKey;
+use crate::shared::task_history::{TaskEvidence, TaskOperation, TaskStep};
 use crate::shared::{host::SandboxHost, Secret, CLOUDFLARE_SANDBOX_IMAGE};
 
 /// Deploy a local workload or select a control plane deployment operation.
@@ -187,7 +188,7 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
                 token_file,
                 program_runtime,
             ),
-            Some(DeployTarget::Project { command }) => return project::run(task, command).await,
+            Some(DeployTarget::Project { command }) => return deploy_project(task, command).await,
         };
     let account_id = match account_id {
         Some(id) => id,
@@ -213,8 +214,12 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         .map_err(|_| input("cannot open the Worker entry module"))?;
     let program_runtime = read_program_runtime(&files, program_runtime).await?;
     let env = task.require::<TaskEnv>()?;
+    let limits = crate::shared::limits::SandboxLimits::default();
+    let ctx =
+        super::task_history::start_local(task.context(), &limits, None, TaskOperation::Provision)
+            .await?;
     let result = cloudflare_on_native_host(
-        task.context(),
+        &ctx,
         account,
         CloudflareDeployment {
             identity,
@@ -225,7 +230,9 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         },
     )
     .await
-    .map_err(TaskError::operation)?;
+    .map_err(TaskError::operation);
+    super::task_history::finish(&ctx, result.is_ok()).await?;
+    let result = result?;
     let image = result
         .container_tags
         .first()
@@ -244,6 +251,19 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         .write(OutputStream::Stdout, message.as_bytes())
         .await
         .map_err(TaskError::operation)
+}
+
+async fn deploy_project(task: TaskContext, command: project::ProjectCommand) -> TaskResult {
+    let limits = crate::shared::limits::SandboxLimits::default();
+    let operation = match command {
+        project::ProjectCommand::List { .. }
+        | project::ProjectCommand::Show(_)
+        | project::ProjectCommand::Address(_) => TaskOperation::List,
+        _ => TaskOperation::Register,
+    };
+    let ctx = super::task_history::start_local(task.context(), &limits, None, operation).await?;
+    let result = project::run(TaskContext::new(ctx.clone()), command).await;
+    super::task_history::complete_result(&ctx, result).await
 }
 
 async fn read_sandbox_token(
@@ -287,19 +307,70 @@ async fn fetch_workload(
         return Err(input("supply a path within the workload service"));
     }
     let limits = crate::shared::limits::SandboxLimits::default();
-    let client = crate::cli::hosts::client(task.context(), &limits)
+    let ctx = super::task_history::start(
+        task.context(),
+        &limits,
+        host,
+        Some(name),
+        TaskOperation::Fetch,
+    )
+    .await?;
+    let result = fetch_tracked(&TaskContext::new(ctx.clone()), host, name, path, &limits).await;
+    super::task_history::complete_result(&ctx, result).await
+}
+
+async fn fetch_tracked(
+    task: &TaskContext,
+    host: Option<&HostName>,
+    name: &SlaveName,
+    path: String,
+    limits: &crate::shared::limits::SandboxLimits,
+) -> TaskResult {
+    let client = crate::cli::hosts::client(task.context(), limits)
         .await
         .map_err(TaskError::operation)?;
+    let route = client
+        .saved_workload_route(host, name)
+        .await
+        .map_err(TaskError::operation)?;
+    let selected = route
+        .saved
+        .as_ref()
+        .ok_or_else(|| input("the workload has no saved selection"))?;
+    crate::native::task_history::record_step(
+        task.context(),
+        TaskStep::Read,
+        Some(if path == "/" {
+            TaskEvidence::WorkloadRoot {
+                selected: selected.id.clone(),
+            }
+        } else {
+            TaskEvidence::SandboxTarget {
+                id: selected.id.clone(),
+            }
+        }),
+    )
+    .await
+    .map_err(TaskError::operation)?;
     let request = crate::shared::container::PortRequest {
         method: "GET".to_owned(),
         path,
         headers: Vec::new(),
         body: Vec::new(),
     };
-    let response = client
-        .workload_fetch(host, name, request)
+    let response = route
+        .session
+        .provider
+        .workload_fetch(selected.id.clone(), request)
         .await
         .map_err(TaskError::operation)?;
+    write_workload_response(task, response).await
+}
+
+pub(super) async fn write_workload_response(
+    task: &TaskContext,
+    response: crate::shared::container::PortResponse,
+) -> TaskResult {
     if !(200..300).contains(&response.status) {
         return Err(TaskError::operation(std::io::Error::other(format!(
             "the workload service returned HTTP {}",
@@ -325,7 +396,23 @@ async fn cleanup_workload(
     abandon_receipt: Option<crate::shared::ids::SandboxId>,
 ) -> TaskResult {
     let limits = crate::shared::limits::SandboxLimits::default();
-    let ctx = task.context().fork();
+    let ctx = super::task_history::start(
+        task.context(),
+        &limits,
+        Some(host),
+        Some(name),
+        TaskOperation::Cleanup,
+    )
+    .await?;
+    crate::native::task_history::record_step(
+        &ctx,
+        TaskStep::Cleanup,
+        abandon_receipt
+            .clone()
+            .map(|receipt| TaskEvidence::Receipt { receipt }),
+    )
+    .await
+    .map_err(TaskError::operation)?;
     install_worker_deployer(&ctx, &limits);
     let client = crate::cli::hosts::client(&ctx, &limits)
         .await
@@ -333,7 +420,9 @@ async fn cleanup_workload(
     let pending =
         crate::native::workload::cleanup_worker(&ctx, &client, host, name, abandon_receipt)
             .await
-            .map_err(TaskError::operation)?;
+            .map_err(TaskError::operation);
+    super::task_history::finish(&ctx, pending.is_ok()).await?;
+    let pending = pending?;
     let output = &task.require::<TaskEnv>()?.output;
     for receipt in pending {
         output
@@ -397,11 +486,18 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         None,
         args.timeout,
     );
-    let client = crate::cli::hosts::client(task.context(), &limits)
+    let context = super::task_history::start(
+        task.context(),
+        &limits,
+        request.host.as_ref(),
+        Some(&request.name),
+        crate::shared::task_history::TaskOperation::Deploy,
+    )
+    .await?;
+    let client = crate::cli::hosts::client(&context, &limits)
         .await
         .map_err(TaskError::operation)?;
     let staging = task.require::<WorkloadStorage>()?.0.clone();
-    let context = task.context().fork();
     context.store(task.cancellation().clone());
     install_worker_deployer(&context, &limits);
     context.store(worker_builder(
@@ -431,7 +527,9 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
     let result =
         crate::native::workload::deploy(&context, &client, files, request, limits, progress)
             .await
-            .map_err(TaskError::operation)?;
+            .map_err(TaskError::operation);
+    super::task_history::finish(&context, result.is_ok()).await?;
+    let result = result?;
     let output = match result.service_address {
         Some(address) => format!("{}\n{address}\n", result.id),
         None => format!("{}\n", result.id),

@@ -3017,4 +3017,107 @@ The dependency lint warning remains under #1257. Hosted verification remains ope
 
 The [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/50643818391/job/156269800105) passes 507 tests and fails one routing test.
 The corrected fixture reports each registered owner and checks rejection of a different owner. Both routing tests pass on macOS with the same feature set.
-The [named deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) describes the separate host checks. Linux verification remains pending.
+The [Linux rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/50649758604) verifies the corrected routing tests. Issue #2720 is closed.
+The [named deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) describes the separate host checks.
+
+## Operation history control plane
+
+The control plane records the authenticated caller and complete plane identity.
+Native and Cloudflare stores retain separate event sequences for the client and the control plane.
+The control plane saves each task change before it confirms the new sequence.
+Deployment records link verified receipts and selections. Recovery claims require the expected revision.
+A cancel claim can retire only its recorded inactive candidate.
+On macOS, the 42 control plane contract tests pass. The locked WebAssembly build check passes.
+The tests confirm event replay, claim exclusion, exact workload scope, and cancellation scope.
+The [local Worker fixture](../../infrastructure/sandbox_worker/test/task-history.mjs) preserves receipt history across a runtime restart.
+A different authenticated subject sees no tasks.
+Two concurrent cancellation requests produce one claim. Only the recorded inactive candidate can pass cleanup.
+The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) covers the operator workflow.
+The [task plan](../../.workbenches/sandbox-agent-closure/tasks/08-operation-history/task.md) defines the verification and remaining operations.
+
+## Hosted publication check on 20 December 2026
+
+Both owners renew their Access sessions on macOS and list workloads through separate saved registries.
+The supported update activates a new Worker version on each original project.
+Both projects preserve their owner binding, Durable Object namespaces, public addresses and disabled previews.
+
+The [paired fixture](../../backends/foundation_sandbox/examples/cf-sandbox-demo/test/named-workload-formats.sh) uses the ordinary preview operator and local Deployer.
+For each format, both projects deploy the same workload name.
+
+| Format | First project response | Second project response |
+| --- | --- | --- |
+| Python | `cloudflare-project-a-python` | `cloudflare-project-b-python` |
+| JavaScript | `cloudflare-project-a-js` | `cloudflare-project-b-js` |
+| JavaScript with separate WebAssembly | `cloudflare-project-a-js-wasm-41` | `cloudflare-project-b-js-wasm-42` |
+| Rust | `cloudflare-project-a-rust` | `cloudflare-project-b-rust` |
+
+Python repeats deployment with the same identifier. The second project serves after the first workload stops.
+A temporary Access error interrupts the first paired Rust check. Both saved aliases authenticate again.
+The first Rust service remains active. The operator restores only the second Rust service and completes the paired check.
+Both projects list no workloads after cleanup. The named cleanup commands report no pending test receipts.
+Provider readback returns HTTP status 404 for all ten exact Worker candidates from the individual, paired and resumed runs.
+Both control planes and owner registrations stay in place.
+
+This completes the hosted named workload proof for [#2666](https://github.com/ewe-studios/ewe_platform/issues/2666).
+See the [four-format guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects).
+The [personal agent proof](../83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026) remains separate.
+
+
+## Shared remote operation history
+
+Registered hosts record control-plane events for create, list, fetch, command
+execution, command results, stop, and kill. A run records its create, command,
+and stop under one task. Cloudflare records ordinary Worker cleanup claims and
+acknowledgments. A cleanup acknowledgment confirms the receipt ledger change.
+The client records the separate provider result.
+
+On macOS, the native integration check verifies synchronized results and
+rejects duplicate or mismatched requests. The locked WebAssembly build and
+local Worker check verify list counts, cleanup acknowledgments, caller scope,
+and receipt history across restart. No hosted provider writes are needed for
+these checks.
+
+The existing image build service retains its own receipts for explicit
+connections. Project registration, provisioning, and builds use local
+history and their existing journals. Commands with absent receipts or private
+inputs require their original workflow.
+[Task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)
+
+
+## Native image build task recovery
+
+An explicit image build connection saves client and control plane events under
+the host identity and verified caller. The original receipt identifies the
+accepted build. Resume and retry read that receipt. Cancellation checks the
+accepted input before it sends a cancellation request.
+
+The macOS fixture verifies the commands on a Unix socket. A separate bearer
+listener verifies caller isolation. The native listener passes the verified
+state store into each request. The listener sets the local caller only on the
+owner-only Unix socket.
+[Listener issue](https://github.com/ewe-studios/ewe_platform/issues/2746)
+[Input issue](https://github.com/ewe-studios/ewe_platform/issues/2748)
+[Image build guide](../../backends/foundation_sandbox/docs/guides/how-to-build-images-on-a-sandbox-host.md)
+
+The image command fixtures use a private task registry. The focused macOS
+listener and local archive checks pass. The control-only build, Worker check,
+and sandbox lint also pass.
+[Fixture issue](https://github.com/ewe-studios/ewe_platform/issues/2749)
+
+## Named workload capability advertisement on 20 December 2026
+
+The authenticated probe reports the named Linux program runtime and the accepted Worker formats for its project.
+Worker publication capability requires the verified personal binding and exact project origin.
+Program capability requires a configured runtime. The client still sends the exact authenticated preflight before it builds.
+The client checks the route and the built format again before it sends artifact bytes.
+
+The local Worker fixture verifies a Worker-only project, a mixed project, and an invalid publication origin.
+The probe requires authentication. The fixture makes no provider calls.
+All 13 native workload-client tests pass on Apple Silicon macOS.
+They cover the older probe, denied preflight, Worker-only refusal, changed formats, and changed host identity.
+Seven message checks and 18 Cloudflare workload checks also pass.
+Strict native sandbox lint passes for the workload delivery test profile.
+The release Worker build passes. Strict Worker lint passes with default features and with the entry feature alone.
+The new advertisement has local verification.
+
+[Issue #1784](https://github.com/ewe-studios/ewe_platform/issues/1784) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally)

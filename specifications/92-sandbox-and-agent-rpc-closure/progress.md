@@ -3244,4 +3244,60 @@ The Linux checks continue with the same provider steps and assertions.
 Dark Tower does not resolve from the Mac. Kiri runs the Linux x86_64 project image with the pinned Rust compiler.
 The final run at `5678b4761` passes all 38 feature selections in one command.
 The second run passes 13 configured profiles, two additional deployment profiles and the separate guest check.
-The worker removes the temporary containers. Hosted package verification remains open on [pull request #2667](https://github.com/ewe-studios/ewe_platform/pull/2667).
+The worker removes the temporary containers. [Pull request #2667](https://github.com/ewe-studios/ewe_platform/pull/2667) merges at `644b6e844`.
+
+## Hosted matrix checks on 20 December 2026
+
+The Linux sandbox audit at `644b6e844` fails `import_disconnect_keeps_complete_docker_input`.
+The test looks up the `python` tag before the importer publishes it.
+Pull request #2673 merges an explicit wait for that tag at `0297a5a86`.
+The hosted sandbox audit at that revision is still queued.
+[Failed sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/50591506715/job/156116522326) · [Tag wait](https://github.com/ewe-studios/ewe_platform/pull/2673) · [Superseding audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50637422376)
+
+The AgentRPC package passes at `0297a5a86`. Its deterministic simulation testing package fails to compile.
+The nested lock pairs `fff-notify-debouncer-full` 0.9.4 with the incompatible `notify` 9.0.0 interface.
+Pull request #2712 merges `notify` 9.0.1 and removes the old helper from both locks at `89910e217`.
+That revision's audit is canceled. The master audit at `cd2dbb73c` remains pending.
+[AgentRPC job](https://github.com/ewe-studios/ewe_platform/actions/runs/50637422376/job/156256129193) · [Simulation job](https://github.com/ewe-studios/ewe_platform/actions/runs/50637422376/job/156256129693) · [Lock repair](https://github.com/ewe-studios/ewe_platform/pull/2712) · [Canceled audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50659533755) · [Master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50663407671)
+
+The Platform Docker run at `644b6e844` passes its container host smoke checks.
+The Windows guest workflow reaches Secure Shell (SSH). Its readiness command fails when the shell rejects `$ErrorActionPreference`.
+The guest run stops before package checks. Issue #2747 tracks the early shell check.
+[Platform Docker run](https://github.com/ewe-studios/ewe_platform/actions/runs/50608850910) · [Windows guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/50609281717/job/156164866630) · [Windows shell issue](https://github.com/ewe-studios/ewe_platform/issues/2747)
+
+The later Sandbox E2E run at `7120a013e` passes the Firecracker and Cloudflare jobs.
+The two-agent Linux AMD64 job is skipped.
+[Sandbox E2E run](https://github.com/ewe-studios/ewe_platform/actions/runs/50656167262) · [Two-agent job](https://github.com/ewe-studios/ewe_platform/actions/runs/50656167262/job/156308456342)
+
+## Shared Cloudflare acceptance on 20 December 2026
+
+Both personal projects pass Python, JavaScript, split WebAssembly and Rust on macOS.
+They use the same workload name per format and return distinct responses.
+Stopping the first workload leaves the second available. Both lists and staging checks end empty.
+Provider readback confirms removal of the exact test candidate scripts.
+
+The local personal agent migration check passes on the current Worker.
+The paired agent check also passes locally on Apple Silicon. It uses the generated agent client and the AgentService route.
+Both owners create the same name. Their model routes return distinct text, and each stream has one successful completion.
+The repeated turn includes only the first owner's earlier prompt and reply. Both owner lists are empty after teardown.
+Keep existing personal project bindings intact. [Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) tracks agent owner authorization.
+
+[Named workload verification](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) · [Paired agent verification](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
+
+### Hosted agent sign-in attempt on 20 December 2026
+
+The hosted model fixtures return their separate replies. The first owner sign-in times out before registration.
+The second agent Worker stays unprovisioned. The hosted paired client test waits for two verified owner registrations.
+The operator removes the first-run resources and confirms their absence in the provider inventory.
+[Hosted sign-in evidence](../83-agent-rpc-serving-system/progress.md#hosted-owner-sign-in-attempt-on-20-december-2026)
+
+### Hosted positive agent check on retry
+
+Both owners register separate disposable Workers and reach the agent service from the Mac client.
+The same agent name yields distinct replies. All three turns complete and the repeated turn verifies the first owner's history.
+The runner destroys both agents and reads back two empty lists.
+Each public origin returns its Access challenge on an unauthenticated HEAD request.
+The owner excludes cross-owner sign-ins from the hosted check. Local synthetic authorization checks caller rejection before dispatch.
+Provider readback confirms removal of the disposable Workers, Access applications, containers, namespaces, and image tags.
+The operator removes both temporary client registries and both model secret files.
+[Hosted positive proof](../83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)

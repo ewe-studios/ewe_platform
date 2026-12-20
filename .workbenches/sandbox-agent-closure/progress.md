@@ -1155,3 +1155,70 @@ Issue #2636 still needs a working guest image service and two owner registration
 
 The owner approves the common task model. [Task 08](tasks/08-operation-history/task.md) records the proposed fields, commands, recovery rules and acceptance examples.
 The owner requires task storage on both the client and the control plane. Both stores synchronize progress. Work on named deployment continues separately.
+
+## Verification on 20 December 2026
+
+| Assignment | Worker | Result | Next check |
+| --- | --- | --- | --- |
+| [Signed package](../../specifications/77-foundation-platform-sandbox/progress.md) | provider | The local 0.0.11 build verifies the static Linux guest. | Sign the package and test installation. |
+| [Named deployment](../../specifications/100-sandbox-hosts-and-deployment/progress.md) | named_workloads | Project A lists workloads. Its update stops at the first provider read. Project B lacks a callback. | Verify all four formats on both projects. |
+| [Client history](tasks/08-operation-history/task.md) | local_deployer | The client stores operation events and recovery requests. | Verify interrupted uploads, cleanup and command coverage. |
+| [Control plane history](tasks/08-operation-history/task.md) | named_workloads | The native and Worker builds pass. Three focused tests pass. | Check the complete contract and recovery across both stores. |
+
+The [Linux routing check](https://github.com/ewe-studios/ewe_platform/actions/runs/50649758604) passes. Issue #2720 is closed.
+
+## Specification status on 20 December 2026
+
+The [closure checklist](closure-checklist.md) covers four specifications. Assignment counts do not show specification closure.
+
+| Specification | Remaining evidence |
+| --- | --- |
+| 77 | Verify the package repairs in a signed release after 0.0.10. |
+| 83 | Confirm both owners can run independent hosted workloads. Native lifecycle checks pass. |
+| 92 | Complete the shared hosted check and confirm the hosted test matrix. The [dependency review](https://github.com/ewe-studios/ewe_platform/issues/447) remains open. |
+| 100 | Verify all four formats and cleanup through the local Deployer on both projects. |
+
+The shared check uses each owner's own project. It requires no cross-owner sign-in attempt.
+[Task 08](tasks/08-operation-history/task.md) adds operation history to the workbench.
+
+## Operation recovery checks on 20 December 2026
+
+The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) describes the new commands.
+The Mac passes 214 tests. The run excludes four network tests.
+A separate test confirms that a replacement client restores a cancellation request.
+The local Worker retains its history after a restart. Two concurrent recovery requests produce one claim.
+The client tests confirm activation after a lost upload response. Cleanup retries preserve the selected deployment.
+Both owners can list workloads. Project A passes all four formats and cleanup. The two-project check continues.
+
+## Project and fetch history
+
+The Mac passes 217 tests. Four external network tests stay outside this run.
+The focused project and fetch tests pass after the final fixture change. Strict lint passes.
+The project test rejects a plan and confirms that the task store saves safe input details before provider changes.
+The fetch test uses a simulated control plane. Recovery verifies the caller and selected deployment before it streams the response.
+The [guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) lists the commands that need original inputs.
+
+## Paired live deployment on 20 December 2026
+
+Both owners pass the [four-format check](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026).
+The operator completes the Rust check with the saved registrations after a temporary error.
+Both workload lists and both cleanup queues are empty. The provider confirms removal of all ten temporary Workers.
+The [hosted agent check](../../specifications/83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026) requires separate agent and model services.
+
+## Signed local package verification
+
+The [signed version 0.0.11 installation](../../specifications/77-foundation-platform-sandbox/progress.md#local-version-0011-package-verification-on-20-december-2026) passes on Apple silicon.
+The installer rejects a modified archive. The two signature checks use the committed release public key.
+This result covers the local Mac package only. It excludes Linux and Windows packages and a new runtime catalog.
+
+## Hosted agent results and task recovery on 20 December 2026
+
+Both owners use the same agent name and get different replies. Each turn has one completion.
+The [hosted agent check](../../specifications/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026) verifies independent histories and empty lists.
+The provider confirms removal of four temporary Workers, two Access applications, two container applications, six namespaces and two image tags.
+The original sandbox projects retain their registrations and policies. The owner excludes cross-owner sign-in tests.
+
+The full Mac image suite passes 534 tests. Four external tests stay outside the run.
+The restart test starts the ignored child helper twice. The helper has no separate test case.
+The [image build guide](../../backends/foundation_sandbox/docs/guides/how-to-build-images-on-a-sandbox-host.md) covers recovery by receipt.
+Task history still needs the remaining timing and tool version fields and hosted verification.

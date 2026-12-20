@@ -142,6 +142,20 @@ impl HostRegistry for Registry {
         Ok(())
     }
 
+    async fn replace_route(
+        &self,
+        previous: &SandboxRoute,
+        replacement: SandboxRoute,
+    ) -> Result<(), NamedHostError> {
+        let mut routes = self.0.lock().unwrap();
+        let saved = routes
+            .iter_mut()
+            .find(|saved| *saved == previous)
+            .ok_or(NamedHostError::RegistryFailure)?;
+        *saved = replacement;
+        Ok(())
+    }
+
     async fn remove_route(&self, route: &SandboxRoute) -> Result<(), NamedHostError> {
         #[cfg(feature = "deploy-cloudflare-cli")]
         if self.1.is_some() {
@@ -172,6 +186,7 @@ impl HostTransport for Transport {
                 host_identity: Some(identity),
                 personal_host: None,
                 guest_arch: self.arch,
+                workload_capabilities: None,
             },
             provider: self.receiver.clone(),
         })
@@ -240,6 +255,33 @@ impl SandboxProvider for Receiver {
             .status(&receipt))))
     }
 
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    fn workload_fetch(
+        &self,
+        id: SandboxId,
+        request: foundation_sandbox::shared::container::PortRequest,
+    ) -> BoxFuture<'_, SandboxResult<foundation_sandbox::shared::container::PortResponse>> {
+        let program = self
+            .program
+            .as_ref()
+            .expect("pass the verified program selection");
+        assert_eq!(id, program.id);
+        assert_eq!(request.method, "GET");
+        assert_eq!(request.path, "/");
+        assert_eq!(request.headers, Vec::new());
+        assert_eq!(request.body, Vec::<u8>::new());
+        Box::pin(std::future::ready(Ok(
+            foundation_sandbox::shared::container::PortResponse {
+                status: 200,
+                headers: Vec::new(),
+                body: Box::pin(futures::stream::iter([
+                    Ok(b"same ".to_vec()),
+                    Ok(b"selection".to_vec()),
+                ])),
+            },
+        )))
+    }
+
     fn probe(&self) -> BoxFuture<'_, SandboxResult<Vec<HostReport>>> {
         Box::pin(std::future::ready(Ok(vec![Self::report()])))
     }
@@ -249,7 +291,15 @@ impl SandboxProvider for Receiver {
         requirements: WorkloadRequirements,
     ) -> BoxFuture<'_, SandboxResult<WorkloadPreflight>> {
         #[cfg(feature = "deploy-cloudflare-cli")]
-        let existing_id = self.worker.as_ref().and_then(|worker| worker.selected_id());
+        let existing_id = match self
+            .worker
+            .as_ref()
+            .map(|worker| worker.preflight())
+            .transpose()
+        {
+            Ok(existing) => existing.flatten(),
+            Err(error) => return Box::pin(std::future::ready(Err(error))),
+        };
         #[cfg(not(feature = "deploy-cloudflare-cli"))]
         let existing_id = None;
         Box::pin(std::future::ready(Ok(WorkloadPreflight {

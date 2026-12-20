@@ -3666,3 +3666,37 @@ The file creation mask can remove read access for the jail monitor. Set the inte
 Bash reads the public command from a pipe. The release installer needs its own file path and a public key beside it.
 The site script creates a private directory for both files. It checks both digests and starts the installer from that directory.
 The release installer checks the signature and the package contents. The user supplies no key.
+
+## Local version 0.0.11 package build on 20 December 2026
+
+The release selector compares a candidate label with the package version in Cargo.
+The release signature covers the manifest label and the asset digests.
+Record the exact source revision and version-only patch with the candidate.
+[Release signing](../../docs/release-signing.md#what-the-signature-covers)
+
+On this Mac, the Rust 1.98.0 linker cannot find `libLLVM.dylib` when Cargo starts it.
+The linker wrapper works in a direct compiler probe. Cargo still selects its bundled linker in the release script.
+A local compiler wrapper passes an absolute path to the pinned linker wrapper.
+The pinned linker then builds a static Arm64 Linux probe through Cargo.
+The package script uses the same wrapper and verifies the static Arm64 Linux guest.
+[Mac linker issue](https://github.com/ewe-studios/ewe_platform/issues/2464) · [Compiler wrapper issue](https://github.com/ewe-studios/ewe_platform/issues/2478)
+
+The release package gate compares the archived operator command list with an exact inventory.
+The stale inventory misses `exec-result` and `migrate-native-storage`. Both commands belong to the operator on all release targets.
+The repaired inventory matches all 19 commands in the macOS archive. Both added commands print help.
+The candidate records the inventory patch and its digest with the version patch.
+[Release gate repair](https://github.com/ewe-studios/ewe_platform/issues/2733)
+
+The kernel-build check runs before the package script sets private paths.
+An existing profile that needs migration stops this check before the host test.
+Set the private configuration, cache, and state paths when starting the script.
+The archived operator then reports the expected Linux host requirement.
+Driver selection checks also need the original directory tuple after installation binds the profile.
+Changing the cache or state path causes the storage check to reject the profile.
+[Package profile isolation](https://github.com/ewe-studios/ewe_platform/issues/2736)
+
+The production manifest can cover a local archive before publication.
+The file digests also bind the source revision, version patch, and both package script patches to the archive.
+Run the local installer with the committed production public key to verify the package before runtime setup.
+The installer rejects a modified archive even when its byte count matches the manifest.
+[Local signed installation](../../docs/release-signing.md#install-a-local-signed-archive)

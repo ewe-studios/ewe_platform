@@ -2003,3 +2003,71 @@ Check the driver before stop. A Python container does not need provider cleanup.
 
 The saved alias test omits the personal host key from the simulated response. The client correctly rejects that incomplete response.
 The fixture must report the account, owner and plane. The negative case changes only the reported owner.
+
+## Verified host routing
+
+The corrected fixture confirms Linux routing on the [rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/50649758604).
+Issue #2720 is closed. Use the complete account, owner and plane key for each registration.
+The [remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) uses separate registered hosts.
+
+## Operation history and lost confirmations
+
+A client can send an event again after it loses the control plane response.
+The control plane accepts the same event and rejects changed details at the same sequence.
+Client evidence cannot mark a remote operation complete. A verified ready result can restore a missing selection event.
+Keep the original operation and workload on the task. A recovery claim cannot reopen a completed task.
+
+## Hosted update prerequisites
+
+The provider plane name comes from the verified owner binding. The local alias comes from the saved registration.
+The project template also contains a placeholder name. The operator rejects that name before a provider write.
+After the first session renewal, the operator reaches the account subdomain read and reports transport status zero.
+An authenticated native client reads the subdomain response with the same transport and redirect policy.
+The generated subdomain request also succeeds in a read-only check with the operator's compiled dependencies.
+The protected update succeeds on a retry with the same verified inputs. The transport status alone does not identify the earlier failure.
+The earlier second-owner callback ends without confirmation. A new approved prompt renews that saved session.
+A temporary Access error can interrupt a later workload request while the selected service stays ready.
+Read both saved aliases before retrying. The first Rust service stays active, and only the second service needs replacement.
+Check exact candidate scripts and pending receipts after stopping the workloads. An empty workload list checks selection only.
+
+
+## Verified remote command checkpoints
+
+The native service and the Worker index save intent before they report a
+remote step. They validate the original operation and the exact sandbox
+identifier before a write. This check prevents a task for one sandbox from
+changing another sandbox with the same caller.
+
+A completed fetch response head confirms its HTTP status. The client records
+stream completion separately. A root fetch can read the same verified
+generation through a linked task. History keeps the status.
+
+A Worker cleanup acknowledgment confirms an inactive receipt in the control
+plane ledger. The client records the separate provider result. Both facts
+describe complete cleanup.
+
+
+## Native image build task evidence
+
+The HTTP application constructor creates an empty request context. An
+in-process service test bypasses this step. The native listener must inject
+the verified state store into requests. Only the Unix socket carries the local
+caller. Network authentication supplies a separate verified caller.
+
+A caller can reuse an image build receipt with changed input. The service
+rejects that submission. Recovery must compare the original admission
+fingerprint before reading the accepted result or requesting cancellation.
+The input fingerprint identifies the verified build metadata. The receipt
+can remain stable across a lost response.
+
+Local command fixtures need the same task registry bundle as the operator.
+Without it, task intent fails before the image command reaches its assertions.
+
+## Named workload formats
+
+The sandbox Durable Object also stages Worker modules. Its presence alone cannot confirm a named Linux runtime.
+Use the configured program runtime for Linux support. Use the verified publication origin and project identity for Worker support.
+An older probe can omit the format field. Require acceptance of the exact request in the authenticated preflight.
+A Wrangler recipe can produce JavaScript alone or include a separate WebAssembly module.
+Check the prepared bundle against the refreshed host response before upload. Stop if the advertised formats disappear.
+[Named workload capability check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally)

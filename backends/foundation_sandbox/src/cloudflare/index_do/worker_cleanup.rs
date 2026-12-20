@@ -3,7 +3,9 @@
 use super::*;
 use crate::shared::cloudflare::workload::{WorkerCandidate, WorkloadOwner, WORKLOAD_OWNER_HEADER};
 use crate::shared::control::authorize;
+use crate::shared::control::history::{timestamp_ms, HistoryCall};
 use crate::shared::rpc::messages::Empty;
+use crate::shared::task_history::{TaskEvidence, TaskReason, TaskState, TaskStep, TASK_ID_HEADER};
 use crate::shared::worker_workload::{
     WorkerCleanupAck, WorkerCleanupBatch, WorkerCleanupCandidate, WorkerCleanupRequest,
     WorkerPublicationDestination,
@@ -155,6 +157,16 @@ impl SandboxIndexObject {
             Ok(owner) => owner,
             Err(error) => return self.error_response(&request, error.current_context().clone()),
         };
+        let history = if request.headers().has(TASK_ID_HEADER)? {
+            match self.history_service(&request) {
+                Ok(service) => Some(service),
+                Err(error) => {
+                    return self.error_response(&request, error.current_context().clone())
+                }
+            }
+        } else {
+            None
+        };
         let mut router = foundation_connectrpc::Router::new();
         register_sandbox_service(
             &mut router,
@@ -162,6 +174,7 @@ impl SandboxIndexObject {
                 storage: SendWrapper::new(self.state.storage()),
                 writes: self.writes.clone(),
                 owner,
+                history,
                 limits: self.limits.clone(),
             }),
         );
@@ -186,6 +199,7 @@ struct CleanupService {
     storage: SendWrapper<worker::Storage>,
     writes: Arc<futures::lock::Mutex<()>>,
     owner: WorkloadOwner,
+    history: Option<history::HistoryService>,
     limits: SandboxLimits,
 }
 
@@ -203,16 +217,47 @@ impl CleanupService {
         )
     }
 
-    async fn claim(&self, input: WorkerCleanupRequest) -> SandboxResult<WorkerCleanupBatch> {
+    async fn claim(
+        &self,
+        ctx: RpcCtx,
+        input: WorkerCleanupRequest,
+    ) -> SandboxResult<WorkerCleanupBatch> {
         let _write = self.writes.lock().await;
-        if let Some(id) = input.abandon {
+        let recovery = self.history.as_ref().zip(HistoryCall::from_rpc(&ctx)?);
+        let canceled = if let Some((history, call)) = &recovery {
+            history
+                .update_locked(&call.id, None, |record| {
+                    record.authorize_cleanup(call, &input.name, input.abandon.as_ref(), false)
+                })
+                .await?
+        } else {
+            false
+        };
+        if let Some(id) = input.abandon.as_ref() {
             let mut saved = reservation(&self.storage, &input.name, id.as_str())
                 .await
                 .map_err(|error| index_error(&error))?
                 .filter(|saved| saved.owner == self.owner)
                 .ok_or(SandboxError::Unauthorized)?;
-            if self.selected(&input.name, &id).await? {
+            if self.selected(&input.name, id).await? {
                 return Err(SandboxError::Unauthorized.into());
+            }
+            if canceled {
+                if let Some((history, call)) = &recovery {
+                    history
+                        .update_locked(&call.id, None, |record| {
+                            record.record(
+                                timestamp_ms(&ctx.ctx),
+                                TaskStep::Cleanup,
+                                TaskState::Recovering,
+                                Some(TaskEvidence::Receipt {
+                                    receipt: id.clone(),
+                                }),
+                                Some(TaskReason::CancelRequested),
+                            )
+                        })
+                        .await?;
+                }
             }
             saved.retire();
             self.storage
@@ -247,7 +292,10 @@ impl CleanupService {
                 .parse()?;
             let saved: Reservation = serde_wasm_bindgen::from_value(rows.get(&path.into()))
                 .map_err(|_| SandboxError::StreamLost)?;
-            if saved.owner != self.owner || is_selected(&selected, &input.name, &id)? {
+            if (canceled && input.abandon.as_ref() != Some(&id))
+                || saved.owner != self.owner
+                || is_selected(&selected, &input.name, &id)?
+            {
                 continue;
             }
             let candidate = WorkerCleanupCandidate {
@@ -260,14 +308,40 @@ impl CleanupService {
                 pending.push(candidate);
             }
         }
+        if !canceled {
+            if let Some((history, call)) = recovery {
+                history
+                    .update_locked(&call.id, None, |record| {
+                        record.record_cleanup_batch(timestamp_ms(&ctx.ctx), &candidates)
+                    })
+                    .await?;
+            }
+        }
         Ok(WorkerCleanupBatch {
             candidates,
             pending,
         })
     }
 
-    async fn acknowledge(&self, ack: WorkerCleanupAck) -> SandboxResult<Empty> {
+    async fn acknowledge(&self, ctx: RpcCtx, ack: WorkerCleanupAck) -> SandboxResult<Empty> {
         let _write = self.writes.lock().await;
+        let recovery = self.history.as_ref().zip(HistoryCall::from_rpc(&ctx)?);
+        let canceled = if let Some((history, call)) = &recovery {
+            history
+                .update_locked(&call.id, None, |record| {
+                    let canceled =
+                        record.authorize_cleanup(call, &ack.name, Some(&ack.receipt), true)?;
+                    if canceled {
+                        record.confirm_cancel_intent(&ack.receipt)?;
+                    } else if !record.has_cleanup_receipt(&ack.receipt) {
+                        return Err(SandboxError::Unauthorized.into());
+                    }
+                    Ok(canceled)
+                })
+                .await?
+        } else {
+            false
+        };
         if self.selected(&ack.name, &ack.receipt).await? {
             return Err(SandboxError::Unauthorized.into());
         }
@@ -283,6 +357,25 @@ impl CleanupService {
                 .await
                 .map_err(|error| index_error(&error))?;
         }
+        if let Some((history, call)) = recovery {
+            let now = timestamp_ms(&ctx.ctx);
+            history
+                .update_locked(&call.id, None, |record| {
+                    if canceled {
+                        record.record(
+                            now,
+                            TaskStep::Cleanup,
+                            TaskState::Canceled,
+                            Some(TaskEvidence::Removed { id: ack.receipt }),
+                            Some(TaskReason::Canceled),
+                        )
+                    } else {
+                        record.record_cleaned_resource(now, ack.receipt);
+                        Ok(())
+                    }
+                })
+                .await?;
+        }
         Ok(Empty {})
     }
 }
@@ -290,10 +383,10 @@ impl CleanupService {
 impl SandboxService for CleanupService {
     async fn worker_cleanup_claim(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<WorkerCleanupRequest>,
     ) -> ConnectResult<Response<WorkerCleanupBatch>> {
-        SendWrapper::new(self.claim(request.into_message()))
+        SendWrapper::new(self.claim(ctx, request.into_message()))
             .await
             .map(Response::new)
             .map_err(|error| {
@@ -306,10 +399,10 @@ impl SandboxService for CleanupService {
 
     async fn worker_cleanup_ack(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<WorkerCleanupAck>,
     ) -> ConnectResult<Response<Empty>> {
-        SendWrapper::new(self.acknowledge(request.into_message()))
+        SendWrapper::new(self.acknowledge(ctx, request.into_message()))
             .await
             .map(Response::new)
             .map_err(|error| {

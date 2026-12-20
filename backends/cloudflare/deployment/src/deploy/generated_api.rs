@@ -48,6 +48,7 @@ mod personal_access;
 mod personal_grant;
 mod rollouts;
 mod tracked;
+pub use tracked::WorkerContentDigest;
 #[cfg(feature = "cloudflare_access")]
 pub use personal_access::{PersonalAccessApplication, PersonalWorkerReservation};
 

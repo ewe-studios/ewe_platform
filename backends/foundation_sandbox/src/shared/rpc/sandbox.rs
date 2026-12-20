@@ -24,6 +24,10 @@ use crate::shared::guest_deploy::{
     WorkloadResult, WorkloadStatus, WorkloadUpload,
 };
 
+use crate::shared::task_history::{
+    TaskHistoryPage, TaskHistoryQuery, TaskHistoryRecoverRequest, TaskHistoryReleaseRequest,
+    TaskHistorySnapshot, TaskHistorySyncRequest, TaskHistorySyncResponse,
+};
 use crate::shared::worker_workload::{WorkerCleanupAck, WorkerCleanupBatch, WorkerCleanupRequest};
 
 /// The service that runs in the control plane.
@@ -91,6 +95,34 @@ pub trait SandboxService {
         ctx: RpcCtx,
         req: Request<WorkerCleanupAck>,
     ) -> ConnectResult<Response<Empty>>;
+
+    /// Synchronizes one task and returns confirmed control plane events.
+    async fn task_history_sync(
+        &self,
+        ctx: RpcCtx,
+        req: Request<TaskHistorySyncRequest>,
+    ) -> ConnectResult<Response<TaskHistorySyncResponse>>;
+
+    /// Lists tasks visible to the authenticated caller.
+    async fn task_history_list(
+        &self,
+        ctx: RpcCtx,
+        req: Request<TaskHistoryQuery>,
+    ) -> ConnectResult<Response<TaskHistoryPage>>;
+
+    /// Claims recovery at the expected task revision.
+    async fn task_history_recover(
+        &self,
+        ctx: RpcCtx,
+        req: Request<TaskHistoryRecoverRequest>,
+    ) -> ConnectResult<Response<TaskHistorySnapshot>>;
+
+    /// Releases the current recovery claim after reconciliation.
+    async fn task_history_release(
+        &self,
+        ctx: RpcCtx,
+        req: Request<TaskHistoryReleaseRequest>,
+    ) -> ConnectResult<Response<TaskHistorySnapshot>>;
 
     /// Accepts one complete build context for service-owned execution.
     async fn image_build(
