@@ -350,3 +350,11 @@ Three workers cover four assignments. Project A passes an authenticated list. Pr
 ## 84 · active
 
 Both hosted projects retain the expected owner bindings. Project A passes its list check. Project B waits for a callback. The 0.0.11 candidate passes six contract tests, four storage tests and two Worker lint checks. Signing and installation remain open.
+
+## 85 · active
+
+Project B times out before the callback. Project A authenticates but its provider preflight cannot send the request. The Mac verifies the static guest. The terminal confirms the signing account. Task 08 native and Worker checks compile. Recovery tests continue.
+
+## 86 · active
+
+The closure checklist covers 77, 83, 92 and 100. Shared live checks still affect 83 and 92. Issue #447 remains open. Three workers cover four active assignments. Three client tests and three server tests pass. The release build continues.

@@ -1155,3 +1155,28 @@ Issue #2636 still needs a working guest image service and two owner registration
 
 The owner approves the common task model. [Task 08](tasks/08-operation-history/task.md) records the proposed fields, commands, recovery rules and acceptance examples.
 The owner requires task storage on both the client and the control plane. Both stores synchronize progress. Work on named deployment continues separately.
+
+## Verification on 20 December 2026
+
+| Assignment | Worker | Result | Next check |
+| --- | --- | --- | --- |
+| [Signed package](../../specifications/77-foundation-platform-sandbox/progress.md) | provider | The local 0.0.11 build verifies the static Linux guest. | Sign the package and test installation. |
+| [Named deployment](../../specifications/100-sandbox-hosts-and-deployment/progress.md) | named_workloads | Project A lists workloads. Its update stops at the first provider read. Project B lacks a callback. | Verify all four formats on both projects. |
+| [Client history](tasks/08-operation-history/task.md) | local_deployer | The client stores operation events and recovery requests. | Verify interrupted uploads, cleanup and command coverage. |
+| [Control plane history](tasks/08-operation-history/task.md) | named_workloads | The native and Worker builds pass. Three focused tests pass. | Check the complete contract and recovery across both stores. |
+
+The [Linux routing check](https://github.com/ewe-studios/ewe_platform/actions/runs/50649758604) passes. Issue #2720 is closed.
+
+## Specification status on 20 December 2026
+
+The [closure checklist](closure-checklist.md) covers four specifications. Assignment counts do not show specification closure.
+
+| Specification | Remaining evidence |
+| --- | --- |
+| 77 | Verify the package repairs in a signed release after 0.0.10. |
+| 83 | Confirm both owners can run independent hosted workloads. Native lifecycle checks pass. |
+| 92 | Complete the shared hosted check and confirm the hosted test matrix. The [dependency review](https://github.com/ewe-studios/ewe_platform/issues/447) remains open. |
+| 100 | Verify all four formats and cleanup through the local Deployer on both projects. |
+
+The shared check uses each owner's own project. It requires no cross-owner sign-in attempt.
+[Task 08](tasks/08-operation-history/task.md) adds operation history to the workbench.

@@ -3014,7 +3014,8 @@ The release selector accepts `agent_sandbox-v0.0.11`. The candidate stays local.
 The candidate passes six macOS contract checks with default features disabled.
 Four Cloudflare host storage checks pass, including the identifier storage error check.
 The Worker passes strict WebAssembly lint with default features disabled and with the entry feature alone.
-The Arm64 macOS package build continues.
+The package build verifies its embedded Arm64 Linux guest and continues with the macOS runtime.
 The Secure Shell (SSH) connection to Dark Tower times out. Linux and Windows package checks wait for host access.
-The 1Password command-line tool needs an authenticated owner session. Release signing and signed installation remain open.
+The 1Password desktop integration authenticates the signing account.
+Release signing and signed installation wait for the verified package.
 [Release installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md)

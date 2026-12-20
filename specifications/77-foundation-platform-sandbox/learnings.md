@@ -3678,4 +3678,5 @@ On this Mac, the Rust 1.98.0 linker cannot find `libLLVM.dylib` when Cargo start
 The linker wrapper works in a direct compiler probe. Cargo still selects its bundled linker in the release script.
 A local compiler wrapper passes an absolute path to the pinned linker wrapper.
 The pinned linker then builds a static Arm64 Linux probe through Cargo.
+The package script uses the same wrapper and verifies the static Arm64 Linux guest.
 [Mac linker issue](https://github.com/ewe-studios/ewe_platform/issues/2464) · [Compiler wrapper issue](https://github.com/ewe-studios/ewe_platform/issues/2478)
