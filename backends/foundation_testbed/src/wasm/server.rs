@@ -476,8 +476,13 @@ pub fn start_serving_with_echo(
     integration_dir: &Path,
     limits: &ServerLimits,
 ) -> Result<TestServer> {
-    let port =
-        portpicker::pick_unused_port().ok_or_else(|| WasmTestbedError::NoPortAvailable.trace())?;
+    // Keep the port until the server stops. A second test can take a released port.
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0))
+        .map_err(|error| WasmTestbedError::Io(error).trace())?;
+    let port = listener
+        .local_addr()
+        .map_err(|error| WasmTestbedError::Io(error).trace())?
+        .port();
 
     let shutdown = Arc::new(ShutdownSignal::new());
     let shutdown_clone = shutdown.clone();
@@ -498,7 +503,7 @@ pub fn start_serving_with_echo(
         app.router.add_route_any("/*", &handler);
 
         let server = app.server(&addr);
-        server.serve(&shutdown_clone);
+        server.serve_with_listener(&listener, &shutdown_clone);
     });
 
     tracing::info!("Test server listening on http://127.0.0.1:{port}");

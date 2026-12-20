@@ -154,9 +154,11 @@ fn serve(stream: &TcpStream, vendor: Vendor, requests: &AtomicUsize) {
     let _ = out.flush();
 }
 
-fn example_dir(name: &str) -> PathBuf {
+fn example_dir(package: &str, name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples")
+        .join("..")
+        .join(package)
+        .join("examples")
         .join(name)
 }
 
@@ -175,17 +177,32 @@ fn worker_build(dir: &Path) {
     );
 }
 
-/// The concatenated `data:` payloads of an SSE body.
+/// Collect the text from the chat stream and require one final completion event.
 fn sse_text(body: &str) -> String {
-    body.lines()
-        .filter_map(|line| line.strip_prefix("data: "))
-        .collect()
+    #[derive(serde::Deserialize)]
+    #[serde(tag = "type", rename_all = "lowercase")]
+    enum Event {
+        Text { content: String },
+        Done,
+    }
+
+    let mut answer = String::new();
+    let mut complete = false;
+    for data in body.lines().filter_map(|line| line.strip_prefix("data: ")) {
+        assert!(!complete, "Unexpected event after completion: {data}");
+        match serde_json::from_str(data).expect("Read a text or completion event") {
+            Event::Text { content } => answer.push_str(&content),
+            Event::Done => complete = true,
+        }
+    }
+    assert!(complete, "The chat stream lacks a completion event");
+    answer
 }
 
 /// `cf-cloud-provider`: `OpenRouter` via the fetch client (`HttpClientBuilder`), reply streamed as SSE.
 #[test]
 fn cf_cloud_provider_streams_one_generation_and_stays_responsive() {
-    let dir = example_dir("cf-cloud-provider");
+    let dir = example_dir("foundation_ai", "cf-cloud-provider");
     worker_build(&dir);
     let vendor = MockVendor::start(Vendor::OpenRouter);
 
@@ -226,7 +243,7 @@ fn cf_cloud_provider_streams_one_generation_and_stays_responsive() {
 /// `cf-agent-loop`: Workers AI via the fetch client (`HttpClientBuilder`), reply returned whole.
 #[test]
 fn cf_agent_loop_answers_one_generation_and_stays_responsive() {
-    let dir = example_dir("cf-agent-loop");
+    let dir = example_dir("foundation_ai", "cf-agent-loop");
     worker_build(&dir);
     let vendor = MockVendor::start(Vendor::WorkersAi);
 
@@ -364,7 +381,7 @@ fn cf_agent_rpc_serves_connect() {
         eprintln!("cf-agent-rpc: worker-build or wrangler is absent; skipping");
         return;
     }
-    let dir = example_dir("cf-agent-rpc");
+    let dir = example_dir("foundation_ai_agentrpc", "cf-agent-rpc");
     worker_build(&dir);
 
     let vendor = MockVendor::start(Vendor::WorkersAi);

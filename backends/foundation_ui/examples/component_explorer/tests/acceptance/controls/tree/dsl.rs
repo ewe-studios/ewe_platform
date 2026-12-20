@@ -42,13 +42,13 @@ impl<'a, D: TreePanel> FileTree<'a, D> {
             use Observation::*;
             match *expected {
                 Visible(item, visible) => {
-                    assert_eq!(self.0.visible(item).await, visible, "{expected:?}")
+                    assert_eq!(self.0.visible(item).await, visible, "{expected:?}");
                 }
                 Selected(item, selected) => {
-                    assert_eq!(self.0.selected(item).await, Some(selected), "{expected:?}")
+                    assert_eq!(self.0.selected(item).await, Some(selected), "{expected:?}");
                 }
                 Expanded(item, expanded) => {
-                    assert_eq!(self.0.expanded(item).await, Some(expanded), "{expected:?}")
+                    assert_eq!(self.0.expanded(item).await, Some(expanded), "{expected:?}");
                 }
                 Focused(item) => assert!(self.0.focused(item).await, "{expected:?}"),
                 Text(item, text) => {
@@ -56,20 +56,20 @@ impl<'a, D: TreePanel> FileTree<'a, D> {
                         self.0.text(item).await.as_deref(),
                         Some(text),
                         "{expected:?}"
-                    )
+                    );
                 }
                 Value(item, text) => {
                     assert_eq!(
                         self.0.value(item).await.as_deref(),
                         Some(text),
                         "{expected:?}"
-                    )
+                    );
                 }
                 CommandCount(count) => {
                     assert_eq!(
                         self.0.text(Item::Count).await,
                         Some(format!("Commands: {count}"))
-                    )
+                    );
                 }
             }
         }
@@ -88,7 +88,7 @@ impl<'a, D: TreePanel> FileTree<'a, D> {
         match self.0.text(Item::Path).await.as_deref() {
             Some("Documents") => {
                 self.then(&[Observation::Selected(Item::Folder, true)])
-                    .await
+                    .await;
             }
             Some("Notes.txt") => self.then(&[Observation::Selected(Item::Notes, true)]).await,
             path => panic!("Select Item must choose a loaded root, got {path:?}"),

@@ -570,7 +570,15 @@ fn game_test_bindings() -> String {
 #[test]
 fn game_view_keeps_the_todo_subscription_and_draws_on_the_host_device() {
     browser_server::with_browser_flags(
-        &["--enable-gpu", "--enable-unsafe-webgpu"],
+        &[
+            "--enable-gpu",
+            "--enable-unsafe-webgpu",
+            // Use one software renderer for the canvas and the host device on Linux.
+            #[cfg(target_os = "linux")]
+            "--use-angle=swiftshader",
+            #[cfg(target_os = "linux")]
+            "--use-webgpu-adapter=swiftshader",
+        ],
         |driver, url, _| {
             let peer = driver.new_page().unwrap();
             open_document(&peer, url);

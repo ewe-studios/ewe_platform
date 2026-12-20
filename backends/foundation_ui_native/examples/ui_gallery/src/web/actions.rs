@@ -39,7 +39,6 @@ struct Presented {
     source: Option<String>,
     file_menu: bool,
     importing: bool,
-    toast_visible: bool,
 }
 
 struct BrowserSession {
@@ -68,39 +67,66 @@ impl BrowserSession {
         Ok(())
     }
 
-    fn remove_expired_message(
+    // Keep the File button mounted if sync finishes between pointer press and release.
+    fn update_status(
         &self,
         ctx: &Context,
         state: &GalleryViewState,
         file_menu: bool,
         importing: bool,
     ) -> Result<bool, ErrorTrace<ActionError>> {
-        // A full swap resets the thumbnail scroll position and detaches active buttons.
-        if state.message.is_none() {
-            let mut presented = self
-                .presented
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            if let Some(previous) = presented.as_mut().filter(|previous| {
-                previous.toast_visible
-                    && previous.file_menu == file_menu
-                    && previous.importing == importing
-                    && previous.state == *state
-            }) {
-                place(
-                    ctx,
-                    ctx.receiver(),
-                    PlacementKind::Remove,
-                    Target::Named("#toast".into()),
-                    None,
-                    None,
-                    None::<&()>,
-                )?;
-                previous.toast_visible = false;
-                return Ok(true);
-            }
+        let mut presented = self
+            .presented
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let Some(previous) = presented
+            .as_mut()
+            .filter(|previous| previous.file_menu == file_menu && previous.importing == importing)
+        else {
+            return Ok(false);
+        };
+        if previous.state == *state {
+            return Ok(true);
         }
-        Ok(false)
+        if previous.state.sync == state.sync && previous.state.message == state.message {
+            return Ok(false);
+        }
+        let mut next = previous.state.clone();
+        next.sync = state.sync;
+        next.message.clone_from(&state.message);
+        if next != *state {
+            return Ok(false);
+        }
+
+        if previous.state.sync != state.sync {
+            place(
+                ctx,
+                ctx.receiver(),
+                PlacementKind::Swap,
+                Target::Named("#sync".into()),
+                None,
+                Some(GallerySurface::sync_button(state.sync)),
+                None::<&()>,
+            )?;
+        }
+        if previous.state.message != state.message {
+            let (kind, target) = match (&previous.state.message, &state.message) {
+                (_, None) => (PlacementKind::Remove, "#toast"),
+                (None, Some(_)) => (PlacementKind::Append, "#gallery-toolbar"),
+                (Some(_), Some(_)) => (PlacementKind::Swap, "#toast"),
+            };
+            place(
+                ctx,
+                ctx.receiver(),
+                kind,
+                Target::Named(target.into()),
+                None,
+                state.message.as_ref().map(GallerySurface::notification),
+                None::<&()>,
+            )?;
+        }
+        previous.state = next;
+        Ok(true)
     }
 
     async fn render(&self, ctx: &Context, initial: bool) -> ActionResult {
@@ -112,7 +138,7 @@ impl BrowserSession {
             .clone();
         let file_menu = self.file_menu.load(Ordering::Acquire);
         let importing = self.importing.load(Ordering::Acquire);
-        if !initial && self.remove_expired_message(ctx, &state, file_menu, importing)? {
+        if !initial && self.update_status(ctx, &state, file_menu, importing)? {
             return Ok(());
         }
         let entries = state.visible.items.iter().chain(state.selection.iter());
@@ -185,15 +211,13 @@ impl BrowserSession {
                 None::<&()>,
             )?;
         }
-        // Transitions apply once. Compare the next frame without the notification.
+        // Transitions apply once.
         state.transition = None;
-        let toast_visible = state.message.take().is_some();
         *presented = Some(Presented {
             state,
             source,
             file_menu,
             importing,
-            toast_visible,
         });
         Ok(())
     }

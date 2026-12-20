@@ -27,7 +27,7 @@ impl<D: Panel> Editor<D> {
                     "{r:?}"
                 );
             }
-            previous = Some((r.right, (r.top + r.bottom) / 2.));
+            previous = Some((r.right, f32::midpoint(r.top, r.bottom)));
         }
         let tabs = self.0.bounds("tabs");
         let options = self.0.bounds("options");
@@ -135,7 +135,7 @@ impl<D: Panel> Editor<D> {
                     .collect();
                 assert_eq!(hits.len(), 1, "{part} {alpha} {hits:?}");
                 let r = &hits[0].rect;
-                let center = (r.top + r.bottom) / 2.;
+                let center = f32::midpoint(r.top, r.bottom);
                 let expected = if part == "Fill:" { y - 10. } else { y };
                 assert!((center - expected).abs() < 2., "{part} {r:?} {expected}");
             }
@@ -403,7 +403,7 @@ impl<D: Panel> Editor<D> {
     }
 }
 
-pub(super) fn exact_menu(labels: Vec<String>) {
+pub(super) fn exact_menu(labels: &[String]) {
     assert_eq!(
         labels,
         [

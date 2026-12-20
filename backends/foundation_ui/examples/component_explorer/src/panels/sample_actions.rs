@@ -23,7 +23,8 @@ pub(super) fn with_class(mut node: Html, classes: &str) -> Html {
     {
         *current = format!("{} {classes}", current.as_ref()).into();
     } else {
-        node.attributes.push(("class".into(), classes.to_owned().into()));
+        node.attributes
+            .push(("class".into(), classes.to_owned().into()));
     }
     node
 }
@@ -124,6 +125,9 @@ pub(super) fn value(key: &str, command: &str) -> String {
 }
 
 pub(super) fn name(key: &str, command: &str) -> String {
+    if command == "reset" && matches!(key, "Alert" | "Tag") {
+        return format!("sample-reset-{}", key.to_ascii_lowercase());
+    }
     let mut id = String::new();
     for (offset, c) in key.char_indices() {
         if c.is_ascii_uppercase() && offset > 0 {

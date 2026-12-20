@@ -1,6 +1,7 @@
 use super::protocol::{CalendarPanel, Example, Input, Item, Key};
 use crate::simulated_calendar::{center, click, narrow, reveal, scroll};
 use foundation_ui_native::desktop::{px, HeadlessDesktop};
+use std::future::{ready, Future};
 
 pub(super) struct SimulatedCalendar(HeadlessDesktop);
 
@@ -49,9 +50,9 @@ impl Item {
 }
 
 impl CalendarPanel for SimulatedCalendar {
-    async fn act(&mut self, input: Input) -> bool {
+    fn act(&mut self, input: Input) -> impl Future<Output = bool> {
         let desktop = &mut self.0;
-        match input {
+        ready(match input {
             Input::Activate(item) => {
                 let accepted = desktop.enter_named(&item.name());
                 if accepted {
@@ -112,26 +113,26 @@ impl CalendarPanel for SimulatedCalendar {
                 desktop.pointer_hover(center(desktop, "calendar-multiple-2028-04-06"));
                 true
             }
-        }
+        })
     }
 
-    async fn visible(&mut self, item: Item) -> bool {
-        self.0.named_bounds(&item.name()).is_some()
+    fn visible(&mut self, item: Item) -> impl Future<Output = bool> {
+        ready(self.0.named_bounds(&item.name()).is_some())
     }
 
-    async fn selected(&mut self, item: Item) -> Option<bool> {
-        self.0.selected_flag(&item.name())
+    fn selected(&mut self, item: Item) -> impl Future<Output = Option<bool>> {
+        ready(self.0.selected_flag(&item.name()))
     }
 
-    async fn focused(&mut self, item: Item) -> bool {
-        self.0.focused_name().as_deref() == Some(item.name().as_str())
+    fn focused(&mut self, item: Item) -> impl Future<Output = bool> {
+        ready(self.0.focused_name().as_deref() == Some(item.name().as_str()))
     }
 
-    async fn text(&mut self, item: Item) -> Option<String> {
-        self.0.named_text(&item.name())
+    fn text(&mut self, item: Item) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text(&item.name()))
     }
 
-    async fn value(&mut self, item: Item) -> Option<String> {
-        self.0.named_value(&item.name())
+    fn value(&mut self, item: Item) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_value(&item.name()))
     }
 }

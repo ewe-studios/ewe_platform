@@ -63,4 +63,4 @@ where
     }
 }
 
-pub(super) use rating_cases;
+pub(super) use rating_cases as cases;

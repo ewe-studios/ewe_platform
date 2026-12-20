@@ -30,8 +30,8 @@ impl<'a, D: LanguageDriver> LanguageSteps<'a, D> {
         );
     }
 
-    pub(super) fn then_focus_is(&self, expected: Focus) {
-        assert_eq!(self.driver.focused_control(), expected, "Keyboard focus");
+    pub(super) fn then_focus_is(&self, expected: &Focus) {
+        assert_eq!(&self.driver.focused_control(), expected, "Keyboard focus");
     }
 
     pub(super) fn then_the_file_command_is_absent(&self) {

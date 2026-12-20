@@ -28,6 +28,7 @@ mod shim_exports {
 
     use tracing;
 
+    #[cfg(any(feature = "vfs-d1", feature = "vfs-r2"))]
     use foundation_context::Ctx;
     #[cfg(any(feature = "vfs-sqlite", feature = "vfs-turso"))]
     use foundation_core::valtron::initialize_pool;

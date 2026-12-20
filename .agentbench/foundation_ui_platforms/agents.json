@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 856,
+  "revision": 942,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {},
@@ -11,7 +11,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 141,
+    "revision": 158,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -52,9 +52,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 405,
-    "last_event": 154,
-    "reviewed_through": 154,
+    "sequence": 441,
+    "last_event": 172,
+    "reviewed_through": 172,
     "remaining_work": "none",
     "events": []
   }

@@ -189,8 +189,7 @@ impl Package {
                 "--manifest-path",
             ])
             .arg(&manifest);
-        let bytes = output::metadata_query(ctx, command).await?;
-        let metadata: Metadata = serde_json::from_slice(&bytes).map_err(TaskError::operation)?;
+        let metadata: Metadata = output::metadata_query(ctx, command).await?;
         let package = metadata
             .packages
             .into_iter()

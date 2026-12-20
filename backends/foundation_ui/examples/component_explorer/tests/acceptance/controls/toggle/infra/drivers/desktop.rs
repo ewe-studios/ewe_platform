@@ -1,4 +1,5 @@
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use std::future::{ready, Future};
 
 use super::super::super::protocol::{Choice, PressedButton, Route, Size, Summary, TogglePanel};
 use crate::simulated_toggle::{click, reveal};
@@ -45,7 +46,7 @@ fn size_name(size: Size) -> &'static str {
 }
 
 impl TogglePanel for DesktopToggle {
-    async fn enter(&mut self, route: Route) -> bool {
+    fn enter(&mut self, route: Route) -> impl Future<Output = bool> {
         let name = match route {
             Route::Components => "catalog-components",
             Route::Detail => "Toggle",
@@ -53,7 +54,7 @@ impl TogglePanel for DesktopToggle {
         };
         let accepted = self.0.enter_named(name);
         self.0.redraw();
-        accepted
+        ready(accepted)
     }
 
     async fn filter_components(&mut self, query: &str) {
@@ -68,12 +69,12 @@ impl TogglePanel for DesktopToggle {
         click(&mut self.0, choice_name(choice));
     }
 
-    async fn focus_choice(&mut self, choice: Choice) -> bool {
+    fn focus_choice(&mut self, choice: Choice) -> impl Future<Output = bool> {
         let name = choice_name(choice);
         if !matches!(choice, Choice::GalleryPreview) {
             reveal(&mut self.0, name);
         }
-        self.0.focus_named(name)
+        ready(self.0.focus_named(name))
     }
 
     async fn press_space(&mut self) {
@@ -85,29 +86,29 @@ impl TogglePanel for DesktopToggle {
         click(&mut self.0, size_name(size));
     }
 
-    async fn reset(&mut self) -> bool {
+    fn reset(&mut self) -> impl Future<Output = bool> {
         let accepted = self.0.enter_named("toggle-reset");
         self.0.redraw();
-        accepted
+        ready(accepted)
     }
 
-    async fn checked(&mut self, choice: Choice) -> Option<bool> {
-        self.0.checked_flag(choice_name(choice))
+    fn checked(&mut self, choice: Choice) -> impl Future<Output = Option<bool>> {
+        ready(self.0.checked_flag(choice_name(choice)))
     }
 
-    async fn selected(&mut self, size: Size) -> Option<bool> {
-        self.0.selected_flag(size_name(size))
+    fn selected(&mut self, size: Size) -> impl Future<Output = Option<bool>> {
+        ready(self.0.selected_flag(size_name(size)))
     }
 
-    async fn summary(&mut self, summary: Summary) -> Option<String> {
+    fn summary(&mut self, summary: Summary) -> impl Future<Output = Option<String>> {
         let name = match summary {
             Summary::Period => "toggle-current-period",
             Summary::Formatting => "toggle-current-formatting",
         };
-        self.0.named_text(name)
+        ready(self.0.named_text(name))
     }
 
-    async fn pressed_buttons(&mut self) -> Vec<PressedButton> {
+    fn pressed_buttons(&mut self) -> impl Future<Output = Vec<PressedButton>> {
         let tree: serde_json::Value = serde_json::from_str(
             &self
                 .0
@@ -115,21 +116,23 @@ impl TogglePanel for DesktopToggle {
                 .expect("Read the accessibility tree"),
         )
         .expect("Decode the accessibility tree");
-        tree["nodes"]
-            .as_object()
-            .expect("Read accessibility nodes")
-            .values()
-            .map(|node| &node["aria"])
-            .filter(|aria| aria["role"] == "Button")
-            .filter_map(|aria| {
-                let label = aria["label"].as_str()?.to_owned();
-                let pressed = match aria["toggled"].as_str()? {
-                    "True" => true,
-                    "False" => false,
-                    _ => return None,
-                };
-                Some(PressedButton { label, pressed })
-            })
-            .collect()
+        ready(
+            tree["nodes"]
+                .as_object()
+                .expect("Read accessibility nodes")
+                .values()
+                .map(|node| &node["aria"])
+                .filter(|aria| aria["role"] == "Button")
+                .filter_map(|aria| {
+                    let label = aria["label"].as_str()?.to_owned();
+                    let pressed = match aria["toggled"].as_str()? {
+                        "True" => true,
+                        "False" => false,
+                        _ => return None,
+                    };
+                    Some(PressedButton { label, pressed })
+                })
+                .collect(),
+        )
     }
 }

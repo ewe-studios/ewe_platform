@@ -386,11 +386,11 @@ impl<'a, D: ButtonVariantsPanel> ButtonVariantsSpec<'a, D> {
             Unavailable::Disabled => {}
             Unavailable::DisabledWithOptions => {
                 self.given_options_are_on(&[Loading, Selected, Compact])
-                    .await
+                    .await;
             }
             Unavailable::LoadingWithOptions => {
                 self.given_options_are_on(&[Loading, Selected, Compact, Disabled])
-                    .await
+                    .await;
             }
         }
     }

@@ -99,9 +99,10 @@ impl Snapshot {
         }
     }
     pub fn title(source: usize) -> String {
-        TITLES
-            .get(source)
-            .map_or_else(|| format!("Column {}", source - 44), |s| s.to_string())
+        TITLES.get(source).map_or_else(
+            || format!("Column {}", source - 44),
+            std::string::ToString::to_string,
+        )
     }
     pub fn value(&self, key: usize, source: usize) -> String {
         let (market, name, symbol) = match key % 4 {
@@ -171,12 +172,17 @@ mod desktop {
         ///
         /// # Errors
         /// Report invalid settings, creation failures, write failures or flush failures.
+        #[expect(
+            clippy::unused_async,
+            clippy::unused_async_trait_impl,
+            reason = "The export callback requires a future. The local destination writes synchronously when the caller polls it."
+        )]
         pub async fn export(&self, value: String) -> Result<(), String> {
             let invalid = "Invalid stock export settings";
             let model: Snapshot =
                 serde_json::from_str(value.strip_prefix("stock-export:").ok_or(invalid)?)
                     .map_err(|_| invalid)?;
-            if !(matches!(model.rows, 10000 | 1000000)
+            if !(matches!(model.rows, 10000 | 1_000_000)
                 || (100..=6000).contains(&model.rows) && matches!(model.rows % 200, 0 | 100))
                 || !matches!(model.extra, 0 | 4 | 8 | 16 | 32)
                 || model.token() != value

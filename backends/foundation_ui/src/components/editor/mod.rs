@@ -127,17 +127,15 @@ fn quoted_end(text: &str) -> usize {
 
 fn block_comment_end(text: &str) -> usize {
     let mut depth = 1;
-    let mut end = 2;
-    for pair in text.as_bytes()[2..].windows(2) {
+    for (offset, pair) in text.as_bytes()[2..].windows(2).enumerate() {
         if pair == b"/*" {
             depth += 1;
         } else if pair == b"*/" {
             depth -= 1;
             if depth == 0 {
-                return end + 2;
+                return offset + 4;
             }
         }
-        end += 1;
     }
     text.len()
 }

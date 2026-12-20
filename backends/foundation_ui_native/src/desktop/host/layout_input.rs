@@ -85,10 +85,10 @@ fn bind_context(
         let command = match stroke.key.as_str() {
             "f10" if stroke.modifiers.shift => "context",
             "left" | "right" if editable && stroke.modifiers.alt => {
-                if (stroke.key == "right") != rtl {
-                    "next"
-                } else {
+                if (stroke.key == "right") == rtl {
                     "previous"
+                } else {
+                    "next"
                 }
             }
             _ => return,

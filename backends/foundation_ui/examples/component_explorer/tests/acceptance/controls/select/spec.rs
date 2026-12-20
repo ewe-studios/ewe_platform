@@ -56,7 +56,7 @@ where
     #[scenario]
     #[valtron::test]
     pub async fn a_country_can_be_cleared(&mut self) {
-        self.choices.given_i_see_the_saved_country().await;
+        self.choices.given_japan_and_orange().await;
         self.choices.when_i_clear_the_country().await;
         self.choices.then_the_title_and_summary_show_no_country();
     }
@@ -65,8 +65,8 @@ where
     #[valtron::test]
     pub async fn search_keeps_the_country_group(&mut self) {
         self.choices.given_i_open_the_country_list().await;
-        self.choices.when_i_search_for_canada().await;
-        self.choices.then_i_find_canada_under_its_initial();
+        self.choices.when_i_search_for_japan().await;
+        self.choices.then_i_find_japan_under_its_initial();
     }
 
     #[scenario]
@@ -81,9 +81,9 @@ where
     #[valtron::test]
     pub async fn the_interface_title_and_summary_follow_my_choice(&mut self) {
         self.choices.given_i_open_the_interface_list().await;
-        self.choices.when_i_choose_iced().await;
+        self.choices.when_i_choose_slint().await;
         self.choices
-            .then_the_interface_title_and_summary_show_iced();
+            .then_the_interface_title_and_summary_show_slint();
     }
 
     #[scenario]
@@ -122,8 +122,8 @@ where
     #[valtron::test]
     pub async fn locking_choices_keeps_my_saved_country(&mut self) {
         self.choices.given_i_lock_the_saved_country().await;
-        self.choices.when_i_try_to_change_the_country().await;
-        self.choices.then_the_country_stays_visible_and_locked();
+        self.choices.when_i_try_each_locked_field().await;
+        self.choices.then_only_region_remains_enabled();
     }
 
     #[scenario]
@@ -136,11 +136,45 @@ where
 
     #[scenario]
     #[valtron::test]
-    pub async fn reset_restores_my_country(&mut self) {
-        self.choices.given_i_have_cleared_the_country().await;
-        self.choices.when_i_reset_the_example().await;
-        self.choices.then_the_saved_country_returns();
+    pub async fn the_gallery_has_nine_sections_and_five_value_lines(&mut self) {
+        self.choices.given_i_see_the_saved_country().await;
+        self.choices.then_i_read_all_sections();
+    }
+    #[scenario]
+    #[valtron::test]
+    pub async fn the_country_report_uses_the_code(&mut self) {
+        self.choices.given_i_open_the_country_list().await;
+        self.choices.when_i_search_for_japan().await;
+        self.choices.then_i_find_japan_under_its_initial();
+        self.choices.when_i_confirm_japan().await;
+        self.choices.then_i_see_the_country_code();
+    }
+    #[scenario]
+    #[valtron::test]
+    pub async fn the_full_fruit_title_survives_confirmation(&mut self) {
+        self.choices.given_i_can_choose_a_fruit().await;
+        self.choices.when_i_open_the_fruit_list().await;
+        self.choices.then_the_list_is_wider_than_my_choice();
+        self.choices.when_i_choose_the_long_title().await;
+        self.choices.then_the_full_fruit_is_reported();
+    }
+    #[scenario]
+    #[valtron::test]
+    pub async fn choosing_cocoa_keeps_the_reported_interface(&mut self) {
+        self.choices.given_i_can_choose_an_interface().await;
+        self.choices.when_i_open_the_short_list().await;
+        self.choices.then_the_short_list_shows_my_current_choice();
+        self.choices.when_i_choose_cocoa().await;
+        self.choices.then_only_the_short_list_changes();
+    }
+    #[scenario]
+    #[valtron::test]
+    pub async fn dismissal_keeps_empty_unset(&mut self) {
+        self.choices.given_i_can_open_the_empty_list().await;
+        self.choices.when_i_open_the_empty_list().await;
+        self.choices.then_i_see_that_no_data_is_available();
+        self.choices.when_i_dismiss_empty().await;
+        self.choices.then_empty_stays_unset();
     }
 }
-
-pub(super) use select_cases;
+pub(super) use select_cases as desktop_cases;

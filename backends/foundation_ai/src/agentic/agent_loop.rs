@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use foundation_compact::Instant;
 use foundation_context::env::EnvError;
-use foundation_context::{Clock, Ctx};
+use foundation_context::Ctx;
 use foundation_core::valtron::{
     drive_iterator, park_on, share_readiness, AnyReadiness, CancelOutcome, CancellableFutureTask,
     DrivenTaskIterator, EventReadiness, EventReadinessPtr, FutureTask, ReadinessWaker, Stream,
@@ -1037,12 +1037,14 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
                 if delay.is_zero() {
                     return TaskStatus::Ignore;
                 }
-                let clock = ctx.clock();
                 let abort = self.queues.abort_readiness();
-                let Some(deadline) = clock.now().checked_add(delay) else {
+                let Some(deadline) = ctx.clock().now().checked_add(delay) else {
                     return TaskStatus::Depends(abort);
                 };
-                let retry = share_readiness(ModelDelay { clock, deadline });
+                let retry = share_readiness(ModelDelay {
+                    ctx: Ctx::clone(ctx),
+                    deadline,
+                });
                 TaskStatus::Depends(share_readiness(AnyReadiness::either(retry, abort)))
             }
             Stream::Spread(items) => {
@@ -1862,13 +1864,13 @@ impl<D: DocumentStore + 'static, M: MemoryStore + 'static> AgentLoop<D, M> {
 // TaskIterator impl
 
 struct ModelDelay {
-    clock: Arc<dyn Clock>,
+    ctx: Ctx,
     deadline: Instant,
 }
 
 impl EventReadiness for ModelDelay {
     fn is_ready(&self, _duration: Option<Duration>) -> bool {
-        self.clock.now() >= self.deadline
+        self.ctx.clock().now() >= self.deadline
     }
 
     fn deadline(&self) -> Option<Instant> {

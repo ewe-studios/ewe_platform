@@ -29,7 +29,7 @@ fn desktop_launch_replaces_the_bundle_after_valid_changes() {
             &bundle[..4],
             &u32::from_str_radix(light, 16).unwrap().to_le_bytes()
         );
-        assert_eq!(&bundle[4..8], &0x101820u32.to_le_bytes());
+        assert_eq!(&bundle[4..8], &0x0010_1820_u32.to_le_bytes());
     }
 
     let valid = fs::read(output.join("assets.bin")).unwrap();

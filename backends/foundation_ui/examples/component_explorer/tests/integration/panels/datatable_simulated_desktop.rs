@@ -1,4 +1,4 @@
-//! Verify desktop DataTable layout, accessibility, and wheel event routing.
+//! Verify desktop `DataTable` layout, accessibility, and wheel event routing.
 
 use crate::simulated_datatable::{
     click, enter, filter_gallery, secondary_click, wheel, wheel_page,

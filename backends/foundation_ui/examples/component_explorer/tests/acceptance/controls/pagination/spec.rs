@@ -59,4 +59,4 @@ where
     }
 }
 
-pub(super) use pagination_cases;
+pub(super) use pagination_cases as cases;

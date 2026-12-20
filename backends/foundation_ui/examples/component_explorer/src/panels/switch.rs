@@ -235,11 +235,11 @@ fn change<const SERVER: bool, T>(
             if site.owns(document, RESET, event) {
                 document.panel_state.switch = State::default();
             } else {
-                let (_, size) = SIZES
+                let (_, chosen_size) = SIZES
                     .into_iter()
                     .find(|(id, _)| site.owns(document, id, event))
                     .ok_or_else(|| input_error("Choose a mounted size or reset the example"))?;
-                document.panel_state.switch.size = size;
+                document.panel_state.switch.size = chosen_size;
             }
             return site.replace::<SERVER>(ctx, document, "Switch");
         }

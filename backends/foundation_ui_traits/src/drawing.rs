@@ -63,6 +63,9 @@ impl Drawing {
     }
 
     /// Serialize the drawing as a template attribute. The wire writer uses a typed vector.
+    ///
+    /// # Panics
+    /// Panics if a mark or drawing command fails to write to the output string.
     pub fn to_attribute(&self) -> String {
         let mut text = String::new();
         text.push_str(match self.fit {
@@ -70,11 +73,12 @@ impl Drawing {
             DrawingFit::Contain => "contain",
         });
         for mark in &self.marks {
-            let _ = write!(
+            write!(
                 &mut text,
                 "\n{} {:08x} {}",
                 mark.name, mark.color, mark.stroke_width
-            );
+            )
+            .expect("Write to a string");
             for command in &mark.commands {
                 match command {
                     DrawingCommand::Move([x, y]) => write!(&mut text, " M {x} {y}"),

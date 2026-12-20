@@ -1,38 +1,27 @@
-//! Read tag labels and measure how they change.
+//! Read the gallery in visual order after each action.
 
-pub(super) struct TagExamples {
-    pub(super) separate_rows: bool,
-    pub(super) filled: String,
-    pub(super) outline: String,
+#[derive(Debug, PartialEq)]
+pub(super) struct Item {
+    pub(super) label: String,
+    pub(super) edge: Option<[u8; 3]>,
+    pub(super) x: f64,
+    pub(super) y: f64,
+    pub(super) width: f64,
+    pub(super) height: f64,
 }
 
-pub(super) struct LabelLists {
-    pub(super) first: Vec<String>,
-    pub(super) second: Vec<String>,
+pub(super) struct Gallery {
+    pub(super) title: Option<Item>,
+    pub(super) description: Item,
+    pub(super) size: Item,
+    pub(super) headings: Vec<Item>,
+    pub(super) groups: [Vec<Item>; 5],
+    pub(super) icons: Vec<String>,
+    pub(super) actions: Vec<String>,
 }
 
 pub(super) trait TagReader {
-    async fn catalog_section(&mut self) -> String;
-    async fn open_tags(&mut self) -> TagExamples;
-    async fn open_styles(&mut self) -> LabelLists;
-    async fn open_shapes(&mut self) -> LabelLists;
-    async fn open_colors(&mut self) -> Vec<String>;
-    async fn open_and_measure(&mut self) -> TagWidths;
-    async fn resize(&mut self, size: TagSize, previous_size: &str) -> TagWidths;
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum TagSize {
-    ExtraSmall,
-    Small,
-    Medium,
-    Large,
-}
-
-#[derive(Debug)]
-pub(super) struct TagWidths {
-    pub(super) size: String,
-    pub(super) filled: f64,
-    pub(super) outline: f64,
-    pub(super) labels: [String; 2],
+    async fn open_tags(&mut self) -> Gallery;
+    async fn size_menu(&mut self) -> Vec<String>;
+    async fn choose(&mut self, size: &str, previous: &str) -> Gallery;
 }

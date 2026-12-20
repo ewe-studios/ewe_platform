@@ -19,6 +19,22 @@ pub(super) struct Window {
     pub bounds: ElementBounds,
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "The pointer command needs a whole pixel after rounding"
+)]
+fn pointer_pixel(position: f64) -> i64 {
+    position.round() as i64
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "The display reports integer dimensions and the window model uses floating point bounds"
+)]
+fn display_extent(pixels: i64) -> f64 {
+    pixels as f64
+}
+
 impl Display {
     pub fn from_environment() -> io::Result<Self> {
         let session = env::var("XDG_SESSION_TYPE").ok();
@@ -64,8 +80,8 @@ impl Display {
         timeout: Duration,
     ) -> io::Result<()> {
         let id = id.to_string();
-        let x_relative = (x.round() as i64).to_string();
-        let y_relative = (y.round() as i64).to_string();
+        let x_relative = pointer_pixel(x).to_string();
+        let y_relative = pointer_pixel(y).to_string();
         match self {
             Self::X11 => {
                 tool(
@@ -275,8 +291,8 @@ fn sway_windows(root: SwayNode, pid: u32) -> Vec<Window> {
                 bounds: ElementBounds {
                     x: 0.0,
                     y: 0.0,
-                    width: client.width as f64,
-                    height: client.height as f64,
+                    width: display_extent(client.width),
+                    height: display_extent(client.height),
                 },
                 title: node.name.unwrap_or_default(),
                 region: Some(format!("{x},{y} {}x{}", client.width, client.height)),

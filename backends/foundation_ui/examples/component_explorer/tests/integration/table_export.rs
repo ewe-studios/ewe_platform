@@ -40,7 +40,7 @@ async fn assert_rejected_without_creation(request: &str) {
     {
         let output = destination.0.lock().unwrap();
         assert_eq!(output.create_calls, 0);
-        assert!(output.bytes.is_empty());
+        assert_eq!(output.bytes, [] as [u8; 0]);
     }
 
     let result = service.export(request.to_owned()).await;
@@ -90,11 +90,9 @@ async fn valid_export_creates_a_file_and_writes_rows() {
     let csv = std::str::from_utf8(&output.bytes).unwrap();
     let mut lines = csv.lines();
     assert!(lines.next().unwrap().starts_with("ID,Market,Name,Symbol,"));
-    assert!(
-        lines
-            .next()
-            .unwrap()
-            .starts_with("1,US,\"Oak, Inc.\",OAK.US,")
-    );
+    assert!(lines
+        .next()
+        .unwrap()
+        .starts_with("1,US,\"Oak, Inc.\",OAK.US,"));
     assert_eq!(lines.count(), 99);
 }

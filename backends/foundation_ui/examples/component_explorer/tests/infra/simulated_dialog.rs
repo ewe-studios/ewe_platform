@@ -4,6 +4,7 @@ use foundation_ui_native::desktop::{px, HeadlessDesktop};
 use gpui::{
     point, size, Bounds, Modifiers, Pixels, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase,
 };
+use std::future::{ready, Future};
 
 use crate::dialog::protocol::{Action, DialogPanel, Key, Layout, Target};
 
@@ -102,7 +103,7 @@ fn stroke(key: Key) -> &'static str {
 }
 
 impl DialogPanel for DesktopDialog {
-    async fn act(&mut self, action: Action) {
+    fn act(&mut self, action: Action) -> impl Future<Output = ()> {
         match action {
             Action::Enter(target) => {
                 assert!(self.app.enter_named(name(target)), "Activate {target:?}");
@@ -117,7 +118,7 @@ impl DialogPanel for DesktopDialog {
                 assert_eq!(self.app.surface_error(), None);
             }
             Action::Focus(target) => {
-                assert!(self.app.focus_named(name(target)), "Focus {target:?}")
+                assert!(self.app.focus_named(name(target)), "Focus {target:?}");
             }
             Action::Type(target, text) => crate::type_into(&mut self.app, name(target), text),
             Action::Key(key) => {
@@ -131,6 +132,7 @@ impl DialogPanel for DesktopDialog {
                 wheel_rows(&mut self.app, viewport);
             }
         }
+        ready(())
     }
 
     async fn closed(&mut self) -> bool {
@@ -138,37 +140,37 @@ impl DialogPanel for DesktopDialog {
         !self.visible(Target::Content).await
     }
 
-    async fn visible(&mut self, target: Target) -> bool {
-        self.app.named_bounds(name(target)).is_some()
+    fn visible(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.app.named_bounds(name(target)).is_some())
     }
 
-    async fn focused(&mut self, target: Target) -> bool {
-        self.app.focused_name().as_deref() == Some(name(target))
+    fn focused(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.app.focused_name().as_deref() == Some(name(target)))
     }
 
-    async fn draft(&mut self, target: Target) -> Option<String> {
-        self.app.draft_value(name(target))
+    fn draft(&mut self, target: Target) -> impl Future<Output = Option<String>> {
+        ready(self.app.draft_value(name(target)))
     }
 
-    async fn saved_draft_preserved(&mut self) -> bool {
+    fn saved_draft_preserved(&mut self) -> impl Future<Output = bool> {
         let initial = self.draft.as_deref().expect("Capture the unsent draft");
-        self.app.draft_value(name(Target::Draft)).as_deref() == Some(initial)
+        ready(self.app.draft_value(name(Target::Draft)).as_deref() == Some(initial))
     }
 
-    async fn text(&mut self, target: Target) -> Option<String> {
-        self.app.named_text(name(target))
+    fn text(&mut self, target: Target) -> impl Future<Output = Option<String>> {
+        ready(self.app.named_text(name(target)))
     }
 
-    async fn selected(&mut self, target: Target) -> Option<bool> {
-        self.app.selected_flag(name(target))
+    fn selected(&mut self, target: Target) -> impl Future<Output = Option<bool>> {
+        ready(self.app.selected_flag(name(target)))
     }
 
-    async fn clipboard(&mut self) -> Option<String> {
-        self.app.clipboard_text()
+    fn clipboard(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.app.clipboard_text())
     }
 
-    async fn layout(&mut self, expected: Layout) -> bool {
-        match expected {
+    fn layout(&mut self, expected: Layout) -> impl Future<Output = bool> {
+        ready(match expected {
             Layout::FirstRowVisible => inside_viewport(self.first_row(), self.bounds(Target::Rows)),
             Layout::LastRowVisible => self
                 .last_row()
@@ -184,6 +186,6 @@ impl DialogPanel for DesktopDialog {
                     && action.bottom() <= body.bottom()
                     && action.bottom() <= px(720.)
             }
-        }
+        })
     }
 }

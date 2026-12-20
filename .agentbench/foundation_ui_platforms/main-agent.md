@@ -618,3 +618,71 @@ The [archive](archive/2026-12-19/README.md) contains all 250 worker reports. It 
 The separate Mac capture confirms the plus, minus and filled star on lines 10 to 12. Their centers are 20 points apart. The capture uses the dark theme. Archive the completed icon review. No assignment remains active.
 
 Evidence: .workbenches/foundation_ui_platforms/checks/explorer-test-migration/editor-captures/decorations-macos.png
+
+## 142 · active
+
+The owner requests Android generation and strict Clippy fixes after pull request 2663. All nine staged Kotlin files match the generator output. A second check passes. Both Kotlin modules compile. All 25 core tests pass. Three workers check the native renderer and Explorer.
+
+## 143 · active
+
+Commit 7ac498417 contains the nine generated files. The native renderer passes strict Clippy with all features. Android Greeting passes its strict feature check. All 81 desktop language tests pass on the Mac. The staged renderer files match the verified copy. The native worker continues the Foundation library checks under issue 2674.
+
+## 144 · active
+
+The staged files match the reviewed Explorer delivery. The local merge keeps all 84 changed test files intact. Feature checks continue.
+
+## 145 · active
+
+All 32 Foundation combinations pass. The reviewed patch matches the tested files. The combined Explorer check continues.
+
+## 146 · active
+
+All 185 files match the combined test copy. All five packages pass strict Clippy. All 11 focused Explorer tests pass. Pull request 2673 tracks hosted checks.
+
+## 147 · active
+
+All 46 nested lockfiles pass both Plan steps. Android build verification continues.
+
+## 148 · active
+
+The Android command and fixture preparation pass for both targets. All 59 tests and both strict checks pass. Review hosted results on pull request 2673.
+
+## 149 · active
+
+Session checks, provider checks and sandbox disconnect tests pass. Browser and Linux checks continue.
+
+## 150 · active
+
+Browser strict checks pass on both targets. Thirty focused tests pass. Continue with the Todo and Gallery checks.
+
+## 151 · active
+
+Chrome passes the Gallery startup and first click checks. The next check covers the leading space in an offset.
+
+## 152 · active
+
+Todo browser checks pass. The owner approves bounded feature checks and implementation of seven revised Explorer plans.
+
+## 153 · active
+
+All 338 reference cases pass. Four database browser cases and three Worker examples pass. The feature policy and seven Explorer panels continue.
+
+## 154 · active
+
+The 91 script tests and 25 planner tests pass. Authentication now runs all features. Its server startup fails under #2622.
+
+## 155 · active
+
+Both native frame checks and 21 focused workflows pass. Merge with the companion panel registration and verify the desktop evidence.
+
+## 156 · active
+
+Accepted seven panel measurements in both modes and two native interaction tests. Finish strict lint, interaction checks and Authentication tests.
+
+## 157 · active
+
+Accepted the seven Explorer panels. Strict lint and nine more headless tests pass. The Authentication suite is running.
+
+## 158 · active
+
+Accepted 490 Authentication tests and the corrected widths of 37 sample frames. Strict Clippy passes. Hosted jobs provide Linux verification.

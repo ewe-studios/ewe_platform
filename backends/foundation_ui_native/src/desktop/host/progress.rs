@@ -36,7 +36,7 @@ pub(super) fn pending(surface: &Surface) -> Pending {
 // Each accepted step replaces its region. Unrelated updates must not start a second timer.
 pub(super) fn schedule(
     surface: &Surface,
-    previous: Pending,
+    previous: &Pending,
     window: &gpui::Window,
     cx: &gpui::Context<Surface>,
 ) {

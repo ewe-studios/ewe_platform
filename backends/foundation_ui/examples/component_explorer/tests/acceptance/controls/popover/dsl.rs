@@ -66,7 +66,7 @@ impl<'a, D: PopoverPanel> PopoverSteps<'a, D> {
                 }
                 Observation::PopupClosed => assert!(!self.driver.is_open().await),
                 Observation::Text(text) => {
-                    assert!(self.driver.shows_text(text).await, "Read {text}")
+                    assert!(self.driver.shows_text(text).await, "Read {text}");
                 }
                 Observation::Visible(control, visible) => {
                     assert_eq!(

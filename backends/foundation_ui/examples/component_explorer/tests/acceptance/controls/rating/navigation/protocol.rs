@@ -2,7 +2,7 @@
 pub(super) enum Star {
     EditableFourth,
     EditableFifth,
-    LockedThird,
+    LockedSecond,
     LockedFifth,
 }
 

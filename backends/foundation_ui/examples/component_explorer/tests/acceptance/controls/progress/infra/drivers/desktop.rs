@@ -1,3 +1,4 @@
+use std::future::{ready, Future};
 use std::time::Duration;
 
 use foundation_ui_native::desktop::HeadlessDesktop;
@@ -34,18 +35,18 @@ fn size_name(size: Size) -> &'static str {
 }
 
 impl ProgressPanel for DesktopProgress {
-    async fn act(&mut self, action: Action) {
+    fn act(&mut self, action: Action) -> impl Future<Output = ()> {
         let app = &mut self.0;
         let name = match action {
             Action::PreviewPreset(preset) => {
                 let name = format!("gallery-progress-value-{}", preset_suffix(preset));
                 assert!(app.enter_named(&name), "Activate {name}");
-                return;
+                return ready(());
             }
             Action::Preset(preset) => {
                 let name = format!("progress-value-{}", preset_suffix(preset));
                 assert!(app.enter_named(&name), "Activate {name}");
-                return;
+                return ready(());
             }
             Action::ClickLoading => {
                 let target = app
@@ -55,14 +56,14 @@ impl ProgressPanel for DesktopProgress {
                 app.pointer_press(target);
                 app.pointer_release(target);
                 app.redraw();
-                return;
+                return ready(());
             }
             Action::PressEnterOnSize(size) => {
                 let name = size_name(size);
                 assert!(app.focus_named(name), "Focus {name}");
                 app.press_key("enter");
                 app.redraw();
-                return;
+                return ready(());
             }
             Action::OpenDetail => "Progress",
             Action::ReturnToPreview => "panel-back",
@@ -76,9 +77,10 @@ impl ProgressPanel for DesktopProgress {
         if matches!(action, Action::ReturnToPreview) {
             app.redraw();
         }
+        ready(())
     }
 
-    async fn advance(&mut self, time: AnimationTime) {
+    fn advance(&mut self, time: AnimationTime) -> impl Future<Output = ()> {
         let app = &mut self.0;
         match time {
             AnimationTime::TwoTicks => app.advance_animation(Duration::from_millis(30)),
@@ -93,18 +95,19 @@ impl ProgressPanel for DesktopProgress {
                 }
             }
         }
+        ready(())
     }
 
-    async fn preview(&mut self) -> Preview {
-        Preview {
+    fn preview(&mut self) -> impl Future<Output = Preview> {
+        ready(Preview {
             linear: self.0.named_text("gallery-progress-linear"),
             radial: self.0.named_text("gallery-progress-radial"),
-        }
+        })
     }
 
-    async fn detail(&mut self) -> Detail {
+    fn detail(&mut self) -> impl Future<Output = Detail> {
         let app = &mut self.0;
-        Detail {
+        ready(Detail {
             linear: app.named_text("progress-linear"),
             radial: app.named_text("progress-radial"),
             upload_label: app.named_text("progress-upload"),
@@ -117,14 +120,14 @@ impl ProgressPanel for DesktopProgress {
             presets_selected: Preset::ALL.map(|preset| {
                 app.selected_flag(&format!("progress-value-{}", preset_suffix(preset)))
             }),
-        }
+        })
     }
 
-    async fn size_selected(&mut self, size: Size) -> Option<bool> {
-        self.0.selected_flag(size_name(size))
+    fn size_selected(&mut self, size: Size) -> impl Future<Output = Option<bool>> {
+        ready(self.0.selected_flag(size_name(size)))
     }
 
-    async fn size_focused(&mut self, size: Size) -> bool {
-        self.0.focused_name().as_deref() == Some(size_name(size))
+    fn size_focused(&mut self, size: Size) -> impl Future<Output = bool> {
+        ready(self.0.focused_name().as_deref() == Some(size_name(size)))
     }
 }

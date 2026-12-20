@@ -1,9 +1,12 @@
 //! Docker test-environment tests (moved from `src/docker.rs`).
 #![cfg(feature = "docker-tests")]
 
-use foundation_testbed::docker::{TestEnvError, TestEnvironmentBuilder, port_is_open};
+use foundation_testbed::docker::{
+    ConnectionMode, TestEnvError, TestEnvironmentBuilder, port_is_open,
+};
 
 #[test]
+#[ignore = "The Platform Docker Tests workflow provides a Docker daemon"]
 fn builder_container_not_found_when_not_running() {
     let builder = TestEnvironmentBuilder::new(
         "nonexistent_container_12345",
@@ -17,6 +20,7 @@ fn builder_container_not_found_when_not_running() {
 }
 
 #[test]
+#[ignore = "The Platform Docker Tests workflow provides the ewe_macos container"]
 fn builder_with_vnc_configures_correctly() {
     // `docker-compose.yaml` names the macOS container `ewe_macos`. This test
     // needs that container to run; the Platform Docker Tests workflow starts
@@ -27,10 +31,31 @@ fn builder_with_vnc_configures_correctly() {
 }
 
 #[test]
+#[ignore = "The Platform Docker Tests workflow provides the ewe_windows container"]
 fn builder_with_rdp_configures_correctly() {
     let builder = TestEnvironmentBuilder::new("ewe_windows", foundation_context::Ctx::host())
         .with_rdp(3389, "Docker", "admin");
     assert!(builder.is_running()); // Windows container should be up
+}
+
+#[test]
+fn builder_selects_the_requested_connection() {
+    let builder = TestEnvironmentBuilder::new("example", foundation_context::Ctx::host());
+    assert!(matches!(builder.connection_mode(), ConnectionMode::Shell));
+    let builder = builder.with_vnc(5901);
+    assert!(matches!(
+        builder.connection_mode(),
+        ConnectionMode::Vnc {
+            port: 5901,
+            password: None
+        }
+    ));
+    let builder = builder.with_rdp(3390, "tester", "sample");
+    assert!(matches!(
+        builder.connection_mode(),
+        ConnectionMode::Rdp { port: 3390, username, password }
+            if username == "tester" && password == "sample"
+    ));
 }
 
 #[test]

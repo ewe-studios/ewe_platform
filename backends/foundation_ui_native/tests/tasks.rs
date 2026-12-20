@@ -194,6 +194,9 @@ enum Fixture {
     Silent,
     Artifacts,
     MissingArtifact,
+    InvalidMetadata,
+    FailedMetadata,
+    OversizedArtifact,
     PublicTags {
         native: &'static str,
         swift: &'static str,
@@ -254,6 +257,46 @@ async fn respond_to_public_tags(
     Ok(())
 }
 
+async fn report_metadata(fixture: Fixture, root: &Path, output: &dyn TaskOutput) -> TaskResult {
+    let root = root.join("fixture-cargo-artifacts");
+    if matches!(fixture, Fixture::Artifacts) {
+        // Workspace metadata can exceed the limit for a single compiler message.
+        output
+            .write(OutputStream::Stdout, br#"{"packages":["#)
+            .await
+            .map_err(TaskError::operation)?;
+        let chunk = format!(r#"{{"name":"{}"}},"#, "x".repeat(8192));
+        for _ in 0..128 {
+            output
+                .write(OutputStream::Stdout, chunk.as_bytes())
+                .await
+                .map_err(TaskError::operation)?;
+        }
+        output
+            .write(OutputStream::Stdout, br#"{}],"target_dir"#)
+            .await
+            .map_err(TaskError::operation)?;
+        let end = format!(r#"ectory":{}}}"#, serde_json::to_string(&root).unwrap());
+        return output
+            .write(OutputStream::Stdout, end.as_bytes())
+            .await
+            .map_err(TaskError::operation);
+    }
+    let report = serde_json::json!({"target_directory":root});
+    output
+        .write(OutputStream::Stdout, report.to_string().as_bytes())
+        .await
+        .map_err(TaskError::operation)?;
+    match fixture {
+        Fixture::InvalidMetadata => output
+            .write(OutputStream::Stdout, b"extra")
+            .await
+            .map_err(TaskError::operation),
+        Fixture::FailedMetadata => Err(TaskError::operation("Cargo metadata failed")),
+        _ => Ok(()),
+    }
+}
+
 impl TaskProcess for FakeProcess {
     fn run(
         &self,
@@ -272,16 +315,7 @@ impl TaskProcess for FakeProcess {
                 if command.program == "cargo"
                     && command.args.first().is_some_and(|arg| arg == "metadata")
                 {
-                    let root = command
-                        .cwd
-                        .as_ref()
-                        .unwrap()
-                        .join("fixture-cargo-artifacts");
-                    let report = serde_json::json!({"target_directory": root});
-                    output
-                        .write(OutputStream::Stdout, report.to_string().as_bytes())
-                        .await
-                        .map_err(TaskError::operation)?;
+                    report_metadata(self.1, command.cwd.as_ref().unwrap(), output.as_ref()).await?;
                 } else if command.program == "cargo"
                     && command.args.first().is_some_and(|arg| arg == "ndk-env")
                 {
@@ -299,6 +333,12 @@ impl TaskProcess for FakeProcess {
                         .await
                         .map_err(TaskError::operation)?;
                 } else if command.program == "cargo" {
+                    if matches!(self.1, Fixture::OversizedArtifact) {
+                        return output
+                            .write(OutputStream::Stdout, &vec![b' '; 1024 * 1024 + 1])
+                            .await
+                            .map_err(TaskError::operation);
+                    }
                     let after = |flag| {
                         command
                             .args
@@ -414,6 +454,51 @@ fn android_build_stages_only_the_requested_library_for_each_abi() {
         );
         assert!(!directory.join("libdependency.so").exists());
     }
+}
+
+#[test]
+fn android_build_rejects_invalid_metadata_before_compilation() {
+    for (fixture, expected) in [
+        (Fixture::InvalidMetadata, "trailing characters"),
+        (Fixture::FailedMetadata, "Cargo metadata failed"),
+    ] {
+        let root = android_root();
+        let process = Arc::new(FakeProcess(Mutex::default(), fixture));
+        let error = command(
+            root.path(),
+            &["native-task", "task", "run", "native:build-android"],
+            process.clone(),
+            Arc::new(Capture::default()),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains(expected), "{error}");
+        assert!(!root.path().join("fixture-cargo-artifacts").exists());
+        assert!(!process
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|cmd| cmd.args.first().is_some_and(|arg| arg == "ndk-env")));
+    }
+}
+
+#[test]
+fn android_build_still_limits_each_compiler_message() {
+    let root = android_root();
+    let process = Arc::new(FakeProcess(Mutex::default(), Fixture::OversizedArtifact));
+    let error = command(
+        root.path(),
+        &["native-task", "task", "run", "native:build-android"],
+        process,
+        Arc::new(Capture::default()),
+    )
+    .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("A Cargo message exceeds the configured limit"),
+        "{error}"
+    );
 }
 
 #[test]

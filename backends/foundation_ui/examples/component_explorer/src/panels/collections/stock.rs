@@ -1,8 +1,11 @@
 //! The stock sample uses stable record keys and calculates only the requested rows.
 
-use super::*;
+use super::{
+    row_action, Button, Html, HtmlText, MenuCommand, NonZeroU32, NonZeroUsize, VirtualListViewport,
+};
 use crate::table_export::Snapshot;
 use foundation_ui::components::collections::{DataColumn, DataTableWindow};
+use std::fmt::Write as _;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Selection {
@@ -233,7 +236,7 @@ impl Stocks {
                 }
             }
             "column" if self.on("column") => {
-                self.selection = Selection::Column(self.data.source(self.column))
+                self.selection = Selection::Column(self.data.source(self.column));
             }
             "next" => self.column = (self.column + 4).min(self.data.columns() - 4),
             "previous" => self.column = self.column.saturating_sub(4).max(1),
@@ -467,6 +470,34 @@ impl Stocks {
         DataTableWindow::row("stock-headings".into(), headings, false)
     }
 
+    fn groups(&self, cols: &[DataColumn]) -> Html {
+        if self.on("groups") {
+            let labels = cols
+                .iter()
+                .map(|c| match c.source {
+                    0..=3 => "Stock / Identity",
+                    4..=5 => "Market Data / Change",
+                    6..=9 => "Market Data / Turnover",
+                    10..=12 => "Market Data / Momentum",
+                    13..=16 => "Quotes / Order Book",
+                    17..=20 => "Quotes / Session",
+                    21..=23 => "Stats / Activity",
+                    24..=25 => "Stats / Valuation",
+                    26..=27 => "Stats / Ratios",
+                    28..=35 => "Extended Hours / Pre & Post Market",
+                    36..=38 => "Shares & Rankings / Shares",
+                    44 => "Quote / Last",
+                    _ => "Shares & Rankings / Rankings",
+                })
+                .collect::<Vec<_>>();
+            let mut labels = labels;
+            labels.dedup();
+            let text = labels.join(" · ");
+            foundation_ui_runtime::html! {<Text id="stock-groups">{text}</Text>}
+        } else {
+            Html::new()
+        }
+    }
     pub(super) fn render<const SERVER: bool>(&self) -> Html {
         let cols = self.columns();
         let visible = NonZeroUsize::new(4).unwrap();
@@ -497,7 +528,8 @@ impl Stocks {
             self.column + 3
         );
         if let Selection::Cell(key, col) = self.selection {
-            current.push_str(&format!(" · cell {}:{}", self.data.position(key), col));
+            write!(current, " · cell {}:{}", self.data.position(key), col)
+                .expect("Writing to a string succeeds");
         }
         if self.on("lazy") && self.data.rows >= 6000 {
             current.push_str(" · complete");
@@ -548,32 +580,7 @@ impl Stocks {
             foundation_ui_runtime::html! {<Text id="stock-loading">{"Loading…"}</Text>}
         } else {
             let headings = self.headings::<SERVER>(&cols);
-            let groups = if self.on("groups") {
-                let labels = cols
-                    .iter()
-                    .map(|c| match c.source {
-                        0..=3 => "Stock / Identity",
-                        4..=5 => "Market Data / Change",
-                        6..=9 => "Market Data / Turnover",
-                        10..=12 => "Market Data / Momentum",
-                        13..=16 => "Quotes / Order Book",
-                        17..=20 => "Quotes / Session",
-                        21..=23 => "Stats / Activity",
-                        24..=25 => "Stats / Valuation",
-                        26..=27 => "Stats / Ratios",
-                        28..=35 => "Extended Hours / Pre & Post Market",
-                        36..=38 => "Shares & Rankings / Shares",
-                        44 => "Quote / Last",
-                        _ => "Shares & Rankings / Rankings",
-                    })
-                    .collect::<Vec<_>>();
-                let mut labels = labels;
-                labels.dedup();
-                let text = labels.join(" · ");
-                foundation_ui_runtime::html! {<Text id="stock-groups">{text}</Text>}
-            } else {
-                Html::new()
-            };
+            let groups = self.groups(&cols);
             let rows = table.render(|index| self.grid_row::<SERVER>(index, &cols));
             let height = (self.height().get()
                 * u32::try_from(visible.get()).expect("Stock viewport row count"))

@@ -166,26 +166,7 @@ pub(super) fn render<const SERVER: bool>(
     ctx: &Ctx,
     surface: MountSurface,
 ) -> Html {
-    let row = |id, label: Cow<'static, str>| {
-        let mut item = control::<SERVER>(
-            id,
-            label.clone(),
-            selection.state(id),
-            !matches!(id, LOCKED | DISABLED_ON | DISABLED_OFF),
-            selection.size,
-        );
-        if id == BARE {
-            return item;
-        }
-        if surface == MountSurface::Native {
-            item.children.push(Html::text(label));
-            item
-        } else {
-            foundation_ui_runtime::html! {
-                <Stack axis="horizontal" align="center" spacing="10"><Text>{label}</Text>{item}</Stack>
-            }
-        }
-    };
+    let row = |id, label| checkbox_row::<SERVER>(selection, surface, id, label);
     let all = row(ALL, foundation_i18n::text!(ctx, "All files"));
     let notes = row(NOTES, foundation_i18n::text!(ctx, "Notes"));
     let photos = row(PHOTOS, foundation_i18n::text!(ctx, "Photos"));
@@ -231,52 +212,9 @@ pub(super) fn render<const SERVER: bool>(
     } else {
         typed_action_reference::<LocalChange, String>()
     };
-    let terms_help = if surface == MountSurface::Native {
-        let before = foundation_i18n::text!(ctx, "Read the");
-        let after = foundation_i18n::text!(ctx, "before continuing.");
-        let label = foundation_i18n::text!(ctx, "terms of service");
-        let link = Button::new(TERMS_LINK, label, action.clone()).as_link("terms");
-        let link = if SERVER {
-            link.with_action_state().render(true)
-        } else {
-            link.render(true)
-        };
-        foundation_ui_runtime::html! {
-            <Stack id="checkbox-terms-help" axis="horizontal" align="center" spacing="4">
-                <Text id="checkbox-terms-before">{before}</Text>
-                {link}
-                <Text id="checkbox-terms-after">{after}</Text>
-            </Stack>
-        }
-    } else {
-        let help = foundation_i18n::text!(ctx, "Read the terms of service before continuing.");
-        foundation_ui_runtime::html! { <Text id="checkbox-terms-help">{help}</Text> }
-    };
-    let button = |id: &'static str, label: Cow<'static, str>, selected| {
-        let mut button = Button::new(id, label, action.clone());
-        if let Some(value) = selected {
-            button = button.with_selected(value);
-        }
-        if SERVER {
-            button.with_action_state().render(true)
-        } else {
-            button.render(true)
-        }
-    };
-    let reset = button(RESET, foundation_i18n::text!(ctx, "Reset example"), None);
+    let terms_help = terms_help::<SERVER>(ctx, surface, action.clone());
+    let (reset, sizes) = size_controls::<SERVER>(selection, ctx, &action);
     let size_label = foundation_i18n::text!(ctx, "Size");
-    let sizes = SIZES
-        .into_iter()
-        .map(|(id, size)| {
-            let label = match size {
-                CheckboxSize::XSmall => foundation_i18n::text!(ctx, "XSmall"),
-                CheckboxSize::Small => foundation_i18n::text!(ctx, "Small"),
-                CheckboxSize::Medium => foundation_i18n::text!(ctx, "Medium"),
-                CheckboxSize::Large => foundation_i18n::text!(ctx, "Large"),
-            };
-            button(id, label, Some(selection.size == size))
-        })
-        .collect::<Vec<_>>();
     foundation_ui_runtime::html! {
         <Stack id="checkbox-sample" align="start" spacing="12">
             <Stack axis="horizontal" align="center" spacing="8"><Text>{size_label}</Text>{sizes}</Stack>
@@ -320,11 +258,11 @@ fn change<const SERVER: bool, T>(
             if site.owns(document, RESET, event) {
                 document.panel_state.checkbox = Selection::default();
             } else {
-                let (_, size) = SIZES
+                let (_, chosen_size) = SIZES
                     .into_iter()
                     .find(|(id, _)| site.owns(document, id, event))
                     .ok_or_else(|| input_error("Choose a mounted size or reset the example"))?;
-                document.panel_state.checkbox.size = size;
+                document.panel_state.checkbox.size = chosen_size;
             }
         } else if event.event_name == "change" {
             let name = [ALL, PROJECT]
@@ -408,4 +346,88 @@ pub(super) fn register<const SERVER: bool>(
     } else {
         actions.register(LocalChange)
     }
+}
+
+fn checkbox_row<const SERVER: bool>(
+    selection: &Selection,
+    surface: MountSurface,
+    id: &'static str,
+    label: Cow<'static, str>,
+) -> Html {
+    let mut item = control::<SERVER>(
+        id,
+        label.clone(),
+        selection.state(id),
+        !matches!(id, LOCKED | DISABLED_ON | DISABLED_OFF),
+        selection.size,
+    );
+    if id == BARE {
+        return item;
+    }
+    if surface == MountSurface::Native {
+        item.children.push(Html::text(label));
+        item
+    } else {
+        foundation_ui_runtime::html! {
+            <Stack axis="horizontal" align="center" spacing="10"><Text>{label}</Text>{item}</Stack>
+        }
+    }
+}
+
+fn terms_help<const SERVER: bool>(ctx: &Ctx, surface: MountSurface, action: String) -> Html {
+    if surface == MountSurface::Native {
+        let before = foundation_i18n::text!(ctx, "Read the");
+        let after = foundation_i18n::text!(ctx, "before continuing.");
+        let label = foundation_i18n::text!(ctx, "terms of service");
+        let link = Button::new(TERMS_LINK, label, action).as_link("terms");
+        let link = if SERVER {
+            link.with_action_state().render(true)
+        } else {
+            link.render(true)
+        };
+        foundation_ui_runtime::html! {
+            <Stack id="checkbox-terms-help" axis="horizontal" align="center" spacing="4">
+                <Text id="checkbox-terms-before">{before}</Text>
+                {link}
+                <Text id="checkbox-terms-after">{after}</Text>
+            </Stack>
+        }
+    } else {
+        let help = foundation_i18n::text!(ctx, "Read the terms of service before continuing.");
+        foundation_ui_runtime::html! { <Text id="checkbox-terms-help">{help}</Text> }
+    }
+}
+
+fn size_controls<const SERVER: bool>(
+    selection: &Selection,
+    ctx: &Ctx,
+    action: &str,
+) -> (Html, Vec<Html>) {
+    let button = |id: &'static str, label: Cow<'static, str>, selected| {
+        let mut button = Button::new(id, label, action.to_owned());
+        if let Some(value) = selected {
+            button = button.with_selected(value);
+        }
+        if SERVER {
+            button.with_action_state().render(true)
+        } else {
+            button.render(true)
+        }
+    };
+    let reset = button(RESET, foundation_i18n::text!(ctx, "Reset example"), None);
+
+    let sizes = SIZES
+        .into_iter()
+        .map(|(id, size)| {
+            let label = match size {
+                CheckboxSize::XSmall => foundation_i18n::text!(ctx, "XSmall"),
+                CheckboxSize::Small => foundation_i18n::text!(ctx, "Small"),
+                CheckboxSize::Medium => foundation_i18n::text!(ctx, "Medium"),
+                CheckboxSize::Large => foundation_i18n::text!(ctx, "Large"),
+            };
+            button(id, label, Some(selection.size == size))
+        })
+        .collect::<Vec<_>>();
+
+    (reset, sizes)
 }

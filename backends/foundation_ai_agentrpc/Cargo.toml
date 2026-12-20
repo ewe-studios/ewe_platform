@@ -190,7 +190,8 @@ dst = ["dep:foundation_ai", "foundation_ai/testing-mock", "dep:foundation_db"]
 deployment = ["dep:foundation_deployment_cloudflare", "model"]
 # The loom model check of the turn shutdown wake handshake (issue #1473).
 # Test only: it builds `core::turn` over loom's sync types.
-loom = ["dep:loom"]
+# The model needs the deterministic core without the thread pool.
+loom = ["dep:loom", "dst"]
 # The browser client. wasm32 only.
 web-client = [
   "foundation_core/js-wasmbindgen",

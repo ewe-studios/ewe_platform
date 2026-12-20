@@ -70,10 +70,7 @@ hetzner = [
     "hetzner_servers",
     "hetzner_ssh_keys",
 ]
-hetzner_all = [
-    "hetzner_servers",
-    "hetzner_ssh_keys",
-]
+hetzner_all = ["hetzner"]
 hetzner_servers = []
 hetzner_ssh_keys = []
 
@@ -100,3 +97,18 @@ workspace = true
 [package.rust-version]
 workspace = true
 
+[[test]]
+name = "deployable_tests"
+required-features = ["hetzner"]
+
+[[test]]
+name = "server_ops_tests"
+required-features = ["hetzner"]
+
+[[test]]
+name = "label_value_tests"
+required-features = ["hetzner"]
+
+[[test]]
+name = "live_tests"
+required-features = ["hetzner"]

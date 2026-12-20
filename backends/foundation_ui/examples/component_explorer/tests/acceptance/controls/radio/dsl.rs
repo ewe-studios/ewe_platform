@@ -52,18 +52,18 @@ impl<'a, D: RadioPanel> RadioDsl<'a, D> {
             "Focus Standard before using the groups"
         );
         let focused = self.panel.focus().await;
-        self.then_focus_is(focused, Focus::Choice(Choice::Standard));
+        Self::then_focus_is(focused, Focus::Choice(Choice::Standard));
         for &(key, choice) in prior {
             self.panel.press_key(key).await;
             let focused = self.panel.focus().await;
-            self.then_focus_is(focused, Focus::Choice(choice));
+            Self::then_focus_is(focused, Focus::Choice(choice));
         }
     }
 
     pub(super) async fn given_both_choices_at_the_comparison_viewport(&mut self) {
         self.given_the_detail_is_open().await;
         let selected = self.panel.size_selected(Size::Medium).await;
-        self.then_size_is_selected(selected, Size::Medium);
+        Self::then_size_is_selected(selected, Size::Medium);
         self.activate(Control::Choice(Choice::Express)).await;
         self.activate(Control::Choice(Choice::Monthly)).await;
         self.check_current_groups(Choice::Express, Choice::Monthly)
@@ -78,7 +78,7 @@ impl<'a, D: RadioPanel> RadioDsl<'a, D> {
         for &size in prior {
             self.activate(Control::Size(size)).await;
             let selected = self.panel.size_selected(size).await;
-            self.then_size_is_selected(selected, size);
+            Self::then_size_is_selected(selected, size);
         }
         self.check_current_groups(Choice::Express, Choice::Monthly)
             .await;
@@ -122,7 +122,7 @@ impl<'a, D: RadioPanel> RadioDsl<'a, D> {
         self.given_both_choices_changed_in_detail().await;
         self.activate(Control::Back).await;
         let preview = self.read_preview().await;
-        self.then_the_preview_keeps_express_and_card_focus(&preview);
+        Self::then_the_preview_keeps_express_and_card_focus(&preview);
     }
 
     pub(super) async fn given_i_reopened_detail(&mut self) {
@@ -180,10 +180,7 @@ impl<'a, D: RadioPanel> RadioDsl<'a, D> {
         (activated, self.read_preview().await)
     }
 
-    pub(super) fn then_the_descriptions_explain_each_delivery_option(
-        &self,
-        reading: &[Description; 3],
-    ) {
+    pub(super) fn then_the_descriptions_explain_each_delivery_option(reading: &[Description; 3]) {
         for (description, text) in reading.iter().zip([
             "Arrives in 3–5 business days.",
             "Arrives the next business day.",
@@ -194,7 +191,7 @@ impl<'a, D: RadioPanel> RadioDsl<'a, D> {
         }
     }
 
-    pub(super) fn then_the_options_follow_the_group_orientations(&self, layout: &LayoutReading) {
+    pub(super) fn then_the_options_follow_the_group_orientations(layout: &LayoutReading) {
         assert_eq!(
             layout.delivery,
             Some(Orientation::Vertical),
@@ -207,19 +204,14 @@ impl<'a, D: RadioPanel> RadioDsl<'a, D> {
         );
     }
 
-    pub(super) fn then_billing_fits_in_the_panel(&self, layout: &LayoutReading) {
+    pub(super) fn then_billing_fits_in_the_panel(layout: &LayoutReading) {
         assert!(
             layout.billing_fits_panel,
             "Fit all billing choices in the panel"
         );
     }
 
-    pub(super) fn then_the_groups_show(
-        &self,
-        reading: &GroupReading,
-        delivery: Choice,
-        billing: Choice,
-    ) {
+    pub(super) fn then_the_groups_show(reading: &GroupReading, delivery: Choice, billing: Choice) {
         assert_eq!(reading.error, None, "Display Radio selections");
         for observed in &reading.choices {
             let label = match observed.choice {
@@ -250,39 +242,39 @@ impl<'a, D: RadioPanel> RadioDsl<'a, D> {
         }
     }
 
-    pub(super) fn then_focus_is(&self, observed: Option<Focus>, expected: Focus) {
+    pub(super) fn then_focus_is(observed: Option<Focus>, expected: Focus) {
         assert_eq!(observed, Some(expected), "Move focus to {expected:?}");
     }
 
-    pub(super) fn then_size_is_selected(&self, observed: Option<bool>, size: Size) {
+    pub(super) fn then_size_is_selected(observed: Option<bool>, size: Size) {
         assert_eq!(observed, Some(true), "Show the selected size {size:?}");
     }
 
-    pub(super) fn then_activation_succeeds(&self, activated: bool, control: Control) {
+    pub(super) fn then_activation_succeeds(activated: bool, control: Control) {
         assert!(activated, "Activate {control:?}");
     }
 
-    pub(super) fn then_pickup_rejects_keyboard_activation(&self, activated: bool) {
+    pub(super) fn then_pickup_rejects_keyboard_activation(activated: bool) {
         assert!(!activated, "Reject keyboard activation of Store pickup");
     }
 
-    pub(super) fn then_the_preview_keeps_express_and_card_focus(&self, reading: &PreviewReading) {
+    pub(super) fn then_the_preview_keeps_express_and_card_focus(reading: &PreviewReading) {
         assert_eq!(
             reading.express_checked,
             Some(true),
             "Keep Express selected in the preview"
         );
-        self.then_focus_is(reading.focus, Focus::Card);
+        Self::then_focus_is(reading.focus, Focus::Card);
     }
 
     async fn check_current_groups(&mut self, delivery: Choice, billing: Choice) {
         let reading = self.panel.groups().await;
-        self.then_the_groups_show(&reading, delivery, billing);
+        Self::then_the_groups_show(&reading, delivery, billing);
     }
 
     async fn activate(&mut self, control: Control) {
         let activated = self.panel.activate(control).await;
-        self.then_activation_succeeds(activated, control);
+        Self::then_activation_succeeds(activated, control);
     }
 
     async fn read_preview(&mut self) -> PreviewReading {

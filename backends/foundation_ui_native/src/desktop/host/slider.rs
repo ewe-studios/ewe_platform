@@ -17,6 +17,31 @@ use super::{render_error, style, ButtonFocusKey, DesktopNode, Surface};
 
 type TrackBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
 
+fn slider_track(view: Stateful<Div>, vertical: bool, start: f32, end: f32) -> (Stateful<Div>, Div) {
+    let fill = div().absolute().rounded_full().bg(rgb(0x0024_57C5));
+    let track = div().relative().rounded_full().bg(rgb(0x0081_90A8));
+    let frame = view.relative().flex().items_center();
+    let extent = relative((end - start).abs());
+    let origin = relative(start.min(end));
+    if vertical {
+        (
+            frame.w_7().h_32().justify_center(),
+            track
+                .w_2()
+                .h_full()
+                .child(fill.bottom(origin).h(extent).w_full()),
+        )
+    } else {
+        (
+            frame.w_full().h_7(),
+            track
+                .w_full()
+                .h_2()
+                .child(fill.left(origin).w(extent).h_full()),
+        )
+    }
+}
+
 pub(super) fn render(
     view: Stateful<Div>,
     node: &DesktopNode,
@@ -65,28 +90,7 @@ pub(super) fn render(
     )]
     let end = scale.position(range, last) as f32;
     let vertical = is_vertical(node);
-    let fill = div().absolute().rounded_full().bg(rgb(0x0024_57C5));
-    let track = div().relative().rounded_full().bg(rgb(0x0081_90A8));
-    let frame = view.relative().flex().items_center();
-    let extent = relative((end - start).abs());
-    let origin = relative(start.min(end));
-    let (frame, track) = if vertical {
-        (
-            frame.w_7().h_32().justify_center(),
-            track
-                .w_2()
-                .h_full()
-                .child(fill.bottom(origin).h(extent).w_full()),
-        )
-    } else {
-        (
-            frame.w_full().h_7(),
-            track
-                .w_full()
-                .h_2()
-                .child(fill.left(origin).w(extent).h_full()),
-        )
-    };
+    let (frame, track) = slider_track(view, vertical, start, end);
     let frame = style::apply(frame, node, &surface.utilities, viewport)
         .child(track)
         .child(measure);

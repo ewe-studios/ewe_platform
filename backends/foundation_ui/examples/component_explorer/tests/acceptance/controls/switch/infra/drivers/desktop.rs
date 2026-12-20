@@ -1,5 +1,6 @@
 use foundation_ui_native::desktop::{px, HeadlessDesktop};
 use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+use std::future::{ready, Future};
 
 use super::super::super::protocol::{AccessibleSwitch, Control, Setting, Size, SwitchPanel};
 
@@ -58,14 +59,14 @@ impl SwitchPanel for DesktopSwitch {
         click(&mut self.0, name(control));
     }
 
-    async fn enter(&mut self, control: Control) -> bool {
+    fn enter(&mut self, control: Control) -> impl Future<Output = bool> {
         let accepted = self.0.enter_named(name(control));
         self.0.redraw();
-        accepted
+        ready(accepted)
     }
 
-    async fn focus(&mut self, control: Control) -> bool {
-        self.0.focus_named(name(control))
+    fn focus(&mut self, control: Control) -> impl Future<Output = bool> {
+        ready(self.0.focus_named(name(control)))
     }
 
     async fn press_space(&mut self) {
@@ -73,16 +74,18 @@ impl SwitchPanel for DesktopSwitch {
         self.0.redraw();
     }
 
-    async fn checked(&mut self, control: Control) -> Option<bool> {
-        self.0.checked_flag(name(control))
+    fn checked(&mut self, control: Control) -> impl Future<Output = Option<bool>> {
+        ready(self.0.checked_flag(name(control)))
     }
 
-    async fn disabled(&mut self, setting: Setting) -> Option<bool> {
-        self.0
-            .checked_control_accessibility_disabled(name(Control::Setting(setting)))
+    fn disabled(&mut self, setting: Setting) -> impl Future<Output = Option<bool>> {
+        ready(
+            self.0
+                .checked_control_accessibility_disabled(name(Control::Setting(setting))),
+        )
     }
 
-    async fn accessible_switches(&mut self) -> Vec<AccessibleSwitch> {
+    fn accessible_switches(&mut self) -> impl Future<Output = Vec<AccessibleSwitch>> {
         let tree: serde_json::Value = serde_json::from_str(
             &self
                 .0
@@ -90,38 +93,40 @@ impl SwitchPanel for DesktopSwitch {
                 .expect("Read the accessibility tree"),
         )
         .expect("Decode the accessibility tree");
-        tree["nodes"]
-            .as_object()
-            .expect("Read accessibility nodes")
-            .values()
-            .map(|node| &node["aria"])
-            .filter(|aria| aria["role"] == "Switch")
-            .filter_map(|aria| {
-                let label = aria["label"].as_str()?.to_owned();
-                let checked = match aria["toggled"].as_str() {
-                    Some("True") => Some(true),
-                    Some("False") => Some(false),
-                    _ => None,
-                };
-                Some(AccessibleSwitch { label, checked })
-            })
-            .collect()
+        ready(
+            tree["nodes"]
+                .as_object()
+                .expect("Read accessibility nodes")
+                .values()
+                .map(|node| &node["aria"])
+                .filter(|aria| aria["role"] == "Switch")
+                .filter_map(|aria| {
+                    let label = aria["label"].as_str()?.to_owned();
+                    let checked = match aria["toggled"].as_str() {
+                        Some("True") => Some(true),
+                        Some("False") => Some(false),
+                        _ => None,
+                    };
+                    Some(AccessibleSwitch { label, checked })
+                })
+                .collect(),
+        )
     }
 
-    async fn has_focus(&mut self, control: Control) -> bool {
-        self.0.focused_name().as_deref() == Some(name(control))
+    fn has_focus(&mut self, control: Control) -> impl Future<Output = bool> {
+        ready(self.0.focused_name().as_deref() == Some(name(control)))
     }
 
-    async fn selected(&mut self, size: Size) -> Option<bool> {
-        self.0.selected_flag(name(Control::Size(size)))
+    fn selected(&mut self, size: Size) -> impl Future<Output = Option<bool>> {
+        ready(self.0.selected_flag(name(Control::Size(size))))
     }
 
-    async fn change_count(&mut self) -> Option<String> {
-        self.0.named_text("switch-activation-count")
+    fn change_count(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text("switch-activation-count"))
     }
 
-    async fn update_status(&mut self) -> Option<String> {
-        self.0.named_text("switch-status")
+    fn update_status(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text("switch-status"))
     }
 }
 

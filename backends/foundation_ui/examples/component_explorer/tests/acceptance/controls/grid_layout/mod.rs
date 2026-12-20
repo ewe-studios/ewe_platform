@@ -1,4 +1,4 @@
-//! Arrange dashboard cards through the simulated GridLayout panel.
+//! Arrange dashboard cards through the simulated `GridLayout` panel.
 
 mod desktop;
 mod dsl;

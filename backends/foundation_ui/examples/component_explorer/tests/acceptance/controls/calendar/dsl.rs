@@ -40,14 +40,14 @@ impl<'a, D: CalendarPanel> Calendar<'a, D> {
             match *observation {
                 Accepted(expected) => assert_eq!(accepted, expected, "{:?}", step.input),
                 Visible(item, expected) => {
-                    assert_eq!(self.0.visible(item).await, expected, "{observation:?}")
+                    assert_eq!(self.0.visible(item).await, expected, "{observation:?}");
                 }
                 Selected(item, expected) => {
                     assert_eq!(
                         self.0.selected(item).await,
                         Some(expected),
                         "{observation:?}"
-                    )
+                    );
                 }
                 Focused(item) => assert!(self.0.focused(item).await, "{observation:?}"),
                 Text(item, expected) => {
@@ -55,14 +55,14 @@ impl<'a, D: CalendarPanel> Calendar<'a, D> {
                         self.0.text(item).await.as_deref(),
                         Some(expected),
                         "{observation:?}"
-                    )
+                    );
                 }
                 Value(item, expected) => {
                     assert_eq!(
                         self.0.value(item).await.as_deref(),
                         Some(expected),
                         "{observation:?}"
-                    )
+                    );
                 }
             }
         }

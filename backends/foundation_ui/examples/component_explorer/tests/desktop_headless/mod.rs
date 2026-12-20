@@ -1,5 +1,16 @@
 //! Verify public Explorer routes through the simulated desktop host.
 
+// Each driver lists the mounted name for every target in its protocol.
+macro_rules! target_names {
+    ($($target:pat => $name:expr),+ $(,)?) => {
+        fn target_name(target: Target) -> &'static str {
+            match target {
+                $($target => $name,)+
+            }
+        }
+    };
+}
+
 #[path = "../acceptance/controls/avatar/mod.rs"]
 mod avatar;
 #[path = "../integration/panels/avatar_simulated_desktop.rs"]

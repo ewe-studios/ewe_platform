@@ -187,7 +187,7 @@ const VISUALS: &[ComponentRoute] = &[
         card: "Tag",
         sequence: "TAG",
         panel: Target::Tag,
-        control: "tag-danger",
+        control: "tag-filled-danger",
     },
 ];
 

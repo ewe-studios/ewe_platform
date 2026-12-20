@@ -223,7 +223,7 @@ impl KeyedRows {
             row(
                 key,
                 label.clone().into(),
-                &self.action,
+                self.action.clone(),
                 self.selected.as_deref(),
             )
         }));
@@ -612,6 +612,14 @@ fn table_row() -> Html {
     )
 }
 
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "Table width is a percentage of the column count"
+)]
+fn column_percentage(span: usize, count: usize) -> f64 {
+    100.0 * span as f64 / count as f64
+}
+
 fn table_cell(
     name: Option<Cow<'static, str>>,
     label: HtmlText,
@@ -635,7 +643,7 @@ fn table_cell(
     ));
     cell.attributes.push((
         "width".into(),
-        format!("{}%", 100.0 * span as f64 / count as f64).into(),
+        format!("{}%", column_percentage(span, count)).into(),
     ));
     cell
 }
@@ -1153,7 +1161,7 @@ impl VirtualList {
         if !self.enabled {
             return false;
         }
-        self.start = index - index % self.length.get();
+        self.start = index - index % self.length;
         self.viewport_length = None;
         self.jump = Some(self.start);
         true
@@ -1224,8 +1232,8 @@ impl VirtualList {
     }
 }
 
-fn row(key: &str, label: HtmlText, action: &Cow<'static, str>, selected: Option<&str>) -> Html {
-    Button::new(String::from(key), label, action.clone())
+fn row(key: &str, label: HtmlText, action: Cow<'static, str>, selected: Option<&str>) -> Html {
+    Button::new(String::from(key), label, action)
         .with_selected(selected == Some(key))
         .render(true)
 }

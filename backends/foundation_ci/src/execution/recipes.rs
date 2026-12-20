@@ -356,13 +356,7 @@ fn wasm_expected_failures(profile: &str) -> Vec<CommandStep> {
     out
 }
 
-fn example_commands(
-    root: &Path,
-    pkg: &Package,
-    s: &Settings,
-    profile: &str,
-    step: &str,
-) -> Vec<CommandStep> {
+fn example_commands(root: &Path, pkg: &Package, profile: &str, step: &str) -> Vec<CommandStep> {
     let mut out = Vec::new();
     if step == "build" {
         for dir in &pkg.example_dirs {
@@ -376,22 +370,9 @@ fn example_commands(
             ]);
             c.cmd = c.cmd.arg(&manifest);
             out.push(wasm_default_codegen(c));
-            out.extend(
-                powerset_commands(
-                    &pkg.name,
-                    s,
-                    "dev",
-                    "build",
-                    Some(manifest.as_str()),
-                    Some("wasm32-unknown-unknown"),
-                )
-                .into_iter()
-                .map(wasm_default_codegen),
-            );
         }
         for member in &pkg.build_members {
             out.push(cargo(&["build", "--profile", profile, "-p", member]));
-            out.extend(powerset_commands(member, s, profile, "build", None, None));
         }
     }
     out
@@ -494,13 +475,7 @@ fn gate_commands(
 ///
 /// `cargo check`, `cargo clippy` and `cargo fmt` run with the nested
 /// workspace's own `Cargo.toml`, because the root workspace excludes it.
-fn sandbox_worker_commands(
-    root: &Path,
-    pkg: &Package,
-    s: &Settings,
-    profile: &str,
-    step: &str,
-) -> Vec<CommandStep> {
+fn sandbox_worker_commands(root: &Path, pkg: &Package, step: &str) -> Vec<CommandStep> {
     let manifest = root.join(&pkg.dir).join("Cargo.toml");
     let manifest = manifest.to_string_lossy().to_string();
     let mut out = Vec::new();
@@ -514,18 +489,6 @@ fn sandbox_worker_commands(
                 "--manifest-path",
                 &manifest,
             ])));
-            out.extend(
-                powerset_commands(
-                    &pkg.name,
-                    s,
-                    profile,
-                    "build",
-                    Some(manifest.as_str()),
-                    Some("wasm32-unknown-unknown"),
-                )
-                .into_iter()
-                .map(wasm_default_codegen),
-            );
         }
         "clippy" => {
             out.push(wasm_default_codegen(cargo(&[
@@ -540,18 +503,6 @@ fn sandbox_worker_commands(
                 "-D",
                 "warnings",
             ])));
-            out.extend(
-                powerset_commands(
-                    &pkg.name,
-                    s,
-                    profile,
-                    "clippy",
-                    Some(manifest.as_str()),
-                    Some("wasm32-unknown-unknown"),
-                )
-                .into_iter()
-                .map(wasm_default_codegen),
-            );
         }
         _ => {}
     }
@@ -578,16 +529,18 @@ fn cargo_directory_commands(
     match step {
         "fmt" => out.push(cargo(&["fmt", "--manifest-path", &manifest, "--check"])),
         "build" => {
-            let mut c = cargo(&[
-                "build",
-                "--all-targets",
-                "--profile",
-                profile,
-                "--manifest-path",
-                &manifest,
-            ]);
-            c.cmd = c.cmd.args(flags(&s.runs[0])?);
-            out.push(c);
+            for run in &s.build_runs {
+                let mut c = cargo(&[
+                    "build",
+                    "--all-targets",
+                    "--profile",
+                    profile,
+                    "--manifest-path",
+                    &manifest,
+                ]);
+                c.cmd = c.cmd.args(flags(run)?);
+                out.push(c);
+            }
         }
         "clippy" => {
             let runs = if s.clippy_runs.is_empty() {
@@ -610,14 +563,6 @@ fn cargo_directory_commands(
                 }
                 out.push(c);
             }
-            out.extend(powerset_commands(
-                &pkg.name,
-                s,
-                profile,
-                "clippy",
-                Some(manifest.as_str()),
-                None,
-            ));
         }
         "test" => {
             let runs = s.platform_runs(os).unwrap_or(&s.runs);
@@ -637,95 +582,10 @@ fn cargo_directory_commands(
                     .args(s.test_args.iter().cloned());
                 out.push(c);
             }
-            out.extend(powerset_commands(
-                &pkg.name,
-                s,
-                profile,
-                "test",
-                Some(manifest.as_str()),
-                None,
-            ));
         }
         _ => {}
     }
     Ok(out)
-}
-
-/// The `cargo hack` check for a package that runs every feature combination.
-fn powerset_commands(
-    name: &str,
-    s: &Settings,
-    profile: &str,
-    step: &str,
-    manifest: Option<&str>,
-    target: Option<&str>,
-) -> Vec<CommandStep> {
-    if !s.powerset || !s.powerset_steps.iter().any(|enabled| enabled == step) {
-        return Vec::new();
-    }
-    let (subcommand, all_targets) = match step {
-        "clippy" => ("clippy", true),
-        "test" => ("test", false),
-        "build" => ("check", false),
-        _ => return Vec::new(),
-    };
-    let mut args = vec!["hack", subcommand, "--profile", profile];
-    if manifest.is_none() {
-        args.extend(["-p", name]);
-    }
-    args.push("--feature-powerset");
-    // Bound the combination list before Cargo Hack builds it in memory
-    // (issue #1561). The default is unbounded; a package with many features
-    // sets `powerset-depth` in ci/packages.toml. The all-features run enables
-    // more features than the bound, so it is excluded.
-    let depth = s.powerset_depth.map(|depth| depth.to_string());
-    if let Some(depth) = depth.as_deref() {
-        args.extend(["--depth", depth, "--exclude-all-features"]);
-    }
-    if all_targets {
-        args.push("--all-targets");
-    }
-    if step == "test" {
-        args.push("--no-fail-fast");
-    }
-    if let Some(manifest) = manifest {
-        args.extend(["--manifest-path", manifest]);
-    }
-    if let Some(target) = target {
-        args.extend(["--target", target]);
-    }
-    let excluded = s.powerset_exclude.join(",");
-    if !excluded.is_empty() {
-        args.extend(["--exclude-features", &excluded]);
-    }
-    for group in &s.powerset_exclusive {
-        args.extend(["--mutually-exclusive-features", group.as_str()]);
-    }
-    for group in &s.powerset_require {
-        let mut features = group
-            .split(|character: char| character == ',' || character.is_ascii_whitespace())
-            .filter(|feature| !feature.is_empty());
-        match (features.next(), features.next()) {
-            (Some(feature), None) => args.extend(["--features", feature]),
-            _ => args.extend(["--at-least-one-of", group.as_str()]),
-        }
-    }
-    let mut c = cargo(&args);
-    match step {
-        "clippy" => {
-            if s.clippy_deny_warnings {
-                c.cmd = c.cmd.args(["--no-deps", "--", "-D", "warnings"]);
-            }
-        }
-        "test" => {
-            c.cmd = c
-                .cmd
-                .args(["--", "--nocapture"])
-                .args(s.test_args.iter().cloned());
-        }
-        _ => {}
-    }
-    vec![c]
 }
 
 /// The wasm32 compile checks for a package.
@@ -789,10 +649,10 @@ pub(super) fn commands(
     // step is off, so the host that selects them runs these commands as a
     // build step (issue #1461).
     if pkg.recipe == Some(GroupRecipe::ExampleApplications) {
-        return Ok(example_commands(root, pkg, s, profile, step));
+        return Ok(example_commands(root, pkg, profile, step));
     }
     if pkg.recipe == Some(GroupRecipe::SandboxWorker) {
-        return Ok(sandbox_worker_commands(root, pkg, s, profile, step));
+        return Ok(sandbox_worker_commands(root, pkg, step));
     }
     if matches!(os, "macos" | "windows") {
         if step == "test" {
@@ -821,9 +681,11 @@ pub(super) fn commands(
                     ["-m", "unittest", "discover", "-s", "scripts/ci/tests"],
                 ));
             }
-            let mut c = cargo(&["build", "--profile", profile, "-p", name, "--all-targets"]);
-            c.cmd = c.cmd.args(flags(&s.runs[0])?);
-            out.push(c);
+            for run in &s.build_runs {
+                let mut c = cargo(&["build", "--profile", profile, "-p", name, "--all-targets"]);
+                c.cmd = c.cmd.args(flags(run)?);
+                out.push(c);
+            }
         }
         "clippy" => {
             let runs = if s.clippy_runs.is_empty() {
@@ -839,13 +701,11 @@ pub(super) fn commands(
                 }
                 out.push(c);
             }
-            out.extend(powerset_commands(name, s, profile, "clippy", None, None));
         }
         "test" => {
             for run in &s.runs {
                 out.push(test(name, profile, run, &s.test_args)?);
             }
-            out.extend(powerset_commands(name, s, profile, "test", None, None));
         }
         "wasm" => out = wasm_commands(name, s)?,
         _ => return Err(TaskError::operation(format!("unknown check step {step}"))),

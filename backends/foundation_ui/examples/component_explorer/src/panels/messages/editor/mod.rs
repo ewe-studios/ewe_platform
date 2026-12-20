@@ -1,6 +1,7 @@
 //! Explore Rust code, decorations, and completion matches in one editor.
 
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
@@ -390,24 +391,23 @@ fn render_field<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         classes.push(' ');
         classes.push_str(CODE_EDITOR_CLASS);
         for line in &state.folded {
-            classes.push_str(&format!(" {FOLDED_LINE_CLASS_PREFIX}{line}"));
+            write!(classes, " {FOLDED_LINE_CLASS_PREFIX}{line}")
+                .expect("Writing to a string succeeds");
         }
     }
     if state.active == Tab::Completions {
         classes.push_str(" editor-return-editor-completion-content");
     }
     if let Some(word) = state.suggestions().get(state.highlighted) {
-        classes.push_str(&format!(" input-up-editor-up input-down-editor-down editor-accept-editor-complete-{word} editor-dismiss-editor-dismiss"));
+        write!(classes, " input-up-editor-up input-down-editor-down editor-accept-editor-complete-{word} editor-dismiss-editor-dismiss").expect("Writing to a string succeeds");
     }
     if state.active == Tab::Decorations {
         classes.push(' ');
         classes.push_str(DECORATED_EDITOR_CLASS);
         for (name, _, range) in &state.marks {
             if !range.is_empty() {
-                classes.push_str(&format!(
-                    " editor-mark-{name}-{}-{}",
-                    range.start, range.end
-                ));
+                write!(classes, " editor-mark-{name}-{}-{}", range.start, range.end)
+                    .expect("Writing to a string succeeds");
             }
         }
     }

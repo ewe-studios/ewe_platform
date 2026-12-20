@@ -23,7 +23,7 @@ pub(super) mod variants;
 pub use sankey::{SankeyChart, SankeyLink, SankeyNode};
 pub use variants::{BarFill, BarOrigin, RadarStyle};
 
-const COLORS: &[u32] = &[0x3574B9FF, 0xBC493AFF, 0x2C7956FF, 0x8A58A9FF];
+const COLORS: &[u32] = &[0x3574_B9FF, 0xBC49_3AFF, 0x2C79_56FF, 0x8A58_A9FF];
 
 /// A named axis category.
 #[derive(Clone, Debug)]
@@ -239,13 +239,13 @@ impl CartesianChart {
                     .collect::<Vec<_>>();
                 let mut area = polygon(
                     series.category.name.to_string(),
-                    color(index) & 0xffffffb0,
+                    color(index) & 0xffff_ffb0,
                     0.,
                     &points,
                 );
                 if self.gradient {
                     samples.extend(variants::area_gradient(&area, &tops, &baseline));
-                    area.color &= 0xffffff00;
+                    area.color &= 0xffff_ff00;
                 }
                 area
             })
@@ -260,7 +260,7 @@ impl CartesianChart {
     pub fn stacked_bars(&self, series: &[ChartSeries]) -> Option<Html> {
         let bands = self.bands(series, true)?;
         let scale = y_scale(bands.iter().flatten().flatten().copied());
-        let count = self.categories.len() as f32;
+        let count = drawing_index(self.categories.len());
         let mut marks = Vec::new();
         for (index, (series, band)) in series.iter().zip(bands).enumerate() {
             for (column, (category, [start, end])) in self.categories.iter().zip(band).enumerate() {
@@ -268,8 +268,8 @@ impl CartesianChart {
                 if (start - end).abs() <= f32::EPSILON {
                     continue;
                 }
-                let left = (column as f32 + 0.18) / count;
-                let right = (column as f32 + 0.82) / count;
+                let left = (drawing_index(column) + 0.18) / count;
+                let right = (drawing_index(column) + 0.82) / count;
                 marks.push(polygon(
                     format!("{}-{}", series.category.name, category.name),
                     color(index),
@@ -451,7 +451,7 @@ impl PieChart {
                 let (start, end) = (start + inset, end - inset);
                 let outer = if self.leaders { 0.35 } else { 0.45 };
                 if self.leaders {
-                    let middle = (start + end) * 0.5;
+                    let middle = f64::midpoint(start, end);
                     marks.push(stroke(
                         format!("{}-leader", slice.category.name),
                         color(index),
@@ -482,30 +482,49 @@ impl PieChart {
     }
 }
 
+// Drawing commands store coordinates at single precision. Keep calculations at double precision until this boundary.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "Drawing commands store single precision coordinates"
+)]
+pub(super) fn coordinate(value: f64) -> f32 {
+    value as f32
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "Drawing positions use the same single precision as the rendered coordinates"
+)]
+pub(super) fn drawing_index(index: usize) -> f32 {
+    index as f32
+}
+
 fn arc_point(angle: f64, radius: f64) -> [f32; 2] {
     [
-        (0.5 + radius * libm::cos(angle)) as f32,
-        (0.5 + radius * libm::sin(angle)) as f32,
+        coordinate(0.5 + radius * libm::cos(angle)),
+        coordinate(0.5 + radius * libm::sin(angle)),
     ]
 }
 
 fn arc_commands(path: &mut Vec<DrawingCommand>, start: f64, end: f64, radius: f64) {
-    let segments = libm::ceil((end - start).abs() / FRAC_PI_2) as usize;
-    let step = (end - start) / segments as f64;
+    let segments = libm::ceil((end - start).abs() / FRAC_PI_2);
+    let step = (end - start) / segments;
     let tangent = (4.0 / 3.0) * radius * libm::tan(step * 0.25);
-    for index in 0..segments {
-        let from = start + index as f64 * step;
+    let mut index = 0.0;
+    while index < segments {
+        let from = start + index * step;
+        index += 1.0;
         let to = from + step;
         let [x, y] = arc_point(from, radius);
         let end = arc_point(to, radius);
         path.push(DrawingCommand::Cubic(
             [
-                x - (tangent * libm::sin(from)) as f32,
-                y + (tangent * libm::cos(from)) as f32,
+                x - coordinate(tangent * libm::sin(from)),
+                y + coordinate(tangent * libm::cos(from)),
             ],
             [
-                end[0] + (tangent * libm::sin(to)) as f32,
-                end[1] - (tangent * libm::cos(to)) as f32,
+                end[0] + coordinate(tangent * libm::sin(to)),
+                end[1] - coordinate(tangent * libm::cos(to)),
             ],
             end,
         ));
@@ -588,18 +607,18 @@ impl CandlestickChart {
             return None;
         }
         let scale = y_scale(candles.iter().flat_map(|candle| [candle.low, candle.high]));
-        let count = candles.len() as f32;
+        let count = drawing_index(candles.len());
         let mut marks = Vec::new();
         let mut readings = Vec::new();
         for (index, candle) in candles.iter().enumerate() {
             let interval = (1. - 2. * self.margin) / count;
-            let x = self.margin + (index as f32 + 0.5) * interval;
+            let x = self.margin + (drawing_index(index) + 0.5) * interval;
             let half_width = self.width * 0.5 * interval;
             let name = candle.category.name.as_ref();
             let color = if candle.close >= candle.open {
-                0x2C7956FF
+                0x2C79_56FF
             } else {
-                0xBC493AFF
+                0xBC49_3AFF
             };
             marks.push(stroke(
                 format!("{name}-wick"),
@@ -654,7 +673,7 @@ fn stroke(name: String, color: u32, start: [f32; 2], end: [f32; 2]) -> DrawingMa
 }
 
 fn axis_point(index: usize, count: usize, extent: f32) -> f32 {
-    let position = index as f32 / (count - 1) as f32;
+    let position = drawing_index(index) / drawing_index(count - 1);
     0.04 + position * 0.92 * extent
 }
 
@@ -667,7 +686,7 @@ fn y_scale(values: impl Iterator<Item = f64>) -> Option<LinearScale> {
 }
 
 fn position(scale: Option<LinearScale>, value: f64) -> f32 {
-    let fraction = scale.and_then(|scale| scale.fraction(value)).unwrap_or(0.5) as f32;
+    let fraction = coordinate(scale.and_then(|scale| scale.fraction(value)).unwrap_or(0.5));
     0.04 + fraction * 0.92
 }
 

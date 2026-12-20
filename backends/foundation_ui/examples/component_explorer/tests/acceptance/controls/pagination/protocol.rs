@@ -8,6 +8,7 @@ pub(super) enum Results {
     Compact,
 }
 
+#[derive(Clone, Copy)]
 pub(super) enum Destination {
     Number(usize),
     Previous,

@@ -1,8 +1,9 @@
 use super::super::super::protocol::{
     Action, Choices, Direction, Mark, Outcome, Size, Step, StepperPanel,
 };
-use crate::simulated_stepper::{GROUPS, open};
+use crate::simulated_stepper::{open, GROUPS};
 use foundation_ui_native::desktop::HeadlessDesktop;
+use std::future::{ready, Future};
 
 pub(crate) struct SimulatedStepper<const SERVER: bool>(DesktopStepper);
 pub(crate) struct DesktopStepper(HeadlessDesktop);
@@ -46,12 +47,12 @@ fn size_name(size: Size) -> &'static str {
 }
 
 impl StepperPanel for DesktopStepper {
-    async fn title(&mut self) -> Option<String> {
-        self.0.named_text("panel-title")
+    fn title(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text("panel-title"))
     }
 
-    async fn choices(&mut self) -> Choices {
-        Choices {
+    fn choices(&mut self) -> impl Future<Output = Choices> {
+        ready(Choices {
             groups: GROUPS.map(|group| {
                 group
                     .iter()
@@ -61,29 +62,33 @@ impl StepperPanel for DesktopStepper {
                     })
                     .collect()
             }),
-        }
+        })
     }
 
-    async fn direction(&mut self) -> Option<Direction> {
-        let first = self.0.named_bounds(step_name(Step::First))?;
-        let second = self.0.named_bounds(step_name(Step::Second))?;
+    fn direction(&mut self) -> impl Future<Output = Option<Direction>> {
+        let Some(first) = self.0.named_bounds(step_name(Step::First)) else {
+            return ready(None);
+        };
+        let Some(second) = self.0.named_bounds(step_name(Step::Second)) else {
+            return ready(None);
+        };
         if first.bottom() <= second.top() {
-            return Some(Direction::Vertical);
+            return ready(Some(Direction::Vertical));
         }
-        (first.right() <= second.left()).then_some(Direction::Horizontal)
+        ready((first.right() <= second.left()).then_some(Direction::Horizontal))
     }
 
-    async fn descriptions(&mut self) -> [Vec<Option<String>>; 2] {
-        [GROUPS[2], GROUPS[3]].map(|group| {
+    fn descriptions(&mut self) -> impl Future<Output = [Vec<Option<String>>; 2]> {
+        ready([GROUPS[2], GROUPS[3]].map(|group| {
             group
                 .iter()
                 .map(|name| self.0.named_text(&format!("{name}-description")))
                 .collect()
-        })
+        }))
     }
 
-    async fn size_selected(&mut self, size: Size) -> Option<bool> {
-        self.0.selected_flag(size_name(size))
+    fn size_selected(&mut self, size: Size) -> impl Future<Output = Option<bool>> {
+        ready(self.0.selected_flag(size_name(size)))
     }
 
     async fn act(&mut self, action: Action) -> Outcome {
@@ -108,7 +113,7 @@ impl StepperPanel for DesktopStepper {
         };
         Outcome {
             keyboard_activation,
-            surface_error: self.0.surface_error().map(|error| error.to_string()),
+            surface_error: self.0.surface_error(),
             choices: self.choices().await,
             direction: self.direction().await,
             size_selected,

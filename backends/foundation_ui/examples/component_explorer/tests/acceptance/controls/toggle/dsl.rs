@@ -154,8 +154,8 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
         self.panel.summary(Summary::Period).await
     }
 
-    pub(super) fn then_the_period_summary_reads_none(&self, summary: Option<String>) {
-        assert_eq!(summary.as_deref(), Some("None"));
+    pub(super) fn then_the_period_summary_reads_none(summary: Option<&str>) {
+        assert_eq!(summary, Some("None"));
     }
 
     pub(super) async fn given_the_previous_single_choice(&mut self, group: Group, step: usize) {
@@ -193,7 +193,6 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
     }
 
     pub(super) fn then_only_the_new_choice_in_its_group_is_pressed(
-        &self,
         group: Group,
         step: usize,
         (values, other_values): (Values, Values),
@@ -224,29 +223,29 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
             .await
     }
 
-    pub(super) fn then_spacious_is_clear_and_month_stays_pressed(&self, example: Example) {
+    pub(super) fn then_spacious_is_clear_and_month_stays_pressed(example: &Example) {
         Self::assert_values(&example.values, |choice| choice == Month);
-        Self::assert_button(&example, "Spacious", false);
-        Self::assert_button(&example, "Month", true);
+        Self::assert_button(example, "Spacious", false);
+        Self::assert_button(example, "Month", true);
     }
 
-    pub(super) fn then_month_is_clear_and_spacious_stays_pressed(&self, example: Example) {
+    pub(super) fn then_month_is_clear_and_spacious_stays_pressed(example: &Example) {
         Self::assert_values(&example.values, |choice| choice == Spacious);
-        Self::assert_button(&example, "Month", false);
+        Self::assert_button(example, "Month", false);
     }
 
     pub(super) async fn given_spacious_is_clear_and_month_is_focused(&mut self) {
         self.given_month_and_spacious_are_pressed_and_i_focus(Group::Density)
             .await;
         let observed = self.when_i_press_space_on_the_single_choice().await;
-        self.then_spacious_is_clear_and_month_stays_pressed(observed);
+        Self::then_spacious_is_clear_and_month_stays_pressed(&observed);
         self.focus(Month).await;
     }
 
-    pub(super) fn then_both_single_choice_groups_are_clear(&self, example: Example) {
+    pub(super) fn then_both_single_choice_groups_are_clear(example: &Example) {
         Self::assert_values(&example.values, |_| false);
-        Self::assert_button(&example, "Month", false);
-        Self::assert_button(&example, "Spacious", false);
+        Self::assert_button(example, "Month", false);
+        Self::assert_button(example, "Spacious", false);
     }
 
     async fn independent_choices(&mut self) -> IndependentChoices {
@@ -277,11 +276,10 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
     }
 
     pub(super) fn then_the_new_and_previous_choices_are_pressed(
-        &self,
         step: usize,
-        observed: IndependentChoices,
+        observed: &IndependentChoices,
     ) {
-        Self::assert_independent(&observed, &INDEPENDENT[..=step]);
+        Self::assert_independent(observed, &INDEPENDENT[..=step]);
     }
 
     pub(super) async fn given_i_focus_the_next_pressed_independent_choice(&mut self, step: usize) {
@@ -303,12 +301,8 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
         self.independent_choices().await
     }
 
-    pub(super) fn then_only_the_focused_choice_changes(
-        &self,
-        step: usize,
-        observed: IndependentChoices,
-    ) {
-        Self::assert_independent(&observed, &INDEPENDENT[step + 1..]);
+    pub(super) fn then_only_the_focused_choice_changes(step: usize, observed: &IndependentChoices) {
+        Self::assert_independent(observed, &INDEPENDENT[step + 1..]);
         if step == 0 {
             Self::assert_button(&observed.example, "Italic", true);
         }
@@ -341,15 +335,15 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
         self.values(&[GalleryPreview, GalleryFavorite]).await
     }
 
-    pub(super) fn then_the_gallery_preview_is_clear(&self, observed: Values) {
-        Self::assert_values(&observed, |_| false);
+    pub(super) fn then_the_gallery_preview_is_clear(observed: &Values) {
+        Self::assert_values(observed, |_| false);
     }
 
     pub(super) async fn given_the_gallery_preview_is_clear(&mut self) {
         self.given_the_gallery_preview_is_focused_and_pressed()
             .await;
         let observed = self.when_i_press_space_on_the_gallery_preview().await;
-        self.then_the_gallery_preview_is_clear(observed);
+        Self::then_the_gallery_preview_is_clear(&observed);
     }
 
     pub(super) async fn when_i_open_toggle_detail(&mut self) -> (bool, Detail) {
@@ -357,10 +351,7 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
         (accepted, self.detail(Size::Medium).await)
     }
 
-    pub(super) fn then_the_detail_preview_is_clear_at_medium(
-        &self,
-        (accepted, detail): (bool, Detail),
-    ) {
+    pub(super) fn then_the_detail_preview_is_clear_at_medium((accepted, detail): (bool, Detail)) {
         assert!(accepted, "Open the Toggle detail");
         Self::assert_detail(&detail, false, false);
     }
@@ -368,7 +359,7 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
     async fn open_detail_with_preview_clear(&mut self) {
         self.given_the_gallery_preview_is_clear().await;
         let detail = self.when_i_open_toggle_detail().await;
-        self.then_the_detail_preview_is_clear_at_medium(detail);
+        Self::then_the_detail_preview_is_clear_at_medium(detail);
     }
 
     pub(super) async fn given_the_previous_size_is_selected(&mut self, step: usize) {
@@ -387,8 +378,8 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
         self.detail(size).await
     }
 
-    pub(super) fn then_the_chosen_size_is_selected_and_preview_stays_clear(&self, detail: Detail) {
-        Self::assert_detail(&detail, false, false);
+    pub(super) fn then_the_chosen_size_is_selected_and_preview_stays_clear(detail: &Detail) {
+        Self::assert_detail(detail, false, false);
     }
 
     pub(super) async fn given_large_and_favorite_are_selected_in_detail(&mut self) {
@@ -406,7 +397,7 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
         )
     }
 
-    pub(super) fn then_gallery_shows_favorite_pressed(&self, (accepted, observed): (bool, Values)) {
+    pub(super) fn then_gallery_shows_favorite_pressed((accepted, observed): (bool, Values)) {
         assert!(accepted, "Return to Components");
         Self::assert_values(&observed, |choice| choice == GalleryFavorite);
     }
@@ -414,7 +405,7 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
     pub(super) async fn given_i_returned_to_the_gallery_with_favorite_pressed(&mut self) {
         self.given_large_and_favorite_are_selected_in_detail().await;
         let observed = self.when_i_go_back_to_the_gallery().await;
-        self.then_gallery_shows_favorite_pressed(observed);
+        Self::then_gallery_shows_favorite_pressed(observed);
     }
 
     pub(super) async fn when_i_reopen_toggle_detail(&mut self) -> (bool, Detail) {
@@ -422,7 +413,7 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
         (accepted, self.detail(Size::Large).await)
     }
 
-    pub(super) fn then_large_is_still_selected(&self, (accepted, detail): (bool, Detail)) {
+    pub(super) fn then_large_is_still_selected((accepted, detail): (bool, Detail)) {
         assert!(accepted, "Reopen the Toggle detail");
         Self::assert_detail(&detail, false, true);
     }
@@ -431,7 +422,7 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
         self.given_i_returned_to_the_gallery_with_favorite_pressed()
             .await;
         let detail = self.when_i_reopen_toggle_detail().await;
-        self.then_large_is_still_selected(detail);
+        Self::then_large_is_still_selected(detail);
     }
 
     pub(super) async fn when_i_reset_the_toggle_example(&mut self) -> (bool, Detail) {
@@ -440,7 +431,6 @@ impl<'a, D: TogglePanel> ToggleDsl<'a, D> {
     }
 
     pub(super) fn then_preview_favorite_and_size_return_to_their_defaults(
-        &self,
         (accepted, detail): (bool, Detail),
     ) {
         assert!(accepted, "Reset the Toggle example");

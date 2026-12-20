@@ -127,7 +127,8 @@ pub(super) fn badge_indicator(
     } else {
         0x0028_4d9c
     };
-    let diameter = if has_class(node, "badge-large") {
+    let large = has_class(node, "badge-large");
+    let diameter = if large {
         Some(24.)
     } else if has_class(node, "badge-medium") {
         Some(16.)
@@ -159,10 +160,10 @@ pub(super) fn badge_indicator(
         .text_color(gpui::white());
     match diameter {
         Some(side) if has_class(node, "badge-icon") => view.size(px(side)),
-        Some(side) => view
+        Some(_) => view
             .px(px(2.))
             .min_w(px(14.))
-            .h(px(if side == 24. { 18. } else { 14. }))
+            .h(px(if large { 18. } else { 14. }))
             .text_size(px(10.))
             .line_height(relative(1.)),
         None => view.px_1(),

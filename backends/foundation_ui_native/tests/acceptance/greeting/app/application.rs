@@ -36,15 +36,12 @@ impl GreetingView {
 
     fn render(&self, ctx: &Context) -> ActionResult {
         let state = self.lock();
-        let field = self.field(state.invalid);
-        let modal = state
-            .greeting
-            .as_deref()
-            .map(|greeting| self.layer(greeting));
-        full_view(ctx, ctx.receiver(), &self.page(field, modal), None::<&()>)
+        let field = Self::field(state.invalid);
+        let modal = state.greeting.as_deref().map(Self::layer);
+        full_view(ctx, ctx.receiver(), &Self::page(field, modal), None::<&()>)
     }
 
-    fn page(&self, field: Html, modal: Option<Html>) -> Html {
+    fn page(field: Html, modal: Option<Html>) -> Html {
         html! {
             <Stack id="greeting-page" width="100%" height="100%" align="center"
                    class="bg-greeting-surface">
@@ -63,7 +60,7 @@ impl GreetingView {
         }
     }
 
-    fn field(&self, invalid: bool) -> Html {
+    fn field(invalid: bool) -> Html {
         let border = if invalid {
             "border-greeting-error"
         } else {
@@ -75,7 +72,7 @@ impl GreetingView {
         }
     }
 
-    fn layer(&self, greeting: &str) -> Html {
+    fn layer(greeting: &str) -> Html {
         html! {
             <Overlay id="greeting-layer">
                 <Modal id="greeting-modal" a11y_label="Greeting"
@@ -94,31 +91,31 @@ impl GreetingView {
         }
     }
 
-    fn update_field(&self, ctx: &Context, invalid: bool) -> ActionResult {
+    fn update_field(ctx: &Context, invalid: bool) -> ActionResult {
         place(
             ctx,
             ctx.receiver(),
             PlacementKind::Swap,
             Target::Named(FIELD.into()),
             None,
-            Some(self.field(invalid)),
+            Some(Self::field(invalid)),
             None::<&()>,
         )
     }
 
-    fn show_greeting(&self, ctx: &Context, greeting: &str) -> ActionResult {
+    fn show_greeting(ctx: &Context, greeting: &str) -> ActionResult {
         place(
             ctx,
             ctx.receiver(),
             PlacementKind::Append,
             Target::Named("#greeting-page".into()),
             None,
-            Some(self.layer(greeting)),
+            Some(Self::layer(greeting)),
             None::<&()>,
         )
     }
 
-    fn close_greeting(&self, ctx: &Context) -> ActionResult {
+    fn close_greeting(ctx: &Context) -> ActionResult {
         place(
             ctx,
             ctx.receiver(),
@@ -137,18 +134,22 @@ impl RenderPlatform for GreetingView {
         Some(Origin::Server)
     }
 
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The shared view uses the same asynchronous entry point on every platform"
+    )]
     async fn web(&self, ctx: &Context, event: Interaction<(), String>) -> ActionResult {
         match event.event_name.as_str() {
             "" => self.render(ctx),
             "change" | "input" => {
                 self.lock().invalid = false;
                 // Keep the field mounted and return one named property update.
-                self.update_field(ctx, false)
+                Self::update_field(ctx, false)
             }
             "submit" => {
                 if event.input_value.is_empty() {
                     self.lock().invalid = true;
-                    self.update_field(ctx, true)
+                    Self::update_field(ctx, true)
                 } else {
                     let greeting = format!("hello stranger, {}", event.input_value);
                     let was_open = {
@@ -164,17 +165,17 @@ impl RenderPlatform for GreetingView {
                             PlacementKind::Swap,
                             Target::Named(LAYER.into()),
                             None,
-                            Some(self.layer(&greeting)),
+                            Some(Self::layer(&greeting)),
                             None::<&()>,
                         )
                     } else {
-                        self.show_greeting(ctx, &greeting)
+                        Self::show_greeting(ctx, &greeting)
                     }
                 }
             }
             "tap" | "click" => {
                 if self.lock().greeting.take().is_some() {
-                    self.close_greeting(ctx)
+                    Self::close_greeting(ctx)
                 } else {
                     Ok(())
                 }

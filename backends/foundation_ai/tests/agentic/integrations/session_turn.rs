@@ -266,6 +266,7 @@ async fn run_turn_persists_the_user_prompt() {
     let history = session
         .message_api()
         .all()
+        .await
         .expect("session history should be readable");
 
     let saw_user_message = history.iter().any(|record| {

@@ -228,9 +228,7 @@ impl DesktopView {
         }
         let (strip, target, _) =
             find_scope(self.root(), id, DesktopDirection::default(), is_tabs_strip)?;
-        if tab_choice(target).is_none() {
-            return None;
-        }
+        tab_choice(target)?;
         let selected = enabled_tabs(strip)
             .find(|tab| tab.tab_selected() == Some(true))
             .or_else(|| enabled_tabs(strip).next());

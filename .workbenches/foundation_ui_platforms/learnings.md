@@ -1,5 +1,57 @@
 # Findings
 
+## Android bindings and strict Clippy checks
+
+Web Authentication uses the issuer domain for the relying party identifier and keeps the full origin for validation.
+The rejection tests must initialize their own runtime. The acceptance profile optimizes only Argon2. This preserves password settings and test deadlines.
+The Kit examples use 15 pixels of left padding and 16 pixels of right padding. Equal padding adds one pixel to each frame.
+
+The native checkbox and switch bypassed the shared tooltip trigger. Bind hover events when the host builds each control.
+Check keyboard focus and pointer actions separately. A successful click does not prove correct placement.
+
+Authentication declares 19 features. Some features enable others. The old planner runs 47,600 combinations for each step.
+A separate feature can return through a default feature or another alias. Check all dependencies before building the combined group.
+
+A hidden browser tab can suspend animation callbacks. Check readiness from the test host.
+The software graphics test needs the same adapter for the renderer and the canvas.
+The stream offset needs decimal digits in both fields. The earlier parser checks only the byte position.
+A concurrent test can take a port between selection and use. Keep the listener open.
+
+The offline response can arrive between the pointer press and release.
+Replacing the entire gallery then removes the target of the click. Update only the named status and notification elements.
+
+The retry timer needs the clock that the task context provides. Store the context with the deadline.
+The peer certificate test needs a selected provider even when the package disables its default features.
+
+The sandbox removes its temporary container before it publishes the tag. Wait for the tag before verification.
+The browser needs an explicit lifetime only in its Mac constructor.
+The spin mutex remains usable after a panic. The standard mutex reports a poisoned lock.
+The Hetzner deployment operations require the generated client. Enable the client with the deployment tests.
+
+Cargo workspace data can exceed the size of one compiler message.
+Read the report in chunks. Check the command result before using the parsed data.
+The Todo test must create the parent directory before it requests a temporary directory.
+
+The web example has a separate lockfile. Changes to Explorer dependencies can require updates in both lockfiles.
+Run the Firecracker preparation step before the nested lockfile check.
+
+Git can skip patch paths inside a nested source copy. The first Explorer test run used the earlier renderer.
+Compare the source files with the staged files before testing. Rebuild the test binary with the verified sources.
+
+The input formatter uses two class helpers only when the components feature is active.
+Apply the same feature condition to these helpers. The default build alone misses this problem.
+The browser behavior check compares the manifest with the runtime. Both must include the inline reveal action.
+
+The Android generator finds the first mismatch in DrawingCommand.kt.
+Regenerate all nine files before you check the result.
+On this Mac, the template compiler cannot resolve the registry link for uniffi_bindgen.
+A local compiler wrapper resolves the package path. The project keeps its configured Cargo storage.
+The drawing serializer writes each mark before its commands. Both writes need the same error handling.
+The desktop editor shares the text layout with pointer and keyboard controls.
+Keep that layout when you split the row renderer into smaller functions.
+The native code keeps two local lint expectations. One converts a display position to the precision of the display.
+The other keeps the asynchronous greeting interface that the platforms share.
+
 ## Read-only Find and Decorations
 
 The [Decorations reference](design/explorer-review/reference/states/kit-editor-decorations.png) measures 1600 by 1200 pixels.

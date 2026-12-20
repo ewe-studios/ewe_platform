@@ -3,6 +3,7 @@ use super::super::super::protocol::{
 };
 use crate::simulated_badge::{accessible_names, open};
 use foundation_ui_native::desktop::HeadlessDesktop;
+use std::future::{ready, Future};
 
 pub(crate) struct SimulatedBadge<const SERVER: bool>(DesktopBadge);
 
@@ -37,25 +38,25 @@ fn size_name(size: Size) -> &'static str {
 }
 
 impl BadgePanel for DesktopBadge {
-    async fn title(&mut self) -> Option<String> {
-        self.0.named_text("panel-title")
+    fn title(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text("panel-title"))
     }
 
-    async fn document_badge(&mut self) -> DocumentBadge {
-        DocumentBadge {
+    fn document_badge(&mut self) -> impl Future<Output = DocumentBadge> {
+        ready(DocumentBadge {
             text: self.0.named_text("badge-document"),
             pin_visible: self.0.named_bounds("badge-pinned").is_some(),
             accessible_names: accessible_names(&self.0),
-        }
+        })
     }
 
-    async fn inbox(&mut self) -> Inbox {
-        Inbox {
+    fn inbox(&mut self) -> impl Future<Output = Inbox> {
+        ready(Inbox {
             unread: self.indicator("badge-unread"),
             available: self.indicator("badge-available"),
             accessible_names: accessible_names(&self.0),
             focused: self.0.focused_name().as_deref() == Some("badge-count"),
-        }
+        })
     }
 
     async fn act_on_inbox(&mut self, action: InboxAction) -> Inbox {
@@ -81,7 +82,7 @@ impl BadgePanel for DesktopBadge {
         self.inbox().await
     }
 
-    async fn examples(&mut self, examples: Examples) -> BadgeExamples {
+    fn examples(&mut self, examples: Examples) -> impl Future<Output = BadgeExamples> {
         let names: &[&str] = match examples {
             Examples::IconCounts => &["badge-bell-count", "badge-inbox-count"],
             Examples::PortraitCounts => &["badge-first-count", "badge-second-count"],
@@ -98,14 +99,14 @@ impl BadgePanel for DesktopBadge {
                 "badge-nested-sun",
             ],
         };
-        BadgeExamples {
+        ready(BadgeExamples {
             indicators: names.iter().map(|name| self.indicator(name)).collect(),
             accessible_names: accessible_names(&self.0),
-        }
+        })
     }
 
-    async fn size_selected(&mut self, size: Size) -> Option<bool> {
-        self.0.selected_flag(size_name(size))
+    fn size_selected(&mut self, size: Size) -> impl Future<Output = Option<bool>> {
+        ready(self.0.selected_flag(size_name(size)))
     }
 
     async fn select_size(&mut self, size: Size) -> Option<bool> {

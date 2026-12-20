@@ -1,14 +1,14 @@
 use alloc::vec::Vec;
 
 use crate::{
+    vocab::{vocab_version, VocabVersion},
     ColumnarBatchT, EventId, MessageT, MobileOperationT, MountSurface, NodeKind, OperationT,
     Platform, UiOperationT, WebOperationT,
-    vocab::{VocabVersion, vocab_version},
 };
 
 use super::{
-    ClientCaps, FilterReason, FilteredMessage, FilteredPart, WriteError, WriteReport,
     columnar::{decode_batch, encode_batch},
+    ClientCaps, FilterReason, FilteredMessage, FilteredPart, WriteError, WriteReport,
 };
 
 /// Apply the platform and vocabulary rules to messages.

@@ -115,10 +115,10 @@ pub(super) fn apply<const SERVER: bool, T>(
     if !matches!(site, Site::Detail) || event.event_name != "tap" {
         return None;
     }
-    let (_, size) = OPTIONS
+    let (_, chosen_size) = OPTIONS
         .into_iter()
         .find(|(id, _)| site.owns(doc, id, event))?;
-    doc.panel_state.input.size = size;
+    doc.panel_state.input.size = chosen_size;
     let render = render_context(ctx, doc);
     let mut body = super::render::<SERVER>(
         &doc.panel_state.input,

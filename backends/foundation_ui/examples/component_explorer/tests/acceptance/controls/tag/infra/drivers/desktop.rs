@@ -1,169 +1,195 @@
-//! Read visible labels and their bounds in the same native window.
+//! Read named tag boxes in the native window.
 
-use super::super::super::protocol::{LabelLists, TagExamples, TagReader, TagSize, TagWidths};
+use super::super::super::protocol::{Gallery, Item, TagReader};
 use crate::infra::{
     DesktopDriver, ElementRole, ElementSelector, Example, WindowObservation, WindowRequest,
     WindowStep,
 };
 use foundation_ui_native::infrastructure::testing::desktop::{
-    ElementBounds, ElementCollection, TextChange,
+    BorderSample, ElementCollection, TextChange,
 };
 
-const FILLED: &str = "tag-filled-danger";
-const OUTLINE: &str = "tag-outline-danger";
 const SIZE: &str = "tag-size";
 
-fn text(id: &str) -> ElementSelector {
+fn selector(id: &str, role: ElementRole) -> ElementSelector {
     ElementSelector {
         id: id.into(),
-        role: ElementRole::Text,
+        role,
         require_bounds: true,
         border: None,
     }
 }
 
-fn request(ids: &[&str]) -> WindowRequest {
+fn collect(prefix: &str, role: ElementRole) -> ElementCollection {
+    ElementCollection {
+        id_prefix: prefix.into(),
+        role,
+    }
+}
+
+fn request() -> WindowRequest {
+    let mut required = vec![
+        selector("panel-back", ElementRole::Button),
+        selector("panel-description", ElementRole::Text),
+        selector(SIZE, ElementRole::Button),
+    ];
+    // The light Kit theme uses the same edge color for each occurrence of a status.
+    for row in ["filled", "outline", "rounded", "square"] {
+        for (name, color) in [
+            ("primary", [23, 23, 23]),
+            ("secondary", [229, 229, 229]),
+            ("danger", [239, 68, 68]),
+            ("success", [34, 197, 94]),
+            ("warning", [234, 179, 8]),
+            ("info", [6, 182, 212]),
+            ("custom", [99, 102, 241]),
+        ] {
+            if name == "custom" && matches!(row, "rounded" | "square") {
+                continue;
+            }
+            let mut tag = selector(&format!("tag-{row}-{name}"), ElementRole::Text);
+            tag.border = Some(BorderSample {
+                colors: vec![color],
+                tolerance: 10,
+            });
+            required.push(tag);
+        }
+    }
     WindowRequest {
-        required: ids.iter().map(|id| text(id)).collect(),
+        required,
+        collect: vec![
+            collect("panel-title", ElementRole::Text),
+            collect("tag-", ElementRole::Text),
+            collect("tag-", ElementRole::Image),
+            collect("tag-", ElementRole::Button),
+        ],
         ..WindowRequest::default()
     }
 }
 
-fn widths(view: &WindowObservation) -> TagWidths {
-    TagWidths {
-        size: view.elements[SIZE].text.clone(),
-        filled: view.elements[FILLED]
-            .bounds
-            .expect("Measure filled tag")
-            .width,
-        outline: view.elements[OUTLINE]
-            .bounds
-            .expect("Measure outline tag")
-            .width,
-        labels: [FILLED, OUTLINE].map(|id| view.elements[id].text.clone()),
+fn item(view: &WindowObservation, id: &str) -> Item {
+    let node = &view.elements[id];
+    if node.border.is_some() {
+        let status = if node.text == "Tag" {
+            "primary".to_owned()
+        } else {
+            node.text.to_ascii_lowercase()
+        };
+        assert_eq!(
+            id.rsplit('-').next(),
+            Some(status.as_str()),
+            "Status name for {id}"
+        );
+    }
+    let bounds = node.bounds.expect("Measure the visible element");
+    Item {
+        label: node.text.clone(),
+        edge: node.border,
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width,
+        height: bounds.height,
     }
 }
 
-fn ordered_labels(tags: impl Iterator<Item = (ElementBounds, String)>) -> Vec<String> {
-    let mut items = tags.collect::<Vec<_>>();
-    items.sort_by(|(a, _), (b, _)| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
-    items.into_iter().map(|(_, label)| label).collect()
+fn ordered(view: &WindowObservation, prefix: &str) -> Vec<Item> {
+    let mut items = view
+        .elements
+        .keys()
+        .filter(|id| id.starts_with(prefix))
+        .map(|id| item(view, id))
+        .collect::<Vec<_>>();
+    items.sort_by(|a, b| a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x)));
+    items
 }
 
-fn ordered(view: &WindowObservation, names: &[String]) -> Vec<String> {
-    ordered_labels(names.iter().map(|id| {
-        let tag = &view.elements[id];
-        let bounds = tag.bounds.expect("Locate the tag");
-        (bounds, tag.text.clone())
-    }))
-}
-
-async fn compare(driver: &mut DesktopDriver, rows: [&str; 2], custom: bool) -> LabelLists {
-    driver.open_example(Example::Tag).await;
-    let mut names = vec![
-        "primary",
-        "secondary",
-        "danger",
-        "success",
-        "warning",
-        "info",
-    ];
-    if custom {
-        names.push("custom");
+fn gallery(view: &WindowObservation) -> Gallery {
+    let headings = ordered(view, "tag-heading-");
+    let groups = [
+        "tag-filled-",
+        "tag-outline-",
+        "tag-rounded-",
+        "tag-square-",
+        "tag-color-",
+    ]
+    .map(|prefix| ordered(view, prefix));
+    let mut icons = Vec::new();
+    let mut actions = Vec::new();
+    let tag_elements = view
+        .elements
+        .iter()
+        .filter(|(id, _)| id.starts_with("tag-"));
+    let count = tag_elements.clone().count();
+    for (id, node) in tag_elements {
+        match node.role {
+            Some(ElementRole::Image) => icons.push(id.clone()),
+            Some(ElementRole::Button) => actions.push(id.clone()),
+            _ => {}
+        }
     }
-    let [first, second] = rows.map(|row| {
-        names
-            .iter()
-            .map(|name| format!("tag-{row}-{name}"))
-            .collect::<Vec<_>>()
-    });
-    let view = driver
-        .observe(WindowRequest {
-            required: first.iter().chain(&second).map(|name| text(name)).collect(),
-            absent: if custom {
-                Vec::new()
-            } else {
-                rows.map(|row| text(&format!("tag-{row}-custom"))).to_vec()
-            },
-            ..WindowRequest::default()
-        })
-        .await;
-    LabelLists {
-        first: ordered(&view, &first),
-        second: ordered(&view, &second),
+    let known = headings.len() + groups.iter().map(Vec::len).sum::<usize>() + actions.len();
+    assert_eq!(count, known, "Unexpected Tag content");
+    Gallery {
+        title: view
+            .elements
+            .get("panel-title")
+            .filter(|node| node.role == Some(ElementRole::Text))
+            .and_then(|node| node.bounds)
+            .filter(|bounds| bounds.width > 0.0 && bounds.height > 0.0)
+            .map(|_| item(view, "panel-title")),
+        description: item(view, "panel-description"),
+        size: item(view, SIZE),
+        headings,
+        groups,
+        icons,
+        actions,
     }
 }
 
 impl TagReader for DesktopDriver {
-    async fn catalog_section(&mut self) -> String {
-        self.observe(request(&["catalog-section-title"]))
-            .await
-            .elements["catalog-section-title"]
-            .text
-            .clone()
+    async fn open_tags(&mut self) -> Gallery {
+        let panel = self.open_example(Example::Tag).await;
+        gallery(
+            &self
+                .observe(WindowRequest {
+                    window: Some(panel.window),
+                    ..request()
+                })
+                .await,
+        )
     }
 
-    async fn open_tags(&mut self) -> TagExamples {
-        self.open_example(Example::Tag).await;
-        let view = self.observe(request(&[FILLED, OUTLINE])).await;
-        let filled = &view.elements[FILLED];
-        let outline = &view.elements[OUTLINE];
-        let upper = filled.bounds.expect("Locate the filled danger tag");
-        let lower = outline.bounds.expect("Locate the outline danger tag");
-        TagExamples {
-            separate_rows: upper.y + upper.height <= lower.y,
-            filled: filled.text.clone(),
-            outline: outline.text.clone(),
-        }
-    }
-
-    async fn open_styles(&mut self) -> LabelLists {
-        compare(self, ["filled", "outline"], true).await
-    }
-
-    async fn open_shapes(&mut self) -> LabelLists {
-        compare(self, ["rounded", "square"], false).await
-    }
-
-    async fn open_colors(&mut self) -> Vec<String> {
-        self.open_example(Example::Tag).await;
+    async fn size_menu(&mut self) -> Vec<String> {
         let view = self
             .observe(WindowRequest {
-                collect: vec![ElementCollection {
-                    id_prefix: "tag-color-".into(),
-                    role: ElementRole::Text,
-                }],
+                steps: vec![WindowStep::Press { id: SIZE.into() }],
+                required: ["xsmall", "small", "medium", "large"]
+                    .map(|size| selector(&format!("tag-size-{size}"), ElementRole::Button))
+                    .to_vec(),
+                collect: vec![collect("tag-size-", ElementRole::Button)],
                 ..WindowRequest::default()
             })
             .await;
-        ordered_labels(view.elements.into_values().map(|tag| {
-            let bounds = tag.bounds.expect("Locate the color tag");
-            (bounds, tag.text)
-        }))
+        ordered(&view, "tag-size-")
+            .into_iter()
+            .map(|item| item.label)
+            .collect()
     }
 
-    async fn open_and_measure(&mut self) -> TagWidths {
-        self.open_example(Example::Tag).await;
-        widths(&self.observe(request(&[SIZE, FILLED, OUTLINE])).await)
-    }
-
-    async fn resize(&mut self, size: TagSize, previous_size: &str) -> TagWidths {
-        let id = match size {
-            TagSize::ExtraSmall => "tag-size-xsmall",
-            TagSize::Small => "tag-size-small",
-            TagSize::Medium => "tag-size-medium",
-            TagSize::Large => "tag-size-large",
-        };
-        let view = self
-            .observe(WindowRequest {
-                steps: vec![WindowStep::Press { id: id.into() }],
-                text_change: Some(TextChange {
-                    id: SIZE.into(),
-                    previous: previous_size.into(),
-                }),
-                ..request(&[SIZE, FILLED, OUTLINE])
-            })
-            .await;
-        widths(&view)
+    async fn choose(&mut self, size: &str, previous: &str) -> Gallery {
+        gallery(
+            &self
+                .observe(WindowRequest {
+                    steps: vec![WindowStep::Press {
+                        id: format!("tag-size-{}", size.to_ascii_lowercase()),
+                    }],
+                    text_change: Some(TextChange {
+                        id: SIZE.into(),
+                        previous: previous.into(),
+                    }),
+                    ..request()
+                })
+                .await,
+        )
     }
 }

@@ -7,11 +7,7 @@ use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
-use core::{
-    fmt,
-    num::{NonZeroU32, NonZeroUsize},
-    str::FromStr,
-};
+use core::{fmt, num::NonZeroUsize, str::FromStr};
 
 use foundation_ui_traits::{Html, HtmlText};
 
@@ -701,7 +697,9 @@ impl TimeField {
             TimeSegment::Second => (&mut self.value.second, 60),
         };
         let next = (i32::from(*selected) + i32::from(delta)).rem_euclid(base);
-        let next = u8::try_from(next).expect("Time segment is at most 59");
+        let Ok(next) = u8::try_from(next) else {
+            return false;
+        };
         let changed = next != *selected;
         *selected = next;
         self.draft = None;
@@ -890,7 +888,13 @@ impl TimeField {
     #[must_use]
     pub fn render(&self) -> Html {
         let value = self.draft.clone().unwrap_or_else(|| self.display());
-        field(&self.name, &self.label, value, &self.action, self.enabled)
+        field(
+            self.name.clone(),
+            &self.label,
+            value,
+            self.action.clone(),
+            self.enabled,
+        )
     }
 }
 
@@ -1056,8 +1060,7 @@ impl ColorPicker {
         channels_enabled: bool,
     ) -> Html {
         let mut picker = self.render(swatches);
-        let range = SliderRange::new(0, u32::from(u8::MAX), NonZeroU32::MIN)
-            .expect("The color channel range has 256 values");
+        let range = SliderRange::COLOR_CHANNEL;
         picker.children.extend(
             [
                 (ColorChannel::Red, labels.red),
@@ -1206,10 +1209,10 @@ impl OtpInput {
     #[must_use]
     pub fn render(&self) -> Html {
         let mut control = field(
-            &self.name,
+            self.name.clone(),
             &self.label,
             "•".repeat(self.entered()),
-            &self.action,
+            self.action.clone(),
             self.enabled,
         );
         control.attributes.push((
@@ -1221,15 +1224,15 @@ impl OtpInput {
 }
 
 fn field(
-    name: &Cow<'static, str>,
+    name: Cow<'static, str>,
     label: &HtmlText,
     value: String,
-    action: &Cow<'static, str>,
+    action: Cow<'static, str>,
     enabled: bool,
 ) -> Html {
-    let input = TextInput::new(name.clone(), label.clone());
+    let input = TextInput::new(name, label.clone());
     if enabled {
-        input.with_submit(action.clone()).render(value)
+        input.with_submit(action).render(value)
     } else {
         let mut input = input.render(value);
         input.attributes.push(("enabled".into(), "false".into()));

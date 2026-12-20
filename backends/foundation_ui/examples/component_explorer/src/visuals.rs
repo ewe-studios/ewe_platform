@@ -105,6 +105,38 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/shares.png"),
     ),
     (
+        "/explorer-media/star.svg",
+        include_bytes!("../web/explorer-media/star.svg"),
+    ),
+    (
+        "/explorer-media/close.svg",
+        include_bytes!("../web/explorer-media/close.svg"),
+    ),
+    (
+        "/explorer-media/select-search.svg",
+        include_bytes!("../web/explorer-media/select-search.svg"),
+    ),
+    (
+        "/explorer-media/chevron-down.svg",
+        include_bytes!("../web/explorer-media/chevron-down.svg"),
+    ),
+    (
+        "/explorer-media/ellipsis.svg",
+        include_bytes!("../web/explorer-media/ellipsis.svg"),
+    ),
+    (
+        "/explorer-media/chevron-right.svg",
+        include_bytes!("../web/explorer-media/chevron-right.svg"),
+    ),
+    (
+        "/explorer-media/chevron-left.svg",
+        include_bytes!("../web/explorer-media/chevron-left.svg"),
+    ),
+    (
+        "/explorer-media/star-fill.svg",
+        include_bytes!("../web/explorer-media/star-fill.svg"),
+    ),
+    (
         "/explorer-media/search.svg",
         include_bytes!("../web/explorer-media/search.svg"),
     ),

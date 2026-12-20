@@ -24,7 +24,7 @@ pub struct Package {
     pub dependents: BTreeSet<String>,
     pub external: BTreeSet<String>,
     pub direct_deps: BTreeSet<String>,
-    features: Option<BTreeSet<String>>,
+    features: Option<BTreeMap<String, Vec<String>>>,
 }
 pub struct Workspace {
     pub root: PathBuf,
@@ -54,7 +54,6 @@ struct MetadataPackage {
 struct Dependency {
     name: String,
     rename: Option<String>,
-    optional: bool,
 }
 #[derive(Deserialize)]
 struct Resolve {
@@ -203,17 +202,6 @@ impl Metadata {
                 .iter()
                 .flat_map(|d| std::iter::once(d.name.clone()).chain(d.rename.clone()))
                 .collect();
-            let features = pkg
-                .features
-                .keys()
-                .cloned()
-                .chain(
-                    pkg.dependencies
-                        .iter()
-                        .filter(|d| d.optional)
-                        .map(|d| d.rename.as_ref().unwrap_or(&d.name).clone()),
-                )
-                .collect();
             packages.insert(
                 pkg.name.clone(),
                 Package {
@@ -230,7 +218,7 @@ impl Metadata {
                     needs_llama,
                     external,
                     direct_deps,
-                    features: Some(features),
+                    features: Some(pkg.features.clone()),
                     dependents: BTreeSet::new(),
                 },
             );

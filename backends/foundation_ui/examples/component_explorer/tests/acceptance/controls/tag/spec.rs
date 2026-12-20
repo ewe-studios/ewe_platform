@@ -21,81 +21,87 @@ where
 
     #[scenario]
     #[valtron::test]
-    pub async fn danger_reads_the_same_on_filled_and_outline_tags(&mut self) {
-        self.tags.given_i_am_in_the_component_catalog().await;
-        self.tags.when_i_open_the_tag_examples().await;
-        self.tags.then_the_filled_tag_reads("Danger");
-        self.tags.then_the_outline_tag_reads("Danger");
-        self.tags.then_the_tags_appear_in_separate_rows();
+    pub async fn open_tag_with_aligned_default_and_outline_rows(&mut self) {
+        let page = self.tags.open().await;
+        for (filled, outline) in page.groups[0].iter().zip(&page.groups[1]) {
+            assert_eq!(filled.x, outline.x);
+            assert_eq!(filled.width, outline.width);
+            TagDsl::<F::ProtocolDriver>::matching_edges(filled, outline);
+        }
     }
     #[scenario]
     #[valtron::test]
-    pub async fn filled_and_outline_examples_include_the_custom_label(&mut self) {
-        self.tags.given_i_am_in_the_component_catalog().await;
-        self.tags
-            .when_i_compare_the_filled_and_outline_examples()
-            .await;
-        self.tags.then_the_filled_labels_end_with_custom();
-        self.tags.then_the_outline_labels_end_with_custom();
+    pub async fn compare_the_six_matching_labels(&mut self) {
+        let page = self.tags.open().await;
+        for (rounded, square) in page.groups[2].iter().zip(&page.groups[3]) {
+            assert_eq!(rounded.label, square.label);
+            assert_eq!(rounded.x, square.x);
+            assert_eq!(rounded.width, square.width);
+            TagDsl::<F::ProtocolDriver>::matching_edges(rounded, square);
+        }
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn rounded_and_square_tags_keep_the_same_status_labels(&mut self) {
-        self.tags.given_i_am_in_the_component_catalog().await;
-        self.tags.when_i_read_the_rounded_and_square_labels().await;
-        self.tags.then_the_rounded_row_shows_the_six_status_labels();
-        self.tags.then_the_square_row_shows_the_six_status_labels();
+    pub async fn choose_small_then_extra_small(&mut self) {
+        let page = self.tags.open().await;
+        let small = self.tags.choose(&page, "Small").await;
+        TagDsl::<F::ProtocolDriver>::smaller(&small, &page);
+        let tiny = self.tags.choose(&small, "XSmall").await;
+        TagDsl::<F::ProtocolDriver>::same_layout(&small, &tiny);
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn the_color_examples_name_each_color_except_gray(&mut self) {
-        self.tags.given_i_am_in_the_component_catalog().await;
-        self.tags.when_i_read_the_color_examples().await;
-        self.tags.then_i_see_the_eighteen_color_names_in_order();
+    pub async fn compare_the_visible_headings_and_description(&mut self) {
+        let page = self.tags.open().await;
+        let title = page
+            .title
+            .as_ref()
+            .expect("Missing panel-title with Text role and visible bounds");
+        assert_eq!(title.label, "Tag");
+        assert_eq!(title.x, page.description.x);
+        assert!(title.y + title.height <= page.description.y);
+        assert_eq!(page.description.x, page.headings[0].x);
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn large_tags_keep_the_danger_label(&mut self) {
-        self.tags.given_the_tags_start_at_medium().await;
-        self.tags.when_i_choose_large_tags().await;
-        self.tags.then_the_selected_size_reads("Size: Large");
-        self.tags.then_both_danger_tags_grow();
-        self.tags.then_both_danger_tags_keep_their_text();
+    pub async fn custom_ends_only_default_and_outline(&mut self) {
+        let page = self.tags.open().await;
+        let positions = page
+            .groups
+            .iter()
+            .enumerate()
+            .flat_map(|(row, items)| {
+                items
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, tag)| tag.label == "Custom")
+                    .map(move |(column, _)| (row, column))
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(positions, [(0, 6), (1, 6)]);
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn small_tags_keep_the_danger_label(&mut self) {
-        self.tags.given_the_tags_start_at_medium().await;
-        self.tags.when_i_choose_small_tags().await;
-        self.tags.then_the_selected_size_reads("Size: Small");
-        self.tags.then_both_danger_tags_shrink();
-        self.tags.then_both_danger_tags_keep_their_text();
+    pub async fn choose_large_then_restore_medium(&mut self) {
+        let page = self.tags.open().await;
+        let large = self.tags.choose(&page, "Large").await;
+        TagDsl::<F::ProtocolDriver>::smaller(&page, &large);
+        let restored = self.tags.choose(&large, "Medium").await;
+        TagDsl::<F::ProtocolDriver>::same_layout(&restored, &page);
     }
-
     #[scenario]
     #[valtron::test]
-    pub async fn extra_small_tags_keep_the_danger_label(&mut self) {
-        self.tags.given_the_tags_start_at_medium().await;
-        self.tags.when_i_choose_extra_small_tags().await;
-        self.tags.then_the_selected_size_reads("Size: XSmall");
-        self.tags.then_both_danger_tags_shrink();
-        self.tags.then_both_danger_tags_keep_their_text();
-    }
-
-    #[scenario]
-    #[valtron::test]
-    pub async fn medium_restores_the_original_tag_size(&mut self) {
-        self.tags.given_i_have_enlarged_the_tags().await;
-        self.tags.when_i_choose_medium_tags().await;
-        self.tags.then_the_selected_size_reads("Size: Medium");
-        self.tags
-            .then_both_danger_tags_return_to_their_original_widths();
-        self.tags.then_both_danger_tags_keep_their_text();
+    pub async fn read_colors_across_wrapped_lines(&mut self) {
+        let page = self.tags.open().await;
+        let colors = &page.groups[4];
+        for item in &colors[..10] {
+            assert_eq!(item.y, colors[0].y);
+        }
+        for item in &colors[10..] {
+            assert_eq!(item.y, colors[10].y);
+        }
+        assert!(colors[10].y > colors[0].y);
+        assert_eq!(colors[10].x, colors[0].x);
     }
 }
-
-pub(super) use tag_cases;
+pub(super) use tag_cases as cases;

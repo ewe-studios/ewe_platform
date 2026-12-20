@@ -815,7 +815,7 @@ async fn verify_stalled_download(
     let mut peak = 0;
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.unwrap();
-        assert!(!chunk.is_empty());
+        assert_ne!(chunk, [] as [u8; 0]);
         let end = consumed + chunk.len();
         assert_eq!(chunk, expected[consumed..end]);
 
@@ -1039,7 +1039,7 @@ async fn provider_native_r2_ungated_download_bounds_read_ahead() {
             break;
         };
         let chunk = chunk.unwrap();
-        assert!(!chunk.is_empty());
+        assert_ne!(chunk, [] as [u8; 0]);
         assert!(chunk.len() <= batch_size);
         let end = consumed + chunk.len();
         assert_eq!(chunk, expected[consumed..end]);
