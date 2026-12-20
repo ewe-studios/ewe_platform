@@ -151,9 +151,15 @@ fn check(page: &Page, reporting: bool, size: &str) {
         &[
             ("workspace-title", "Workspace settings saved"),
             ("workspace-message", "Your workspace is ready for the team."),
-            ("members", "12 members have access"),
+            ("members", "12 members"),
             ("billing", "Billing remains with the workspace owner"),
         ],
+    );
+    let access = r.part("members-access", Part::Text, "have access");
+    let members = &page["members"];
+    assert!(
+        (members.y - access.y).abs() <= 1. && members.x + members.width <= access.x,
+        "Keep the membership sentence on one line"
     );
     r.section(
         "variants",
@@ -296,40 +302,46 @@ impl<'a, D: AlertDriver> Alerts<'a, D> {
         }
         assert_eq!(menu.keys().filter(|k| k.starts_with("size-")).count(), 4);
     }
-    pub(super) async fn sizes(&mut self) {
+    async fn choose(&mut self, start: &str, choice: &str) -> Page {
+        self.menu(start).await;
+        let (id, _) = SIZES
+            .iter()
+            .find(|(_, name)| *name == choice)
+            .expect("Find the requested size");
+        let page = self.driver.press(id).await;
+        check(&page, true, choice);
+        page
+    }
+
+    pub(super) async fn change_size(&mut self, start: &str, choice: &str) {
         let initial = self.open().await;
         let pitch = |p: &Page| p["import-message"].y - p["update-message"].y;
-        let mut previous = pitch(&initial);
-        let mut current = "Medium";
-        for index in [1, 0, 3, 2] {
-            self.menu(current).await;
-            let (id, name) = SIZES[index];
-            let page = self.driver.press(id).await;
-            check(&page, true, name);
-            if name == "Large" {
-                assert!(pitch(&page) > previous);
-            } else {
-                assert!(pitch(&page) < previous);
-            }
-            let padding_change = match name {
-                "Small" | "XSmall" => -4.,
-                "Large" => 4.,
-                _ => 0.,
-            };
-            for (key, item) in page.iter().filter(|(key, _)| key.ends_with("-icon")) {
-                let displacement = item.x - initial[key].x;
-                assert!(
-                    (displacement - padding_change).abs() <= 1.,
-                    "{key} {name} padding"
-                );
-            }
-            if name == "Medium" {
-                assert_eq!(pitch(&page), pitch(&initial));
-            }
-            current = name;
-            previous = pitch(&page);
+        let previous = if start == "Medium" {
+            pitch(&initial)
+        } else {
+            pitch(&self.choose("Medium", start).await)
+        };
+        let page = self.choose(start, choice).await;
+        if choice == "Large" {
+            assert!(pitch(&page) > previous);
+        } else {
+            assert!(pitch(&page) < previous);
         }
-        self.menu(current).await;
+        let offset = match choice {
+            "Small" | "XSmall" => -4.,
+            "Large" => 4.,
+            _ => 0.,
+        };
+        for (key, item) in page.iter().filter(|(key, _)| key.ends_with("-icon")) {
+            assert!(
+                (item.x - initial[key].x - offset).abs() <= 1.,
+                "{key} {choice} padding"
+            );
+        }
+        if choice == "Medium" {
+            assert_eq!(pitch(&page), pitch(&initial));
+        }
+        self.menu(choice).await;
     }
 }
 

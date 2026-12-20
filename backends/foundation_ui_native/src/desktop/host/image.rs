@@ -59,6 +59,22 @@ pub(super) fn render(
                     .external_path(file.to_owned())
                     .size_full()
                     .text_color(color);
+                let glyph = if let Some(angle) = node
+                    .name()
+                    .filter(|_| has_class(node, "accordion-chevron"))
+                    .and_then(|name| surface.disclosures.render_angle(name))
+                {
+                    let base = if node.image_source() == Some("chevron-up") {
+                        std::f32::consts::PI
+                    } else {
+                        0.
+                    };
+                    glyph.with_transformation(gpui::Transformation::rotate(gpui::Radians(
+                        angle - base,
+                    )))
+                } else {
+                    glyph
+                };
                 return image.child(glyph).into_any_element();
             }
         }

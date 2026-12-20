@@ -786,6 +786,14 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         "explorer-detail-back explorer-desktop-detail-back".to_owned()
     };
+    let (header_class, title_class) = if panel.key == "AlertDialog" {
+        (
+            "explorer-detail-header kit-confirm-header",
+            "explorer-desktop-detail-title kit-confirm-page-title",
+        )
+    } else {
+        ("explorer-detail-header", "explorer-desktop-detail-title")
+    };
     let description_class = if panel.key == "Alert" {
         "explorer-detail-description kit-alert-intro"
     } else {
@@ -811,9 +819,9 @@ fn desktop_panel_detail<const SERVER: bool>(
     };
     foundation_ui_runtime::html! {
         <Stack id="panel-detail-main" class="explorer-detail-main">
-            <Stack id="panel-detail-heading" class="explorer-detail-header">
+            <Stack id="panel-detail-heading" class={header_class}>
                 <Stack class="explorer-detail-header-copy">
-                    <SheetTitle id="panel-title" class="explorer-desktop-detail-title">{title}</SheetTitle>
+                    <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
                     <Text id="panel-description" class={description_class}>{description}</Text>
                 </Stack>
                 <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
@@ -961,7 +969,15 @@ fn panel_detail<const SERVER: bool>(
 fn gallery_controls(key: &str) -> bool {
     matches!(
         key,
-        "Alert" | "Tag" | "Tooltip" | "Kbd" | "Pagination" | "Rating" | "Select"
+        "Accordion"
+            | "Alert"
+            | "AlertDialog"
+            | "Tag"
+            | "Tooltip"
+            | "Kbd"
+            | "Pagination"
+            | "Rating"
+            | "Select"
     )
 }
 

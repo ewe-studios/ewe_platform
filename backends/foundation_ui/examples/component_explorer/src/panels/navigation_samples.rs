@@ -1,5 +1,7 @@
 //! Demonstrate desktop workspace controls with independent named state.
 
+mod accordion;
+
 use std::num::NonZeroUsize;
 
 use foundation_context::Ctx;
@@ -9,10 +11,9 @@ use foundation_ui::{
         dock::{DockEdge, DockGroup, DockLayout},
         menus::{Menu, MenuCommand, MenuEntry},
         navigation::{
-            Accordion, AccordionItem, Breadcrumb, BreadcrumbItem, Collapsible, DockRegion,
-            GridCell, GridLayout, GridTile, GroupBox, NavigationTab, Resizable, RevealTabFocus,
-            Separator, SeparatorAxis, Shell, Sidebar, SidebarEntry, SidebarGroup, SidebarMode,
-            StatusBar, Tabs, Welcome,
+            Breadcrumb, BreadcrumbItem, Collapsible, DockRegion, GridCell, GridLayout, GridTile,
+            GroupBox, NavigationTab, Resizable, RevealTabFocus, Separator, SeparatorAxis, Shell,
+            Sidebar, SidebarEntry, SidebarGroup, SidebarMode, StatusBar, Tabs, Welcome,
         },
         Button, Switch, Tab, TextInput,
     },
@@ -41,9 +42,7 @@ use crate::document::{input_error, with_state, Document};
     reason = "The controls store independent sample choices"
 )]
 pub(super) struct State {
-    accordion: Accordion,
-    accordion_multiple: bool,
-    accordion_notices: bool,
+    accordion: accordion::Gallery,
     breadcrumb_documents: bool,
     outer_open: bool,
     inner_open: bool,
@@ -69,9 +68,7 @@ pub(super) struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
-            accordion: Accordion::new("accordion-sample", false),
-            accordion_multiple: false,
-            accordion_notices: false,
+            accordion: accordion::Gallery::default(),
             breadcrumb_documents: false,
             outer_open: false,
             inner_open: false,
@@ -128,19 +125,7 @@ impl Family for Navigation {
     ) -> Result<Update, ErrorTrace<ActionError>> {
         let state = &mut doc.panel_state.navigation;
         match (key, command) {
-            ("Accordion", "rich" | "plain") => {
-                let items = accordion_items::<false>(state);
-                state.accordion.toggle(&items, command);
-            }
-            ("Accordion", "mode") => {
-                state.accordion_multiple = !state.accordion_multiple;
-                state.accordion = Accordion::new("accordion-sample", state.accordion_multiple);
-            }
-            ("Accordion", "reset") => {
-                state.accordion = Accordion::new("accordion-sample", false);
-                state.accordion_multiple = false;
-                state.accordion_notices = false;
-            }
+            ("Accordion", command) => state.accordion.change(command)?,
             ("Breadcrumb", "documents") => state.breadcrumb_documents = true,
             ("Breadcrumb", "home" | "reset") => state.breadcrumb_documents = false,
             ("Collapsible", "outer") => state.outer_open = !state.outer_open,
@@ -234,14 +219,14 @@ fn tab<const SERVER: bool>(key: &str, command: &str, label: impl Into<HtmlText>)
 fn render<const SERVER: bool>(
     doc: &Document,
     ctx: &Ctx,
-    _: MountSurface,
+    surface: MountSurface,
     site: Site,
     key: &'static str,
 ) -> Html {
     let state = &doc.panel_state.navigation;
     let detail = matches!(site, Site::Detail);
     let demo = match key {
-        "Accordion" => accordion::<SERVER>(state, ctx, detail),
+        "Accordion" => return state.accordion.render::<SERVER>(detail, surface),
         "Breadcrumb" => breadcrumb::<SERVER>(state, ctx, doc.locale().direction() == "rtl"),
         "Collapsible" => collapsible::<SERVER>(state, ctx),
         "Dock" => dock::<SERVER>(state, ctx, detail),
@@ -272,55 +257,6 @@ fn toggle<const SERVER: bool>(name: &'static str, label: &'static str, checked: 
         checked,
         enabled: true,
     })
-}
-
-fn accordion_items<const SERVER: bool>(state: &State) -> [AccordionItem; 3] {
-    [
-        AccordionItem::new(
-            "plain",
-            Collapsible::new(
-                "accordion-plain-row",
-                "accordion-plain-content",
-                button::<SERVER>("Accordion", "plain", "Getting started"),
-            ),
-            foundation_ui_runtime::html! { <Text>Open a workspace to get started.</Text> },
-        ),
-        AccordionItem::new(
-            "rich",
-            Collapsible::new(
-                "accordion-rich-row",
-                "accordion-rich-content",
-                button::<SERVER>("Accordion", "rich", "Notifications"),
-            ),
-            toggle::<SERVER>(
-                "accordion-notices",
-                "Workspace notices",
-                state.accordion_notices,
-            ),
-        ),
-        AccordionItem::new(
-            "locked",
-            Collapsible::new(
-                "accordion-locked-row",
-                "accordion-locked-content",
-                button::<SERVER>("Accordion", "locked", "Locked"),
-            ),
-            foundation_ui_runtime::html! { <Text>Unavailable settings</Text> },
-        )
-        .with_enabled(false),
-    ]
-}
-
-fn accordion<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
-    let sample = state.accordion.render(&accordion_items::<SERVER>(state));
-    let mode = detail.then(|| {
-        b::<SERVER>(
-            "Accordion",
-            "mode",
-            foundation_i18n::text!(ctx, "Toggle multiple selection"),
-        )
-    });
-    foundation_ui_runtime::html! { <Stack spacing="8">{sample}{mode}</Stack> }
 }
 
 fn breadcrumb<const SERVER: bool>(state: &State, ctx: &Ctx, rtl: bool) -> Html {
@@ -1259,7 +1195,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Accordion",
         |ctx| foundation_i18n::text!(ctx, "Accordion"),
-        |ctx| foundation_i18n::text!(ctx, "Open a named section and reach its settings."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "The accordion uses collapse internally to make it collapsible."
+            )
+        },
         "workspace-return",
         Category::Navigation,
         [render::<false>, render::<true>],
@@ -1397,7 +1338,8 @@ fn apply_navigation_field<const SERVER: bool, S>(
         ("Sidebar", "sidebar-models-notifications"),
         ("Sidebar", "sidebar-documentation-notifications"),
         ("Sidebar", "sidebar-settings-notifications"),
-        ("Accordion", "accordion-notices"),
+        ("Accordion", "accordion-switch"),
+        ("Accordion", "accordion-checkbox"),
         ("Dock", "dock-split-target"),
         ("Dock", "dock-explorer"),
         ("GridLayout", "grid-layout-target"),
@@ -1423,8 +1365,8 @@ fn apply_navigation_field<const SERVER: bool, S>(
             ) => {
                 state.sidebar.notifications = checked_input(&event.input_value)?;
             }
-            ("accordion-notices", "change") => {
-                state.accordion_notices = checked_input(&event.input_value)?;
+            ("accordion-switch" | "accordion-checkbox", "change") => {
+                checked_input(&event.input_value)?;
             }
             ("dock-split-target", "tap") => {
                 state

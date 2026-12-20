@@ -11,6 +11,12 @@ macro_rules! target_names {
     };
 }
 
+#[path = "../acceptance/controls/accordion/mod.rs"]
+mod accordion;
+#[path = "../acceptance/controls/alert/simulated.rs"]
+mod alert;
+#[path = "../acceptance/controls/alert_dialog/mod.rs"]
+mod alert_dialog;
 #[path = "../acceptance/controls/avatar/mod.rs"]
 mod avatar;
 #[path = "../integration/panels/avatar_simulated_desktop.rs"]
@@ -131,6 +137,8 @@ mod settings_workflows;
 mod sidebar;
 #[path = "../integration/panels/sidebar_simulated_desktop.rs"]
 mod sidebar_integration;
+#[path = "../infra/simulated_alert_dialog.rs"]
+mod simulated_alert_dialog;
 #[path = "../infra/simulated_avatar.rs"]
 mod simulated_avatar;
 #[path = "../infra/simulated_badge.rs"]

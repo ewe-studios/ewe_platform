@@ -1,6 +1,6 @@
 # Alert — styled component plan
 
-The prior plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
+The owner approves the revised Alert plans. The [gallery plan](03-story.md) gives the desktop checks for issue 2731.
 
 [Feature](../features/02-styled-component.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 

@@ -1,6 +1,6 @@
 # Attachment — gallery acceptance plan
 
-The prior plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
+The owner approves the component review and implementation sequence on 20 December 2026.
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
@@ -25,3 +25,20 @@ Record the host, inputs, observed results and action counts. Attach captures for
 Run the [writing check](../checks/01-coverage/check.md) separately.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Desktop audit for issue 2750
+
+Revision `eed85d97f` shows one draft file. Keep draft commands separate from gallery actions.
+The gallery shows fixed samples. Each action produces one message and keeps the sample order and state.
+
+![Light gallery](../../../design/explorer-review/reference/light/05-attachment.jpg)
+![Lower sections](../../../design/explorer-review/reference/light/05-attachment-page2.jpg)
+![Dark gallery](../../../design/explorer-review/reference/dark/05-attachment.jpg)
+
+1. Use the [measured sections](../checks/04-acceptance/visuals.md) and the named targets from the gallery examples.
+2. Keep the eight Composer items in one horizontal row. Show the clipped edges and hover actions.
+3. Distinguish the two 62 percent indicators from the upload with unknown duration.
+4. Test Open and the preview surface separately. Preserve the file after retry and removal.
+5. Compare the four file sizes and the custom tile with the lower section image.
+6. Register each gallery check in both modes. Keep the draft checks for removal during retry and late completion.
+7. Record actual Mac captures and list any unverified motion or paint details.

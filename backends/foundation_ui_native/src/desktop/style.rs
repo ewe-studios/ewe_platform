@@ -12,6 +12,7 @@ const LARGE_WIDTH: f32 = 1568.0;
 #[derive(Clone, Copy)]
 pub(super) struct Viewport {
     pub(super) width: f32,
+    pub(super) height: f32,
     pub(super) dark: bool,
 }
 
@@ -214,6 +215,7 @@ pub(super) fn apply<E: Styled>(
                 {
                     element.h_full()
                 }
+                "text-overflow" if value == "ellipsis" => element.truncate(),
                 "text-align" if value == "center" => element.text_center(),
                 "text-align" if value == "right" => element.text_right(),
                 "width-share" if viewport.width >= MEDIUM_WIDTH => match value.parse::<f32>() {
