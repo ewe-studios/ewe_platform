@@ -153,7 +153,11 @@ Inspect both provider scopes and staging roots for remnants. Then remove the dis
 The [credential-free harness check](../../examples/cf-sandbox-demo/test/named-workload-registries.sh)
 runs in the local Worker check. It verifies registry and credential selection and cleanup after an interrupted run.
 
-On macOS, local preparation passes for JavaScript, JavaScript with WebAssembly, and Rust.
+On macOS, local preparation passes with Wrangler 4.170.0 for JavaScript and JavaScript with a separate WebAssembly module.
+The Rust adapter passes with `worker-build` 0.8.7 and the pinned lockfile.
+Two optimized Rust fixtures use the same Cargo package name and version.
+Each builds in its own source snapshot with the default target directory.
+Each compiled fixture returns its own expected response. [Issue #2705](https://github.com/ewe-studios/ewe_platform/issues/2705)
 The Kiri guest runs both private Python services and returns a different reply for each owner.
 The local check rejects foreign requests and stops both services.
 The hosted Python check passes for both owners.

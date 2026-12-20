@@ -23,3 +23,7 @@ Add durable pending receipt discovery and explicit abandon. Restore the native d
 ## 4 · active
 
 Eight native tests pass with locked dependencies. They cover two owners, separate modules, interruption, cancellation and cleanup. The broader run stalls in the external root file system check.
+
+## 5 · verifying
+
+Eight focused native tests pass on macOS. The wider run passes 200 tests and finds one outdated procedure count. The server worker corrects that count. Fix three test style findings. The wider rerun and lint wait for the shared build lock.

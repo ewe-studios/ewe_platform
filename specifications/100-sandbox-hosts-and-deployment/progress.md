@@ -2992,3 +2992,10 @@ The check covers interrupted receipts, replacement, active selection protection 
 Issue #2697 covers the WebAssembly stream repair. Issue #2700 covers pending receipt recovery.
 The full native suite stalls in the external root filesystem download test. The focused checks do not establish full suite success.
 Both hosted sessions require renewal before the live four-format run. Issue #2694 tracks the separate administrator operation.
+
+## Rust Worker isolation on 20 December 2026
+
+The [operating guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) records successful local JavaScript, WebAssembly and Rust preparation.
+Two optimized Rust builds with matching package names and versions return distinct responses on macOS.
+Issue #2705 covers the difference between the shared test output and the normal isolated snapshots.
+The hosted check still needs fresh owner sessions.

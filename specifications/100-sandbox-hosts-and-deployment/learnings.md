@@ -1981,3 +1981,9 @@ The control plane lists pending receipts separately from inactive scripts that t
 The owner can abandon a pending receipt after the upload ends. The server protects the selected script.
 The client checks each destination before using its local provider credential. The server confirms readiness before selection.
 The WebAssembly fetch client needs the response event type and a wrapped stream to keep the response asynchronous.
+
+## Rust project isolation
+
+The shared output directory in a manual check gives two distinct projects the same compiled Worker.
+The normal builder uses private snapshots. Both examples return the correct reply when each snapshot uses its own default build directory.
+The test removes both temporary build directories after verification.
