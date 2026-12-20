@@ -2,6 +2,11 @@
 
 ## Android bindings and strict Clippy checks
 
+The follow-up branch starts at 4eb5967f7 after the merge of pull request 2673.
+The Select protocol returns a boxed future for the initial observation. All 19 scenarios retain their assertions.
+The Mac passes strict Clippy for all Explorer features and targets. All 15 macro runtime cases pass.
+The Linux check, compiler diagnostics and file watcher tests continue.
+
 Authentication passes the full feature command on macOS. The runner reports 490 passes and two ignored live recovery tests.
 The corrected Explorer frames start at 271 pixels and measure 854 pixels across all 37 samples.
 Both modes match all 68 reference edges. Strict Clippy passes for Authentication, the native renderer and Explorer.

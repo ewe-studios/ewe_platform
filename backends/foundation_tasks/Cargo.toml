@@ -19,7 +19,7 @@ async-channel.workspace = true
 derive_more.workspace = true
 tracing.workspace = true
 foundation_nativeapis = { workspace = true, features = ["signal"] }
-syn = { version = "3", features = ["full"] }
+syn = { version = "2", features = ["full"] }
 
 [dependencies.foundation_nostd]
 path = "../foundation_nostd"
