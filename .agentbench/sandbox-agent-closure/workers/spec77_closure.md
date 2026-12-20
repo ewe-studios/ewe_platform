@@ -43,3 +43,7 @@ Evidence: Specification 77 progress records signed run 49664915875, 48 published
 The latest signed release remains 0.0.10. Verify the fixes when a newer signed package becomes available.
 
 Evidence: Master contains the package repairs from pull request #2644 at f5b0150f3. The published 0.0.10 release predates those repairs.
+
+## 7 · active
+
+The owner directs completion of live verification, signed package checks and Task 08. Resume the assigned verification.

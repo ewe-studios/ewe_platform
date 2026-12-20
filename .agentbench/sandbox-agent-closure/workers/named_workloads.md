@@ -181,3 +181,7 @@ The locked Worker build and the local release fixture pass. The control plane pr
 ## 36 · waiting
 
 The release Worker passes the pending stop and kill checks, the original Access fixture and local owner checks. The updated contract covers 30 methods. Both approved hosted projects require fresh owner sessions. No provider changes run.
+
+## 37 · active
+
+The owner directs completion of live verification, signed package checks and Task 08. Resume the assigned verification.
