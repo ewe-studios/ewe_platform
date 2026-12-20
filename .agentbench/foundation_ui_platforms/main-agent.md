@@ -798,3 +798,7 @@ The local gallery matches all six frames. Both clients use the updated server. A
 ## 186 · active
 
 All 69 Explorer checks pass. Both clients share port 8191. The Mac lock blocks final signed and narrow window captures.
+
+## 187 · active
+
+The Breadcrumb review confirms issue 2588. The Mac lock still prevents the final Badge screen checks.

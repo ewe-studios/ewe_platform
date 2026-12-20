@@ -1,5 +1,10 @@
 # Progress
 
+## Breadcrumb desktop on 20 December 2026
+
+Three workers implement the [Breadcrumb plan](stories/53-breadcrumb/plans/03-story.md#desktop-audit-for-issue-2588).
+[Issue 2588](https://github.com/ewe-studios/ewe_platform/issues/2588) covers both paths and the selection report.
+
 ## Badge desktop on 20 December 2026
 
 [Pull request 2756](https://github.com/ewe-studios/ewe_platform/pull/2756) includes all 48 matching Avatar pairs in the comparison results.

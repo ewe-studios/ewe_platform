@@ -1,5 +1,10 @@
 # Findings
 
+## Breadcrumb desktop on 20 December 2026
+
+The published test rejects Current and requires Reset. Kit permits Current in Interactive.
+Default has no links. Interactive starts without a report. A selection changes the report and keeps the path.
+
 ## Badge desktop on 20 December 2026
 
 Kit draws an outer marker after the lower symbol. Four combinations hide part of the lower symbol.
