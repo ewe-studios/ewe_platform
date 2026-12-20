@@ -3301,3 +3301,20 @@ The owner excludes cross-owner sign-ins from the hosted check. Local synthetic a
 Provider readback confirms removal of the disposable Workers, Access applications, containers, namespaces, and image tags.
 The operator removes both temporary client registries and both model secret files.
 [Hosted positive proof](../83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)
+
+## Linked operator dependency check on 20 December 2026
+
+The prepared operator lock at master `f1a744278` lacks the direct SHA-2 dependency of `foundation_deployment_cloudflare`.
+Cargo stops with status 101 when it checks that lock with `--locked`.
+Regenerate the linked operator lock in a separate source copy.
+The changed lock adds the dependency edge and keeps all package versions.
+Both Linux target checks pass with the prepared source and the corrected lock.
+
+```sh
+cargo run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
+cargo tree --locked --offline --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml --target x86_64-unknown-linux-gnu
+cargo tree --locked --offline --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml --target aarch64-unknown-linux-gnu
+```
+
+The clean checkout still lacks the generated Firecracker sources.
+[Prepared lock issue #2759](https://github.com/ewe-studios/ewe_platform/issues/2759) · [Clean checkout issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577)

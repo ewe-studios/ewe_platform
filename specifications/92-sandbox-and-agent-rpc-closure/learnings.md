@@ -2188,3 +2188,11 @@ The native paired runner uses each disposable Worker's saved owner profile and v
 Distinct model replies check routing. The exact prompt and answer history check upstream state isolation.
 The local paired proof sends a second turn through one owner and checks that both sessions can be removed.
 [Paired personal agent guide](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
+
+## The linked operator has a separate lock file
+
+A direct dependency can already exist in the workspace lock and still change the linked operator graph.
+Regenerate the operator lock when a dependency changes in a crate it uses.
+Check the pinned source first. Then check the locked graph for both Linux targets.
+A clean checkout fails earlier because it lacks the generated monitor and event library sources.
+[Prepared lock issue #2759](https://github.com/ewe-studios/ewe_platform/issues/2759) · [Clean checkout issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577)
