@@ -96,6 +96,14 @@ pub enum WindowStep {
         /// The accessibility identifier.
         id: String,
     },
+    /// Turn the mouse wheel at a named element. Positive notches scroll down.
+    #[cfg(target_os = "linux")]
+    Scroll {
+        /// The identifier of the element under the pointer.
+        id: String,
+        /// Signed number of wheel notches.
+        notches: i16,
+    },
     /// Type text with the keyboard.
     TypeText {
         /// The text to type.

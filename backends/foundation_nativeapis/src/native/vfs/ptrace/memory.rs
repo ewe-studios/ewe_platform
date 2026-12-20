@@ -12,6 +12,10 @@ use crate::shared::vfs::error::{VfsError, VfsResult};
 ///
 /// Reads in 64-byte chunks until a NUL byte is found. Returns the decoded string.
 /// Fails after `max_len` bytes to prevent runaway reads.
+///
+/// # Errors
+///
+/// Returns an error if the string exceeds the limit or the memory read fails.
 pub fn read_tracee_string(pid: nix::unistd::Pid, addr: u64, max_len: usize) -> VfsResult<String> {
     let mut buf = Vec::with_capacity(256);
     let mut pos = addr;
@@ -196,7 +200,7 @@ fn poke_tracee_word(pid: nix::unistd::Pid, addr: u64, word: libc::c_long) -> Vfs
             libc::PTRACE_POKEDATA,
             pid.as_raw(),
             addr as *mut libc::c_void,
-            word as usize as *mut libc::c_void,
+            word as *mut libc::c_void,
         )
     };
     if ret == -1 {
@@ -283,16 +287,18 @@ fn stat_seconds(time: Option<std::time::SystemTime>) -> i64 {
 }
 
 /// The nanosecond part of a timestamp. A missing or pre-epoch time is zero.
-fn stat_nanoseconds(time: Option<std::time::SystemTime>) -> i64 {
+fn stat_nanoseconds(time: Option<std::time::SystemTime>) -> u32 {
     match time.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()) {
-        Some(elapsed) => i64::from(elapsed.subsec_nanos()),
+        Some(elapsed) => elapsed.subsec_nanos(),
         None => 0,
     }
 }
 
 /// Write a `libc::stat` struct to the tracee's memory for `stat`/`fstat`/`lstat` syscalls.
 ///
-/// Uses `nix::sys::stat::Mode` to build the stat struct in a platform-independent way.
+/// # Errors
+///
+/// Returns an error if the memory write fails.
 pub fn write_tracee_stat(
     pid: nix::unistd::Pid,
     addr: u64,
@@ -309,16 +315,6 @@ pub fn write_tracee_stat(
     //   st_mtime (8), st_mtime_nsec (8),
     //   st_ctime (8), st_ctime_nsec (8),
     //   __unused[3] (8*3) = total 144 bytes
-
-    let mode = match meta.file_type {
-        VfsFileType::Regular => libc::S_IFREG,
-        VfsFileType::Directory => libc::S_IFDIR,
-        VfsFileType::Symlink => libc::S_IFLNK,
-    } as u32
-        | meta.permissions;
-
-    let size = meta.size as i64;
-    let blocks = (meta.size + 511) / 512;
 
     #[repr(C)]
     #[derive(Copy, Clone)]
@@ -343,6 +339,15 @@ pub fn write_tracee_stat(
         _unused: [i64; 3],
     }
 
+    let mode = match meta.file_type {
+        VfsFileType::Regular => libc::S_IFREG,
+        VfsFileType::Directory => libc::S_IFDIR,
+        VfsFileType::Symlink => libc::S_IFLNK,
+    } | meta.permissions;
+
+    let size = meta.size.cast_signed();
+    let blocks = meta.size.div_ceil(512);
+
     let stat = X86Stat {
         st_dev: 0,
         st_ino: meta.inode,
@@ -354,19 +359,19 @@ pub fn write_tracee_stat(
         st_rdev: 0,
         st_size: size,
         st_blksize: 4096,
-        st_blocks: blocks as i64,
+        st_blocks: blocks.cast_signed(),
         st_atime: stat_seconds(meta.accessed),
-        st_atime_nsec: stat_nanoseconds(meta.accessed),
+        st_atime_nsec: i64::from(stat_nanoseconds(meta.accessed)),
         st_mtime: stat_seconds(meta.modified),
-        st_mtime_nsec: stat_nanoseconds(meta.modified),
+        st_mtime_nsec: i64::from(stat_nanoseconds(meta.modified)),
         st_ctime: stat_seconds(meta.created),
-        st_ctime_nsec: stat_nanoseconds(meta.created),
+        st_ctime_nsec: i64::from(stat_nanoseconds(meta.created)),
         _unused: [0; 3],
     };
 
     let stat_bytes: &[u8] = unsafe {
         std::slice::from_raw_parts(
-            &stat as *const _ as *const u8,
+            (&raw const stat).cast::<u8>(),
             std::mem::size_of::<X86Stat>(),
         )
     };
@@ -396,8 +401,10 @@ pub fn write_tracee_statx(
         VfsFileType::Regular => libc::S_IFREG,
         VfsFileType::Directory => libc::S_IFDIR,
         VfsFileType::Symlink => libc::S_IFLNK,
-    } as u16
-        | meta.permissions as u16;
+    } | meta.permissions;
+    // The statx format stores the low 16 mode bits.
+    let [lo, hi, _, _] = mode.to_le_bytes();
+    let mode = u16::from_le_bytes([lo, hi]);
     let requested = requested_mask & STATX_BASIC_STATS;
     let mask = if requested == 0 {
         STATX_BASIC_STATS
@@ -441,11 +448,15 @@ fn put_i64(bytes: &mut [u8; 256], offset: usize, value: i64) {
 /// Write a `struct statx_timestamp`: seconds, nanoseconds, reserved.
 fn put_timestamp(bytes: &mut [u8; 256], offset: usize, time: Option<std::time::SystemTime>) {
     put_i64(bytes, offset, stat_seconds(time));
-    put_u32(bytes, offset + 8, stat_nanoseconds(time) as u32);
+    put_u32(bytes, offset + 8, stat_nanoseconds(time));
     put_u32(bytes, offset + 12, 0);
 }
 
 /// Write a NUL-terminated string to the tracee's memory.
+///
+/// # Errors
+///
+/// Returns an error if the memory write fails.
 pub fn write_tracee_string(pid: nix::unistd::Pid, addr: u64, s: &str) -> VfsResult<()> {
     let bytes = s.as_bytes();
     let mut buf = Vec::with_capacity(bytes.len() + 1);

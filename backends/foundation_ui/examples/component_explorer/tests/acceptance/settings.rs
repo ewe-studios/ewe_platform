@@ -76,11 +76,7 @@ fn check_translated_settings(page: &Page<'_>, root: &str) {
     click(page, "language-fr");
     read(page, "language-navigation", "Langue");
     click(page, "show-catalog");
-    read(
-        page,
-        "product-updates",
-        "Modifier les mises à jour du produit",
-    );
+    read(page, "product-updates", "Mises à jour du produit");
     click(page, "product-updates");
     read(page, COUNT, "Modifications acceptées : 0");
     assert_eq!(
@@ -95,7 +91,6 @@ fn check_translated_settings(page: &Page<'_>, root: &str) {
 }
 
 #[test]
-#[ignore = "Requires an installed Chromium browser"]
 fn settings_cases_use_the_server_document_and_actions() {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();
@@ -123,7 +118,6 @@ fn settings_cases_use_the_server_document_and_actions() {
 }
 
 #[test]
-#[ignore = "Requires Chromium and the Component Explorer web build"]
 fn settings_cases_use_the_installed_web_application() {
     let ctx = foundation_core::env::host();
     let app = local_app(ctx.clone());

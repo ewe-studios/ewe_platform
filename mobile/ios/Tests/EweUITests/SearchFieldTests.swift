@@ -36,6 +36,26 @@
       XCTAssertEqual(size, CGSize(width: width, height: height))
     }
 
+    @MainActor func testEditingKeepsTheNewestQueryUntilTheModelCatchesUp() {
+      var edits = EweSearchField.Edits()
+      XCTAssertTrue(edits.apply("", editing: false))
+      edits.pending = "Avatar"
+      XCTAssertFalse(edits.apply("A", editing: true))
+      XCTAssertFalse(edits.apply("Avat", editing: true))
+      XCTAssertTrue(edits.apply("Avatar", editing: true))
+      XCTAssertTrue(edits.apply("", editing: true))
+    }
+
+    @MainActor func testClearingTheFieldRejectsAnEarlierResult() {
+      var edits = EweSearchField.Edits()
+      XCTAssertTrue(edits.apply("Av", editing: true))
+      edits.pending = ""
+      XCTAssertFalse(edits.apply("Avatar", editing: true))
+      XCTAssertTrue(edits.apply("", editing: true))
+      edits.pending = "A"
+      XCTAssertTrue(edits.apply("Updated", editing: false))
+    }
+
     @MainActor private func makeSearchBar() -> UISearchBar {
       let bar = UISearchBar()
       bar.searchBarStyle = .minimal

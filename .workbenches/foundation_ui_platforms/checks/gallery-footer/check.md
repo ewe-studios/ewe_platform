@@ -7,7 +7,7 @@ The first run failed to open all six cards at the arrow center at both widths.
 Run the Chromium acceptance check from the assigned worktree.
 
 ```sh
-cargo test --locked --profile uat -p component_explorer --test acceptance gallery_footer_uses_one_pointer_target -- --ignored
+cargo test --locked --profile uat -p component_explorer --test acceptance gallery_footer_uses_one_pointer_target -- --test-threads=1
 ```
 
 The check passes 36 pointer clicks at 1320 and 390 pixels. It checks one Button per footer, then verifies the detail and Back.

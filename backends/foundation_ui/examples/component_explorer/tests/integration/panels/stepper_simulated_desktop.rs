@@ -1,8 +1,8 @@
 //! Check Stepper layout and paint in the simulated desktop.
 
-use crate::simulated_stepper::{GROUPS, open};
+use crate::simulated_stepper::{open, GROUPS};
 use foundation_core::valtron::valtron_test;
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 
 fn activate(app: &mut HeadlessDesktop, name: &str) {
     assert!(app.enter_named(name), "Activate {name}");

@@ -94,8 +94,8 @@ async fn append_and_scan_returns_documents() {
         .await
         .unwrap();
 
-    assert!(!doc1.id.is_empty());
-    assert!(!doc2.id.is_empty());
+    assert_ne!(doc1.id, "");
+    assert_ne!(doc2.id, "");
     assert!(
         doc1.id < doc2.id,
         "scru128 ids should be chronologically ordered"
@@ -437,7 +437,7 @@ async fn delete_all_removes_everything() {
     assert_eq!(count, 3);
 
     let results: Vec<TestRecord> = collect_stream(store.scan_all("col").await.unwrap()).await;
-    assert!(results.is_empty());
+    assert_eq!(results, []);
 }
 
 // --- Count ---
@@ -513,14 +513,14 @@ async fn separate_collections_are_independent() {
 async fn scan_empty_collection_returns_empty() {
     let store = make_store();
     let results: Vec<TestRecord> = collect_stream(store.scan("empty", 10).await.unwrap()).await;
-    assert!(results.is_empty());
+    assert_eq!(results, []);
 }
 
 #[valtron_test]
 async fn scan_all_empty_collection_returns_empty() {
     let store = make_store();
     let results: Vec<TestRecord> = collect_stream(store.scan_all("empty").await.unwrap()).await;
-    assert!(results.is_empty());
+    assert_eq!(results, []);
 }
 
 // --- Batched durability ---

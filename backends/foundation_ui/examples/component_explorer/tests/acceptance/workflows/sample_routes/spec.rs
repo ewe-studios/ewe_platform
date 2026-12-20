@@ -404,18 +404,15 @@ macro_rules! sample_examples {
             }
             AVATAR {
                 _ => Action::Enter(Target::CatalogComponents), [],
-                _ => Action::Enter(Target::GalleryCategory), [],
-                _ => Action::Enter(Target::CategoryVisuals), [],
-                _ => Action::Enter(Target::Avatar), [],
+                _ => Action::Type(Target::ComponentSearch, "avatar"), [],
                 failed_portrait_uses_jasons_initials => Action::Enter(Target::AvatarFail), [
                     Observation::Fallback(Target::AvatarJason, "JL"),
                 ],
-                avatar_overflow_shows_three_more_people => Action::Enter(Target::AvatarOverflow), [
-                    Observation::Text(Target::AvatarOverflowCount, "+3"),
-                ],
-                resetting_avatars_hides_overflow_and_clears_the_fallback => Action::Enter(Target::AvatarReset), [
-                    Observation::Shown(Target::AvatarOverflowCount, false),
+                resetting_avatars_clears_the_fallback => Action::Enter(Target::AvatarReset), [
                     Observation::NoFallback(Target::AvatarJason),
+                ],
+                opening_avatar_shows_the_ellipsis => Action::Enter(Target::Avatar), [
+                    Observation::Text(Target::AvatarEllipsis, "⋯"),
                 ],
                 returning_from_avatar_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::Avatar),

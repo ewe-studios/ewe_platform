@@ -365,7 +365,7 @@ mod imp {
 
         /// The kernel-facing interface name (empty on a stub target).
         #[must_use]
-        pub fn name(&self) -> &str {
+        pub fn name(&self) -> &'static str {
             ""
         }
 

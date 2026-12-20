@@ -280,7 +280,8 @@ async fn shutdown_and_drop_cancel_pending_work_without_dispatching_actions() {
                 if explicit {
                     stub.shutdown().await.unwrap();
                 } else {
-                    drop(stub);
+                    // Drop joins the server thread. Keep the executor free to finish pending requests.
+                    blocking::unblock(move || drop(stub)).await;
                 }
             }),
         )

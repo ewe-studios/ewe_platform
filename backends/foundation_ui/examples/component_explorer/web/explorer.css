@@ -380,6 +380,10 @@ body:has(.explorer-shell) {
   color: transparent;
   cursor: pointer;
 }
+/* Keep the rest of the footer in view when a browser reveals one part. */
+.explorer-card-details :is(.explorer-card-title, .explorer-card-description, .explorer-card-arrow) {
+  scroll-margin-block: 4rem;
+}
 .explorer-card-copy { min-inline-size: 0; }
 .explorer-card-title { font-size: 1.25rem; font-weight: 800; }
 .explorer-card-description { color: var(--gallery-muted); margin-block-start: 0.35rem; }

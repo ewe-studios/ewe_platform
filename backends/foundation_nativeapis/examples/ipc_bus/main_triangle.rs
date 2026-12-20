@@ -1,9 +1,9 @@
 /// Multi-endpoint routing — 3 endpoints in a triangle topology.
 ///
 /// Each endpoint sends to the other two via `Or()` label expressions.
-/// Demonstrates multicast + MemoryRegion passing between threads.
+/// Demonstrates multicast + `MemoryRegion` passing between threads.
 ///
-/// Run: cargo run -p foundation_nativeapis --features ipc --example ipc_triangle
+/// Run `cargo run -p foundation_nativeapis --features ipc --example ipc_triangle`.
 #[cfg(all(target_os = "linux", feature = "ipc"))]
 fn main() {
     use foundation_macros::TypeUuid;
@@ -55,30 +55,30 @@ fn main() {
                 );
                 if let Some(mut region) = MemoryRegion::new(64) {
                     let buf = region.map(..).unwrap();
-                    buf[0] = seq as u8;
+                    buf[0] = u8::try_from(seq).expect("The demo sends two messages");
                     msg.memory_regions.push(region);
                 }
                 sender.send(msg).expect("send");
             }
 
             // Receive messages from the other 2 endpoints (2 msgs each = 4 total)
-            let mut received = vec![];
+            let mut messages = vec![];
             for _ in 0..4 {
                 match receiver.recv(Some(Duration::from_secs(3))) {
                     Ok(msg) => {
                         let has_region = !msg.memory_regions.is_empty();
-                        received.push(format!(
+                        messages.push(format!(
                             "{} <- {} seq={} region={}",
                             name, msg.payload.from, msg.payload.seq, has_region
                         ));
                     }
                     Err(e) => {
-                        received.push(format!("{} recv error: {:?}", name, e));
+                        messages.push(format!("{name} recv error: {e:?}"));
                         break;
                     }
                 }
             }
-            received
+            messages
         }));
     }
 

@@ -1,6 +1,6 @@
 //! Open the Stepper panel in the simulated desktop.
 
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 
 pub(crate) const GROUPS: [&[&str]; 4] = [
     &["stepper-first", "stepper-second", "stepper-third"],

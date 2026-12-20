@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 
-use foundation_core::valtron::{collect_one, execute, initialize_pool, PoolGuard};
+use foundation_core::valtron::{PoolGuard, collect_one, execute, initialize_pool};
 use foundation_nativeapis::FileWatcherTask;
 use foundation_nativeapis::{NativeWatcher, PollWatcher};
 
@@ -40,14 +40,15 @@ fn init_pool() -> PoolGuard {
     initialize_pool(42, Some(3))
 }
 
-/// Test: FileWatcherTask executes on multi-threaded worker pool.
-/// Uses collect_one to grab the first event then stop.
+/// Test: `FileWatcherTask` executes on multi-threaded worker pool.
+/// Uses `collect_one` to grab the first event then stop.
 #[test]
 #[foundation_macros::timeout(60_000)]
 #[serial_test::serial]
 #[tracing_test::traced_test]
 fn file_watcher_task_multi_executor() {
     let _guard = init_pool();
+    let ctx = foundation_core::valtron::multi::fork_ctx();
 
     let dir = TempDir::new();
 
@@ -75,19 +76,20 @@ fn file_watcher_task_multi_executor() {
         event.path
     );
     assert!(
-        rx.recv_timeout(Duration::from_secs(5)).is_ok(),
+        rx.recv_timeout(Duration::from_secs(5), &ctx).is_ok(),
         "subscriber missed event"
     );
 }
 
-/// Test: Multiple FileWatcherTask instances run concurrently.
-/// Each uses collect_one to grab its first event then stop.
+/// Test: Multiple `FileWatcherTask` instances run concurrently.
+/// Each uses `collect_one` to grab its first event then stop.
 #[test]
 #[foundation_macros::timeout(60_000)]
 #[serial_test::serial]
 #[tracing_test::traced_test]
 fn multiple_watchers_concurrent_multi_executor() {
     let _guard = init_pool();
+    let ctx = foundation_core::valtron::multi::fork_ctx();
 
     let dir1 = TempDir::new();
     let dir2 = TempDir::new();
@@ -135,11 +137,11 @@ fn multiple_watchers_concurrent_multi_executor() {
     );
 
     assert!(
-        rx1.recv_timeout(Duration::from_secs(5)).is_ok(),
+        rx1.recv_timeout(Duration::from_secs(5), &ctx).is_ok(),
         "subscriber 1 missed event"
     );
     assert!(
-        rx2.recv_timeout(Duration::from_secs(5)).is_ok(),
+        rx2.recv_timeout(Duration::from_secs(5), &ctx).is_ok(),
         "subscriber 2 missed event"
     );
 }

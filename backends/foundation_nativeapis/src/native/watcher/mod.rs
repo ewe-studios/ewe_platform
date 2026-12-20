@@ -1,11 +1,11 @@
-/// Platform-specific native file watcher implementations.
-///
-/// These modules use OS-specific APIs and are feature-gated:
-/// - Linux: `inotify` (via epoll)
-/// - macOS/BSD: `kqueue` (EVFILT_VNODE)
-/// - Windows: `ReadDirectoryChangesW` (via IOCP)
+//! Platform-specific native file watcher implementations.
+//!
+//! These modules use OS-specific APIs and are feature-gated:
+//! - Linux: `inotify` (via epoll)
+//! - macOS/BSD: `kqueue` (`EVFILT_VNODE`)
+//! - Windows: `ReadDirectoryChangesW` (via IOCP)
 
-/// InotifyWatcher — Linux inotify-based file watching.
+/// `InotifyWatcher` — Linux inotify-based file watching.
 #[cfg(all(target_os = "linux", feature = "watcher-linux"))]
 pub mod linux;
 
@@ -23,6 +23,6 @@ pub mod linux;
 ))]
 pub mod unix;
 
-/// WinWatcher — Windows ReadDirectoryChangesW-based file watching.
+/// `WinWatcher` — Windows `ReadDirectoryChangesW`-based file watching.
 #[cfg(all(target_os = "windows", feature = "watcher-windows"))]
 pub mod windows;

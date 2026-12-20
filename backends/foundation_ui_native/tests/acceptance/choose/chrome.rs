@@ -246,7 +246,6 @@ impl Chrome {
 }
 
 #[valtron_test]
-#[ignore = "Requires an installed Chromium browser"]
 async fn chrome_changes_a_setting() {
     let captures = std::env::var_os("EWE_SWITCH_CAPTURES");
     if let Some(path) = &captures {

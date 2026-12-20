@@ -70,13 +70,13 @@ impl Display {
         Ok(())
     }
 
-    /// Click one point relative to the selected window with the primary mouse button.
-    pub async fn click(
+    /// Send one mouse button or wheel event relative to the selected window.
+    pub async fn pointer(
         self,
         id: u64,
         origin: Option<(f64, f64)>,
-        x: f64,
-        y: f64,
+        (x, y): (f64, f64),
+        button: &str,
         timeout: Duration,
     ) -> io::Result<()> {
         let id = id.to_string();
@@ -93,7 +93,7 @@ impl Display {
                         x_relative.as_str(),
                         y_relative.as_str(),
                         "click",
-                        "1",
+                        button,
                     ],
                     timeout,
                 )
@@ -110,15 +110,16 @@ impl Display {
                     timeout,
                 )
                 .await?;
+                let button = format!("button{button}");
                 tool(
                     "swaymsg",
-                    ["seat", "-", "cursor", "press", "button1"],
+                    ["seat", "-", "cursor", "press", &button],
                     timeout,
                 )
                 .await?;
                 tool(
                     "swaymsg",
-                    ["seat", "-", "cursor", "release", "button1"],
+                    ["seat", "-", "cursor", "release", &button],
                     timeout,
                 )
                 .await?;

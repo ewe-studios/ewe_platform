@@ -10,3 +10,6 @@ mod native;
 
 #[cfg(all(windows, feature = "watcher-windows"))]
 mod windows;
+
+#[cfg(all(target_os = "linux", feature = "watcher-linux"))]
+mod records;

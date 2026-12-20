@@ -10,7 +10,7 @@ fn init_pool() -> PoolGuard {
     initialize_pool(42, Some(3))
 }
 
-/// Check if local CF emulator is available (same pattern as foundation_db tests)
+/// Check whether the local Cloudflare emulator is available.
 fn is_local_cf_available() -> bool {
     if std::env::var("CF_INTEGRATION_TEST").ok().as_deref() != Some("1") {
         return false;
@@ -54,7 +54,7 @@ fn ensure_vfs_table(base: &str, db_id: &str) {
     );
 }
 
-/// Create a SyncFs<D1Delta> pointed at local emulator, or None if unavailable
+/// Connect to the local emulator. Return `None` if the emulator is unavailable.
 fn make_sync_d1() -> Option<SyncFs<D1Delta>> {
     if !is_local_cf_available() {
         return None;

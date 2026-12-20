@@ -211,8 +211,11 @@ impl OperationGate<'_> {
             _ => return None,
         };
         (event == EventId::SCROLL_VIEWPORT
-            && (self.platform != Platform::Desktop || self.mount != MountSurface::Native))
-            .then_some(FilterReason::OtherPlatform)
+            && !matches!(
+                (self.platform, self.mount),
+                (Platform::Desktop, MountSurface::Native) | (Platform::Web, MountSurface::Web)
+            ))
+        .then_some(FilterReason::OtherPlatform)
     }
 
     fn unknown_ui(&self, operation: &UiOperationT) -> bool {

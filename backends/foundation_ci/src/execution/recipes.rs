@@ -38,6 +38,33 @@ fn wasm_default_codegen(mut step: CommandStep) -> CommandStep {
     step
 }
 
+/// Build both Explorer web hosts before the browser tests.
+pub(super) fn prepare_explorer(
+    profile: &str,
+    os: &str,
+    explorer: &Path,
+    target: &Path,
+) -> [CommandStep; 2] {
+    let build = cargo(&["build", "--locked", "--profile", profile, "-p", "ewe_ui"]);
+    let folder = match profile {
+        "dev" | "test" => "debug",
+        "bench" => "release",
+        other => other,
+    };
+    let (python, binary) = if os == "windows" {
+        ("python", "ewe_ui.exe")
+    } else {
+        ("python3", "ewe_ui")
+    };
+    let script = explorer.join("tests/acceptance/fixtures/prepare_local_overlap.py");
+    let mut prepare = CommandStep::new(python, [script.as_os_str()]);
+    prepare.cmd = prepare
+        .cmd
+        .arg("--prepare-all")
+        .env("EWE_UI_BIN", target.join(folder).join(binary));
+    [build, wasm_default_codegen(prepare)]
+}
+
 pub(super) fn prepare_browser(profile: &str, manifest: &Path) -> CommandStep {
     let mut step = cargo(&[
         "run",

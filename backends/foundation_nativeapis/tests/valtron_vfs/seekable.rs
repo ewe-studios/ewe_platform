@@ -113,30 +113,28 @@ fn seekable_concurrent_reads() {
     let sync = Arc::new(open_sync(tmp.path()));
 
     // Write test data: each byte is its position
-    let data: Vec<u8> = (0..1000).map(|i| (i % 256) as u8).collect();
+    let data: Vec<u8> = (0..=u8::MAX).cycle().take(1000).collect();
     sync.write_file("/big.bin", &data).unwrap();
 
     let mut handles = Vec::new();
-    for offset in [0u64, 100, 500, 250, 750] {
+    for offset in [0usize, 100, 500, 250, 750] {
         let s = sync.clone();
         let data = data.clone();
         handles.push(std::thread::spawn(move || {
             let mut seekable = s.open_seekable("/big.bin", OpenMode::Read).unwrap();
-            seekable.seek(std::io::SeekFrom::Start(offset)).unwrap();
+            seekable
+                .seek(std::io::SeekFrom::Start(u64::try_from(offset).unwrap()))
+                .unwrap();
 
             let mut buf = vec![0u8; 10];
             let n = seekable.read(&mut buf).unwrap();
             assert_eq!(n, 10);
 
-            for (i, &b) in buf.iter().enumerate() {
-                assert_eq!(
-                    b,
-                    data[offset as usize + i],
-                    "byte mismatch at offset {}+{}",
-                    offset,
-                    i
-                );
-            }
+            assert_eq!(
+                buf,
+                data[offset..offset + n],
+                "byte mismatch at offset {offset}"
+            );
         }));
     }
 
@@ -183,26 +181,26 @@ fn seekable_no_panic_under_concurrency() {
     let tmp = TempFile::new("no_panic");
     let sync = Arc::new(open_sync(tmp.path()));
 
-    let data: Vec<u8> = (0..1000).map(|i| (i % 256) as u8).collect();
+    let data: Vec<u8> = (0..=u8::MAX).cycle().take(1000).collect();
     sync.write_file("/concurrent.bin", &data).unwrap();
 
     // Spawn many threads all doing concurrent seekable reads
     let mut handles = Vec::new();
-    for i in 0..10 {
+    for i in 0..10usize {
         let s = sync.clone();
         let data = data.clone();
         handles.push(std::thread::spawn(move || {
             let mut seekable = s.open_seekable("/concurrent.bin", OpenMode::Read).unwrap();
 
-            let offset = (i * 100) as u64;
-            seekable.seek(std::io::SeekFrom::Start(offset)).unwrap();
+            let offset = i * 100;
+            seekable
+                .seek(std::io::SeekFrom::Start(u64::try_from(offset).unwrap()))
+                .unwrap();
 
             let mut buf = vec![0u8; 50];
             let n = seekable.read(&mut buf).unwrap();
             assert_eq!(n, 50);
-            for (j, &b) in buf.iter().enumerate() {
-                assert_eq!(b, data[offset as usize + j]);
-            }
+            assert_eq!(buf, data[offset..offset + n]);
         }));
     }
 
@@ -211,21 +209,19 @@ fn seekable_no_panic_under_concurrency() {
     }
 
     // Sequential writes verify correctness without contention
-    for i in 0..5usize {
+    for i in 0..5u8 {
         let mut seekable = sync
             .open_seekable("/concurrent.bin", OpenMode::ReadWrite)
             .unwrap();
-        let offset = (i * 100) as u64;
+        let offset = u64::from(i) * 100;
         seekable.seek(std::io::SeekFrom::Start(offset)).unwrap();
-        let write_data: Vec<u8> = (0..50).map(|j| (j + i) as u8).collect();
+        let write_data: Vec<u8> = (i..i + 50).collect();
         seekable.write(&write_data).unwrap();
 
         seekable.seek(std::io::SeekFrom::Start(offset)).unwrap();
         let mut buf = vec![0u8; 50];
         let n = seekable.read(&mut buf).unwrap();
         assert_eq!(n, 50);
-        for (j, &b) in buf.iter().enumerate() {
-            assert_eq!(b, (j + i) as u8);
-        }
+        assert_eq!(buf, write_data);
     }
 }

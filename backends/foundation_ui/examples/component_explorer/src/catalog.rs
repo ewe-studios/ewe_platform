@@ -529,20 +529,7 @@ fn client_vocabulary(ctx: &Context) -> &'static VocabVersion {
         || ClientCaps::native_current(ctx.platform()).vocabulary_version,
         |caps| caps.vocabulary_version,
     );
-    let negotiated = vocab_version(version).unwrap_or(&VOCAB_VERSIONS[0]);
-    if ctx.surface() == MountSurface::Web {
-        // The browser frame renderer does not yet draw portable paths or send viewport events.
-        return VOCAB_VERSIONS
-            .iter()
-            .rev()
-            .find(|candidate| {
-                candidate.version <= negotiated.version
-                    && candidate.max_prop_id < PropId::DRAWING.0
-                    && candidate.max_event_id < EventId::SCROLL_VIEWPORT.0
-            })
-            .unwrap_or(&VOCAB_VERSIONS[0]);
-    }
-    negotiated
+    vocab_version(version).unwrap_or(&VOCAB_VERSIONS[0])
 }
 
 fn compatible_tree(view: &Html, version: &VocabVersion) -> bool {

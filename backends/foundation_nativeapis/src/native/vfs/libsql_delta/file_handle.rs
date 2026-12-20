@@ -10,7 +10,7 @@ use crate::shared::vfs::error::{VfsError, VfsResult};
 use crate::shared::vfs::types::{OpenMode, VfsDirEntry, VfsMetadata};
 use foundation_errstacks::ErrorTrace;
 
-use super::chunking::{read_chunk_range_async, truncate_file_async};
+use super::chunking::{edit_file, read_chunk_range_async, Edit};
 use super::path_resolve::resolve_path_async;
 use super::types;
 use super::types::SqliteDentry;
@@ -54,27 +54,7 @@ impl SqliteFile {
 #[async_trait]
 impl AsyncVfsFile for SqliteFile {
     async fn read_at_async(&self, len: usize, offset: u64) -> VfsResult<Vec<u8>> {
-        // Read current size from DB (may have been updated by write_at_async)
-        let current_size = {
-            let stmt = self
-                .db
-                .prepare("SELECT size FROM vfs_dentry WHERE ino = ?")
-                .await
-                .map_err(le)?;
-            let row = stmt
-                .query([self.ino])
-                .await
-                .map_err(le)?
-                .next()
-                .await
-                .map_err(le)?
-                .ok_or_else(|| {
-                    ErrorTrace::new(VfsError::NotFound {
-                        path: format!("ino={}", self.ino),
-                    })
-                })?;
-            row.get::<i64>(0).map_err(le)? as u64
-        };
+        let current_size = self.size_async().await?;
         let mut buf = vec![0u8; len];
         let n = read_chunk_range_async(
             &self.db,
@@ -90,96 +70,18 @@ impl AsyncVfsFile for SqliteFile {
     }
 
     async fn write_at_async(&self, data: Vec<u8>, offset: u64) -> VfsResult<usize> {
-        let len = data.len();
-        let current_size = {
-            let stmt = self
-                .db
-                .prepare("SELECT size FROM vfs_dentry WHERE ino = ?")
-                .await
-                .map_err(le)?;
-            let row = stmt
-                .query([self.ino])
-                .await
-                .map_err(le)?
-                .next()
-                .await
-                .map_err(le)?
-                .ok_or_else(|| {
-                    ErrorTrace::new(VfsError::NotFound {
-                        path: format!("ino={}", self.ino),
-                    })
-                })?;
-            row.get::<i64>(0).map_err(le)? as u64
-        };
-
-        let end = offset as usize + len;
-        let new_size = std::cmp::max(current_size, end as u64);
-
-        let stmt = self
-            .db
-            .prepare("SELECT chunk_idx, data FROM vfs_chunks WHERE ino = ? ORDER BY chunk_idx")
-            .await
-            .map_err(le)?;
-        let mut rows = stmt.query([self.ino]).await.map_err(le)?;
-        let mut file_data = Vec::with_capacity(current_size as usize);
-        while let Some(row) = rows.next().await.map_err(le)? {
-            file_data.extend(row.get::<Vec<u8>>(1).map_err(le)?);
-        }
-        if file_data.len() < current_size as usize {
-            file_data.resize(current_size as usize, 0);
-        }
-        if file_data.len() < end {
-            file_data.resize(end, 0);
-        }
-        file_data[offset as usize..end].copy_from_slice(&data);
-
-        let chunks: Vec<Vec<u8>> = file_data
-            .chunks(self.chunk_size)
-            .map(|c| c.to_vec())
-            .collect();
-        self.db
-            .execute("DELETE FROM vfs_chunks WHERE ino = ?", [self.ino])
-            .await
-            .map_err(le)?;
-
-        // Batch insert all chunks in a single dynamic multi-row INSERT.
-        // Prepared-statement reuse silently drops rows in libsql.
-        if !chunks.is_empty() {
-            let placeholders = chunks
-                .iter()
-                .map(|_| "(?, ?, ?)")
-                .collect::<Vec<_>>()
-                .join(", ");
-            let sql = format!(
-                "INSERT INTO vfs_chunks (ino, chunk_idx, data) VALUES {}",
-                placeholders
-            );
-            let mut values: Vec<libsql_backend::Value> = Vec::with_capacity(chunks.len() * 3);
-            for (idx, chunk) in chunks.iter().enumerate() {
-                values.push(self.ino.into());
-                values.push((idx as i64).into());
-                values.push(chunk.as_slice().to_vec().into());
-            }
-            self.db.execute(&sql, values).await.map_err(le)?;
-        }
-
-        let checksum = blake3::hash(&file_data[..new_size as usize]);
-        let updated_at = foundation_compact::time::unix_millis(self.ctx.clock().wall_now());
-
-        self.db
-            .execute(
-                "UPDATE vfs_dentry SET size = ?, checksum = ?, updated_at = ? WHERE ino = ?",
-                (
-                    new_size as i64,
-                    checksum.as_bytes().to_vec(),
-                    updated_at,
-                    self.ino,
-                ),
-            )
-            .await
-            .map_err(le)?;
-
-        Ok(len)
+        edit_file(
+            &self.db,
+            self.ino,
+            self.chunk_size,
+            Edit::Write {
+                offset,
+                data: &data,
+            },
+            &self.ctx,
+        )
+        .await?;
+        Ok(data.len())
     }
 
     async fn sync_data_async(&self) -> VfsResult<()> {
@@ -204,11 +106,18 @@ impl AsyncVfsFile for SqliteFile {
                     path: format!("ino={}", self.ino),
                 })
             })?;
-        Ok(row.get::<i64>(0).map_err(le)? as u64)
+        Ok(u64::try_from(row.get::<i64>(0).map_err(le)?).map_err(types::range_error)?)
     }
 
     async fn truncate_async(&self, size: u64) -> VfsResult<()> {
-        truncate_file_async(&self.db, self.ino, size, self.chunk_size, &self.ctx).await
+        edit_file(
+            &self.db,
+            self.ino,
+            self.chunk_size,
+            Edit::Truncate(size),
+            &self.ctx,
+        )
+        .await
     }
 
     async fn metadata_async(&self) -> VfsResult<VfsMetadata> {
@@ -223,6 +132,7 @@ pub struct SeekableSqliteFile {
 }
 
 impl SeekableSqliteFile {
+    #[must_use]
     pub fn new(inner: SqliteFile) -> Self {
         Self {
             inner,
@@ -416,7 +326,7 @@ impl AsyncVfsDirectory for SqliteDirectory {
                 (
                     name.clone(),
                     self.ino,
-                    mode as i64,
+                    i64::from(mode),
                     version_id.to_vec(),
                     updated_at,
                     updated_at,
@@ -615,8 +525,9 @@ impl AsyncVfsDirectory for SqliteDirectory {
             return Err(ErrorTrace::new(VfsError::NotAFile { path }));
         }
 
-        let size = row.get::<i64>(1).map_err(le)? as u64;
-        let chunk_size = row.get::<i64>(2).map_err(le)? as usize;
+        let size = u64::try_from(row.get::<i64>(1).map_err(le)?).map_err(types::range_error)?;
+        let chunk_size =
+            usize::try_from(row.get::<i64>(2).map_err(le)?).map_err(types::range_error)?;
 
         Ok(SqliteFile {
             db: Arc::clone(&self.db),
@@ -702,7 +613,7 @@ impl AsyncVfsDirectory for SqliteDirectory {
             Ok(_) => Ok(true),
             Err(e)
                 if e.downcast_ref::<VfsError>()
-                    .map_or(false, |v| matches!(v, VfsError::NotFound { .. })) =>
+                    .is_some_and(|v| matches!(v, VfsError::NotFound { .. })) =>
             {
                 Ok(false)
             }

@@ -312,7 +312,9 @@ impl<V: AsyncVfsFileSystem> FjallDocumentStore<V> {
         line.push(b'\n');
 
         let document = row.to_document();
-        let line_len = line.len() as u64;
+        let line_len = u32::try_from(line.len()).map_err(|_| {
+            StorageError::Serialization("document length exceeds the index format".into())
+        })?;
 
         let col = self.get_or_create_collection(key).await;
 
@@ -324,21 +326,16 @@ impl<V: AsyncVfsFileSystem> FjallDocumentStore<V> {
             let offset = state.file_high_water_mark + state.accumulated_batch_bytes;
 
             state.batch.push(BatchEntry { line });
-            state.accumulated_batch_bytes += line_len;
+            state.accumulated_batch_bytes += u64::from(line_len);
 
             if state.first_unflushed_at.is_none() {
                 state.first_unflushed_at = Some(self.ctx.clock().now());
             }
 
-            let should_flush = if self.durability.batch_size_bytes == 0 {
-                true
-            } else if state.accumulated_batch_bytes >= self.durability.batch_size_bytes {
-                true
-            } else if let Some(first) = state.first_unflushed_at {
-                first.elapsed() >= self.durability.flush_timeout
-            } else {
-                false
-            };
+            let should_flush = state.accumulated_batch_bytes >= self.durability.batch_size_bytes
+                || state
+                    .first_unflushed_at
+                    .is_some_and(|first| first.elapsed() >= self.durability.flush_timeout);
 
             (offset, should_flush)
         };
@@ -351,7 +348,7 @@ impl<V: AsyncVfsFileSystem> FjallDocumentStore<V> {
         let idx_key = Self::composite_key(key, &document.id);
         let idx_val = IndexValue {
             offset,
-            len: line_len as u32,
+            len: line_len,
         };
         let idx_bytes =
             serde_json::to_vec(&idx_val).map_err(|e| StorageError::Serialization(e.to_string()))?;
@@ -378,24 +375,29 @@ impl<V: AsyncVfsFileSystem> FjallDocumentStore<V> {
         // Extract the pending batch and advance the accounting under the lock,
         // so a concurrent `put` computes a fresh offset. The bytes are written
         // after the guard is dropped, so the future stays `Send`.
-        let (batch, batch_bytes, write_offset) = {
+        let (batch, mut combined, write_offset) = {
             let mut state = col.write().unwrap();
             if state.batch.is_empty() {
                 return Ok(());
             }
 
-            let batch = std::mem::take(&mut state.batch);
             let batch_bytes = state.accumulated_batch_bytes;
+            let capacity = usize::try_from(batch_bytes)
+                .map_err(|_| StorageError::Backend("batch exceeds the address space".into()))?;
+            let mut combined = Vec::new();
+            combined
+                .try_reserve_exact(capacity)
+                .map_err(|e| StorageError::Backend(e.to_string()))?;
+            let batch = std::mem::take(&mut state.batch);
             let write_offset = state.file_high_water_mark;
 
             state.file_high_water_mark += batch_bytes;
             state.accumulated_batch_bytes = 0;
             state.first_unflushed_at = None;
 
-            (batch, batch_bytes, write_offset)
+            (batch, combined, write_offset)
         };
 
-        let mut combined = Vec::with_capacity(batch_bytes as usize);
         for entry in &batch {
             combined.extend_from_slice(&entry.line);
         }
@@ -419,7 +421,7 @@ impl<V: AsyncVfsFileSystem> FjallDocumentStore<V> {
         let hwm = col.read().unwrap().file_high_water_mark;
         let hwm_key = Self::hwm_key(key);
         self.primary
-            .insert(&hwm_key, &hwm.to_le_bytes())
+            .insert(&hwm_key, hwm.to_le_bytes())
             .map_err(|e| StorageError::Backend(e.to_string()))?;
 
         Ok(())
@@ -445,8 +447,8 @@ impl<V: AsyncVfsFileSystem> FjallDocumentStore<V> {
             let state = col.read().unwrap();
             let batch_start = state.file_high_water_mark;
             if offset >= batch_start {
-                let batch_offset = (offset - batch_start) as usize;
-                let mut pos = 0usize;
+                let batch_offset = offset - batch_start;
+                let mut pos = 0u64;
                 for entry in &state.batch {
                     if pos == batch_offset {
                         let line_str = std::str::from_utf8(&entry.line)
@@ -455,7 +457,7 @@ impl<V: AsyncVfsFileSystem> FjallDocumentStore<V> {
                             .map_err(|e| StorageError::Deserialization(e.to_string()))?;
                         return Ok(row);
                     }
-                    pos += entry.line.len();
+                    pos += entry.line.len() as u64;
                 }
                 return Err(StorageError::NotFound(format!(
                     "offset {offset} not found in batch"
@@ -535,9 +537,8 @@ impl<V: AsyncVfsFileSystem> FjallDocumentStore<V> {
 
         let mut rows = Vec::with_capacity(index_entries.len());
         for idx in index_entries {
-            match self.read_document_at(key, idx.offset, idx.len).await {
-                Ok(row) => rows.push(row),
-                Err(_) => continue,
+            if let Ok(row) = self.read_document_at(key, idx.offset, idx.len).await {
+                rows.push(row);
             }
         }
 
@@ -651,11 +652,10 @@ impl<V: AsyncVfsFileSystem> FjallDocumentStore<V> {
             .map_err(|e| StorageError::Backend(e.to_string()))?;
 
         for entry in entries {
-            if !entry.name.ends_with(".jsonl") {
+            let hex_name = entry.name.trim_end_matches(".jsonl");
+            if hex_name.len() == entry.name.len() {
                 continue;
             }
-
-            let hex_name = entry.name.trim_end_matches(".jsonl");
             let collection_key = match hex::decode(hex_name) {
                 Ok(bytes) => match String::from_utf8(bytes) {
                     Ok(s) => s,
@@ -686,7 +686,8 @@ impl<V: AsyncVfsFileSystem> FjallDocumentStore<V> {
 
     async fn rebuild_tail(&self, key: &str, from_offset: u64, file_size: u64) -> StorageResult<()> {
         let file_path = self.collection_file_path(key);
-        let remaining = (file_size - from_offset) as usize;
+        let remaining = usize::try_from(file_size - from_offset)
+            .map_err(|_| StorageError::Backend("index tail exceeds the address space".into()))?;
 
         let file = self
             .vfs
@@ -715,7 +716,11 @@ impl<V: AsyncVfsFileSystem> FjallDocumentStore<V> {
                 let idx_key = Self::composite_key(key, &row.id);
                 let idx_val = IndexValue {
                     offset,
-                    len: line_bytes as u32,
+                    len: u32::try_from(line_bytes).map_err(|_| {
+                        StorageError::Deserialization(
+                            "document length exceeds the index format".into(),
+                        )
+                    })?,
                 };
                 let idx_bytes = serde_json::to_vec(&idx_val)
                     .map_err(|e| StorageError::Serialization(e.to_string()))?;
@@ -738,7 +743,7 @@ impl<V: AsyncVfsFileSystem> FjallDocumentStore<V> {
         // Update HWM
         let hwm_key = Self::hwm_key(key);
         self.primary
-            .insert(&hwm_key, &file_size.to_le_bytes())
+            .insert(&hwm_key, file_size.to_le_bytes())
             .map_err(|e| StorageError::Backend(e.to_string()))?;
 
         Ok(())

@@ -301,7 +301,7 @@ wasm = "enforce"
 wasm-runs = ["browser-bindings"]
 
 [packages.foundation_ui_native]
-runs = ["app,android-device-host,tasks"]
+runs = ["app,android-device-host,tasks,test-infrastructure"]
 # Compile every display profile during linting. Execute them only in the desktop job.
 clippy-runs = ["--all-features"]
 desktop-tests = [
@@ -456,9 +456,10 @@ clippy-deny-warnings = true
 runs = ["--all-features", "--no-default-features"]
 
 [packages.component_explorer]
-# Default Rust tests exercise the application frames on every operating system.
-# Live acceptance requires a prepared browser or an isolated desktop display.
-runs = [""]
+# Prepare both web hosts before the browser tests. Each browser uses a separate profile.
+explorer-preparation = true
+runs = ["overlap-acceptance"]
+test-args = ["--test-threads=1"]
 # Compile every display profile during linting. Execute them only in the desktop job.
 clippy-runs = ["--all-features"]
 # Issue #2426 tracks the isolated desktop suite.

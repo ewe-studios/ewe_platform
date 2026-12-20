@@ -66,7 +66,7 @@ fn get_regs(pid: Pid) -> Option<libc::user_regs_struct> {
             libc::PTRACE_GETREGS,
             pid.as_raw(),
             std::ptr::null_mut::<libc::c_void>(),
-            &mut regs as *mut _ as *mut libc::c_void,
+            (&raw mut regs).cast::<libc::c_void>(),
         )
     };
     if ret == 0 {
@@ -116,6 +116,7 @@ pub struct NixInterceptor {
 }
 
 impl NixInterceptor {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             trace_entries: DEFAULT_TRACE_ENTRIES,
@@ -157,7 +158,7 @@ impl SyscallInterceptor for NixInterceptor {
         let thread_trace = Arc::clone(&trace);
         let join_handle = std::thread::spawn(move || match fork_child(&command, &args) {
             Ok(child) => {
-                let _ = pid_tx.send(Ok(child.as_raw() as u32));
+                let _ = pid_tx.send(Ok(child.as_raw().cast_unsigned()));
                 trace_child(child, &mount_table, &fd_table, &thread_trace, trace_entries)
             }
             Err(message) => {
@@ -279,16 +280,20 @@ fn is_syscall_exit(pid: Pid, regs: &libc::user_regs_struct) -> bool {
             libc::PTRACE_GET_SYSCALL_INFO,
             pid.as_raw(),
             std::mem::size_of::<PtraceSyscallInfo>() as *mut libc::c_void,
-            &mut info as *mut PtraceSyscallInfo as *mut libc::c_void,
+            (&raw mut info).cast::<libc::c_void>(),
         )
     };
     if ret >= 0 {
         info.op == PTRACE_SYSCALL_INFO_EXIT
     } else {
-        (regs.orig_rax as i64) == -1
+        regs.orig_rax.cast_signed() == -1
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "Keep all child stop transitions in one wait loop"
+)]
 fn ptrace_loop(
     child: Pid,
     mount_table: &Arc<MountTable>,
@@ -316,7 +321,7 @@ fn ptrace_loop(
                     trace_entries,
                     &format!("exit pid={pid} code={exit_code}"),
                 );
-                fd_table.close_all(pid.as_raw() as u32);
+                fd_table.close_all(pid.as_raw().cast_unsigned());
                 pending_actions.remove(&pid.as_raw());
                 if pid == child {
                     return Ok(exit_code);
@@ -328,7 +333,7 @@ fn ptrace_loop(
                     trace_entries,
                     &format!("signal-exit pid={pid} signal={sig:?}"),
                 );
-                fd_table.close_all(pid.as_raw() as u32);
+                fd_table.close_all(pid.as_raw().cast_unsigned());
                 pending_actions.remove(&pid.as_raw());
                 if pid == child {
                     return Ok(128 + sig as i32);
@@ -365,22 +370,22 @@ fn ptrace_loop(
                             match action {
                                 SyscallAction::Passthrough => {}
                                 SyscallAction::Skip { return_value } => {
-                                    report_return_value(pid, regs, return_value as u64)?;
+                                    report_return_value(pid, regs, return_value.cast_unsigned())?;
                                 }
                                 SyscallAction::SkipError { errno } => {
-                                    report_return_value(pid, regs, (-errno) as u64)?;
+                                    report_return_value(pid, regs, (-errno).cast_unsigned())?;
                                 }
                                 SyscallAction::CloseThenSkip { return_value, .. } => {
                                     // The replaced `close` has run. Report the
                                     // result of the original syscall.
-                                    report_return_value(pid, regs, return_value as u64)?;
+                                    report_return_value(pid, regs, return_value.cast_unsigned())?;
                                 }
                             }
                         }
                         resume_syscall(pid, None)?;
                     } else {
                         let syscall_args = SyscallArgs {
-                            nr: regs.orig_rax as i64,
+                            nr: regs.orig_rax.cast_signed(),
                             arg0: regs.rdi,
                             arg1: regs.rsi,
                             arg2: regs.rdx,
@@ -436,13 +441,18 @@ fn ptrace_loop(
                         let new_pid_raw = ptrace::getevent(pid).map_err(|e| VfsError::Backend {
                             message: format!("ptrace getevent failed for {pid}: {e}"),
                         })?;
-                        let new_pid = Pid::from_raw(new_pid_raw as i32);
+                        let new_pid = Pid::from_raw(i32::try_from(new_pid_raw).map_err(|_| VfsError::Backend {
+                            message: format!("Child process identifier {new_pid_raw} exceeds the Linux range"),
+                        })?);
                         trace_event(
                             trace,
                             trace_entries,
                             &format!("fork pid={pid} child={new_pid}"),
                         );
-                        fd_table.clone_for_child(pid.as_raw() as u32, new_pid.as_raw() as u32);
+                        fd_table.clone_for_child(
+                            pid.as_raw().cast_unsigned(),
+                            new_pid.as_raw().cast_unsigned(),
+                        );
                         // Do not resume the new child here. Its own first
                         // stop arrives in this loop and is consumed there.
                         resume_syscall(pid, None)?;
@@ -454,10 +464,7 @@ fn ptrace_loop(
                     }
                     libc::PTRACE_EVENT_EXEC => {
                         trace_event(trace, trace_entries, &format!("exec pid={pid}"));
-                        fd_table.close_cloexec(pid.as_raw() as u32);
-                        resume_syscall(pid, None)?;
-                    }
-                    libc::PTRACE_EVENT_EXIT => {
+                        fd_table.close_cloexec(pid.as_raw().cast_unsigned());
                         resume_syscall(pid, None)?;
                     }
                     _ => {

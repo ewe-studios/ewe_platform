@@ -90,6 +90,8 @@ mod plot_variants;
 mod whole_number;
 
 #[cfg(feature = "components")]
+mod avatar_group;
+#[cfg(feature = "components")]
 mod button;
 #[cfg(feature = "components")]
 mod carousel;

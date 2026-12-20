@@ -686,3 +686,51 @@ Accepted the seven Explorer panels. Strict lint and nine more headless tests pas
 ## 158 · active
 
 Accepted 490 Authentication tests and the corrected widths of 37 sample frames. Strict Clippy passes. Hosted jobs provide Linux verification.
+
+## 159 · active
+
+Accepted 17 macro tests and 36 key store tests. Verify the Linux lint run and file watcher dependency checks.
+
+## 160 · active
+
+Accepted strict Explorer lint on Linux and macOS plus both formatting checks. Continue native package verification.
+
+## 161 · active
+
+Accepted the locked simulation build and 28 tests. Resolve native lint and platform gates for issues 2708 and 2709.
+
+## 162 · active
+
+Accepted iPhone query verification and Avatar measurements. Tracing limitations remain under issue 2719. Check Linux desktop discovery and release evidence.
+
+## 163 · active
+
+All 118 records and 676 links match the review index. Update the Tabs and Avatar evidence and complete Linux verification.
+
+## 164 · active
+
+Accepted the corrected review records and Linux traversal diagnosis. Verify desktop lookup behavior and test coverage.
+
+## 165 · active
+
+Confirmed the published grouped test checks all ten Tabs observations, including focus after each click. Verify the Linux control lookup.
+
+## 166 · active
+
+Reviewed the isolated Linux test proposal for missing identifiers, window selection and recovery. Runtime verification and duplicate coverage remain open.
+
+## 167 · active
+
+Accepted four Kiri inspection tests. Verify Alert scrolling and both delivery modes.
+
+## 168 · active
+
+Accepted six Alert results, four inspection results and strict Linux lint. Record the remaining Wayland and hosted checks. No outstanding worker assignments.
+
+## 169 · active
+
+Native, platform, template and media checks pass. Both native probes pass separately from browser tests. The Kit audit and full Explorer test continue.
+
+## 170 · active
+
+All 57 Explorer tests pass on the Mac. Continue the Kit audit and implement each approved component in order.

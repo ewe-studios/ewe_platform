@@ -25,3 +25,71 @@ path = "explorer-media/trend.png"
 [[resource]]
 name = "explorer-media/shares.png"
 path = "explorer-media/shares.png"
+
+[[resource]]
+name = "explorer-media/avatar-jason.png"
+path = "explorer-media/avatar-jason.png"
+
+[[resource]]
+name = "explorer-media/avatar-28998859.png"
+path = "explorer-media/avatar-28998859.png"
+
+[[resource]]
+name = "explorer-media/avatar-20092316.jpg"
+path = "explorer-media/avatar-20092316.jpg"
+
+[[resource]]
+name = "explorer-media/avatar-22312482.jpg"
+path = "explorer-media/avatar-22312482.jpg"
+
+[[resource]]
+name = "explorer-media/avatar-150917089.png"
+path = "explorer-media/avatar-150917089.png"
+
+[[resource]]
+name = "explorer-media/invalid-portrait.png"
+path = "explorer-media/invalid-portrait.png"
+
+[[resource]]
+name = "explorer-media/star.svg"
+path = "explorer-media/star.svg"
+
+[[resource]]
+name = "explorer-media/close.svg"
+path = "explorer-media/close.svg"
+
+[[resource]]
+name = "explorer-media/select-search.svg"
+path = "explorer-media/select-search.svg"
+
+[[resource]]
+name = "explorer-media/chevron-down.svg"
+path = "explorer-media/chevron-down.svg"
+
+[[resource]]
+name = "explorer-media/ellipsis.svg"
+path = "explorer-media/ellipsis.svg"
+
+[[resource]]
+name = "explorer-media/chevron-right.svg"
+path = "explorer-media/chevron-right.svg"
+
+[[resource]]
+name = "explorer-media/chevron-left.svg"
+path = "explorer-media/chevron-left.svg"
+
+[[resource]]
+name = "explorer-media/star-fill.svg"
+path = "explorer-media/star-fill.svg"
+
+[[resource]]
+name = "explorer-media/search.svg"
+path = "explorer-media/search.svg"
+
+[[resource]]
+name = "explorer-media/minus.svg"
+path = "explorer-media/minus.svg"
+
+[[resource]]
+name = "explorer-media/plus.svg"
+path = "explorer-media/plus.svg"

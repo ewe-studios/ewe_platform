@@ -1200,3 +1200,59 @@ fi
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn explorer_preparation_runs_once_before_serial_browser_tests() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = fixture();
+    let root = dir.path();
+    write(
+        root,
+        "ci/packages.toml",
+        "[packages.tiny-core]\nexplorer-preparation=true\nruns=['linux']\ntest-args=['--test-threads=1']\n",
+    );
+    write(
+        root,
+        "cargo",
+        r#"#!/bin/sh
+case "$1" in
+  build) touch built ;;
+  test) test -f prepared || exit 1 ;;
+  *) exec "$TEST_CARGO" "$@" ;;
+esac
+"#,
+    );
+    fs::set_permissions(root.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
+    write(
+        root,
+        "core/tests/acceptance/fixtures/prepare_local_overlap.py",
+        r#"import os, sys
+from pathlib import Path
+assert Path("built").exists()
+assert Path(os.environ["EWE_UI_BIN"]).parts[-2:] == ("uat", "ewe_ui")
+assert sys.argv[1:] == ["--prepare-all"]
+Path("prepared").touch(exist_ok=False)
+"#,
+    );
+    let search = std::env::var_os("PATH").unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(root.to_path_buf()).chain(std::env::split_paths(&search)),
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .current_dir(root)
+        .env("PATH", path)
+        .env("TEST_CARGO", env!("CARGO"))
+        .env_remove("GITHUB_ACTIONS")
+        .args(["run", "tiny-core", "--step", "test", "--profile", "uat"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        stdout.contains("--features linux -- --nocapture") && stdout.contains("--test-threads=1"),
+        "{stdout}"
+    );
+}

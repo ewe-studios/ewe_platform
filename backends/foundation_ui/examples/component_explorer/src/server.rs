@@ -139,13 +139,14 @@ pub fn app(ctx: Ctx) -> Result<HttpApp<Arc<dyn Serve>>, ServerError> {
     }
     mount_frame_cases(&mut app)?;
     for (path, content) in visuals::ASSETS {
-        let mime = if std::path::Path::new(path)
+        let mime = match std::path::Path::new(path)
             .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("svg"))
+            .and_then(std::ffi::OsStr::to_str)
         {
-            "image/svg+xml"
-        } else {
-            "image/png"
+            Some("svg") => "image/svg+xml",
+            Some("jpg" | "jpeg") => "image/jpeg",
+            Some("png") => "image/png",
+            _ => return Err(format!("Unsupported image type for {path}").into()),
         };
         app.router
             .at(path, get(StaticAssetHandler::new(*content, mime)))?;

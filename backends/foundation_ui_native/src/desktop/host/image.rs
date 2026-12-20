@@ -2,8 +2,8 @@
 
 use foundation_ui::shared::avatar::avatar_initials;
 use gpui::{
-    div, img, AnyElement, Div, IntoElement, ObjectFit, ParentElement, Role, Stateful,
-    StatefulInteractiveElement, Styled, StyledImage,
+    div, img, AnyElement, Div, InteractiveElement, IntoElement, ObjectFit, ParentElement, Role,
+    Stateful, StatefulInteractiveElement, Styled, StyledImage,
 };
 
 use super::{find_node_id, image_path, style, DesktopNode, Surface};
@@ -62,14 +62,27 @@ pub(super) fn render(
                 return image.child(glyph).into_any_element();
             }
         }
-        let portrait = img(path)
-            .size_full()
-            .object_fit(ObjectFit::Cover)
-            .with_fallback(move || fallback.render());
+        let portrait = img(path).size_full().object_fit(ObjectFit::Cover);
         let portrait = if avatar {
-            portrait.rounded_full()
+            // A stable child identifier lets the image loader schedule a redraw during loading.
+            let loading = fallback.text.clone();
+            let portrait = portrait
+                .id("avatar-image")
+                .aspect_square()
+                .with_loading(move || centered_fallback(loading.clone()));
+            // Match the image corners to the frame, including custom portrait shapes.
+            match style::value(node, &surface.utilities, "border-radius", viewport.dark)
+                .and_then(style::points)
+            {
+                Some(radius) => portrait.rounded(radius),
+                None => portrait.rounded_full(),
+            }
+            .with_fallback(move || fallback.render())
+            .into_any_element()
         } else {
             portrait
+                .with_fallback(move || fallback.render())
+                .into_any_element()
         };
         image = image.child(portrait);
     } else {
@@ -120,11 +133,15 @@ impl ImageFallback {
                 .borrow_mut()
                 .insert(name.clone(), text.clone());
         }
-        div()
-            .flex()
-            .justify_center()
-            .items_center()
-            .children(self.text.clone())
-            .into_any_element()
+        centered_fallback(self.text.clone())
     }
+}
+
+fn centered_fallback(text: Option<String>) -> AnyElement {
+    div()
+        .flex()
+        .justify_center()
+        .items_center()
+        .children(text)
+        .into_any_element()
 }

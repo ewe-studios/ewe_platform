@@ -7,20 +7,22 @@ cargo test --manifest-path application/Cargo.toml --test units
 cargo test --manifest-path application/Cargo.toml --test integration
 ```
 
-Acceptance tests require an explicit host. A normal Cargo run lists them as ignored.
+{% if MOBILE_LAUNCH %}Select each mobile test explicitly after you prepare its device.
+{% endif %}
 Each test checks the title and zero. It presses Increment twice and checks one and two.
 Review each capture under `application/target/acceptance`.
 {% if "web" in RESOURCE_TARGETS %}
 ## Browser
 
-Install Chromium and the browser build tools for `ewe_ui`.
+Install Chrome or Chromium and the browser build tools for `ewe_ui`.
+Build the web application before the test. A normal test run includes the browser check.
 On Linux and macOS the driver serves the build on a private local port.
 On Windows serve `web/dist` and set `EWE_WEB_URL` to that page.
 The browser runs headless by default. Set `PRIMAL_TEST_HEADFUL=1` to see the window.
 
 ```sh
 ewe_ui build --target web
-cargo test --manifest-path application/Cargo.toml --test acceptance -- --ignored --exact counter::web
+cargo test --manifest-path application/Cargo.toml --test acceptance -- --exact counter::web
 ```
 {% endif %}{% if MOBILE_LAUNCH and HOST == "server" %}
 ## Counter server

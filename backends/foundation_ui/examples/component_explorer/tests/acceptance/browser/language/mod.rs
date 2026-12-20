@@ -12,7 +12,7 @@ use component_explorer::language::CASES;
 use foundation_core::valtron::block_on_future_scoped;
 
 use self::{
-    driver::{BrowserLanguage, Delivery, story_name},
+    driver::{story_name, BrowserLanguage, Delivery},
     dsl::LanguageSteps,
     protocol::{Story, Text},
 };
@@ -21,7 +21,6 @@ use super::{assert_focused, click, local_app, read, run_browser, wait_until_read
 macro_rules! register_story {
     ($delivery:ident, $story:ident, $scenario:ident) => {
         #[test]
-        #[ignore = "Requires Chromium and the Component Explorer web build in Local mode"]
         fn $scenario() {
             let delivery = Delivery::$delivery;
             let story = Story::$story;
@@ -58,7 +57,6 @@ macro_rules! register_language_cases {
             $(register_story!(Local, $extra_story, $extra);)+
 
             #[test]
-            #[ignore = "Requires Chromium and the Component Explorer web build"]
             fn translates_the_story_and_catalog_while_keeping_application_state() {
                 let ctx = foundation_core::env::host();
                 let app = local_app(ctx.clone());
@@ -83,7 +81,6 @@ macro_rules! register_language_cases {
             $(register_story!(Server, $extra_story, $extra);)+
 
             #[test]
-            #[ignore = "Requires an installed Chromium browser"]
             fn translates_the_story_and_catalog_while_keeping_application_state() {
                 let ctx = foundation_core::env::host();
                 let app = component_explorer::server::app(ctx.clone()).unwrap();
@@ -97,7 +94,6 @@ macro_rules! register_language_cases {
             }
 
             #[test]
-            #[ignore = "Requires an installed Chromium browser"]
             fn removes_focus_when_the_command_becomes_disabled() {
                 let ctx = foundation_core::env::host();
                 let mut app = component_explorer::server::app(ctx.clone()).unwrap();
@@ -120,7 +116,6 @@ macro_rules! register_language_cases {
             }
 
             #[test]
-            #[ignore = "Requires an installed Chromium browser"]
             fn keeps_each_document_language_menu_and_files_independent() {
                 let ctx = foundation_core::env::host();
                 let app = component_explorer::server::app(ctx.clone()).unwrap();
