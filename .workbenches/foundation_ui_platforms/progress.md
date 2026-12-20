@@ -2,7 +2,8 @@
 
 ## Breadcrumb desktop on 20 December 2026
 
-All 80 native tests and four shared checks pass. The gallery team checks the frame positions.
+All 80 native tests and four shared checks pass. The simulated frames start at rows 203 and 359. All 30 path checks pass.
+The narrow return focus check and Mac captures remain open.
 Three workers implement the [Breadcrumb plan](stories/53-breadcrumb/plans/03-story.md#desktop-audit-for-issue-2588).
 [Issue 2588](https://github.com/ewe-studios/ewe_platform/issues/2588) covers both paths and the selection report.
 

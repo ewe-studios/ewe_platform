@@ -802,3 +802,7 @@ All 69 Explorer checks pass. Both clients share port 8191. The Mac lock blocks f
 ## 187 · active
 
 The Breadcrumb review confirms issue 2588. The Mac lock still prevents the final Badge screen checks.
+
+## 188 · active
+
+The updated preview contains the corrected header. The narrow Back focus check continues.
