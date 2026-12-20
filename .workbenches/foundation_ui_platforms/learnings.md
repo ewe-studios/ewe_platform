@@ -2,6 +2,10 @@
 
 ## Android bindings and strict Clippy checks
 
+The browser validates the frame before it attaches the document. At that time the document has no window.
+Use the host window for observation. Send viewport events only for a compatible browser surface.
+Leave space for the complete card footer when the browser scrolls to an action on a narrow screen.
+
 The field must ignore an older reply during editing. This change alone preserves the text but leaves incorrect results.
 Send the newest pending query after the previous response updates the action state.
 

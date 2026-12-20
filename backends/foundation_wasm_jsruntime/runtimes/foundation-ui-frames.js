@@ -206,6 +206,110 @@ function applyClasses(node, classes) {
   utilityClasses.set(node, applied);
 }
 
+// Portable marks use unit coordinates and straight red, green, blue and alpha bytes.
+const portableDrawings = new WeakMap();
+function bindPortableDrawing(canvas, drawing) {
+  const names = new Set();
+  const unit = n => n >= 0 && n <= 1;
+  if (canvas.tagName !== "CANVAS" || ![wire.DrawingFit.Contain, wire.DrawingFit.Stretch].includes(drawing.fit)) {
+    throw problem("BadFrame");
+  }
+  for (const mark of drawing.marks) {
+    if (!mark.name || !/^[a-z_][a-z0-9_-]*$/i.test(mark.name) || names.has(mark.name) || !unit(mark.strokeWidth)) throw problem("BadFrame");
+    names.add(mark.name);
+    let open = false, segment = false;
+    for (const c of mark.commands) {
+      if (c.verb !== wire.DrawingVerb.Close && (!unit(c.x) || !unit(c.y))) throw problem("BadFrame");
+      if (c.verb === wire.DrawingVerb.Move) open = true;
+      else if (!open) throw problem("BadFrame");
+      else if (c.verb === wire.DrawingVerb.Close) open = false;
+      else if (c.verb === wire.DrawingVerb.Line) segment = true;
+      else if (c.verb === wire.DrawingVerb.Cubic && [c.controlX,c.controlY,c.nextControlX,c.nextControlY].every(unit)) segment = true;
+      else throw problem("BadFrame");
+    }
+    if (!segment) throw problem("BadFrame");
+  }
+  const host = canvas.ownerDocument.defaultView ?? globalThis;
+  const paint = () => {
+    const { width, height } = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    const scale = host.devicePixelRatio || 1;
+    const w = Math.round(width * scale), h = Math.round(height * scale);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, w, h);
+    const side = Math.min(w, h);
+    const contain = drawing.fit === wire.DrawingFit.Contain;
+    const dx = contain ? side : w, dy = contain ? side : h;
+    const x = v => (w - dx) / 2 + v * dx;
+    const y = v => (h - dy) / 2 + v * dy;
+    for (const mark of drawing.marks) {
+      ctx.beginPath();
+      for (const c of mark.commands) {
+        switch (c.verb) {
+          case wire.DrawingVerb.Move: ctx.moveTo(x(c.x), y(c.y)); break;
+          case wire.DrawingVerb.Line: ctx.lineTo(x(c.x), y(c.y)); break;
+          case wire.DrawingVerb.Cubic: ctx.bezierCurveTo(x(c.controlX), y(c.controlY), x(c.nextControlX), y(c.nextControlY), x(c.x), y(c.y)); break;
+          case wire.DrawingVerb.Close: ctx.closePath(); break;
+        }
+      }
+      const color = "#" + mark.color.toString(16).padStart(8, "0");
+      if (mark.strokeWidth) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = side * mark.strokeWidth;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+    }
+  };
+  portableDrawings.get(canvas)?.disconnect();
+  const observer = new host.ResizeObserver(paint);
+  portableDrawings.set(canvas, observer);
+  observer.observe(canvas);
+}
+
+// The virtual list sends a zero-based row range with an exclusive end.
+const viewportBindings = new WeakMap();
+function bindViewport(node) {
+  const host = node.ownerDocument.defaultView ?? globalThis;
+  let previous;
+  const update = () => {
+    const settings = Array.from(node.classList).find(word => word.startsWith("virtual-viewport-"));
+    if (!settings || !node.clientHeight || node.hasAttribute("disabled")) return;
+    const [height, total, start, end, limit] = settings.slice("virtual-viewport-".length).split("-").map(Number);
+    if (![height, total, start, end, limit].every(Number.isSafeInteger) || !height || !total || !limit || start > end || end > total) return;
+    if (!previous) {
+      node.setAttribute("data-ewe-viewport", "");
+      node.style.setProperty("--ewe-row-height", height + "px");
+      node.style.setProperty("--ewe-viewport-height", limit * height + "px");
+      node.style.setProperty("--ewe-before", start * height + "px");
+      node.style.setProperty("--ewe-after", (total - end) * height + "px");
+      const jump = Array.from(node.classList).find(word => word.startsWith("virtual-jump-"));
+      node.scrollTop = (jump ? Number(jump.slice("virtual-jump-".length)) : start) * height;
+      previous = start + ":" + end;
+    }
+    const first = Math.min(total - 1, Math.floor(Math.max(0, node.scrollTop) / height));
+    const last = Math.min(total, first + limit, Math.ceil((node.scrollTop + node.clientHeight) / height));
+    const value = first + ":" + last;
+    if (first >= last || previous === value) return;
+    previous = value;
+    node.dispatchEvent(new host.CustomEvent("viewport", { detail: value }));
+  };
+  const observer = new host.ResizeObserver(update);
+  observer.observe(node);
+  node.addEventListener("scroll", update);
+  viewportBindings.set(node, () => {
+    observer.disconnect();
+    node.removeEventListener("scroll", update);
+    node.removeAttribute("data-ewe-viewport");
+    for (const key of ["row-height", "viewport-height", "before", "after"]) node.style.removeProperty("--ewe-" + key);
+    viewportBindings.delete(node);
+  });
+}
+
 const propStyles = { PADDING: "padding", SPACING: "gap", WIDTH: "width", HEIGHT: "height" };
 function applyProp(node, id, type, value) {
   if (!value || wire.PropValue[type] !== vocab.PROP_KIND[id]) throw problem("BadFrame");
@@ -217,6 +321,7 @@ function applyProp(node, id, type, value) {
     return;
   }
   switch (prop) {
+    case "DRAWING": bindPortableDrawing(node, value); break;
     case "ID": node.setAttribute("id", v); break;
     case "LANG": node.setAttribute("lang", v); break;
     case "DIR": node.setAttribute("dir", v); break;
@@ -352,7 +457,7 @@ export class FrameApplicator {
   }
   bindDrawing(canvas, nodeId) {
     const graphics = this.deps.graphics;
-    if (!graphics || !canvas.isConnected) return;
+    if (portableDrawings.has(canvas) || !graphics || !canvas.isConnected) return;
     const name = canvas.id || String(nodeId);
     const host = this.document.defaultView;
     let surface, removed = false, observer;
@@ -567,6 +672,9 @@ export class FrameApplicator {
     return true;
   }
   discard(node) {
+    portableDrawings.get(node)?.disconnect();
+    portableDrawings.delete(node);
+    viewportBindings.get(node)?.();
     if (this.layers.delete(node)) {
       if (node.tagName === "DIALOG" && node.open) node.close();
       else if (node.hasAttribute("popover") && node.matches(":popover-open")) node.hidePopover();
@@ -892,6 +1000,10 @@ export class FrameApplicator {
           && ["SEARCH_INPUT", "TEXT_INPUT"].includes(this.sharedKinds.get(el));
         const event = liveEdit ? "input" : vocab.WEB_EVENTS[m.event];
         if (!event) throw problem("UnknownOp");
+        if (m.event === wire.EventId.SCROLL_VIEWPORT) {
+          viewportBindings.get(el)?.();
+          if (name === "BindAction") bindViewport(el);
+        }
         const attr = "primal:on" + event;
         const dispatcher = this.deps.dispatcher ?? this.deps.runtime?.dispatcher;
         if (name === "BindAction") { el.setAttribute(attr, m.action); dispatcher?.scanAndWire?.(el); }

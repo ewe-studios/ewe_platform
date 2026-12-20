@@ -2,6 +2,10 @@
 
 ## Android bindings and strict Clippy checks
 
+All ten signed browser Tabs checks pass at 390 and 1320 pixels. The grouped footer, drawing and scrolling checks also pass.
+The clean export repeats all three grouped and rendering checks. The wire package passes 104 tests and JavaScript passes 200.
+Issue #2718 tracks the skipped legacy fixture. Strict Clippy passes for Explorer and the wire package.
+
 The iPhone simulator passes six search unit tests. The rapid Avatar query passes twice on the local app and the paced query passes.
 The run uses the native archive from 16 December and the current Swift renderer on the iOS 27 simulator.
 This check covers the search field, the matching card title and clearing the query. It does not verify the preview or server delivery.

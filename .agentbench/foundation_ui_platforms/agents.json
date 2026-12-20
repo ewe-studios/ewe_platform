@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 971,
+  "revision": 973,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -11,7 +11,7 @@
       "role": "worker",
       "assignment": "Review stories 02 to 40 against the updated specifications. Verify iPhone search and native SQLite fixes.",
       "status": "verifying",
-      "revision": 3,
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -33,7 +33,7 @@
       "role": "worker",
       "assignment": "Review stories 41 to 79 against the updated specifications. Verify browser Tabs and native platform fixes.",
       "status": "verifying",
-      "revision": 3,
+      "revision": 4,
       "resume_required": true,
       "pending": false,
       "history": [],

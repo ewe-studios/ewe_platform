@@ -9910,7 +9910,7 @@
         "submit",
         "focus",
         "blur",
-        null
+        "viewport"
     ]);
     const TAG_NAMES = Object.freeze([
         "div",
@@ -10111,7 +10111,7 @@
         "cite",
         "data"
     ]);
-    const CORE_CSS = "[primal-id][hidden]{display:none!important}\n.ewe-stack{display:flex;flex-direction:column}\n.ewe-list{display:flex;flex-direction:column}\n.ewe-scroll{overflow:auto}\n.ewe-spacer{flex:1 1 auto}\n.ewe-drawing-surface{width:300px;height:150px}\n.ewe-navigation-title,.ewe-sheet-title{font-family:system-ui,sans-serif;line-height:1.2;letter-spacing:-.025em;margin:.3em 0}\n.ewe-button,.ewe-toolbar-button,.ewe-submit-button,.ewe-cancel-button,.ewe-destructive-button,.ewe-checkmark-button,.ewe-segmented-control button{font:inherit;border:1px solid color-mix(in srgb,CanvasText 25%,Canvas);border-radius:.5em;padding:.45em .85em;cursor:pointer}\n.ewe-toolbar-button,.ewe-submit-button{align-self:flex-start;background:var(--color-primary,ButtonText);color:Canvas;color:contrast-color(var(--color-primary,ButtonText))}\n.ewe-button,.ewe-cancel-button,.ewe-checkmark-button,.ewe-segmented-control button{background:Canvas;color:CanvasText}\n.ewe-button:not(:where(.ewe-segmented-control button)){align-self:flex-start}\n.ewe-button:not(:where(.ewe-segmented-control button)):disabled{color:GrayText;cursor:not-allowed}\n.ewe-button:not(:where(.ewe-segmented-control button)):focus-visible{outline:2px solid Highlight;outline-offset:2px}\n.ewe-destructive-button{background:Canvas;color:var(--color-error,#a51f26)}\n.ewe-segmented-control,.ewe-checklist-row{display:flex;align-items:center;flex-wrap:wrap;gap:.45em}\n.ewe-segmented-control{margin-block:.75em}\n.ewe-checklist-row{padding-block:.6em;border-block-end:1px solid color-mix(in srgb,CanvasText 15%,Canvas)}\n.ewe-checklist-row>.ewe-text{flex:1 1 auto}\n.ewe-inset-list{padding-inline-start:0;list-style:none;margin-block:.5em}\n.ewe-list-footer{font-size:.9em}\n.ewe-segmented-control button[aria-pressed=true]{background:var(--color-primary,ButtonText);color:Canvas;color:contrast-color(var(--color-primary,ButtonText));font-weight:600}\n.ewe-confirmation-dialog,.ewe-modal{font:inherit;color:CanvasText;background:Canvas;border:1px solid ButtonBorder;border-radius:.75em}\n.ewe-confirmation-dialog::backdrop,.ewe-modal::backdrop{background:rgb(0 0 0 / .35)}\n.ewe-confirmation-dialog>.ewe-sheet-title{margin-block-end:.8em}\n.ewe-overlay{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;pointer-events:none}\n.ewe-overlay[popover]{margin:0;border:0;padding:0;inline-size:auto;block-size:auto;overflow:visible;background:transparent;color:inherit}\n.ewe-overlay[popover]:not(:popover-open){display:none}\n.ewe-overlay>*{pointer-events:auto}\n.ewe-modal{max-block-size:100dvh;box-sizing:border-box}\n.ewe-modal:has(>.ewe-bottom-sheet){inset:auto 0 0;margin:0;inline-size:100%;max-inline-size:none;padding:0;border:0}\n.ewe-bottom-sheet{display:flex;flex-direction:column;margin-block-start:auto;max-block-size:100dvh;overflow:auto;padding-block-end:env(safe-area-inset-bottom);box-sizing:border-box;background:Canvas;color:CanvasText}\n.ewe-bottom-sheet:has(>.ewe-submit-button){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.8em;padding:1.25em max(1.25em,calc((100% - 36em)/2)) max(1.25em,env(safe-area-inset-bottom))}\n.ewe-bottom-sheet:has(>.ewe-submit-button)>*{grid-column:1/-1}\n.ewe-bottom-sheet:has(>.ewe-submit-button)>.ewe-cancel-button{grid-column:1;justify-self:end}\n.ewe-bottom-sheet:has(>.ewe-submit-button)>.ewe-submit-button{grid-column:2}\n.ewe-bottom-sheet>.ewe-text-input{font:inherit;padding:.65em .8em;border:1px solid GrayText;border-radius:.5em}\n";
+    const CORE_CSS = "[primal-id][hidden]{display:none!important}\n.ewe-stack{display:flex;flex-direction:column}\n.ewe-list{display:flex;flex-direction:column}\n.ewe-scroll{overflow:auto}\n.ewe-scroll[data-ewe-viewport]{display:flex;flex-direction:column;gap:0;max-height:var(--ewe-viewport-height);overflow-anchor:none}\n.ewe-scroll[data-ewe-viewport]>*{flex:0 0 var(--ewe-row-height);box-sizing:border-box;min-height:0}\n.ewe-scroll[data-ewe-viewport]::before{content:\'\';flex:0 0 var(--ewe-before)}\n.ewe-scroll[data-ewe-viewport]::after{content:\'\';flex:0 0 var(--ewe-after)}\n.ewe-spacer{flex:1 1 auto}\n.ewe-drawing-surface{width:300px;height:150px}\n.ewe-navigation-title,.ewe-sheet-title{font-family:system-ui,sans-serif;line-height:1.2;letter-spacing:-.025em;margin:.3em 0}\n.ewe-button,.ewe-toolbar-button,.ewe-submit-button,.ewe-cancel-button,.ewe-destructive-button,.ewe-checkmark-button,.ewe-segmented-control button{font:inherit;border:1px solid color-mix(in srgb,CanvasText 25%,Canvas);border-radius:.5em;padding:.45em .85em;cursor:pointer}\n.ewe-toolbar-button,.ewe-submit-button{align-self:flex-start;background:var(--color-primary,ButtonText);color:Canvas;color:contrast-color(var(--color-primary,ButtonText))}\n.ewe-button,.ewe-cancel-button,.ewe-checkmark-button,.ewe-segmented-control button{background:Canvas;color:CanvasText}\n.ewe-button:not(:where(.ewe-segmented-control button)){align-self:flex-start}\n.ewe-button:not(:where(.ewe-segmented-control button)):disabled{color:GrayText;cursor:not-allowed}\n.ewe-button:not(:where(.ewe-segmented-control button)):focus-visible{outline:2px solid Highlight;outline-offset:2px}\n.ewe-destructive-button{background:Canvas;color:var(--color-error,#a51f26)}\n.ewe-segmented-control,.ewe-checklist-row{display:flex;align-items:center;flex-wrap:wrap;gap:.45em}\n.ewe-segmented-control{margin-block:.75em}\n.ewe-checklist-row{padding-block:.6em;border-block-end:1px solid color-mix(in srgb,CanvasText 15%,Canvas)}\n.ewe-checklist-row>.ewe-text{flex:1 1 auto}\n.ewe-inset-list{padding-inline-start:0;list-style:none;margin-block:.5em}\n.ewe-list-footer{font-size:.9em}\n.ewe-segmented-control button[aria-pressed=true]{background:var(--color-primary,ButtonText);color:Canvas;color:contrast-color(var(--color-primary,ButtonText));font-weight:600}\n.ewe-confirmation-dialog,.ewe-modal{font:inherit;color:CanvasText;background:Canvas;border:1px solid ButtonBorder;border-radius:.75em}\n.ewe-confirmation-dialog::backdrop,.ewe-modal::backdrop{background:rgb(0 0 0 / .35)}\n.ewe-confirmation-dialog>.ewe-sheet-title{margin-block-end:.8em}\n.ewe-overlay{position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;pointer-events:none}\n.ewe-overlay[popover]{margin:0;border:0;padding:0;inline-size:auto;block-size:auto;overflow:visible;background:transparent;color:inherit}\n.ewe-overlay[popover]:not(:popover-open){display:none}\n.ewe-overlay>*{pointer-events:auto}\n.ewe-modal{max-block-size:100dvh;box-sizing:border-box}\n.ewe-modal:has(>.ewe-bottom-sheet){inset:auto 0 0;margin:0;inline-size:100%;max-inline-size:none;padding:0;border:0}\n.ewe-bottom-sheet{display:flex;flex-direction:column;margin-block-start:auto;max-block-size:100dvh;overflow:auto;padding-block-end:env(safe-area-inset-bottom);box-sizing:border-box;background:Canvas;color:CanvasText}\n.ewe-bottom-sheet:has(>.ewe-submit-button){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.8em;padding:1.25em max(1.25em,calc((100% - 36em)/2)) max(1.25em,env(safe-area-inset-bottom))}\n.ewe-bottom-sheet:has(>.ewe-submit-button)>*{grid-column:1/-1}\n.ewe-bottom-sheet:has(>.ewe-submit-button)>.ewe-cancel-button{grid-column:1;justify-self:end}\n.ewe-bottom-sheet:has(>.ewe-submit-button)>.ewe-submit-button{grid-column:2}\n.ewe-bottom-sheet>.ewe-text-input{font:inherit;padding:.65em .8em;border:1px solid GrayText;border-radius:.5em}\n";
     const RESERVED = Object.freeze({
         HEAD: 0,
         BODY: 1,
@@ -13644,6 +13644,135 @@
         }
         utilityClasses.set(node, applied);
     }
+    const portableDrawings = new WeakMap();
+    function bindPortableDrawing(canvas, drawing) {
+        const names = new Set();
+        const unit = (n)=>n >= 0 && n <= 1;
+        if (canvas.tagName !== "CANVAS" || ![
+            mod.DrawingFit.Contain,
+            mod.DrawingFit.Stretch
+        ].includes(drawing.fit)) {
+            throw problem("BadFrame");
+        }
+        for (const mark of drawing.marks){
+            if (!mark.name || !/^[a-z_][a-z0-9_-]*$/i.test(mark.name) || names.has(mark.name) || !unit(mark.strokeWidth)) throw problem("BadFrame");
+            names.add(mark.name);
+            let open = false, segment = false;
+            for (const c of mark.commands){
+                if (c.verb !== mod.DrawingVerb.Close && (!unit(c.x) || !unit(c.y))) throw problem("BadFrame");
+                if (c.verb === mod.DrawingVerb.Move) open = true;
+                else if (!open) throw problem("BadFrame");
+                else if (c.verb === mod.DrawingVerb.Close) open = false;
+                else if (c.verb === mod.DrawingVerb.Line) segment = true;
+                else if (c.verb === mod.DrawingVerb.Cubic && [
+                    c.controlX,
+                    c.controlY,
+                    c.nextControlX,
+                    c.nextControlY
+                ].every(unit)) segment = true;
+                else throw problem("BadFrame");
+            }
+            if (!segment) throw problem("BadFrame");
+        }
+        const host = canvas.ownerDocument.defaultView ?? globalThis;
+        const paint = ()=>{
+            const { width, height } = canvas.getBoundingClientRect();
+            if (!width || !height) return;
+            const scale = host.devicePixelRatio || 1;
+            const w = Math.round(width * scale), h = Math.round(height * scale);
+            if (canvas.width !== w) canvas.width = w;
+            if (canvas.height !== h) canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.clearRect(0, 0, w, h);
+            const side = Math.min(w, h);
+            const contain = drawing.fit === mod.DrawingFit.Contain;
+            const dx = contain ? side : w, dy = contain ? side : h;
+            const x = (v)=>(w - dx) / 2 + v * dx;
+            const y = (v)=>(h - dy) / 2 + v * dy;
+            for (const mark of drawing.marks){
+                ctx.beginPath();
+                for (const c of mark.commands){
+                    switch(c.verb){
+                        case mod.DrawingVerb.Move:
+                            ctx.moveTo(x(c.x), y(c.y));
+                            break;
+                        case mod.DrawingVerb.Line:
+                            ctx.lineTo(x(c.x), y(c.y));
+                            break;
+                        case mod.DrawingVerb.Cubic:
+                            ctx.bezierCurveTo(x(c.controlX), y(c.controlY), x(c.nextControlX), y(c.nextControlY), x(c.x), y(c.y));
+                            break;
+                        case mod.DrawingVerb.Close:
+                            ctx.closePath();
+                            break;
+                    }
+                }
+                const color = "#" + mark.color.toString(16).padStart(8, "0");
+                if (mark.strokeWidth) {
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = side * mark.strokeWidth;
+                    ctx.stroke();
+                } else {
+                    ctx.fillStyle = color;
+                    ctx.fill();
+                }
+            }
+        };
+        portableDrawings.get(canvas)?.disconnect();
+        const observer = new host.ResizeObserver(paint);
+        portableDrawings.set(canvas, observer);
+        observer.observe(canvas);
+    }
+    const viewportBindings = new WeakMap();
+    function bindViewport(node) {
+        const host = node.ownerDocument.defaultView ?? globalThis;
+        let previous;
+        const update = ()=>{
+            const settings = Array.from(node.classList).find((word)=>word.startsWith("virtual-viewport-"));
+            if (!settings || !node.clientHeight || node.hasAttribute("disabled")) return;
+            const [height, total, start, end, limit] = settings.slice("virtual-viewport-".length).split("-").map(Number);
+            if (![
+                height,
+                total,
+                start,
+                end,
+                limit
+            ].every(Number.isSafeInteger) || !height || !total || !limit || start > end || end > total) return;
+            if (!previous) {
+                node.setAttribute("data-ewe-viewport", "");
+                node.style.setProperty("--ewe-row-height", height + "px");
+                node.style.setProperty("--ewe-viewport-height", limit * height + "px");
+                node.style.setProperty("--ewe-before", start * height + "px");
+                node.style.setProperty("--ewe-after", (total - end) * height + "px");
+                const jump = Array.from(node.classList).find((word)=>word.startsWith("virtual-jump-"));
+                node.scrollTop = (jump ? Number(jump.slice("virtual-jump-".length)) : start) * height;
+                previous = start + ":" + end;
+            }
+            const first = Math.min(total - 1, Math.floor(Math.max(0, node.scrollTop) / height));
+            const last = Math.min(total, first + limit, Math.ceil((node.scrollTop + node.clientHeight) / height));
+            const value = first + ":" + last;
+            if (first >= last || previous === value) return;
+            previous = value;
+            node.dispatchEvent(new host.CustomEvent("viewport", {
+                detail: value
+            }));
+        };
+        const observer = new host.ResizeObserver(update);
+        observer.observe(node);
+        node.addEventListener("scroll", update);
+        viewportBindings.set(node, ()=>{
+            observer.disconnect();
+            node.removeEventListener("scroll", update);
+            node.removeAttribute("data-ewe-viewport");
+            for (const key of [
+                "row-height",
+                "viewport-height",
+                "before",
+                "after"
+            ])node.style.removeProperty("--ewe-" + key);
+            viewportBindings.delete(node);
+        });
+    }
     const propStyles = {
         PADDING: "padding",
         SPACING: "gap",
@@ -13659,6 +13788,9 @@
             return;
         }
         switch(prop){
+            case "DRAWING":
+                bindPortableDrawing(node, value);
+                break;
             case "ID":
                 node.setAttribute("id", v);
                 break;
@@ -13847,7 +13979,7 @@
         }
         bindDrawing(canvas, nodeId) {
             const graphics = this.deps.graphics;
-            if (!graphics || !canvas.isConnected) return;
+            if (portableDrawings.has(canvas) || !graphics || !canvas.isConnected) return;
             const name = canvas.id || String(nodeId);
             const host = this.document.defaultView;
             let surface, removed = false, observer;
@@ -14145,6 +14277,9 @@
             return true;
         }
         discard(node) {
+            portableDrawings.get(node)?.disconnect();
+            portableDrawings.delete(node);
+            viewportBindings.get(node)?.();
             if (this.layers.delete(node)) {
                 if (node.tagName === "DIALOG" && node.open) node.close();
                 else if (node.hasAttribute("popover") && node.matches(":popover-open")) node.hidePopover();
@@ -14566,6 +14701,10 @@
                         ].includes(this.sharedKinds.get(el));
                         const event = liveEdit ? "input" : WEB_EVENTS[m.event];
                         if (!event) throw problem("UnknownOp");
+                        if (m.event === mod.EventId.SCROLL_VIEWPORT) {
+                            viewportBindings.get(el)?.();
+                            if (name === "BindAction") bindViewport(el);
+                        }
                         const attr = "primal:on" + event;
                         const dispatcher = this.deps.dispatcher ?? this.deps.runtime?.dispatcher;
                         if (name === "BindAction") {
@@ -15352,7 +15491,7 @@
         const id = (element)=>Number(element?.getAttribute("primal-id") ?? 0);
         const b = new Builder();
         const mods = Number(!!event.altKey) | Number(!!event.ctrlKey) << 1 | Number(!!event.shiftKey) << 2 | Number(!!event.metaKey) << 3;
-        let value = clickValue ?? el?.value;
+        let value = type === "viewport" ? event.detail : clickValue ?? el?.value;
         if (event.type === "click") value = sheetSubmitField(el)?.value ?? value;
         if (isCheckedControlChange(el, type)) value = String(el.checked);
         const input = new ActionInputT(type, json === null ? String(value ?? "") : null, !!el?.checked, event.keyCode ?? 0, mods, id(el?.parentElement), json).pack(b);
