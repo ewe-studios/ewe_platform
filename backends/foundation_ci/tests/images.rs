@@ -353,9 +353,73 @@ esac
 #[cfg(unix)]
 #[test]
 fn vm_wait_checks_the_same_guest_until_it_is_ready() {
-    use std::os::unix::fs::PermissionsExt;
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
+    install_vm_wait_scripts(root);
+    let path = std::env::join_paths(
+        std::iter::once(root.to_owned())
+            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+    )
+    .unwrap();
+    let original = "a".repeat(64);
+    let invoke = |os: &str, mode: &str, state: &str, result: &str, args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .current_dir(root)
+            .env("PATH", &path)
+            .env("ORIGINAL", &original)
+            .env("SECOND", "b".repeat(64))
+            .env("MODE", mode)
+            .env("STATE", state)
+            .env("RESULT", result)
+            .args([
+                "task",
+                "run",
+                "images:vm-wait",
+                "--os",
+                os,
+                "--key",
+                "guest",
+                "--interval-ms",
+                "1",
+            ])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    assert!(invoke("macos", "pending", "running", "0", &[])
+        .status
+        .success());
+    assert_windows_vm_readiness(|mode, result, args| {
+        invoke("windows", mode, "running", result, args)
+    });
+    let calls = fs::read_to_string(root.join("probes")).unwrap();
+    assert!(calls.contains("/usr/local/platform-images/status/provisioned.ok"));
+    assert!(calls.contains("C:/OEM/status/provision.failed") && calls.contains("<exit 0>"));
+    for (mode, code) in [("daemon", 41), ("", 127)] {
+        assert_eq!(
+            invoke("windows", mode, "running", "127", &[]).status.code(),
+            Some(code)
+        );
+    }
+    assert!(!invoke("macos", "missing", "running", "0", &[])
+        .status
+        .success());
+    assert!(!invoke("macos", "", "exited", "0", &[]).status.success());
+    assert!(fs::read_to_string(root.join("log-calls"))
+        .unwrap()
+        .contains(&format!("logs --tail 50 {original}")));
+    for os in ["macos", "windows"] {
+        let timeout = invoke(os, "", "running", "255", &["--timeout-ms", "0"]);
+        assert!(String::from_utf8_lossy(&timeout.stderr).contains("SSH status 255"));
+    }
+    fs::remove_file(root.join("polled")).unwrap();
+    let replaced = invoke("macos", "replace", "running", "0", &[]);
+    assert!(String::from_utf8_lossy(&replaced.stderr).contains("was replaced or removed"));
+}
+
+#[cfg(unix)]
+fn install_vm_wait_scripts(root: &Path) {
+    use std::os::unix::fs::PermissionsExt;
     for (name, script) in [
         (
             "docker",
@@ -396,78 +460,21 @@ esac
         fs::write(&executable, script).unwrap();
         fs::set_permissions(executable, fs::Permissions::from_mode(0o755)).unwrap();
     }
-    let path = std::env::join_paths(
-        std::iter::once(root.to_owned())
-            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
-    )
-    .unwrap();
-    let original = "a".repeat(64);
-    let invoke = |os: &str, mode: &str, state: &str, result: &str, args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
-            .current_dir(root)
-            .env("PATH", &path)
-            .env("ORIGINAL", &original)
-            .env("SECOND", "b".repeat(64))
-            .env("MODE", mode)
-            .env("STATE", state)
-            .env("RESULT", result)
-            .args([
-                "task",
-                "run",
-                "images:vm-wait",
-                "--os",
-                os,
-                "--key",
-                "guest",
-                "--interval-ms",
-                "1",
-            ])
-            .args(args)
-            .output()
-            .unwrap()
-    };
-    assert!(invoke("macos", "pending", "running", "0", &[])
-        .status
-        .success());
-    assert!(invoke("windows", "", "running", "0", &["--ssh-only"])
-        .status
-        .success());
-    assert!(invoke("windows", "windows-early", "running", "0", &[])
-        .status
-        .success());
-    assert!(invoke("windows", "windows-pwsh", "running", "0", &[])
-        .status
-        .success());
-    let failure = invoke("windows", "windows-early", "running", "3", &[]);
+}
+
+#[cfg(unix)]
+fn assert_windows_vm_readiness(invoke: impl Fn(&str, &str, &[&str]) -> Output) {
+    assert!(invoke("", "0", &["--ssh-only"]).status.success());
+    for mode in ["windows-early", "windows-pwsh"] {
+        assert!(invoke(mode, "0", &[]).status.success());
+    }
+    let failure = invoke("windows-early", "3", &[]);
     assert!(String::from_utf8_lossy(&failure.stderr).contains("Provisioning failed"));
     for bad_status in ["", "1", "0extra"] {
-        let invalid = invoke("windows", "windows-early", "running", bad_status, &[]);
+        let invalid = invoke("windows-early", bad_status, &[]);
         assert!(String::from_utf8_lossy(&invalid.stderr)
             .contains("Unexpected Windows readiness status"));
     }
-    let calls = fs::read_to_string(root.join("probes")).unwrap();
-    assert!(calls.contains("/usr/local/platform-images/status/provisioned.ok"));
-    assert!(calls.contains("C:/OEM/status/provision.failed") && calls.contains("<exit 0>"));
-    for (mode, code) in [("daemon", 41), ("", 127)] {
-        assert_eq!(
-            invoke("windows", mode, "running", "127", &[]).status.code(),
-            Some(code)
-        );
-    }
-    assert!(!invoke("macos", "missing", "running", "0", &[])
-        .status
-        .success());
-    assert!(!invoke("macos", "", "exited", "0", &[]).status.success());
-    assert!(fs::read_to_string(root.join("log-calls"))
-        .unwrap()
-        .contains(&format!("logs --tail 50 {original}")));
-    for os in ["macos", "windows"] {
-        let timeout = invoke(os, "", "running", "255", &["--timeout-ms", "0"]);
-        assert!(String::from_utf8_lossy(&timeout.stderr).contains("SSH status 255"));
-    }
-    fs::remove_file(root.join("polled")).unwrap();
-    let replaced = invoke("macos", "replace", "running", "0", &[]);
-    assert!(String::from_utf8_lossy(&replaced.stderr).contains("was replaced or removed"));
 }
 
 #[cfg(unix)]

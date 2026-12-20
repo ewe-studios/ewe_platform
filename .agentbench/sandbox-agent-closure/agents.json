@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 493,
+  "revision": 495,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1955,8 +1955,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Complete specification 92 against its agreed requirements and verify each feature against the merged source. Record checks and unresolved dependencies.",
-      "status": "active",
-      "revision": 2,
+      "status": "blocked",
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1969,7 +1969,8 @@
       "worktree_name": "sandbox-agent-closure",
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
-      "harness": "codex"
+      "harness": "codex",
+      "blocker": "specifications/92-sandbox-and-agent-rpc-closure/acceptance.md"
     },
     "acceptance_100": {
       "name": "acceptance_100",
@@ -2007,9 +2008,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 145,
-    "last_event": 90,
-    "reviewed_through": 90,
+    "sequence": 146,
+    "last_event": 91,
+    "reviewed_through": 91,
     "remaining_work": "ready",
     "events": []
   },
@@ -2020,7 +2021,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 100,
+    "revision": 101,
     "resume_required": true,
     "pending": false,
     "history": [

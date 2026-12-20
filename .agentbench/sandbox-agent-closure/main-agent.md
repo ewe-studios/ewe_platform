@@ -414,3 +414,7 @@ Review continues in pull request #2761. Commit 645958201 fixes the prepared oper
 ## 100 · active
 
 Specification 83 passes all nine features. Specification 100 passes its available local checks. The remaining hosted and physical checks need additional environments. Two workers finish the product and Windows regression checks.
+
+## 101 · active
+
+Both Linux operator dependency checks pass. The Windows simulation and strict lint pass. GitHub still queues the hosted checks. The last local product suite runs on Kiri.
