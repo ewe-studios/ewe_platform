@@ -658,3 +658,11 @@ Browser strict checks pass on both targets. Thirty focused tests pass. Continue 
 ## 151 · active
 
 Chrome passes the Gallery startup and first click checks. The next check covers the leading space in an offset.
+
+## 152 · active
+
+Todo browser checks pass. The owner approves bounded feature checks and implementation of seven revised Explorer plans.
+
+## 153 · active
+
+All 338 reference cases pass. Four database browser cases and three Worker examples pass. The feature policy and seven Explorer panels continue.

@@ -1,6 +1,7 @@
 //! Exercise the countdown in normal browser tabs and through the Todo server.
 use super::browser_server::{open_document, with_browser_server};
-use foundation_browser::Page;
+use foundation_browser::{LaunchConfig, Page};
+use foundation_core::valtron::block_on_future_scoped;
 use std::time::{Duration, Instant};
 
 const SESSION: &str = "ewe.todo.countdown-session";
@@ -15,13 +16,26 @@ fn capture(page: &Page<'_>, state: &str) {
 }
 
 fn ready(page: &Page<'_>) {
-    page.eval(
-        "(async () => { while (!window.todoReady) await new Promise(requestAnimationFrame); })()",
-    )
-    .unwrap();
+    // Hidden tabs can stop receiving animation frames. Poll from the test host.
+    let config = LaunchConfig::default();
+    block_on_future_scoped(page.wait_for_observation(
+        "Todo countdown ready",
+        config.navigate_timeout,
+        config.wait.poll_interval,
+        || {
+            page.eval("window.todoReady === true")
+                .map(|value| (value.as_bool() == Some(true)).then_some(()))
+        },
+    ))
+    .unwrap_or_else(|error| {
+        panic!("{error:?} Countdown state: {:?}", page.eval(
+            "[location.href, document.visibilityState, document.readyState, document.querySelector('#notice')?.value, window.todoReady]"
+        ))
+    });
 }
 
 fn reload(page: &Page<'_>) {
+    page.activate().unwrap();
     page.eval("document.documentElement.dataset.reloading = 'yes'; location.reload()")
         .unwrap();
     page.locator("html:not([data-reloading]) #todo-pause-button")

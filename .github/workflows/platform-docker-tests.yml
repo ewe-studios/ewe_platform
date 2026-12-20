@@ -11,6 +11,7 @@
 # which reach the guest over SSH (nightly and manual only).
 #
 # Triggers:
+#   - Pull requests that change the Docker host tests or their setup
 #   - Manual: workflow_dispatch
 #   - Push: branches matching spec*/platform* (feature branches)
 #   - Schedule: daily at 3am UTC (catch regressions)
@@ -19,6 +20,14 @@ name: Platform Docker Tests
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'backends/foundation_testbed/src/docker.rs'
+      - 'backends/foundation_testbed/tests/docker_tests.rs'
+      - 'backends/foundation_testbed/Cargo.toml'
+      - 'docker-compose.yaml'
+      - 'backends/foundation_ci/src/execution/vm_host.rs'
+      - '.github/workflows/platform-docker-tests.yml'
   push:
     branches:
       - '**/platform**'
@@ -75,8 +84,8 @@ jobs:
         # The test file is an integration test, so `--test`, not `--lib`. This
         # job boots the macOS container only, so it runs that container's test.
         run: |
-          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- builder_with_vnc
-          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- builder_container_not_found
+          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- --ignored --exact builder_with_vnc_configures_correctly
+          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- --ignored --exact builder_container_not_found_when_not_running
           cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- port_is_open
 
       - name: Collect diagnostics
@@ -117,8 +126,8 @@ jobs:
 
       - name: Docker connectivity tests
         run: |
-          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- builder_with_rdp
-          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- builder_container_not_found
+          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- --ignored --exact builder_with_rdp_configures_correctly
+          cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- --ignored --exact builder_container_not_found_when_not_running
           cargo test --profile uat -p foundation_testbed --features docker-tests --test docker_tests -- port_is_open
 
       - name: Collect diagnostics
@@ -143,6 +152,7 @@ jobs:
 
   # ── Platform unit tests (in-memory, no Docker needed) ──────────────────
   platform-unit:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -2,6 +2,13 @@
 
 ## Android bindings and strict Clippy checks
 
+The owner approves seven revised Explorer plans on 20 December 2026.
+Implementation starts for Alert, Kbd, Pagination, Rating, Select, Tag and Tooltip.
+The owner requests all features together unless a feature must run separately.
+The Todo countdown and game pass in Chrome. Three software graphics runs pass.
+All four database browser cases and three Worker examples pass. The dedicated Docker jobs retain the three live host checks.
+The stream server passes all 338 reference cases. All eight parser tests pass.
+
 Gallery keeps the File button in the page during a synchronization status update.
 Chrome passes six startup cases, 40 repeated focus and click cases and 12 refresh and notification checks.
 The browser and WebAssembly targets pass strict Clippy on the Mac.

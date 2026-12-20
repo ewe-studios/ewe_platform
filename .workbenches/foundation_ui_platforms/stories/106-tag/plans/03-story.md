@@ -2,7 +2,11 @@
 
 [Story](../STORY.md) · [Feature](../features/03-story.md) · [Source index](../research/01-source.md)
 
-The previous plan records approval on 15 December 2026. This revision awaits review. Product implementation remains paused.
+The owner approves this revision on 20 December 2026 for pull request 2673.
+Implement the gallery examples in Local and signed Server modes.
+Keep the existing checks. Compare the rendered examples with the following Kit captures.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/76-tag.jpg)
 
 Run all seven [gallery cases](../features/03-story.md#scenarios) in both modes. Measure all 44 tags at each size.
 Check the equal Small and XSmall dimensions and the restored Medium layout.

@@ -129,9 +129,7 @@ fn fetch_over_http_sends_no_telemetry_headers() {
             ));
         }
         socket
-            .write_all(
-                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
-            )
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
             .expect("write fixture response");
     });
     let result = run_module(&module);

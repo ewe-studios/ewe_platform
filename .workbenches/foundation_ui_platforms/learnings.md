@@ -2,6 +2,11 @@
 
 ## Android bindings and strict Clippy checks
 
+A hidden browser tab can suspend animation callbacks. Check readiness from the test host.
+The software graphics test needs the same adapter for the renderer and the canvas.
+The stream offset needs decimal digits in both fields. The earlier parser checks only the byte position.
+A concurrent test can take a port between selection and use. Keep the listener open.
+
 The offline response can arrive between the pointer press and release.
 Replacing the entire gallery then removes the target of the click. Update only the named status and notification elements.
 

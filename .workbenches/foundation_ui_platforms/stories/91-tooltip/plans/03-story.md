@@ -1,6 +1,10 @@
 # Tooltip — gallery acceptance plan
 
-The earlier plan records approval on 15 December 2026. Implementation remains paused for these revisions.
+The owner approves this revision on 20 December 2026 for pull request 2673.
+Implement the gallery examples in Local and signed Server modes.
+Keep the existing checks. Compare the rendered examples with the following Kit captures.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/82-tooltip.jpg)
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 
