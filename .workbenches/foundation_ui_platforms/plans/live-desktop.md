@@ -2,10 +2,13 @@
 
 [Issue 2734](https://github.com/ewe-studios/ewe_platform/issues/2734) · [Goal](../GOAL.md) · [Catalog](../stories/01-read-in-my-language/features/02-catalog.md)
 
+On 20 December 2026 the owner specifies automatic refresh of the current page.
+An explicit command or the top-right Reload catalog button resets the whole catalog.
+
 ## Outcome
 
 I open the whole desktop catalog once. I change the server, rebuild it and restart it at the same address.
-The same window shows the new page without another click. No component name is necessary at startup.
+The same window shows the updated current page without another click. No component name is necessary at startup.
 
 ## Visual target
 
@@ -38,8 +41,8 @@ sequenceDiagram
 1. Use the existing server option and the registered catalog action. Keep local mode independent.
 2. Subscribe to live updates for the whole window. Keep component subscriptions active for their own lifetimes.
 3. Keep the last complete page visible during disconnection. Retry with the configured delay and cancel on close.
-4. Start a fresh signed session after restart. Send only a validated public route to restore navigation.
-5. Restore the selected component or story. Show the catalog if the server removes that route.
+4. Start a fresh signed session after restart. Send only the validated public route. Restore the current component, story or catalog.
+5. Show Reload catalog at the top right in server mode. Expose the same full reload through a programmatic command.
 6. Replace the complete root and its action bindings together. Discard old replies and subscriptions.
 7. Keep the listener on loopback. Never replay edits or old signed actions after restart.
 8. Document the build and restart commands. Changes to the native renderer or bundled themes require a desktop rebuild.
@@ -52,7 +55,7 @@ Feature: Keep the desktop open through a server restart
     Given the server supplies the full desktop catalog
     And I open <page>
     When I replace the server at the same address with a build that changes the page
-    Then the same window shows the changed page without another click
+    Then the same window shows the updated <page> without another click
     And I can open a different page through the new session
     And a delayed reply from the old server cannot change the page
 
@@ -62,6 +65,17 @@ Feature: Keep the desktop open through a server restart
       | Accordion |
       | Stories |
       | A registered story |
+
+  Scenario: Request a fresh catalog
+    Given I open a component from the server
+    When I press Reload catalog at the top right
+    Then the same window shows a fresh catalog
+    And I can open Stories
+
+  Scenario: Reload the catalog from code
+    Given I open a story
+    When the application requests a full reload
+    Then the same window shows a fresh catalog
 
   Scenario: Remove the selected page
     Given I open a component in the desktop catalog
