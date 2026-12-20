@@ -3,8 +3,8 @@
 ## Alert desktop on 20 December 2026
 
 The [Alert plan](stories/75-alert/plans/03-story.md) covers the approved changes for issue 2731.
-The initial simulated desktop run selects zero Alert tests. Issue 2741 tracks registration and measurements.
-The test worker adds the four independent size cases. The product worker corrects the gallery.
+The [17 Mac captures](stories/75-alert/checks/04-acceptance/desktop/results.md) match in both modes.
+The gallery uses fixed banner gaps and a check mark for the selected size. All 30 simulated checks pass.
 The preview worker combines the changes with the live desktop.
 
 ## Accordion desktop on 20 December 2026

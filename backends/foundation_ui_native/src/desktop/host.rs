@@ -3731,17 +3731,27 @@ fn radio_content(
     } else {
         (20., None)
     };
-    let dot = div().size(px(diameter * 0.6)).rounded_full().bg(outline);
     let indicator = div()
         .size(px(diameter))
         .flex_none()
         .flex()
         .items_center()
-        .justify_center()
-        .rounded_full()
-        .border_1()
-        .border_color(outline)
-        .children(selected.then_some(dot));
+        .justify_center();
+    let indicator = if let Some(symbol) = style::value(
+        node,
+        &surface.utilities,
+        "radio-checked-symbol",
+        viewport.dark,
+    ) {
+        indicator.children(selected.then(|| symbol.to_owned()))
+    } else {
+        let dot = div().size(px(diameter * 0.6)).rounded_full().bg(outline);
+        indicator
+            .rounded_full()
+            .border_1()
+            .border_color(outline)
+            .children(selected.then_some(dot))
+    };
     let mut radio = style::apply(
         view.flex().items_center().gap_2().px_2().py_1(),
         node,

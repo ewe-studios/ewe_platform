@@ -1,5 +1,5 @@
 //! Keep each notice independent while changing the banner density.
-use super::super::examples::section;
+use super::sample_actions::with_class;
 use super::{control, Alert, Html, Severity};
 use foundation_ui::components::visuals::{
     DrawingCommand::{Close, Line, Move},
@@ -42,36 +42,53 @@ impl Examples {
         true
     }
 
-    fn wrap(&self, key: &str, mut body: Html) -> Html {
-        let close = if matches!(key, "maintenance" | "reporting") {
-            body.children
-                .pop()
-                .map(|button| super::sample_actions::with_class(button, "kit-dismiss"))
+    fn wrap<const SERVER: bool>(&self, key: &str, body: Html) -> Html {
+        let close = matches!(key, "maintenance" | "reporting").then(|| {
+            let command = format!("{key}-dismiss");
+            with_class(control::<SERVER>("Alert", &command, "Close"), "kit-dismiss")
+        });
+        let banner = matches!(
+            key,
+            "reporting" | "update" | "import" | "expiry" | "disconnected"
+        );
+        let (shape, align, icon_class) = if banner {
+            ("kit-alert-banner", "center", "kit-alert-icon")
         } else {
-            None
+            (
+                if matches!(self.density, Density::Large) {
+                    "kit-alert-card-large"
+                } else {
+                    "kit-alert-card"
+                },
+                "start",
+                "kit-alert-icon kit-alert-offset",
+            )
         };
-        let icon = super::sample_actions::with_class(symbol(key), "kit-alert-icon");
-        let padding = match self.density {
-            Density::Medium => "medium",
-            Density::Large => "large",
-            _ => "small",
+        let icon = with_class(symbol(key), icon_class);
+        let (padding, gap) = match self.density {
+            Density::XSmall => ("kit-alert-xsmall", "6"),
+            Density::Small => ("kit-alert-small", "6"),
+            Density::Medium => ("kit-alert-medium", "12"),
+            Density::Large => ("kit-alert-large", "12"),
         };
-        let class = format!("example-notice example-notice-{key} example-pad-{padding}");
-        foundation_ui_runtime::html! {<Stack axis="horizontal" align="start" spacing="8" class={class}>{icon}<Stack class="example-notice-body">{body}</Stack>{close}</Stack>}
+        let frame = format!("alert-{key}-frame");
+        let class = format!("example-notice example-notice-{key} {shape} {padding}");
+        let body = with_class(body, "example-notice-body");
+        foundation_ui_runtime::html! {
+            <Stack id={frame} axis="horizontal" align={align} spacing={gap} class={class}>
+                {icon}{body}{close}
+            </Stack>
+        }
     }
 
     fn banners<const SERVER: bool>(&self) -> Html {
         let reporting = (!self.dismissed).then(|| {
-            let mut notice = notice(
+            notice(
                 "reporting",
                 Severity::Information,
                 "",
                 "Reporting is read-only while the nightly ledger closes.",
-            );
-            notice
-                .children
-                .push(control::<SERVER>("Alert", "reporting-dismiss", "Close"));
-            notice
+            )
         });
         let update = notice(
             "update",
@@ -97,19 +114,13 @@ impl Examples {
             "",
             "Live updates are disconnected. Changes may be delayed.",
         );
-        let spacing = match self.density {
-            Density::XSmall => "2",
-            Density::Small => "5",
-            Density::Medium => "8",
-            Density::Large => "12",
-        };
-        let reporting = reporting.map(|node| self.wrap("reporting", node));
-        let update = self.wrap("update", update);
-        let import = self.wrap("import", import);
-        let expiry = self.wrap("expiry", expiry);
-        let disconnected = self.wrap("disconnected", disconnected);
+        let reporting = reporting.map(|node| self.wrap::<SERVER>("reporting", node));
+        let update = self.wrap::<SERVER>("update", update);
+        let import = self.wrap::<SERVER>("import", import);
+        let expiry = self.wrap::<SERVER>("expiry", expiry);
+        let disconnected = self.wrap::<SERVER>("disconnected", disconnected);
         let body = foundation_ui_runtime::html! {
-            <Stack class="kit-alert-list" spacing={spacing}>{reporting}{update}{import}{expiry}{disconnected}</Stack>
+            <Stack class="kit-alert-list" spacing="8">{reporting}{update}{import}{expiry}{disconnected}</Stack>
         };
         section(
             "alert-banner",
@@ -120,15 +131,12 @@ impl Examples {
     }
 
     fn variants<const SERVER: bool>(&self) -> Html {
-        let mut maintenance = notice(
+        let maintenance = notice(
             "maintenance",
             Severity::Information,
             "Scheduled maintenance",
             "Maintenance starts Friday at 22:00 UTC.",
         );
-        maintenance
-            .children
-            .push(control::<SERVER>("Alert", "maintenance-dismiss", "Close"));
         let transfer = notice(
             "transfer",
             Severity::Information,
@@ -152,10 +160,10 @@ impl Examples {
             line("funds", "Ensure sufficient funds"),
             line("address", "Verify billing address"),
         ]);
-        let maintenance = self.wrap("maintenance", maintenance);
-        let transfer = self.wrap("transfer", transfer);
-        let recovery = self.wrap("recovery", recovery);
-        let payment = self.wrap("payment", payment);
+        let maintenance = self.wrap::<SERVER>("maintenance", maintenance);
+        let transfer = self.wrap::<SERVER>("transfer", transfer);
+        let recovery = self.wrap::<SERVER>("recovery", recovery);
+        let payment = self.wrap::<SERVER>("payment", payment);
         let body = foundation_ui_runtime::html! {
             <Stack class="kit-alert-list" spacing="12">{maintenance}{transfer}{recovery}{payment}</Stack>
         };
@@ -171,7 +179,7 @@ impl Examples {
         let size = format!("Size: {:?}", self.density);
         let button = super::sample_actions::with_class(
             control::<SERVER>("Alert", "size", size),
-            "kit-size-choice",
+            "kit-alert-trigger",
         );
         let choices = self.menu.then(|| {
             let options = ["XSmall", "Small", "Medium", "Large"]
@@ -189,10 +197,10 @@ impl Examples {
                     } else {
                         radio
                     };
-                    radio.render(label == format!("{:?}", self.density), true)
+                    with_class(radio.render(label == format!("{:?}", self.density), true), "kit-alert-choice")
                 })
                 .to_vec();
-            foundation_ui_runtime::html! {<Stack>{options}</Stack>}
+            foundation_ui_runtime::html! {<Stack id="alert-size-choices" class="menu-entries kit-alert-menu popup-anchor-alert-size popup-top-right">{options}</Stack>}
         });
         let mut workspace = notice(
             "workspace",
@@ -201,10 +209,10 @@ impl Examples {
             "Your workspace is ready for the team.",
         );
         workspace.children.extend([
-            line("members", "12 members have access"),
+            members(),
             line("billing", "Billing remains with the workspace owner"),
         ]);
-        let workspace = self.wrap("workspace", workspace);
+        let workspace = self.wrap::<SERVER>("workspace", workspace);
         let default = section(
             "alert-default",
             "Default",
@@ -220,7 +228,7 @@ impl Examples {
             "The quarterly planning review overlaps with the APAC operations call. Move one event or invite another owner before sending the agenda.",
         );
 
-        let conflict = self.wrap("overlap", conflict);
+        let conflict = self.wrap::<SERVER>("overlap", conflict);
         let custom = section(
             "alert-custom",
             "Custom icon",
@@ -228,7 +236,7 @@ impl Examples {
             conflict,
         );
         foundation_ui_runtime::html! {
-            <Stack spacing="8">
+            <Stack spacing="16">
                 <Stack class="example-toolbar" axis="horizontal"><Stack>{button}{choices}</Stack></Stack>
                 <Stack class="kit-rows">{default}{variants}{banners}{custom}</Stack>
             </Stack>
@@ -272,7 +280,11 @@ fn symbol(key: &str) -> Html {
         ),
         _ => (
             "Info",
-            0x5370_99FF,
+            if matches!(key, "maintenance" | "update") {
+                0x1684_B5FF
+            } else {
+                0x7676_76FF
+            },
             vec![
                 Move([0.5, 0.45]),
                 Line([0.5, 0.75]),
@@ -306,7 +318,7 @@ fn calendar() -> Html {
     Icon::new("alert-overlap-icon", "Calendar")
         .render_inline(vec![DrawingMark {
             name: "calendar".into(),
-            color: 0x5370_99FF,
+            color: 0x7676_76FF,
             stroke_width: 0.075,
             commands: vec![
                 Move([0.12, 0.19]),
@@ -325,23 +337,60 @@ fn calendar() -> Html {
         .expect("The calendar uses finite coordinates")
 }
 
+fn section(id: &str, title: &str, description: &str, body: Html) -> Html {
+    let heading = format!("{id}-heading");
+    let caption = format!("{id}-description");
+    let frame = format!("{id}-frame");
+    let title = title.to_owned();
+    let description = description.to_owned();
+    foundation_ui_runtime::html! {
+        <Stack class="kit-section">
+            <Text id={heading} class="kit-alert-section-title">{title}</Text>
+            <Text id={caption} class="kit-alert-caption">{description}</Text>
+            <Stack id={frame} class="kit-alert-frame" align="center">
+                <Stack class="kit-alert-column">{body}</Stack>
+            </Stack>
+        </Stack>
+    }
+}
+
+fn bullet(content: Html) -> Html {
+    foundation_ui_runtime::html! {
+        <Stack axis="horizontal" class="kit-alert-bullet" spacing="6">
+            <Text class="kit-alert-copy example-bullet">{"•"}</Text>{content}
+        </Stack>
+    }
+}
+
+fn members() -> Html {
+    bullet(foundation_ui_runtime::html! {
+        <Stack axis="horizontal" spacing="4">
+            <Text id="alert-members" class="kit-alert-heading">{"12 members"}</Text>
+            <Text id="alert-members-access" class="kit-alert-copy">{"have access"}</Text>
+        </Stack>
+    })
+}
+
 fn line(id: &str, label: &'static str) -> Html {
-    let bullet = matches!(id, "members" | "billing" | "card" | "funds" | "address");
-    let class = if id.ends_with("-title") {
+    let style = if id.ends_with("-title") {
         "kit-alert-heading"
-    } else if matches!(id, "recovery-message" | "overlap-message") {
-        "kit-alert-copy kit-alert-detail"
     } else {
         "kit-alert-copy"
     };
-    let id = format!("alert-{id}");
-    let line = foundation_ui_runtime::html! { <Text id={id} class={class}>{label}</Text> };
-    if bullet {
-        foundation_ui_runtime::html! {
-            <Stack axis="horizontal" spacing="6"><Text class="example-bullet">{"•"}</Text>{line}</Stack>
-        }
+    let ink = match id.split_once('-') {
+        Some(("maintenance" | "update", _)) => "kit-alert-info",
+        Some(("transfer" | "import", _)) => "kit-alert-success",
+        Some(("recovery" | "expiry", _)) => "kit-alert-warning",
+        Some(("payment", "title") | ("disconnected", _)) => "kit-alert-error",
+        _ => "kit-alert-neutral",
+    };
+    let class = format!("{style} {ink}");
+    let name = format!("alert-{id}");
+    let text = foundation_ui_runtime::html! { <Text id={name} class={class}>{label}</Text> };
+    if matches!(id, "billing" | "card" | "funds" | "address") {
+        bullet(text)
     } else {
-        line
+        text
     }
 }
 

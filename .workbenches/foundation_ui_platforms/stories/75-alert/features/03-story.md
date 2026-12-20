@@ -395,3 +395,5 @@ Keep a capture for each layout. The source links identify examples only.
 | Custom icon | The calendar accompanies the neutral overlap notice. | [Kit](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_story.rs#L184-L196) |
 
 [Measured Kit layouts and exact section content](../checks/04-acceptance/visuals.md)
+
+[Compare the 17 Mac captures](../checks/04-acceptance/desktop/results.md) with the Kit images and the dismissal scenarios.
