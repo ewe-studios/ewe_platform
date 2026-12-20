@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "revision": 961,
+  "revision": 968,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
-    "delta_lint": {
-      "name": "delta_lint",
-      "record": "workers/delta_lint.md",
+    "apple_query": {
+      "name": "apple_query",
+      "record": "workers/apple_query.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Fix strict Clippy diagnostics in libsql_delta for issue 1257. Preserve behavior and verify on Mac.",
-      "status": "active",
-      "revision": 0,
+      "assignment": "Review stories 02 to 40 against the updated specifications. Verify iPhone search and native SQLite fixes.",
+      "status": "verifying",
+      "revision": 3,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -26,14 +26,14 @@
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
     },
-    "native_targets": {
-      "name": "native_targets",
-      "record": "workers/native_targets.md",
+    "browser_tabs": {
+      "name": "browser_tabs",
+      "record": "workers/browser_tabs.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Check platform gates and fix strict native examples and test targets for the hosted workflow on Mac and Linux.",
+      "assignment": "Review stories 41 to 79 against the updated specifications. Verify browser Tabs and native platform fixes.",
       "status": "active",
-      "revision": 0,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -48,14 +48,14 @@
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
     },
-    "native_lint": {
-      "name": "native_lint",
-      "record": "workers/native_lint.md",
+    "avatar_review": {
+      "name": "avatar_review",
+      "record": "workers/avatar_review.md",
       "parent": "main-agent",
       "role": "worker",
-      "assignment": "Repair the remaining native library lint failures outside libsql_delta on Mac. Preserve Linux behavior.",
+      "assignment": "Review stories 80 to 119 against the updated specifications. Verify Avatar groups and native file handling.",
       "status": "active",
-      "revision": 0,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [],

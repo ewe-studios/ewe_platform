@@ -2,6 +2,10 @@
 
 ## Android bindings and strict Clippy checks
 
+The native library passes the focused strict check on macOS. Four test targets pass 79 tests. One privileged network test stays disabled.
+The new seek test checks the cursor and the file after an invalid position.
+The three workers review stories 02 to 40, 41 to 79 and 80 to 119 against the updated specifications.
+
 Strict Explorer Clippy passes on Linux and macOS. The 19 Select scenarios keep their existing assertions.
 All 17 selected macro tests pass. The locked simulation build passes strict Clippy and four tests.
 All 16 search tests and eight host tests pass. The seven lockfiles resolve for Linux.

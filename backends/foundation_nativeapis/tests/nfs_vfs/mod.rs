@@ -139,7 +139,7 @@ fn test_nfs_create_and_write() {
 
     let (read_data, eof) = run_nfs_async({
         let nfs = nfs.clone();
-        async move { nfs.read(id, 0, data.len() as u32).await }
+        async move { nfs.read(id, 0, u32::try_from(data.len()).unwrap()).await }
     })
     .unwrap();
     assert_eq!(read_data, data);

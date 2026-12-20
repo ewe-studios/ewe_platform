@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+A seek before the start of the file can wrap to a large positive offset. Check signed addition before updating the position.
+Test the cursor and file content after the error.
+
 The older file watcher receives incompatible path types from notify 9. The new search package uses the compatible watcher.
 The updated host parser allows one git2 version. The search adapter preserves the existing case and time budget behavior.
 

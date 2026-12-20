@@ -1,13 +1,16 @@
 #![cfg(feature = "vfs-nfs")]
 
-//! NFS v3 loopback server exposing any AsyncVfsFileSystem as an NFS mount.
+//! The Network File System (NFS) version 3 loopback server mounts any `AsyncVfsFileSystem`.
 //!
 //! Uses the `nfsserve` crate for NFS protocol handling.
 
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
-use nfsserve::nfs::*;
+use nfsserve::nfs::{
+    cookieverf3, fattr3, fileid3, filename3, fsinfo3, ftype3, nfs_fh3, nfspath3, nfsstat3,
+    nfsstring, nfstime3, post_op_attr, sattr3, set_mode3, specdata3,
+};
 use nfsserve::vfs::{DirEntry, NFSFileSystem, ReadDirResult, VFSCapabilities};
 
 use crate::shared::vfs::async_traits::{AsyncVfsDirectory, AsyncVfsFile, AsyncVfsFileSystem};
@@ -110,7 +113,7 @@ async fn to_fattr3(fs: &impl AsyncVfsFileSystem, path: &str, id: u64) -> Result<
     })
 }
 
-/// VfsNfs — NFS v3 server backed by any AsyncVfsFileSystem.
+/// An NFS version 3 server backed by any `AsyncVfsFileSystem`.
 pub struct VfsNfs<F: AsyncVfsFileSystem + 'static> {
     fs: F,
     mapper: Arc<IdMapper>,
@@ -185,7 +188,8 @@ impl<F: AsyncVfsFileSystem> NFSFileSystem for VfsNfs<F> {
             .await
             .map_err(|_| nfsstat3::NFS3ERR_IO)?;
         let size = file.size_async().await.map_err(|_| nfsstat3::NFS3ERR_IO)?;
-        let to_read = std::cmp::min(count as usize, (size.saturating_sub(offset)) as usize);
+        let to_read = usize::try_from(u64::from(count).min(size.saturating_sub(offset)))
+            .map_err(|_| nfsstat3::NFS3ERR_INVAL)?;
         let buf = file
             .read_at_async(to_read, offset)
             .await
@@ -402,14 +406,14 @@ impl<F: AsyncVfsFileSystem> NFSFileSystem for VfsNfs<F> {
     async fn fsinfo(&self, _root_fileid: fileid3) -> Result<fsinfo3, nfsstat3> {
         Ok(fsinfo3 {
             obj_attributes: post_op_attr::Void,
-            rtmax: 1048576,
-            rtpref: 1048576,
+            rtmax: 1_048_576,
+            rtpref: 1_048_576,
             rtmult: 4096,
-            wtmax: 1048576,
-            wtpref: 1048576,
+            wtmax: 1_048_576,
+            wtpref: 1_048_576,
             wtmult: 4096,
             dtpref: 4096,
-            maxfilesize: 0xffffffffffffffff,
+            maxfilesize: u64::MAX,
             time_delta: nfstime3 {
                 seconds: 1,
                 nseconds: 0,
