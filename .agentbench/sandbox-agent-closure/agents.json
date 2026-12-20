@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 427,
+  "revision": 428,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1758,7 +1758,7 @@
       "role": "worker",
       "assignment": "Implement local provider publication and cleanup for #2666. Own project_deploy and provider tests on the Mac.",
       "status": "active",
-      "revision": 1,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [],

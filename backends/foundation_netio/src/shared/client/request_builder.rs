@@ -13,7 +13,7 @@
 use foundation_core::url::{Query, Uri};
 use serde::Serialize;
 
-use super::request::PreparedRequest;
+use super::request::{NoRedirects, PreparedRequest};
 use super::request_task::HttpExchangeClientTask;
 use crate::network_client::DynNetClient;
 use crate::shared::http::{
@@ -27,6 +27,7 @@ pub struct PreparedRequestBuilder {
     headers: SimpleHeaders,
     body: Option<SendSafeBody>,
     body_readiness: Option<BodyReadiness>,
+    extensions: Extensions,
 }
 
 impl PreparedRequestBuilder {
@@ -51,6 +52,7 @@ impl PreparedRequestBuilder {
             headers,
             body: None,
             body_readiness: None,
+            extensions: Extensions::new(),
         })
     }
 
@@ -156,6 +158,11 @@ impl PreparedRequestBuilder {
     /// Set a `Bearer` token header, mutating in place.
     pub fn set_bearer_token(&mut self, token: &str) {
         self.set_header(SimpleHeader::AUTHORIZATION, format!("Bearer {token}"));
+    }
+
+    /// Tell the native asynchronous transport to reject redirects.
+    pub fn disable_redirects(&mut self) {
+        self.extensions.insert(NoRedirects);
     }
 
     /// Serialize `value` as a JSON body, mutating in place. Auto-sets
@@ -427,7 +434,7 @@ impl PreparedRequestBuilder {
             url,
             headers: self.headers,
             body: self.body.unwrap_or(SendSafeBody::None),
-            extensions: Extensions::new(),
+            extensions: self.extensions,
             body_readiness: self.body_readiness,
         }
     }
