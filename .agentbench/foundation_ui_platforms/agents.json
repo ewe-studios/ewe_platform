@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1127,
+  "revision": 1129,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -912,9 +912,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Worker /root/accordion_motion handles calendar-host on the Mac for issue 2781.",
-      "status": "verifying",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -980,7 +980,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 200,
+    "revision": 201,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1021,9 +1021,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 520,
-    "last_event": 225,
-    "reviewed_through": 225,
+    "sequence": 521,
+    "last_event": 226,
+    "reviewed_through": 226,
     "remaining_work": "ready",
     "events": []
   }

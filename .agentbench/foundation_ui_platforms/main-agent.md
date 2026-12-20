@@ -854,3 +854,7 @@ The three plans include the Kit references. Workers implement the Calendar galle
 ## 200 · active
 
 The Calendar controls pass navigation and accessibility checks. Check the month strip after selection.
+
+## 201 · active
+
+The horizontal scroll fix passes the native checks and both Calendar delivery modes.

@@ -7,6 +7,8 @@ Kit uses the host date. Supply 16 December 2026 for the reference checks. The tr
 The accessibility report omits the disabled flag. Inspect the rendered day control to check the actual state.
 When February 28 is unavailable, move focus back to the last available day of February.
 
+A named scroll region can move horizontally without a visible scrollbar. Save its horizontal offset before replacing its contents.
+
 ## Button desktop on 20 December 2026
 
 The section count alone misses layout and behavior differences. Check the menus, joined borders and loading symbols separately.

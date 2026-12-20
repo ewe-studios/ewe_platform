@@ -8,6 +8,8 @@ Three workers address the gallery, shared controls and checks for issue 2781.
 All 89 native and 50 shared checks pass. The 39 gallery examples pass in both modes.
 The keyboard checks pass for week, month and year navigation. Check horizontal position after selection for issue 2786.
 
+All 90 native checks pass with the scroll regression. Selection keeps 6 February on screen at 640 points.
+
 ## Button desktop on 20 December 2026
 
 The [Button audit](stories/02-button/plans/03-story.md#desktop-audit-for-issue-2776) covers all twelve sections.

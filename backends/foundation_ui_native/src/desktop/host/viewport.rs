@@ -59,9 +59,10 @@ fn capture_into(
         .flatten()
     {
         let offset = handle.offset();
-        let horizontal = super::scrollbar::axes(node)
-            .filter(|axes| axes.horizontal)
-            .map(|_| offset.x);
+        // A themed scroll region can move horizontally without an explicit scrollbar.
+        let horizontal = (offset.x != px(0.)
+            || super::scrollbar::axes(node).is_some_and(|axes| axes.horizontal))
+        .then_some(offset.x);
         let (index, inset) = handle.logical_scroll_top();
         let row = node
             .virtual_viewport()
