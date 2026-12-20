@@ -3254,7 +3254,11 @@ Stopping the first workload leaves the second available. Both lists and staging 
 Provider readback confirms removal of the exact test candidate scripts.
 
 The local personal agent migration check passes on the current Worker.
-Hosted agent completion and upstream isolation still need the agent bindings and separate model routes.
+The paired agent check also passes locally on Apple Silicon. It uses the generated agent client and the AgentService route.
+Both owners create the same name. Their model routes return distinct text, and each stream has one successful completion.
+The repeated turn includes only the first owner's earlier prompt and reply. Both owner lists are empty after teardown.
+Hosted agent acceptance still needs two disposable agent bindings, approved owner sessions, and separate model routes.
+Provider authorization checks and teardown readback remain open.
 Keep existing personal project bindings intact. [Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) tracks agent owner authorization.
 
-[Named workload verification](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) · [Personal agent prerequisites](../83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026)
+[Named workload verification](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) · [Paired agent verification](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)

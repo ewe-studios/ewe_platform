@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 463,
+  "revision": 464,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1846,7 +1846,7 @@
       "role": "worker",
       "assignment": "Verify the approved two personal agent routes on the Mac. Prepare the positive owner checks and deterministic model fixtures without changing sandbox projects.",
       "status": "active",
-      "revision": 0,
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [],

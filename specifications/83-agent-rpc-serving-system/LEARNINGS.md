@@ -1743,3 +1743,10 @@ The Access entry checks the verified owner before agent dispatch.
 Sandbox grants continue to use the grant handler.
 The local fixture checks the synthetic grantee case and confirms that token-mode authentication still works.
 [Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) records the repair.
+
+The paired positive test uses the generated agent client with a separate verified owner session for each Worker.
+Read the capabilities first. The expected model must be present before the client creates the agent.
+The first model requires its exact earlier prompt and answer on the repeat turn.
+The second model requires only its own prompt. This checks upstream state with the same agent name on both Workers.
+Check both lists after teardown and close each local model Worker.
+[Paired personal agent guide](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)

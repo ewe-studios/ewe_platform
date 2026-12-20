@@ -48,6 +48,7 @@ The [container example](../../examples/cf-sandbox-demo/README.md) and
 [project example](../../examples/cf-sandbox-project/README.md) cover related
 workflows. [Worker tests](../../tests/e2e_cloudflare/) and
 [product tests](../../tests/e2e_cf_product/) exercise the corresponding paths.
+The [paired personal agent guide](how-to-verify-paired-personal-agent-workers.md) checks independent owner routes and model state.
 A local Worker test and a hosted Cloudflare container run are separate checks.
 The [local Create stream check](../../tests/e2e_cloudflare/mod.rs) uses a real container.
 It checks acceptance, a heartbeat during preparation, one ready result, and stop.

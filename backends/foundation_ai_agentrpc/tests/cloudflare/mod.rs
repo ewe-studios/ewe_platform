@@ -17,6 +17,9 @@ mod plan;
 /// and issue #987).
 mod orchestrator;
 
+#[cfg(all(not(target_family = "wasm"), feature = "testing"))]
+mod personal_agent_pair;
+
 #[cfg(feature = "multi")]
 mod index_migration;
 

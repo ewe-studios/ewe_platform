@@ -807,12 +807,19 @@ Keep the two sandbox projects and their bindings intact.
 
 The local agent migration fixture passes on macOS with the current Worker and Wrangler 4.170.0.
 It checks session pairing, restart and foreign binding rejection.
-The hosted agent gate still needs two agent-enabled projects and two isolated model routes.
-It also needs a positive-only runner that uses each owner's authorized session.
 [Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) tracks the owner check before agent dispatch.
-Keep hosted agent bindings disabled until that check passes.
 
-[Personal agent guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers) · [Named workload proof](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026)
+The positive-only runner checks two personal AgentService Workers and two model Workers on Apple M5 with macOS 27.2.1.
+The Workers use Wrangler 4.170.0. The preview WebAssembly digest is `7abb63c440f78783b7c252274a6a56d03c6d19e31e56ef54a85b856b7c5341f6`.
+Both services create the same agent name. Three turns return the exact owner replies and one completion each.
+The first model sees its original prompt and answer on the repeat turn. The second model sees only its own prompt.
+Both agent lists are empty after teardown. All four local Workers close.
+
+The hosted check needs two disposable agent-enabled projects, two approved owner sign-ins, and two independent model routes.
+The remaining hosted checks cover Access policy, denial before dispatch, and provider inventory after teardown.
+Keep the binding configurations of the existing sandbox projects intact.
+
+[Personal agent guide](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md) · [Named workload proof](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026)
 
 ## Personal agent owner authorization on 20 December 2026
 
