@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+Linux passes four inspection checks in the isolated Kiri display. A missing control and a different window both fail as expected.
+The same driver then finds the original window. The fixture does not create duplicate control names.
+
 The [browser catalog](checks/explorer-test-migration/browser-catalog.md) now gives a command for the published grouped test.
 The updated review lists the Tabs results and the eight Avatar measurements.
 

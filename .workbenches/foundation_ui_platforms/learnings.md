@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The first discovery pass can return an empty tree before the view is ready. Test recovery after a failed lookup.
+A successful native window lookup does not establish that the application exposes its controls.
+
 The ten local Tabs registrations each use a fresh browser session. The published grouped test checks the same outcomes in one session.
 The grouped test checks focus after every pointer action.
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 993,
+  "revision": 1000,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -25,28 +25,6 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
-    },
-    "linux_proof": {
-      "name": "linux_proof",
-      "record": "workers/linux_proof.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Check regression coverage for duplicate controls and window identity on Linux.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
-      "pending": false,
-      "history": [],
-      "worktree": ".worktrees/foundation_ui",
-      "worktree_owned": false,
-      "agent_id": "/root/linux_proof",
-      "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/foundation_ui",
-      "worktree_name": "foundation_ui",
-      "branch": "foundation_ui",
-      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
-      "harness": "codex"
     }
   },
   "main_agent": {
@@ -56,7 +34,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 165,
+    "revision": 167,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -97,9 +75,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 461,
-    "last_event": 181,
-    "reviewed_through": 181,
+    "sequence": 464,
+    "last_event": 183,
+    "reviewed_through": 183,
     "remaining_work": "ready",
     "events": []
   }

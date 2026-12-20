@@ -714,3 +714,11 @@ Accepted the corrected review records and Linux traversal diagnosis. Verify desk
 ## 165 · active
 
 Confirmed the published grouped test checks all ten Tabs observations, including focus after each click. Verify the Linux control lookup.
+
+## 166 · active
+
+Reviewed the isolated Linux test proposal for missing identifiers, window selection and recovery. Runtime verification and duplicate coverage remain open.
+
+## 167 · active
+
+Accepted four Kiri inspection tests. Verify Alert scrolling and both delivery modes.
