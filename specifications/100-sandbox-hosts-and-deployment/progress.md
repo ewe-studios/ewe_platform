@@ -2954,7 +2954,9 @@ The live check excludes signed cross-owner requests and publication of JavaScrip
 
 The Mac uses a separate client for the [cross-owner check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).
 The browser callback times out after 600 seconds. The client saves no registration. Both original registrations remain intact.
-Issue #2666 tracks the publication service that the other three workload formats need.
+Issue #2666 tracks ordinary deployment without a separate publication service.
+JavaScript, split WebAssembly, and Rust still need hosted verification through the existing local Deployer.
+[Feature 05 publication plan](features/05-cloud-hosts/plan.md#personal-deployment-through-the-existing-control-plane)
 
 ## Access email delivery check on 20 December 2026
 
@@ -2962,5 +2964,7 @@ A read-only policy check confirms that the second project permits its owner's ex
 The first project's exact-email allow policy excludes that address.
 On macOS, the second owner receives a code and completes sign-in with a fresh private client.
 The operator saves the temporary registration. The check removes that client directory and preserves both permanent registrations.
-This confirms code delivery for the permitted project. The check sends no signed cross-owner request.
+The owner reports no code for the first project. Cloudflare enforces delivery with each application’s Access policy.
+The owner accepts policy verification and permitted-owner sign-in for hosted acceptance.
+The hosted check sends no signed cross-owner request. The local signed fixture remains the Worker authorization check.
 [Access email delivery check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-access-email-delivery)

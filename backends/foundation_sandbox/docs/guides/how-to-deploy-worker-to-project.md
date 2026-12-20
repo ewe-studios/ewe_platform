@@ -5,12 +5,11 @@ This guide describes the preview workload format. The current public package doe
 ## Configure the project
 
 Use an existing [named Cloudflare control plane](how-to-run-a-cloudflare-sandbox.md).
-The project deploy plan owns the Worker publication authority and its credential.
-Set the project authority address with the `SANDBOX_WORKER_AUTHORITY` binding.
-Supply the control plane's credential through `SANDBOX_WORKER_AUTHORITY_TOKEN` in the project secret store.
-The authority may run in a project-controlled container or on a project-controlled native server.
+The personal deployment plan uses the existing local Deployer for provider operations.
+The native client builds the modules and keeps the provider credentials local.
+The existing control plane verifies each request and manages deployment state.
 Each project has its own account scope, Worker name prefix and permitted tool versions.
-The project operator installs provider credentials in the authority only.
+Hosted verification of this command path remains open. [Feature 05 publication plan](../../../../specifications/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#personal-deployment-through-the-existing-control-plane)
 
 ## Prepare a source directory
 
@@ -89,8 +88,8 @@ The fetch output for the JavaScript example is `hello from the Worker`.
 The WebAssembly example returns `42`.
 The stop command removes the selected workload from its project.
 
-The publication authority checks the candidate route before deployment returns its address.
-The check uses the authority's route deadline and stops when the caller cancels.
+The publication path checks the candidate route before it returns an address.
+The route check has a deadline and stops when the caller cancels.
 The publisher retries Cloudflare route errors 1022 and 1042. An application response with status 404 reaches the service.
 The route probe sends no authorization header. It does not follow redirects.
 On 16 December 2026, the macOS tests verified retry, cancellation and timeout with a simulated endpoint.
@@ -108,7 +107,7 @@ The ordinary four-format check still needs its hosted project receipt.
 
 Use the preview operator on the verification machine.
 Register two empty disposable projects that support Python containers and Worker publication.
-Give each project its own publication scope and configure the project authority.
+Give each project its own publication scope. Use its approved provider authorization on the native client.
 Use the [remote program guide](how-to-deploy-a-remote-workload.md) to prepare each Python source directory.
 Prepare the other three source directories with the recipes above.
 
@@ -135,4 +134,5 @@ runs in the local Worker check. It verifies registry selection and cleanup after
 
 On macOS, local preparation passes for JavaScript, JavaScript with WebAssembly, and Rust.
 The Kiri guest runs both private Python services and returns a different reply for each owner.
-The local check rejects foreign requests and stops both services. The hosted check remains separate.
+The local check rejects foreign requests and stops both services.
+The hosted Python check passes for both owners. The three hosted Worker formats still need the ordinary local Deployer path.

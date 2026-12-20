@@ -1954,10 +1954,12 @@ An unknown alias tests local routing. It cannot prove how a remote endpoint hand
 
 ## Sign-in evidence
 
-A callback timeout cannot distinguish an incomplete sign-in from an Access denial. Keep the signed cross-owner check open.
+A callback timeout cannot distinguish an incomplete sign-in from an Access denial.
+Use the verified exact-email policy and the permitted-owner delivery check for hosted acceptance.
 
 Use the permitted owner's own project to check email delivery. Verify the exact email in that project's allow policy first.
 Cloudflare sends a code only if the policy permits the address. The browser displays the same message for blocked addresses.
 The second project passes the delivery check in a temporary client on macOS. The first project's policy excludes the second owner.
-The successful delivery check gives no evidence of how the first Worker handles a signed request from that owner.
+The owner reports no code for the first project. Cloudflare enforces this email policy before authentication.
+The hosted check sends no signed cross-owner request. Keep the local signed fixture for Worker authorization.
 [Cloudflare one-time code behavior](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)

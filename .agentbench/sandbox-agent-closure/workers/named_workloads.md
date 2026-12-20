@@ -165,3 +165,7 @@ Project A excludes the owner of project B. The worker checks code delivery on pr
 ## 32 · waiting
 
 Project B accepts its owner through email sign-in. Registration exits with status zero. The worker removes the temporary client and preserves both registries. Project A excludes that address. Email delivery cannot verify a signed denial. Issue 2666 remains open.
+
+## 33 · waiting
+
+The owner excludes live Cloudflare sign-in rejection from sandbox acceptance. The policy and email results match. No signed request runs. Feature 05 requires the local Deployer and existing control plane. JavaScript, WebAssembly and Rust still need verification without a separate publisher.

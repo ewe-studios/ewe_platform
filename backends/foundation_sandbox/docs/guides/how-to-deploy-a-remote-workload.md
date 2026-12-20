@@ -84,7 +84,8 @@ Run the commands below on the client that holds this Access session.
 
 For two-owner validation, use two approved identities and separate personal Worker projects.
 Use separate client registries and browser profiles. Deploy the same name with a distinct response in each project.
-Check that one identity cannot open the other owner's endpoint or change its deployment.
+Verify each client rejects the other project’s alias. Check the exact-email allow policy for each project.
+Use the local signed fixture to verify the Worker rejects a foreign caller.
 Stop both workloads, verify both saved lists are empty, and remove the disposable projects.
 The provider operator verifies that the test Workers, container applications, and Access policies are gone.
 
@@ -136,7 +137,7 @@ The last list has no row for the stopped sandbox.
 Keep the token file private. Remove local credentials for a disposable endpoint after the test.
 The preflight rejects a different base digest or an unapproved startup command before upload.
 The active name continues to serve its previous program after a rejection.
-Worker module publication through a configured project authority remains pending.
+Hosted Worker module publication through the local Deployer remains pending.
 
 ### Check Access email delivery
 
@@ -397,7 +398,9 @@ Each client rejects the other host's unsaved alias.
 An anonymous list request to the second host fails.
 After the first client stops its workload, the second service still returns its own reply.
 After cleanup, both workload lists are empty.
-A signed request from one owner to the other owner's endpoint remains untested.
+The first project’s exact-email allow policy excludes the second owner. That owner receives no code for the first project.
+The same owner completes sign-in to the second project. Cloudflare enforces code delivery before the Worker receives a signed request.
+The hosted check sends no signed cross-owner request. The local signed fixture verifies Worker authorization.
 
 [Local Worker check](../../../../infrastructure/sandbox_worker/README.md#verify-personal-workload-authority-locally)
 
