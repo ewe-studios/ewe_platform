@@ -9,6 +9,8 @@ When February 28 is unavailable, move focus back to the last available day of Fe
 
 A named scroll region can move horizontally without a visible scrollbar. Save its horizontal offset before replacing its contents.
 
+Native views use the host time zone. WebAssembly uses Coordinated Universal Time unless the host supplies CalendarToday.
+
 ## Button desktop on 20 December 2026
 
 The section count alone misses layout and behavior differences. Check the menus, joined borders and loading symbols separately.

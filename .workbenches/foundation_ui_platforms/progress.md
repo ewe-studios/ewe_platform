@@ -10,6 +10,8 @@ The keyboard checks pass for week, month and year navigation. Check horizontal p
 
 All 90 native checks pass with the scroll regression. Selection keeps 6 February on screen at 640 points.
 
+All three Calendar frames match the reference dimensions in both simulated themes. The WebAssembly build check passes.
+
 ## Button desktop on 20 December 2026
 
 The [Button audit](stories/02-button/plans/03-story.md#desktop-audit-for-issue-2776) covers all twelve sections.

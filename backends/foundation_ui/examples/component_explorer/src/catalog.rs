@@ -788,7 +788,14 @@ fn desktop_panel_detail<const SERVER: bool>(
     };
     let (header_class, title_class) = if matches!(
         panel.key,
-        "AlertDialog" | "Attachment" | "Avatar" | "Badge" | "Breadcrumb" | "Bubble" | "Button"
+        "AlertDialog"
+            | "Attachment"
+            | "Avatar"
+            | "Badge"
+            | "Breadcrumb"
+            | "Bubble"
+            | "Button"
+            | "Calendar"
     ) {
         (
             "explorer-detail-header kit-confirm-header",
@@ -811,7 +818,7 @@ fn desktop_panel_detail<const SERVER: bool>(
             </Stack>
         }
     } else {
-        let viewport = if matches!(panel.key, "Bubble" | "Button") {
+        let viewport = if matches!(panel.key, "Bubble" | "Button" | "Calendar") {
             "explorer-results explorer-detail-viewport reveal-tab-focus"
         } else {
             "explorer-results explorer-detail-viewport"
@@ -1009,6 +1016,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Breadcrumb"
             | "Bubble"
             | "Button"
+            | "Calendar"
             | "Tag"
             | "Tooltip"
             | "Kbd"
@@ -1154,6 +1162,7 @@ impl<const SERVER: bool> RenderPlatform for SelectPanel<SERVER> {
                 if !panel_supported::<SERVER>(panel, state, ctx, client_vocabulary(ctx)) {
                     return Err(input_error("Update this client to open the component"));
                 }
+                state.panel_state.prepare_calendar(panel.key, ctx.inner())?;
                 if !state.panel_open && ctx.surface() == MountSurface::Web {
                     state.mounted_view()?.save_web_scroll_named(
                         ctx,

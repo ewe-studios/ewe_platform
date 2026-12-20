@@ -1299,3 +1299,43 @@ ar = "لون مخصص"
 fr = "Options"
 ja = "オプション"
 ar = "خيارات"
+
+["A calendar to select a date or date range."]
+fr = "Un calendrier pour choisir une date ou une période."
+ja = "日付または期間を選択するカレンダーです。"
+ar = "تقويم لاختيار تاريخ أو نطاق زمني."
+
+["Su"]
+fr = "Di"
+ja = "日"
+ar = "أحد"
+
+["Mo"]
+fr = "Lu"
+ja = "月"
+ar = "اثن"
+
+["Tu"]
+fr = "Ma"
+ja = "火"
+ar = "ثلا"
+
+["We"]
+fr = "Me"
+ja = "水"
+ar = "أرب"
+
+["Th"]
+fr = "Je"
+ja = "木"
+ar = "خمي"
+
+["Fr"]
+fr = "Ve"
+ja = "金"
+ar = "جمع"
+
+["Sa"]
+fr = "Sa"
+ja = "土"
+ar = "سبت"

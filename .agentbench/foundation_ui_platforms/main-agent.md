@@ -858,3 +858,7 @@ The Calendar controls pass navigation and accessibility checks. Check the month 
 ## 201 · active
 
 The horizontal scroll fix passes the native checks and both Calendar delivery modes.
+
+## 202 · active
+
+The three sections use the host date. The gallery keeps travel dates separate. Verify the published files and live connections.

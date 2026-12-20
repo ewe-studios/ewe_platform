@@ -25,6 +25,10 @@ mod workspace;
 
 pub use panels::REFERENCE_PANELS;
 
+/// Supply the host date for a reproducible Calendar session.
+#[derive(Clone, Copy, Debug)]
+pub struct CalendarToday(pub foundation_ui::components::fields::CalendarDate);
+
 #[cfg(all(feature = "server", not(target_family = "wasm")))]
 pub mod server;
 
