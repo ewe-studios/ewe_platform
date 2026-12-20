@@ -3354,5 +3354,19 @@ The first readiness command fails in the early Windows command shell with exit s
 The new probe runs Windows PowerShell explicitly and returns one status byte.
 The host checks that byte before it accepts a provisioning result.
 The focused integration test passes on Apple Silicon. It checks both shell modes and the connection error.
-The hosted Windows guest check remains open.
-[Issue #2747](https://github.com/ewe-studios/ewe_platform/issues/2747) · [Windows guest workflow](../../.github/workflows/platform-vms.yaml)
+The repair dispatch waits in the hosted queue. Read-only manifest checks verify that both Windows image layers exist.
+[Windows repair run](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496) · [Issue #2747](https://github.com/ewe-studios/ewe_platform/issues/2747) · [Windows guest workflow](../../.github/workflows/platform-vms.yaml)
+
+### MiniJinja update compatibility
+
+The failed Cargo updater requests the removed MiniJinja 3.1 loader flag.
+The package generator owns the template names and bodies that it returns.
+MiniJinja 2.21 supports this operation with its default features.
+The workspace now declares one version for the agent library, installer and packager.
+The workspace lock stays unchanged. The isolated login example keeps its own declaration.
+
+The locked workspace check passes 12 packager tests and 50 installer tests on Apple Silicon.
+The AgentRPC simulation and sandbox Worker lock files also resolve with the shared version.
+The 3.1 candidate fails to compile the packager's generic render call.
+The wider Cargo updater and audit remain open under #447.
+[MiniJinja issue #2764](https://github.com/ewe-studios/ewe_platform/issues/2764) · [Workspace issue #447](https://github.com/ewe-studios/ewe_platform/issues/447)

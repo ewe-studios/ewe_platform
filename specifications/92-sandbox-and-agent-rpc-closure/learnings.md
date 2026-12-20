@@ -2219,3 +2219,17 @@ PowerShell 7 can reduce a child process exit status to 0 or 1.
 Read a checked status byte for the three provisioning states. Preserve connection failures as errors.
 The local fixture verifies the host task. A hosted guest still needs to verify the real shell transition.
 [Issue #2747](https://github.com/ewe-studios/ewe_platform/issues/2747)
+
+## MiniJinja uses owned templates without the loader flag
+
+MiniJinja 2.21 defines the loader flag as an empty feature.
+The owned-template method works with the default features and retains the template data after the function returns.
+MiniJinja 3.1 keeps that method and changes the argument type for rendering.
+The packager still uses the 2.21 rendering interface.
+[MiniJinja issue #2764](https://github.com/ewe-studios/ewe_platform/issues/2764)
+
+## Registrar supervision uses the default feature set
+
+The current registrar has no Cargo feature named `testing`.
+Use the default feature set. The nine focused supervision tests pass with it.
+[Verification command issue #2765](https://github.com/ewe-studios/ewe_platform/issues/2765)
