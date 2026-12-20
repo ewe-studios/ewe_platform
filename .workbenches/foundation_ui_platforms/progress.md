@@ -8,6 +8,8 @@ Gradle compiles the binding and user interface modules. All 25 core tests pass o
 The native renderer passes strict Clippy with all features. Android Greeting passes its strict feature check.
 The Mac passes all 81 desktop language tests. The native feature list contains 6337 combinations.
 The local checks cover selected combinations. They do not verify every combination.
+All three focused visual component checks pass.
+The drawing serializer now checks both writes. Strict Clippy passes for the traits library with all features.
 The Explorer and Foundation library checks continue.
 
 ## Editor and Editor Diff review
