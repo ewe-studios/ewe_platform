@@ -224,3 +224,23 @@ The preparation step runs in the platform build. A clean dependency update still
 The [workspace update job](https://github.com/ewe-studios/ewe_platform/actions/runs/48774793265) reached dependency resolution.
 The current root lock selects `glib` 0.22.11, `hickory-resolver` 0.25.2 and `libsql-sqlite3-parser` 0.13.0.
 A weekly version update cannot establish that the security update succeeds. Issue #447 remains open.
+
+## Prepared operator update check on 20 December 2026
+
+The [operator dependency workflow](../../../../.github/workflows/sandbox-operator-dependencies.yaml) uses a free GitHub-hosted Linux runner.
+The [check script](../../../../ci/check_sandbox_operator_dependencies.sh) uses the existing Firecracker source preparation.
+It checks the locked AMD64 and Arm64 dependency graphs before and after the update.
+It selects registry packages for the update and checks that every Git source keeps its locked revision.
+It checks the tracked change set before and after the second preparation.
+It writes a review patch for the operator lock alone.
+
+A clean local source copy starts without the Firecracker checkout or generated source.
+The preparation checks out the pinned revision and applies all three release patches.
+Both locked Linux dependency graphs pass before and after the registry update.
+The patch changes only the operator lock. It retains the Git revisions and passes the reverse patch check.
+
+The local cases reject a wrong Firecracker pin, a dependency revision change, and a tracked edit outside the operator lock.
+They also reject a source preparation failure and record a successful empty update.
+The shell syntax check and workflow lint pass.
+The hosted check starts on schedule or by manual dispatch after the workflow reaches the default branch.
+[Operator issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) · [Manual dispatch rules](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)

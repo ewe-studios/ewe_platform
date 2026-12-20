@@ -1,0 +1,47 @@
+name: Check linked sandbox operator dependencies
+
+on:
+  schedule:
+    - cron: "29 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  operator-lock:
+    name: Check both linked Linux targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+          submodules: false
+
+      - name: Install the task runner
+        uses: ./ci/actions/install-task-runner
+
+      - name: Check the operator dependency update
+        id: update
+        shell: bash
+        run: |
+          patch="$RUNNER_TEMP/sandbox-operator-lock.patch"
+          bash ci/check_sandbox_operator_dependencies.sh > "$patch"
+          if [[ -s "$patch" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload the operator lock patch for review
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-operator-lock-patch
+          path: ${{ runner.temp }}/sandbox-operator-lock.patch
+          if-no-files-found: error
+          retention-days: 7
