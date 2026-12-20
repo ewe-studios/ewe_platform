@@ -1963,3 +1963,8 @@ The second project passes the delivery check in a temporary client on macOS. The
 The owner reports no code for the first project. Cloudflare enforces this email policy before authentication.
 The hosted check sends no signed cross-owner request. Keep the local signed fixture for Worker authorization.
 [Cloudflare one-time code behavior](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)
+
+## Rust Worker selector version
+
+The native builder compares the recipe version with the deployment crate version before it builds the modules.
+The preview crate uses 0.4.0. The old 0.3.0 example fails this check.

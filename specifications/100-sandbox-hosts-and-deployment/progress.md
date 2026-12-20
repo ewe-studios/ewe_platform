@@ -2968,3 +2968,8 @@ The owner reports no code for the first project. Cloudflare enforces delivery wi
 The owner accepts policy verification and permitted-owner sign-in for hosted acceptance.
 The hosted check sends no signed cross-owner request. The local signed fixture remains the Worker authorization check.
 [Access email delivery check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-access-email-delivery)
+
+## Named Worker deployment on 20 December 2026
+
+The [Rust Worker guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) and the deployment example select version 0.4.0 for issue #2693.
+The version matches the local deployment crate. The three hosted formats still need verification under #2666.
