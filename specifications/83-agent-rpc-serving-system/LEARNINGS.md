@@ -1734,3 +1734,10 @@ Use the class fixture to check retries after a lost creation response and cleanu
 ## Native listener checks on 16 December 2026
 
 Keep the listener checks together before model loading or address binding. This preserves the original error order.
+
+## Project ownership and agent dispatch
+
+A personal sandbox project can pass workload verification without the agent runtime.
+The agent proof needs its own runtime binding, model routes and upstream instance state.
+Apply the same verified owner boundary before dispatch to that runtime.
+[Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) records the missing owner check.

@@ -2176,3 +2176,10 @@ A separate helper prepares the upload steps and keeps the test below the functio
 
 The Linux guest build and the command profile expose different lint failures.
 The final Linux run includes the guest, operator, installer and Cloudflare profiles. It needs no warning exceptions.
+
+## Shared Cloudflare proof boundaries
+
+The same-name workload check verifies both saved owner routes and independent cleanup.
+Agent model completion needs a separate proof through the agent service.
+Use separate agent storage and deterministic model routes for both projects.
+See the [personal agent prerequisites](../83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026).

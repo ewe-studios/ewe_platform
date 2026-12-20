@@ -2025,4 +2025,7 @@ After the first session renewal, the operator reaches the account subdomain read
 An authenticated native client reads the subdomain response with the same transport and redirect policy.
 The generated subdomain request also succeeds in a read-only check with the operator's compiled dependencies.
 The protected update succeeds on a retry with the same verified inputs. The transport status alone does not identify the earlier failure.
-A callback that ends without confirmation leaves the second session renewal unverified.
+The earlier second-owner callback ends without confirmation. A new approved prompt renews that saved session.
+A temporary Access error can interrupt a later workload request while the selected service stays ready.
+Read both saved aliases before retrying. The first Rust service stays active, and only the second service needs replacement.
+Check exact candidate scripts and pending receipts after stopping the workloads. An empty workload list checks selection only.

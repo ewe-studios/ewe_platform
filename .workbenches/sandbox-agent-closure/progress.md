@@ -1197,3 +1197,10 @@ The focused project and fetch tests pass after the final fixture change. Strict 
 The project test rejects a plan and confirms that the task store saves safe input details before provider changes.
 The fetch test uses a simulated control plane. Recovery verifies the caller and selected deployment before it streams the response.
 The [guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) lists the commands that need original inputs.
+
+## Paired live deployment on 20 December 2026
+
+Both owners pass the [four-format check](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026).
+The operator completes the Rust check with the saved registrations after a temporary error.
+Both workload lists and both cleanup queues are empty. The provider confirms removal of all ten temporary Workers.
+The [hosted agent check](../../specifications/83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026) requires separate agent and model services.

@@ -3245,3 +3245,16 @@ Dark Tower does not resolve from the Mac. Kiri runs the Linux x86_64 project ima
 The final run at `5678b4761` passes all 38 feature selections in one command.
 The second run passes 13 configured profiles, two additional deployment profiles and the separate guest check.
 The worker removes the temporary containers. Hosted package verification remains open on [pull request #2667](https://github.com/ewe-studios/ewe_platform/pull/2667).
+
+## Shared Cloudflare acceptance on 20 December 2026
+
+Both personal projects pass Python, JavaScript, split WebAssembly and Rust on macOS.
+They use the same workload name per format and return distinct responses.
+Stopping the first workload leaves the second available. Both lists and staging checks end empty.
+Provider readback confirms removal of the exact test candidate scripts.
+
+The local personal agent migration check passes on the current Worker.
+Hosted agent completion and upstream isolation still need the agent bindings and separate model routes.
+Keep existing personal project bindings intact. [Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) tracks agent owner authorization.
+
+[Named workload verification](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) · [Personal agent prerequisites](../83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026)

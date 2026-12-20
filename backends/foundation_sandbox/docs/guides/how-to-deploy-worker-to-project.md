@@ -120,7 +120,7 @@ A disposable hosted Worker reproduced the initial route error and then served th
 The application's own error page still returned status 404.
 See the [provider receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-worker-route-response).
 The [hosted artifact receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-prepared-worker-formats) records the WebAssembly and Rust responses.
-The ordinary four-format check still needs its hosted project receipt.
+The [paired hosted receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) records the ordinary deployment path.
 
 ## Check the four source formats on two projects
 
@@ -148,7 +148,10 @@ bash backends/foundation_sandbox/examples/cf-sandbox-demo/test/named-workload-fo
 The check deploys each format with the same name on both hosts.
 It confirms that the second host still responds after the first workload stops.
 Expect four success lines and empty workload lists after the check.
-Inspect both provider scopes and staging roots for remnants. Then remove the disposable projects.
+Check both provider scopes for remaining test scripts.
+For each test Worker name, run `ewe_sandbox deploy cleanup --host <host> --name <name>`.
+Expect no pending test receipts.
+Remove a project only when you create it for this check and its teardown is approved.
 
 The [credential-free harness check](../../examples/cf-sandbox-demo/test/named-workload-registries.sh)
 runs in the local Worker check. It verifies registry and credential selection and cleanup after an interrupted run.
@@ -160,4 +163,6 @@ Each builds in its own source snapshot with the default target directory.
 Each compiled fixture returns its own expected response. [Issue #2705](https://github.com/ewe-studios/ewe_platform/issues/2705)
 The Kiri guest runs both private Python services and returns a different reply for each owner.
 The local check rejects foreign requests and stops both services.
-The hosted Python check passes for both owners.
+On 20 December 2026, both personal projects pass the live Python, JavaScript, split WebAssembly, and Rust checks on macOS.
+The second project keeps serving when the first workload stops. Both lists end empty.
+Provider readback finds no test Worker script. The named cleanup checks report no pending test receipt.

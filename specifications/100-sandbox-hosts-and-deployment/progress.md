@@ -3037,13 +3037,27 @@ The [task plan](../../.workbenches/sandbox-agent-closure/tasks/08-operation-hist
 
 ## Hosted publication check on 20 December 2026
 
-On macOS, the first owner renews the session and lists workloads with the existing alias.
-The second project's first renewal ends without a callback. Its saved registration stays in place.
-Both project bindings match the approved owners and plane keys. Preview addresses remain disabled.
-The local upload check preserves the metadata and updates the Worker module for each project.
-The first update stops during the account subdomain read. A read-only check then confirms the same request works.
-A retry updates the first Worker and preserves its Durable Object namespaces, owner binding and exposure settings.
-Python, JavaScript, split WebAssembly and Rust return their expected responses on the first project.
-Each test workload stops. The first project lists no workloads after each test.
-The two-project overlap check remains open under #2666.
-See the [remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).
+Both owners renew their Access sessions on macOS and list workloads through separate saved registries.
+The supported update activates a new Worker version on each original project.
+Both projects preserve their owner binding, Durable Object namespaces, public addresses and disabled previews.
+
+The [paired fixture](../../backends/foundation_sandbox/examples/cf-sandbox-demo/test/named-workload-formats.sh) uses the ordinary preview operator and local Deployer.
+For each format, both projects deploy the same workload name.
+
+| Format | First project response | Second project response |
+| --- | --- | --- |
+| Python | `cloudflare-project-a-python` | `cloudflare-project-b-python` |
+| JavaScript | `cloudflare-project-a-js` | `cloudflare-project-b-js` |
+| JavaScript with separate WebAssembly | `cloudflare-project-a-js-wasm-41` | `cloudflare-project-b-js-wasm-42` |
+| Rust | `cloudflare-project-a-rust` | `cloudflare-project-b-rust` |
+
+Python repeats deployment with the same identifier. The second project serves after the first workload stops.
+A temporary Access error interrupts the first paired Rust check. Both saved aliases authenticate again.
+The first Rust service remains active. The operator restores only the second Rust service and completes the paired check.
+Both projects list no workloads after cleanup. The named cleanup commands report no pending test receipts.
+Provider readback returns HTTP status 404 for all ten exact Worker candidates from the individual, paired and resumed runs.
+Both control planes and owner registrations stay in place.
+
+This completes the hosted named workload proof for [#2666](https://github.com/ewe-studios/ewe_platform/issues/2666).
+See the [four-format guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects).
+The [personal agent proof](../83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026) remains separate.

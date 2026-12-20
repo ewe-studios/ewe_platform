@@ -797,3 +797,19 @@ All three cleanup tests pass. No containers or image tags remain for run `67574-
 
 The host checks its listener configuration before startup. All five strict lint profiles pass on macOS for #2619.
 Nine stream tests, five native configuration tests and five terminal response tests pass.
+
+## Hosted personal agent prerequisites on 20 December 2026
+
+Both saved personal registrations authenticate and pass the paired hosted named workload check.
+The deployed project plans contain only the sandbox and index Durable Object bindings.
+They have no agent runtime binding or separate deterministic model routes.
+Keep the two sandbox projects and their bindings intact.
+
+The local agent migration fixture passes on macOS with the current Worker and Wrangler 4.170.0.
+It checks session pairing, restart and foreign binding rejection.
+The hosted agent gate still needs two agent-enabled projects and two isolated model routes.
+It also needs a positive-only runner that uses each owner's authorized session.
+[Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) tracks the owner check before agent dispatch.
+Keep hosted agent bindings disabled until that check passes.
+
+[Personal agent guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers) · [Named workload proof](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026)

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 457,
+  "revision": 458,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -434,7 +434,7 @@
       "role": "worker",
       "assignment": "Kiri can list images again. Resume approved provisioning and registration for both new Workers. Preserve the earlier deployments.",
       "status": "active",
-      "revision": 37,
+      "revision": 38,
       "resume_required": true,
       "pending": false,
       "history": [

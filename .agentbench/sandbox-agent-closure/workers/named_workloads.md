@@ -185,3 +185,7 @@ The release Worker passes the pending stop and kill checks, the original Access 
 ## 37 · active
 
 The owner directs completion of live verification, signed package checks and Task 08. Resume the assigned verification.
+
+## 38 · active
+
+Both projects pass the live four-format check and cleanup. All ten Worker candidates are absent. Continue the separate hosted agent work and the owner check in #2737.
