@@ -4,10 +4,7 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui::{
     components::{
-        messages::{
-            Attachment, Bubble, Clipboard, Diff, DiffLine, Message,
-            MessageScroller,
-        },
+        messages::{Attachment, Bubble, Clipboard, Diff, DiffLine, Message, MessageScroller},
         TextInput,
     },
     shared::attachment::AttachmentAttempt,
@@ -488,7 +485,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "EditorDiff",
         |ctx| foundation_i18n::text!(ctx, "Editor Diff"),
-        |ctx| foundation_i18n::text!(ctx, "Compare two source versions with ordinary or center-facing gutters."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Compare two source versions with ordinary or center-facing gutters."
+            )
+        },
         "message-remove",
         Category::Messages,
         [render::<false>, render::<true>],
@@ -496,7 +498,12 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Editor",
         |ctx| foundation_i18n::text!(ctx, "Editor"),
-        |ctx| foundation_i18n::text!(ctx, "Code editor with theme-aware syntax highlighting and folding."),
+        |ctx| {
+            foundation_i18n::text!(
+                ctx,
+                "Code editor with theme-aware syntax highlighting and folding."
+            )
+        },
         "message-retry",
         Category::Messages,
         [render::<false>, render::<true>],

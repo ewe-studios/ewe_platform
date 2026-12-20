@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 948,
+  "revision": 949,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -32,8 +32,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Repair the notify_build failure from pull request 2673. Verify the hosted command locally.",
-      "status": "active",
-      "revision": 0,
+      "status": "verifying",
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [],

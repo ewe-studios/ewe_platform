@@ -2,6 +2,8 @@
 
 ## Android bindings and strict Clippy checks
 
+The two packages now pass the formatting checks from pull request 2673. The isolated check covers five Explorer files and one simulation file.
+
 The follow-up branch starts at 4eb5967f7 after the merge of pull request 2673.
 The Select protocol returns a boxed future for the initial observation. All 19 scenarios retain their assertions.
 The Mac passes strict Clippy for all Explorer features and targets. All 15 macro runtime cases pass.

@@ -12,7 +12,7 @@ use component_explorer::language::CASES;
 use foundation_core::valtron::block_on_future_scoped;
 
 use self::{
-    driver::{BrowserLanguage, Delivery, story_name},
+    driver::{story_name, BrowserLanguage, Delivery},
     dsl::LanguageSteps,
     protocol::{Story, Text},
 };

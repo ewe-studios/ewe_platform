@@ -2,6 +2,8 @@
 
 ## Android bindings and strict Clippy checks
 
+The hosted jobs report formatting separately from build and lint failures. Check each package from the same revision as the proposed changes.
+
 The update to syn 3 mixes incompatible syntax types in foundation_macros. The workspace uses syn 2.0.119 again.
 Issue #2702 tracks the migration prerequisites. The Select test reaches the compiler limit through nested asynchronous operations.
 The protocol now uses the same return type for both observation methods.
