@@ -1787,7 +1787,7 @@
     "min-width": ["0", "0"],
     "max-width": ["400px", "400px"]
   },
-  "gallery-control-sample": {"fill-width": ["true", "true"], "min-width": ["0", "0"], "padding-horizontal": ["15", "15"], "padding-vertical": ["5", "5"], "background": ["#ffffff", "#151a21"], "color": ["#0a0a0a", "#fafafa"]},
+  "gallery-control-sample": {"fill-width": ["true", "true"], "min-width": ["0", "0"], "padding-left": ["15", "15"], "padding-right": ["16", "16"], "padding-vertical": ["5", "5"], "background": ["#ffffff", "#151a21"], "color": ["#0a0a0a", "#fafafa"]},
   "input-gallery-title": {"line-height": ["20", "20"], "font-size": ["16", "16"], "font-weight": ["500", "500"], "color": ["#71717a", "#a1a1aa"]},
   "input-gallery-description": {"line-height": ["15", "15"], "font-size": ["14", "14"], "margin-top": ["4", "4"], "color": ["#71717a", "#a1a1aa"]},
   "input-gallery-frame": {"fill-width": ["true", "true"], "padding-vertical": ["16", "16"], "padding-horizontal": ["12", "12"], "margin-top": ["12", "12"], "border-width": ["1", "1"], "border-radius": ["8", "8"], "border-color": ["#e1e1e1", "#334155"], "background": ["#ffffff", "#151a21"]},

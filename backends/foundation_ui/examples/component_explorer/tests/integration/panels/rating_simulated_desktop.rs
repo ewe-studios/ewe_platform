@@ -1,7 +1,8 @@
-//! Check the width of the rendered Rating panel at both desktop sizes.
+//! Check the width of the rendered Rating panel at three desktop sizes.
 
 use crate::simulated_rating::{open, resize};
 use foundation_core::valtron::valtron_test;
+use foundation_ui_native::desktop::px;
 
 #[valtron_test]
 async fn both_final_stars_stay_inside_the_panel() {
@@ -47,6 +48,16 @@ async fn both_final_stars_stay_inside_the_panel() {
             desktop.named_text_color("rating-stars-4-icon").as_deref(),
             Some("#0a0a0a")
         );
+        resize(&mut desktop, 1141.);
+        for name in [
+            "rating-stars-frame",
+            "rating-disabled-frame",
+            "rating-green-frame",
+        ] {
+            let frame = desktop.named_bounds(name).expect("Draw the sample frame");
+            assert_eq!(frame.left(), px(271.));
+            assert_eq!(frame.size.width, px(854.));
+        }
         for width in [1320., 640.] {
             resize(&mut desktop, width);
             let panel = desktop

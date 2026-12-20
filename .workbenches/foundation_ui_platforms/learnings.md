@@ -2,6 +2,10 @@
 
 ## Android bindings and strict Clippy checks
 
+Web Authentication uses the issuer domain for the relying party identifier and keeps the full origin for validation.
+The rejection tests must initialize their own runtime. The acceptance profile optimizes only Argon2. This preserves password settings and test deadlines.
+The Kit examples use 15 pixels of left padding and 16 pixels of right padding. Equal padding adds one pixel to each frame.
+
 The native checkbox and switch bypassed the shared tooltip trigger. Bind hover events when the host builds each control.
 Check keyboard focus and pointer actions separately. A successful click does not prove correct placement.
 

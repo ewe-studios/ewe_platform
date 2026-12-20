@@ -694,9 +694,10 @@ impl IdpHarness {
         use_app_builder: bool,
         with_provider_service: bool,
     ) -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("bind IdP");
+        // The passkey service needs a domain for the relying party.
+        let listener = TcpListener::bind("localhost:0").expect("bind IdP");
         let addr = listener.local_addr().expect("IdP address");
-        let origin = format!("http://{addr}");
+        let origin = format!("http://localhost:{}", addr.port());
 
         let dir = tempfile::tempdir().expect("tempdir");
         let db_path = dir.path().join("social.db");

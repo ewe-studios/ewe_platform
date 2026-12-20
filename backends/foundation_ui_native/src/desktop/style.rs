@@ -256,6 +256,8 @@ pub(super) fn apply<E: Styled>(
                         "min-height" => element.min_h(size),
                         "padding" | "padding-narrow" => element.p(size),
                         "padding-horizontal" => element.px(size),
+                        "padding-left" => element.pl(size),
+                        "padding-right" => element.pr(size),
                         "padding-vertical" => element.py(size),
                         "padding-top" => element.pt(size),
                         "padding-bottom" => element.pb(size),

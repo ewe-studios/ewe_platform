@@ -2,6 +2,11 @@
 
 ## Android bindings and strict Clippy checks
 
+Authentication passes the full feature command on macOS. The runner reports 490 passes and two ignored live recovery tests.
+The corrected Explorer frames start at 271 pixels and measure 854 pixels across all 37 samples.
+Both modes match all 68 reference edges. Strict Clippy passes for Authentication, the native renderer and Explorer.
+The hosted run supplies Linux results. Issue #2691 tracks the key store compiler warning.
+
 The seven approved Explorer panels use the Kit layouts. Local and signed Server modes match all 68 measured horizontal edges at 1141 × 1399.
 All 359 named entries have the same labels and bounds in both modes. Two native interaction tests and nine focused headless tests pass.
 Strict Clippy passes with all Explorer features and targets. The desktop acceptance tests compile.
