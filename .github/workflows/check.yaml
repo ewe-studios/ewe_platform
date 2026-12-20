@@ -824,7 +824,7 @@ jobs:
       - &ui-test-tool-manager
         name: Set up the browser test tool manager
         if: contains(format(' {0} ', matrix.packages), ' ui_todo ') || contains(format(' {0} ', matrix.packages), ' ui_gallery ')
-        uses: jdx/mise-action@v5.6.0
+        uses: jdx/mise-action@v5.6.1
         with:
           install: false
 
