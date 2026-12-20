@@ -1,12 +1,16 @@
 use super::*;
 use foundation_sandbox::host_client::HostCredentials;
+use foundation_sandbox::shared::command::{Command, ExecOutput};
+use foundation_sandbox::shared::control::{SandboxOps, SandboxState};
 use foundation_sandbox::shared::guest_deploy::WorkloadStatus;
+use foundation_sandbox::shared::handles::{ExecFileCalls, ExecHandle, FileStream};
+use foundation_sandbox::shared::unpack::{UnpackOptions, UnpackReport};
 use foundation_sandbox::shared::worker_workload::{
     WorkerCleanupAck, WorkerCleanupBatch, WorkerCleanupCandidate, WorkerCleanupRequest,
     WorkerPublicationDestination, WorkerWorkload,
 };
 use sha2::{Digest as _, Sha256};
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub(in super::super) fn personal_client(
@@ -14,7 +18,7 @@ pub(in super::super) fn personal_client(
     registered: RegisteredHost,
     cleanup: Vec<WorkerCleanupCandidate>,
 ) -> (NamedHostClient, Arc<AtomicUsize>) {
-    let (client, _, reads) = setup(ctx, registered, cleanup, None);
+    let (client, _, reads) = setup(ctx, registered, cleanup, None, None);
     (client, reads)
 }
 
@@ -29,9 +33,33 @@ pub(in super::super) fn worker_client(
         selected: Mutex::new(None),
         pending: Mutex::new(BTreeSet::new()),
         removed: Mutex::new(Vec::new()),
+        contradictory: Mutex::new(None),
     });
-    let (client, registry, _) = setup(ctx, registered, Vec::new(), Some(worker.clone()));
+    let (client, registry, _) = setup(ctx, registered, Vec::new(), Some(worker.clone()), None);
     (client, registry, worker)
+}
+
+pub(in super::super) async fn program_client(
+    ctx: &Ctx,
+    registered: RegisteredHost,
+    id: SandboxId,
+    name: SlaveName,
+) -> (NamedHostClient, Arc<dyn HostRegistry>) {
+    let route = SandboxRoute {
+        host: registered.registration.name.clone(),
+        identity: registered.identity.clone(),
+        name,
+        id: id.clone(),
+    };
+    let (client, registry, _) = setup(
+        ctx,
+        registered,
+        Vec::new(),
+        None,
+        Some(Arc::new(ProgramStop { id })),
+    );
+    registry.insert_route(route).await.unwrap();
+    (client, registry)
 }
 
 fn setup(
@@ -39,6 +67,7 @@ fn setup(
     registered: RegisteredHost,
     cleanup: Vec<WorkerCleanupCandidate>,
     worker: Option<Arc<WorkerState>>,
+    program: Option<Arc<ProgramStop>>,
 ) -> (NamedHostClient, Arc<dyn HostRegistry>, Arc<AtomicUsize>) {
     let limits = SandboxLimits::default();
     let receiver = Arc::new(Receiver {
@@ -49,6 +78,7 @@ fn setup(
         digests: Mutex::new(None),
         cleanup,
         worker,
+        program,
     });
     let owned = ctx.fork();
     let credential_reads = Arc::new(AtomicUsize::new(0));
@@ -75,6 +105,7 @@ pub(in super::super) struct WorkerState {
     selected: Mutex<Option<WorkloadResult>>,
     pending: Mutex<BTreeSet<SandboxId>>,
     pub(in super::super) removed: Mutex<Vec<SandboxId>>,
+    pub(in super::super) contradictory: Mutex<Option<SandboxId>>,
 }
 
 impl WorkerState {
@@ -137,6 +168,15 @@ impl WorkerState {
 
     pub(super) fn claim(&self, request: WorkerCleanupRequest) -> WorkerCleanupBatch {
         assert_eq!(request.name.as_str(), "web");
+        if let Some(receipt) = self.contradictory.lock().unwrap().take() {
+            return WorkerCleanupBatch {
+                candidates: vec![WorkerCleanupCandidate {
+                    destination: self.destination(&receipt),
+                    receipt,
+                }],
+                pending: Vec::new(),
+            };
+        }
         let mut pending = self.pending.lock().unwrap();
         let candidates = request
             .abandon
@@ -163,7 +203,7 @@ impl WorkerState {
         }
     }
 
-    pub(super) fn status(&self, receipt: WorkloadReceipt) -> WorkloadStatus {
+    pub(super) fn status(&self, receipt: &WorkloadReceipt) -> WorkloadStatus {
         if let Some(selected) = self.selected.lock().unwrap().as_ref() {
             if selected.id.as_str() == receipt.id {
                 return WorkloadStatus::Ready(selected.clone());
@@ -193,6 +233,67 @@ impl WorkerState {
             .personal_plane()
             .unwrap();
         WorkerPublicationDestination::for_receipt(host, &self.registered.identity, url, id).unwrap()
+    }
+}
+
+pub(super) struct ProgramStop {
+    pub(super) id: SandboxId,
+}
+
+impl SandboxOps for ProgramStop {
+    fn info(&self) -> SandboxInfo {
+        SandboxInfo {
+            id: self.id.to_string(),
+            driver: DriverId::CloudflareContainer,
+            state: SandboxState::Ready,
+            created_unix_ms: 0,
+            expires_at_unix_ms: None,
+            slave: None,
+            labels: BTreeMap::new(),
+            manifest: None,
+        }
+    }
+
+    fn exec(&self, _: Command) -> BoxFuture<'_, SandboxResult<ExecHandle>> {
+        panic!("the fixture only reports the Python container driver");
+    }
+
+    fn run(&self, _: Command) -> BoxFuture<'_, SandboxResult<ExecOutput>> {
+        panic!("the fixture only reports the Python container driver");
+    }
+
+    fn write_file(
+        &self,
+        _: String,
+        _: u32,
+        _: foundation_sandbox::shared::BoxByteStream,
+    ) -> BoxFuture<'_, SandboxResult<u64>> {
+        panic!("the fixture only reports the Python container driver");
+    }
+
+    fn read_file(&self, _: String) -> BoxFuture<'_, SandboxResult<FileStream>> {
+        panic!("the fixture only reports the Python container driver");
+    }
+
+    fn unpack(
+        &self,
+        _: String,
+        _: UnpackOptions,
+        _: foundation_sandbox::shared::BoxByteStream,
+    ) -> BoxFuture<'_, SandboxResult<UnpackReport>> {
+        panic!("the fixture only reports the Python container driver");
+    }
+
+    fn stop(&self) -> BoxFuture<'_, SandboxResult<ExitReport>> {
+        panic!("the client stops through its verified provider");
+    }
+
+    fn kill(&self) -> BoxFuture<'_, SandboxResult<ExitReport>> {
+        panic!("the client kills through its verified provider");
+    }
+
+    fn calls(&self) -> Arc<dyn ExecFileCalls> {
+        panic!("the fixture only reports the Python container driver");
     }
 }
 

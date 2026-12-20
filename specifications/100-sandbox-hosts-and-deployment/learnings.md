@@ -1992,3 +1992,9 @@ The test removes both temporary build directories after verification.
 
 A stop request cannot establish that a pending provider upload ends.
 The control plane rejects stop and kill for a pending candidate. Only explicit abandonment can retire that pending receipt.
+
+## Independent cleanup checks
+
+The client compares the cleanup list with its saved selection before it removes any resource.
+A valid provider destination can still refer to the active Worker. Issue #2706 covers this case.
+Check the driver before stop. A Python container does not need provider cleanup. Issue #2707 covers this case.

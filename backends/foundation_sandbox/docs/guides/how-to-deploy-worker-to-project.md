@@ -89,8 +89,8 @@ ewe_sandbox stop --host sample-project --name hello-worker
 The fetch output for the JavaScript example is `hello from the Worker`.
 The WebAssembly example returns `42`.
 The stop command removes the selected workload from its project.
-If removal is interrupted or fails, retry the provider cleanup from the same client scope.
-The cleanup command removes inactive candidates and lists any pending receipt identifiers.
+If provider cleanup fails during stop, repeat the same stop command.
+The cleanup command removes other inactive candidates and lists pending receipt identifiers.
 A pending receipt marks a provider upload that still needs confirmation.
 
 ```sh

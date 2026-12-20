@@ -30,6 +30,8 @@ mod personal;
 #[cfg(feature = "deploy-cloudflare-cli")]
 pub(super) use personal::personal_client;
 #[cfg(feature = "deploy-cloudflare-cli")]
+pub(super) use personal::program_client;
+#[cfg(feature = "deploy-cloudflare-cli")]
 pub(super) use personal::{worker_client, WorkerState};
 
 pub(super) struct Receiver {
@@ -42,6 +44,8 @@ pub(super) struct Receiver {
     cleanup: Vec<foundation_sandbox::shared::worker_workload::WorkerCleanupCandidate>,
     #[cfg(feature = "deploy-cloudflare-cli")]
     worker: Option<Arc<WorkerState>>,
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    program: Option<Arc<personal::ProgramStop>>,
 }
 
 pub(super) fn client(
@@ -72,6 +76,8 @@ pub(super) fn client_with_arch(
         cleanup: Vec::new(),
         #[cfg(feature = "deploy-cloudflare-cli")]
         worker: None,
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        program: None,
     });
     let owned = ctx.fork();
     owned.store(NamedHostServices {
@@ -136,7 +142,16 @@ impl HostRegistry for Registry {
         Ok(())
     }
 
-    async fn remove_route(&self, _: &SandboxRoute) -> Result<(), NamedHostError> {
+    async fn remove_route(&self, route: &SandboxRoute) -> Result<(), NamedHostError> {
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        if self.1.is_some() {
+            let mut routes = self.0.lock().unwrap();
+            let index = routes.iter().position(|saved| saved == route).unwrap();
+            routes.remove(index);
+            return Ok(());
+        }
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        let _ = route;
         panic!("initial deployment must preserve existing route records");
     }
 }
@@ -188,6 +203,10 @@ impl SandboxProvider for Receiver {
         request: foundation_sandbox::shared::worker_workload::WorkerCleanupRequest,
     ) -> BoxFuture<'_, SandboxResult<foundation_sandbox::shared::worker_workload::WorkerCleanupBatch>>
     {
+        assert!(
+            self.program.is_none(),
+            "a program stop must skip Worker cleanup"
+        );
         if let Some(worker) = &self.worker {
             return Box::pin(std::future::ready(Ok(worker.claim(request))));
         }
@@ -218,7 +237,7 @@ impl SandboxProvider for Receiver {
             .worker
             .as_ref()
             .unwrap()
-            .status(receipt))))
+            .status(&receipt))))
     }
 
     fn probe(&self) -> BoxFuture<'_, SandboxResult<Vec<HostReport>>> {
@@ -334,7 +353,17 @@ impl SandboxProvider for Receiver {
         panic!("deployment must use the workload upload method");
     }
 
-    fn get(&self, _: SandboxId) -> BoxFuture<'_, SandboxResult<SandboxHandle>> {
+    fn get(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<SandboxHandle>> {
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        if let Some(program) = &self.program {
+            assert_eq!(id, program.id);
+            return Box::pin(std::future::ready(Ok(SandboxHandle::new(
+                id,
+                program.clone(),
+            ))));
+        }
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        let _ = id;
         panic!("deployment must not open a separate sandbox connection");
     }
 
@@ -342,7 +371,17 @@ impl SandboxProvider for Receiver {
         panic!("deployment must use the workload preflight method");
     }
 
-    fn stop(&self, _: SandboxId) -> BoxFuture<'_, SandboxResult<ExitReport>> {
+    fn stop(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<ExitReport>> {
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        if let Some(program) = &self.program {
+            assert_eq!(id, program.id);
+            return Box::pin(std::future::ready(Ok(ExitReport {
+                substrate_exit_code: Some(0),
+                killed: false,
+            })));
+        }
+        #[cfg(not(feature = "deploy-cloudflare-cli"))]
+        let _ = id;
         panic!("deployment must not stop a sandbox directly");
     }
 

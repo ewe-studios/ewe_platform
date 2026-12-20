@@ -330,3 +330,11 @@ The provisioning fixture passes strict Mac checks. Verify all affected Linux pro
 ## 79 · active
 
 The final Linux run passes all 38 feature selections and 16 additional checks. Hosted verification continues. The sign-in, publication service decision and new signed package remain open.
+
+## 80 · active
+
+The provider checks pass and the remote branch contains the reviewed files. The native worker verifies the cleanup follow-up. Hosted work needs owner sign-in.
+
+## 81 · active
+
+The final native suite passes 202 tests and excludes four external network tests. Hosted checks need renewed owner sessions. Specification 77 needs a newer signed release.

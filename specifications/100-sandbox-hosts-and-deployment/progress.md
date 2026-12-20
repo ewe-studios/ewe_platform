@@ -3005,3 +3005,10 @@ The hosted check still needs fresh owner sessions.
 The [local Worker check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally) rejects stop and kill for a pending upload.
 The release Worker and the original Access check pass on macOS. The service contract checks both cleanup methods.
 The native suite passes 201 tests with four network tests excluded before the additional client cleanup changes.
+
+## Client cleanup verification
+
+The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) explains how to retry stop after incomplete provider cleanup.
+The client protects the selected receipt during cleanup and skips Worker cleanup for Python containers.
+On macOS, 202 native integration tests pass. The run excludes four external network tests. Sandbox lint passes with warnings denied.
+The dependency lint warning remains under #1257. Hosted verification remains open under #2666.
