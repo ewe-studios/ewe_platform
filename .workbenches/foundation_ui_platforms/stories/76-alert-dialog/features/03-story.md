@@ -707,3 +707,47 @@ The light image shows seven full groups and part of Keyboard. Use the lower fram
 
 The [case mapping](../checks/04-acceptance/check.md#case-mapping) separates the page description from the ten section descriptions.
 Run all 40 tests per mode, even when the page description differs.
+
+## Open Kit dialogs
+
+[Window sizes and measurement method](../checks/04-acceptance/kit/README.md)
+
+### Discard Draft
+
+![Discard Draft in Kit](../checks/04-acceptance/kit/default.png)
+
+### Delete File
+
+![Delete File in Kit](../checks/04-acceptance/kit/imperative.png)
+
+### Request Permission
+
+![Request Permission in Kit](../checks/04-acceptance/kit/icon.png)
+
+### Delete Account
+
+![Delete Account in Kit](../checks/04-acceptance/kit/destructive.png)
+
+### Continue without Title
+
+![Continue without Title in Kit](../checks/04-acceptance/kit/untitled.png)
+
+### Show Session Expiry
+
+![Show Session Expiry in Kit](../checks/04-acceptance/kit/expiry.png)
+
+### Install Update
+
+![Install Update in Kit](../checks/04-acceptance/kit/update.png)
+
+### Review Notice
+
+![Review Notice in Kit](../checks/04-acceptance/kit/keyboard.png)
+
+### Open Confirmation
+
+![Open Confirmation in Kit](../checks/04-acceptance/kit/confirm.png)
+
+### Close During Sync
+
+![Close During Sync in Kit](../checks/04-acceptance/kit/sync.png)

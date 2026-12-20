@@ -5,7 +5,8 @@
 The [AlertDialog audit](stories/76-alert-dialog/plans/03-story.md#desktop-audit-for-issue-2744) identifies one file prompt in the published gallery.
 [Issue 2744](https://github.com/ewe-studios/ewe_platform/issues/2744) tracks ten Kit sections.
 Separate workers implement the examples, check native behavior and register the simulated tests.
-The gallery, modal states and focus checks still need verification.
+All 69 native desktop checks pass. The [ten open Kit dialogs](stories/76-alert-dialog/checks/04-acceptance/kit/README.md) provide the reference dimensions.
+The Explorer gallery checks still need verification.
 
 ## Alert desktop on 20 December 2026
 

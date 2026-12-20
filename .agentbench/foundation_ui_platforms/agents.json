@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1042,
+  "revision": 1043,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -340,9 +340,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own dialog-host for AlertDialog issue 2744. Verify story 76 in both desktop modes.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -405,10 +405,19 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 485,
-    "last_event": 197,
+    "sequence": 486,
+    "last_event": 198,
     "reviewed_through": 197,
-    "remaining_work": "ready",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 198,
+        "name": "dialog-host",
+        "status": "completed",
+        "record": ".agentbench/foundation_ui_platforms/workers/dialog-host.md",
+        "outcome": ".workbenches/foundation_ui_platforms/stories/76-alert-dialog/checks/04-acceptance/kit/README.md",
+        "revision": 1
+      }
+    ]
   }
 }

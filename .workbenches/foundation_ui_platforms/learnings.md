@@ -2,7 +2,8 @@
 
 ## AlertDialog evidence on 20 December 2026
 
-The Kit image shows seven groups and part of Keyboard. It does not show an open prompt.
+The full Kit page shows seven groups and part of Keyboard. Separate captures show all ten open prompts.
+Each prompt measures 448 logical pixels across. The Update footer has a gray row inside a white margin.
 The local drafts group four focus transitions in one test.
 Use a new prompt for each transition. Check its starting focus before sending the key.
 
