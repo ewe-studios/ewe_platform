@@ -534,3 +534,65 @@ async fn reveal_tab_focus_keeps_fourteen_named_fields_in_scroll_order() {
         .collect::<Vec<_>>();
     assert_eq!(reverse, (0..14).rev().collect::<Vec<_>>());
 }
+
+#[cfg(feature = "desktop-headless-tests")]
+#[valtron_test]
+async fn breadcrumb_links_follow_logical_order_and_keep_the_last_location_current() {
+    use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+    for rtl in [false, true] {
+        let route = |id, label| {
+            BreadcrumbItem::Route(
+                Button::new(id, label, "host:desktop_navigation_open_documents"),
+                true,
+            )
+        };
+        let path = Breadcrumb::new("path", rtl)
+            .with_chevrons("left.svg", "right.svg")
+            .render(&[
+                BreadcrumbItem::Location("home".into(), "Home".into()),
+                route("documents", "Documents"),
+                route("current", "Current"),
+            ]);
+        let (core, view) = mount(path).await;
+        let mut host = HeadlessDesktop::open_with_core(view, Some(core), size(px(500.), px(160.)));
+        let tree = host.current_accessibility_tree().unwrap();
+        assert!(
+            tree.contains("Navigation") && tree.contains("ListItem"),
+            "{tree}"
+        );
+        assert_eq!(tree.matches("Link").count(), 2, "{tree}");
+        assert!(!host.focus_named("home"));
+        let ids = [
+            "home",
+            "path-separator-0",
+            "documents",
+            "path-separator-1",
+            "current",
+        ];
+        let bounds = ids.map(|id| host.named_bounds(id).unwrap());
+        for pair in bounds.windows(2) {
+            let gap = if rtl {
+                pair[0].left() - pair[1].right()
+            } else {
+                pair[1].left() - pair[0].right()
+            };
+            assert_eq!(gap, px(6.), "Bounds {bounds:?}");
+        }
+        for index in [1, 3] {
+            assert_eq!(bounds[index].size, size(px(14.), px(14.)));
+            assert_eq!(
+                host.image_source(ids[index]).as_deref(),
+                Some(if rtl { "left.svg" } else { "right.svg" })
+            );
+        }
+        assert!(host.focus_named("documents"));
+        host.press_key("tab");
+        assert_eq!(host.focused_name().as_deref(), Some("current"));
+        host.press_key("enter");
+        host.redraw();
+        assert_eq!(
+            host.named_text("route-result").as_deref(),
+            Some("Selected: Documents")
+        );
+    }
+}

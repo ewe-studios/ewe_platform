@@ -2,6 +2,7 @@
 
 ## Breadcrumb desktop on 20 December 2026
 
+All 80 native tests and four shared checks pass. The gallery team checks the frame positions.
 Three workers implement the [Breadcrumb plan](stories/53-breadcrumb/plans/03-story.md#desktop-audit-for-issue-2588).
 [Issue 2588](https://github.com/ewe-studios/ewe_platform/issues/2588) covers both paths and the selection report.
 

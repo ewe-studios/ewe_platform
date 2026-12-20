@@ -3,6 +3,7 @@
 ## Breadcrumb desktop on 20 December 2026
 
 The published test rejects Current and requires Reset. Kit permits Current in Interactive.
+The native host marks the current page. The debug tree omits that attribute. The tests check the roles and labels.
 Default has no links. Interactive starts without a report. A selection changes the report and keeps the path.
 
 ## Badge desktop on 20 December 2026

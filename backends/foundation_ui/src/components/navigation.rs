@@ -203,6 +203,7 @@ pub enum BreadcrumbItem {
 pub struct Breadcrumb {
     name: Cow<'static, str>,
     right_to_left: bool,
+    chevrons: Option<(HtmlText, HtmlText)>,
 }
 
 impl Breadcrumb {
@@ -212,7 +213,31 @@ impl Breadcrumb {
         Self {
             name: name.into(),
             right_to_left,
+            chevrons: None,
         }
+    }
+
+    /// Supply the left and right icon assets for an unframed trail.
+    /// The reading direction selects the separator between each pair of items.
+    #[must_use]
+    pub fn with_chevrons(mut self, left: impl Into<HtmlText>, right: impl Into<HtmlText>) -> Self {
+        self.chevrons = Some((left.into(), right.into()));
+        self
+    }
+
+    fn separator(&self, index: usize, fallback: &'static str) -> Html {
+        let Some((left, right)) = &self.chevrons else {
+            return label(fallback);
+        };
+        let source = if self.right_to_left { left } else { right };
+        let name = alloc::format!("{}-separator-{index}", self.name);
+        let mut icon = node("Image", name.into(), "icon icon-tint breadcrumb-separator");
+        icon.attributes.extend([
+            ("source".into(), source.clone()),
+            ("width".into(), "14".into()),
+            ("height".into(), "14".into()),
+        ]);
+        icon
     }
 
     /// Render each route and plain location in logical order.
@@ -226,17 +251,35 @@ impl Breadcrumb {
             ("ltr", "›")
         };
         view.attributes.push(("dir".into(), direction.into()));
-        for item in path {
-            if !view.children.is_empty() {
-                view.children.push(label(divider));
+        if self.chevrons.is_some() {
+            view.attributes.extend([
+                ("spacing".into(), "6".into()),
+                ("align".into(), "center".into()),
+            ]);
+        }
+        for (index, item) in path.iter().enumerate() {
+            if index != 0 {
+                view.children.push(self.separator(index - 1, divider));
             }
+            let (link, location) = if self.chevrons.is_none() {
+                ("breadcrumb-route", "")
+            } else if index + 1 == path.len() {
+                (
+                    "breadcrumb-route breadcrumb-current",
+                    "breadcrumb-location breadcrumb-current",
+                )
+            } else {
+                (
+                    "breadcrumb-route breadcrumb-muted",
+                    "breadcrumb-location breadcrumb-muted",
+                )
+            };
             let child = match item {
-                BreadcrumbItem::Route(button, enabled) => button
-                    .clone()
-                    .append_class("breadcrumb-route")
-                    .render(*enabled),
+                BreadcrumbItem::Route(button, enabled) => {
+                    button.clone().append_class(link).render(*enabled)
+                }
                 BreadcrumbItem::Location(name, title) => {
-                    let mut location = node("Text", name.clone(), "");
+                    let mut location = node("Text", name.clone(), location);
                     location.children.push(Html {
                         text: Some(title.clone()),
                         ..Html::new()

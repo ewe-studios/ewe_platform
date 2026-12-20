@@ -2947,6 +2947,14 @@ fn element_content(
                 }));
         } else if super::keyboard::has_class(node, "breadcrumb-route") {
             button = button.role(Role::Link);
+            if super::keyboard::has_class(node, "breadcrumb-muted")
+                || super::keyboard::has_class(node, "breadcrumb-current")
+            {
+                button = breadcrumb_item(button, node)
+                    .p_0()
+                    .border(px(0.))
+                    .focus_visible(gpui::Styled::underline);
+            }
         } else if super::keyboard::has_class(node, "tabs-responsive-more") {
             button = button.aria_expanded(node.tab_selected().unwrap_or_default());
         } else if super::keyboard::has_class(node, "disclosure-trigger")
@@ -3278,6 +3286,9 @@ fn element_content(
             .role(Role::Label)
             .aria_label(node.label().unwrap_or(text).to_owned())
             .aria_value(text.to_owned());
+        if super::keyboard::has_class(node, "breadcrumb-location") {
+            label = breadcrumb_item(label.role(Role::ListItem), node);
+        }
         if super::keyboard::has_class(node, "tree-file-secondary") {
             label = label.text_sm().text_color(gpui::rgb(if viewport.dark {
                 0x00c6_d0e4
@@ -3551,6 +3562,11 @@ fn element_content(
     } else {
         view
     };
+    let view = if super::keyboard::has_class(node, "breadcrumb") {
+        view.role(Role::Navigation)
+    } else {
+        view
+    };
     let mut view = carousel_input::attach(view, node, cx);
     if super::keyboard::has_class(node, "pressable") {
         view = interactive::pressable(view, node, surface, cx);
@@ -3615,6 +3631,19 @@ fn render_responsive_tabs(
         .child(bar.child(strip.children(choices)).children(more))
         .children(overflow)
         .into_any_element()
+}
+
+fn breadcrumb_item(view: Stateful<Div>, node: &DesktopNode) -> Stateful<Div> {
+    let view = view.whitespace_nowrap().flex_shrink_0();
+    if super::keyboard::has_class(node, "breadcrumb-current") {
+        view.a11y_synthetic_children(|builder| {
+            builder
+                .parent_node()
+                .set_aria_current(accesskit::AriaCurrent::Page);
+        })
+    } else {
+        view
+    }
 }
 
 fn content_button(node: &DesktopNode) -> Option<(&DesktopNode, &DesktopNode)> {

@@ -20,7 +20,11 @@ pub(super) fn render(
     reduced: bool,
 ) -> AnyElement {
     let mut image = style::apply(view.role(Role::Image), node, &surface.utilities, viewport);
-    if let Some(label) = node.label() {
+    if has_class(node, "breadcrumb-separator") {
+        image = image
+            .flex_shrink_0()
+            .a11y_synthetic_children(|builder| builder.parent_node().set_hidden());
+    } else if let Some(label) = node.label() {
         image = image.aria_label(label.to_owned());
     }
     let avatar = has_class(node, "avatar");
