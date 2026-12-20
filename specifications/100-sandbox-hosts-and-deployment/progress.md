@@ -3061,3 +3061,24 @@ Both control planes and owner registrations stay in place.
 This completes the hosted named workload proof for [#2666](https://github.com/ewe-studios/ewe_platform/issues/2666).
 See the [four-format guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects).
 The [personal agent proof](../83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026) remains separate.
+
+
+## Shared remote operation history
+
+Registered hosts record control-plane events for create, list, fetch, command
+execution, command results, stop, and kill. A run records its create, command,
+and stop under one task. Cloudflare records ordinary Worker cleanup claims and
+acknowledgments. A cleanup acknowledgment confirms the receipt ledger change.
+The client records the separate provider result.
+
+On macOS, the native integration check verifies synchronized results and
+rejects duplicate or mismatched requests. The locked WebAssembly build and
+local Worker check verify list counts, cleanup acknowledgments, caller scope,
+and receipt history across restart. No hosted provider writes are needed for
+these checks.
+
+The existing image build service retains its own receipts for explicit
+connections. Project registration, provisioning, and builds use local
+history and their existing journals. Commands with absent receipts or private
+inputs require their original workflow.
+[Task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)

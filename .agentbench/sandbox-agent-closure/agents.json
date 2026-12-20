@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 462,
+  "revision": 463,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1824,7 +1824,7 @@
       "role": "worker",
       "assignment": "The named_workloads worker implements Task 08 on the control plane. Own authenticated history storage, event synchronization, recovery claims and server tests. Keep live sign-in separate.",
       "status": "active",
-      "revision": 1,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [],

@@ -125,6 +125,9 @@ impl SandboxIndexObject {
             };
             return self.mutate_worker_publication(request, id).await;
         }
+        if path == history::ACTION_PATH {
+            return self.dispatch_task_action(request).await;
+        }
         if path == history::MUTATION_PATH {
             return self.mutate_history(request).await;
         }
@@ -274,6 +277,11 @@ impl SandboxIndexObject {
             return self.workload_preflight(request).await;
         }
         if path == LIST_PATH {
+            use crate::shared::control::history::RemoteOutcome;
+
+            if let Err(error) = self.list_history(&request, RemoteOutcome::Begin).await {
+                return self.error_response(&request, error.current_context().clone());
+            }
             let mut response = self.list().await?;
             if super::sandbox_do::personal_access(&self.env)
                 && !request
@@ -285,6 +293,14 @@ impl SandboxIndexObject {
                         crate::shared::cloudflare::accepted_create::ACCEPTED_CREATE_LABEL,
                     )
                 });
+            }
+            let count = response.sandboxes.len() as u64;
+            let outcome =
+                RemoteOutcome::Verified(Some(crate::shared::task_history::TaskEvidence::Listed {
+                    count,
+                }));
+            if let Err(error) = self.list_history(&request, outcome).await {
+                return self.error_response(&request, error.current_context().clone());
             }
             return worker::Response::from_json(&response);
         }

@@ -2313,6 +2313,16 @@ async fn exec_command(ctx: Ctx, args: ExecArgs, limits: SandboxLimits) -> i32 {
         Ok(sandbox) => sandbox,
         Err(code) => return code,
     };
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    if let Err(code) = record_remote_resource(
+        &ctx,
+        crate::shared::task_history::TaskStep::Execute,
+        sandbox.id(),
+    )
+    .await
+    {
+        return code;
+    }
     let mut command = Command::new(&args.program);
     command.env = match parse_env(&args.env) {
         Ok(env) => env,
@@ -2399,6 +2409,16 @@ async fn exec_result_command(ctx: Ctx, args: ExecResultArgs, limits: SandboxLimi
             Ok(sandbox) => sandbox,
             Err(code) => return code,
         };
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    if let Err(code) = record_remote_resource(
+        &ctx,
+        crate::shared::task_history::TaskStep::ReadInvocation,
+        sandbox.id(),
+    )
+    .await
+    {
+        return code;
+    }
     let mut events = match sandbox
         .calls()
         .exec_result(ExecResultRequest {
@@ -2530,6 +2550,12 @@ async fn stop_or_kill(
         },
         _ => return usage("supply a sandbox name or identifier"),
     };
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    if let Err(code) =
+        record_remote_resource(&ctx, crate::shared::task_history::TaskStep::Stop, &id).await
+    {
+        return code;
+    }
     let result = if kill {
         provider.kill(id).await
     } else {
@@ -2539,6 +2565,21 @@ async fn stop_or_kill(
         Ok(report) => finish_report(&report, require_clean),
         Err(error) => failure(&error),
     }
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+async fn record_remote_resource(
+    ctx: &Ctx,
+    step: crate::shared::task_history::TaskStep,
+    id: &crate::shared::ids::SandboxId,
+) -> Result<(), i32> {
+    crate::native::task_history::record_step(
+        ctx,
+        step,
+        Some(crate::shared::task_history::TaskEvidence::SandboxTarget { id: id.clone() }),
+    )
+    .await
+    .map_err(|error| named_failure(&error))
 }
 
 fn finish_report(report: &ExitReport, require_clean: bool) -> i32 {

@@ -164,6 +164,50 @@ const event = {
 const sync = { id, initial, events: [event], after_client_sequence: 1, after_server_sequence: 0 };
 const read = { id, events: [], after_client_sequence: 0, after_server_sequence: 0 };
 
+async function operation(task, operation, target) {
+  const query = { ...read, id: task };
+  await success("TaskHistorySync", {
+    ...query,
+    initial: { ...initial, id: task, operation, target },
+    events: [{ ...event, task }],
+    after_client_sequence: 1,
+  });
+  return { query, headers: { "x-ewe-sandbox-task-id": task } };
+}
+
+async function verifyOrdinaryOperations() {
+  const list = await operation("8000000000000020", "list", { host: name });
+  const wrongCaller = await call("List", {}, "different-verified-subject", false, list.headers);
+  failure(wrongCaller);
+  const reply = await call("List", {}, "owner", false, list.headers);
+  assert.equal(reply.status, 200, await reply.clone().text());
+  assert.deepEqual((await reply.json()).sandboxes, []);
+  const saved = await success("TaskHistorySync", list.query);
+  assert.equal(saved.snapshot.state, "completed");
+  assert.deepEqual(saved.events.map((entry) => entry.step), ["read", "read"]);
+  assert.deepEqual(saved.events.at(-1).evidence, { listed: { count: 0 } });
+  failure(await call("List", {}, "owner", false, list.headers));
+
+  const deploy = await operation("8000000000000021", "deploy", { host: name, workload });
+  const receipt = await reserve("export default { fetch() {} }", deploy.query.id);
+  const cleanup = await operation("8000000000000022", "cleanup", { host: name, workload });
+  const ack = { name: workload, receipt: receipt.id };
+  failure(await call("WorkerCleanupAck", ack, "owner", false, cleanup.headers));
+  const claim = await call("WorkerCleanupClaim", { name: workload, abandon: receipt.id },
+    "owner", false, cleanup.headers);
+  assert.equal(claim.status, 200, await claim.clone().text());
+  assert.deepEqual((await claim.json()).candidates.map((entry) => entry.receipt), [receipt.id]);
+  const claimed = await success("TaskHistorySync", cleanup.query);
+  assert.equal(claimed.snapshot.state, "waiting");
+  const acknowledged = await call("WorkerCleanupAck", ack, "owner", false, cleanup.headers);
+  assert.equal(acknowledged.status, 200, await acknowledged.clone().text());
+  const completed = await success("TaskHistorySync", cleanup.query);
+  assert.equal(completed.snapshot.state, "completed");
+  assert.deepEqual(completed.events.at(-1).evidence, { removed: { id: receipt.id } });
+  assert.equal((await call("WorkerCleanupAck", ack, "owner", false, cleanup.headers)).status, 200);
+  assert.deepEqual(await success("TaskHistorySync", cleanup.query), completed);
+}
+
 try {
   worker = new Miniflare(options);
   const first = await success("TaskHistorySync", sync);
@@ -205,7 +249,8 @@ try {
   const accepted = await call("WorkerCleanupAck", { name: workload, receipt: receipt.id }, "owner", false, metadata);
   assert.equal(accepted.status, 200, await accepted.clone().text());
   assert.equal((await success("TaskHistorySync", read)).snapshot.state, "canceled");
-  console.log("Worker task history preserves ordered receipts across restart, scopes callers and serializes cancellation.");
+  await verifyOrdinaryOperations();
+  console.log("Worker task history preserves ordered receipts, caller scope, list results and cleanup acknowledgments.");
 } finally {
   await worker?.dispose();
   await rm(persistence, { recursive: true, force: true });

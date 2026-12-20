@@ -135,7 +135,9 @@ pub enum TaskStep {
     Select,
     Cleanup,
     Read,
+    ReadInvocation,
     Execute,
+    Create,
     Stop,
     Reconcile,
     Complete,
@@ -161,6 +163,25 @@ pub enum TaskReason {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum TaskEvidence {
+    Listed {
+        count: u64,
+    },
+    ExecExit {
+        code: Option<i32>,
+        signal: Option<i32>,
+        timed_out: bool,
+    },
+    Stopped {
+        id: SandboxId,
+        code: Option<i32>,
+        killed: bool,
+    },
+    SandboxTarget {
+        id: SandboxId,
+    },
+    HttpStatus {
+        code: u16,
+    },
     SandboxList,
     WorkloadRoot {
         selected: SandboxId,
@@ -303,11 +324,16 @@ impl TaskEvidence {
     #[must_use]
     pub fn is_safe(&self) -> bool {
         match self {
-            Self::SandboxList
+            Self::Listed { .. }
+            | Self::ExecExit { .. }
+            | Self::Stopped { .. }
+            | Self::SandboxTarget { .. }
+            | Self::SandboxList
             | Self::WorkloadRoot { .. }
             | Self::Receipt { .. }
             | Self::Removed { .. }
             | Self::Previous { .. } => true,
+            Self::HttpStatus { code } => (100..=599).contains(code),
             Self::ProjectRevision {
                 project,
                 deployment,

@@ -75,6 +75,23 @@ the original input or a confirmed remote result. If the task has neither,
 recovery reports the unresolved step. Check the original resource before
 submitting a new command with those inputs.
 
+## Control plane evidence
+
+With a registered host, the control plane records list, fetch, create, command
+execution, command results, stop, and kill. A fetch records the HTTP status.
+It streams the response body to the operator. The control plane also records
+Worker cleanup claims and acknowledgments for inactive receipts.
+
+The task stores identifiers, resource counts, and exit status. Command
+arguments and output stay with the existing command service. A command result
+can require its original invocation identifier. Run the original result
+command when the task has insufficient evidence to continue.
+
+An image build that uses an explicit connection keeps its accepted build
+receipt in the image build service. Use the commands in the
+[remote image build guide](how-to-build-images-on-a-sandbox-host.md) to inspect
+or cancel that build.
+
 ## Verification
 
 The [operator and store tests](../../tests/task_history/mod.rs) pass on macOS.
@@ -88,8 +105,11 @@ conflicting, and missing evidence. The
 safe metadata. The [fetch test](../../tests/workload_client/worker.rs) checks
 the original scope, selected generation, and streamed response.
 
-The [Worker runtime check](../../../../infrastructure/sandbox_worker/test/task-history.mjs)
-uses prepared modules and a pinned Wrangler binary on macOS. It checks
-synchronization across a restart, recovery claims, and exact candidate
+The [native RPC test](../../tests/control/task_operations.rs) checks verified
+create, list, command, and kill events. It checks repeated reads and rejects
+a mismatched operation or sandbox. The
+[Worker runtime check](../../../../infrastructure/sandbox_worker/test/task-history.mjs)
+uses prepared modules and a pinned Wrangler binary on macOS. It checks a restart,
+caller scope, list results, cleanup acknowledgments, and exact candidate
 cancellation. Live recovery requires an updated control plane and remains
 pending.

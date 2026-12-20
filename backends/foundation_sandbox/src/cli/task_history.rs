@@ -300,7 +300,19 @@ pub(super) async fn complete_result(
 }
 
 fn requires_remote_outcome(operation: TaskOperation) -> bool {
-    matches!(operation, TaskOperation::Deploy | TaskOperation::Replace)
+    matches!(
+        operation,
+        TaskOperation::Deploy
+            | TaskOperation::Replace
+            | TaskOperation::List
+            | TaskOperation::Fetch
+            | TaskOperation::Create
+            | TaskOperation::Stop
+            | TaskOperation::Kill
+            | TaskOperation::Run
+            | TaskOperation::Exec
+            | TaskOperation::Cleanup
+    )
 }
 
 /// Save the terminal status or leave an unresolved write visible.
@@ -496,12 +508,9 @@ async fn recover(
             .remote
             .as_ref()
             .is_some_and(|remote| remote.state == TaskState::Completed)
-        && requires_remote_outcome(current.descriptor.operation)
     {
-        return restore_confirmed_selection(
-            &scoped, &task, &client, history, &current, action, limits,
-        )
-        .await;
+        return reconcile_closed_task(&scoped, &task, &client, history, current, action, limits)
+            .await;
     }
     let claim = task
         .recovery_intent(ctx, action)
@@ -527,6 +536,166 @@ async fn recover(
     let current = task.sync().await.map_err(TaskError::operation)?;
     let released = release_claim(history, task, &current, &claim).await;
     result.and(released)
+}
+
+async fn reconcile_closed_task(
+    ctx: &Ctx,
+    task: &TaskRun,
+    client: &NamedHostClient,
+    history: &History,
+    current: TaskRecord,
+    action: TaskRecovery,
+    limits: &SandboxLimits,
+) -> Result<(), TaskError> {
+    match current.descriptor.operation {
+        TaskOperation::Deploy | TaskOperation::Replace => {
+            restore_confirmed_selection(ctx, task, client, history, &current, action, limits).await
+        }
+        TaskOperation::List | TaskOperation::Fetch => {
+            recover_completed_read(ctx, task, history, current, action, limits).await
+        }
+        TaskOperation::Create
+        | TaskOperation::Stop
+        | TaskOperation::Kill
+        | TaskOperation::Exec
+        | TaskOperation::Run => {
+            restore_completed_management(ctx, task, client, history, &current, limits).await
+        }
+        _ => Err(TaskError::operation(TaskStoreError::Complete)),
+    }
+}
+
+async fn restore_completed_management(
+    ctx: &Ctx,
+    task: &TaskRun,
+    client: &NamedHostClient,
+    history: &History,
+    current: &TaskRecord,
+    limits: &SandboxLimits,
+) -> Result<(), TaskError> {
+    let evidence = current
+        .server_events
+        .iter()
+        .rev()
+        .find_map(|event| match event.evidence.as_ref() {
+            Some(
+                evidence @ (TaskEvidence::Selected { .. }
+                | TaskEvidence::Stopped { .. }
+                | TaskEvidence::ExecExit { .. }),
+            ) if event.state == TaskState::Completed => Some(evidence.clone()),
+            _ => None,
+        })
+        .ok_or_else(|| TaskError::operation(TaskStoreError::Conflict))?;
+    if let Some(name) = current.descriptor.target.workload.as_ref() {
+        let route = client
+            .workload_route(Some(&history.host), name)
+            .await
+            .map_err(TaskError::operation)?;
+        if route.endpoint != history.endpoint || route.task_scope() != history.scope {
+            return Err(TaskError::operation(TaskStoreError::Conflict));
+        }
+        match &evidence {
+            TaskEvidence::Selected { id, .. } => {
+                let info = route
+                    .session
+                    .provider
+                    .get(id.clone())
+                    .await
+                    .map_err(TaskError::operation)?
+                    .info();
+                if info.id != id.as_str()
+                    || info.name().map_err(TaskError::operation)?.as_ref() != Some(name)
+                    || route.saved.as_ref().is_some_and(|saved| &saved.id != id)
+                {
+                    return Err(TaskError::operation(TaskStoreError::Conflict));
+                }
+                client
+                    .save_workload_route(&route, name.clone(), id.clone())
+                    .await
+                    .map_err(TaskError::operation)?;
+            }
+            TaskEvidence::Stopped { id, .. } => {
+                if let Some(saved) = route.saved.as_ref().filter(|saved| &saved.id == id) {
+                    client
+                        .forget_workload_route(saved)
+                        .await
+                        .map_err(TaskError::operation)?;
+                }
+                if current
+                    .client_events
+                    .last()
+                    .is_some_and(|event| event.reason == Some(TaskReason::CleanupPending))
+                {
+                    resume_closed_cleanup(ctx, history, name, task.id(), limits).await?;
+                }
+            }
+            _ => {}
+        }
+    }
+    task.event(
+        ctx,
+        TaskStep::Complete,
+        TaskState::Completed,
+        Some(evidence),
+        None,
+    )
+    .await
+    .map_err(TaskError::operation)?;
+    task.sync().await.map_err(TaskError::operation)?;
+    Ok(())
+}
+
+async fn recover_completed_read(
+    ctx: &Ctx,
+    parent: &TaskRun,
+    history: &History,
+    current: TaskRecord,
+    action: TaskRecovery,
+    limits: &SandboxLimits,
+) -> Result<(), TaskError> {
+    if action == TaskRecovery::Cancel {
+        return Err(TaskError::operation(TaskStoreError::Complete));
+    }
+    let input = current
+        .client_events
+        .iter()
+        .rev()
+        .find_map(|event| match event.evidence.as_ref() {
+            Some(evidence @ (TaskEvidence::SandboxList | TaskEvidence::WorkloadRoot { .. })) => {
+                Some(evidence.clone())
+            }
+            _ => None,
+        })
+        .ok_or_else(|| TaskError::operation(TaskStoreError::Complete))?;
+    let child = begin(
+        ctx,
+        history,
+        current.descriptor.target.workload.as_ref(),
+        current.descriptor.operation,
+        Some(parent.id().clone()),
+    )
+    .await?;
+    let task = child
+        .get::<TaskRun>()
+        .ok_or_else(|| TaskError::operation(TaskStoreError::Missing))?;
+    task.event(ctx, TaskStep::Read, TaskState::Running, Some(input), None)
+        .await
+        .map_err(TaskError::operation)?;
+    task.sync().await.map_err(TaskError::operation)?;
+    let client = super::hosts::client(&child, limits)
+        .await
+        .map_err(TaskError::operation)?;
+    Box::pin(recover_operation(
+        &child, &task, &client, history, action, limits,
+    ))
+    .await?;
+    task.sync().await.map_err(TaskError::operation)?;
+    parent
+        .event(ctx, TaskStep::Complete, TaskState::Completed, None, None)
+        .await
+        .map_err(TaskError::operation)?;
+    parent.sync().await.map_err(TaskError::operation)?;
+    Ok(())
 }
 
 async fn restore_confirmed_selection(
@@ -590,24 +759,7 @@ async fn restore_confirmed_selection(
         .await
         .map_err(TaskError::operation)?;
     if address.is_some() && action != TaskRecovery::Cancel {
-        let cleanup = begin(
-            ctx,
-            history,
-            Some(name),
-            TaskOperation::Cleanup,
-            Some(task.id().clone()),
-        )
-        .await?;
-        super::deploy::install_worker_deployer(&cleanup, limits);
-        let client = super::hosts::client(&cleanup, limits)
-            .await
-            .map_err(TaskError::operation)?;
-        let result =
-            crate::native::workload::cleanup_worker(&cleanup, &client, &history.host, name, None)
-                .await
-                .map(|_| ())
-                .map_err(TaskError::operation);
-        complete_result(&cleanup, result).await?;
+        resume_closed_cleanup(ctx, history, name, task.id(), limits).await?;
     }
     task.event(
         ctx,
@@ -623,6 +775,33 @@ async fn restore_confirmed_selection(
     .map_err(TaskError::operation)?;
     task.sync().await.map_err(TaskError::operation)?;
     Ok(())
+}
+
+async fn resume_closed_cleanup(
+    ctx: &Ctx,
+    history: &History,
+    name: &SlaveName,
+    parent: &TaskId,
+    limits: &SandboxLimits,
+) -> Result<(), TaskError> {
+    let cleanup = begin(
+        ctx,
+        history,
+        Some(name),
+        TaskOperation::Cleanup,
+        Some(parent.clone()),
+    )
+    .await?;
+    super::deploy::install_worker_deployer(&cleanup, limits);
+    let client = super::hosts::client(&cleanup, limits)
+        .await
+        .map_err(TaskError::operation)?;
+    let result =
+        crate::native::workload::cleanup_worker(&cleanup, &client, &history.host, name, None)
+            .await
+            .map(|_| ())
+            .map_err(TaskError::operation);
+    complete_result(&cleanup, result).await
 }
 
 async fn recover_operation(

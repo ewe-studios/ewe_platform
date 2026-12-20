@@ -12,7 +12,7 @@ use crate::shared::task_history::{
 /// Task and recovery claim metadata from one authenticated call.
 #[cfg(any(
     all(target_family = "wasm", feature = "cloudflare"),
-    all(not(target_family = "wasm"), feature = "workload-delivery"),
+    not(target_family = "wasm"),
 ))]
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct HistoryCall {
@@ -22,19 +22,20 @@ pub(crate) struct HistoryCall {
 
 #[cfg(any(
     all(target_family = "wasm", feature = "cloudflare"),
-    all(not(target_family = "wasm"), feature = "workload-delivery"),
+    not(target_family = "wasm"),
 ))]
 impl HistoryCall {
     pub(crate) fn from_rpc(ctx: &foundation_connectrpc::RpcCtx) -> SandboxResult<Option<Self>> {
+        Self::from_headers(&ctx.request.headers)
+    }
+
+    pub(crate) fn from_headers(
+        headers: &foundation_netio::shared::http::SimpleHeaders,
+    ) -> SandboxResult<Option<Self>> {
         use crate::shared::task_history::{TASK_CLAIM_HEADER, TASK_ID_HEADER};
         use foundation_netio::shared::http::SimpleHeader;
 
-        let header = |name| {
-            ctx.request
-                .headers
-                .get(&SimpleHeader::custom(name))
-                .map(Vec::as_slice)
-        };
+        let header = |name| headers.get(&SimpleHeader::custom(name)).map(Vec::as_slice);
         let parse = |values: Option<&[String]>| match values {
             None => Ok(None),
             Some([value]) => value.parse().map(Some).map_err(Into::into),
@@ -47,6 +48,209 @@ impl HistoryCall {
             None if claim.is_none() => Ok(None),
             None => Err(invalid("a recovery claim requires a task")),
         }
+    }
+}
+
+/// The only ordinary sandbox calls that currently carry shared task events.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub(crate) enum RemoteAction {
+    List,
+    Fetch,
+    Stop,
+    Kill,
+    Create,
+    Exec,
+    ExecResult,
+}
+
+impl RemoteAction {
+    fn operations(self) -> &'static [TaskOperation] {
+        match self {
+            Self::List => &[TaskOperation::List],
+            Self::Fetch | Self::ExecResult => &[TaskOperation::Fetch],
+            Self::Stop => &[TaskOperation::Stop, TaskOperation::Run],
+            Self::Kill => &[TaskOperation::Kill, TaskOperation::Run],
+            Self::Create => &[TaskOperation::Create, TaskOperation::Run],
+            Self::Exec => &[TaskOperation::Exec, TaskOperation::Run],
+        }
+    }
+
+    fn read_only(self) -> bool {
+        matches!(self, Self::List | Self::Fetch | Self::ExecResult)
+    }
+
+    fn step(self) -> TaskStep {
+        match self {
+            Self::List | Self::Fetch => TaskStep::Read,
+            Self::ExecResult => TaskStep::ReadInvocation,
+            Self::Stop | Self::Kill => TaskStep::Stop,
+            Self::Create => TaskStep::Create,
+            Self::Exec => TaskStep::Execute,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct RemoteTarget {
+    pub(crate) action: RemoteAction,
+    pub(crate) workload: Option<crate::shared::ids::SlaveName>,
+    pub(crate) resource: Option<crate::shared::ids::SandboxId>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) enum RemoteOutcome {
+    Begin,
+    Verified(Option<TaskEvidence>),
+    Unconfirmed,
+}
+
+impl HistoryRecord {
+    pub(crate) fn apply_remote_action(
+        &mut self,
+        call: &HistoryCall,
+        target: &RemoteTarget,
+        outcome: RemoteOutcome,
+        now: u64,
+    ) -> SandboxResult<()> {
+        let descriptor = &self.snapshot.descriptor;
+        let current_claim = self.claim.as_ref();
+        let beginning = matches!(outcome, RemoteOutcome::Begin);
+        let confirms_original = !beginning
+            && call.claim.is_none()
+            && current_claim.is_some_and(|claim| claim.previous == TaskState::Running);
+        if call.id != descriptor.id
+            || !target.action.operations().contains(&descriptor.operation)
+            || descriptor
+                .target
+                .workload
+                .as_ref()
+                .is_some_and(|name| Some(name) != target.workload.as_ref())
+            || (!confirms_original && current_claim.map(|claim| &claim.id) != call.claim.as_ref())
+            || (beginning
+                && current_claim.is_some_and(|claim| claim.action == TaskRecovery::Cancel))
+        {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        let step = target.action.step();
+        let retained = target
+            .resource
+            .clone()
+            .map(|id| TaskEvidence::SandboxTarget { id });
+        if beginning {
+            return self.begin_remote_action(now, target, retained);
+        }
+        let active = self.server.iter().rev().find(|event| {
+            event.attempt == self.snapshot.attempt && event.state == TaskState::Running
+        });
+        if active.is_none_or(|event| event.step != step || event.evidence != retained) {
+            return Err(invalid("the operation has no matching saved intent"));
+        }
+        if !matches!(
+            self.snapshot.state,
+            TaskState::Running | TaskState::Recovering
+        ) {
+            let recorded = self.server.last().is_some_and(|event| {
+                event.step == step
+                    && match &outcome {
+                        RemoteOutcome::Verified(evidence) => {
+                            event.reason.is_none() && &event.evidence == evidence
+                        }
+                        RemoteOutcome::Unconfirmed => {
+                            event.reason == Some(TaskReason::ProviderOutcomeUnknown)
+                        }
+                        RemoteOutcome::Begin => false,
+                    }
+            });
+            if recorded {
+                return Ok(());
+            }
+            return Err(invalid("the operation step already has another outcome"));
+        }
+        match outcome {
+            RemoteOutcome::Begin => unreachable!("beginning handled before confirmation"),
+            RemoteOutcome::Verified(evidence) => {
+                let state = if descriptor.operation == TaskOperation::Run && step != TaskStep::Stop
+                {
+                    TaskState::Waiting
+                } else if matches!(
+                    evidence,
+                    Some(TaskEvidence::ExecExit { code, signal, timed_out })
+                        if code != Some(0) || signal.is_some() || timed_out
+                ) {
+                    TaskState::Failed
+                } else {
+                    TaskState::Completed
+                };
+                self.record(now, step, state, evidence, None)
+            }
+            RemoteOutcome::Unconfirmed => self.record(
+                now,
+                step,
+                TaskState::Blocked,
+                retained,
+                Some(TaskReason::ProviderOutcomeUnknown),
+            ),
+        }
+    }
+
+    fn begin_remote_action(
+        &mut self,
+        now: u64,
+        target: &RemoteTarget,
+        retained: Option<TaskEvidence>,
+    ) -> SandboxResult<()> {
+        let step = target.action.step();
+        if !target.action.read_only()
+            && self
+                .server
+                .iter()
+                .any(|event| event.step == step && event.state == TaskState::Running)
+        {
+            return Err(invalid("the operation has already started this write"));
+        }
+        if matches!(
+            self.snapshot.state,
+            TaskState::Running | TaskState::Completed | TaskState::Canceled
+        ) || (!target.action.read_only()
+            && self
+                .claim
+                .as_ref()
+                .is_some_and(|claim| claim.previous == TaskState::Running))
+        {
+            return Err(invalid(
+                "the operation already has a running or closed step",
+            ));
+        }
+        if let Some(resource) = &target.resource {
+            let prior = self
+                .client
+                .iter()
+                .filter_map(|event| match event.evidence.as_ref() {
+                    Some(
+                        TaskEvidence::SandboxTarget { id }
+                        | TaskEvidence::Previous { id }
+                        | TaskEvidence::WorkloadRoot { selected: id },
+                    ) if event.step == step => Some(id),
+                    _ => None,
+                })
+                .next_back();
+            let created =
+                self.server
+                    .iter()
+                    .rev()
+                    .find_map(|event| match event.evidence.as_ref() {
+                        Some(TaskEvidence::Selected { id, .. })
+                            if event.step == TaskStep::Create =>
+                        {
+                            Some(id)
+                        }
+                        _ => None,
+                    });
+            if target.action != RemoteAction::Create && prior.or(created) != Some(resource) {
+                return Err(SandboxError::Unauthorized.into());
+            }
+        }
+        self.record(now, step, TaskState::Running, retained, None)
     }
 }
 
@@ -78,6 +282,8 @@ pub struct HistoryRecord {
     server: Vec<TaskEvent>,
     claim: Option<RecoveryClaim>,
     last_released_claim: Option<TaskId>,
+    #[serde(default)]
+    cleanup_claimed: Vec<crate::shared::ids::SandboxId>,
 }
 
 impl HistoryRecord {
@@ -106,6 +312,7 @@ impl HistoryRecord {
             server: Vec::new(),
             claim: None,
             last_released_claim: None,
+            cleanup_claimed: Vec::new(),
         })
     }
 
@@ -429,6 +636,116 @@ impl HistoryRecord {
     }
 
     #[cfg(all(target_family = "wasm", feature = "cloudflare"))]
+    pub(crate) fn authorize_cleanup(
+        &self,
+        call: &HistoryCall,
+        name: &crate::shared::ids::SlaveName,
+        receipt: Option<&crate::shared::ids::SandboxId>,
+        acknowledging: bool,
+    ) -> SandboxResult<bool> {
+        let operation = self.snapshot.descriptor.operation;
+        if matches!(operation, TaskOperation::Deploy | TaskOperation::Replace) {
+            let canceled =
+                self.authorize_cancel_cleanup(&call.id, call.claim.as_ref(), name, receipt)?;
+            if let Some(receipt) = receipt.filter(|_| !canceled && !acknowledging) {
+                self.confirm_receipt(receipt.as_str())?;
+            }
+            return Ok(canceled);
+        }
+        self.authorize_target(
+            &call.id,
+            call.claim.as_ref(),
+            &[
+                TaskOperation::Cleanup,
+                TaskOperation::Stop,
+                TaskOperation::Kill,
+            ],
+            name,
+            true,
+        )?;
+        if self
+            .claim
+            .as_ref()
+            .is_some_and(|claim| claim.action == TaskRecovery::Cancel)
+            || (operation != TaskOperation::Cleanup
+                && ((!acknowledging && receipt.is_some())
+                    || self.snapshot.state != TaskState::Completed))
+        {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        Ok(false)
+    }
+
+    #[cfg(all(target_family = "wasm", feature = "cloudflare"))]
+    pub(crate) fn record_cleanup_batch(
+        &mut self,
+        now: u64,
+        candidates: &[crate::shared::worker_workload::WorkerCleanupCandidate],
+    ) -> SandboxResult<()> {
+        let standalone = self.snapshot.descriptor.operation == TaskOperation::Cleanup;
+        if candidates.is_empty() && standalone && self.cleanup_claimed.is_empty() {
+            return self.record(now, TaskStep::Cleanup, TaskState::Completed, None, None);
+        }
+        for candidate in candidates {
+            if self.cleanup_claimed.contains(&candidate.receipt) {
+                continue;
+            }
+            self.cleanup_claimed.push(candidate.receipt.clone());
+            let state = if standalone {
+                TaskState::Waiting
+            } else {
+                self.snapshot.state
+            };
+            self.append_event(
+                now,
+                TaskStep::Cleanup,
+                state,
+                Some(TaskEvidence::Provider {
+                    receipt: candidate.receipt.clone(),
+                    destination: candidate.destination.clone(),
+                    publication: None,
+                }),
+                None,
+            );
+        }
+        Ok(())
+    }
+
+    #[cfg(all(target_family = "wasm", feature = "cloudflare"))]
+    pub(crate) fn has_cleanup_receipt(&self, id: &crate::shared::ids::SandboxId) -> bool {
+        self.cleanup_claimed.iter().any(|receipt| receipt == id) || self.server.iter().any(|event| {
+            event.step == TaskStep::Cleanup
+                && matches!(&event.evidence, Some(TaskEvidence::Removed { id: candidate }) if candidate == id)
+        })
+    }
+
+    #[cfg(all(target_family = "wasm", feature = "cloudflare"))]
+    pub(crate) fn record_cleaned_resource(&mut self, now: u64, id: crate::shared::ids::SandboxId) {
+        let Some(index) = self
+            .cleanup_claimed
+            .iter()
+            .position(|receipt| receipt == &id)
+        else {
+            return;
+        };
+        self.cleanup_claimed.remove(index);
+        let state = if self.snapshot.descriptor.operation == TaskOperation::Cleanup
+            && self.cleanup_claimed.is_empty()
+        {
+            TaskState::Completed
+        } else {
+            self.snapshot.state
+        };
+        self.append_event(
+            now,
+            TaskStep::Cleanup,
+            state,
+            Some(TaskEvidence::Removed { id }),
+            None,
+        );
+    }
+
+    #[cfg(all(target_family = "wasm", feature = "cloudflare"))]
     pub(crate) fn confirm_cancel_intent(
         &self,
         receipt: &crate::shared::ids::SandboxId,
@@ -481,6 +798,18 @@ impl HistoryRecord {
         ) {
             return Err(invalid("task is closed"));
         }
+        self.append_event(timestamp_ms, step, state, evidence, reason);
+        Ok(())
+    }
+
+    fn append_event(
+        &mut self,
+        timestamp_ms: u64,
+        step: TaskStep,
+        state: TaskState,
+        evidence: Option<TaskEvidence>,
+        reason: Option<TaskReason>,
+    ) {
         self.snapshot.revision += 1;
         self.snapshot.last_server_sequence += 1;
         self.server.push(TaskEvent {
@@ -496,7 +825,6 @@ impl HistoryRecord {
             reason,
         });
         self.snapshot.state = state;
-        Ok(())
     }
 
     /// Claim reconciliation at the expected revision.

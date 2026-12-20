@@ -10,6 +10,7 @@ pub mod backup;
 pub mod grants;
 mod http;
 mod index_do;
+pub(crate) use index_do::history::{WorkerActionContext, WorkerOperation};
 mod sandbox_do;
 
 use std::sync::Arc;

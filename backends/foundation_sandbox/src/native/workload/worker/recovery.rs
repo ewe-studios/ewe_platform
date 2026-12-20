@@ -344,7 +344,7 @@ async fn recover_stop(
         .chain(&record.server_events)
         .any(|event| {
             event.step == TaskStep::Stop
-                && matches!(&event.evidence, Some(TaskEvidence::Removed { id }) if id == &saved.id)
+                && matches!(&event.evidence, Some(TaskEvidence::Removed { id } | TaskEvidence::Stopped { id, .. }) if id == &saved.id)
         });
     let is_worker = if matches!(
         route.endpoint,

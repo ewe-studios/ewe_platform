@@ -167,6 +167,44 @@ impl NativeHistory {
     }
 }
 
+pub(super) struct NativeOperation {
+    history: NativeHistory,
+    call: super::history::HistoryCall,
+    target: super::history::RemoteTarget,
+}
+
+impl ControlService {
+    pub(super) async fn begin_native_operation(
+        &self,
+        ctx: &RpcCtx,
+        target: super::history::RemoteTarget,
+    ) -> SandboxResult<Option<NativeOperation>> {
+        let Some(call) = super::history::HistoryCall::from_rpc(ctx)? else {
+            return Ok(None);
+        };
+        let operation = NativeOperation {
+            history: self.native_history(ctx)?,
+            call,
+            target,
+        };
+        operation
+            .record(super::history::RemoteOutcome::Begin)
+            .await?;
+        Ok(Some(operation))
+    }
+}
+
+impl NativeOperation {
+    pub(super) async fn record(&self, outcome: super::history::RemoteOutcome) -> SandboxResult<()> {
+        let now = super::history::timestamp_ms(&self.history.ctx);
+        self.history
+            .update(&self.call.id, None, |record| {
+                record.apply_remote_action(&self.call, &self.target, outcome, now)
+            })
+            .await
+    }
+}
+
 #[cfg(feature = "workload-delivery")]
 mod activation {
     use foundation_connectrpc::RpcCtx;

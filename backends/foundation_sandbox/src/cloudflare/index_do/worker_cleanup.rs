@@ -5,9 +5,7 @@ use crate::shared::cloudflare::workload::{WorkerCandidate, WorkloadOwner, WORKLO
 use crate::shared::control::authorize;
 use crate::shared::control::history::{timestamp_ms, HistoryCall};
 use crate::shared::rpc::messages::Empty;
-use crate::shared::task_history::{
-    TaskEvidence, TaskReason, TaskState, TaskStep, TASK_CLAIM_HEADER,
-};
+use crate::shared::task_history::{TaskEvidence, TaskReason, TaskState, TaskStep, TASK_ID_HEADER};
 use crate::shared::worker_workload::{
     WorkerCleanupAck, WorkerCleanupBatch, WorkerCleanupCandidate, WorkerCleanupRequest,
     WorkerPublicationDestination,
@@ -159,7 +157,7 @@ impl SandboxIndexObject {
             Ok(owner) => owner,
             Err(error) => return self.error_response(&request, error.current_context().clone()),
         };
-        let history = if request.headers().has(TASK_CLAIM_HEADER)? {
+        let history = if request.headers().has(TASK_ID_HEADER)? {
             match self.history_service(&request) {
                 Ok(service) => Some(service),
                 Err(error) => {
@@ -229,12 +227,7 @@ impl CleanupService {
         let canceled = if let Some((history, call)) = &recovery {
             history
                 .update_locked(&call.id, None, |record| {
-                    record.authorize_cancel_cleanup(
-                        &call.id,
-                        call.claim.as_ref(),
-                        &input.name,
-                        input.abandon.as_ref(),
-                    )
+                    record.authorize_cleanup(call, &input.name, input.abandon.as_ref(), false)
                 })
                 .await?
         } else {
@@ -250,7 +243,7 @@ impl CleanupService {
                 return Err(SandboxError::Unauthorized.into());
             }
             if canceled {
-                if let Some((history, call)) = recovery {
+                if let Some((history, call)) = &recovery {
                     history
                         .update_locked(&call.id, None, |record| {
                             record.record(
@@ -315,6 +308,15 @@ impl CleanupService {
                 pending.push(candidate);
             }
         }
+        if !canceled {
+            if let Some((history, call)) = recovery {
+                history
+                    .update_locked(&call.id, None, |record| {
+                        record.record_cleanup_batch(timestamp_ms(&ctx.ctx), &candidates)
+                    })
+                    .await?;
+            }
+        }
         Ok(WorkerCleanupBatch {
             candidates,
             pending,
@@ -327,14 +329,12 @@ impl CleanupService {
         let canceled = if let Some((history, call)) = &recovery {
             history
                 .update_locked(&call.id, None, |record| {
-                    let canceled = record.authorize_cancel_cleanup(
-                        &call.id,
-                        call.claim.as_ref(),
-                        &ack.name,
-                        Some(&ack.receipt),
-                    )?;
+                    let canceled =
+                        record.authorize_cleanup(call, &ack.name, Some(&ack.receipt), true)?;
                     if canceled {
                         record.confirm_cancel_intent(&ack.receipt)?;
+                    } else if !record.has_cleanup_receipt(&ack.receipt) {
+                        return Err(SandboxError::Unauthorized.into());
                     }
                     Ok(canceled)
                 })
@@ -357,20 +357,24 @@ impl CleanupService {
                 .await
                 .map_err(|error| index_error(&error))?;
         }
-        if canceled {
-            if let Some((history, call)) = recovery {
-                history
-                    .update_locked(&call.id, None, |record| {
+        if let Some((history, call)) = recovery {
+            let now = timestamp_ms(&ctx.ctx);
+            history
+                .update_locked(&call.id, None, |record| {
+                    if canceled {
                         record.record(
-                            timestamp_ms(&ctx.ctx),
+                            now,
                             TaskStep::Cleanup,
                             TaskState::Canceled,
                             Some(TaskEvidence::Removed { id: ack.receipt }),
                             Some(TaskReason::Canceled),
                         )
-                    })
-                    .await?;
-            }
+                    } else {
+                        record.record_cleaned_resource(now, ack.receipt);
+                        Ok(())
+                    }
+                })
+                .await?;
         }
         Ok(Empty {})
     }

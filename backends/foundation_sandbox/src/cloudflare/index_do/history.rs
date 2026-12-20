@@ -3,7 +3,10 @@
 use super::*;
 use crate::shared::cloudflare::workload::{WorkloadOwner, WORKLOAD_OWNER_HEADER};
 use crate::shared::control::authorize;
-use crate::shared::control::history::{timestamp_ms, HistoryAuthority, HistoryCall, HistoryRecord};
+use crate::shared::control::history::{
+    timestamp_ms, HistoryAuthority, HistoryCall, HistoryRecord, RemoteAction, RemoteOutcome,
+    RemoteTarget,
+};
 use crate::shared::rpc::sandbox::procedure;
 use crate::shared::task_history::{
     TaskCaller, TaskDescriptor, TaskEvidence, TaskHistoryPage, TaskHistoryQuery,
@@ -14,6 +17,59 @@ use crate::shared::task_history::{
 use crate::shared::Secret;
 
 pub(super) const MUTATION_PATH: &str = "/index-task-history";
+pub(super) const ACTION_PATH: &str = "/index-task-action";
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct ActionRequest {
+    call: HistoryCall,
+    owner: WorkloadOwner,
+    target: RemoteTarget,
+    outcome: RemoteOutcome,
+}
+
+#[derive(Clone)]
+pub(crate) struct WorkerActionContext {
+    pub(crate) index: Arc<WorkerSandboxIndex>,
+    pub(crate) owner: WorkloadOwner,
+}
+
+pub(crate) struct WorkerOperation {
+    context: WorkerActionContext,
+    call: HistoryCall,
+    target: RemoteTarget,
+}
+
+impl WorkerActionContext {
+    pub(crate) async fn begin(
+        &self,
+        call: HistoryCall,
+        target: RemoteTarget,
+    ) -> SandboxResult<WorkerOperation> {
+        let operation = WorkerOperation {
+            context: self.clone(),
+            call,
+            target,
+        };
+        operation.record(RemoteOutcome::Begin).await?;
+        Ok(operation)
+    }
+}
+
+impl WorkerOperation {
+    pub(crate) async fn record(&self, outcome: RemoteOutcome) -> SandboxResult<()> {
+        let body = serde_json::to_vec(&ActionRequest {
+            call: self.call.clone(),
+            owner: self.context.owner.clone(),
+            target: self.target.clone(),
+            outcome,
+        })
+        .map_err(|_| SandboxError::StreamLost)?;
+        self.context
+            .index
+            .send(worker::Method::Post, ACTION_PATH.into(), Some(body), None)
+            .await
+    }
+}
 
 #[derive(serde::Serialize, serde::Deserialize)]
 pub(crate) enum HistoryMutation {
@@ -47,6 +103,70 @@ pub(super) fn is_history_path(path: &str) -> bool {
 }
 
 impl SandboxIndexObject {
+    pub(super) async fn dispatch_task_action(
+        &self,
+        mut request: worker::Request,
+    ) -> worker::Result<worker::Response> {
+        if request.method() != worker::Method::Post {
+            return worker::Response::error("method not allowed", 405);
+        }
+        let body = match read_bounded_body(&mut request, self.limits.max_message_bytes).await {
+            Ok(body) => body,
+            Err(error) => return self.error_response(&request, error.current_context().clone()),
+        };
+        let ActionRequest {
+            call,
+            owner,
+            target,
+            outcome,
+        } = serde_json::from_slice(&body)?;
+        let personal = super::super::personal_host_binding(&self.env)?
+            .ok_or_else(|| worker::Error::RustError("missing personal plane bindings".into()))?;
+        let caller = if super::super::sandbox_do::personal_access(&self.env) {
+            TaskCaller::Access {
+                email: personal.owner().into(),
+            }
+        } else {
+            TaskCaller::TokenOwner
+        };
+        let service = match self.history_service_for(owner, caller, personal) {
+            Ok(service) => service,
+            Err(error) => return self.error_response(&request, error.current_context().clone()),
+        };
+        let now = timestamp_ms(&self.ctx);
+        if let Err(error) = service
+            .update(&call.id, None, |record| {
+                record.apply_remote_action(&call, &target, outcome, now)
+            })
+            .await
+        {
+            return self.error_response(&request, error.current_context().clone());
+        }
+        Ok(worker::Response::empty()?.with_status(204))
+    }
+
+    pub(super) async fn list_history(
+        &self,
+        request: &worker::Request,
+        outcome: RemoteOutcome,
+    ) -> SandboxResult<()> {
+        let parts = simple_request(request, &[]).map_err(|error| index_error(&error))?;
+        let Some(call) = HistoryCall::from_headers(&parts.headers)? else {
+            return Ok(());
+        };
+        let service = self.history_service(request)?;
+        let target = RemoteTarget {
+            action: RemoteAction::List,
+            workload: None,
+            resource: None,
+        };
+        service
+            .update(&call.id, None, |record| {
+                record.apply_remote_action(&call, &target, outcome, timestamp_ms(&self.ctx))
+            })
+            .await
+    }
+
     pub(super) async fn history_rpc(
         &self,
         mut request: worker::Request,

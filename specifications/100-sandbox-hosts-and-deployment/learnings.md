@@ -2029,3 +2029,19 @@ The earlier second-owner callback ends without confirmation. A new approved prom
 A temporary Access error can interrupt a later workload request while the selected service stays ready.
 Read both saved aliases before retrying. The first Rust service stays active, and only the second service needs replacement.
 Check exact candidate scripts and pending receipts after stopping the workloads. An empty workload list checks selection only.
+
+
+## Verified remote command checkpoints
+
+The native service and the Worker index save intent before they report a
+remote step. They validate the original operation and the exact sandbox
+identifier before a write. This check prevents a task for one sandbox from
+changing another sandbox with the same caller.
+
+A completed fetch response head confirms its HTTP status. The client records
+stream completion separately. A root fetch can read the same verified
+generation through a linked task. History keeps the status.
+
+A Worker cleanup acknowledgment confirms an inactive receipt in the control
+plane ledger. The client records the separate provider result. Both facts
+describe complete cleanup.

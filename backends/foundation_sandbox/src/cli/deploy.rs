@@ -340,8 +340,14 @@ async fn fetch_tracked(
     crate::native::task_history::record_step(
         task.context(),
         TaskStep::Read,
-        (path == "/").then(|| TaskEvidence::WorkloadRoot {
-            selected: selected.id.clone(),
+        Some(if path == "/" {
+            TaskEvidence::WorkloadRoot {
+                selected: selected.id.clone(),
+            }
+        } else {
+            TaskEvidence::SandboxTarget {
+                id: selected.id.clone(),
+            }
         }),
     )
     .await
