@@ -306,8 +306,7 @@ pub(super) fn preview<const SERVER: bool>(
                 .attributes
                 .push(("class".into(), "explorer-preview-switch-container".into()));
         }
-        Sample::Input => {}
-        Sample::Button | Sample::Dialog | Sample::Tabs | Sample::Family { .. } => {}
+        Sample::Input | Sample::Button | Sample::Dialog | Sample::Tabs | Sample::Family { .. } => {}
     }
     namespace_preview(&mut view);
     view

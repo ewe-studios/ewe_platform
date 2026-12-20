@@ -140,7 +140,7 @@ async fn links_require_registration_and_a_successful_action() {
     host.pointer_press(point);
     host.pointer_release(point);
     assert!(!host.enter_named("disabled"));
-    assert!(host.take_link_requests().is_empty());
+    assert_eq!(host.take_link_requests(), [] as [std::string::String; 0]);
     for name in ["unknown", "other", "rejected"] {
         assert!(host.enter_named(name));
         host.redraw();

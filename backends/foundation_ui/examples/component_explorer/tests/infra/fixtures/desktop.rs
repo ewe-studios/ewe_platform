@@ -1,4 +1,5 @@
 use ewe_specs::AsyncFixture;
+use std::future::{ready, Future};
 
 use crate::infra::DesktopDriver;
 
@@ -10,8 +11,8 @@ pub(crate) type SignedDesktopFixture = DesktopFixture<true>;
 impl<const SIGNED: bool> AsyncFixture for DesktopFixture<SIGNED> {
     type ProtocolDriver = DesktopDriver;
 
-    async fn setup() -> Self {
-        Self(DesktopDriver::new())
+    fn setup() -> impl Future<Output = Self> {
+        ready(Self(DesktopDriver::new()))
     }
 
     async fn prepare(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {

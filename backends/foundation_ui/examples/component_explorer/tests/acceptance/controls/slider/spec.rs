@@ -15,7 +15,7 @@ macro_rules! movement_cases {
                 self.slider.given_changes(&[$($prior),*]).await;
                 self.slider.given_the_thumb_is_ready($change).await;
                 let result = self.slider.when_i_move_the_thumb($change).await;
-                self.slider.then_the_readout_matches($change, &result);
+                SliderDsl::<D>::then_the_readout_matches($change, &result);
             }
         )+
     };
@@ -28,7 +28,7 @@ macro_rules! locked_focus_cases {
                 self.slider.given_the_detail_is_open().await;
                 self.slider.given_the_tracks_are_locked().await;
                 let focused = self.slider.when_i_try_to_focus(Track::$track).await;
-                self.slider.then_the_track_rejects_focus(Track::$track, focused);
+                SliderDsl::<D>::then_the_track_rejects_focus(Track::$track, focused);
             }
         )+
     };
@@ -95,14 +95,13 @@ impl<'a, D: SliderPanel> SliderSpec<'a, D> {
             .slider
             .when_i_move_the_thumb(LOCKED_VOLUME_POSITION)
             .await;
-        self.slider
-            .then_the_readout_matches(LOCKED_VOLUME_POSITION, &result);
+        SliderDsl::<D>::then_the_readout_matches(LOCKED_VOLUME_POSITION, &result);
     }
 
     pub(super) async fn duration_labels_show_each_even_month(&mut self) {
         self.slider.given_the_detail_is_open().await;
         let labels = self.slider.when_i_read_duration_ticks().await;
-        self.slider.then_each_even_month_is_labeled(&labels);
+        SliderDsl::<D>::then_each_even_month_is_labeled(&labels);
     }
 
     pub(super) async fn changing_temperature_preserves_the_duration(&mut self) {
@@ -114,20 +113,19 @@ impl<'a, D: SliderPanel> SliderSpec<'a, D> {
             .given_the_thumb_is_ready(TEMPERATURE_MAXIMUM)
             .await;
         let result = self.slider.when_i_set_the_maximum_temperature().await;
-        self.slider.then_duration_stays_at_the_maximum(&result);
+        SliderDsl::<D>::then_duration_stays_at_the_maximum(&result);
     }
 
     pub(super) async fn color_tracks_are_vertical_at_narrow_width(&mut self) {
         self.slider.given_the_color_tracks_are_visible().await;
         let layouts = self.slider.when_i_resize_the_window(Window::Narrow).await;
-        self.slider.then_the_color_tracks_are_vertical(&layouts);
+        SliderDsl::<D>::then_the_color_tracks_are_vertical(&layouts);
     }
 
     pub(super) async fn color_tracks_fit_inside_the_panel_at_narrow_width(&mut self) {
         self.slider.given_the_color_tracks_are_visible().await;
         let layouts = self.slider.when_i_resize_the_window(Window::Narrow).await;
-        self.slider
-            .then_the_color_tracks_fit_inside_the_panel(&layouts);
+        SliderDsl::<D>::then_the_color_tracks_fit_inside_the_panel(&layouts);
     }
 
     pub(super) async fn color_tracks_are_vertical_at_wide_width(&mut self) {
@@ -135,7 +133,7 @@ impl<'a, D: SliderPanel> SliderSpec<'a, D> {
             .given_the_color_tracks_are_visible_at_narrow_width()
             .await;
         let layouts = self.slider.when_i_resize_the_window(Window::Wide).await;
-        self.slider.then_the_color_tracks_are_vertical(&layouts);
+        SliderDsl::<D>::then_the_color_tracks_are_vertical(&layouts);
     }
 
     pub(super) async fn color_tracks_fit_inside_the_panel_at_wide_width(&mut self) {
@@ -143,8 +141,7 @@ impl<'a, D: SliderPanel> SliderSpec<'a, D> {
             .given_the_color_tracks_are_visible_at_narrow_width()
             .await;
         let layouts = self.slider.when_i_resize_the_window(Window::Wide).await;
-        self.slider
-            .then_the_color_tracks_fit_inside_the_panel(&layouts);
+        SliderDsl::<D>::then_the_color_tracks_fit_inside_the_panel(&layouts);
     }
 
     pub(super) async fn maximum_lightness_updates_the_color_to_white(&mut self) {
@@ -156,21 +153,21 @@ impl<'a, D: SliderPanel> SliderSpec<'a, D> {
             .given_the_thumb_is_ready(LIGHTNESS_MAXIMUM)
             .await;
         let result = self.slider.when_i_set_the_maximum_lightness().await;
-        self.slider.then_the_color_readout_is_white(&result);
+        SliderDsl::<D>::then_the_color_readout_is_white(&result);
     }
 
     pub(super) async fn copy_places_the_latest_color_on_the_clipboard(&mut self) {
         self.slider.given_the_detail_is_open().await;
         self.slider.given_the_latest_color_is_white().await;
         let result = self.slider.when_i_copy_the_color().await;
-        self.slider.then_the_clipboard_contains_white(&result);
+        SliderDsl::<D>::then_the_clipboard_contains_white(&result);
     }
 
     pub(super) async fn copy_confirms_that_the_color_is_on_the_clipboard(&mut self) {
         self.slider.given_the_detail_is_open().await;
         self.slider.given_the_latest_color_is_white().await;
         let result = self.slider.when_i_copy_the_color().await;
-        self.slider.then_i_see_a_copy_confirmation(&result);
+        SliderDsl::<D>::then_i_see_a_copy_confirmation(&result);
     }
 
     pub(super) async fn reset_restores_the_default_volume(&mut self) {
@@ -179,24 +176,24 @@ impl<'a, D: SliderPanel> SliderSpec<'a, D> {
             .given_locked_volume_rejected_pointer_input()
             .await;
         let result = self.slider.when_i_reset_the_example().await;
-        self.slider.then_the_default_volume_returns(&result);
+        SliderDsl::<D>::then_the_default_volume_returns(&result);
     }
 
     pub(super) async fn opening_detail_keeps_the_changed_preview_speed(&mut self) {
         self.slider.given_i_changed_the_preview_speed().await;
         let result = self.slider.when_i_open_the_changed_speed_detail().await;
-        self.slider.then_the_detail_shows_the_preview_speed(result);
+        SliderDsl::<D>::then_the_detail_shows_the_preview_speed(&result);
     }
 
     pub(super) async fn returning_to_the_catalog_keeps_the_changed_detail_speed(&mut self) {
         self.slider.given_i_changed_the_detail_speed().await;
         let result = self.slider.when_i_go_back_to_the_catalog().await;
-        self.slider.then_the_preview_shows_the_detail_speed(&result);
+        SliderDsl::<D>::then_the_preview_shows_the_detail_speed(&result);
     }
 
     pub(super) async fn returning_to_the_catalog_restores_slider_card_focus(&mut self) {
         self.slider.given_i_changed_the_detail_speed().await;
         let result = self.slider.when_i_go_back_to_the_catalog().await;
-        self.slider.then_focus_returns_to_the_slider_card(&result);
+        SliderDsl::<D>::then_focus_returns_to_the_slider_card(&result);
     }
 }

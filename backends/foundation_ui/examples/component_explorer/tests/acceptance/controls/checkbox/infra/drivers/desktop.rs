@@ -1,4 +1,5 @@
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use std::future::{ready, Future};
 
 use super::super::super::protocol::{
     AccessibleCheckbox, CheckState, Checkbox, CheckboxPanel, OptionPlacement, Size, Target,
@@ -84,8 +85,8 @@ impl CheckboxPanel for DesktopCheckbox {
         crate::type_into(&mut self.0, "component-search", search);
     }
 
-    async fn title(&mut self) -> Option<String> {
-        self.0.named_text("panel-title")
+    fn title(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text("panel-title"))
     }
 
     async fn click(&mut self, target: Target) {
@@ -99,9 +100,16 @@ impl CheckboxPanel for DesktopCheckbox {
         ));
     }
 
-    async fn click_option_in_window(&mut self, checkbox: Checkbox) -> Option<OptionPlacement> {
-        let target = prepare_pointer(&mut self.0, name(Target::Checkbox(checkbox)))?;
-        let panel = self.0.named_bounds("panel-content")?;
+    fn click_option_in_window(
+        &mut self,
+        checkbox: Checkbox,
+    ) -> impl Future<Output = Option<OptionPlacement>> {
+        let Some(target) = prepare_pointer(&mut self.0, name(Target::Checkbox(checkbox))) else {
+            return ready(None);
+        };
+        let Some(panel) = self.0.named_bounds("panel-content") else {
+            return ready(None);
+        };
         let visible = target.fits_vertically()
             && target.bounds.left() >= panel.left()
             && target.bounds.right() <= panel.right()
@@ -112,17 +120,17 @@ impl CheckboxPanel for DesktopCheckbox {
         if reachable {
             click_at(&mut self.0, target.position);
         }
-        Some(OptionPlacement { visible, reachable })
+        ready(Some(OptionPlacement { visible, reachable }))
     }
 
-    async fn enter(&mut self, target: Target) -> bool {
+    fn enter(&mut self, target: Target) -> impl Future<Output = bool> {
         let accepted = self.0.enter_named(name(target));
         self.0.redraw();
-        accepted
+        ready(accepted)
     }
 
-    async fn focus(&mut self, target: Target) -> bool {
-        self.0.focus_named(name(target))
+    fn focus(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.0.focus_named(name(target)))
     }
 
     async fn press_space(&mut self) {
@@ -130,67 +138,75 @@ impl CheckboxPanel for DesktopCheckbox {
         self.0.redraw();
     }
 
-    async fn checked(&mut self, checkbox: Checkbox) -> Option<bool> {
-        self.0.checked_flag(name(Target::Checkbox(checkbox)))
+    fn checked(&mut self, checkbox: Checkbox) -> impl Future<Output = Option<bool>> {
+        ready(self.0.checked_flag(name(Target::Checkbox(checkbox))))
     }
 
-    async fn label(&mut self, checkbox: Checkbox) -> Option<String> {
-        self.0.named_text(name(Target::Checkbox(checkbox)))
+    fn label(&mut self, checkbox: Checkbox) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text(name(Target::Checkbox(checkbox))))
     }
 
-    async fn disabled(&mut self, checkbox: Checkbox) -> Option<bool> {
-        self.0
-            .checkbox_accessibility_disabled(name(Target::Checkbox(checkbox)))
+    fn disabled(&mut self, checkbox: Checkbox) -> impl Future<Output = Option<bool>> {
+        ready(
+            self.0
+                .checkbox_accessibility_disabled(name(Target::Checkbox(checkbox))),
+        )
     }
 
-    async fn accessible_checkboxes(&mut self) -> Vec<AccessibleCheckbox> {
-        nodes_with_role(&self.accessibility_tree(), "CheckBox")
-            .filter_map(|aria| {
-                let name = aria["label"].as_str()?.to_owned();
-                let state = match aria["toggled"].as_str() {
-                    _ if cfg!(target_os = "macos")
-                        && aria["numeric_value"].as_f64() == Some(2.0) =>
-                    {
-                        Some(CheckState::Mixed)
-                    }
-                    Some("True") => Some(CheckState::Checked),
-                    Some("False") => Some(CheckState::Clear),
-                    Some("Mixed") if !cfg!(target_os = "macos") => Some(CheckState::Mixed),
-                    _ => None,
-                };
-                Some(AccessibleCheckbox { name, state })
-            })
-            .collect()
+    fn accessible_checkboxes(&mut self) -> impl Future<Output = Vec<AccessibleCheckbox>> {
+        ready(
+            nodes_with_role(&self.accessibility_tree(), "CheckBox")
+                .filter_map(|aria| {
+                    let name = aria["label"].as_str()?.to_owned();
+                    let state = match aria["toggled"].as_str() {
+                        _ if cfg!(target_os = "macos")
+                            && aria["numeric_value"].as_f64() == Some(2.0) =>
+                        {
+                            Some(CheckState::Mixed)
+                        }
+                        Some("True") => Some(CheckState::Checked),
+                        Some("False") => Some(CheckState::Clear),
+                        Some("Mixed") if !cfg!(target_os = "macos") => Some(CheckState::Mixed),
+                        _ => None,
+                    };
+                    Some(AccessibleCheckbox { name, state })
+                })
+                .collect(),
+        )
     }
 
-    async fn accessible_links(&mut self) -> Vec<String> {
-        nodes_with_role(&self.accessibility_tree(), "Link")
-            .filter_map(|aria| aria["label"].as_str().map(str::to_owned))
-            .collect()
+    fn accessible_links(&mut self) -> impl Future<Output = Vec<String>> {
+        ready(
+            nodes_with_role(&self.accessibility_tree(), "Link")
+                .filter_map(|aria| aria["label"].as_str().map(str::to_owned))
+                .collect(),
+        )
     }
 
-    async fn count(&mut self) -> Option<String> {
-        self.0.named_text("checkbox-activation-count")
+    fn count(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text("checkbox-activation-count"))
     }
 
-    async fn selected(&mut self, size: Size) -> Option<bool> {
-        self.0.selected_flag(name(Target::Size(size)))
+    fn selected(&mut self, size: Size) -> impl Future<Output = Option<bool>> {
+        ready(self.0.selected_flag(name(Target::Size(size))))
     }
 
-    async fn automatic_help(&mut self) -> Option<String> {
-        self.0.named_text("checkbox-automatic-help")
+    fn automatic_help(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text("checkbox-automatic-help"))
     }
 
-    async fn terms_copy(&mut self) -> [Option<String>; 3] {
-        [
-            "checkbox-terms-before",
-            "checkbox-terms-link",
-            "checkbox-terms-after",
-        ]
-        .map(|part| self.0.named_text(part))
+    fn terms_copy(&mut self) -> impl Future<Output = [Option<String>; 3]> {
+        ready(
+            [
+                "checkbox-terms-before",
+                "checkbox-terms-link",
+                "checkbox-terms-after",
+            ]
+            .map(|part| self.0.named_text(part)),
+        )
     }
 
-    async fn take_link_requests(&mut self) -> Vec<String> {
-        self.0.take_link_requests()
+    fn take_link_requests(&mut self) -> impl Future<Output = Vec<String>> {
+        ready(self.0.take_link_requests())
     }
 }

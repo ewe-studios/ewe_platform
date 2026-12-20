@@ -2,6 +2,7 @@
 
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+use std::future::{ready, Future};
 
 use crate::{
     button::variants::protocol::{
@@ -26,8 +27,8 @@ impl DesktopButtonVariants {
 }
 
 impl ButtonVariantsPanel for DesktopButtonVariants {
-    async fn focus(&mut self, control: Control) -> InputResult {
-        self.0.focus_named(control_name(control)).into()
+    fn focus(&mut self, control: Control) -> impl Future<Output = InputResult> {
+        ready(self.0.focus_named(control_name(control)).into())
     }
 
     async fn press(&mut self, key: Key) {
@@ -40,16 +41,16 @@ impl ButtonVariantsPanel for DesktopButtonVariants {
         self.0.redraw();
     }
 
-    async fn enter(&mut self, control: Control) -> InputResult {
+    fn enter(&mut self, control: Control) -> impl Future<Output = InputResult> {
         let accepted = self.0.enter_named(control_name(control));
         self.0.redraw();
-        accepted.into()
+        ready(accepted.into())
     }
 
-    async fn invoke(&mut self, control: Control) -> InputResult {
+    fn invoke(&mut self, control: Control) -> impl Future<Output = InputResult> {
         let invoked = self.0.invoke_named(control_name(control));
         self.0.redraw();
-        invoked.into()
+        ready(invoked.into())
     }
 
     async fn reveal_final_example(&mut self) {
@@ -63,22 +64,22 @@ impl ButtonVariantsPanel for DesktopButtonVariants {
         );
     }
 
-    async fn is_focused(&mut self, control: Control) -> bool {
-        self.0.focused_name().as_deref() == Some(control_name(control))
+    fn is_focused(&mut self, control: Control) -> impl Future<Output = bool> {
+        ready(self.0.focused_name().as_deref() == Some(control_name(control)))
     }
 
-    async fn selection(&mut self, control: Control) -> Option<bool> {
-        self.0.selected_flag(control_name(control))
+    fn selection(&mut self, control: Control) -> impl Future<Output = Option<bool>> {
+        ready(self.0.selected_flag(control_name(control)))
     }
 
-    async fn text(&mut self, text: Text) -> Option<String> {
+    fn text(&mut self, text: Text) -> impl Future<Output = Option<String>> {
         let name = match text {
             Text::Label(control) => control_name(control),
             Text::LastAction => "button-demo-last-action",
             Text::ExampleCount => "button-demo-activation-count",
             Text::SaveCount => "button-activation-count",
         };
-        self.0.named_text(name)
+        ready(self.0.named_text(name))
     }
 }
 

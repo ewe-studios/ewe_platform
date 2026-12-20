@@ -17,7 +17,7 @@ impl<'a, D: ButtonPanel> ButtonSpec<'a, D> {
     pub(super) async fn locked_rejects_enter(&mut self) {
         self.button.given_save_has_not_started().await;
         let accepted = self.button.when_i_press_enter_on(Control::Locked).await;
-        self.button.then_enter_is_rejected(accepted);
+        ButtonDsl::<D>::then_enter_is_rejected(accepted);
         self.button.then_the_accepted_count_is(0).await;
     }
 
@@ -30,7 +30,7 @@ impl<'a, D: ButtonPanel> ButtonSpec<'a, D> {
     pub(super) async fn finish_rejects_enter_before_save(&mut self) {
         self.button.given_save_has_not_started().await;
         let accepted = self.button.when_i_press_enter_on(Control::Finish).await;
-        self.button.then_enter_is_rejected(accepted);
+        ButtonDsl::<D>::then_enter_is_rejected(accepted);
         self.button.then_the_accepted_count_is(0).await;
     }
 
@@ -45,7 +45,7 @@ impl<'a, D: ButtonPanel> ButtonSpec<'a, D> {
     pub(super) async fn save_accepts_enter_once(&mut self) {
         self.button.given_save_has_not_started().await;
         let accepted = self.button.when_i_press_enter_on(Control::Save).await;
-        self.button.then_enter_is_accepted(accepted);
+        ButtonDsl::<D>::then_enter_is_accepted(accepted);
         self.button.then_the_accepted_count_is(1).await;
         self.button.then_save_is_in_progress().await;
     }
@@ -53,7 +53,7 @@ impl<'a, D: ButtonPanel> ButtonSpec<'a, D> {
     pub(super) async fn busy_save_rejects_a_second_enter(&mut self) {
         self.button.given_save_is_in_progress().await;
         let accepted = self.button.when_i_press_enter_on(Control::Save).await;
-        self.button.then_enter_is_rejected(accepted);
+        ButtonDsl::<D>::then_enter_is_rejected(accepted);
         self.button.then_the_accepted_count_is(1).await;
         self.button.then_save_is_in_progress().await;
     }
@@ -68,7 +68,7 @@ impl<'a, D: ButtonPanel> ButtonSpec<'a, D> {
     pub(super) async fn finish_rejects_enter_after_completion(&mut self) {
         self.button.given_save_has_completed().await;
         let accepted = self.button.when_i_press_enter_on(Control::Finish).await;
-        self.button.then_enter_is_rejected(accepted);
+        ButtonDsl::<D>::then_enter_is_rejected(accepted);
         self.button.then_the_accepted_count_is(2).await;
     }
 }

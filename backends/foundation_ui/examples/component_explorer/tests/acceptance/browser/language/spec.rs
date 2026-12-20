@@ -23,7 +23,7 @@ async fn given_the_file_command_has_keyboard_focus<D: LanguageDriver>(
     let steps = LanguageSteps::new(driver);
     steps.then_the_file_command_reads(FILE).await;
     driver.act(TabFromCatalogControl);
-    steps.then_focus_is(Focus::FileCommand);
+    steps.then_focus_is(&Focus::FileCommand);
     steps
 }
 
@@ -33,7 +33,7 @@ async fn given_i_refreshed_files_while_the_command_has_focus<D: LanguageDriver>(
     let steps = given_the_file_command_has_keyboard_focus(driver).await;
     driver.act(RefreshFiles(PreserveKeyboardFocus));
     steps.then_i_read(Text::NextFile, "Archive").await;
-    steps.then_focus_is(Focus::FileCommand);
+    steps.then_focus_is(&Focus::FileCommand);
     steps
 }
 
@@ -43,7 +43,7 @@ async fn given_i_have_a_focused_french_file_command<D: LanguageDriver>(
     let steps = given_i_refreshed_files_while_the_command_has_focus(driver).await;
     driver.act(SelectLanguage(French, PreserveKeyboardFocus));
     steps.then_the_file_command_reads(FRENCH_FILE).await;
-    steps.then_focus_is(Focus::FileCommand);
+    steps.then_focus_is(&Focus::FileCommand);
     steps
 }
 
@@ -53,7 +53,7 @@ async fn given_i_opened_the_french_file_menu<D: LanguageDriver>(
     let steps = given_i_have_a_focused_french_file_command(driver).await;
     driver.act(OpenFileMenu);
     steps.then_i_read(Text::MenuCount, FRENCH_MENU_ONCE).await;
-    steps.then_focus_is(Focus::FileCommand);
+    steps.then_focus_is(&Focus::FileCommand);
     steps
 }
 
@@ -105,7 +105,7 @@ pub(super) async fn keeps_keyboard_focus_when_the_file_list_updates(driver: &imp
     steps.when_i(RefreshFiles(PreserveKeyboardFocus));
 
     steps.then_i_read(Text::NextFile, "Archive").await;
-    steps.then_focus_is(Focus::FileCommand);
+    steps.then_focus_is(&Focus::FileCommand);
 }
 
 pub(super) async fn keeps_the_focused_command_through_language_and_list_changes(
@@ -116,7 +116,7 @@ pub(super) async fn keeps_the_focused_command_through_language_and_list_changes(
     steps.when_i(SelectLanguage(French, PreserveKeyboardFocus));
 
     steps.then_the_file_command_reads(FRENCH_FILE).await;
-    steps.then_focus_is(Focus::FileCommand);
+    steps.then_focus_is(&Focus::FileCommand);
     steps.then_i_read(Text::LanguageNavigation, "Langue").await;
     steps.then_i_read(Text::FilesHeading, "Fichiers").await;
     steps
@@ -136,7 +136,7 @@ pub(super) async fn opens_the_translated_file_menu_once(driver: &impl LanguageDr
     steps.then_i_read(Text::MenuCount, FRENCH_MENU_ONCE).await;
     steps.then_i_read(Text::PrivateFileName, FILE).await;
     driver.capture_story(Story::FocusedCommand);
-    steps.then_focus_is(Focus::FileCommand);
+    steps.then_focus_is(&Focus::FileCommand);
 }
 
 pub(super) async fn clears_the_discarded_command_focus_when_returning_to_the_catalog(
@@ -151,7 +151,7 @@ pub(super) async fn clears_the_discarded_command_focus_when_returning_to_the_cat
         .then_i_read(Text::StoryTitle(Story::FocusedCommand), FRENCH_FOCUSED_CARD)
         .await;
     steps.then_the_file_command_is_absent();
-    steps.then_focus_is(Focus::Unnamed);
+    steps.then_focus_is(&Focus::Unnamed);
 }
 
 pub(super) async fn restores_the_translated_command_and_list_when_reopening_the_story(

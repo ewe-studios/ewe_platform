@@ -84,7 +84,7 @@ fn check_messages(page: &Page<'_>, mode: &str, open: impl Fn(&Page<'_>, &str)) {
             assert_eq!(draft.attribute("primal-id").unwrap(), identity);
             refresh_draft(page, true);
         }
-        let count = if case == "message-retry" { 1 } else { 0 };
+        let count = i32::from(case == "message-retry");
         read(
             page,
             "message-successes",

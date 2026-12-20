@@ -1,4 +1,4 @@
-//! Open and operate GridLayout on the simulated desktop.
+//! Open and operate `GridLayout` on the simulated desktop.
 
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 

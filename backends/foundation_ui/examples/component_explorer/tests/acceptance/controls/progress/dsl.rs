@@ -1,5 +1,6 @@
 use super::protocol::{Action, AnimationTime, Detail, Preset, Preview, ProgressPanel, Size};
 
+#[derive(Clone, Copy)]
 pub(super) enum DisplayedProgress {
     Empty,
     OneTick,

@@ -390,10 +390,10 @@ fn change<const SERVER: bool, T>(
                     return site.refresh::<SERVER>(ctx, document, "Dialog", &[DRAFT, DRAFT_STATUS]);
                 }
                 (Some(Example::Form), FORM) if !state.other => {
-                    state.form.reply.clone_from(&event.input_value)
+                    state.form.reply.clone_from(&event.input_value);
                 }
                 (Some(Example::Form), BIRTH) if !state.other => {
-                    state.form.birth.clone_from(&event.input_value)
+                    state.form.birth.clone_from(&event.input_value);
                 }
                 _ => return Err(input_error("Edit the active dialog field")),
             }

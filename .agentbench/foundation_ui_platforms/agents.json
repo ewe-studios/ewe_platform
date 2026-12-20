@@ -1,39 +1,9 @@
 {
   "version": 1,
-  "revision": 880,
+  "revision": 883,
   "workbench": "foundation_ui_platforms",
   "status": "active",
-  "agents": {
-    "explorer_lint": {
-      "name": "explorer_lint",
-      "record": "workers/explorer_lint.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Dark Tower Linux or Mac fallback. Fix strict Component Explorer Clippy checks under issue 2541.",
-      "status": "verifying",
-      "revision": 1,
-      "resume_required": true,
-      "pending": false,
-      "history": [
-        {
-          "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
-          "harness": "codex",
-          "agent_id": null,
-          "resume_id": null
-        }
-      ],
-      "worktree": ".worktrees/foundation_ui",
-      "worktree_owned": false,
-      "agent_id": "/root/explorer_lint",
-      "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/foundation_ui",
-      "worktree_name": "foundation_ui",
-      "branch": "foundation_ui",
-      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
-      "harness": "codex"
-    }
-  },
+  "agents": {},
   "main_agent": {
     "name": "main-agent",
     "record": "main-agent.md",
@@ -41,7 +11,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 145,
+    "revision": 146,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -82,10 +52,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 412,
-    "last_event": 157,
-    "reviewed_through": 157,
-    "remaining_work": "ready",
+    "sequence": 413,
+    "last_event": 158,
+    "reviewed_through": 158,
+    "remaining_work": "none",
     "events": []
   }
 }

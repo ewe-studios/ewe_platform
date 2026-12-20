@@ -3,5 +3,6 @@
 The [roster](roster.json) contains the assignments and final status.
 
 - [android_sync](workers/android_sync.md)
+- [explorer_lint](workers/explorer_lint.md)
 - [explorer_tests](workers/explorer_tests.md)
 - [native_lint](workers/native_lint.md)

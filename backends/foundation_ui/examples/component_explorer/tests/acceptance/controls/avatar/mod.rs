@@ -1,4 +1,4 @@
-//! Read the Avatar and AvatarGroup examples through the simulated desktop.
+//! Read the Avatar and `AvatarGroup` examples through the simulated desktop.
 
 mod desktop;
 mod dsl;

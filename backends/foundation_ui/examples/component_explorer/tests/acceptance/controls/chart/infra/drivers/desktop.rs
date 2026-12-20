@@ -2,6 +2,7 @@
 
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use gpui::{Pixels, Point};
+use std::future::{ready, Future};
 
 use crate::chart::protocol::{
     AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeItem, Input,
@@ -40,8 +41,8 @@ impl ChartPanel for SimulatedChart {
         reveal(&mut self.host, &plot_name(example));
     }
 
-    async fn focus(&mut self, example: Example) -> bool {
-        self.host.focus_named(&plot_name(example))
+    fn focus(&mut self, example: Example) -> impl Future<Output = bool> {
+        ready(self.host.focus_named(&plot_name(example)))
     }
 
     async fn press(&mut self, key: GuideKey) {
@@ -65,46 +66,56 @@ impl ChartPanel for SimulatedChart {
             .pointer_hover(self.pointer_target.expect("Remember the first guide mark"));
     }
 
-    async fn guide(&mut self, example: Example) -> Option<String> {
-        self.host.plot_guide_label(&plot_name(example))
+    fn guide(&mut self, example: Example) -> impl Future<Output = Option<String>> {
+        ready(self.host.plot_guide_label(&plot_name(example)))
     }
 
-    async fn summary(&mut self, example: Example) -> Option<String> {
-        self.host.named_text(&summary_name(example))
+    fn summary(&mut self, example: Example) -> impl Future<Output = Option<String>> {
+        ready(self.host.named_text(&summary_name(example)))
     }
 
-    async fn accessible_text_contains(&mut self, text: &str) -> bool {
-        self.host
-            .current_accessibility_tree()
-            .expect("Read the accessible chart text")
-            .contains(text)
+    fn accessible_text_contains(&mut self, text: &str) -> impl Future<Output = bool> {
+        ready(
+            self.host
+                .current_accessibility_tree()
+                .expect("Read the accessible chart text")
+                .contains(text),
+        )
     }
 
-    async fn adjustment(&mut self) -> Option<String> {
-        self.host.named_text("chart-adjustment")
+    fn adjustment(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.host.named_text("chart-adjustment"))
     }
 
-    async fn income_item(&mut self, report: AnnualReport, item: IncomeItem) -> Option<String> {
-        self.host.named_text(&node_name(report, item))
+    fn income_item(
+        &mut self,
+        report: AnnualReport,
+        item: IncomeItem,
+    ) -> impl Future<Output = Option<String>> {
+        ready(self.host.named_text(&node_name(report, item)))
     }
 
-    async fn report_flow(&mut self, report: AnnualReport, flow: Flow) -> Option<String> {
-        self.host.named_text(&flow_name(report, flow))
+    fn report_flow(
+        &mut self,
+        report: AnnualReport,
+        flow: Flow,
+    ) -> impl Future<Output = Option<String>> {
+        ready(self.host.named_text(&flow_name(report, flow)))
     }
 
-    async fn increase_tuesday(&mut self, input: Input) -> bool {
-        increase_tuesday(&mut self.host, input)
+    fn increase_tuesday(&mut self, input: Input) -> impl Future<Output = bool> {
+        ready(increase_tuesday(&mut self.host, input))
     }
 
-    async fn reset(&mut self) -> bool {
-        reset(&mut self.host)
+    fn reset(&mut self) -> impl Future<Output = bool> {
+        ready(reset(&mut self.host))
     }
 
-    async fn go_back(&mut self) -> bool {
-        self.host.enter_named("panel-back")
+    fn go_back(&mut self) -> impl Future<Output = bool> {
+        ready(self.host.enter_named("panel-back"))
     }
 
-    async fn preview_tuesday(&mut self) -> Option<String> {
-        self.host.named_text("gallery-chart-tuesday")
+    fn preview_tuesday(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.host.named_text("gallery-chart-tuesday"))
     }
 }

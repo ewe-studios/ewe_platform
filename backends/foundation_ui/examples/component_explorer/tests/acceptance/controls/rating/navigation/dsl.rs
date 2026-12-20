@@ -22,7 +22,7 @@ impl<'a, D: RatingNavigation> RatingNavigationDsl<'a, D> {
     pub(super) async fn given_the_locked_rating_shows_three_and_refuses_focus(&mut self) {
         self.given_i_selected_the_editable_fifth_star().await;
         let focused = self.when_i_try_to_focus_the_locked_fifth_star().await;
-        self.then_focus_is_refused(focused);
+        Self::then_focus_is_refused(focused);
         self.then_the_locked_rating_shows_three_stars();
     }
 
@@ -77,7 +77,7 @@ impl<'a, D: RatingNavigation> RatingNavigationDsl<'a, D> {
         assert_eq!(self.rating.checked(Star::EditableFifth), Some(true));
     }
 
-    pub(super) fn then_focus_is_refused(&self, focused: bool) {
+    pub(super) fn then_focus_is_refused(focused: bool) {
         assert!(!focused, "The locked fifth star refuses focus");
     }
 

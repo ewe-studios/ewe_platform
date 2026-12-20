@@ -1,4 +1,4 @@
-//! Define record identities, controls, and observations for the DataTable examples.
+//! Define record identities, controls, and observations for the `DataTable` examples.
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Area {

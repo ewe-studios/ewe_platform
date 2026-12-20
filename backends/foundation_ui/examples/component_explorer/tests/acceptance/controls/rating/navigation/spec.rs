@@ -23,7 +23,7 @@ impl<'a, D: RatingNavigation> RatingNavigationSpec<'a, D> {
             .rating
             .when_i_try_to_focus_the_locked_fifth_star()
             .await;
-        self.rating.then_focus_is_refused(focused);
+        RatingNavigationDsl::<D>::then_focus_is_refused(focused);
     }
 
     pub(super) async fn clicking_the_locked_fifth_star_preserves_three(&mut self) {

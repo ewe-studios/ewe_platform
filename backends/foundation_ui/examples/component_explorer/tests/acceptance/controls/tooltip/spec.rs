@@ -37,4 +37,4 @@ where
     }
 }
 
-pub(super) use tooltip_cases;
+pub(super) use tooltip_cases as cases;

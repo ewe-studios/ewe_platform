@@ -90,7 +90,7 @@ fn request(field: Field, action: Option<&Action<'_>>) -> WindowRequest {
     request
 }
 
-fn read(field: Field, window: WindowObservation) -> Selection {
+fn read(field: Field, window: &WindowObservation) -> Selection {
     let base = prefix(field);
     let trigger = &window.elements[&format!("{base}-trigger")];
     let bounds = trigger.bounds.expect("Measure the current choice");
@@ -139,7 +139,7 @@ fn read(field: Field, window: WindowObservation) -> Selection {
 impl SelectProtocol for DesktopDriver {
     async fn open_example_and_observe(&mut self, field: Field) -> Selection {
         self.open_example(Example::Select).await;
-        read(field, self.observe(request(field, None)).await)
+        read(field, &self.observe(request(field, None)).await)
     }
     fn act_and_observe<'a>(
         &'a mut self,
@@ -150,7 +150,7 @@ impl SelectProtocol for DesktopDriver {
             let action_request = request(field, Some(&action));
             let interval = DesktopFormOptions::default().interval;
             if matches!(action, Action::TryLocked | Action::FocusSearch) {
-                return read(field, self.observe(action_request).await);
+                return read(field, &self.observe(action_request).await);
             }
             let before = self.observe(request(field, None)).await;
             let after = self
@@ -158,7 +158,7 @@ impl SelectProtocol for DesktopDriver {
                     changed(field, &action, &before, after)
                 })
                 .await;
-            read(field, after)
+            read(field, &after)
         })
     }
 }

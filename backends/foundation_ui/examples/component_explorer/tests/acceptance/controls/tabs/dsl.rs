@@ -762,12 +762,11 @@ pub(super) fn width_change(cap: Option<u16>) -> TabsCase {
         ]),
         select_filling_profile(),
     ];
-    let target = match cap {
-        Some(cap) => Width(cap),
-        None => {
-            given.push(input(Activate(Width(160)), [Selected(Width(160), true)]));
-            UnlimitedWidth
-        }
+    let target = if let Some(cap) = cap {
+        Width(cap)
+    } else {
+        given.push(input(Activate(Width(160)), [Selected(Width(160), true)]));
+        UnlimitedWidth
     };
     case(
         given,

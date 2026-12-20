@@ -94,4 +94,4 @@ where
     }
 }
 
-pub(super) use kbd_cases;
+pub(super) use kbd_cases as cases;

@@ -50,7 +50,7 @@ impl ShortcutReader for DesktopDriver {
     async fn open_shortcuts(&mut self, hints: &[Hint]) -> Shortcuts {
         self.open_example(Example::Kbd).await;
         let request = read_hints("", hints);
-        observe(self.observe(request).await, "", hints)
+        observe(&self.observe(request).await, "", hints)
     }
 
     async fn find_preview(&mut self, title: &str, hints: &[Hint]) -> Shortcuts {
@@ -66,7 +66,7 @@ impl ShortcutReader for DesktopDriver {
                 border: None,
             },
         ];
-        observe(self.observe(request).await, "gallery-", hints)
+        observe(&self.observe(request).await, "gallery-", hints)
     }
 }
 
@@ -105,7 +105,7 @@ fn read_hints(prefix: &str, hints: &[Hint]) -> WindowRequest {
     }
 }
 
-fn observe(window: WindowObservation, prefix: &str, hints: &[Hint]) -> Shortcuts {
+fn observe(window: &WindowObservation, prefix: &str, hints: &[Hint]) -> Shortcuts {
     let caps = hints
         .iter()
         .map(|&hint| {

@@ -181,7 +181,7 @@ impl Row {
                         self.keys.remove(index);
                     }
                     "close-others" if self.keys.len() > 1 => {
-                        self.keys = vec![self.keys[index].clone()]
+                        self.keys = vec![self.keys[index].clone()];
                     }
                     "close-right" if index + 1 < self.keys.len() => self.keys.truncate(index + 1),
                     _ => return false,

@@ -120,7 +120,7 @@ impl<'a, D: SelectProtocol> SelectDsl<'a, D> {
         self.original_height = self.seen().height;
     }
     pub(super) async fn when_i_clear_the_country(&mut self) {
-        self.act(Field::Country, Action::Clear).await
+        self.act(Field::Country, Action::Clear).await;
     }
     pub(super) fn then_the_title_and_summary_show_no_country(&self) {
         assert_eq!(self.seen().title, "Choose a country");
@@ -134,7 +134,7 @@ impl<'a, D: SelectProtocol> SelectDsl<'a, D> {
         self.act(Field::Country, Action::FocusSearch).await;
     }
     pub(super) async fn when_i_search_for_canada(&mut self) {
-        self.act(Field::Country, Action::Search("canada")).await
+        self.act(Field::Country, Action::Search("canada")).await;
     }
     pub(super) fn then_i_find_canada_under_its_initial(&self) {
         assert!(self.seen().open);
@@ -142,10 +142,10 @@ impl<'a, D: SelectProtocol> SelectDsl<'a, D> {
         assert_eq!(self.labels(), ["Canada"]);
     }
     pub(super) async fn given_i_can_choose_a_fruit(&mut self) {
-        self.inspect(Field::Fruit).await
+        self.inspect(Field::Fruit).await;
     }
     pub(super) async fn when_i_open_the_fruit_list(&mut self) {
-        self.act(Field::Fruit, Action::Open).await
+        self.act(Field::Fruit, Action::Open).await;
     }
     pub(super) fn then_the_list_is_wider_than_my_choice(&self) {
         assert!(self.seen().open);
@@ -158,20 +158,20 @@ impl<'a, D: SelectProtocol> SelectDsl<'a, D> {
         assert!(long_option.width.expect("Measure the fruit row") > self.seen().width);
     }
     pub(super) async fn given_i_open_the_interface_list(&mut self) {
-        self.open(Field::Interface).await
+        self.open(Field::Interface).await;
     }
     pub(super) async fn when_i_choose_iced(&mut self) {
-        self.act(Field::Interface, Action::Choose("Iced")).await
+        self.act(Field::Interface, Action::Choose("Iced")).await;
     }
     pub(super) fn then_the_interface_title_and_summary_show_iced(&self) {
         assert_eq!(self.seen().title, "UI: Iced");
         assert_eq!(self.seen().summary.as_deref(), Some("UI: Iced"));
     }
     pub(super) async fn given_i_can_choose_an_interface(&mut self) {
-        self.inspect(Field::Compact).await
+        self.inspect(Field::Compact).await;
     }
     pub(super) async fn when_i_open_the_short_list(&mut self) {
-        self.act(Field::Compact, Action::Open).await
+        self.act(Field::Compact, Action::Open).await;
     }
     pub(super) fn then_the_short_list_shows_my_current_choice(&self) {
         assert!(self.seen().open);
@@ -184,7 +184,7 @@ impl<'a, D: SelectProtocol> SelectDsl<'a, D> {
         assert_eq!(self.labels(), ["Rust"]);
     }
     pub(super) async fn when_i_choose_rust(&mut self) {
-        self.act(Field::Language, Action::Choose("Rust")).await
+        self.act(Field::Language, Action::Choose("Rust")).await;
     }
     pub(super) fn then_i_return_to_the_named_language_choice(&self) {
         assert_eq!(self.seen().title, "Language: Rust");
@@ -192,10 +192,10 @@ impl<'a, D: SelectProtocol> SelectDsl<'a, D> {
         assert!(!self.seen().open);
     }
     pub(super) async fn given_i_can_open_the_empty_list(&mut self) {
-        self.inspect(Field::Empty).await
+        self.inspect(Field::Empty).await;
     }
     pub(super) async fn when_i_open_the_empty_list(&mut self) {
-        self.act(Field::Empty, Action::Open).await
+        self.act(Field::Empty, Action::Open).await;
     }
     pub(super) fn then_i_see_that_no_data_is_available(&self) {
         assert_eq!(self.seen().empty.as_deref(), Some("No Data"));
@@ -208,7 +208,7 @@ impl<'a, D: SelectProtocol> SelectDsl<'a, D> {
         assert!(self.seen().open);
     }
     pub(super) async fn when_i_choose_japan(&mut self) {
-        self.act(Field::Region, Action::Choose("JP")).await
+        self.act(Field::Region, Action::Choose("JP")).await;
     }
     pub(super) fn then_i_see_japan_and_the_same_number(&self) {
         assert_eq!(self.seen().title, "JP");
@@ -222,7 +222,7 @@ impl<'a, D: SelectProtocol> SelectDsl<'a, D> {
         assert_eq!(self.seen().title, "Argentina (AR)");
     }
     pub(super) async fn when_i_try_to_change_the_country(&mut self) {
-        self.act(Field::Country, Action::TryLocked).await
+        self.act(Field::Country, Action::TryLocked).await;
     }
     pub(super) fn then_the_country_stays_visible_and_locked(&self) {
         assert!(!self.seen().open);
@@ -230,7 +230,7 @@ impl<'a, D: SelectProtocol> SelectDsl<'a, D> {
         assert_eq!(self.seen().title, "Argentina (AR)");
     }
     pub(super) async fn when_i_enlarge_the_choices(&mut self) {
-        self.act(Field::Country, Action::Enlarge).await
+        self.act(Field::Country, Action::Enlarge).await;
     }
     pub(super) fn then_my_country_is_larger_and_unchanged(&self) {
         assert!(self.seen().height > self.original_height);
@@ -242,7 +242,7 @@ impl<'a, D: SelectProtocol> SelectDsl<'a, D> {
         self.then_the_title_and_summary_show_no_country();
     }
     pub(super) async fn when_i_reset_the_example(&mut self) {
-        self.act(Field::Country, Action::Reset).await
+        self.act(Field::Country, Action::Reset).await;
     }
     pub(super) fn then_the_saved_country_returns(&self) {
         assert_eq!(self.seen().title, "Argentina (AR)");

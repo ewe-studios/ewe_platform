@@ -1,4 +1,4 @@
-//! Check the NumberInput accessibility text and desktop field bounds.
+//! Check the `NumberInput` accessibility text and desktop field bounds.
 
 use foundation_core::valtron::valtron_test;
 use foundation_ui_native::desktop::{px, HeadlessDesktop};

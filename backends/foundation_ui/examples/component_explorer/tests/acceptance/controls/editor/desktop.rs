@@ -52,7 +52,7 @@ macro_rules! suite {
             );
             #[valtron_test]
             async fn options_order() {
-                exact_menu(menu(SERVER).await);
+                exact_menu(&menu(SERVER).await);
             }
             #[valtron_test]
             async fn query_matrix() {

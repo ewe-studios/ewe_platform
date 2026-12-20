@@ -13,7 +13,12 @@ The drawing serializer now checks both writes. Strict Clippy passes for the trai
 All 32 Foundation library feature combinations pass strict Clippy.
 The combined changes pass 108 library tests and 84 desktop checks on the Mac.
 The browser behavior manifest includes the inline reveal action. All 15 Node.js checks pass.
-The Explorer check continues.
+All 43 Explorer feature combinations pass strict Clippy.
+All five packages pass the combined strict check with all features and targets.
+The combined build passes 11 focused tests for Editor, Editor Diff, slider colors and table exports.
+All 185 code and dependency files match the combined test copy.
+[Pull request 2673](https://github.com/ewe-studios/ewe_platform/pull/2673) tracks the hosted checks.
+Local redesign changes remain separate.
 
 ## Editor and Editor Diff review
 

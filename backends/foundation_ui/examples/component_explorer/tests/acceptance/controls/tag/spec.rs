@@ -98,4 +98,4 @@ where
     }
 }
 
-pub(super) use tag_cases;
+pub(super) use tag_cases as cases;

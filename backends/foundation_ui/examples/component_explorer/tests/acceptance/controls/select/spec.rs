@@ -143,4 +143,4 @@ where
     }
 }
 
-pub(super) use select_cases;
+pub(super) use select_cases as cases;

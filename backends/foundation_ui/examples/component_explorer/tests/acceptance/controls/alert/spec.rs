@@ -140,4 +140,4 @@ where
     }
 }
 
-pub(super) use alert_cases;
+pub(super) use alert_cases as cases;

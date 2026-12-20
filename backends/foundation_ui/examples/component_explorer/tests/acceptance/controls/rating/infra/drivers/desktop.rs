@@ -96,10 +96,10 @@ fn observe(window: &WindowObservation) -> Ratings {
         mine,
         green,
         locked,
-        size,
-        heights,
         locked_unavailable,
         changes,
+        size,
+        heights,
     }
 }
 

@@ -551,12 +551,8 @@ mod popover_examples {
         entries
     }
 
-    fn panel<const SERVER: bool>(state: &Examples, site: Site, ctx: &Ctx) -> Option<Html> {
-        let trigger = state.active(site)?;
-        let mut popup = Popover::new("popover-form", foundation_i18n::text!(ctx, "Popover"))
-            .with_anchor(trigger.to_owned());
-        popup.open();
-        let body = match trigger {
+    fn popover_body<const SERVER: bool>(state: &Examples, ctx: &Ctx, trigger: &str) -> Html {
+        match trigger {
             "popover-default" => {
                 foundation_ui_runtime::html! {<Text>This popover is open by default when first rendered.</Text>}
             }
@@ -610,7 +606,14 @@ mod popover_examples {
                 foundation_ui_runtime::html! {<Text>{description}</Text>}
             }
             _ => foundation_ui_runtime::html! {<Text>Popover content</Text>},
-        };
+        }
+    }
+    fn panel<const SERVER: bool>(state: &Examples, site: Site, ctx: &Ctx) -> Option<Html> {
+        let trigger = state.active(site)?;
+        let mut popup = Popover::new("popover-form", foundation_i18n::text!(ctx, "Popover"))
+            .with_anchor(trigger.to_owned());
+        popup.open();
+        let body = popover_body::<SERVER>(state, ctx, trigger);
         let edge = EDGES.iter().find(|(id, _, _)| *id == trigger);
         let tip = edge.filter(|_| state.arrow).map(|(_, _, class)| {
             let symbol = match *class {
@@ -932,16 +935,7 @@ fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
             <Stack id="progress-clock" class="progress-interval-ms-15">{advance}</Stack>
         }
     });
-    let start = control::<SERVER>(
-        "Progress",
-        "start",
-        foundation_i18n::text!(ctx, "Start upload"),
-    );
-    let stop = control::<SERVER>(
-        "Progress",
-        "cancel",
-        foundation_i18n::text!(ctx, "Cancel upload"),
-    );
+    let (start, cancel) = upload_controls::<SERVER>(ctx);
     let label = foundation_i18n::text!(ctx, "Sample upload");
     let linear = upload.display(
         "progress-linear",
@@ -1003,7 +997,7 @@ fn progress<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
                 {ring}
                 <Stack spacing="4"><Text id="progress-analysis">{"Analyzing project"}</Text>{radial}{description}</Stack>
             </Stack>
-            <Stack axis="horizontal" class="explorer-wrapping-row" spacing="4">{start}{stop}</Stack>
+            <Stack axis="horizontal" class="explorer-wrapping-row" spacing="4">{start}{cancel}</Stack>
         </Stack>
     }
 }
@@ -1223,3 +1217,18 @@ pub(super) const PANELS: &[Panel] = &[
         [render::<false>, render::<true>],
     ),
 ];
+
+fn upload_controls<const SERVER: bool>(ctx: &Ctx) -> (Html, Html) {
+    let start = control::<SERVER>(
+        "Progress",
+        "start",
+        foundation_i18n::text!(ctx, "Start upload"),
+    );
+    let cancel = control::<SERVER>(
+        "Progress",
+        "cancel",
+        foundation_i18n::text!(ctx, "Cancel upload"),
+    );
+
+    (start, cancel)
+}

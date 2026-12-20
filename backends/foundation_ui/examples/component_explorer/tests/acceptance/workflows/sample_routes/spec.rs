@@ -176,7 +176,7 @@ macro_rules! sample_examples {
                 _ => Action::Enter(Target::GalleryCategory), [],
                 _ => Action::Enter(Target::CategoryNavigation), [],
                 _ => Action::Enter(Target::Dock), [],
-                dragging_explorer_moves_it_to_editor => Action::Drag(Target::DockExplorer, Target::DockSplitTarget), [
+                dragging_explorer_moves_it_to_editor => Action::Drag(Target::DockExplorer, Target::DockSplit), [
                     Observation::Text(Target::DockResult, "Explorer moved to Editor"),
                     Observation::Shown(Target::DockExplorer, false),
                 ],
@@ -200,14 +200,14 @@ macro_rules! sample_examples {
                 _ => Action::Enter(Target::GalleryCategory), [],
                 _ => Action::Enter(Target::CategoryNavigation), [],
                 _ => Action::Enter(Target::GridLayout), [],
-                dragging_with_grid_editing_off_leaves_it_ready => Action::Drag(Target::GridLayoutActivity, Target::GridLayoutTarget), [
+                dragging_with_grid_editing_off_leaves_it_ready => Action::Drag(Target::GridLayoutActivity, Target::GridLayoutDrop), [
                     Observation::Text(Target::GridLayoutResult, "Ready"),
                 ],
                 _ => Action::Enter(Target::GridLayoutEdit), [],
                 dropping_a_tile_on_an_occupied_cell_leaves_it_ready => Action::Drag(Target::GridLayoutActivity, Target::GridLayoutOccupied), [
                     Observation::Text(Target::GridLayoutResult, "Ready"),
                 ],
-                dropping_a_tile_on_a_free_cell_moves_it => Action::Drag(Target::GridLayoutActivity, Target::GridLayoutTarget), [
+                dropping_a_tile_on_a_free_cell_moves_it => Action::Drag(Target::GridLayoutActivity, Target::GridLayoutDrop), [
                     Observation::Text(Target::GridLayoutResult, "Tile moved"),
                 ],
                 _ => Action::Enter(Target::GridLayoutColumns), [],

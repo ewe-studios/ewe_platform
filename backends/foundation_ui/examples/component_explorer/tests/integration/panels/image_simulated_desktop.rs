@@ -24,8 +24,8 @@ fn accessible(app: &HeadlessDesktop, expected: &[(&str, &str)]) {
 async fn vector_example_centers_the_bundled_image_inside_the_detail() {
     for server in [false, true] {
         let mut app = open(server).await;
-        for (width, height) in [(1320., 1000.), (640., 760.)] {
-            app.resize(size(px(width), px(height)));
+        for (width, height) in [(1320_u16, 1000.), (640, 760.)] {
+            app.resize(size(px(f32::from(width)), px(height)));
             let path = app
                 .resolved_image_path("image-svg")
                 .expect("Resolve the bundled vector");
@@ -36,7 +36,7 @@ async fn vector_example_centers_the_bundled_image_inside_the_detail() {
             let viewport = app.named_bounds("panel-detail-scroll").unwrap();
             assert!(frame.left() >= viewport.left() && frame.right() <= viewport.right());
             assert!(frame.size.width <= px(480.) && frame.size.width >= picture.size.width);
-            if width == 1320. {
+            if width == 1320 {
                 assert_eq!(frame.size.width, px(480.));
             }
             assert_eq!(frame.size.height, px(180.));

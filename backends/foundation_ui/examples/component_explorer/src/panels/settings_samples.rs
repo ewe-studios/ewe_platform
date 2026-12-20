@@ -482,7 +482,7 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
 
 fn render<const SERVER: bool>(
     document: &Document,
-    _ctx: &Ctx,
+    ctx: &Ctx,
     _surface: MountSurface,
     site: Site,
     key: &'static str,
@@ -508,7 +508,7 @@ fn render<const SERVER: bool>(
             };
             foundation_ui_runtime::html! { <Stack>{switch}<Text id="settings-auto-update-status">{status}</Text>{reset}</Stack> }
         }
-        "Slider" => state.slider.render::<SERVER>(site, _ctx),
+        "Slider" => state.slider.render::<SERVER>(site, ctx),
         "Toggle" => render_toggle::<SERVER>(&state.toggle, site),
         "Toolbar" => {
             let picker = render_picker::<SERVER>(key, state);

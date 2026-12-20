@@ -444,19 +444,7 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
                 if !owns("DataTable", name) {
                     return Err(input_error("Use the current stock control"));
                 }
-                let stocks = &mut document.panel_state.collections.stocks;
-                if operation == "export" {
-                    if stocks.on("loading") || value != stocks.data.token() {
-                        return Err(input_error("Export the current stock table"));
-                    }
-                } else if !stocks.change(operation, command) {
-                    return Err(input_error("Choose a valid stock action"));
-                }
-                return Site::for_panel(document, "DataTable")?.replace::<SERVER>(
-                    ctx,
-                    document,
-                    "DataTable",
-                );
+                return stock_command::<SERVER>(ctx, document, operation, command, value);
             }
         }
         if event.event_name == "viewport" && owns("DataTable", TABLE_VIEWPORT) {
@@ -473,37 +461,7 @@ fn rows<const SERVER: bool, T>(ctx: &Context, token: &str, event: &Interaction<T
             .ok_or_else(|| input_error("Search a named collection"))?;
             return update_collection_search::<SERVER>(ctx, document, key, value);
         }
-        let key = if owns("VirtualList", "virtual-list-restore")
-            || owns("VirtualList", "virtual-list-top")
-            || owns("VirtualList", "virtual-list-next")
-            || owns("VirtualList", "virtual-list-reset")
-            || owns("VirtualList", VIRTUAL_REGION)
-            || (value.starts_with("virtual-list-row-") && owns("VirtualList", value))
-        {
-            "VirtualList"
-        } else if value.starts_with("data-table-select-") && owns("DataTable", value) {
-            "DataTable"
-        } else if value.starts_with("list-item-") && owns("List", value) {
-            "List"
-        } else if match value.split_once(':').unwrap_or(("click", value)) {
-            ("choose", "root") => owns("Tree", "tree-select-item"),
-            ("expand" | "collapse", "tree-select-documents") => {
-                owns("Tree", "tree-select-documents-expansion")
-            }
-            (
-                operation,
-                row @ ("tree-select-documents" | "tree-select-brief" | "tree-select-notes"),
-            ) => match operation {
-                "context" => owns("Tree", &format!("{row}-context")),
-                "select" | "rename" | "click" => owns("Tree", row),
-                _ => false,
-            },
-            _ => false,
-        } {
-            "Tree"
-        } else {
-            "Pagination"
-        };
+        let key = collection_key(value, owns);
         let site = Site::for_panel(document, key)?;
         if key == "Pagination" {
             let page: usize = value
@@ -947,21 +905,7 @@ fn tree<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         .target()
         .and_then(|row| tree_actions::<SERVER>(state, ctx, row));
     let count = foundation_i18n::text!(ctx, "Commands: {count}", count = state.tree_command_count);
-    let result = state.tree_last.as_ref().map(|(choice, row)| {
-        let target = tree_target(ctx, row, matches!(choice, TreeCommand::CopyPath));
-        let message = match choice {
-            TreeCommand::Open => foundation_i18n::text!(ctx, "Open: {target}", target = target),
-            TreeCommand::Rename => foundation_i18n::text!(ctx, "Rename: {target}", target = target),
-            TreeCommand::CopyName => {
-                foundation_i18n::text!(ctx, "Copy Name: {target}", target = target)
-            }
-            TreeCommand::CopyPath => {
-                foundation_i18n::text!(ctx, "Copy Path: {target}", target = target)
-            }
-            TreeCommand::Delete => foundation_i18n::text!(ctx, "Delete: {target}", target = target),
-        };
-        foundation_ui_runtime::html! { <Text id="tree-last-action">{message}</Text> }
-    });
+    let result = tree_result(state, ctx);
     foundation_ui_runtime::html! {
         <Stack spacing="6">
             <Text id="tree-instructions">{instructions}</Text>
@@ -1227,3 +1171,73 @@ pub(super) const PANELS: &[Panel] = &[
         [render::<false>, render::<true>],
     ),
 ];
+
+fn collection_key(value: &str, owns: impl Fn(&'static str, &str) -> bool) -> &'static str {
+    if owns("VirtualList", "virtual-list-restore")
+        || owns("VirtualList", "virtual-list-top")
+        || owns("VirtualList", "virtual-list-next")
+        || owns("VirtualList", "virtual-list-reset")
+        || owns("VirtualList", VIRTUAL_REGION)
+        || (value.starts_with("virtual-list-row-") && owns("VirtualList", value))
+    {
+        "VirtualList"
+    } else if value.starts_with("data-table-select-") && owns("DataTable", value) {
+        "DataTable"
+    } else if value.starts_with("list-item-") && owns("List", value) {
+        "List"
+    } else if match value.split_once(':').unwrap_or(("click", value)) {
+        ("choose", "root") => owns("Tree", "tree-select-item"),
+        ("expand" | "collapse", "tree-select-documents") => {
+            owns("Tree", "tree-select-documents-expansion")
+        }
+        (
+            operation,
+            row @ ("tree-select-documents" | "tree-select-brief" | "tree-select-notes"),
+        ) => match operation {
+            "context" => owns("Tree", &format!("{row}-context")),
+            "select" | "rename" | "click" => owns("Tree", row),
+            _ => false,
+        },
+        _ => false,
+    } {
+        "Tree"
+    } else {
+        "Pagination"
+    }
+}
+
+fn tree_result(state: &State, ctx: &Ctx) -> Option<Html> {
+    state.tree_last.as_ref().map(|(choice, row)| {
+        let target = tree_target(ctx, row, matches!(choice, TreeCommand::CopyPath));
+        let message = match choice {
+            TreeCommand::Open => foundation_i18n::text!(ctx, "Open: {target}", target = target),
+            TreeCommand::Rename => foundation_i18n::text!(ctx, "Rename: {target}", target = target),
+            TreeCommand::CopyName => {
+                foundation_i18n::text!(ctx, "Copy Name: {target}", target = target)
+            }
+            TreeCommand::CopyPath => {
+                foundation_i18n::text!(ctx, "Copy Path: {target}", target = target)
+            }
+            TreeCommand::Delete => foundation_i18n::text!(ctx, "Delete: {target}", target = target),
+        };
+        foundation_ui_runtime::html! { <Text id="tree-last-action">{message}</Text> }
+    })
+}
+
+fn stock_command<const SERVER: bool>(
+    ctx: &Context,
+    document: &mut Document,
+    operation: &str,
+    command: &str,
+    value: &str,
+) -> ActionResult {
+    let stocks = &mut document.panel_state.collections.stocks;
+    if operation == "export" {
+        if stocks.on("loading") || value != stocks.data.token() {
+            return Err(input_error("Export the current stock table"));
+        }
+    } else if !stocks.change(operation, command) {
+        return Err(input_error("Choose a valid stock action"));
+    }
+    Site::for_panel(document, "DataTable")?.replace::<SERVER>(ctx, document, "DataTable")
+}

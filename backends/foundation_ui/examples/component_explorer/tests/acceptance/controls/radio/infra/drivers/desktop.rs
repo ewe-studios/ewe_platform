@@ -5,6 +5,7 @@ use super::super::super::protocol::{
 use crate::simulated_radio::{click, open};
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use gpui::{Bounds, Pixels, Size as ViewportSize};
+use std::future::{ready, Future};
 
 pub(in crate::radio) struct SimulatedRadio<const SERVER: bool> {
     driver: DesktopRadio,
@@ -126,10 +127,10 @@ fn orientation([first, second, third]: &[Bounds<Pixels>; 3]) -> Option<Orientati
 }
 
 impl RadioPanel for DesktopRadio {
-    async fn activate(&mut self, control: Control) -> bool {
+    fn activate(&mut self, control: Control) -> impl Future<Output = bool> {
         let activated = self.app.enter_named(control_name(control));
         self.app.redraw();
-        activated
+        ready(activated)
     }
 
     async fn filter_gallery(&mut self, query: &str) {
@@ -140,8 +141,8 @@ impl RadioPanel for DesktopRadio {
         click(&mut self.app, choice_name(choice));
     }
 
-    async fn focus_choice(&mut self, choice: Choice) -> bool {
-        self.app.focus_named(choice_name(choice))
+    fn focus_choice(&mut self, choice: Choice) -> impl Future<Output = bool> {
+        ready(self.app.focus_named(choice_name(choice)))
     }
 
     async fn press_key(&mut self, key: Key) {
@@ -162,8 +163,8 @@ impl RadioPanel for DesktopRadio {
         self.app.resize(viewport);
     }
 
-    async fn groups(&mut self) -> GroupReading {
-        GroupReading {
+    fn groups(&mut self) -> impl Future<Output = GroupReading> {
+        ready(GroupReading {
             choices: CHOICES.map(|choice| {
                 let name = choice_name(choice);
                 RenderedChoice {
@@ -174,10 +175,10 @@ impl RadioPanel for DesktopRadio {
             }),
             accessible: accessible_radios(&self.app),
             error: self.app.surface_error(),
-        }
+        })
     }
 
-    async fn layout(&mut self) -> LayoutReading {
+    fn layout(&mut self) -> impl Future<Output = LayoutReading> {
         let delivery = visible_bounds(
             &self.app,
             [Choice::Standard, Choice::Express, Choice::Pickup],
@@ -196,44 +197,49 @@ impl RadioPanel for DesktopRadio {
                     .all(|choice| choice.left() >= panel.left() && choice.right() <= panel.right())
             });
 
-        LayoutReading {
+        ready(LayoutReading {
             delivery: delivery.as_ref().and_then(orientation),
             billing: billing.as_ref().and_then(orientation),
             billing_fits_panel,
-        }
-    }
-
-    async fn descriptions(&mut self) -> [Description; 3] {
-        [
-            "radio-standard-description",
-            "radio-express-description",
-            "radio-pickup-description",
-        ]
-        .map(|name| Description {
-            text: self.app.named_text(name),
-            visible: self
-                .app
-                .named_bounds(name)
-                .is_some_and(|bounds| bounds.size.width > px(0.) && bounds.size.height > px(0.)),
         })
     }
 
-    async fn focus(&mut self) -> Option<Focus> {
-        let name = self.app.focused_name()?;
+    fn descriptions(&mut self) -> impl Future<Output = [Description; 3]> {
+        ready(
+            [
+                "radio-standard-description",
+                "radio-express-description",
+                "radio-pickup-description",
+            ]
+            .map(|name| Description {
+                text: self.app.named_text(name),
+                visible: self.app.named_bounds(name).is_some_and(|bounds| {
+                    bounds.size.width > px(0.) && bounds.size.height > px(0.)
+                }),
+            }),
+        )
+    }
+
+    fn focus(&mut self) -> impl Future<Output = Option<Focus>> {
+        let Some(name) = self.app.focused_name() else {
+            return ready(None);
+        };
         if name == control_name(Control::Card) {
-            return Some(Focus::Card);
+            return ready(Some(Focus::Card));
         }
-        CHOICES
-            .into_iter()
-            .find(|&choice| name == choice_name(choice))
-            .map(Focus::Choice)
+        ready(
+            CHOICES
+                .into_iter()
+                .find(|&choice| name == choice_name(choice))
+                .map(Focus::Choice),
+        )
     }
 
-    async fn preview_express_checked(&mut self) -> Option<bool> {
-        self.app.checked_flag(control_name(Control::PreviewExpress))
+    fn preview_express_checked(&mut self) -> impl Future<Output = Option<bool>> {
+        ready(self.app.checked_flag(control_name(Control::PreviewExpress)))
     }
 
-    async fn size_selected(&mut self, size: Size) -> Option<bool> {
-        self.app.selected_flag(size_name(size))
+    fn size_selected(&mut self, size: Size) -> impl Future<Output = Option<bool>> {
+        ready(self.app.selected_flag(size_name(size)))
     }
 }

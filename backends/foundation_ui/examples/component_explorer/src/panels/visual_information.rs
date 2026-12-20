@@ -116,7 +116,7 @@ impl Family for Visuals {
                     .1;
             }
             ("Badge", "count") => {
-                state.badge_count = Some(if state.unread() == 3 { 103 } else { 3 })
+                state.badge_count = Some(if state.unread() == 3 { 103 } else { 3 });
             }
             ("Badge", "clear") => state.badge_count = Some(0),
             ("Badge", "reset") => {
@@ -380,7 +380,7 @@ fn avatar_placeholders(size: AvatarSize) -> Html {
             .with_utility_classes(format!("avatar-fallback {}", size.class()))
             .render_inline(vec![DrawingMark {
                 name: id.to_owned(),
-                color: 0x5276B8FF,
+                color: 0x5276_B8FF,
                 stroke_width: 0.06,
                 commands,
             }])
@@ -615,101 +615,7 @@ enum BadgeSymbol {
 }
 
 fn badge_symbol(id: &str, symbol: BadgeSymbol, size: BadgeSize) -> Html {
-    use BadgeSymbol::{Asterisk, Bell, Check, Inbox, Star, Sun};
-    let (label, color, points): (_, _, &[[f32; 2]]) = match symbol {
-        Bell => (
-            "Bell",
-            0x5276B8FF,
-            &[
-                [0.15, 0.72],
-                [0.24, 0.56],
-                [0.27, 0.3],
-                [0.36, 0.18],
-                [0.5, 0.12],
-                [0.64, 0.18],
-                [0.73, 0.3],
-                [0.76, 0.56],
-                [0.85, 0.72],
-                [0.15, 0.72],
-                [0.4, 0.72],
-                [0.5, 0.88],
-                [0.6, 0.72],
-            ],
-        ),
-        Inbox => (
-            "Inbox tray",
-            0x5276B8FF,
-            &[
-                [0.1, 0.63],
-                [0.25, 0.2],
-                [0.75, 0.2],
-                [0.9, 0.63],
-                [0.9, 0.84],
-                [0.1, 0.84],
-                [0.1, 0.63],
-                [0.36, 0.63],
-                [0.42, 0.71],
-                [0.58, 0.71],
-                [0.64, 0.63],
-                [0.9, 0.63],
-            ],
-        ),
-        Check => ("", 0xFFFFFFFF, &[[0.1, 0.48], [0.36, 0.75], [0.89, 0.2]]),
-        Star => (
-            "",
-            0x463000FF,
-            &[
-                [0.5, 0.05],
-                [0.63, 0.34],
-                [0.96, 0.37],
-                [0.72, 0.59],
-                [0.79, 0.92],
-                [0.5, 0.75],
-                [0.21, 0.92],
-                [0.28, 0.59],
-                [0.04, 0.37],
-                [0.37, 0.34],
-                [0.5, 0.05],
-            ],
-        ),
-        Asterisk => (
-            "",
-            0xFFFFFFFF,
-            &[
-                [0.5, 0.05],
-                [0.5, 0.95],
-                [0.5, 0.5],
-                [0.1, 0.27],
-                [0.9, 0.73],
-                [0.5, 0.5],
-                [0.1, 0.73],
-                [0.9, 0.27],
-            ],
-        ),
-        Sun => (
-            "",
-            0xFFFFFFFF,
-            &[
-                [0.5, 0.04],
-                [0.61, 0.24],
-                [0.83, 0.17],
-                [0.76, 0.39],
-                [0.96, 0.5],
-                [0.76, 0.61],
-                [0.83, 0.83],
-                [0.61, 0.76],
-                [0.5, 0.96],
-                [0.39, 0.76],
-                [0.17, 0.83],
-                [0.24, 0.61],
-                [0.04, 0.5],
-                [0.24, 0.39],
-                [0.17, 0.17],
-                [0.39, 0.24],
-                [0.5, 0.04],
-            ],
-        ),
-    };
+    let (label, color, points) = symbol_path(symbol);
     let class = match (label.is_empty(), size) {
         (true, BadgeSize::Large) => "badge-symbol-lg",
         (true, BadgeSize::Medium) => "badge-symbol-md",
@@ -735,7 +641,7 @@ fn badge_symbol(id: &str, symbol: BadgeSymbol, size: BadgeSize) -> Html {
 
 fn badge_examples(size: BadgeSize) -> Html {
     use BadgeColor::{Blue, Cyan, Green, Red, Yellow};
-    use BadgeSymbol::{Asterisk, Bell, Check, Inbox, Star, Sun};
+    use BadgeSymbol::{Asterisk, Check, Star, Sun};
     let indicator = |id: &'static str, label: &'static str, color| {
         Badge::new(id, label).with_size(size).with_color(color)
     };
@@ -745,10 +651,7 @@ fn badge_examples(size: BadgeSize) -> Html {
             .with_icon_overlay()
             .render(portrait, BadgeContent::Icon(badge_symbol(id, symbol, size)))
     };
-    let bell = indicator("badge-bell-count", "3 notifications", Red)
-        .render(badge_symbol("badge-bell", Bell, size), badge_count(3));
-    let inbox = indicator("badge-inbox-count", "103 inbox messages", Red)
-        .render(badge_symbol("badge-inbox", Inbox, size), badge_count(103));
+    let (bell, inbox) = notification_badges(size);
     let first = indicator("badge-first-count", "3 messages for Sara Li", Red)
         .render(sara("badge-first-avatar"), badge_count(3));
     let second = indicator("badge-second-count", "103 messages for Alex Kim", Red).render(
@@ -963,54 +866,7 @@ fn chart_families(tuesday: u32, signed: Html, update: Html) -> Html {
         "area-stacked",
         vec![traffic_card("area-stacked", "Visitors", tuesday)],
     );
-    let pies = chart_group(
-        "pie",
-        vec![
-            pie_card(
-                "pie",
-                "Traffic Sources",
-                [
-                    ("Direct", 28.),
-                    ("Organic Search", 42.),
-                    ("Social", 12.),
-                    ("Referral", 10.),
-                    ("Email", 8.),
-                ],
-            ),
-            pie_card(
-                "pie-donut",
-                "Browser Share",
-                [
-                    ("Chrome", 63.),
-                    ("Safari", 19.),
-                    ("Edge", 9.),
-                    ("Firefox", 6.),
-                    ("Other", 3.),
-                ],
-            ),
-            pie_card(
-                "pie-pad-angle",
-                "Plan Mix",
-                [
-                    ("Free", 66.),
-                    ("Starter", 19.),
-                    ("Pro", 11.),
-                    ("Enterprise", 4.),
-                ],
-            ),
-            pie_card(
-                "pie-label",
-                "Revenue by Region",
-                [
-                    ("N. America", 38.),
-                    ("Europe", 27.),
-                    ("APAC", 20.),
-                    ("LatAm", 10.),
-                    ("Middle East", 5.),
-                ],
-            ),
-        ],
-    );
+    let pies = pie_charts();
     let radars = chart_group(
         "radar",
         vec![
@@ -1217,10 +1073,10 @@ fn bar_cards(tuesday: u32, signed: Html) -> Html {
 fn annual_charts() -> Html {
     #[derive(serde::Deserialize)]
     struct Reports {
-        list: [Report; 2],
+        list: [AnnualStatement; 2],
     }
     #[derive(serde::Deserialize)]
-    struct Report {
+    struct AnnualStatement {
         fiscal_year: u16,
         report: String,
         period: String,
@@ -1539,3 +1395,166 @@ pub(super) const PANELS: &[Panel] = &[
         [render::<false>, render::<true>],
     ),
 ];
+
+fn symbol_path(symbol: BadgeSymbol) -> (&'static str, u32, &'static [[f32; 2]]) {
+    use BadgeSymbol::{Asterisk, Bell, Check, Inbox, Star, Sun};
+    match symbol {
+        Bell => (
+            "Bell",
+            0x5276_B8FF,
+            &[
+                [0.15, 0.72],
+                [0.24, 0.56],
+                [0.27, 0.3],
+                [0.36, 0.18],
+                [0.5, 0.12],
+                [0.64, 0.18],
+                [0.73, 0.3],
+                [0.76, 0.56],
+                [0.85, 0.72],
+                [0.15, 0.72],
+                [0.4, 0.72],
+                [0.5, 0.88],
+                [0.6, 0.72],
+            ],
+        ),
+        Inbox => (
+            "Inbox tray",
+            0x5276_B8FF,
+            &[
+                [0.1, 0.63],
+                [0.25, 0.2],
+                [0.75, 0.2],
+                [0.9, 0.63],
+                [0.9, 0.84],
+                [0.1, 0.84],
+                [0.1, 0.63],
+                [0.36, 0.63],
+                [0.42, 0.71],
+                [0.58, 0.71],
+                [0.64, 0.63],
+                [0.9, 0.63],
+            ],
+        ),
+        Check => ("", 0xFFFF_FFFF, &[[0.1, 0.48], [0.36, 0.75], [0.89, 0.2]]),
+        Star => (
+            "",
+            0x4630_00FF,
+            &[
+                [0.5, 0.05],
+                [0.63, 0.34],
+                [0.96, 0.37],
+                [0.72, 0.59],
+                [0.79, 0.92],
+                [0.5, 0.75],
+                [0.21, 0.92],
+                [0.28, 0.59],
+                [0.04, 0.37],
+                [0.37, 0.34],
+                [0.5, 0.05],
+            ],
+        ),
+        Asterisk => (
+            "",
+            0xFFFF_FFFF,
+            &[
+                [0.5, 0.05],
+                [0.5, 0.95],
+                [0.5, 0.5],
+                [0.1, 0.27],
+                [0.9, 0.73],
+                [0.5, 0.5],
+                [0.1, 0.73],
+                [0.9, 0.27],
+            ],
+        ),
+        Sun => (
+            "",
+            0xFFFF_FFFF,
+            &[
+                [0.5, 0.04],
+                [0.61, 0.24],
+                [0.83, 0.17],
+                [0.76, 0.39],
+                [0.96, 0.5],
+                [0.76, 0.61],
+                [0.83, 0.83],
+                [0.61, 0.76],
+                [0.5, 0.96],
+                [0.39, 0.76],
+                [0.17, 0.83],
+                [0.24, 0.61],
+                [0.04, 0.5],
+                [0.24, 0.39],
+                [0.17, 0.17],
+                [0.39, 0.24],
+                [0.5, 0.04],
+            ],
+        ),
+    }
+}
+
+fn pie_charts() -> Html {
+    chart_group(
+        "pie",
+        vec![
+            pie_card(
+                "pie",
+                "Traffic Sources",
+                [
+                    ("Direct", 28.),
+                    ("Organic Search", 42.),
+                    ("Social", 12.),
+                    ("Referral", 10.),
+                    ("Email", 8.),
+                ],
+            ),
+            pie_card(
+                "pie-donut",
+                "Browser Share",
+                [
+                    ("Chrome", 63.),
+                    ("Safari", 19.),
+                    ("Edge", 9.),
+                    ("Firefox", 6.),
+                    ("Other", 3.),
+                ],
+            ),
+            pie_card(
+                "pie-pad-angle",
+                "Plan Mix",
+                [
+                    ("Free", 66.),
+                    ("Starter", 19.),
+                    ("Pro", 11.),
+                    ("Enterprise", 4.),
+                ],
+            ),
+            pie_card(
+                "pie-label",
+                "Revenue by Region",
+                [
+                    ("N. America", 38.),
+                    ("Europe", 27.),
+                    ("APAC", 20.),
+                    ("LatAm", 10.),
+                    ("Middle East", 5.),
+                ],
+            ),
+        ],
+    )
+}
+
+fn notification_badges(size: BadgeSize) -> (Html, Html) {
+    use BadgeColor::Red;
+    use BadgeSymbol::{Bell, Inbox};
+    let indicator = |id: &'static str, label: &'static str, color| {
+        Badge::new(id, label).with_size(size).with_color(color)
+    };
+    let bell = indicator("badge-bell-count", "3 notifications", Red)
+        .render(badge_symbol("badge-bell", Bell, size), badge_count(3));
+    let inbox = indicator("badge-inbox-count", "103 inbox messages", Red)
+        .render(badge_symbol("badge-inbox", Inbox, size), badge_count(103));
+
+    (bell, inbox)
+}

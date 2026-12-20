@@ -70,7 +70,7 @@ impl<'a, D: SwitchPanel> SwitchDsl<'a, D> {
             self.panel.press_space().await;
         }
         let count = self.panel.change_count().await;
-        self.then_the_count_is(count.as_deref(), settings.len() * 2);
+        Self::then_the_count_is(count.as_deref(), settings.len() * 2);
     }
 
     pub(super) async fn given_the_enabled_setting_has_its_initial_value(
@@ -95,7 +95,7 @@ impl<'a, D: SwitchPanel> SwitchDsl<'a, D> {
     pub(super) async fn given_the_setting_is_locked(&mut self, setting: Setting) {
         self.given_the_detail_is_open().await;
         let reading = self.read_setting(setting).await;
-        self.then_the_locked_value_remains(setting, &reading);
+        Self::then_the_locked_value_remains(setting, &reading);
     }
 
     pub(super) async fn given_the_size_examples_are_ready(&mut self, prior: &[Size]) {
@@ -124,14 +124,14 @@ impl<'a, D: SwitchPanel> SwitchDsl<'a, D> {
         self.given_the_preview_has_focus().await;
         self.panel.press_space().await;
         let preview = self.read_preview().await;
-        self.then_the_preview_is_on(&preview);
+        Self::then_the_preview_is_on(&preview);
     }
 
     pub(super) async fn given_large_is_selected_and_updates_are_on(&mut self) {
         self.given_the_preview_is_on().await;
         self.enter(Control::Detail).await;
         let reading = self.read_detail().await;
-        self.then_the_detail_shows_the_preview_change(&reading);
+        Self::then_the_detail_shows_the_preview_change(&reading);
         self.enter(Control::Size(Size::Large)).await;
         check_size(self.panel.selected(Size::Large).await, Size::Large);
     }
@@ -140,13 +140,13 @@ impl<'a, D: SwitchPanel> SwitchDsl<'a, D> {
         self.given_large_is_selected_and_updates_are_on().await;
         self.enter(Control::Back).await;
         let preview = self.read_preview().await;
-        self.then_the_preview_is_on_and_focus_returns_to_its_card(&preview);
+        Self::then_the_preview_is_on_and_focus_returns_to_its_card(&preview);
     }
 
     pub(super) async fn given_i_have_reopened_the_detail(&mut self) {
         self.enter(Control::Detail).await;
         let detail = self.read_detail().await;
-        self.then_large_and_the_change_count_remain(&detail);
+        Self::then_large_and_the_change_count_remain(&detail);
     }
 
     pub(super) async fn when_i_click_the_enabled_setting(
@@ -218,7 +218,6 @@ impl<'a, D: SwitchPanel> SwitchDsl<'a, D> {
     }
 
     pub(super) fn then_only_the_clicked_setting_changes(
-        &self,
         setting: Setting,
         reading: &SettingReading,
         enabled_values: [Option<bool>; ENABLED.len()],
@@ -230,7 +229,6 @@ impl<'a, D: SwitchPanel> SwitchDsl<'a, D> {
     }
 
     pub(super) fn then_the_setting_is_restored_and_keeps_focus(
-        &self,
         setting: Setting,
         reading: &SettingReading,
     ) {
@@ -239,28 +237,28 @@ impl<'a, D: SwitchPanel> SwitchDsl<'a, D> {
         assert!(reading.focused, "Keep focus on {setting:?}");
     }
 
-    pub(super) fn then_the_locked_value_remains(&self, setting: Setting, reading: &SettingReading) {
+    pub(super) fn then_the_locked_value_remains(setting: Setting, reading: &SettingReading) {
         check_value(reading.checked, initial_value(setting), setting);
         check_accessibility(reading, setting, initial_value(setting), true);
-        self.then_the_count_is(reading.count.as_deref(), 0);
+        Self::then_the_count_is(reading.count.as_deref(), 0);
     }
 
-    pub(super) fn then_keyboard_activation_is_rejected(&self, activated: bool) {
+    pub(super) fn then_keyboard_activation_is_rejected(activated: bool) {
         assert!(
             !activated,
             "Reject keyboard activation of the locked setting"
         );
     }
 
-    pub(super) fn then_the_click_adds_one_change(&self, reading: &SettingReading, index: usize) {
-        self.then_the_count_is(reading.count.as_deref(), index * 2 + 1);
+    pub(super) fn then_the_click_adds_one_change(reading: &SettingReading, index: usize) {
+        Self::then_the_count_is(reading.count.as_deref(), index * 2 + 1);
     }
 
-    pub(super) fn then_space_adds_one_change(&self, reading: &SettingReading, index: usize) {
-        self.then_the_count_is(reading.count.as_deref(), index * 2 + 2);
+    pub(super) fn then_space_adds_one_change(reading: &SettingReading, index: usize) {
+        Self::then_the_count_is(reading.count.as_deref(), index * 2 + 2);
     }
 
-    fn then_the_count_is(&self, actual: Option<&str>, expected: usize) {
+    fn then_the_count_is(actual: Option<&str>, expected: usize) {
         assert_eq!(
             actual,
             Some(format!("Accepted changes: {expected}").as_str()),
@@ -269,16 +267,15 @@ impl<'a, D: SwitchPanel> SwitchDsl<'a, D> {
     }
 
     pub(super) fn then_the_size_is_selected_and_the_value_stays_on(
-        &self,
         size: Size,
         reading: &SizeReading,
     ) {
         check_size(reading.selected, size);
         check_value(reading.destructive, true, Setting::Destructive);
-        self.then_the_count_is(reading.count.as_deref(), 1);
+        Self::then_the_count_is(reading.count.as_deref(), 1);
     }
 
-    pub(super) fn then_the_preview_is_on(&self, reading: &PreviewReading) {
+    pub(super) fn then_the_preview_is_on(reading: &PreviewReading) {
         assert_eq!(
             reading.checked,
             Some(true),
@@ -286,26 +283,23 @@ impl<'a, D: SwitchPanel> SwitchDsl<'a, D> {
         );
     }
 
-    pub(super) fn then_the_detail_shows_the_preview_change(&self, reading: &DetailReading) {
+    pub(super) fn then_the_detail_shows_the_preview_change(reading: &DetailReading) {
         assert_eq!(reading.status.as_deref(), Some("Product updates are on"));
-        self.then_the_count_is(reading.count.as_deref(), 1);
+        Self::then_the_count_is(reading.count.as_deref(), 1);
     }
 
-    pub(super) fn then_the_preview_is_on_and_focus_returns_to_its_card(
-        &self,
-        reading: &PreviewReading,
-    ) {
-        self.then_the_preview_is_on(reading);
+    pub(super) fn then_the_preview_is_on_and_focus_returns_to_its_card(reading: &PreviewReading) {
+        Self::then_the_preview_is_on(reading);
         assert!(reading.card_focused, "Return focus to the Switch card");
     }
 
-    pub(super) fn then_large_and_the_change_count_remain(&self, reading: &DetailReading) {
+    pub(super) fn then_large_and_the_change_count_remain(reading: &DetailReading) {
         check_size(reading.large_selected, Size::Large);
-        self.then_the_count_is(reading.count.as_deref(), 1);
+        Self::then_the_count_is(reading.count.as_deref(), 1);
     }
 
-    pub(super) fn then_the_defaults_return(&self, reading: &DetailReading) {
-        self.then_the_count_is(reading.count.as_deref(), 0);
+    pub(super) fn then_the_defaults_return(reading: &DetailReading) {
+        Self::then_the_count_is(reading.count.as_deref(), 0);
         check_value(reading.updates, false, Setting::Updates);
         check_value(reading.success, true, Setting::Success);
         check_size(reading.medium_selected, Size::Medium);

@@ -79,10 +79,10 @@ async fn read(
             .collect(),
         ..WindowRequest::default()
     };
-    evidence(driver.observe(request).await, required, absent)
+    evidence(&driver.observe(request).await, required, absent)
 }
 
-fn evidence(window: WindowObservation, required: &[Notice], absent: &[Notice]) -> AlertView {
+fn evidence(window: &WindowObservation, required: &[Notice], absent: &[Notice]) -> AlertView {
     let messages = required
         .iter()
         .map(|&notice| (notice, window.elements[notice.id()].text.clone()))
@@ -91,7 +91,7 @@ fn evidence(window: WindowObservation, required: &[Notice], absent: &[Notice]) -
     AlertView {
         messages,
         absent: absent.to_vec(),
-        banner_spacing: spacing(&window),
+        banner_spacing: spacing(window),
     }
 }
 
@@ -153,6 +153,6 @@ impl AlertDriver for DesktopDriver {
                     .is_some_and(|current| (current - previous_spacing).abs() > f64::EPSILON)
             })
             .await;
-        evidence(window, &banners, &[])
+        evidence(&window, &banners, &[])
     }
 }

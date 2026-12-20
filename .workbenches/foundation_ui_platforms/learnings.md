@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+Git can skip patch paths inside a nested source copy. The first Explorer test run used the earlier renderer.
+Compare the source files with the staged files before testing. Rebuild the test binary with the verified sources.
+
 The input formatter uses two class helpers only when the components feature is active.
 Apply the same feature condition to these helpers. The default build alone misses this problem.
 The browser behavior check compares the manifest with the runtime. Both must include the inline reveal action.

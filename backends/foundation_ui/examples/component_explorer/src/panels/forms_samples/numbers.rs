@@ -239,7 +239,7 @@ impl Numbers {
                 self.last_integer = n;
             }
         }
-        self.drafts[example as usize] = value.to_owned();
+        value.clone_into(&mut self.drafts[example as usize]);
     }
 }
 

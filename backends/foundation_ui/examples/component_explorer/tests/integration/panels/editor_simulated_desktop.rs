@@ -203,11 +203,11 @@ async fn locked_find_wraps_filters_and_preserves_source() {
             desktop.press_key(key);
         }
         assert_eq!(desktop.editor_find_count(field), Some((1, 8)));
-        assert!(highlighted(&mut desktop, first + 2, gpui::rgb(0x2457c5)));
+        assert!(highlighted(&mut desktop, first + 2, gpui::rgb(0x0024_57c5)));
         assert!(highlighted(
             &mut desktop,
             second + 2,
-            gpui::rgba(0x5689dd55)
+            gpui::rgba(0x5689_dd55)
         ));
         desktop.press_key("shift-enter");
         assert_eq!(desktop.editor_find_count(field), Some((8, 8)));
@@ -222,7 +222,7 @@ async fn locked_find_wraps_filters_and_preserves_source() {
         assert!(!highlighted(
             &mut desktop,
             second + 2,
-            gpui::rgba(0x5689dd55)
+            gpui::rgba(0x5689_dd55)
         ));
         for _ in 0..4 {
             desktop.press_key("backspace");
@@ -233,7 +233,11 @@ async fn locked_find_wraps_filters_and_preserves_source() {
             click(&mut desktop, arrow);
             assert_eq!(desktop.editor_find_count(field), Some((0, 0)));
         }
-        assert!(!highlighted(&mut desktop, first + 2, gpui::rgb(0x2457c5)));
+        assert!(!highlighted(
+            &mut desktop,
+            first + 2,
+            gpui::rgb(0x0024_57c5)
+        ));
         desktop.press_key("escape");
         assert_eq!(desktop.editor_find_count(field), None);
         assert!(desktop.find_button("Next match").is_none());

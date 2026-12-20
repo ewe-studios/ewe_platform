@@ -110,13 +110,13 @@ impl<'a, D: GalleryDetailPanel> GalleryDetailSpec<'a, D> {
             .gallery
             .when_attempting(Focus(SearchField(DetailRail)))
             .await;
-        GalleryDetail::<D>::then_input_is_rejected(result);
+        GalleryDetail::<D>::then_input_is_rejected(&result);
     }
 
     pub(super) async fn the_narrow_input_row_rejects_focus_and_leaves_back_focused(&mut self) {
         self.gallery.given_narrow_input_search_rejects_focus().await;
         let result = self.gallery.when_attempting(Focus(DetailRow(Input))).await;
-        GalleryDetail::<D>::then_input_is_rejected(result);
+        GalleryDetail::<D>::then_input_is_rejected(&result);
         self.gallery
             .then(&[Focused(Back), Shown(DetailHeading, true)])
             .await;
