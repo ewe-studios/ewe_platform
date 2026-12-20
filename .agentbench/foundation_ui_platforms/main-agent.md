@@ -742,3 +742,23 @@ Review confirms 118 unique stories, 14 source differences and no missing local l
 ## 172 · active
 
 The local and server motion reversal tests pass. Additional keyboard checks run. The owner approves live updates of the current desktop route.
+
+## 173 · active
+
+Live desktop passes 21 session tests. The Alert audit confirms padding and banner gap differences. Start the approved corrections.
+
+## 174 · active
+
+Alert passes all 32 Mac checks. Both delivery modes match at three widths. The shared preview includes Alert and Accordion. Continue the Kit review in order.
+
+## 175 · active
+
+AlertDialog audit confirms ten examples and one old confirmation. Three workers own product, native behavior and tests. Keep open dialog image checks separate.
+
+## 176 · active
+
+All 91 AlertDialog desktop checks pass after the last spacing correction. Three integration checks pass. The next Kit page is Attachment.
+
+## 177 · active
+
+The audit confirms one draft file and no published gallery tests. Separate workers implement desktop rendering, the five gallery sections and the acceptance checks.

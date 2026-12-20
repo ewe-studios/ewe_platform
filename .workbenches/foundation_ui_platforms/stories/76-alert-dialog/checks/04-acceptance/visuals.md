@@ -28,7 +28,7 @@ The section margin and stack gap each add 24 pixels. The group wraps children an
 Use dark text on white with a pale gray border. Only Delete Account has a red outline, red label and pale red fill.
 No trigger has an icon. Keep each label on one line at this width.
 
-All open states below come from source. No image shows an open dialog.
+The [ten Kit captures](kit/README.md) show each open dialog in a separate window.
 Dim the page. Center the white, rounded, shadowed surface horizontally. Start at one tenth of the usable window height.
 Use a one-pixel theme border and 16 pixels of inner space unless the section overrides it.
 Cap width and height inside the window margins. Wrap messages and scroll long content without losing the footer.
@@ -40,7 +40,7 @@ Use the Default Light danger red `#EF4444` and warning yellow `#EAB308` from the
 The default surface width is 448 pixels. Icon requests 320 pixels with `.w(px(320.))`.
 The styled AlertDialog stores that value in its style. The trigger copies the style and properties separately.
 The Dialog renderer applies `.w(width)` after `.refine_style(&self.style)` in `dialog.rs` lines 835–851.
-The test therefore expects the 448-pixel property. Verify this inference with an open Kit capture before accepting it.
+The [open permission prompt](kit/icon.png) measures 896 device pixels at double scale. Its logical width is 448 pixels.
 
 ## 1. Default
 
@@ -110,7 +110,7 @@ Replace the entire standard row with one full-width primary Sign in. It closes a
 
 Title “Update Available”. Body “A new version (v2.0.0) is available.This update includes new features and bug fixes.”
 
-Use a muted footer with equal-width outlined Later and primary Update. Later reports “Update postponed”. Update reports “Starting update...”.
+Use a muted row inside 16 pixels of white space. Give outlined Later and primary Update equal widths. Later reports “Update postponed”. Update reports “Starting update...”.
 
 ## 8. Keyboard
 
@@ -163,7 +163,7 @@ Allow two pixels of rounding for geometric comparisons. The paint checks use the
 6. Check the full viewport for a black overlay with opacity 13/255 (`#0000000D`). Keep the dialog above it.
 7. Inspect the footer away from buttons and rounded corners. Expect `#F5F5F5` with a single `#E5E5E5` top line one pixel high.
 8. Choose Cancel. Verify that the dimming disappears across the page and “Continuing to edit” appears once.
-9. Open Install Update. Inspect the same footer areas. Expect `#F5F5F5` without the top line.
+9. Open Install Update. Check the gap between the buttons for `#F5F5F5`. Expect white margins and no top line.
 10. Compare both captures at actual size. Reject paint that covers controls or stops short of the intended area.
 
 These colors come from Kit `default-theme.json` and `default-colors.json`. The image shows no overlay.

@@ -8,6 +8,7 @@ pub const MEDIA_FILES: &[&str] = &[
     "settings.svg",
     "eye.svg",
     "info.svg",
+    "triangle-alert.svg",
     "moon.svg",
     "inbox.svg",
     "chevron-up.svg",

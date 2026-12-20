@@ -65,9 +65,9 @@ The prompt closes without a discard action. For the negative example, Sync in pr
 
 ## Features and plans
 
-- [Base behavior](features/01-base.md) · [Proposed plan](plans/01-base.md)
-- [Styled component](features/02-styled-component.md) · [Proposed plan](plans/02-styled-component.md)
-- [Gallery acceptance](features/03-story.md) · [Proposed plan](plans/03-story.md)
+- [Base behavior](features/01-base.md) · [Plan](plans/01-base.md)
+- [Styled component](features/02-styled-component.md) · [Plan](plans/02-styled-component.md)
+- [Gallery acceptance](features/03-story.md) · [Plan](plans/03-story.md)
 
 ## Checks
 
@@ -80,7 +80,7 @@ Use the [Kit image list](checks/02-visual-reference/references.tsv) to verify th
 
 [Goal](../../GOAL.md) · [Reference examples](../../checks/explorer-coverage/07-dialogs.md#alertdialog)
 
-Kit registers `AlertDialogStory` for this component. The proposed plans need owner approval before implementation.
+Kit registers `AlertDialogStory` for this component. The owner approves the revised component plans.
 
 ### Related children and dependencies
 
@@ -93,5 +93,5 @@ Kit registers `AlertDialogStory` for this component. The proposed plans need own
 [Section measurements and open states](checks/04-acceptance/visuals.md) · [Local Kit image](../../design/explorer-review/reference/light/04-alertdialog.jpg)
 
 Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 39 scenarios.
-The light image shows seven full groups and part of Keyboard. Use source evidence for the remaining states.
+The light image shows seven full groups and part of Keyboard. Compare the [ten open prompts](checks/04-acceptance/kit/README.md) separately.
 The gallery reports choices through notifications. The Base check verifies that cancellation preserves application data.

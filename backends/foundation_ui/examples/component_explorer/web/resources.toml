@@ -107,6 +107,10 @@ name = "explorer-media/info.svg"
 path = "explorer-media/info.svg"
 
 [[resource]]
+name = "explorer-media/triangle-alert.svg"
+path = "explorer-media/triangle-alert.svg"
+
+[[resource]]
 name = "explorer-media/moon.svg"
 path = "explorer-media/moon.svg"
 
