@@ -29,6 +29,7 @@ use crate::shared::BoxFuture;
 
 use super::{connect_error_response, read_bounded_body, INDEX_BINDING, INDEX_PREFIX, LIST_PATH};
 
+pub(super) mod history;
 mod worker_cleanup;
 
 const RECORD_PREFIX: &str = "sbx:";
@@ -123,6 +124,12 @@ impl SandboxIndexObject {
                 Err(error) => return self.error_response(&request, error),
             };
             return self.mutate_worker_publication(request, id).await;
+        }
+        if path == history::MUTATION_PATH {
+            return self.mutate_history(request).await;
+        }
+        if history::is_history_path(&path) {
+            return self.history_rpc(request).await;
         }
         if matches!(
             path.as_str(),

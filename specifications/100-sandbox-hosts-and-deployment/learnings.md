@@ -2003,3 +2003,24 @@ Check the driver before stop. A Python container does not need provider cleanup.
 
 The saved alias test omits the personal host key from the simulated response. The client correctly rejects that incomplete response.
 The fixture must report the account, owner and plane. The negative case changes only the reported owner.
+
+## Verified host routing
+
+The corrected fixture confirms Linux routing on the [rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/50649758604).
+Issue #2720 is closed. Use the complete account, owner and plane key for each registration.
+The [remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) uses separate registered hosts.
+
+## Operation history and lost confirmations
+
+A client can send an event again after it loses the control plane response.
+The control plane accepts the same event and rejects changed details at the same sequence.
+Client evidence cannot mark a remote operation complete. A verified ready result can restore a missing selection event.
+Keep the original operation and workload on the task. A recovery claim cannot reopen a completed task.
+
+## Hosted update prerequisites
+
+The provider plane name comes from the verified owner binding. The local alias comes from the saved registration.
+The project template also contains a placeholder name. The operator rejects that name before a provider write.
+After the first session renewal, the operator reaches the account subdomain read and reports transport status zero.
+A provider settings read through a separate client succeeds. The transport failure alone does not identify its cause.
+A callback that ends without confirmation leaves the second session renewal unverified.

@@ -449,7 +449,7 @@ fn only_artifact_admission_streams_requests() {
 
     let mut router = Router::new();
     register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));
-    assert_eq!(router.len(), 30);
+    assert_eq!(router.len(), 34);
 
     let request_streams = |source: &'static str| {
         source
@@ -472,9 +472,9 @@ fn only_artifact_admission_streams_requests() {
     );
 }
 
-/// Receipt status and cleanup accept unary Connect requests on their registered routes.
+/// Receipt status, cleanup and operation history use registered unary procedures.
 #[test]
-fn workload_status_and_worker_cleanup_have_unary_procedures() {
+fn workload_and_task_operations_have_unary_procedures() {
     use foundation_context::Ctx;
     use foundation_netio::shared::http::{
         Proto, SendSafeBody, SimpleHeader, SimpleIncomingRequest, SimpleMethod, Status,
@@ -490,6 +490,33 @@ fn workload_status_and_worker_cleanup_have_unary_procedures() {
         (
             "WorkerCleanupAck",
             json!({"name": "fixture", "receipt": "0123456789ab"}),
+        ),
+        (
+            "TaskHistorySync",
+            json!({
+                "id": "0123456789abcdef",
+                "events": [],
+                "after_client_sequence": 0,
+                "after_server_sequence": 0,
+            }),
+        ),
+        ("TaskHistoryList", json!({"limit": 10})),
+        (
+            "TaskHistoryRecover",
+            json!({
+                "id": "0123456789abcdef",
+                "expected_revision": 1,
+                "action": "resume",
+                "claim": "fedcba9876543210",
+            }),
+        ),
+        (
+            "TaskHistoryRelease",
+            json!({
+                "id": "0123456789abcdef",
+                "expected_revision": 2,
+                "claim": "fedcba9876543210",
+            }),
         ),
     ] {
         let request = SimpleIncomingRequest::builder()

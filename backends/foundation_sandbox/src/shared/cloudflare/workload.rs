@@ -83,7 +83,7 @@ impl WorkloadOwner {
         &self.project
     }
 
-    pub(super) fn fingerprint(&self) -> &[u8; 32] {
+    pub(crate) fn fingerprint(&self) -> &[u8; 32] {
         &self.fingerprint
     }
 

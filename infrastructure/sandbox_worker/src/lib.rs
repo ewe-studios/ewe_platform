@@ -252,7 +252,10 @@ async fn handle_authorized(
     // Step 4: the target.
     match target {
         RouteTarget::Probe => probe_response(&env),
-        RouteTarget::List | RouteTarget::WorkloadPreflight | RouteTarget::WorkerCleanup => {
+        RouteTarget::List
+        | RouteTarget::WorkloadPreflight
+        | RouteTarget::WorkerCleanup
+        | RouteTarget::TaskHistory => {
             forward(&env, INDEX_BINDING, "index", &request, &body, None).await
         }
         RouteTarget::NewSandbox => {

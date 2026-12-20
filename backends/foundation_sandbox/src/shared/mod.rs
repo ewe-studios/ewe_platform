@@ -40,6 +40,8 @@ pub mod sequence;
 pub mod serde_helpers;
 pub mod services;
 pub mod spec;
+/// The durable operation history contract.
+pub mod task_history;
 pub mod unpack;
 pub mod user;
 /// Publish verified modules through an authenticated project authority.

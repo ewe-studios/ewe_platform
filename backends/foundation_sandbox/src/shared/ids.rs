@@ -81,6 +81,14 @@ macro_rules! hex_id {
 }
 
 hex_id!(
+    /// An operation record or recovery claim identifier.
+    TaskId,
+    16,
+    u64::MAX,
+    "task_id"
+);
+
+hex_id!(
     /// A sandbox identifier: 12 lower-case hexadecimal characters.
     SandboxId,
     12,

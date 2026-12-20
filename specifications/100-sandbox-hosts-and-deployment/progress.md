@@ -3017,4 +3017,26 @@ The dependency lint warning remains under #1257. Hosted verification remains ope
 
 The [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/50643818391/job/156269800105) passes 507 tests and fails one routing test.
 The corrected fixture reports each registered owner and checks rejection of a different owner. Both routing tests pass on macOS with the same feature set.
-The [named deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) describes the separate host checks. Linux verification remains pending.
+The [Linux rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/50649758604) verifies the corrected routing tests. Issue #2720 is closed.
+The [named deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) describes the separate host checks.
+
+## Operation history control plane
+
+The control plane records the authenticated caller and complete plane identity.
+Native and Cloudflare stores retain separate event sequences for the client and the control plane.
+The control plane saves each task change before it confirms the new sequence.
+Deployment records link verified receipts and selections. Recovery claims require the expected revision.
+A cancel claim can retire only its recorded inactive candidate.
+On macOS, the 42 control plane contract tests pass. The locked WebAssembly build check passes.
+The tests confirm event replay, claim exclusion, exact workload scope, and cancellation scope.
+The [task plan](../../.workbenches/sandbox-agent-closure/tasks/08-operation-history/task.md) defines the verification and remaining operations.
+
+## Hosted publication check on 20 December 2026
+
+On macOS, the first owner renews the session and lists workloads with the existing alias.
+The second callback ends without confirmation. Its saved registration stays in place.
+Both project bindings match the approved owners and plane keys. Preview addresses remain disabled.
+The local upload check preserves the metadata and updates the Worker module for each project.
+The first project update stops during the account subdomain read. Neither project receives a Worker write.
+The hosted four-format check remains open under #2666.
+See the [remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).

@@ -63,8 +63,8 @@ pub struct ControlService {
     #[cfg(all(unix, feature = "workload-delivery", feature = "images"))]
     image_builds: Arc<crate::native::images::build::admission::AcceptedImageBuilds>,
     control: Arc<dyn crate::shared::control::SandboxProvider>,
-    limits: crate::shared::limits::SandboxLimits,
-    host_identity: Option<crate::host_client::HostIdentity>,
+    pub(super) limits: crate::shared::limits::SandboxLimits,
+    pub(super) host_identity: Option<crate::host_client::HostIdentity>,
     guest_arch: Option<crate::shared::spec::GuestArch>,
     #[cfg(not(target_family = "wasm"))]
     log: Option<(
@@ -683,8 +683,10 @@ impl SandboxService for ControlService {
         requests: impl FuturesStream<Item = ConnectResult<crate::shared::guest_deploy::WorkloadUpload>>
             + Send,
     ) -> ConnectResult<Response<crate::shared::guest_deploy::WorkloadReceipt>> {
+        use super::history::{timestamp_ms, HistoryCall};
         use crate::native::workload_receive::WorkloadCaller;
         use crate::shared::guest_deploy::WorkloadUpload;
+        use crate::shared::task_history::{TaskEvidence, TaskOperation, TaskState, TaskStep};
 
         let owner = WorkloadCaller::from_call(&ctx, self.workload_caller.as_ref())
             .map_err(|error| self.connect_error(&error))?;
@@ -705,6 +707,33 @@ impl SandboxService for ControlService {
                 .into(),
             ));
         };
+        let id = crate::native::workload_receive::PendingWorkloads::new_receipt_id(host_ctx)
+            .map_err(|error| self.connect_error(&error))?;
+        let call = HistoryCall::from_rpc(&ctx).map_err(|error| self.connect_error(&error))?;
+        let history = if let Some(call) = call {
+            let history = self
+                .native_history(&ctx)
+                .map_err(|error| self.connect_error(&error))?;
+            history
+                .update(&call.id, None, |record| {
+                    record.confirm_call(
+                        &call,
+                        &[TaskOperation::Deploy, TaskOperation::Replace],
+                        &begin.requirements.name,
+                    )?;
+                    record.reserve_receipt(
+                        timestamp_ms(host_ctx),
+                        TaskEvidence::NativeReceipt {
+                            receipt: id.clone(),
+                        },
+                    )
+                })
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+            Some((history, call))
+        } else {
+            None
+        };
         let stage = storage
             .verify_upload(
                 host_ctx,
@@ -716,9 +745,98 @@ impl SandboxService for ControlService {
             )
             .await
             .map_err(|error| self.connect_error(&error))?;
-        self.pending_workloads
-            .issue(host_ctx, owner, begin, stage, &self.limits)
+        let receipt = self
+            .pending_workloads
+            .issue(host_ctx, id, owner, begin, stage, &self.limits)
             .await
+            .map_err(|error| self.connect_error(&error))?;
+        if let Some((history, call)) = history {
+            history
+                .update(&call.id, None, |record| {
+                    record.record(
+                        timestamp_ms(host_ctx),
+                        TaskStep::Stage,
+                        TaskState::Waiting,
+                        Some(TaskEvidence::NativeReceipt {
+                            receipt: receipt.id.clone(),
+                        }),
+                        None,
+                    )
+                })
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+        }
+        Ok(Response::new(receipt))
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    async fn task_history_sync(
+        &self,
+        ctx: RpcCtx,
+        request: Request<crate::shared::task_history::TaskHistorySyncRequest>,
+    ) -> ConnectResult<Response<crate::shared::task_history::TaskHistorySyncResponse>> {
+        let history = self
+            .native_history(&ctx)
+            .map_err(|error| self.connect_error(&error))?;
+        let result = history.sync(request.into_message()).await;
+        result
+            .map(Response::new)
+            .map_err(|error| self.connect_error(&error))
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    async fn task_history_list(
+        &self,
+        ctx: RpcCtx,
+        request: Request<crate::shared::task_history::TaskHistoryQuery>,
+    ) -> ConnectResult<Response<crate::shared::task_history::TaskHistoryPage>> {
+        let history = self
+            .native_history(&ctx)
+            .map_err(|error| self.connect_error(&error))?;
+        let result = history.list(request.into_message()).await;
+        result
+            .map(Response::new)
+            .map_err(|error| self.connect_error(&error))
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    async fn task_history_recover(
+        &self,
+        ctx: RpcCtx,
+        request: Request<crate::shared::task_history::TaskHistoryRecoverRequest>,
+    ) -> ConnectResult<Response<crate::shared::task_history::TaskHistorySnapshot>> {
+        let history = self
+            .native_history(&ctx)
+            .map_err(|error| self.connect_error(&error))?;
+        let result = {
+            let input = request.into_message();
+            let now = super::history::timestamp_ms(&ctx.ctx);
+            history
+                .update(&input.id, None, |row| row.recover(&input, now).cloned())
+                .await
+        };
+        result
+            .map(Response::new)
+            .map_err(|error| self.connect_error(&error))
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    async fn task_history_release(
+        &self,
+        ctx: RpcCtx,
+        request: Request<crate::shared::task_history::TaskHistoryReleaseRequest>,
+    ) -> ConnectResult<Response<crate::shared::task_history::TaskHistorySnapshot>> {
+        let history = self
+            .native_history(&ctx)
+            .map_err(|error| self.connect_error(&error))?;
+        let result = {
+            let input = request.into_message();
+            let now = super::history::timestamp_ms(&ctx.ctx);
+            history
+                .update(&input.id, None, |row| row.release(&input, now).cloned())
+                .await
+        };
+        result
             .map(Response::new)
             .map_err(|error| self.connect_error(&error))
     }
@@ -853,10 +971,14 @@ impl SandboxService for ControlService {
             >,
         >,
     > {
+        use super::history::{timestamp_ms, HistoryCall};
         use crate::native::workload_receive::{
             save_receipt_status, ActivationBudget, WorkloadCaller,
         };
         use crate::shared::guest_deploy::{WorkloadActivationEvent, WorkloadStatus};
+        use crate::shared::task_history::{
+            TaskEvidence, TaskOperation, TaskReason, TaskState, TaskStep,
+        };
         use futures::channel::mpsc;
 
         let owner = WorkloadCaller::from_call(&ctx, self.workload_caller.as_ref())
@@ -879,10 +1001,47 @@ impl SandboxService for ControlService {
         }
 
         let receipt = request.msg;
+        let call = HistoryCall::from_rpc(&ctx).map_err(|error| self.connect_error(&error))?;
+        let history = if let Some(call) = call {
+            let history = self
+                .native_history(&ctx)
+                .map_err(|error| self.connect_error(&error))?;
+            history
+                .update(&call.id, None, |record| {
+                    record.authorize_activation(&call, &receipt.id)
+                })
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+            Some((history, call))
+        } else {
+            None
+        };
         let (begin, stage, claim) = self
             .pending_workloads
             .claim(&host_ctx, &owner, &receipt)
             .map_err(|error| self.connect_error(&error))?;
+        if let Some((history, call)) = &history {
+            history
+                .update(&call.id, None, |record| {
+                    record.confirm_call(
+                        call,
+                        &[TaskOperation::Deploy, TaskOperation::Replace],
+                        &begin.requirements.name,
+                    )?;
+                    record.record(
+                        timestamp_ms(&host_ctx),
+                        TaskStep::Select,
+                        TaskState::Running,
+                        Some(TaskEvidence::NativeReceipt {
+                            receipt: receipt.id.clone(),
+                        }),
+                        None,
+                    )
+                })
+                .await
+                .map_err(|error| self.connect_error(&error))?;
+        }
+        let workload_name = begin.requirements.name.clone();
         save_receipt_status(
             &host_ctx,
             &receipt,
@@ -929,6 +1088,8 @@ impl SandboxService for ControlService {
             let receipt = receipt.clone();
             let owner = owner.clone();
             let service = status_service.clone();
+            let history = history.clone();
+            let workload_name = workload_name.clone();
             async move {
                 let status = match &event {
                     Ok(WorkloadActivationEvent::Ready(result)) => {
@@ -940,6 +1101,36 @@ impl SandboxService for ControlService {
                 save_receipt_status(&ctx, &receipt, owner, status)
                     .await
                     .map_err(|error| service.connect_error(&error))?;
+                if let Some((history, call)) = history {
+                    let (step, state, evidence, reason) = match &event {
+                        Ok(WorkloadActivationEvent::Ready(result)) => (
+                            TaskStep::Select,
+                            TaskState::Completed,
+                            Some(TaskEvidence::Selected {
+                                id: result.id.clone(),
+                                address: None,
+                            }),
+                            None,
+                        ),
+                        _ => (
+                            TaskStep::Reconcile,
+                            TaskState::Blocked,
+                            None,
+                            Some(TaskReason::ProviderOutcomeUnknown),
+                        ),
+                    };
+                    history
+                        .update(&call.id, None, |record| {
+                            record.confirm_call(
+                                &call,
+                                &[TaskOperation::Deploy, TaskOperation::Replace],
+                                &workload_name,
+                            )?;
+                            record.record(timestamp_ms(&ctx), step, state, evidence, reason)
+                        })
+                        .await
+                        .map_err(|error| service.connect_error(&error))?;
+                }
                 event
             }
         });
@@ -955,6 +1146,7 @@ impl SandboxService for ControlService {
     ) -> ConnectResult<Response<crate::shared::guest_deploy::WorkloadStatus>> {
         #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
         {
+            use super::history::{timestamp_ms, HistoryCall};
             use crate::native::workload_receive::WorkloadCaller;
             use crate::shared::guest_deploy::WorkloadStatus;
 
@@ -979,6 +1171,23 @@ impl SandboxService for ControlService {
                     .iter()
                     .any(|sandbox| sandbox.id == id && sandbox.state == super::SandboxState::Ready);
                 return Ok(Response::new(if active {
+                    let call =
+                        HistoryCall::from_rpc(&ctx).map_err(|error| self.connect_error(&error))?;
+                    if let Some(call) = call {
+                        self.native_history(&ctx)
+                            .map_err(|error| self.connect_error(&error))?
+                            .update(&call.id, None, |record| {
+                                record.confirm_selection(
+                                    &call,
+                                    &request.msg.id,
+                                    timestamp_ms(host_ctx),
+                                    result.id.clone(),
+                                    None,
+                                )
+                            })
+                            .await
+                            .map_err(|error| self.connect_error(&error))?;
+                    }
                     WorkloadStatus::Ready(result)
                 } else {
                     WorkloadStatus::Inactive(result)
@@ -1370,7 +1579,7 @@ impl SandboxRpcClient {
         let client = SandboxServiceClient::new(
             Arc::clone(&transport),
             authority,
-            ClientOptions::new().with_codec("json"),
+            Self::client_options(&ctx),
         )
         .expect("the JSON SandboxService client builds");
         Self {
@@ -1408,9 +1617,7 @@ impl SandboxRpcClient {
         let client = SandboxServiceClient::new(
             Arc::clone(&self.transport),
             &self.authority,
-            ClientOptions::new()
-                .with_codec("json")
-                .with_header("AUTHORIZATION".to_string(), header),
+            Self::client_options(&self.ctx).with_header("AUTHORIZATION".to_string(), header),
         )
         .expect("the JSON SandboxService client builds");
         Self {
@@ -1436,6 +1643,20 @@ impl SandboxRpcClient {
             .await
             .map(|response| response.msg)
             .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+    }
+
+    fn client_options(ctx: &Ctx) -> ClientOptions {
+        use crate::shared::task_history::{TaskClaim, TaskId, TASK_CLAIM_HEADER, TASK_ID_HEADER};
+
+        let options = ClientOptions::new().with_codec("json");
+        let options = match ctx.get::<TaskId>() {
+            Some(task) => options.with_header(TASK_ID_HEADER.to_string(), task.to_string()),
+            None => options,
+        };
+        match ctx.get::<TaskClaim>() {
+            Some(claim) => options.with_header(TASK_CLAIM_HEADER.to_string(), claim.0.to_string()),
+            None => options,
+        }
     }
 
     fn rpc_ctx(&self, timeout: Duration) -> RpcCtx {
@@ -1837,6 +2058,58 @@ impl crate::shared::control::SandboxProvider for SandboxRpcClient {
                 .worker_cleanup_ack(self.rpc_ctx(self.limits.rpc_timeout), Request::new(ack))
                 .await
                 .map(|_| ())
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    fn task_history_sync(
+        &self,
+        request: crate::shared::task_history::TaskHistorySyncRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::task_history::TaskHistorySyncResponse>> {
+        send_box(async move {
+            self.client
+                .task_history_sync(self.rpc_ctx(self.limits.rpc_timeout), Request::new(request))
+                .await
+                .map(|response| response.msg)
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    fn task_history_list(
+        &self,
+        request: crate::shared::task_history::TaskHistoryQuery,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::task_history::TaskHistoryPage>> {
+        send_box(async move {
+            self.client
+                .task_history_list(self.rpc_ctx(self.limits.rpc_timeout), Request::new(request))
+                .await
+                .map(|response| response.msg)
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    fn task_history_recover(
+        &self,
+        request: crate::shared::task_history::TaskHistoryRecoverRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::task_history::TaskHistorySnapshot>> {
+        send_box(async move {
+            self.client
+                .task_history_recover(self.rpc_ctx(self.limits.rpc_timeout), Request::new(request))
+                .await
+                .map(|response| response.msg)
+                .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+        })
+    }
+
+    fn task_history_release(
+        &self,
+        request: crate::shared::task_history::TaskHistoryReleaseRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::task_history::TaskHistorySnapshot>> {
+        send_box(async move {
+            self.client
+                .task_history_release(self.rpc_ctx(self.limits.rpc_timeout), Request::new(request))
+                .await
+                .map(|response| response.msg)
                 .map_err(|error| SandboxError::from_connect(error.current_context()).into())
         })
     }

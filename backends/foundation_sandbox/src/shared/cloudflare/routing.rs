@@ -67,6 +67,8 @@ pub enum RouteTarget {
     WorkloadPreflight,
     /// Cleanup ownership belongs to the project index.
     WorkerCleanup,
+    /// The project index stores authorized operation history.
+    TaskHistory,
     /// Claim one verified upload in the object that received it.
     WorkloadActivate(SandboxId),
     /// Read the existing receipt without activating a workload.
@@ -132,6 +134,10 @@ pub fn route(path: &str, body: &[u8]) -> SandboxResult<RouteTarget> {
             "List" => Ok(RouteTarget::List),
             "WorkloadPreflight" => Ok(RouteTarget::WorkloadPreflight),
             "WorkerCleanupClaim" | "WorkerCleanupAck" => Ok(RouteTarget::WorkerCleanup),
+            "TaskHistorySync" | "TaskHistoryList" | "TaskHistoryRecover" | "TaskHistoryRelease" => {
+                Ok(RouteTarget::TaskHistory)
+            }
+
             "WorkloadActivate" => Ok(RouteTarget::WorkloadActivate(scoped_id(body, "id")?)),
             "WorkloadStatus" => Ok(RouteTarget::WorkloadStatus(scoped_id(body, "id")?)),
             "Create" => Ok(RouteTarget::NewSandbox),

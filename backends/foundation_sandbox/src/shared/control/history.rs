@@ -1,0 +1,618 @@
+//! Apply authorized task changes before a store confirms them.
+
+use serde::{Deserialize, Serialize};
+
+use crate::shared::error::{SandboxError, SandboxResult};
+use crate::shared::task_history::{
+    TaskDescriptor, TaskEvent, TaskEvidence, TaskHistoryRecoverRequest, TaskHistoryReleaseRequest,
+    TaskHistorySnapshot, TaskHistorySyncRequest, TaskHistorySyncResponse, TaskId, TaskOperation,
+    TaskReason, TaskRecovery, TaskScope, TaskState, TaskStep, TaskWriter, TASK_HISTORY_VERSION,
+};
+
+/// Task and recovery claim metadata from one authenticated call.
+#[cfg(any(
+    all(target_family = "wasm", feature = "cloudflare"),
+    all(not(target_family = "wasm"), feature = "workload-delivery"),
+))]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct HistoryCall {
+    pub(crate) id: TaskId,
+    pub(crate) claim: Option<TaskId>,
+}
+
+#[cfg(any(
+    all(target_family = "wasm", feature = "cloudflare"),
+    all(not(target_family = "wasm"), feature = "workload-delivery"),
+))]
+impl HistoryCall {
+    pub(crate) fn from_rpc(ctx: &foundation_connectrpc::RpcCtx) -> SandboxResult<Option<Self>> {
+        use crate::shared::task_history::{TASK_CLAIM_HEADER, TASK_ID_HEADER};
+        use foundation_netio::shared::http::SimpleHeader;
+
+        let header = |name| {
+            ctx.request
+                .headers
+                .get(&SimpleHeader::custom(name))
+                .map(Vec::as_slice)
+        };
+        let parse = |values: Option<&[String]>| match values {
+            None => Ok(None),
+            Some([value]) => value.parse().map(Some).map_err(Into::into),
+            Some(_) => Err(invalid("task metadata must have one value")),
+        };
+        let id = parse(header(TASK_ID_HEADER))?;
+        let claim = parse(header(TASK_CLAIM_HEADER))?;
+        match id {
+            Some(id) => Ok(Some(Self { id, claim })),
+            None if claim.is_none() => Ok(None),
+            None => Err(invalid("a recovery claim requires a task")),
+        }
+    }
+}
+
+/// One immutable authenticated subject within the verified task scope.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct HistoryAuthority {
+    /// The independently verified transport and principal.
+    pub scope: TaskScope,
+    /// Stable internal subject reference used for authorization.
+    pub subject: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct RecoveryClaim {
+    id: TaskId,
+    action: TaskRecovery,
+    previous: TaskState,
+}
+
+/// A task row with its ordered event streams and active recovery claim.
+///
+/// A store saves this entire value atomically before it returns an acknowledgment.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HistoryRecord {
+    version: u8,
+    authority: HistoryAuthority,
+    snapshot: TaskHistorySnapshot,
+    client: Vec<TaskEvent>,
+    server: Vec<TaskEvent>,
+    claim: Option<RecoveryClaim>,
+    last_released_claim: Option<TaskId>,
+}
+
+impl HistoryRecord {
+    /// Create a task for the verified caller.
+    ///
+    /// # Errors
+    /// Rejects foreign authority and a task that names itself as parent.
+    pub fn new(descriptor: TaskDescriptor, authority: HistoryAuthority) -> SandboxResult<Self> {
+        if descriptor.scope != authority.scope {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        if descriptor.parent.as_ref() == Some(&descriptor.id) {
+            return Err(invalid("a task cannot be its own parent"));
+        }
+        Ok(Self {
+            version: TASK_HISTORY_VERSION,
+            authority,
+            snapshot: TaskHistorySnapshot {
+                descriptor,
+                revision: 1,
+                state: TaskState::Queued,
+                attempt: 1,
+                last_server_sequence: 0,
+            },
+            client: Vec::new(),
+            server: Vec::new(),
+            claim: None,
+            last_released_claim: None,
+        })
+    }
+
+    /// Verify the original authenticated scope and subject before use.
+    ///
+    /// # Errors
+    /// Rejects another caller and an unsupported stored version.
+    pub fn authorize(&self, authority: &HistoryAuthority) -> SandboxResult<()> {
+        if &self.authority != authority {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        if self.version != TASK_HISTORY_VERSION {
+            return Err(invalid("unsupported task record version"));
+        }
+        Ok(())
+    }
+
+    /// Get the last confirmed state after authority validation.
+    #[must_use]
+    pub fn snapshot(&self) -> &TaskHistorySnapshot {
+        &self.snapshot
+    }
+
+    /// Receive contiguous client events and replay each ordered stream.
+    ///
+    /// # Errors
+    /// Rejects conflicting evidence, a sequence gap, or a spoofed server event.
+    pub fn synchronize(
+        &mut self,
+        input: &TaskHistorySyncRequest,
+        window: usize,
+    ) -> SandboxResult<TaskHistorySyncResponse> {
+        if input.id != self.snapshot.descriptor.id
+            || input
+                .initial
+                .as_ref()
+                .is_some_and(|initial| initial != &self.snapshot.descriptor)
+        {
+            return Err(invalid(
+                "task descriptor conflicts with the saved descriptor",
+            ));
+        }
+        let server_cursor = cursor(input.after_server_sequence, self.server.len())?;
+        if input.events.len() > window {
+            return Err(invalid("task event batch exceeds the configured window"));
+        }
+
+        let mut pending = Vec::new();
+        for event in &input.events {
+            if event.task != input.id
+                || event.writer != TaskWriter::Client
+                || event.sequence == 0
+                || event
+                    .evidence
+                    .as_ref()
+                    .is_some_and(|evidence| !evidence.is_safe())
+            {
+                return Err(invalid("invalid client task event"));
+            }
+            let index = usize::try_from(event.sequence - 1)
+                .map_err(|_| invalid("task sequence exceeds the supported range"))?;
+            let previous = self.client.iter().chain(pending.iter().copied()).nth(index);
+            if let Some(previous) = previous {
+                if previous != event {
+                    return Err(invalid("conflicting event at the saved sequence"));
+                }
+                continue;
+            }
+            if index != self.client.len() + pending.len() {
+                return Err(invalid("client task sequence has a gap"));
+            }
+            let previous = pending.last().copied().or_else(|| self.client.last());
+            if event.attempt == 0
+                || event.attempt > self.snapshot.attempt
+                || previous.is_some_and(|previous| {
+                    previous.attempt > event.attempt || previous.state != event.previous
+                })
+            {
+                return Err(invalid(
+                    "client task event does not continue the saved state",
+                ));
+            }
+            pending.push(event);
+        }
+        let client_cursor = cursor(
+            input.after_client_sequence,
+            self.client.len() + pending.len(),
+        )?;
+        if !pending.is_empty() {
+            self.snapshot.revision += 1;
+            self.client.extend(pending.into_iter().cloned());
+        }
+        Ok(TaskHistorySyncResponse {
+            snapshot: self.snapshot.clone(),
+            acknowledged_client_sequence: self.client.len() as u64,
+            client_events: self.client[client_cursor..]
+                .iter()
+                .take(window)
+                .cloned()
+                .collect(),
+            events: self.server[server_cursor..]
+                .iter()
+                .take(window)
+                .cloned()
+                .collect(),
+        })
+    }
+
+    /// Validate the exact operation and target before a task starts a write.
+    ///
+    /// # Errors
+    /// Rejects a different target, operation, recovery claim or closed task.
+    pub fn authorize_operation(
+        &self,
+        id: &TaskId,
+        claim: Option<&TaskId>,
+        operations: &[TaskOperation],
+        workload: &crate::shared::ids::SlaveName,
+    ) -> SandboxResult<()> {
+        self.authorize_target(id, claim, operations, workload, false)?;
+        if matches!(
+            self.snapshot.state,
+            TaskState::Completed | TaskState::Canceled
+        ) {
+            return Err(invalid("task is closed"));
+        }
+        if self
+            .claim
+            .as_ref()
+            .is_some_and(|claim| claim.previous == TaskState::Running)
+        {
+            return Err(invalid("a control plane write is still unconfirmed"));
+        }
+        Ok(())
+    }
+
+    fn authorize_target(
+        &self,
+        id: &TaskId,
+        claim: Option<&TaskId>,
+        operations: &[TaskOperation],
+        workload: &crate::shared::ids::SlaveName,
+        is_confirmation: bool,
+    ) -> SandboxResult<()> {
+        let current_claim = self.claim.as_ref();
+        let confirms_original = is_confirmation
+            && claim.is_none()
+            && current_claim.is_some_and(|claim| claim.previous == TaskState::Running);
+        if &self.snapshot.descriptor.id != id
+            || !operations.contains(&self.snapshot.descriptor.operation)
+            || self.snapshot.descriptor.target.workload.as_ref() != Some(workload)
+            || (!confirms_original && current_claim.map(|current| &current.id) != claim)
+            || (!is_confirmation
+                && current_claim.is_some_and(|claim| claim.action == TaskRecovery::Cancel))
+        {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        Ok(())
+    }
+
+    #[cfg(any(
+        all(target_family = "wasm", feature = "cloudflare"),
+        all(not(target_family = "wasm"), feature = "workload-delivery"),
+    ))]
+    pub(crate) fn confirm_call(
+        &self,
+        call: &HistoryCall,
+        operations: &[TaskOperation],
+        workload: &crate::shared::ids::SlaveName,
+    ) -> SandboxResult<()> {
+        self.authorize_operation(&call.id, call.claim.as_ref(), operations, workload)
+    }
+
+    #[cfg(any(
+        all(target_family = "wasm", feature = "cloudflare"),
+        all(not(target_family = "wasm"), feature = "workload-delivery"),
+    ))]
+    pub(crate) fn confirm_selection(
+        &mut self,
+        call: &HistoryCall,
+        receipt: &str,
+        timestamp_ms: u64,
+        id: crate::shared::ids::SandboxId,
+        address: Option<String>,
+    ) -> SandboxResult<()> {
+        let workload = self
+            .snapshot
+            .descriptor
+            .target
+            .workload
+            .as_ref()
+            .ok_or(SandboxError::Unauthorized)?;
+        self.authorize_target(
+            &call.id,
+            call.claim.as_ref(),
+            &[TaskOperation::Deploy, TaskOperation::Replace],
+            workload,
+            true,
+        )?;
+        self.confirm_receipt(receipt)?;
+        self.record(
+            timestamp_ms,
+            TaskStep::Select,
+            TaskState::Completed,
+            Some(TaskEvidence::Selected { id, address }),
+            None,
+        )
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    pub(crate) fn authorize_activation(
+        &self,
+        call: &HistoryCall,
+        receipt: &str,
+    ) -> SandboxResult<()> {
+        let workload = self
+            .snapshot
+            .descriptor
+            .target
+            .workload
+            .as_ref()
+            .ok_or(SandboxError::Unauthorized)?;
+        self.confirm_call(
+            call,
+            &[TaskOperation::Deploy, TaskOperation::Replace],
+            workload,
+        )?;
+        self.confirm_receipt(receipt)
+    }
+
+    #[cfg(any(
+        all(target_family = "wasm", feature = "cloudflare"),
+        all(not(target_family = "wasm"), feature = "workload-delivery"),
+    ))]
+    pub(crate) fn confirm_receipt(&self, receipt: &str) -> SandboxResult<()> {
+        if self.server.iter().any(|event| match &event.evidence {
+            Some(
+                TaskEvidence::Receipt { receipt: saved }
+                | TaskEvidence::Provider { receipt: saved, .. },
+            ) => saved.as_str() == receipt,
+            Some(TaskEvidence::NativeReceipt { receipt: saved }) => saved == receipt,
+            _ => false,
+        }) {
+            return Ok(());
+        }
+        Err(SandboxError::Unauthorized.into())
+    }
+
+    #[cfg(any(
+        all(target_family = "wasm", feature = "cloudflare"),
+        all(not(target_family = "wasm"), feature = "workload-delivery"),
+    ))]
+    pub(crate) fn reserve_receipt(
+        &mut self,
+        timestamp_ms: u64,
+        evidence: TaskEvidence,
+    ) -> SandboxResult<()> {
+        if self
+            .server
+            .iter()
+            .any(|event| event.step == TaskStep::RecordIntent)
+        {
+            return Err(invalid("task already has a workload receipt"));
+        }
+        self.record(
+            timestamp_ms,
+            TaskStep::RecordIntent,
+            TaskState::Running,
+            Some(evidence),
+            None,
+        )
+    }
+
+    /// Check that a cancellation only requests its original inactive receipt.
+    ///
+    /// # Errors
+    /// Rejects the wrong task, claim, operation, target, or receipt.
+    pub fn authorize_cancel_cleanup(
+        &self,
+        id: &TaskId,
+        claim: Option<&TaskId>,
+        workload: &crate::shared::ids::SlaveName,
+        receipt: Option<&crate::shared::ids::SandboxId>,
+    ) -> SandboxResult<bool> {
+        self.authorize_target(
+            id,
+            claim,
+            &[TaskOperation::Deploy, TaskOperation::Replace],
+            workload,
+            true,
+        )?;
+        if self
+            .claim
+            .as_ref()
+            .is_none_or(|claim| claim.action != TaskRecovery::Cancel)
+        {
+            return Ok(false);
+        }
+        if self
+            .claim
+            .as_ref()
+            .is_some_and(|claim| claim.previous == TaskState::Running)
+            || self.snapshot.state == TaskState::Completed
+        {
+            return Err(invalid(
+                "cancellation cannot remove a candidate with an unconfirmed selection",
+            ));
+        }
+        let receipt =
+            receipt.ok_or_else(|| invalid("cancellation requires the exact inactive receipt"))?;
+        if !self.server.iter().any(|event| match &event.evidence {
+            Some(
+                TaskEvidence::Receipt { receipt: saved }
+                | TaskEvidence::Provider { receipt: saved, .. },
+            ) => saved == receipt,
+            _ => false,
+        }) {
+            return Err(SandboxError::Unauthorized.into());
+        }
+        Ok(true)
+    }
+
+    #[cfg(all(target_family = "wasm", feature = "cloudflare"))]
+    pub(crate) fn confirm_cancel_intent(
+        &self,
+        receipt: &crate::shared::ids::SandboxId,
+    ) -> SandboxResult<()> {
+        if self.server.iter().any(|event| {
+            event.step == TaskStep::Cleanup
+                && event.reason == Some(TaskReason::CancelRequested)
+                && event.evidence.as_ref()
+                    == Some(&TaskEvidence::Receipt {
+                        receipt: receipt.clone(),
+                    })
+        }) {
+            return Ok(());
+        }
+        Err(invalid(
+            "missing cancellation intent for the inactive receipt",
+        ))
+    }
+
+    /// Append a step observed by the control plane.
+    ///
+    /// # Errors
+    /// Rejects invalid evidence or an attempt to reopen a terminal task.
+    pub fn record(
+        &mut self,
+        timestamp_ms: u64,
+        step: TaskStep,
+        state: TaskState,
+        evidence: Option<TaskEvidence>,
+        reason: Option<TaskReason>,
+    ) -> SandboxResult<()> {
+        if evidence
+            .as_ref()
+            .is_some_and(|evidence| !evidence.is_safe())
+        {
+            return Err(invalid("invalid control plane task evidence"));
+        }
+        if self.server.last().is_some_and(|last| {
+            last.attempt == self.snapshot.attempt
+                && last.step == step
+                && last.state == state
+                && last.evidence == evidence
+                && last.reason == reason
+        }) {
+            return Ok(());
+        }
+        if matches!(
+            self.snapshot.state,
+            TaskState::Completed | TaskState::Canceled
+        ) {
+            return Err(invalid("task is closed"));
+        }
+        self.snapshot.revision += 1;
+        self.snapshot.last_server_sequence += 1;
+        self.server.push(TaskEvent {
+            task: self.snapshot.descriptor.id.clone(),
+            writer: TaskWriter::ControlPlane,
+            sequence: self.snapshot.last_server_sequence,
+            attempt: self.snapshot.attempt,
+            timestamp_ms,
+            step,
+            previous: self.snapshot.state,
+            state,
+            evidence,
+            reason,
+        });
+        self.snapshot.state = state;
+        Ok(())
+    }
+
+    /// Claim reconciliation at the expected revision.
+    ///
+    /// # Errors
+    /// Rejects a stale revision, closed task or another active claim.
+    pub fn recover(
+        &mut self,
+        input: &TaskHistoryRecoverRequest,
+        timestamp_ms: u64,
+    ) -> SandboxResult<&TaskHistorySnapshot> {
+        if input.id != self.snapshot.descriptor.id {
+            return Err(invalid("recovery task identifier differs"));
+        }
+        if let Some(claim) = &self.claim {
+            if claim.id == input.claim && claim.action == input.action {
+                return Ok(&self.snapshot);
+            }
+            return Err(invalid("another caller holds the recovery claim"));
+        }
+        if input.expected_revision != self.snapshot.revision {
+            return Err(invalid("task revision changed"));
+        }
+        let previous = self.snapshot.state;
+        if matches!(previous, TaskState::Completed | TaskState::Canceled) {
+            return Err(invalid("task is closed"));
+        }
+        if input.action == TaskRecovery::Retry {
+            if previous == TaskState::Running {
+                return Err(invalid("resume reconciliation for the unconfirmed write"));
+            }
+            self.snapshot.attempt = self
+                .snapshot
+                .attempt
+                .checked_add(1)
+                .ok_or_else(|| invalid("task attempt limit reached"))?;
+        }
+        // A claim begins reconciliation. It does not attest that a provider write failed.
+        self.record(
+            timestamp_ms,
+            TaskStep::Reconcile,
+            TaskState::Recovering,
+            None,
+            (input.action == TaskRecovery::Cancel).then_some(TaskReason::CancelRequested),
+        )?;
+        self.claim = Some(RecoveryClaim {
+            id: input.claim.clone(),
+            action: input.action,
+            previous,
+        });
+        Ok(&self.snapshot)
+    }
+
+    /// Release a claim after the caller reconciles its work.
+    ///
+    /// # Errors
+    /// Rejects stale or foreign claims.
+    pub fn release(
+        &mut self,
+        input: &TaskHistoryReleaseRequest,
+        timestamp_ms: u64,
+    ) -> SandboxResult<&TaskHistorySnapshot> {
+        if input.id != self.snapshot.descriptor.id {
+            return Err(invalid("recovery task identifier differs"));
+        }
+        if self.last_released_claim.as_ref() == Some(&input.claim) {
+            return Ok(&self.snapshot);
+        }
+        if input.expected_revision != self.snapshot.revision {
+            return Err(invalid("task revision changed"));
+        }
+        let claim = self
+            .claim
+            .as_ref()
+            .filter(|claim| claim.id == input.claim)
+            .ok_or_else(|| invalid("recovery claim does not match"))?;
+        if self.snapshot.state == TaskState::Running {
+            return Err(invalid("a control plane write is still unconfirmed"));
+        }
+        if self.snapshot.state == TaskState::Recovering {
+            self.record(
+                timestamp_ms,
+                TaskStep::Reconcile,
+                claim.previous,
+                None,
+                None,
+            )?;
+        } else {
+            self.snapshot.revision += 1;
+        }
+        self.claim = None;
+        self.last_released_claim = Some(input.claim.clone());
+        Ok(&self.snapshot)
+    }
+}
+
+pub(crate) fn timestamp_ms(ctx: &foundation_context::Ctx) -> u64 {
+    ctx.clock()
+        .wall_now()
+        .duration_since(foundation_compact::SystemTime::UNIX_EPOCH)
+        .ok()
+        .and_then(|duration| u64::try_from(duration.as_millis()).ok())
+        .unwrap_or_default()
+}
+
+fn cursor(sequence: u64, len: usize) -> SandboxResult<usize> {
+    usize::try_from(sequence)
+        .ok()
+        .filter(|sequence| *sequence <= len)
+        .ok_or_else(|| invalid("cursor is ahead of the saved task history"))
+}
+
+fn invalid(reason: &str) -> foundation_errstacks::ErrorTrace<SandboxError> {
+    SandboxError::InvalidSpec {
+        field: "task_history".into(),
+        reason: reason.into(),
+    }
+    .into()
+}

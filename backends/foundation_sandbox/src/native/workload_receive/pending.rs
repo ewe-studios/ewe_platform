@@ -74,21 +74,23 @@ struct Pending {
 }
 
 impl PendingWorkloads {
+    pub(crate) fn new_receipt_id(ctx: &Ctx) -> SandboxResult<String> {
+        let rng = ctx.rng();
+        let mut rng = rng
+            .lock()
+            .map_err(|error| io("generate workload receipt", &error))?;
+        Ok(format!("{:016x}{:016x}", rng.next_u64(), rng.next_u64()))
+    }
+
     pub(crate) async fn issue(
         self: &Arc<Self>,
         ctx: &Ctx,
+        id: String,
         owner: WorkloadCaller,
         begin: WorkloadBegin,
         stage: VerifiedWorkload,
         limits: &SandboxLimits,
     ) -> SandboxResult<WorkloadReceipt> {
-        let id = {
-            let rng = ctx.rng();
-            let mut rng = rng
-                .lock()
-                .map_err(|error| io("generate workload receipt", &error))?;
-            format!("{:016x}{:016x}", rng.next_u64(), rng.next_u64())
-        };
         let pair = crate::native::storage::NativeDeploymentStore::from_ctx(ctx)?;
         pair.repository().reserve_workload_receipt(&id).await?;
         let receipt = WorkloadReceipt::new(id.clone());
