@@ -93,5 +93,5 @@ Kit registers `AlertDialogStory` for this component. The owner approves the revi
 [Section measurements and open states](checks/04-acceptance/visuals.md) · [Local Kit image](../../design/explorer-review/reference/light/04-alertdialog.jpg)
 
 Compare all ten sections in Local and signed Server modes. Use fresh state for each of the 39 scenarios.
-The light image shows seven full groups and part of Keyboard. Use source evidence for the remaining states.
+The light image shows seven full groups and part of Keyboard. Compare the [ten open prompts](checks/04-acceptance/kit/README.md) separately.
 The gallery reports choices through notifications. The Base check verifies that cancellation preserves application data.

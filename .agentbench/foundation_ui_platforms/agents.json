@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1043,
+  "revision": 1044,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -296,9 +296,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own dialog-product for AlertDialog issue 2744. Verify story 76 in both desktop modes.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -405,8 +405,8 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 486,
-    "last_event": 198,
+    "sequence": 487,
+    "last_event": 199,
     "reviewed_through": 197,
     "remaining_work": "unknown",
     "events": [
@@ -416,6 +416,14 @@
         "status": "completed",
         "record": ".agentbench/foundation_ui_platforms/workers/dialog-host.md",
         "outcome": ".workbenches/foundation_ui_platforms/stories/76-alert-dialog/checks/04-acceptance/kit/README.md",
+        "revision": 1
+      },
+      {
+        "number": 199,
+        "name": "dialog-product",
+        "status": "completed",
+        "record": ".agentbench/foundation_ui_platforms/workers/dialog-product.md",
+        "outcome": ".workbenches/foundation_ui_platforms/stories/76-alert-dialog/checks/04-acceptance/desktop/results.md",
         "revision": 1
       }
     ]

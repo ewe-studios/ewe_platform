@@ -111,11 +111,12 @@ macro_rules! owned_workflow_examples {
             }
             ALERTDIALOG(Frames) {
                 _ => Activate(Panel(PanelName::AlertDialog)), [],
-                _ => Activate(AlertDialogOpen), [],
-                confirmation_keeps_the_alert_dialog_open =>
-                    Activate(AlertDialogConfirm), [Shown(AlertDialogModal, true)],
+                _ => Activate(AlertDialogDraft), [],
                 cancelling_the_alert_dialog_closes_it =>
-                    Activate(AlertDialogCancel), [Shown(AlertDialogModal, false)],
+                    Activate(AlertDialogCancel), [Shown(AlertDialogModal, false), Text(AlertDialogResult, "Continuing to edit")],
+                _ => Activate(AlertDialogSync), [],
+                confirmation_keeps_the_alert_dialog_open =>
+                    Activate(AlertDialogConfirm), [Shown(AlertDialogModal, true), Text(AlertDialogResult, "Cannot close: Process still running")],
             }
             DIALOG(Frames) {
                 _ => Activate(Panel(PanelName::Dialog)), [],
