@@ -419,6 +419,10 @@ node infrastructure/sandbox_worker/test/local-worker-publication.mjs
 The check simulates the provider route. Use no provider account or credentials.
 Expect a successful exit after it verifies receipt ownership, destination checks, and cleanup authorization.
 The macOS check passes with Wrangler 4.170.0. It verifies that cleanup protects the selected Worker.
+The route check retries only the recognized provider propagation responses.
+The service fetch returns an application status 404 with its original body.
+A pending replacement expires at its activation deadline. The current service stays selected.
+The check then claims and acknowledges cleanup for the inactive candidate.
 The check stops its local Worker on exit. [Publication fixture](../../../../infrastructure/sandbox_worker/test/local-worker-publication.mjs)
 
 ### Two-machine preview
