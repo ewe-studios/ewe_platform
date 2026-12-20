@@ -4,6 +4,7 @@
 
 The description wraps when it shares a row with Back. The extra line moves both frames down 21 points.
 Give the description its own row. Allow wrapping when the window narrows.
+Open the detail from the actual card to check return focus. Direct mounting omits the previous focus target.
 
 The published test rejects Current and requires Reset. Kit permits Current in Interactive.
 The native host marks the current page. The debug tree omits that attribute. The tests check the roles and labels.

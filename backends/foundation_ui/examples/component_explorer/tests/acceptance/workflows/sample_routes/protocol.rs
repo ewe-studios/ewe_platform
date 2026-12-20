@@ -76,7 +76,7 @@ pub(crate) enum Target {
     Breadcrumb,
     BreadcrumbCurrent,
     BreadcrumbDocuments,
-    BreadcrumbReset,
+    BreadcrumbProjects,
     BreadcrumbResult,
     Carousel,
     CarouselLoop,

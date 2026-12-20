@@ -806,3 +806,7 @@ The Breadcrumb review confirms issue 2588. The Mac lock still prevents the final
 ## 188 · active
 
 The updated preview contains the corrected header. The narrow Back focus check continues.
+
+## 189 · active
+
+The corrected header and narrow return focus pass in both modes. Sidebar checks continue.
