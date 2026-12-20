@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 439,
+  "revision": 443,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1772,6 +1772,28 @@
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
+    },
+    "sandbox_e2e_2710": {
+      "name": "sandbox_e2e_2710",
+      "record": "workers/sandbox_e2e_2710.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "The existing local_deployer worker investigates failed job 156269800105 for #2710. Diagnose the first failure and verify the repair.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1786,9 +1808,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 135,
-    "last_event": 80,
-    "reviewed_through": 80,
+    "sequence": 136,
+    "last_event": 81,
+    "reviewed_through": 81,
     "remaining_work": "blocked",
     "events": []
   },
@@ -1799,7 +1821,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 81,
+    "revision": 82,
     "resume_required": true,
     "pending": false,
     "history": [

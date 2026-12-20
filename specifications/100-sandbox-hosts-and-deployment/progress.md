@@ -3012,3 +3012,9 @@ The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy
 The client protects the selected receipt during cleanup and skips Worker cleanup for Python containers.
 On macOS, 202 native integration tests pass. The run excludes four external network tests. Sandbox lint passes with warnings denied.
 The dependency lint warning remains under #1257. Hosted verification remains open under #2666.
+
+## Saved host routing for issue #2720
+
+The [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/50643818391/job/156269800105) passes 507 tests and fails one routing test.
+The corrected fixture reports each registered owner and checks rejection of a different owner. Both routing tests pass on macOS with the same feature set.
+The [named deployment guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md) describes the separate host checks. Linux verification remains pending.

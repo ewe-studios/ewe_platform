@@ -1998,3 +1998,8 @@ The control plane rejects stop and kill for a pending candidate. Only explicit a
 The client compares the cleanup list with its saved selection before it removes any resource.
 A valid provider destination can still refer to the active Worker. Issue #2706 covers this case.
 Check the driver before stop. A Python container does not need provider cleanup. Issue #2707 covers this case.
+
+## Simulated host identities
+
+The saved alias test omits the personal host key from the simulated response. The client correctly rejects that incomplete response.
+The fixture must report the account, owner and plane. The negative case changes only the reported owner.

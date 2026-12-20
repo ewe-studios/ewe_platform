@@ -338,3 +338,7 @@ The provider checks pass and the remote branch contains the reviewed files. The 
 ## 81 · active
 
 The final native suite passes 202 tests and excludes four external network tests. Hosted checks need renewed owner sessions. Specification 77 needs a newer signed release.
+
+## 82 · active
+
+The test checks two matching owners and rejects a mismatched owner. The Mac passes both routing cases. The hosted Linux rerun follows the push.
