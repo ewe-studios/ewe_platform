@@ -1,6 +1,6 @@
 # Accordion — Styled component plan
 
-The original record lists approval on 15 December 2026. These revisions await review. Product work stays paused.
+The owner approves this revised plan and the Kit reference on 20 December 2026. Implement Accordion first.
 
 ## Test plan
 
@@ -11,7 +11,16 @@ The original record lists approval on 15 December 2026. These revisions await re
 
 ## Implementation plan
 
-Render the configured variant. Compare the visible result in light and dark themes.
-Record the scenario evidence against [the feature](../features/02-styled-component.md).
+[Issue 2727](https://github.com/ewe-studios/ewe_platform/issues/2727) tracks the difference between the previous sample and the Kit gallery.
 
-- [Kit visual references](../research/01-source.md#reference-images)
+1. Center each group at 480 pixels. Constrain the width to the available space on narrow screens.
+2. Apply Size, Icons and Bordered to Default only. Keep its answer inset when an icon appears.
+3. Keep the tinted custom frame, three icon tiles and outlined New label independent of Default.
+4. Compare actual captures with the [measurements](../checks/04-acceptance/visuals.md). Record any missing theme evidence.
+
+## Visual target
+
+![Kit Accordion with Default and Custom style](../../../design/explorer-review/reference/light/02-accordion.jpg)
+
+Use the [Kit source and images](../research/01-source.md#reference-images) for the initial state.
+Use the [gallery scenarios](../features/03-story.md#scenarios) for changes after an action.

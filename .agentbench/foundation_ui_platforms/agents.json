@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1013,
+  "revision": 1015,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -91,6 +91,50 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "accordion-desktop": {
+      "name": "accordion-desktop",
+      "record": "workers/accordion-desktop.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Bring Accordion desktop to the approved Kit reference under #2727.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/accordion_desktop",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "accordion-tests": {
+      "name": "accordion-tests",
+      "record": "workers/accordion-tests.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Bring Accordion tests to the approved Kit reference under #2727.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/accordion_tests",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -141,7 +185,7 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 472,
+    "sequence": 474,
     "last_event": 187,
     "reviewed_through": 187,
     "remaining_work": "ready",

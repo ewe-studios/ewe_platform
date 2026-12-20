@@ -1,5 +1,12 @@
 # Progress
 
+## Kit review and desktop implementation on 20 December 2026
+
+The owner approves the Kit work for all components. Update each plan with its reference before implementation.
+One worker checks the reviews against Kit. Separate workers implement and test each component after the audit.
+[Accordion](stories/52-accordion/plans/03-story.md) comes first. Its old example has three rows in one group.
+The [open issue](https://github.com/ewe-studios/ewe_platform/issues/2727) requires seven headers across two groups.
+
 ## Headless browser coverage on 20 December 2026
 
 [Issue 2721](https://github.com/ewe-studios/ewe_platform/issues/2721) tracks the tests that skip browser checks.

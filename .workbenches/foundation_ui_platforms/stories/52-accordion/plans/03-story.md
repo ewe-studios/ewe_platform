@@ -1,6 +1,6 @@
 # Accordion — Story plan
 
-The original record lists approval on 15 December 2026. These revisions await review. Product work stays paused.
+The owner approves this revised plan and the Kit reference on 20 December 2026. Implement Accordion first.
 
 ## Test plan
 
@@ -11,7 +11,18 @@ The original record lists approval on 15 December 2026. These revisions await re
 
 ## Implementation plan
 
-Open the example by its name. Use its visible controls and record each result.
-Record the scenario evidence against [the feature](../features/03-story.md).
+[Issue 2727](https://github.com/ewe-studios/ewe_platform/issues/2727) tracks the difference between the previous sample and the Kit gallery.
 
-- [Kit visual references](../research/01-source.md#reference-images)
+1. Replace the old three-row sample in `src/panels/navigation_samples.rs`. Keep the public Accordion entry.
+2. Place Size and Options above Default. Show all four questions and three Custom style settings in Kit order.
+3. Replace checks for the old sample with the [case mapping](../checks/04-acceptance/check.md#case-mapping).
+4. Verify 31 gallery examples through 36 checks per mode. Run both local and server delivery.
+5. Compare initial and changed states in the same theme. Save the actual captures separately from the Kit original.
+6. Report missing platform checks under the [release conditions](../../../RELEASE.md). Keep incomplete results open.
+
+## Visual target
+
+![Kit Accordion with Default and Custom style](../../../design/explorer-review/reference/light/02-accordion.jpg)
+
+Use the [Kit source and images](../research/01-source.md#reference-images) for the initial state.
+Use the [gallery scenarios](../features/03-story.md#scenarios) for changes after an action.
