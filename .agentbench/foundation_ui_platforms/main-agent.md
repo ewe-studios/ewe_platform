@@ -742,3 +742,7 @@ Review confirms 118 unique stories, 14 source differences and no missing local l
 ## 172 · active
 
 The local and server motion reversal tests pass. Additional keyboard checks run. The owner approves live updates of the current desktop route.
+
+## 173 · active
+
+Live desktop passes 21 session tests. The Alert audit confirms padding and banner gap differences. Start the approved corrections.
