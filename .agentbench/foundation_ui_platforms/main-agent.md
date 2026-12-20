@@ -846,3 +846,7 @@ All twelve Button frames match Kit in both modes. Continue the Save preview and 
 ## 198 · active
 
 All Button, Carousel and Date Picker checks pass across focused runs. Both clients connect. The Mac lock blocks live comparison for issue 2780.
+
+## 199 · active
+
+The three plans include the Kit references. Workers implement the Calendar gallery, shared controls and tests.

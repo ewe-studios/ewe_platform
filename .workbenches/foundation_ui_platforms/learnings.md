@@ -1,5 +1,9 @@
 # Findings
 
+## Calendar desktop on 20 December 2026
+
+Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.
+
 ## Button desktop on 20 December 2026
 
 The section count alone misses layout and behavior differences. Check the menus, joined borders and loading symbols separately.

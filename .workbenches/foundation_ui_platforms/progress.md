@@ -1,5 +1,10 @@
 # Progress
 
+## Calendar desktop on 20 December 2026
+
+The [Calendar audit](stories/37-calendar/plans/03-story.md#desktop-audit-for-issue-2781) covers three examples.
+Three workers address the gallery, shared controls and checks for issue 2781.
+
 ## Button desktop on 20 December 2026
 
 The [Button audit](stories/02-button/plans/03-story.md#desktop-audit-for-issue-2776) covers all twelve sections.
