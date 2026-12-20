@@ -161,6 +161,28 @@ final class RendererTests: XCTestCase {
     XCTAssertTrue(event.checked)
   }
 
+  @MainActor func testRapidSearchUsesFreshStateForTheLastQuery() async throws {
+    let store = NodeStore()
+    let core = CapturingCore()
+    let bridge = EventBridge(store: store, core: core)
+    let search = try XCTUnwrap(store.make(42, .searchInput, 0))
+    search.actions[.change] = "server:search"
+    search.state = Data([1])
+
+    let sent = expectation(description: "Send the first and latest queries")
+    sent.expectedFulfillmentCount = 2
+    core.invoked = {
+      search.state = Data([2])
+      sent.fulfill()
+    }
+    for query in ["A", "Av", "Ava", "Avatar"] {
+      bridge.send(.change, node: search.id, value: query)
+    }
+    await fulfillment(of: [sent], timeout: 2)
+    XCTAssertEqual(core.events.map(\.value), ["A", "Avatar"])
+    XCTAssertEqual(core.events.map(\.state), [Data([1]), Data([2])])
+  }
+
   @MainActor func testSwitchSendsOneChangeAndKeepsItsNamedIdentity() async throws {
     let store = NodeStore()
     let core = CapturingCore()

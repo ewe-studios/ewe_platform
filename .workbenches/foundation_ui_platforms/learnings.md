@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The field must ignore an older reply during editing. This change alone preserves the text but leaves incorrect results.
+Send the newest pending query after the previous response updates the action state.
+
 The mount example needs a Linux platform condition as well as a feature condition. Its setup does not mount a file system.
 Issue #2711 tracks the missing example operation.
 

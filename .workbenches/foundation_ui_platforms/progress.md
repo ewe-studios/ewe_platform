@@ -2,6 +2,10 @@
 
 ## Android bindings and strict Clippy checks
 
+The iPhone simulator passes six search unit tests. The rapid Avatar query passes twice on the local app and the paced query passes.
+The run uses the native archive from 16 December and the current Swift renderer on the iOS 27 simulator.
+This check covers the search field, the matching card title and clearing the query. It does not verify the preview or server delivery.
+
 All native targets and features pass strict Clippy on macOS. The executor passes 11 tests. The other focused targets pass 13 checks.
 The Linux checks continue. The Mac mount example reports that the host does not support the operation.
 
