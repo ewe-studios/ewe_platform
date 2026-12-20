@@ -12,6 +12,7 @@ const LARGE_WIDTH: f32 = 1568.0;
 #[derive(Clone, Copy)]
 pub(super) struct Viewport {
     pub(super) width: f32,
+    pub(super) height: f32,
     pub(super) dark: bool,
 }
 

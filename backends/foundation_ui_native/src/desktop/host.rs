@@ -711,6 +711,7 @@ enum AppearancePreference {
 struct Surface {
     view: DesktopView,
     popups: BTreeMap<String, Vec<u32>>,
+    toasts: std::cell::RefCell<Vec<AnyElement>>,
     overlay_input: overlay_input::State,
     color_preview: Option<color_input::Preview>,
     rating_hover: Option<u32>,
@@ -790,6 +791,7 @@ impl Surface {
     ) -> Self {
         Self {
             popups: view.popup_index(),
+            toasts: std::cell::RefCell::default(),
             overlay_input: overlay_input::State::default(),
             color_preview: None,
             rating_hover: None,
@@ -1115,6 +1117,7 @@ impl Surface {
     fn focus_node(&self, id: u32, window: &mut Window, cx: &mut Context<Self>) {
         let viewport = style::Viewport {
             width: window.viewport_size().width.into(),
+            height: window.viewport_size().height.into(),
             dark: self.is_dark(window),
         };
         if viewport_hidden_ancestor(self.view.root(), id, &self.utilities, viewport).is_some() {
@@ -1816,6 +1819,7 @@ impl Render for Surface {
         }
         let viewport = style::Viewport {
             width: window.viewport_size().width.into(),
+            height: window.viewport_size().height.into(),
             dark: self.is_dark(window),
         };
         let focused = self.focused_node(window);
@@ -2067,6 +2071,7 @@ impl Render for Surface {
                 cx,
             ))
             .children(modal)
+            .children(render_toasts(self.toasts.take()))
             .children(self.error.as_deref().map(render_error))
     }
 }
@@ -2135,6 +2140,20 @@ fn match_node_direction(
         .find_map(|child| match_node_direction(child, id, direction))
 }
 
+fn render_toasts(list: Vec<AnyElement>) -> Option<AnyElement> {
+    (!list.is_empty()).then(|| {
+        div()
+            .absolute()
+            .top_4()
+            .right_4()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .children(list)
+            .into_any_element()
+    })
+}
+
 fn render_modal(
     node: &DesktopNode,
     surface: &Surface,
@@ -2189,6 +2208,17 @@ fn render_modal(
             .iter()
             .filter_map(|child| element(child, surface, viewport, direction, cx)),
     );
+    let property = |key| style::value(node, &surface.utilities, key, viewport.dark);
+    let overlay = property("modal-overlay")
+        .and_then(|v| Rgba::try_from(v).ok())
+        .unwrap_or_else(|| gpui::rgba(0x261A_3161));
+    let margin = property("modal-margin")
+        .and_then(style::points)
+        .unwrap_or_default();
+    let top = property("modal-top-share")
+        .and_then(|value| value.parse::<f32>().ok())
+        .filter(|v| (0.0..1.0).contains(v))
+        .map(|v| px(viewport.height * v).max(margin));
     let layer = div()
         .id(("desktop-modal-layer", node.id() as usize))
         .absolute()
@@ -2197,23 +2227,33 @@ fn render_modal(
         .size_full()
         .flex()
         .occlude()
-        .bg(gpui::rgba(0x261A_3161));
+        .bg(overlay)
+        .p(margin);
     let edge = node
         .classes()
         .split_ascii_whitespace()
         .find(|class| matches!(*class, "sheet-start" | "sheet-end" | "sheet-bottom"));
-    let layer = match (edge, direction) {
-        (Some("sheet-bottom"), _) => layer.items_end().justify_center(),
-        (Some("sheet-start"), DesktopDirection::LeftToRight)
-        | (Some("sheet-end"), DesktopDirection::RightToLeft) => {
+    let layer = match (edge, direction, top) {
+        (Some("sheet-bottom"), _, _) => layer.items_end().justify_center(),
+        (Some("sheet-start"), DesktopDirection::LeftToRight, _)
+        | (Some("sheet-end"), DesktopDirection::RightToLeft, _) => {
             layer.items_center().justify_start()
         }
-        (Some("sheet-end"), DesktopDirection::LeftToRight)
-        | (Some("sheet-start"), DesktopDirection::RightToLeft) => {
+        (Some("sheet-end"), DesktopDirection::LeftToRight, _)
+        | (Some("sheet-start"), DesktopDirection::RightToLeft, _) => {
             layer.items_center().justify_end()
         }
+        (_, _, Some(offset)) => layer.pt(offset).items_start().justify_center(),
         _ => layer.items_center().justify_center(),
     };
+    let card = if property("modal-margin").is_some() || top.is_some() {
+        card.max_w((px(viewport.width) - margin * 2.).max(px(0.)))
+            .max_h((px(viewport.height) - top.unwrap_or(margin) - margin).max(px(0.)))
+    } else {
+        card
+    };
+    #[cfg(feature = "desktop-headless-tests")]
+    let card = headless::measure(surface, node, card.into_any_element());
     layer.child(card).into_any_element()
 }
 
@@ -2241,6 +2281,11 @@ fn element(
     };
     #[cfg(feature = "desktop-headless-tests")]
     let trigger = headless::measure(surface, node, trigger);
+    // Defer the notice until the host paints the page and the modal layer.
+    if style::value(node, &surface.utilities, "position", viewport.dark) == Some("toast") {
+        surface.toasts.borrow_mut().push(trigger);
+        return None;
+    }
     let Some((anchor, popup_ids)) = node
         .name()
         .and_then(|name| surface.popups.get(name).map(|ids| (name, ids)))
@@ -3259,6 +3304,10 @@ fn element_content(
         let scroll = view.flex().flex_col().min_h_0().min_w_0();
         let scroll = if super::keyboard::has_class(node, "choice-fixed-results") {
             scroll.flex_none()
+        } else if style::value(node, &surface.utilities, "scroll-sizing", viewport.dark)
+            == Some("content")
+        {
+            scroll.flex_shrink(1.0)
         } else {
             scroll.flex_1()
         };

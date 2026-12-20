@@ -1,5 +1,20 @@
 # Findings
 
+## Attachment behavior on 20 December 2026
+
+The Gallery keeps eight fixed Composer examples. Retry and Remove each show one notification.
+The Base workflow changes a real draft. Removal during retry must prevent a late result from restoring the file.
+The Composer row must scroll horizontally. Reducing chip widths to show every example would hide this behavior.
+
+## AlertDialog evidence on 20 December 2026
+
+The full Kit page shows seven groups and part of Keyboard. Separate captures show all ten open prompts.
+Each prompt measures 448 logical pixels across. The Update footer has a gray row inside a white margin.
+The permission message uses three lines. The 22.5 pixel line height and eight-pixel header gap reproduce the Kit height.
+The overlay and footer checks measure filled areas and individual border strips.
+The local drafts group four focus transitions in one test.
+Use a new prompt for each transition. Check its starting focus before sending the key.
+
 ## Alert measurements on 20 December 2026
 
 Measure the clear space between banner edges separately from the distance between two lines of text.

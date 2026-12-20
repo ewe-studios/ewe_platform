@@ -3,8 +3,8 @@
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui::components::overlays::{
-    Alert, AlertDialog, CloseReason, HoverCard, Notification, Popover, Progress, ProgressFormat,
-    Severity, Sheet, SheetEdge, Shimmer, Skeleton, Spinner, Tooltip,
+    Alert, HoverCard, Notification, Popover, Progress, ProgressFormat, Severity, Sheet, SheetEdge,
+    Shimmer, Skeleton, Spinner, Tooltip,
 };
 use foundation_ui_runtime::{
     action::{ActionError, ActionRegistry, RegistrationError},
@@ -26,7 +26,7 @@ use super::{
 )]
 pub(super) struct State {
     alerts: alert_examples::Examples,
-    confirmation: bool,
+    confirmation: alert_dialog_examples::Examples,
     hover_open: bool,
     notice_one: bool,
     notice_two: bool,
@@ -40,6 +40,8 @@ pub(super) struct State {
     tips: tooltip_examples::Examples,
 }
 
+#[path = "alert_dialog_examples.rs"]
+mod alert_dialog_examples;
 #[path = "alert_examples.rs"]
 mod alert_examples;
 #[path = "tooltip_examples.rs"]
@@ -58,9 +60,7 @@ impl Family for Samples {
         let state = &mut document.panel_state.overlays;
         match (key, command) {
             ("Alert", command) if state.alerts.change(command) => {}
-            ("AlertDialog", "open") => state.confirmation = true,
-            ("AlertDialog", "confirm") => return Ok(Update::Refresh(&["alert-dialog-modal"])),
-            ("AlertDialog", "cancel" | "reset") => state.confirmation = false,
+            ("AlertDialog", command) if state.confirmation.change(command) => {}
             ("HoverCard", "toggle") => state.hover_open = !state.hover_open,
             ("HoverCard", "reset") => state.hover_open = false,
             ("Notification", "first") if state.notice_one => {
@@ -134,43 +134,6 @@ fn cancel<const SERVER: bool>(key: &str, command: &str, label: impl Into<HtmlTex
     text.text = Some(label.into());
     button.children.push(text);
     button
-}
-
-fn confirmation<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let opener = control::<SERVER>(
-        "AlertDialog",
-        "open",
-        foundation_i18n::text!(ctx, "Open confirmation"),
-    );
-    let modal = state
-        .confirmation
-        .then(|| {
-            let mut dialog = AlertDialog::new(
-                "alert-dialog-modal",
-                foundation_i18n::text!(ctx, "Remove sample file?"),
-            );
-            dialog.open();
-            let _ = dialog.close(CloseReason::Confirm, |_| false);
-            let confirm = control::<SERVER>(
-                "AlertDialog",
-                "confirm",
-                foundation_i18n::text!(ctx, "Remove"),
-            );
-            let cancel = cancel::<SERVER>(
-                "AlertDialog",
-                "cancel",
-                foundation_i18n::text!(ctx, "Keep file"),
-            );
-            dialog.render(foundation_ui_runtime::html! {
-                <Stack spacing="8">
-                    <SheetTitle>Remove sample file?</SheetTitle>
-                    <Text>This sample protects the file from removal.</Text>
-                    {confirm}{cancel}
-                </Stack>
-            })
-        })
-        .flatten();
-    foundation_ui_runtime::html! { <Stack>{opener}{modal}</Stack> }
 }
 
 fn hover_card<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
@@ -1081,7 +1044,7 @@ fn render<const SERVER: bool>(
     let state = &document.panel_state.overlays;
     let content = match key {
         "Alert" => state.alerts.render::<SERVER>(),
-        "AlertDialog" => confirmation::<SERVER>(state, ctx),
+        "AlertDialog" => state.confirmation.render::<SERVER>(),
         "HoverCard" => hover_card::<SERVER>(state, ctx),
         "Notification" => notifications::<SERVER>(state, ctx),
         "Popover" => popover_examples::render::<SERVER>(&state.popover, site, ctx),
@@ -1114,7 +1077,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "AlertDialog",
         |ctx| foundation_i18n::text!(ctx, "AlertDialog"),
-        |ctx| foundation_i18n::text!(ctx, "Try a protected action, then cancel."),
+        |ctx| foundation_i18n::text!(ctx, "Require a response before the user can continue."),
         "interrupt-draft",
         Category::Dialogs,
         [render::<false>, render::<true>],
