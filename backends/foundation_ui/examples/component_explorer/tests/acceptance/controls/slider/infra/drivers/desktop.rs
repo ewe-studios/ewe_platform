@@ -3,6 +3,7 @@ use super::super::super::protocol::{
 };
 use crate::simulated_slider::{activate, catalog, choose};
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use std::future::{ready, Future};
 
 pub(crate) struct SimulatedSlider<const SERVER: bool>(DesktopSlider);
 
@@ -58,23 +59,23 @@ fn key_name(key: Key) -> &'static str {
 }
 
 impl SliderPanel for DesktopSlider {
-    async fn title(&mut self) -> Option<String> {
-        self.0.named_text("panel-title")
+    fn title(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text("panel-title"))
     }
 
-    async fn activate(&mut self, command: Command) -> bool {
-        activate(&mut self.0, command_name(command))
+    fn activate(&mut self, command: Command) -> impl Future<Output = bool> {
+        ready(activate(&mut self.0, command_name(command)))
     }
 
     async fn show_speed_preview(&mut self) {
         crate::type_into(&mut self.0, "component-search", "slider");
     }
 
-    async fn surface_error(&mut self) -> Option<String> {
-        self.0.surface_error()
+    fn surface_error(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.surface_error())
     }
 
-    async fn read(&mut self, readout: Readout) -> Option<String> {
+    fn read(&mut self, readout: Readout) -> impl Future<Output = Option<String>> {
         let name = match readout {
             Readout::Volume => "slider-volume-value",
             Readout::Price => "slider-price-value",
@@ -88,9 +89,11 @@ impl SliderPanel for DesktopSlider {
             Readout::Speed => "slider-speed-value",
             Readout::Level => "slider-level-value",
             Readout::PreviewSpeed => "gallery-slider-speed-value",
-            Readout::Month(month) => return self.0.named_text(&format!("slider-month-{month}")),
+            Readout::Month(month) => {
+                return ready(self.0.named_text(&format!("slider-month-{month}")))
+            }
         };
-        self.0.named_text(name)
+        ready(self.0.named_text(name))
     }
 
     async fn move_thumb(&mut self, track: Track, input: Input, readout: Readout) -> Movement {
@@ -109,24 +112,24 @@ impl SliderPanel for DesktopSlider {
         }
     }
 
-    async fn try_focus(&mut self, track: Track) -> bool {
-        self.0.focus_named(track_name(track))
+    fn try_focus(&mut self, track: Track) -> impl Future<Output = bool> {
+        ready(self.0.focus_named(track_name(track)))
     }
 
-    async fn options_are_open(&mut self) -> Option<bool> {
-        self.0.selected_flag(command_name(Command::Options))
+    fn options_are_open(&mut self) -> impl Future<Output = Option<bool>> {
+        ready(self.0.selected_flag(command_name(Command::Options)))
     }
 
-    async fn clipboard(&mut self) -> Option<String> {
-        self.0.clipboard_text()
+    fn clipboard(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.clipboard_text())
     }
 
-    async fn copy_confirmation(&mut self) -> Option<String> {
-        self.0.named_text("slider-copied")
+    fn copy_confirmation(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text("slider-copied"))
     }
 
-    async fn slider_card_has_focus(&mut self) -> bool {
-        self.0.focused_name().as_deref() == Some("Slider")
+    fn slider_card_has_focus(&mut self) -> impl Future<Output = bool> {
+        ready(self.0.focused_name().as_deref() == Some("Slider"))
     }
 
     async fn resize(&mut self, viewport: ViewportSize) {
@@ -137,12 +140,16 @@ impl SliderPanel for DesktopSlider {
         self.0.redraw();
     }
 
-    async fn track_layout(&mut self, track: Track) -> Option<TrackLayout> {
-        let panel = self.0.named_bounds("panel-content")?;
-        let track = self.0.named_bounds(track_name(track))?;
-        Some(TrackLayout {
+    fn track_layout(&mut self, track: Track) -> impl Future<Output = Option<TrackLayout>> {
+        let Some(panel) = self.0.named_bounds("panel-content") else {
+            return ready(None);
+        };
+        let Some(track) = self.0.named_bounds(track_name(track)) else {
+            return ready(None);
+        };
+        ready(Some(TrackLayout {
             vertical: track.size.height > track.size.width,
             within_panel: track.left() >= panel.left() && track.right() <= panel.right(),
-        })
+        }))
     }
 }

@@ -409,6 +409,11 @@ incremental = true
 [profile.uat]
 inherits = "dev"
 
+# Login tests run several full password hashes within one test deadline.
+# Optimize only Argon2 so the tests can use the production hash settings.
+[profile.uat.package.argon2]
+opt-level = 3
+
 [profile.dev.package."*"]
 opt-level = 0
 

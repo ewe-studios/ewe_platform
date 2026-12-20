@@ -40,7 +40,7 @@ impl<'a, D: DatePickerPanel> DatePickerSteps<'a, D> {
     }
 
     pub(super) async fn given(&mut self, example: &Example, prefix: &[Step]) {
-        self.then(&example.initial, None).await;
+        self.then(example.initial, None).await;
         for step in prefix {
             let result = self.when(step).await;
             self.then(step.then, result).await;

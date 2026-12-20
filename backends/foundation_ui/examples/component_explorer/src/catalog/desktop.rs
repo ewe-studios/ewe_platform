@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 
 use super::{panels, Button, Context, Document, Html, SelectPanel};
+use crate::document::Appearance;
 use foundation_ui_runtime::view::{typed_action_reference, RenderPlatform};
 
 /// The visible rail and cards come from the same filtered panel list.
@@ -69,7 +70,7 @@ where
 }
 
 pub(super) fn shell(state: &Document) -> &'static str {
-    if state.invert_appearance {
+    if matches!(state.appearance, Appearance::Inverted) {
         "gallery-shell gallery-opposite"
     } else {
         "gallery-shell"
@@ -94,7 +95,10 @@ impl<const SERVER: bool> RenderPlatform for ToggleTheme<SERVER> {
                 return Err(super::input_error("Choose the desktop theme control"));
             }
             state.check_event(target, &event)?;
-            state.invert_appearance = !state.invert_appearance;
+            state.appearance = match state.appearance {
+                Appearance::System => Appearance::Inverted,
+                Appearance::Inverted => Appearance::System,
+            };
             let class = shell(state);
             let view = foundation_ui_runtime::html! {
                 <Stack id="component-catalog" class={class}/>

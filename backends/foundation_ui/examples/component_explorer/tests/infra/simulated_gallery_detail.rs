@@ -2,6 +2,7 @@
 
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+use std::future::{ready, Future};
 
 use crate::gallery_detail::protocol::{
     Action, Component, GalleryDetailPanel, InputRejected, ScrollArea, Search, Target, WindowSize,
@@ -66,11 +67,11 @@ fn wheel(host: &mut HeadlessDesktop, area: ScrollArea) -> Result<(), InputReject
 }
 
 impl GalleryDetailPanel for SimulatedGalleryDetail {
-    async fn act(&mut self, action: Action) -> Result<(), InputRejected> {
+    fn act(&mut self, action: Action) -> impl Future<Output = Result<(), InputRejected>> {
         match action {
             Action::Enter(target) => {
                 if !self.host.enter_named(target_name(target)) {
-                    return Err(InputRejected);
+                    return ready(Err(InputRejected));
                 }
                 if matches!(target, Target::CatalogLink(Component::Input)) {
                     // Settle the Input detail before checking the rail or changing its viewport.
@@ -79,7 +80,7 @@ impl GalleryDetailPanel for SimulatedGalleryDetail {
             }
             Action::Focus(target) => {
                 if !self.host.focus_named(target_name(target)) {
-                    return Err(InputRejected);
+                    return ready(Err(InputRejected));
                 }
             }
             Action::SubmitSearch(search, query) => {
@@ -89,7 +90,7 @@ impl GalleryDetailPanel for SimulatedGalleryDetail {
                     query,
                 );
             }
-            Action::ScrollDown(area) => wheel(&mut self.host, area)?,
+            Action::ScrollDown(area) => return ready(wheel(&mut self.host, area)),
             Action::Resize(window) => {
                 let (width, height) = match window {
                     WindowSize::CompactShort => (640., 590.),
@@ -99,28 +100,32 @@ impl GalleryDetailPanel for SimulatedGalleryDetail {
                 self.host.resize(size(px(width), px(height)));
             }
         }
-        Ok(())
+        ready(Ok(()))
     }
 
-    async fn is_shown(&mut self, target: Target) -> bool {
-        self.host.named_bounds(target_name(target)).is_some()
+    fn is_shown(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.host.named_bounds(target_name(target)).is_some())
     }
 
-    async fn has_focus(&mut self, target: Target) -> bool {
-        self.host.focused_name().as_deref() == Some(target_name(target))
+    fn has_focus(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.host.focused_name().as_deref() == Some(target_name(target)))
     }
 
-    async fn rail_selection(&mut self, component: Component) -> Option<bool> {
-        self.host
-            .selected_flag(target_name(Target::DetailRow(component)))
+    fn rail_selection(&mut self, component: Component) -> impl Future<Output = Option<bool>> {
+        ready(
+            self.host
+                .selected_flag(target_name(Target::DetailRow(component))),
+        )
     }
 
-    async fn detail_heading(&mut self) -> Option<String> {
-        self.host.named_text(target_name(Target::DetailHeading))
+    fn detail_heading(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.host.named_text(target_name(Target::DetailHeading)))
     }
 
-    async fn query(&mut self, search: Search) -> Option<String> {
-        self.host
-            .named_value(target_name(Target::SearchField(search)))
+    fn query(&mut self, search: Search) -> impl Future<Output = Option<String>> {
+        ready(
+            self.host
+                .named_value(target_name(Target::SearchField(search))),
+        )
     }
 }

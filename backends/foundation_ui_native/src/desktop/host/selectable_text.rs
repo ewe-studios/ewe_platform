@@ -42,41 +42,16 @@ pub(super) fn is_text(node: &DesktopNode) -> bool {
         && node.text().is_some_and(|text| !text.is_empty())
 }
 
-pub(super) fn render(
-    view: Stateful<Div>,
-    node: &DesktopNode,
-    text: &str,
+fn selected_text(
     surface: &Surface,
-    dark: bool,
-    cx: &Context<Surface>,
-) -> AnyElement {
-    // A read-only source line shares a row with fixed gutters.
-    // Give the line the remaining width and leave vertical wheel input to the comparison.
-    let code = has_class(node, foundation_ui::components::editor::CODE_LINE_CLASS);
-    let view = if code {
-        view.flex()
-            .flex_row()
-            .flex_1()
-            .min_w_0()
-            .whitespace_nowrap()
-            .overflow_x_scroll()
-            .restrict_scroll_to_axis()
-    } else {
-        view
-    };
-    let styled = if code {
-        super::code_editor::styled_line(text, dark)
-    } else {
-        StyledText::new(text.to_owned())
-    };
-    let key = ButtonFocusKey::from(node);
-    let Some(handle) = surface.button_focus.get(&key) else {
-        return view.child(styled).into_any_element();
-    };
-    let styled = if let Some(range) = surface
+    key: &ButtonFocusKey,
+    text: &str,
+    styled: StyledText,
+) -> StyledText {
+    if let Some(range) = surface
         .text_selection
         .as_ref()
-        .and_then(|selection| selection.range(&key, text))
+        .and_then(|selection| selection.range(key, text))
     {
         StyledText::new(text.to_owned()).with_highlights([(
             range,
@@ -88,7 +63,29 @@ pub(super) fn render(
         )])
     } else {
         styled
+    }
+}
+
+pub(super) fn render(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    text: &str,
+    surface: &Surface,
+    dark: bool,
+    cx: &Context<Surface>,
+) -> AnyElement {
+    let code = has_class(node, foundation_ui::components::editor::CODE_LINE_CLASS);
+    let view = if code { source_line(view) } else { view };
+    let styled = if code {
+        super::code_editor::styled_line(text, dark)
+    } else {
+        StyledText::new(text.to_owned())
     };
+    let key = ButtonFocusKey::from(node);
+    let Some(handle) = surface.button_focus.get(&key) else {
+        return view.child(styled).into_any_element();
+    };
+    let styled = selected_text(surface, &key, text, styled);
     let layout = styled.layout().clone();
     let press_layout = layout.clone();
     let press_key = key.clone();
@@ -170,6 +167,18 @@ pub(super) fn render(
             cx.stop_propagation();
         }))
         .into_any_element()
+}
+
+// A read-only source line shares a row with fixed gutters.
+// Give the line the remaining width and leave vertical wheel input to the comparison.
+fn source_line(view: Stateful<Div>) -> Stateful<Div> {
+    view.flex()
+        .flex_row()
+        .flex_1()
+        .min_w_0()
+        .whitespace_nowrap()
+        .overflow_x_scroll()
+        .restrict_scroll_to_axis()
 }
 
 fn end_dragging(surface: &mut Surface, key: &ButtonFocusKey) {

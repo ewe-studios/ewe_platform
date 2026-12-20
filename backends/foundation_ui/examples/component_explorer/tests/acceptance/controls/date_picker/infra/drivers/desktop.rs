@@ -1,6 +1,7 @@
 //! Drive the Date Picker examples in either desktop delivery mode.
 
 use foundation_ui_native::desktop::HeadlessDesktop;
+use std::future::{ready, Future};
 
 use super::super::super::{
     dsl::Start,
@@ -69,10 +70,12 @@ fn target_name(target: Target) -> String {
 }
 
 impl DatePickerPanel for DesktopDatePicker {
-    async fn act(&mut self, action: Action) -> Option<bool> {
+    fn act(&mut self, action: Action) -> impl Future<Output = Option<bool>> {
         match action {
-            Action::Enter(target) => return Some(activate(&mut self.0, &target_name(target))),
-            Action::Focus(target) => return Some(self.0.focus_named(&target_name(target))),
+            Action::Enter(target) => {
+                return ready(Some(activate(&mut self.0, &target_name(target))))
+            }
+            Action::Focus(target) => return ready(Some(self.0.focus_named(&target_name(target)))),
             Action::ClickDay(picker, date) => click(&mut self.0, &day_name(picker, date)),
             Action::TypeBirthday(date) => {
                 crate::type_into(&mut self.0, picker_name(Picker::Birthday), date);
@@ -88,10 +91,10 @@ impl DatePickerPanel for DesktopDatePicker {
                 self.0.redraw();
             }
         }
-        None
+        ready(None)
     }
 
-    async fn display(&mut self, display: Display) -> Option<String> {
+    fn display(&mut self, display: Display) -> impl Future<Output = Option<String>> {
         let name = match display {
             Display::Value(picker) => format!("{}-value", picker_name(picker)),
             Display::Result => "date-picker-result".to_owned(),
@@ -99,22 +102,22 @@ impl DatePickerPanel for DesktopDatePicker {
             Display::TimeResult => "date-picker-time-result".to_owned(),
             Display::Changes => "date-picker-changes".to_owned(),
         };
-        self.0.named_text(&name)
+        ready(self.0.named_text(&name))
     }
 
-    async fn draft(&mut self, picker: Picker) -> Option<String> {
-        self.0.named_value(picker_name(picker))
+    fn draft(&mut self, picker: Picker) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_value(picker_name(picker)))
     }
 
-    async fn expanded(&mut self, picker: Picker) -> Option<bool> {
-        self.0.named_expanded(&target_name(Target::Open(picker)))
+    fn expanded(&mut self, picker: Picker) -> impl Future<Output = Option<bool>> {
+        ready(self.0.named_expanded(&target_name(Target::Open(picker))))
     }
 
-    async fn focused(&mut self, target: Target) -> bool {
-        self.0.focused_name().as_deref() == Some(target_name(target).as_str())
+    fn focused(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.0.focused_name().as_deref() == Some(target_name(target).as_str()))
     }
 
-    async fn can_focus(&mut self, target: Target) -> bool {
-        self.0.focus_named(&target_name(target))
+    fn can_focus(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.0.focus_named(&target_name(target)))
     }
 }

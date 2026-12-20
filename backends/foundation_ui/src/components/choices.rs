@@ -214,7 +214,7 @@ impl Rating {
     /// Show the current rating. Zero represents an unselected rating.
     #[must_use]
     pub fn render(&self, value: usize, enabled: bool) -> Html {
-        let mut group = choice_group(&self.name, &self.label, false);
+        let mut group = choice_group(self.name.clone(), &self.label, false);
         group.children.extend(
             self.options
                 .iter()
@@ -278,7 +278,7 @@ impl Stepper {
     /// Keep the current step selected in either layout axis.
     #[must_use]
     pub fn render(&self, current: &str, vertical: bool) -> Html {
-        let mut group = choice_group(&self.name, &self.label, vertical);
+        let mut group = choice_group(self.name.clone(), &self.label, vertical);
         group.children.extend(self.steps.iter().map(|step| {
             Radio::new(
                 step.name.clone(),
@@ -292,11 +292,11 @@ impl Stepper {
     }
 }
 
-fn choice_group(name: &Cow<'static, str>, label: &HtmlText, vertical: bool) -> Html {
+fn choice_group(name: Cow<'static, str>, label: &HtmlText, vertical: bool) -> Html {
     Html::view_element(
         "Stack",
         vec![
-            ("id".into(), name.clone().into()),
+            ("id".into(), name.into()),
             ("a11y_label".into(), label.clone()),
             ("class".into(), RADIO_GROUP_CLASS.into()),
             (
@@ -384,7 +384,7 @@ impl RadioGroup {
     /// Render the active value and the chosen layout axis.
     #[must_use]
     pub fn render(&self, selected: &str, vertical: bool) -> Html {
-        let mut group = choice_group(&self.name, &self.label, vertical);
+        let mut group = choice_group(self.name.clone(), &self.label, vertical);
         let selected = self
             .options
             .iter()

@@ -1,5 +1,70 @@
 # Progress
 
+## Android bindings and strict Clippy checks
+
+Authentication passes the full feature command on macOS. The runner reports 490 passes and two ignored live recovery tests.
+The corrected Explorer frames start at 271 pixels and measure 854 pixels across all 37 samples.
+Both modes match all 68 reference edges. Strict Clippy passes for Authentication, the native renderer and Explorer.
+The hosted run supplies Linux results. Issue #2691 tracks the key store compiler warning.
+
+The seven approved Explorer panels use the Kit layouts. Local and signed Server modes match all 68 measured horizontal edges at 1141 × 1399.
+All 359 named entries have the same labels and bounds in both modes. Two native interaction tests and nine focused headless tests pass.
+Strict Clippy passes with all Explorer features and targets. The desktop acceptance tests compile.
+The checks measure geometry. They do not verify every pixel. Some frames measure 855 pixels instead of 854.
+
+The package runner uses all features by default. The separate-features list names the features that run individually.
+The Linux plan selects all features for 143 packages. Four packages split incompatible features. Ten use special test profiles.
+All 25 planner tests and 91 script tests pass. Authentication starts one test command.
+[Issue 2622](https://github.com/ewe-studios/ewe_platform/issues/2622) tracks a server startup failure in that command.
+
+The owner approves seven revised Explorer plans on 20 December 2026.
+Implementation starts for Alert, Kbd, Pagination, Rating, Select, Tag and Tooltip.
+The owner requests all features together unless a feature must run separately.
+The Todo countdown and game pass in Chrome. Three software graphics runs pass.
+All four database browser cases and three Worker examples pass. The dedicated Docker jobs retain the three live host checks.
+The stream server passes all 338 reference cases. All eight parser tests pass.
+
+Gallery keeps the File button in the page during a synchronization status update.
+Chrome passes six startup cases, 40 repeated focus and click cases and 12 refresh and notification checks.
+The browser and WebAssembly targets pass strict Clippy on the Mac.
+
+Thirty focused tests pass for the package fixes. The clock check finds no violations.
+The Linux target passes the native file system and browser checks from the Mac.
+The default strict checks pass for seven packages. Selected feature combinations also pass.
+
+The hosted Plan and Android jobs pass at ed6d054c2. The wider package run exposes additional failures.
+The Mac passes nine browser tests and 20 mock session tests.
+The Linux target passes strict browser and desktop inspection checks from the Mac.
+The provider fixes pass focused checks. The default Hetzner suite passes 31 tests.
+The sandbox disconnect checks pass 20 consecutive runs. The guide shows when to verify the imported image.
+The desktop job still cannot find the planned controls. The revised product plans remain on hold.
+
+The Explorer web lockfile now includes num-traits. Both Plan commands pass on the Mac.
+The check covers all 46 nested lockfiles after Firecracker preparation.
+The Android build reads Cargo workspace data as a stream. The compiler message limit stays active.
+The Mac builds the framework and Todo libraries for arm64-v8a and x86_64.
+The Android test setup generates both libraries and the Kotlin binding.
+All 57 native task tests and two Todo tests pass. Both strict Clippy checks pass.
+The Mac tool rust-objcopy cannot load libLLVM.dylib. The local libraries keep debug information.
+
+The [Android job](https://github.com/ewe-studios/ewe_platform/actions/runs/50507939235/job/155845664185) reports missing drawing bindings.
+The generator updates nine Kotlin files. The second check and Android behavior check pass.
+Gradle compiles the binding and user interface modules. All 25 core tests pass on the Mac.
+The native renderer passes strict Clippy with all features. Android Greeting passes its strict feature check.
+The Mac passes all 81 desktop language tests. The native feature list contains 6337 combinations.
+The local checks cover selected combinations. They do not verify every combination.
+All three focused visual component checks pass.
+The drawing serializer now checks both writes. Strict Clippy passes for the traits library with all features.
+All 32 Foundation library feature combinations pass strict Clippy.
+The combined changes pass 108 library tests and 84 desktop checks on the Mac.
+The browser behavior manifest includes the inline reveal action. All 15 Node.js checks pass.
+All 43 Explorer feature combinations pass strict Clippy.
+All five packages pass the combined strict check with all features and targets.
+The combined build passes 11 focused tests for Editor, Editor Diff, slider colors and table exports.
+All 185 code and dependency files match the combined test copy.
+[Pull request 2673](https://github.com/ewe-studios/ewe_platform/pull/2673) tracks the hosted checks.
+Local redesign changes remain separate.
+
 ## Editor and Editor Diff review
 
 [Issue 2574](https://github.com/ewe-studios/ewe_platform/issues/2574) tracks both examples.

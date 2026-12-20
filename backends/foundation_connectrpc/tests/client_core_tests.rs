@@ -745,7 +745,7 @@ async fn caller_cancellation_stops_unary_get_and_post() {
             .await
             .expect_err("the caller already canceled");
         assert_eq!(error.current_context().code(), Code::Canceled);
-        assert!(transport.methods().is_empty());
+        assert_eq!(transport.methods(), [] as [SimpleMethod; 0]);
 
         let peer = transport.prepare();
         let ctx = RpcCtx::background();

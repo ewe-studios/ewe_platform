@@ -10,7 +10,8 @@ use foundation_ui_runtime::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Direction, GalleryItem, GalleryViewState, ImageId, ImageOrigin, MessageId, SyncStatus, Theme,
+    Direction, GalleryItem, GalleryMessage, GalleryViewState, ImageId, ImageOrigin, MessageId,
+    SyncStatus, Theme,
 };
 
 /// An action selected in the Gallery view.
@@ -106,30 +107,9 @@ impl GallerySurface<'_> {
             Theme::Dark => "Use light theme",
             Theme::Light => "Use dark theme",
         };
-        let (sync_class, sync_label) = match self.state.sync {
-            SyncStatus::Offline => ("sync offline", "Offline. Retry sync"),
-            SyncStatus::Syncing => ("sync syncing", "Syncing with server"),
-            SyncStatus::Synced => ("sync synced", "Synced. Sync now"),
-        };
         let file_menu = self.file_menu();
-        let notification = self.state.message.as_ref().map(|message| {
-            button(
-                "toast",
-                "toast",
-                &format!("{}. Dismiss notification", message.text),
-                &message.text,
-                &GalleryCommand::Dismiss(message.id),
-                true,
-            )
-        });
-        let refresh = button(
-            "sync",
-            sync_class,
-            sync_label,
-            "○",
-            &GalleryCommand::Refresh,
-            true,
-        );
+        let notification = self.state.message.as_ref().map(Self::notification);
+        let refresh = Self::sync_button(self.state.sync);
         let crescent = button(
             "theme",
             "toolbar-button crescent",
@@ -153,6 +133,33 @@ impl GallerySurface<'_> {
                 </Stack>
             </Stack>
         }
+    }
+
+    pub(crate) fn sync_button(sync: SyncStatus) -> Html {
+        let (sync_class, sync_label) = match sync {
+            SyncStatus::Offline => ("sync offline", "Offline. Retry sync"),
+            SyncStatus::Syncing => ("sync syncing", "Syncing with server"),
+            SyncStatus::Synced => ("sync synced", "Synced. Sync now"),
+        };
+        button(
+            "sync",
+            sync_class,
+            sync_label,
+            "○",
+            &GalleryCommand::Refresh,
+            true,
+        )
+    }
+
+    pub(crate) fn notification(message: &GalleryMessage) -> Html {
+        button(
+            "toast",
+            "toast",
+            &format!("{}. Dismiss notification", message.text),
+            &message.text,
+            &GalleryCommand::Dismiss(message.id),
+            true,
+        )
     }
 
     fn file_menu(&self) -> Html {

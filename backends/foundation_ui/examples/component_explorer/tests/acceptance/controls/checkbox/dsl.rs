@@ -190,7 +190,6 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
     }
 
     pub(super) fn then_the_option_is_visible_and_accepts_the_click(
-        &self,
         example: OptionExample,
         window: WindowExample,
         reading: &OptionClickReading,
@@ -218,7 +217,7 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
             self.given_the_option_has_its_default(other).await;
             self.given_the_option_changed_and_has_focus(other).await;
             let reading = self.when_i_press_space_on_the_option(other).await;
-            self.then_the_option_returns(other, &reading);
+            Self::then_the_option_returns(other, &reading);
         }
     }
 
@@ -246,7 +245,7 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
 
     pub(super) async fn given_the_option_changed_and_has_focus(&mut self, example: OptionExample) {
         let (reading, choices) = self.when_i_click_the_option(example).await;
-        self.then_only_the_clicked_option_changes(example, &reading, choices);
+        Self::then_only_the_clicked_option_changes(example, &reading, choices);
         self.focus(Target::Checkbox(example.checkbox())).await;
     }
 
@@ -271,7 +270,6 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
     }
 
     pub(super) fn then_only_the_clicked_option_changes(
-        &self,
         example: OptionExample,
         reading: &CheckboxReading,
         choices: [Option<bool>; OPTIONS.len()],
@@ -292,11 +290,7 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
         }
     }
 
-    pub(super) fn then_the_option_returns(
-        &self,
-        example: OptionExample,
-        reading: &CheckboxReading,
-    ) {
+    pub(super) fn then_the_option_returns(example: OptionExample, reading: &CheckboxReading) {
         check_flag(reading.checked, example.initial(), example.checkbox());
         check_count(reading.count.as_deref(), example.count_before_click() + 2);
     }
@@ -305,11 +299,11 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
         self.require_enter(Target::Components).await;
         self.panel.filter_catalog("check").await;
         let values = self.read_gallery().await;
-        self.then_the_gallery_selection_is(values, [false, false]);
+        Self::then_the_gallery_selection_is(values, [false, false]);
         self.focus(Target::Checkbox(Checkbox::PreviewNotes)).await;
         self.panel.press_space().await;
         let values = self.read_gallery().await;
-        self.then_the_gallery_selection_is(values, [true, false]);
+        Self::then_the_gallery_selection_is(values, [true, false]);
     }
 
     pub(super) async fn when_i_open_detail(&mut self) -> Option<String> {
@@ -324,8 +318,8 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
         (title, self.read_checkbox(Checkbox::All).await)
     }
 
-    pub(super) fn then_all_files_are_mixed(&self, title: Option<String>, all: &CheckboxReading) {
-        check_title(title.as_deref());
+    pub(super) fn then_all_files_are_mixed(title: Option<&str>, all: &CheckboxReading) {
+        check_title(title);
         check_accessibility(all, "All files", CheckState::Mixed, false);
         check_count(all.count.as_deref(), 1);
     }
@@ -333,7 +327,7 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
     async fn given_the_project_has_its_initial_selection(&mut self) {
         self.given_notes_are_selected_in_the_gallery().await;
         let (title, all) = self.when_i_open_detail_with_notes_selected().await;
-        self.then_all_files_are_mixed(title, &all);
+        Self::then_all_files_are_mixed(title.as_deref(), &all);
         let reading = self.read_project().await;
         check_project(&reading, CheckState::Mixed, INITIAL_PROJECT, 1);
     }
@@ -343,7 +337,7 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
         for prior in PROJECT_STEPS.into_iter().take_while(|step| *step != next) {
             self.focus_for_project_step(prior).await;
             let reading = self.when_i_change_the_project(prior).await;
-            self.then_the_project_shows_the_new_selection(prior, &reading);
+            Self::then_the_project_shows_the_new_selection(prior, &reading);
         }
         self.focus_for_project_step(next).await;
     }
@@ -354,17 +348,17 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
         let reading = self
             .when_i_change_the_project(ProjectStep::SelectReadme)
             .await;
-        self.then_the_project_shows_the_new_selection(ProjectStep::SelectReadme, &reading);
+        Self::then_the_project_shows_the_new_selection(ProjectStep::SelectReadme, &reading);
     }
 
     pub(super) async fn given_i_reopened_the_project(&mut self) {
         self.given_all_project_files_are_selected().await;
         let values = self.when_i_go_back_to_the_gallery().await;
-        self.then_the_gallery_selection_is(values, [true, false]);
+        Self::then_the_gallery_selection_is(values, [true, false]);
         let title = self.when_i_open_detail().await;
         check_title(title.as_deref());
         let reading = self.read_project().await;
-        self.then_the_project_shows_the_new_selection(ProjectStep::SelectReadme, &reading);
+        Self::then_the_project_shows_the_new_selection(ProjectStep::SelectReadme, &reading);
     }
 
     async fn focus_for_project_step(&mut self, step: ProjectStep) {
@@ -381,7 +375,6 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
     }
 
     pub(super) fn then_the_project_shows_the_new_selection(
-        &self,
         step: ProjectStep,
         reading: &ProjectReading,
     ) {
@@ -394,8 +387,8 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
         self.read_gallery().await
     }
 
-    pub(super) fn then_the_gallery_keeps_only_notes_selected(&self, values: [Option<bool>; 2]) {
-        self.then_the_gallery_selection_is(values, [true, false]);
+    pub(super) fn then_the_gallery_keeps_only_notes_selected(values: [Option<bool>; 2]) {
+        Self::then_the_gallery_selection_is(values, [true, false]);
     }
 
     pub(super) async fn when_i_reset_the_project(&mut self) -> (ProjectReading, Option<bool>) {
@@ -407,7 +400,6 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
     }
 
     pub(super) fn then_the_initial_files_are_restored(
-        &self,
         reading: &ProjectReading,
         notes: Option<bool>,
     ) {
@@ -418,13 +410,13 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
     pub(super) async fn given_the_checkbox_is_locked(&mut self, example: LockedExample) {
         self.given_the_detail_is_open().await;
         let reading = self.read_checkbox(example.checkbox()).await;
-        self.then_the_locked_value_remains(example, &reading);
+        Self::then_the_locked_value_remains(example, &reading);
     }
 
     pub(super) async fn given_i_clicked_a_locked_checkbox(&mut self, example: LockedExample) {
         self.given_the_checkbox_is_locked(example).await;
         let reading = self.when_i_click_the_locked_checkbox(example).await;
-        self.then_the_locked_value_remains(example, &reading);
+        Self::then_the_locked_value_remains(example, &reading);
     }
 
     pub(super) async fn when_i_click_the_locked_checkbox(
@@ -443,18 +435,14 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
         (accepted, self.read_checkbox(example.checkbox()).await)
     }
 
-    pub(super) fn then_enter_is_rejected(&self, accepted: bool) {
+    pub(super) fn then_enter_is_rejected(accepted: bool) {
         assert!(
             !accepted,
             "Reject keyboard activation of the locked checkbox"
         );
     }
 
-    pub(super) fn then_the_locked_value_remains(
-        &self,
-        example: LockedExample,
-        reading: &CheckboxReading,
-    ) {
+    pub(super) fn then_the_locked_value_remains(example: LockedExample, reading: &CheckboxReading) {
         let checked = example != LockedExample::Clear;
         check_flag(reading.checked, checked, example.checkbox());
         check_accessibility(reading, example.label(), boolean_state(checked), true);
@@ -464,14 +452,14 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
     pub(super) async fn given_the_size_example_is_ready_for(&mut self, next: Size) {
         self.given_the_detail_is_open().await;
         let reading = self.read_size(Size::Medium).await;
-        self.then_the_default_size_and_value_return(&reading);
+        Self::then_the_default_size_and_value_return(&reading);
         self.focus(Target::Checkbox(Checkbox::Unlabelled)).await;
         self.panel.press_space().await;
         let reading = self.read_size(Size::Medium).await;
-        self.then_the_size_is_selected_and_the_value_stays_checked(Size::Medium, &reading);
+        Self::then_the_size_is_selected_and_the_value_stays_checked(Size::Medium, &reading);
         for prior in SIZES.into_iter().take_while(|size| *size != next) {
             let reading = self.when_i_choose_size(prior).await;
-            self.then_the_size_is_selected_and_the_value_stays_checked(prior, &reading);
+            Self::then_the_size_is_selected_and_the_value_stays_checked(prior, &reading);
         }
     }
 
@@ -479,7 +467,7 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
         self.given_the_size_example_is_ready_for(Size::ExtraSmall)
             .await;
         let reading = self.when_i_choose_size(Size::ExtraSmall).await;
-        self.then_the_size_is_selected_and_the_value_stays_checked(Size::ExtraSmall, &reading);
+        Self::then_the_size_is_selected_and_the_value_stays_checked(Size::ExtraSmall, &reading);
     }
 
     pub(super) async fn when_i_choose_size(&mut self, size: Size) -> SizeReading {
@@ -493,7 +481,6 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
     }
 
     pub(super) fn then_the_size_is_selected_and_the_value_stays_checked(
-        &self,
         size: Size,
         reading: &SizeReading,
     ) {
@@ -502,7 +489,7 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
         check_count(reading.count.as_deref(), 1);
     }
 
-    pub(super) fn then_the_default_size_and_value_return(&self, reading: &SizeReading) {
+    pub(super) fn then_the_default_size_and_value_return(reading: &SizeReading) {
         assert_eq!(reading.selected, Some(true), "Select Medium");
         check_flag(reading.checked, false, Checkbox::Unlabelled);
         check_count(reading.count.as_deref(), 0);
@@ -512,18 +499,15 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
         self.panel.automatic_help().await
     }
 
-    pub(super) fn then_the_help_explains_when_updates_download(&self, help: Option<String>) {
-        assert_eq!(
-            help.as_deref(),
-            Some("Download updates when the application is idle.")
-        );
+    pub(super) fn then_the_help_explains_when_updates_download(help: Option<&str>) {
+        assert_eq!(help, Some("Download updates when the application is idle."));
     }
 
     pub(super) async fn when_i_read_the_terms_description(&mut self) -> [Option<String>; 3] {
         self.panel.terms_copy().await
     }
 
-    pub(super) fn then_the_description_includes_the_link(&self, description: [Option<String>; 3]) {
+    pub(super) fn then_the_description_includes_the_link(description: [Option<String>; 3]) {
         let text = description
             .map(|part| part.expect("Show each part of the terms description"))
             .join(" ");
@@ -556,7 +540,7 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
     pub(super) async fn given_i_opened_the_link_and_accepted_terms(&mut self) {
         self.given_the_terms_link_is_available().await;
         let reading = self.when_i_follow_the_terms_link(Input::Pointer).await;
-        self.then_the_link_opens_without_changing_terms(&reading, false);
+        Self::then_the_link_opens_without_changing_terms(&reading, false);
         self.focus(Target::Checkbox(Checkbox::Terms)).await;
         self.panel.press_space().await;
         check_flag(
@@ -577,7 +561,6 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
     }
 
     pub(super) fn then_the_link_opens_without_changing_terms(
-        &self,
         reading: &LinkReading,
         accepted: bool,
     ) {
@@ -629,7 +612,7 @@ impl<'a, D: CheckboxPanel> CheckboxDsl<'a, D> {
         ]
     }
 
-    fn then_the_gallery_selection_is(&self, values: [Option<bool>; 2], expected: [bool; 2]) {
+    fn then_the_gallery_selection_is(values: [Option<bool>; 2], expected: [bool; 2]) {
         check_flag(values[0], expected[0], Checkbox::PreviewNotes);
         check_flag(values[1], expected[1], Checkbox::PreviewPhotos);
     }

@@ -384,7 +384,7 @@ fn plan_rejects_an_unexplained_opt_out() {
 }
 
 #[test]
-fn plan_checks_powerset_exclusion_names() {
+fn plan_checks_separate_feature_names() {
     let fixture = fixture();
     let root = fixture.path();
     let binary = env!("CARGO_BIN_EXE_foundation-ci");
@@ -392,9 +392,7 @@ fn plan_checks_powerset_exclusion_names() {
         write(
             root,
             "ci/packages.toml",
-            &format!(
-                "[defaults]\npowerset=true\n[packages.tiny-core]\npowerset-exclude=['{feature}']\n"
-            ),
+            &format!("[packages.tiny-core]\nseparate-features=['{feature}']\n"),
         );
         command(root, binary, &["plan", "--packages", "tiny-core"])
     };
@@ -405,7 +403,7 @@ fn plan_checks_powerset_exclusion_names() {
     let output = plan("typo");
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr)
-        .contains("tiny-core: powerset-exclude names undefined feature \"typo\""));
+        .contains("tiny-core: separate-features names undefined feature \"typo\""));
 }
 
 #[test]
@@ -703,147 +701,114 @@ fn source_guard_checks_production_code_and_its_allowlist() {
     assert!(String::from_utf8_lossy(&unused.stderr).contains("unused"));
 }
 
-#[cfg(target_os = "linux")]
 #[test]
-fn feature_powerset_requires_single_features_and_groups() {
-    use std::os::unix::fs::PermissionsExt;
-
+fn native_features_exclude_default_and_transitive_aliases() {
     let fixture = fixture();
     let root = fixture.path();
     write(
         root,
-        "ci/packages.toml",
-        "[packages.tiny-core]\npowerset=true\npowerset-require=[\"std\",\"local,shared\"]\n",
+        "core/Cargo.toml",
+        "[package]\nname='tiny-core'\nversion='0.1.0'\nedition='2021'\n\
+         [features]\ndefault=['bundle']\nbundle=['alias']\nalias=['isolated']\n\
+         isolated=[]\nextra=[]\nshared=[]\n",
     );
-    write(
-        root,
-        "cargo",
-        "#!/bin/sh\ncase \"$1\" in\n  clippy) exit 0;;\n  hack) printf '%s\\n' \"$@\";;\n  *) exec \"$TEST_CARGO\" \"$@\";;\nesac\n",
-    );
-    fs::set_permissions(root.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
-    let current_path = std::env::var_os("PATH").unwrap();
-    let path = std::env::join_paths(
-        std::iter::once(root.to_path_buf()).chain(std::env::split_paths(&current_path)),
-    )
-    .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
-        .current_dir(root)
-        .env("PATH", path)
-        .env("TEST_CARGO", env!("CARGO"))
-        .env_remove("GITHUB_ACTIONS")
-        .args(["run", "tiny-core", "--step", "clippy", "--profile", "dev"])
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{output:?}");
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(
-        stdout.contains("--features\nstd\n--at-least-one-of\nlocal,shared\n"),
-        "{stdout}"
-    );
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn feature_powerset_depth_bounds_the_combination_list() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let fixture = fixture();
-    let root = fixture.path();
-    write(
-        root,
-        "ci/packages.toml",
-        "[packages.tiny-core]\npowerset=true\npowerset-depth=1\n",
-    );
-    write(
-        root,
-        "cargo",
-        "#!/bin/sh\ncase \"$1\" in\n  clippy) exit 0;;\n  hack) printf '%s\\n' \"$@\";;\n  *) exec \"$TEST_CARGO\" \"$@\";;\nesac\n",
-    );
-    fs::set_permissions(root.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
-    let current_path = std::env::var_os("PATH").unwrap();
-    let path = std::env::join_paths(
-        std::iter::once(root.to_path_buf()).chain(std::env::split_paths(&current_path)),
-    )
-    .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
-        .current_dir(root)
-        .env("PATH", path)
-        .env("TEST_CARGO", env!("CARGO"))
-        .env_remove("GITHUB_ACTIONS")
-        .args(["run", "tiny-core", "--step", "clippy", "--profile", "dev"])
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{output:?}");
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(
-        stdout.contains("--feature-powerset\n--depth\n1\n--exclude-all-features\n"),
-        "{stdout}"
-    );
-}
-
-#[test]
-fn feature_powerset_depth_rejects_zero() {
-    let fixture = fixture();
-    let root = fixture.path();
-    write(
-        root,
-        "ci/packages.toml",
-        "[packages.tiny-core]\npowerset=true\npowerset-depth=0\n",
-    );
-    let output = command(
-        root,
-        env!("CARGO_BIN_EXE_foundation-ci"),
-        &["run", "tiny-core", "--step", "clippy", "--profile", "dev"],
-    );
-    assert!(!output.status.success());
-    assert!(
-        String::from_utf8_lossy(&output.stderr)
-            .contains("powerset-depth must be a positive integer"),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn feature_powerset_steps_scope_the_combination_list() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let fixture = fixture();
-    let root = fixture.path();
-    write(
-        root,
-        "ci/packages.toml",
-        "[packages.tiny-core]\npowerset=true\npowerset-depth=1\npowerset-steps=[\"clippy\"]\n",
-    );
-    write(
-        root,
-        "cargo",
-        "#!/bin/sh\ncase \"$1\" in\n  clippy|test) exit 0;;\n  hack) printf '%s\\n' \"$@\";;\n  *) exec \"$TEST_CARGO\" \"$@\";;\nesac\n",
-    );
-    fs::set_permissions(root.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
-    let current_path = std::env::var_os("PATH").unwrap();
-    let path = std::env::join_paths(
-        std::iter::once(root.to_path_buf()).chain(std::env::split_paths(&current_path)),
-    )
-    .unwrap();
     let binary = env!("CARGO_BIN_EXE_foundation-ci");
-    let run = |step: &str| {
-        Command::new(binary)
-            .current_dir(root)
-            .env("PATH", &path)
-            .env("TEST_CARGO", env!("CARGO"))
-            .env_remove("GITHUB_ACTIONS")
-            .args(["run", "tiny-core", "--step", step, "--profile", "dev"])
-            .output()
+    let runs = |policy: &str| {
+        write(
+            root,
+            "ci/packages.toml",
+            &format!("[packages.tiny-core]\n{policy}"),
+        );
+        let result = command(root, binary, &["list"]);
+        assert!(result.status.success(), "{result:?}");
+        String::from_utf8(result.stdout)
             .unwrap()
+            .lines()
+            .find(|line| line.starts_with("tiny-core "))
+            .unwrap()
+            .to_owned()
     };
-    let test = run("test");
-    assert!(test.status.success(), "{test:?}");
-    assert!(!String::from_utf8_lossy(&test.stdout).contains("--feature-powerset"));
-    let clippy = run("clippy");
-    assert!(clippy.status.success(), "{clippy:?}");
-    assert!(String::from_utf8_lossy(&clippy.stdout).contains("--feature-powerset"));
+    for policy in ["", "separate-features=[]"] {
+        assert!(runs(policy).contains("runs=['--all-features']"));
+    }
+    assert!(runs("separate-features=['isolated','extra']").contains(
+        "runs=['--no-default-features --features shared', '--no-default-features --features isolated', '--no-default-features --features extra']"
+    ));
+    assert!(runs("separate-features=['isolated','extra','shared']").contains(
+        "runs=['--no-default-features --features isolated', '--no-default-features --features extra', '--no-default-features --features shared']"
+    ));
+    for features in ["'extra','extra'", "'bundle','isolated'", "'extra shared'"] {
+        write(
+            root,
+            "ci/packages.toml",
+            &format!("[packages.tiny-core]\nseparate-features=[{features}]"),
+        );
+        let output = command(root, binary, &["plan", "--packages", "tiny-core"]);
+        assert!(!output.status.success(), "{features}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn native_commands_share_the_selected_feature_sets() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = fixture();
+    let root = fixture.path();
+    write(
+        root,
+        "core/Cargo.toml",
+        "[package]\nname='tiny-core'\nversion='0.1.0'\nedition='2021'\n\
+           [features]\nlinux=[]\ndefault=['linux']\nshared=[]\nisolated=[]\n",
+    );
+    write(root, "cargo", "#!/bin/sh\ncase \"$1\" in\n  test|build|clippy|hack) echo \"capture $*\";;\n  *) exec \"$TEST_CARGO\" \"$@\";;\nesac\n");
+    fs::set_permissions(root.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(root.to_owned())
+            .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+    )
+    .unwrap();
+    for step in ["build", "clippy", "test"] {
+        if cfg!(target_os = "macos") && step != "test" {
+            continue;
+        }
+        for (policy, expected) in [
+            ("", vec!["--all-features"]),
+            (
+                "separate-features=['isolated']",
+                vec![
+                    "--no-default-features --features default,linux,shared",
+                    "--no-default-features --features isolated",
+                ],
+            ),
+        ] {
+            write(
+                root,
+                "ci/packages.toml",
+                &format!("[packages.tiny-core]\n{policy}"),
+            );
+            let output = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+                .current_dir(root)
+                .env("PATH", &path)
+                .env("TEST_CARGO", env!("CARGO"))
+                .env_remove("GITHUB_ACTIONS")
+                .args(["run", "tiny-core", "--step", step, "--profile", "dev"])
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+            let stdout = String::from_utf8(output.stdout).unwrap();
+            let commands: Vec<_> = stdout
+                .lines()
+                .filter(|line| line.starts_with("capture "))
+                .collect();
+            assert_eq!(commands.len(), expected.len(), "{stdout}");
+            for (line, flags) in commands.into_iter().zip(expected) {
+                assert!(
+                    line.starts_with(&format!("capture {step} ")) && line.contains(flags),
+                    "{line}"
+                );
+            }
+        }
+    }
 }
 
 #[test]

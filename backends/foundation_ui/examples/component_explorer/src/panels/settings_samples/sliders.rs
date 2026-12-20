@@ -1,5 +1,6 @@
 //! Keep the eight desktop examples independent. Only playback speed also appears on the card.
 
+use std::fmt::Write as _;
 use std::num::NonZeroU32;
 
 use foundation_context::Ctx;
@@ -182,16 +183,20 @@ impl Examples {
     }
 
     fn hex(&self) -> String {
-        let [h, s, l, a] = self.channels.map(|channel| f64::from(channel.value) / 100.);
-        let chroma = s * l.min(1. - l);
-        let byte = |x: f64| (255. * x).round() as u8;
+        let [hue, saturation, lightness, alpha] =
+            self.channels.map(|channel| f64::from(channel.value) / 100.);
+        let chroma = saturation * lightness.min(1. - lightness);
+        let byte = |x: f64| {
+            num_traits::ToPrimitive::to_u8(&(255. * x).round())
+                .expect("A normalized color fits in a byte")
+        };
         let channel = |offset: f64| {
-            let k = (offset + h * 12.) % 12.;
-            byte(l - chroma * (k - 3.).min(9. - k).clamp(-1., 1.))
+            let k = (offset + hue * 12.) % 12.;
+            byte(lightness - chroma * (k - 3.).min(9. - k).clamp(-1., 1.))
         };
         let mut color = format!("#{:02X}{:02X}{:02X}", channel(0.), channel(8.), channel(4.));
-        if a < 1. {
-            color.push_str(&format!("{:02X}", byte(a)));
+        if alpha < 1. {
+            write!(color, "{:02X}", byte(alpha)).expect("Writing to a string succeeds");
         }
         color
     }
@@ -207,20 +212,47 @@ impl Examples {
         }
     }
 
-    pub(super) fn render<const SERVER: bool>(&self, site: Site, ctx: &Ctx) -> Html {
+    fn color_picker<const SERVER: bool>(&self, ctx: &Ctx) -> Html {
+        let linear = SliderScale::Linear;
         let enabled = !self.disabled;
-        let raw = self.speed.value.to_string();
+        let channels=self.channels.iter().zip(["Hue","Saturation","Lightness","Alpha"]).map(|(track,label)|{
+            let value=if track.id=="slider-hue"{((track.value*360+50)/100).to_string()}else{track.value.to_string()};
+            let control=track.render::<SERVER>(label,linear,value.clone(),enabled,true);
+            let id=format!("{}-value",track.id);
+            foundation_ui_runtime::html!{<Stack align="center">{control}<Text>{label}</Text><Text id={id}>{value}</Text></Stack>}
+        }).collect::<Vec<_>>();
+        let color = self.hex();
+        let copy = Clipboard::new("slider-copy", "Copy color", change_action::<SERVER>())
+            .render(color.clone());
+        let confirmation = if self.copied {
+            foundation_i18n::text!(ctx, "Color copied to clipboard.")
+        } else {
+            "".into()
+        };
+
+        foundation_ui_runtime::html! {                <Stack><Text>Color Picker</Text><Text id="slider-hex">{color}</Text>{copy}<Text id="slider-copied">{confirmation}</Text>
+                            <Stack axis="horizontal" spacing="8">{channels}</Stack>
+                        </Stack>
+        }
+    }
+    fn speed_group<const SERVER: bool>(&self) -> Html {
         let speed_value = format!("{:.2}×", f64::from(self.speed.value) / 100.);
         let speed = self.speed.render::<SERVER>(
             "Speed",
             SliderScale::Logarithmic,
             speed_value.clone(),
-            enabled,
+            !self.disabled,
             false,
         );
-        let speed_group = foundation_ui_runtime::html! {
+        foundation_ui_runtime::html! {
             <Stack><Text>Playback speed</Text><Text id="slider-speed-value">{speed_value}</Text>{speed}</Stack>
-        };
+        }
+    }
+
+    pub(super) fn render<const SERVER: bool>(&self, site: Site, ctx: &Ctx) -> Html {
+        let enabled = !self.disabled;
+        let raw = self.speed.value.to_string();
+        let speed_group = self.speed_group::<SERVER>();
         if matches!(site, Site::Preview) {
             return speed_group;
         }
@@ -290,40 +322,25 @@ impl Examples {
             enabled,
             false,
         );
-        let channels=self.channels.iter().zip(["Hue","Saturation","Lightness","Alpha"]).map(|(track,label)|{
-            let value=if track.id=="slider-hue"{((track.value*360+50)/100).to_string()}else{track.value.to_string()};
-            let control=track.render::<SERVER>(label,linear,value.clone(),enabled,true);
-            let id=format!("{}-value",track.id);
-            foundation_ui_runtime::html!{<Stack align="center">{control}<Text>{label}</Text><Text id={id}>{value}</Text></Stack>}
-        }).collect::<Vec<_>>();
-        let color = self.hex();
-        let copy = Clipboard::new("slider-copy", "Copy color", change_action::<SERVER>())
-            .render(color.clone());
-        let confirmation = if self.copied {
-            foundation_i18n::text!(ctx, "Color copied to clipboard.")
-        } else {
-            "".into()
-        };
+        let picker = self.color_picker::<SERVER>(ctx);
         let db = self.output();
         let level = self
             .level
             .render::<SERVER>("Level", linear, db.clone(), enabled, false);
         foundation_ui_runtime::html! {
-            <Stack spacing="12">
-                <Stack axis="horizontal">{options}{lock}</Stack>
-                <Stack><Text>Default</Text><Text>Output volume</Text><Text id="slider-volume-value">{volume_value}</Text>{volume}</Stack>
-                <Stack><Text>Range</Text><Text>Price range</Text><Text id="slider-price-value">{price_value}</Text>{prices}</Stack>
-                <Stack><Text>Reverse</Text><Text>Storage remaining</Text><Text id="slider-capacity-value">{capacity_value}</Text>{capacity}</Stack>
-                <Stack><Text>Duration</Text><Text>Duration (months)</Text><Text id="slider-duration-value">{months}</Text>{duration}
-                <Stack axis="horizontal" spacing="8">{ticks}</Stack></Stack>
-                <Stack><Text>Color temperature</Text><Text id="slider-temperature-value">{kelvin}</Text>{temperature}</Stack>
-                <Stack><Text>Color Picker</Text><Text id="slider-hex">{color}</Text>{copy}<Text id="slider-copied">{confirmation}</Text>
-                    <Stack axis="horizontal" spacing="8">{channels}</Stack>
-                </Stack>
-                {speed_group}
-                <Stack axis="horizontal"><Text>Speed percentage</Text><Text id="slider-current">{raw}</Text></Stack>
-                <Stack><Text>Output level</Text><Text id="slider-level-value">{db}</Text>{level}</Stack>
-            </Stack>
-        }
+                    <Stack spacing="12">
+                        <Stack axis="horizontal">{options}{lock}</Stack>
+                        <Stack><Text>Default</Text><Text>Output volume</Text><Text id="slider-volume-value">{volume_value}</Text>{volume}</Stack>
+                        <Stack><Text>Range</Text><Text>Price range</Text><Text id="slider-price-value">{price_value}</Text>{prices}</Stack>
+                        <Stack><Text>Reverse</Text><Text>Storage remaining</Text><Text id="slider-capacity-value">{capacity_value}</Text>{capacity}</Stack>
+                        <Stack><Text>Duration</Text><Text>Duration (months)</Text><Text id="slider-duration-value">{months}</Text>{duration}
+                        <Stack axis="horizontal" spacing="8">{ticks}</Stack></Stack>
+                        <Stack><Text>Color temperature</Text><Text id="slider-temperature-value">{kelvin}</Text>{temperature}</Stack>
+        {picker}
+                        {speed_group}
+                        <Stack axis="horizontal"><Text>Speed percentage</Text><Text id="slider-current">{raw}</Text></Stack>
+                        <Stack><Text>Output level</Text><Text id="slider-level-value">{db}</Text>{level}</Stack>
+                    </Stack>
+                }
     }
 }

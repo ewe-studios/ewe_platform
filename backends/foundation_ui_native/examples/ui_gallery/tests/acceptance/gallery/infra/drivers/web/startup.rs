@@ -355,6 +355,27 @@ fn standalone_endpoint() -> Result<(Option<GalleryProcess>, String), DriverError
     }
 }
 
+fn file_keeps_focus_when_startup_sync_fails<const REMOTE: bool>() -> Result<(), DriverError> {
+    with_gallery_page::<REMOTE, _>("file-focus", &[], None, |page, url, source| {
+        source.set_offline(true);
+        let release = source.pause_snapshot();
+        open_gallery(page, url)?;
+        page.locator("#sync.syncing").expect().to_be_visible()?;
+
+        // A replacement button would lose focus and interrupt a click in progress.
+        page.locator("#file").press("Escape")?;
+        page.locator("#file:focus").expect().to_be_visible()?;
+        release
+            .try_send(())
+            .map_err(|_| "Release the failed startup snapshot")?;
+        page.locator("#sync.offline").expect().to_be_visible()?;
+        page.locator("#file:focus").expect().to_be_visible()?;
+        page.locator("#file").click()?;
+        page.locator("#file-menu").expect().to_be_visible()?;
+        Ok(())
+    })
+}
+
 fn failed_startup_is_not_ready<const REMOTE: bool>() -> Result<(), DriverError> {
     let ctx = foundation_core::env::host();
     let source = GallerySource::start(ctx.clone())?;
@@ -941,6 +962,7 @@ macro_rules! modes {
 
 modes!(
     startup,
+    file_keeps_focus_when_startup_sync_fails,
     failed_startup_is_not_ready,
     production_runtime_starts_and_handles_input,
     standalone_applies_large_snapshot,

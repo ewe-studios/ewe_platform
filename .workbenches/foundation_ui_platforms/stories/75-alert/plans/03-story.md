@@ -1,6 +1,12 @@
 # Alert — gallery acceptance plan
 
-The prior plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
+The owner approves this revision on 20 December 2026 for pull request 2673.
+Implement the gallery examples in Local and signed Server modes.
+Keep the existing checks. Compare the rendered examples with the following Kit captures.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/03-alert.jpg)
+- [Light Kit capture continuation 2](../../../design/explorer-review/reference/light/03-alert-page2.jpg)
+- [Dark Kit capture](../../../design/explorer-review/reference/dark/03-alert.jpg)
 
 [Feature](../features/03-story.md) · [Story](../STORY.md) · [Kit evidence](../research/01-source.md)
 

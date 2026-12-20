@@ -68,7 +68,10 @@ const PANELS: &[(&str, &[Step])] = &[
             Tap("virtual-list-reset"),
         ],
     ),
-    ("Alert", &[Tap("alert-warning-dismiss"), Tap("alert-reset")]),
+    (
+        "Alert",
+        &[Tap("alert-reporting-dismiss"), Tap("sample-reset-alert")],
+    ),
     (
         "AlertDialog",
         &[
@@ -367,5 +370,116 @@ async fn detail_share_has_the_expected_geometry_at_both_window_sizes() {
         assert!(narrow.size.width >= crate::px(300.));
         assert!(narrow.origin.x >= crate::px(0.));
         assert!(narrow.origin.x + narrow.size.width <= crate::px(640.));
+    }
+}
+
+#[valtron_test]
+async fn review_alert_tag_kbd_and_tooltip_examples() {
+    for server in [false, true] {
+        let mut catalog = FrameCatalog::setup(server).await;
+        catalog.tap("Alert").await;
+        for id in ["reporting", "update", "import", "expiry", "disconnected"] {
+            assert!(
+                catalog.node(&format!("alert-{id}-message")).is_some(),
+                "Find {id}"
+            );
+        }
+        catalog.tap("alert-size").await;
+        for size in ["xsmall", "small", "medium", "large"] {
+            assert!(
+                catalog.node(&format!("alert-size-{size}")).is_some(),
+                "Find {size}"
+            );
+        }
+        catalog.tap("alert-size-large").await;
+        assert!(catalog.node("alert-size-medium").is_none());
+        assert_eq!(
+            catalog.node("alert-size").unwrap().label(),
+            Some("Size: Large")
+        );
+        catalog.tap("alert-reporting-dismiss").await;
+        assert!(catalog.node("alert-reporting-message").is_none());
+        assert!(catalog.node("alert-import-message").is_some());
+        catalog.tap("panel-back").await;
+        catalog.tap("Kbd").await;
+        assert!(catalog.node("kbd-plus").is_some());
+        assert!(catalog.node("kbd-minus").is_some());
+        catalog.tap("panel-back").await;
+        catalog.tap("Tag").await;
+        catalog.tap("tag-size").await;
+        catalog.tap("tag-size-small").await;
+        replay(
+            &mut catalog,
+            &[
+                Class("tag-filled-danger", "example-tag-small"),
+                Class("tag-color-rose", "example-color-rose"),
+            ],
+        )
+        .await;
+        catalog.tap("panel-back").await;
+        catalog.tap("Tooltip").await;
+        replay(
+            &mut catalog,
+            &[
+                Class("tooltip-search-hint", "popup-right-center"),
+                Class("tooltip-slow-hint", "tooltip-delay-1000"),
+                Tap("tooltip-remove"),
+                Absent("tooltip-shortcut"),
+                Tap("tooltip-restore"),
+            ],
+        )
+        .await;
+        assert!(catalog.node("tooltip-shortcut").is_some());
+    }
+}
+
+#[valtron_test]
+async fn verify_the_native_alert_menu_and_tooltip_delay() {
+    use std::time::Duration;
+    for server in [false, true] {
+        let mut desktop = crate::explorer(server).await;
+        assert!(desktop.enter_named("Alert"));
+        assert!(desktop.enter_named("alert-size"));
+        assert_eq!(desktop.checked_flag("alert-size-medium"), Some(true));
+        assert!(desktop.enter_named("alert-size-small"));
+        assert!(desktop.named_bounds("alert-size-medium").is_none());
+        assert!(desktop.enter_named("alert-size"));
+        assert_eq!(desktop.checked_flag("alert-size-small"), Some(true));
+        assert!(desktop.enter_named("panel-back"));
+        assert!(desktop.enter_named("Tooltip"));
+        let slow = desktop
+            .named_bounds("tooltip-slow")
+            .expect("Find the slow trigger");
+        desktop.pointer_hover(slow.center());
+        desktop.advance_animation(Duration::from_millis(900));
+        assert!(desktop.named_bounds("tooltip-slow-hint").is_none());
+        desktop.advance_animation(Duration::from_millis(110));
+        assert!(desktop.named_bounds("tooltip-slow-hint").is_some());
+        let other = desktop
+            .named_bounds("tooltip-default")
+            .expect("Find the next trigger");
+        desktop.pointer_hover(other.center());
+        assert!(desktop.named_bounds("tooltip-default-hint").is_some());
+        assert!(desktop.named_bounds("tooltip-slow-hint").is_none());
+        desktop.resize(crate::size(crate::px(1141.), crate::px(1399.)));
+        for (name, hint) in [
+            ("checkbox", "check"),
+            ("radio", "radio"),
+            ("switch", "switch"),
+        ] {
+            let control = format!("tooltip-{name}");
+            let anchor = desktop
+                .named_bounds(&control)
+                .expect("Find the selection control");
+            desktop.pointer_hover(anchor.center());
+            desktop.advance_animation(Duration::from_millis(500));
+            assert!(
+                desktop
+                    .named_bounds(&format!("tooltip-{hint}-hint"))
+                    .is_some(),
+                "Show the hint for {name}"
+            );
+            assert_eq!(desktop.checked_flag(&control), Some(true));
+        }
     }
 }

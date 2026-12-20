@@ -20,7 +20,7 @@ impl PhoneMask {
     pub fn raw(value: &str) -> String {
         value
             .chars()
-            .filter(|digit| digit.is_ascii_digit())
+            .filter(char::is_ascii_digit)
             .take(PATTERN.bytes().filter(|symbol| *symbol == b'9').count())
             .collect()
     }
@@ -32,11 +32,12 @@ impl PhoneMask {
         let mut digits = raw.chars().peekable();
         let mut formatted = String::new();
         for symbol in PATTERN.chars() {
-            if digits.peek().is_none() {
+            let Some(&digit) = digits.peek() else {
                 break;
-            }
+            };
             formatted.push(if symbol == '9' {
-                digits.next().expect("The current group has a digit")
+                digits.next();
+                digit
             } else {
                 symbol
             });

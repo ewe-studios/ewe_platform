@@ -111,9 +111,9 @@ pub(super) fn detail<const SERVER: bool>(state: &State, ctx: &Ctx, surface: Moun
             .is_some_and(|version| PropId::DRAWING.0 <= version.max_prop_id)
     });
     if surface != MountSurface::Native
-        || !ctx
+        || ctx
             .get::<Platform>()
-            .is_some_and(|platform| *platform == Platform::Desktop)
+            .is_none_or(|platform| *platform != Platform::Desktop)
         || !supports_drawing
     {
         return save;

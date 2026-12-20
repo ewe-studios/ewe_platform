@@ -22,7 +22,7 @@ pub(super) async fn translates_the_story_and_catalog_while_keeping_application_s
     for translation in TRANSLATIONS {
         driver.act(OpenFileMenu);
         steps.then_i_read(Text::MenuCount, menu_opened).await;
-        steps.then_focus_is(Focus::FileCommand);
+        steps.then_focus_is(&Focus::FileCommand);
 
         driver.act(SelectLanguage(translation.language, PreserveKeyboardFocus));
         for (target, expected) in translation.story_text() {
@@ -30,7 +30,7 @@ pub(super) async fn translates_the_story_and_catalog_while_keeping_application_s
         }
         steps.then_the_file_command_reads(translation.command).await;
         steps.then_the_layout_uses(Surface::Story, translation.language);
-        steps.then_focus_is(Focus::FileCommand);
+        steps.then_focus_is(&Focus::FileCommand);
         for (language, endonym) in [
             (English, "English"),
             (French, "Français"),

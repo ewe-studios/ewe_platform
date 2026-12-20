@@ -381,7 +381,7 @@ impl GcpKmsGrpcBackend {
             crypto_key: buffa::MessageField::some(key),
             ..Default::default()
         };
-        self.unary("CreateCryptoKey", request).await
+        Box::pin(self.unary("CreateCryptoKey", request)).await
     }
 
     /// Describe the key at `key_name`.

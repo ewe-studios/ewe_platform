@@ -1,6 +1,7 @@
 use super::super::super::protocol::PaginationNavigation;
 use crate::simulated_pagination::{open, resize, EDITABLE_NEXT, LOCKED_NEXT};
 use foundation_ui_native::desktop::HeadlessDesktop;
+use std::future::{ready, Future};
 
 pub(crate) struct SimulatedPagination<const SERVER: bool>(DesktopPagination);
 
@@ -22,7 +23,7 @@ impl PaginationNavigation for DesktopPagination {
         resize(&mut self.0, 640.);
     }
 
-    async fn click_next(&mut self) -> Option<String> {
+    fn click_next(&mut self) -> impl Future<Output = Option<String>> {
         let point = self
             .0
             .named_bounds(EDITABLE_NEXT)
@@ -31,20 +32,20 @@ impl PaginationNavigation for DesktopPagination {
         self.0.pointer_press(point);
         self.0.pointer_release(point);
         self.0.redraw();
-        self.0.named_text("pagination-current")
+        ready(self.0.named_text("pagination-current"))
     }
 
-    async fn focus_locked_next(&mut self) -> bool {
-        self.0.focus_named(LOCKED_NEXT)
+    fn focus_locked_next(&mut self) -> impl Future<Output = bool> {
+        ready(self.0.focus_named(LOCKED_NEXT))
     }
 
-    async fn focus_editable_next(&mut self) -> bool {
-        self.0.focus_named(EDITABLE_NEXT)
+    fn focus_editable_next(&mut self) -> impl Future<Output = bool> {
+        ready(self.0.focus_named(EDITABLE_NEXT))
     }
 
-    async fn press_enter(&mut self) -> Option<String> {
+    fn press_enter(&mut self) -> impl Future<Output = Option<String>> {
         self.0.press_key("enter");
         self.0.redraw();
-        self.0.named_text("pagination-current")
+        ready(self.0.named_text("pagination-current"))
     }
 }

@@ -1,8 +1,8 @@
 //! Register the page scenarios for each desktop fixture.
 
-use super::spec::{pagination_cases, PaginationSpec};
+use super::spec::{cases, PaginationSpec};
 use crate::infra::{valtron, LocalDesktopFixture, SignedDesktopFixture};
 use ewe_specs::AsyncFixture;
 
-pagination_cases!(desktop_local, LocalDesktopFixture);
-pagination_cases!(desktop_signed_server, SignedDesktopFixture);
+cases!(desktop_local, LocalDesktopFixture);
+cases!(desktop_signed_server, SignedDesktopFixture);

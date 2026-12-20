@@ -1,4 +1,4 @@
-//! Open the DataTable routes and send desktop inputs to their named controls.
+//! Open the `DataTable` routes and send desktop inputs to their named controls.
 
 use std::{
     io::{self, Write},

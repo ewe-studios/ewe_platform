@@ -79,7 +79,10 @@ impl Panel for Desktop {
                         top: bounds.top().0 / scale,
                         bottom: bounds.bottom().0 / scale,
                     },
-                    rgb: [color.r, color.g, color.b].map(|channel| (channel * 255.).round() as u8),
+                    rgb: [color.r, color.g, color.b].map(|channel| {
+                        num_traits::ToPrimitive::to_u8(&(channel * 255.).round())
+                            .expect("Color channel fits in a byte")
+                    }),
                     alpha: color.a,
                 })
             })

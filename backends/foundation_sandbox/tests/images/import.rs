@@ -998,6 +998,15 @@ fn import_disconnect_keeps_complete_docker_input() {
     wait_for_import("the temporary container and spool are removed", || {
         import_cleaned_up(&harness, &work)
     });
+    // The importer removes the temporary container before it publishes the tag.
+    wait_for_import(
+        "the service publishes the tag after disconnect",
+        || match crate::pool::block_on(harness.store.resolve(&tag)) {
+            Ok(_) => true,
+            Err(error) if matches!(error.current_context(), SandboxError::NotFound { .. }) => false,
+            Err(error) => panic!("cannot resolve the imported tag: {error:?}"),
+        },
+    );
     crate::pool::block_on(harness.store.verify(&tag))
         .expect("the service publishes a verified image after disconnect");
     let (path, _) =

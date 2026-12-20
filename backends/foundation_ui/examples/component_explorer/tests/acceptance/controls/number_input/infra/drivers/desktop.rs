@@ -2,6 +2,7 @@
 
 use foundation_ui_native::desktop::HeadlessDesktop;
 use gpui::{Pixels, Point};
+use std::future::{ready, Future};
 
 use super::super::super::{
     dsl::Start,
@@ -71,7 +72,7 @@ fn target_name(target: Target) -> String {
 }
 
 impl NumberInputPanel for DesktopNumberInput {
-    async fn act(&mut self, action: Action) -> Option<bool> {
+    fn act(&mut self, action: Action) -> impl Future<Output = Option<bool>> {
         match action {
             Action::Enter(target) => {
                 if matches!(target, Target::Step(Field::Quantity, Direction::Increase)) {
@@ -82,7 +83,7 @@ impl NumberInputPanel for DesktopNumberInput {
                 if accepted && matches!(target, Target::Step(..)) {
                     self.host.redraw();
                 }
-                return Some(accepted);
+                return ready(Some(accepted));
             }
             Action::Focus(target) => {
                 let name = target_name(target);
@@ -93,9 +94,11 @@ impl NumberInputPanel for DesktopNumberInput {
                     let center = self.center(&name);
                     self.disabled_center = Some((name.clone(), center));
                 }
-                return Some(self.host.focus_named(&name));
+                return ready(Some(self.host.focus_named(&name)));
             }
-            Action::Invoke(target) => return Some(self.host.invoke_named(&target_name(target))),
+            Action::Invoke(target) => {
+                return ready(Some(self.host.invoke_named(&target_name(target))))
+            }
             Action::Click(target) => {
                 let name = target_name(target);
                 let center = if matches!(
@@ -130,7 +133,9 @@ impl NumberInputPanel for DesktopNumberInput {
                     self.host.press_key("backspace");
                 }
             }
-            Action::Type(field, text) => crate::type_into(&mut self.host, field_name(field), text),
+            Action::Type(field, text) => {
+                crate::type_into(&mut self.host, field_name(field), text);
+            }
             Action::Key(key) => {
                 self.host.press_key(key);
                 if key == "7" {
@@ -138,18 +143,18 @@ impl NumberInputPanel for DesktopNumberInput {
                 }
             }
         }
-        None
+        ready(None)
     }
 
-    async fn draft(&mut self, field: Field) -> Option<String> {
-        self.read_draft(field)
+    fn draft(&mut self, field: Field) -> impl Future<Output = Option<String>> {
+        ready(self.read_draft(field))
     }
 
-    async fn help_text(&mut self) -> Option<String> {
-        self.host.named_text("number-input-help")
+    fn help_text(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.host.named_text("number-input-help"))
     }
 
-    async fn detail_entry_has_focus(&mut self) -> bool {
-        self.host.focused_name().as_deref() == Some("NumberInput")
+    fn detail_entry_has_focus(&mut self) -> impl Future<Output = bool> {
+        ready(self.host.focused_name().as_deref() == Some("NumberInput"))
     }
 }

@@ -795,6 +795,11 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         "explorer-detail-back explorer-desktop-detail-back".to_owned()
     };
+    let description_class = if panel.key == "Alert" {
+        "explorer-detail-description kit-alert-intro"
+    } else {
+        "explorer-detail-description"
+    };
     // The comparison owns its vertical scroll. Its headings and gutters need a finite viewport.
     let body = if matches!(panel.key, "Editor" | "EditorDiff") {
         foundation_ui_runtime::html! {
@@ -818,7 +823,7 @@ fn desktop_panel_detail<const SERVER: bool>(
             <Stack id="panel-detail-heading" class="explorer-detail-header">
                 <Stack class="explorer-detail-header-copy">
                     <SheetTitle id="panel-title" class="explorer-desktop-detail-title">{title}</SheetTitle>
-                    <Text id="panel-description" class="explorer-detail-description">{description}</Text>
+                    <Text id="panel-description" class={description_class}>{description}</Text>
                 </Stack>
                 <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
             </Stack>
@@ -960,6 +965,13 @@ fn panel_detail<const SERVER: bool>(
     }
 }
 
+fn gallery_controls(key: &str) -> bool {
+    matches!(
+        key,
+        "Alert" | "Tag" | "Tooltip" | "Kbd" | "Pagination" | "Rating" | "Select"
+    )
+}
+
 fn panel_content<const SERVER: bool>(
     panel: &panels::Panel,
     state: &Document,
@@ -969,6 +981,8 @@ fn panel_content<const SERVER: bool>(
     let class = if native_desktop(render) && matches!(panel.key, "Editor" | "EditorDiff") {
         sample_class(&mut content, "editor-diff-fit");
         "editor-diff-fit"
+    } else if native_desktop(render) && gallery_controls(panel.key) {
+        "gallery-control-sample"
     } else {
         "explorer-detail-sample"
     };
@@ -982,7 +996,8 @@ fn detail_sample<const SERVER: bool>(
 ) -> Html {
     let mut content = panels::render::<SERVER>(panel, state, render.inner(), render.surface());
     if render.surface() == MountSurface::Native
-        && !(native_desktop(render) && matches!(panel.key, "Editor" | "EditorDiff"))
+        && !(native_desktop(render)
+            && (gallery_controls(panel.key) || matches!(panel.key, "Editor" | "EditorDiff")))
     {
         let form_flow = matches!(
             panel.category,

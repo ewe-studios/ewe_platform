@@ -18,8 +18,13 @@ pub struct DataColumn {
 impl DataColumn {
     /// Apply the same width to the heading and each cell.
     #[must_use]
-    pub fn cell(self, button: Button, enabled: bool, height: NonZeroU32) -> Html {
-        let mut cell = button.render(enabled);
+    pub fn cell(
+        self,
+        button: impl core::borrow::Borrow<Button>,
+        enabled: bool,
+        height: NonZeroU32,
+    ) -> Html {
+        let mut cell = button.borrow().render(enabled);
         cell.attributes
             .push(("width".into(), self.width.to_string().into()));
         cell.attributes

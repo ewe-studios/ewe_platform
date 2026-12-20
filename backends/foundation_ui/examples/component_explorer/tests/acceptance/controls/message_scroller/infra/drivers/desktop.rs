@@ -1,4 +1,5 @@
 use foundation_ui_native::desktop::HeadlessDesktop;
+use std::future::{ready, Future};
 
 use super::super::super::protocol::{Input, MessageScrollerPanel};
 use crate::simulated_message_samples::{open, read_earlier_notes};
@@ -12,8 +13,8 @@ impl DesktopMessageScroller {
 }
 
 impl MessageScrollerPanel for DesktopMessageScroller {
-    async fn act(&mut self, input: Input) -> bool {
-        match input {
+    fn act(&mut self, input: Input) -> impl Future<Output = bool> {
+        ready(match input {
             Input::OpenConversation => self.0.enter_named("MessageScroller"),
             Input::ReadEarlierNotes => {
                 read_earlier_notes(&mut self.0);
@@ -21,10 +22,10 @@ impl MessageScrollerPanel for DesktopMessageScroller {
             }
             Input::StartResponse => self.0.enter_named("message-scroller-start"),
             Input::ReadNextChunk => self.0.enter_named("message-scroller-continue"),
-        }
+        })
     }
 
-    async fn sample_response(&mut self) -> Option<String> {
-        self.0.named_text("message-scroller-reply")
+    fn sample_response(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text("message-scroller-reply"))
     }
 }

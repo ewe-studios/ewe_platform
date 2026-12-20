@@ -23,8 +23,7 @@ impl<'a, D: CheckboxPanel> CheckboxSpec<'a, D> {
         self.steps.given_prior_options_changed_twice(example).await;
         self.steps.given_the_option_has_its_default(example).await;
         let (reading, choices) = self.steps.when_i_click_the_option(example).await;
-        self.steps
-            .then_only_the_clicked_option_changes(example, &reading, choices);
+        CheckboxDsl::<D>::then_only_the_clicked_option_changes(example, &reading, choices);
     }
 
     pub(super) async fn the_option_is_visible_and_reachable_in_the_window(
@@ -39,8 +38,9 @@ impl<'a, D: CheckboxPanel> CheckboxSpec<'a, D> {
             .steps
             .when_i_click_the_option_in_the_window(example)
             .await;
-        self.steps
-            .then_the_option_is_visible_and_accepts_the_click(example, window, &reading);
+        CheckboxDsl::<D>::then_the_option_is_visible_and_accepts_the_click(
+            example, window, &reading,
+        );
     }
 
     pub(super) async fn space_restores_the_option(&mut self, example: OptionExample) {
@@ -50,13 +50,13 @@ impl<'a, D: CheckboxPanel> CheckboxSpec<'a, D> {
             .given_the_option_changed_and_has_focus(example)
             .await;
         let reading = self.steps.when_i_press_space_on_the_option(example).await;
-        self.steps.then_the_option_returns(example, &reading);
+        CheckboxDsl::<D>::then_the_option_returns(example, &reading);
     }
 
     pub(super) async fn notes_selection_makes_all_files_mixed_in_detail(&mut self) {
         self.steps.given_notes_are_selected_in_the_gallery().await;
         let (title, reading) = self.steps.when_i_open_detail_with_notes_selected().await;
-        self.steps.then_all_files_are_mixed(title, &reading);
+        CheckboxDsl::<D>::then_all_files_are_mixed(title.as_deref(), &reading);
     }
 
     pub(super) async fn changing_the_project_updates_its_files_and_parent(
@@ -65,22 +65,19 @@ impl<'a, D: CheckboxPanel> CheckboxSpec<'a, D> {
     ) {
         self.steps.given_the_project_is_ready_for(step).await;
         let reading = self.steps.when_i_change_the_project(step).await;
-        self.steps
-            .then_the_project_shows_the_new_selection(step, &reading);
+        CheckboxDsl::<D>::then_the_project_shows_the_new_selection(step, &reading);
     }
 
     pub(super) async fn returning_keeps_the_gallery_selection(&mut self) {
         self.steps.given_all_project_files_are_selected().await;
         let values = self.steps.when_i_go_back_to_the_gallery().await;
-        self.steps
-            .then_the_gallery_keeps_only_notes_selected(values);
+        CheckboxDsl::<D>::then_the_gallery_keeps_only_notes_selected(values);
     }
 
     pub(super) async fn reset_restores_initial_file_selections(&mut self) {
         self.steps.given_i_reopened_the_project().await;
         let (reading, notes) = self.steps.when_i_reset_the_project().await;
-        self.steps
-            .then_the_initial_files_are_restored(&reading, notes);
+        CheckboxDsl::<D>::then_the_initial_files_are_restored(&reading, notes);
     }
 
     pub(super) async fn clicking_a_locked_checkbox_leaves_it_unchanged(
@@ -89,7 +86,7 @@ impl<'a, D: CheckboxPanel> CheckboxSpec<'a, D> {
     ) {
         self.steps.given_the_checkbox_is_locked(example).await;
         let reading = self.steps.when_i_click_the_locked_checkbox(example).await;
-        self.steps.then_the_locked_value_remains(example, &reading);
+        CheckboxDsl::<D>::then_the_locked_value_remains(example, &reading);
     }
 
     pub(super) async fn a_locked_checkbox_rejects_enter(&mut self, example: LockedExample) {
@@ -98,35 +95,32 @@ impl<'a, D: CheckboxPanel> CheckboxSpec<'a, D> {
             .steps
             .when_i_try_enter_on_the_locked_checkbox(example)
             .await;
-        self.steps.then_enter_is_rejected(accepted);
-        self.steps.then_the_locked_value_remains(example, &reading);
+        CheckboxDsl::<D>::then_enter_is_rejected(accepted);
+        CheckboxDsl::<D>::then_the_locked_value_remains(example, &reading);
     }
 
     pub(super) async fn choosing_a_size_preserves_the_checked_value(&mut self, size: Size) {
         self.steps.given_the_size_example_is_ready_for(size).await;
         let reading = self.steps.when_i_choose_size(size).await;
-        self.steps
-            .then_the_size_is_selected_and_the_value_stays_checked(size, &reading);
+        CheckboxDsl::<D>::then_the_size_is_selected_and_the_value_stays_checked(size, &reading);
     }
 
     pub(super) async fn reset_restores_medium_and_clears_the_checkbox(&mut self) {
         self.steps.given_i_chose_all_sizes().await;
         let reading = self.steps.when_i_reset_the_size_example().await;
-        self.steps.then_the_default_size_and_value_return(&reading);
+        CheckboxDsl::<D>::then_the_default_size_and_value_return(&reading);
     }
 
     pub(super) async fn automatic_updates_explain_when_downloads_occur(&mut self) {
         self.steps.given_the_detail_is_open().await;
         let help = self.steps.when_i_read_the_automatic_updates_help().await;
-        self.steps
-            .then_the_help_explains_when_updates_download(help);
+        CheckboxDsl::<D>::then_the_help_explains_when_updates_download(help.as_deref());
     }
 
     pub(super) async fn terms_description_includes_the_link(&mut self) {
         self.steps.given_the_detail_is_open().await;
         let description = self.steps.when_i_read_the_terms_description().await;
-        self.steps
-            .then_the_description_includes_the_link(description);
+        CheckboxDsl::<D>::then_the_description_includes_the_link(description);
     }
 
     pub(super) async fn clicking_the_link_leaves_terms_unaccepted(&mut self) {
@@ -135,8 +129,7 @@ impl<'a, D: CheckboxPanel> CheckboxSpec<'a, D> {
             .steps
             .when_i_follow_the_terms_link(Input::Pointer)
             .await;
-        self.steps
-            .then_the_link_opens_without_changing_terms(&reading, false);
+        CheckboxDsl::<D>::then_the_link_opens_without_changing_terms(&reading, false);
     }
 
     pub(super) async fn entering_the_link_keeps_terms_accepted(&mut self) {
@@ -144,7 +137,6 @@ impl<'a, D: CheckboxPanel> CheckboxSpec<'a, D> {
             .given_i_opened_the_link_and_accepted_terms()
             .await;
         let reading = self.steps.when_i_follow_the_terms_link(Input::Enter).await;
-        self.steps
-            .then_the_link_opens_without_changing_terms(&reading, true);
+        CheckboxDsl::<D>::then_the_link_opens_without_changing_terms(&reading, true);
     }
 }

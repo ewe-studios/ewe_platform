@@ -9,7 +9,11 @@
 //! `mod` binary, other tests' wakes would cut these waits short; in its own
 //! process nothing else runs, so the waits are deterministic.
 
-#![cfg(all(feature = "valtron", not(feature = "multi"), not(target_family = "wasm")))]
+#![cfg(all(
+    feature = "valtron",
+    not(feature = "multi"),
+    not(target_family = "wasm")
+))]
 
 use std::time::{Duration, Instant};
 

@@ -1,6 +1,10 @@
 # Plan for Rating gallery example
 
-The earlier plan records approval on 15 December 2026. Product work stays paused pending review of these revisions.
+The owner approves this revision on 20 December 2026 for pull request 2673.
+Implement the gallery examples in Local and signed Server modes.
+Keep the existing checks. Compare the rendered examples with the following Kit captures.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/56-rating.jpg)
 
 ## Implementation
 

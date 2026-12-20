@@ -81,6 +81,10 @@ pub(super) enum CaseState {
     Message(Message),
 }
 
+pub(super) enum Appearance {
+    System,
+    Inverted,
+}
 pub(super) struct Document {
     pub(super) section: Section,
     pub(super) component_search: String,
@@ -93,7 +97,7 @@ pub(super) struct Document {
     pub(super) selected_panel: Option<&'static str>,
     pub(super) panel_state: panels::State,
     pub(super) panel_open: bool,
-    pub(super) invert_appearance: bool,
+    pub(super) appearance: Appearance,
     pub(super) case: CaseState,
     pub(super) selected_locale: Option<Locale>,
     pub(super) mount: Option<MountedView>,
@@ -115,7 +119,7 @@ impl Document {
             selected_panel: None,
             panel_state: panels::State::default(),
             panel_open: false,
-            invert_appearance: false,
+            appearance: Appearance::System,
             case: CaseState::Language(LanguageState::new(case)),
             selected_locale: None,
             mount: None,

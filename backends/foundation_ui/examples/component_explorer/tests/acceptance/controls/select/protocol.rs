@@ -17,7 +17,19 @@ pub(super) enum Field {
 pub(super) struct VisibleOption {
     pub label: String,
     pub selected: Option<bool>,
-    pub width: Option<f64>,
+    pub width: f64,
+    pub top: f64,
+}
+
+pub(super) struct Caption {
+    pub text: String,
+    pub position: Option<(f64, f64)>,
+}
+
+pub(super) struct Section {
+    pub key: String,
+    pub heading: Option<Caption>,
+    pub description: Option<Caption>,
 }
 
 pub(super) struct Selection {
@@ -29,7 +41,10 @@ pub(super) struct Selection {
     pub groups: Vec<String>,
     pub results: Vec<VisibleOption>,
     pub empty: Option<String>,
-    pub summary: Option<String>,
+    pub reports: Vec<String>,
+    pub triggers: Vec<(String, Option<bool>)>,
+    pub sections: Vec<Section>,
+    pub send: Option<String>,
     pub phone: Option<String>,
 }
 
@@ -43,7 +58,7 @@ pub(super) enum Action<'a> {
     Clear,
     Lock,
     Enlarge,
-    Reset,
+    Dismiss,
 }
 
 pub(super) trait SelectProtocol {

@@ -16,9 +16,9 @@ impl<'a, D: ButtonPanel> ButtonDsl<'a, D> {
     pub(super) async fn given_locked_and_finish_have_rejected_input(&mut self) {
         self.given_save_has_not_started().await;
         let locked_accepted = self.panel.press_enter(Control::Locked).await;
-        self.then_enter_is_rejected(locked_accepted);
+        Self::then_enter_is_rejected(locked_accepted);
         let finish_accepted = self.panel.press_enter(Control::Finish).await;
-        self.then_enter_is_rejected(finish_accepted);
+        Self::then_enter_is_rejected(finish_accepted);
         self.panel.click(Control::Locked).await;
         self.then_the_accepted_count_is(0).await;
     }
@@ -33,7 +33,7 @@ impl<'a, D: ButtonPanel> ButtonDsl<'a, D> {
     pub(super) async fn given_save_rejected_a_second_activation(&mut self) {
         self.given_save_is_in_progress().await;
         let accepted = self.panel.press_enter(Control::Save).await;
-        self.then_enter_is_rejected(accepted);
+        Self::then_enter_is_rejected(accepted);
         self.then_the_accepted_count_is(1).await;
         self.then_save_is_in_progress().await;
     }
@@ -53,11 +53,11 @@ impl<'a, D: ButtonPanel> ButtonDsl<'a, D> {
         self.panel.click(control).await;
     }
 
-    pub(super) fn then_enter_is_rejected(&self, accepted: bool) {
+    pub(super) fn then_enter_is_rejected(accepted: bool) {
         assert!(!accepted, "Reject the Enter activation");
     }
 
-    pub(super) fn then_enter_is_accepted(&self, accepted: bool) {
+    pub(super) fn then_enter_is_accepted(accepted: bool) {
         assert!(accepted, "Accept the Enter activation");
     }
 

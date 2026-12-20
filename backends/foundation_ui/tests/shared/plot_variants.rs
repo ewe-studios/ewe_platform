@@ -156,7 +156,7 @@ fn sankey_emits_named_nodes_and_weighted_links_and_rejects_cycles() {
     ];
     let link = SankeyLink::new("flow", "source", "target", 4.);
     let chart = SankeyChart::new("distribution", "Distribution");
-    let output = chart.render(&nodes, &[link.clone()]).unwrap();
+    let output = chart.render(&nodes, std::slice::from_ref(&link)).unwrap();
     let drawing = drawing(&output);
     assert_eq!(
         drawing

@@ -10,6 +10,7 @@ use crate::simulated_editor_diff::{
 };
 use foundation_ui_native::desktop::HeadlessDesktop;
 use gpui::{point, px, Pixels};
+use std::future::{ready, Future};
 
 struct Layout {
     original: Pixels,
@@ -60,7 +61,7 @@ impl SimulatedEditorDiff {
 }
 
 impl EditorDiffPanel for DesktopEditorDiff {
-    async fn marker(&mut self, pane: Pane, line: usize) -> Option<String> {
+    fn marker(&mut self, pane: Pane, line: usize) -> impl Future<Output = Option<String>> {
         let side = match pane {
             Pane::Original => "before",
             Pane::Modified => "after",
@@ -83,14 +84,14 @@ impl EditorDiffPanel for DesktopEditorDiff {
             assert!(bounds.size.width > px(0.) && bounds.size.height > px(0.));
             assert_eq!(self.desktop.image_fallback(&name), None);
         }
-        image
+        ready(image)
     }
 
-    async fn row_paint(&mut self, line: usize) -> [[u8; 3]; 2] {
+    fn row_paint(&mut self, line: usize) -> impl Future<Output = [[u8; 3]; 2]> {
         self.reveal(line);
         let scale = self.desktop.scale_factor();
         let paint = self.desktop.painted_quads();
-        ["before", "after"].map(|side| {
+        ready(["before", "after"].map(|side| {
             let name = format!("editor-diff-revision-{side}-cell-{}", line - 1);
             let cell = self
                 .desktop
@@ -132,23 +133,29 @@ impl EditorDiffPanel for DesktopEditorDiff {
                     "Expected one 20-pixel row on line {line}"
                 );
                 for (base, channel) in rgb.iter_mut().zip(channels) {
-                    *base = (255. * channel * color.a + f32::from(*base) * (1. - color.a)).round()
-                        as u8;
+                    *base = num_traits::ToPrimitive::to_u8(
+                        &(255. * channel * color.a + f32::from(*base) * (1. - color.a)).round(),
+                    )
+                    .expect("A blended channel fits in a byte");
                 }
             }
             rgb
-        })
+        }))
     }
 
-    async fn schedule_edges(&mut self) -> [String; 2] {
-        crate::simulated_editor_diff::schedule_edges(&mut self.desktop)
+    fn schedule_edges(&mut self) -> impl Future<Output = [String; 2]> {
+        ready(crate::simulated_editor_diff::schedule_edges(
+            &mut self.desktop,
+        ))
     }
 
-    async fn copy_long_line(&mut self) -> (String, String) {
-        crate::simulated_editor_diff::copy_scrolled_source(&mut self.desktop)
+    fn copy_long_line(&mut self) -> impl Future<Output = (String, String)> {
+        ready(crate::simulated_editor_diff::copy_scrolled_source(
+            &mut self.desktop,
+        ))
     }
 
-    async fn comparison(&mut self) -> Comparison {
+    fn comparison(&mut self) -> impl Future<Output = Comparison> {
         let desktop = &mut self.desktop;
         let measure = |name| {
             desktop
@@ -220,7 +227,7 @@ impl EditorDiffPanel for DesktopEditorDiff {
                 );
             }
         }
-        Comparison {
+        ready(Comparison {
             original_heading: desktop.named_text(ORIGINAL_HEADING),
             modified_heading: desktop.named_text(MODIFIED_HEADING),
             original_source: desktop.named_text(ORIGINAL_LINE),
@@ -229,29 +236,31 @@ impl EditorDiffPanel for DesktopEditorDiff {
             modified_change: desktop.named_text(MODIFIED_CHANGED_LINE),
             original_number: desktop.named_text(ORIGINAL_NUMBER),
             modified_number: desktop.named_text(MODIFIED_NUMBER),
-            original_gutter_left: original_number.left() < original.left(),
-            modified_gutter_left: modified_number.left() < modified.left(),
+            gutters_left: [
+                original_number.left() < original.left(),
+                modified_number.left() < modified.left(),
+            ],
             rows_aligned: original.top() == modified.top(),
             columns_labeled_and_separate: original.left() >= original_heading.left()
                 && modified.left() >= modified_heading.left()
                 && original.right() < modified.left()
                 && modified.right() <= viewport.right(),
-        }
+        })
     }
 
-    async fn change_gutters(&mut self, layout: GutterLayout) -> bool {
+    fn change_gutters(&mut self, layout: GutterLayout) -> impl Future<Output = bool> {
         let option = match layout {
             GutterLayout::FacingCenter => "editor-diff-gutters-center",
             GutterLayout::BothLeft => "editor-diff-gutters-left",
         };
-        select_option(&mut self.desktop, option)
+        ready(select_option(&mut self.desktop, option))
     }
 
-    async fn put_icons_before_numbers(&mut self) -> bool {
-        select_option(&mut self.desktop, "editor-diff-icons-before")
+    fn put_icons_before_numbers(&mut self) -> impl Future<Output = bool> {
+        ready(select_option(&mut self.desktop, "editor-diff-icons-before"))
     }
 
-    async fn icons_before_numbers(&mut self) -> (bool, bool) {
+    fn icons_before_numbers(&mut self) -> impl Future<Output = (bool, bool)> {
         let x = |name: &str| {
             self.desktop
                 .named_bounds(name)
@@ -278,7 +287,7 @@ impl EditorDiffPanel for DesktopEditorDiff {
                 index + 1
             );
         }
-        order
+        ready(order)
     }
 
     async fn attempt_edit(&mut self, pane: Pane, edit: Edit) {
@@ -310,12 +319,12 @@ impl EditorDiffPanel for DesktopEditorDiff {
         assert_eq!(self.desktop.surface_error(), None);
     }
 
-    async fn copy_progress(&mut self, pane: Pane) -> String {
+    fn copy_progress(&mut self, pane: Pane) -> impl Future<Output = String> {
         self.select_span(pane, 15, 13);
-        self.copy_selection()
+        ready(self.copy_selection())
     }
 
-    async fn rows(&mut self, pane: Pane) -> Vec<Row> {
+    fn rows(&mut self, pane: Pane) -> impl Future<Output = Vec<Row>> {
         let (side, number) = match pane {
             Pane::Original => ("before", "line-number"),
             Pane::Modified => ("after", "modified-line-number"),
@@ -335,10 +344,10 @@ impl EditorDiffPanel for DesktopEditorDiff {
                 mark: self.desktop.image_source(&read(&format!("{side}-icon"))),
             });
         }
-        rows
+        ready(rows)
     }
 
-    async fn headings(&mut self) -> [String; 3] {
+    fn headings(&mut self) -> impl Future<Output = [String; 3]> {
         let names = ["panel-title", "panel-description", "editor-diff-options"];
         let [title, description, options, comparison] = [
             names[0],
@@ -352,10 +361,10 @@ impl EditorDiffPanel for DesktopEditorDiff {
         assert!(description.bottom() <= options.top());
         assert_eq!(options.right(), comparison.right());
         assert_eq!(comparison.top() - options.bottom(), px(12.));
-        names.map(|name| self.desktop.named_text(name).expect("Read the page"))
+        ready(names.map(|name| self.desktop.named_text(name).expect("Read the page")))
     }
 
-    async fn options(&mut self) -> Options {
+    fn options(&mut self) -> impl Future<Output = Options> {
         let desktop = &mut self.desktop;
         assert!(desktop.named_bounds("editor-diff-menu").is_none());
         assert!(desktop.enter_named("editor-diff-options"));
@@ -409,19 +418,23 @@ impl EditorDiffPanel for DesktopEditorDiff {
         assert!(desktop.enter_named("editor-diff-options"));
         desktop.redraw();
         assert!(desktop.named_bounds("editor-diff-menu").is_none());
-        result
+        ready(result)
     }
 
-    async fn scroll(&mut self, direction: ScrollDirection, pane: Pane) -> ScrollPosition {
+    fn scroll(
+        &mut self,
+        direction: ScrollDirection,
+        pane: Pane,
+    ) -> impl Future<Output = ScrollPosition> {
         let pixels = match direction {
             ScrollDirection::Down => -200.,
             ScrollDirection::Up => 200.,
         };
         scroll(&mut self.desktop, pixels, matches!(pane, Pane::Original));
-        self.position()
+        ready(self.position())
     }
 
-    async fn drag_scrollbar(&mut self, pane: Pane) -> ScrollPosition {
+    fn drag_scrollbar(&mut self, pane: Pane) -> impl Future<Output = ScrollPosition> {
         let viewport = self
             .desktop
             .named_bounds(REVISION_VIEWPORT)
@@ -442,10 +455,10 @@ impl EditorDiffPanel for DesktopEditorDiff {
         self.desktop.redraw();
         let position = self.position();
         self.desktop.pointer_release(end);
-        position
+        ready(position)
     }
 
-    async fn scroll_to_end(&mut self) -> (f32, f32) {
+    fn scroll_to_end(&mut self) -> impl Future<Output = (f32, f32)> {
         scroll(&mut self.desktop, -10000., false);
         let bottom = |name| {
             self.desktop
@@ -454,10 +467,10 @@ impl EditorDiffPanel for DesktopEditorDiff {
                 .bottom()
         };
         let edge = bottom(REVISION_VIEWPORT);
-        (
+        ready((
             f32::from(edge - bottom("editor-diff-revision-before-cell-63")),
             f32::from(edge - bottom("editor-diff-revision-after-cell-63")),
-        )
+        ))
     }
 }
 

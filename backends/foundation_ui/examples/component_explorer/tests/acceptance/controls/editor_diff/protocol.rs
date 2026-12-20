@@ -43,8 +43,7 @@ pub(super) struct Comparison {
     pub modified_change: Option<String>,
     pub original_number: Option<String>,
     pub modified_number: Option<String>,
-    pub original_gutter_left: bool,
-    pub modified_gutter_left: bool,
+    pub gutters_left: [bool; 2],
     pub rows_aligned: bool,
     pub columns_labeled_and_separate: bool,
 }

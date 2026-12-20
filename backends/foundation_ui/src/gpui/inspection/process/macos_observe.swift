@@ -56,7 +56,7 @@ private struct ResultWindow: Encodable {
             guard let id = attribute(item, kAXIdentifierAttribute) as? String, !id.isEmpty,
                   let role = attribute(item, kAXRoleAttribute) as? String,
                   let group = groups.first(where: {
-                      $0.role.accessibilityRole == role && id.hasPrefix($0.id_prefix)
+                      matchesAccessibilityRole(role, expected: $0.role.accessibilityRole) && id.hasPrefix($0.id_prefix)
                   }),
                   let rect = elementBounds(item), !rect.isEmpty, viewport.intersects(rect)
             else { continue }

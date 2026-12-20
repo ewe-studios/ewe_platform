@@ -2,7 +2,7 @@
 
 use std::{
     io,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 
@@ -38,13 +38,13 @@ struct LiveKms {
     /// Which provider tests to run.
     #[arg(long, value_enum, default_value = "both")]
     provider: Provider,
-    /// AWS region. Defaults to AWS_REGION, then AWS_DEFAULT_REGION.
+    /// AWS region. Defaults to `AWS_REGION`, then `AWS_DEFAULT_REGION`.
     #[arg(long)]
     region: Option<String>,
-    /// Google Cloud project. Defaults to GCP_PROJECT.
+    /// Google Cloud project. Defaults to `GCP_PROJECT`.
     #[arg(long)]
     project: Option<String>,
-    /// Google Cloud location. Defaults to GCP_LOCATION or global.
+    /// Google Cloud location. Defaults to `GCP_LOCATION` or global.
     #[arg(long)]
     location: Option<String>,
     /// Allow the selected test to use the provider's configured command-line credentials.
@@ -230,6 +230,23 @@ async fn run(ctx: TaskContext, args: LiveKms) -> TaskResult {
         ));
     }
 
+    run_selected(
+        &ctx,
+        selections,
+        recovery.map(PathBuf::as_path),
+        args.cli_credentials,
+    )
+    .await
+}
+
+type SelectedTest = (&'static str, &'static str, &'static str, ProcessCommand);
+
+async fn run_selected(
+    ctx: &TaskContext,
+    selections: Vec<SelectedTest>,
+    recovery: Option<&Path>,
+    cli_credentials: bool,
+) -> TaskResult {
     // List every test before any of the test bodies can run.
     let output = ctx.require::<TaskEnv>()?.output.clone();
     for (_, name, _, command) in &selections {
@@ -265,7 +282,7 @@ async fn run(ctx: TaskContext, args: LiveKms) -> TaskResult {
                 .env_remove(RECOVERY_DIR)
                 .env(LIVE_PROVIDER, provider)
         };
-        if args.cli_credentials {
+        if cli_credentials {
             command = command.env(CLI_CREDENTIALS, "1");
         } else {
             command = command.env_remove(CLI_CREDENTIALS);

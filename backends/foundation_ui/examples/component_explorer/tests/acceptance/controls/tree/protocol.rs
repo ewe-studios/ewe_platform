@@ -5,7 +5,7 @@ pub(super) enum Item {
     Back,
     ComponentSearch,
     RootFilter,
-    SelectItem,
+    Select,
     Folder,
     File,
     Notes,

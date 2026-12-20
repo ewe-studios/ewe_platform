@@ -584,7 +584,7 @@ impl<'a, D: TreePanel> TreeSpec<'a, D> {
     pub(super) async fn select_item_with_no_roots_keeps_selection_and_result_empty(&mut self) {
         self.tree.given(DETAIL).await;
         self.tree.given(&[Type(RootFilter, "missing")]).await;
-        self.tree.when(Activate(SelectItem)).await;
+        self.tree.when(Activate(Select)).await;
         self.tree
             .then(&[
                 Text(Current, "No selected file"),
@@ -596,7 +596,7 @@ impl<'a, D: TreePanel> TreeSpec<'a, D> {
 
     pub(super) async fn select_item_matches_the_path_to_a_selected_root(&mut self) {
         self.tree.given(DETAIL).await;
-        self.tree.when(Activate(SelectItem)).await;
+        self.tree.when(Activate(Select)).await;
         self.tree.then_the_path_matches_a_selected_root().await;
     }
 

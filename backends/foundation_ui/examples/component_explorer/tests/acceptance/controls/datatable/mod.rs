@@ -1,4 +1,4 @@
-//! Exercise the DataTable examples on the simulated desktop.
+//! Exercise the `DataTable` examples on the simulated desktop.
 
 mod desktop;
 mod dsl;

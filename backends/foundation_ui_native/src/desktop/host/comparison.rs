@@ -218,7 +218,12 @@ impl Pane {
             scroll.scroll_to_item(line);
         }
         let column = self.text[self.starts[line]..found.end].chars().count();
-        self.offset = (px(column as f32 * 8. + 12.) - self.width.get()).max(px(0.));
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "The pixel offset uses the precision of the display coordinates"
+        )]
+        let column = column as f32;
+        self.offset = (px(column * 8. + 12.) - self.width.get()).max(px(0.));
     }
 
     fn key(
@@ -234,7 +239,7 @@ impl Pane {
         if command && matches!(key, "f" | "h" | "r") {
             let mut find = Search::default();
             if let Some(range) = self.draft.visible_selection(&self.text) {
-                find.query = self.text[range].to_owned();
+                self.text[range].clone_into(&mut find.query);
                 find.selected = true;
             }
             find.refresh(&self.text);
@@ -364,7 +369,7 @@ impl Slot {
             }
             Part::Header if pane.find.is_some() => {
                 let search = pane.find.as_ref().expect("Open search");
-                let (current, count) = search.count();
+                let (_, count) = search.count();
                 let mut bar = div()
                     .absolute()
                     .left_0()
@@ -373,31 +378,9 @@ impl Slot {
                     .h(px(28.))
                     .flex()
                     .items_center()
-                    .bg(gpui::rgb(if dark { 0x292932 } else { 0xf4f4f4 }))
-                    .text_size(px(12.))
-                    .child(
-                        div()
-                            .id("search-query")
-                            .role(Role::SearchInput)
-                            .aria_label("Find")
-                            .aria_value(search.query.clone())
-                            .flex_1()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .child(if search.query.is_empty() {
-                                "Find".to_owned()
-                            } else {
-                                search.query.clone()
-                            }),
-                    )
-                    .child(
-                        div()
-                            .id("match-count")
-                            .role(Role::Label)
-                            .aria_label(format!("{current}/{count}"))
-                            .child(format!("{current}/{count}")),
-                    );
+                    .bg(gpui::rgb(if dark { 0x0029_2932 } else { 0x00f4_f4f4 }))
+                    .text_size(px(12.));
+                bar = search.with_query(bar);
                 for (name, label, active) in [
                     ("Aa", "Match case", search.sensitive),
                     ("W", "Whole word", search.words),
@@ -415,7 +398,7 @@ impl Slot {
                         .text_center()
                         .child(name);
                     if active {
-                        button = button.bg(gpui::rgba(0x5294ea77));
+                        button = button.bg(gpui::rgba(0x5294_ea77));
                     }
                     if count == 0 && matches!(name, "‹" | "›") {
                         button = button.aria_disabled(true).opacity(0.4);
@@ -473,36 +456,7 @@ impl Slot {
         };
         let pane = self.pane.borrow();
         let range = pane.range(line);
-        let source = &pane.text[range.clone()];
-        let mut highlights = Vec::new();
-        let mut highlight = |span: &Range<usize>, active: bool| {
-            let start = span.start.max(range.start);
-            let end = span.end.min(range.end);
-            if start < end {
-                highlights.push((
-                    start - range.start..end - range.start,
-                    HighlightStyle {
-                        background_color: Some(
-                            gpui::rgb(if active { 0x2457c5 } else { 0xc38723 }).into(),
-                        ),
-                        color: Some(gpui::white()),
-                        ..Default::default()
-                    },
-                ));
-            }
-        };
-        if let Some(find) = &pane.find {
-            for (i, span) in find.matches.iter().enumerate() {
-                highlight(span, i == find.active);
-            }
-        } else if let Some(span) = pane.draft.visible_selection(&pane.text) {
-            highlight(&span, true);
-        }
-        let styled = if highlights.is_empty() {
-            super::code_editor::styled_line(source, dark)
-        } else {
-            StyledText::new(source.to_owned()).with_highlights(highlights)
-        };
+        let (source, styled) = pane.styled_line(&range, dark);
         let layout = styled.layout().clone();
         let press = layout.clone();
         let drag = layout.clone();
@@ -536,7 +490,7 @@ impl Slot {
             .child(
                 canvas(
                     |_, _, _| (),
-                    move |bounds, _, _, _| width.set(bounds.size.width),
+                    move |bounds, (), _, _| width.set(bounds.size.width),
                 )
                 .absolute()
                 .size_full(),
@@ -587,6 +541,71 @@ impl Slot {
                 }
             }))
             .into_any_element()
+    }
+}
+
+impl Search {
+    pub(super) fn with_query(&self, bar: Div) -> Div {
+        let (current, count) = self.count();
+        bar.child(
+            div()
+                .id("search-query")
+                .role(Role::SearchInput)
+                .aria_label("Find")
+                .aria_value(self.query.clone())
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .child(if self.query.is_empty() {
+                    "Find".to_owned()
+                } else {
+                    self.query.clone()
+                }),
+        )
+        .child(
+            div()
+                .id("match-count")
+                .role(Role::Label)
+                .aria_label(format!("{current}/{count}"))
+                .child(format!("{current}/{count}")),
+        )
+    }
+}
+
+impl Pane {
+    fn styled_line(&self, range: &Range<usize>, dark: bool) -> (&str, StyledText) {
+        let source = &self.text[range.clone()];
+        let mut highlights = Vec::new();
+        let mut highlight = |span: &Range<usize>, active: bool| {
+            let start = span.start.max(range.start);
+            let end = span.end.min(range.end);
+            if start < end {
+                highlights.push((
+                    start - range.start..end - range.start,
+                    HighlightStyle {
+                        background_color: Some(
+                            gpui::rgb(if active { 0x0024_57c5 } else { 0x00c3_8723 }).into(),
+                        ),
+                        color: Some(gpui::white()),
+                        ..Default::default()
+                    },
+                ));
+            }
+        };
+        if let Some(find) = &self.find {
+            for (i, span) in find.matches.iter().enumerate() {
+                highlight(span, i == find.active);
+            }
+        } else if let Some(span) = self.draft.visible_selection(&self.text) {
+            highlight(&span, true);
+        }
+        let styled = if highlights.is_empty() {
+            super::code_editor::styled_line(source, dark)
+        } else {
+            StyledText::new(source.to_owned()).with_highlights(highlights)
+        };
+        (source, styled)
     }
 }
 

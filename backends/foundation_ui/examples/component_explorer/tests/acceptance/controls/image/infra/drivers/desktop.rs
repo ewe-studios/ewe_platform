@@ -1,6 +1,7 @@
 use super::super::super::protocol::{Chart, Control, Gallery, ImagePanel, Vector, Viewport};
 use crate::simulated_image::{click, open_gallery};
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use std::future::{ready, Future};
 
 pub(crate) struct SimulatedImage<const SERVER: bool>(DesktopImage);
 
@@ -30,24 +31,24 @@ fn control_name(control: Control) -> &'static str {
 }
 
 impl ImagePanel for DesktopImage {
-    async fn filter_for_image(&mut self) -> bool {
+    fn filter_for_image(&mut self) -> impl Future<Output = bool> {
         if !self.0.focus_named("component-search") {
-            return false;
+            return ready(false);
         }
         for key in ["i", "m", "a", "g", "e", "enter"] {
             self.0.press_key(key);
         }
         self.0.redraw();
-        true
+        ready(true)
     }
 
-    async fn press(&mut self, control: Control) -> bool {
+    fn press(&mut self, control: Control) -> impl Future<Output = bool> {
         let accepted = self.0.enter_named(control_name(control));
         self.0.redraw();
-        accepted
+        ready(accepted)
     }
 
-    async fn click(&mut self, control: Control) {
+    fn click(&mut self, control: Control) -> impl Future<Output = ()> {
         let name = control_name(control);
         if matches!(control, Control::Open) {
             let point = self
@@ -61,6 +62,7 @@ impl ImagePanel for DesktopImage {
         } else {
             click(&mut self.0, name);
         }
+        ready(())
     }
 
     async fn resize(&mut self, viewport: Viewport) {
@@ -71,27 +73,27 @@ impl ImagePanel for DesktopImage {
         self.0.resize(size(px(width), px(height)));
     }
 
-    async fn chart(&mut self) -> Chart {
-        Chart {
+    fn chart(&mut self) -> impl Future<Output = Chart> {
+        ready(Chart {
             position: self.0.named_text("image-position"),
             description: self.0.named_text("image-description"),
-        }
+        })
     }
 
-    async fn vector(&mut self) -> Vector {
-        Vector {
+    fn vector(&mut self) -> impl Future<Output = Vector> {
+        ready(Vector {
             title: self.0.named_text("image-svg-title"),
             help: self.0.named_text("image-svg-help"),
-        }
+        })
     }
 
-    async fn gallery(&mut self) -> Gallery {
-        Gallery {
+    fn gallery(&mut self) -> impl Future<Output = Gallery> {
+        ready(Gallery {
             button_visible: self.0.named_bounds("gallery-card-Button").is_some(),
             image_visible: self.0.named_bounds("gallery-card-Image").is_some(),
             focus: self.0.focused_name(),
             filter: self.0.named_value("component-search"),
             description: self.0.named_text("gallery-image-description"),
-        }
+        })
     }
 }

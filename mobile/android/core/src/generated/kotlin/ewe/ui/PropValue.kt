@@ -13,5 +13,6 @@ class PropValue private constructor() {
         const val Axis: UByte = 5u
         const val Bool: UByte = 6u
         const val Text: UByte = 7u
+        const val Drawing: UByte = 8u
     }
 }

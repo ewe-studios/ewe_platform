@@ -1,6 +1,7 @@
 use super::super::super::protocol::{Action, AvatarPanel, Groups, Portrait, Preview, Size};
 use crate::simulated_avatar::open;
 use foundation_ui_native::desktop::HeadlessDesktop;
+use std::future::{ready, Future};
 
 pub(crate) struct SimulatedAvatar<const SERVER: bool>(DesktopAvatar);
 
@@ -50,8 +51,8 @@ fn visible_members(app: &HeadlessDesktop, group: &str, total: usize) -> Vec<usiz
 }
 
 impl AvatarPanel for DesktopAvatar {
-    async fn title(&mut self) -> Option<String> {
-        self.0.named_text("panel-title")
+    fn title(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text("panel-title"))
     }
 
     async fn perform(&mut self, action: Action) {
@@ -82,35 +83,35 @@ impl AvatarPanel for DesktopAvatar {
         app.redraw();
     }
 
-    async fn portrait(&mut self) -> Portrait {
-        Portrait {
+    fn portrait(&mut self) -> impl Future<Output = Portrait> {
+        ready(Portrait {
             shows_picture: self.0.resolved_image_path("avatar-jason").is_some(),
             text: self.0.named_text("avatar-jason"),
             initials_example: self.0.named_text("avatar-initials"),
             anonymous_has_picture: self.0.resolved_image_path("avatar-anonymous").is_some(),
             image_labels: image_labels(&self.0),
             control_has_focus: self.0.focused_name().as_deref() == Some("avatar-remove"),
-        }
+        })
     }
 
-    async fn preview(&mut self) -> Preview {
-        Preview {
+    fn preview(&mut self) -> impl Future<Output = Preview> {
+        ready(Preview {
             text: self.0.named_text("gallery-avatar-jason"),
             card_has_focus: self.0.focused_name().as_deref() == Some("Avatar"),
-        }
+        })
     }
 
-    async fn groups(&mut self) -> Groups {
-        Groups {
+    fn groups(&mut self) -> impl Future<Output = Groups> {
+        ready(Groups {
             default_members: visible_members(&self.0, "default", 6),
             limited_members: visible_members(&self.0, "limited", 11),
             default_ellipsis: self.0.named_text("avatar-default-ellipsis"),
             initials_count: self.0.named_text("avatar-overflow-count"),
             limited_ellipsis: self.0.named_text("avatar-ellipsis"),
-        }
+        })
     }
 
-    async fn size_selected(&mut self, size: Size) -> Option<bool> {
-        self.0.selected_flag(size_name(size))
+    fn size_selected(&mut self, size: Size) -> impl Future<Output = Option<bool>> {
+        ready(self.0.selected_flag(size_name(size)))
     }
 }

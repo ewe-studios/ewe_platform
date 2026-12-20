@@ -215,14 +215,14 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
     pub(super) async fn given_the_detail_is_open(&mut self) {
         self.given_command_works(Command::OpenDetail).await;
         let title = self.panel.title().await;
-        self.then_the_slider_detail_opens(title);
+        Self::then_the_slider_detail_opens(title.as_deref());
     }
 
     pub(super) async fn given_changes(&mut self, changes: &[Change]) {
         for &change in changes {
             self.given_the_thumb_is_ready(change).await;
             let result = self.when_i_move_the_thumb(change).await;
-            self.then_the_readout_matches(change, &result);
+            Self::then_the_readout_matches(change, &result);
         }
     }
 
@@ -253,7 +253,7 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
             .await
     }
 
-    pub(super) fn then_the_readout_matches(&self, change: Change, result: &Movement) {
+    pub(super) fn then_the_readout_matches(change: Change, result: &Movement) {
         assert_eq!(result.surface_error, None, "Move {:?}", change.track);
         assert_eq!(
             result.value.as_deref(),
@@ -295,17 +295,14 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
         ]
     }
 
-    pub(super) fn then_the_color_tracks_are_vertical(&self, layouts: &[Option<TrackLayout>; 4]) {
+    pub(super) fn then_the_color_tracks_are_vertical(layouts: &[Option<TrackLayout>; 4]) {
         for (track, layout) in COLOR_TRACKS.into_iter().zip(layouts) {
             let layout = layout.as_ref().unwrap_or_else(|| panic!("Show {track:?}"));
             assert!(layout.vertical, "Show {track:?} as a vertical track");
         }
     }
 
-    pub(super) fn then_the_color_tracks_fit_inside_the_panel(
-        &self,
-        layouts: &[Option<TrackLayout>; 4],
-    ) {
+    pub(super) fn then_the_color_tracks_fit_inside_the_panel(layouts: &[Option<TrackLayout>; 4]) {
         for (track, layout) in COLOR_TRACKS.into_iter().zip(layouts) {
             let layout = layout.as_ref().unwrap_or_else(|| panic!("Show {track:?}"));
             assert!(
@@ -323,7 +320,7 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
         labels
     }
 
-    pub(super) fn then_each_even_month_is_labeled(&self, labels: &[Option<String>]) {
+    pub(super) fn then_each_even_month_is_labeled(labels: &[Option<String>]) {
         assert_eq!(labels.len(), MONTHS.len(), "Read all even month labels");
         for (month, label) in MONTHS.into_iter().zip(labels) {
             assert_eq!(
@@ -343,8 +340,8 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
         (temperature, self.panel.read(Readout::Duration).await)
     }
 
-    pub(super) fn then_duration_stays_at_the_maximum(&self, result: &(Movement, Option<String>)) {
-        self.then_the_readout_matches(changes::TEMPERATURE_MAXIMUM, &result.0);
+    pub(super) fn then_duration_stays_at_the_maximum(result: &(Movement, Option<String>)) {
+        Self::then_the_readout_matches(changes::TEMPERATURE_MAXIMUM, &result.0);
         assert_eq!(
             result.1.as_deref(),
             Some(changes::DURATION_MAXIMUM.after),
@@ -357,8 +354,8 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
         (lightness, self.panel.read(Readout::Hex).await)
     }
 
-    pub(super) fn then_the_color_readout_is_white(&self, result: &(Movement, Option<String>)) {
-        self.then_the_readout_matches(changes::LIGHTNESS_MAXIMUM, &result.0);
+    pub(super) fn then_the_color_readout_is_white(result: &(Movement, Option<String>)) {
+        Self::then_the_readout_matches(changes::LIGHTNESS_MAXIMUM, &result.0);
         assert_eq!(
             result.1.as_deref(),
             Some(WHITE),
@@ -372,7 +369,7 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
         self.given_the_thumb_is_ready(changes::LIGHTNESS_MAXIMUM)
             .await;
         let result = self.when_i_set_the_maximum_lightness().await;
-        self.then_the_color_readout_is_white(&result);
+        Self::then_the_color_readout_is_white(&result);
     }
 
     pub(super) async fn when_i_copy_the_color(&mut self) -> (bool, Option<String>, Option<String>) {
@@ -385,17 +382,13 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
     }
 
     pub(super) fn then_the_clipboard_contains_white(
-        &self,
         result: &(bool, Option<String>, Option<String>),
     ) {
         assert!(result.0, "Activate Copy color");
         assert_eq!(result.1.as_deref(), Some(WHITE), "Copy the latest color");
     }
 
-    pub(super) fn then_i_see_a_copy_confirmation(
-        &self,
-        result: &(bool, Option<String>, Option<String>),
-    ) {
+    pub(super) fn then_i_see_a_copy_confirmation(result: &(bool, Option<String>, Option<String>)) {
         assert!(result.0, "Activate Copy color");
         assert_eq!(
             result.2.as_deref(),
@@ -426,7 +419,7 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
         self.given_the_tracks_are_locked().await;
         for track in LOCKABLE_TRACKS {
             let focused = self.when_i_try_to_focus(track).await;
-            self.then_the_track_rejects_focus(track, focused);
+            Self::then_the_track_rejects_focus(track, focused);
         }
     }
 
@@ -435,14 +428,14 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
         let result = self
             .when_i_move_the_thumb(changes::LOCKED_VOLUME_POSITION)
             .await;
-        self.then_the_readout_matches(changes::LOCKED_VOLUME_POSITION, &result);
+        Self::then_the_readout_matches(changes::LOCKED_VOLUME_POSITION, &result);
     }
 
     pub(super) async fn when_i_try_to_focus(&mut self, track: Track) -> bool {
         self.panel.try_focus(track).await
     }
 
-    pub(super) fn then_the_track_rejects_focus(&self, track: Track, focused: bool) {
+    pub(super) fn then_the_track_rejects_focus(track: Track, focused: bool) {
         assert!(!focused, "Reject focus on the locked {track:?} track");
     }
 
@@ -451,7 +444,7 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
         (activated, self.panel.read(Readout::Volume).await)
     }
 
-    pub(super) fn then_the_default_volume_returns(&self, result: &(bool, Option<String>)) {
+    pub(super) fn then_the_default_volume_returns(result: &(bool, Option<String>)) {
         assert!(result.0, "Activate Reset");
         assert_eq!(
             result.1.as_deref(),
@@ -482,11 +475,10 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
     }
 
     pub(super) fn then_the_detail_shows_the_preview_speed(
-        &self,
-        result: (bool, Option<String>, Option<String>),
+        result: &(bool, Option<String>, Option<String>),
     ) {
         assert!(result.0, "Open Slider detail");
-        self.then_the_slider_detail_opens(result.1);
+        Self::then_the_slider_detail_opens(result.1.as_deref());
         assert_eq!(
             result.2.as_deref(),
             Some(changes::PREVIEW_SPEED_STEP.after),
@@ -497,7 +489,7 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
     pub(super) async fn given_i_changed_the_detail_speed(&mut self) {
         self.given_i_changed_the_preview_speed().await;
         let result = self.when_i_open_the_changed_speed_detail().await;
-        self.then_the_detail_shows_the_preview_speed(result);
+        Self::then_the_detail_shows_the_preview_speed(&result);
         self.given_changes(&[changes::NEXT_DETAIL_SPEED_STEP]).await;
     }
 
@@ -510,10 +502,7 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
         )
     }
 
-    pub(super) fn then_the_preview_shows_the_detail_speed(
-        &self,
-        result: &(bool, Option<String>, bool),
-    ) {
+    pub(super) fn then_the_preview_shows_the_detail_speed(result: &(bool, Option<String>, bool)) {
         assert!(result.0, "Return to the catalog");
         assert_eq!(
             result.1.as_deref(),
@@ -522,10 +511,7 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
         );
     }
 
-    pub(super) fn then_focus_returns_to_the_slider_card(
-        &self,
-        result: &(bool, Option<String>, bool),
-    ) {
+    pub(super) fn then_focus_returns_to_the_slider_card(result: &(bool, Option<String>, bool)) {
         assert!(result.0, "Return to the catalog");
         assert!(result.2, "Restore focus to the Slider card");
     }
@@ -539,7 +525,7 @@ impl<'a, D: SliderPanel> SliderDsl<'a, D> {
         );
     }
 
-    fn then_the_slider_detail_opens(&self, title: Option<String>) {
-        assert_eq!(title.as_deref(), Some("Slider"), "Show the Slider detail");
+    fn then_the_slider_detail_opens(title: Option<&str>) {
+        assert_eq!(title, Some("Slider"), "Show the Slider detail");
     }
 }

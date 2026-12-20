@@ -15,7 +15,7 @@ use foundation_ui_traits::{
     Html, HtmlText,
 };
 
-use super::charts::{variants, BarFill, BarOrigin, RadarStyle};
+use super::charts::{coordinate, drawing_index, variants, BarFill, BarOrigin, RadarStyle};
 use super::Picture;
 use crate::shared::{avatar::avatar_initials, plot::LinearScale};
 
@@ -761,7 +761,7 @@ impl BarChart {
             set_text(&mut summary, format!(": {}", bar.value).into());
         }
         root.children.push(summary);
-        if let Some(scale) = LinearScale::new(minimum as f64, maximum as f64) {
+        if let Some(scale) = LinearScale::new(bar_value(minimum), bar_value(maximum)) {
             let marks = bar_marks(self, values, scale);
             root.children
                 .push(drawing_surface(&self.name, DrawingFit::Stretch, marks));
@@ -774,8 +774,7 @@ impl BarChart {
             set_text(&mut value, bar.label.clone());
             set_text(&mut value, format!(": {}", bar.value).into());
             row.children.push(value);
-            if range != 0 {
-                let zero = u128::from(minimum.unsigned_abs()) * 10_000 / range;
+            if let Some(zero) = (u128::from(minimum.unsigned_abs()) * 10_000).checked_div(range) {
                 let width = u128::from(bar.value.unsigned_abs()) * 10_000 / range;
                 let inset = if bar.value < 0 { zero - width } else { zero };
                 let color = if bar.value < 0 {
@@ -796,25 +795,33 @@ impl BarChart {
     }
 }
 
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "The linear scale accepts double precision values. Text labels keep the exact integer"
+)]
+fn bar_value(value: i64) -> f64 {
+    value as f64
+}
+
 fn bar_marks(chart: &BarChart, values: &[BarValue], scale: LinearScale) -> Vec<DrawingMark> {
-    let zero = scale.fraction(0.0).unwrap_or(0.0) as f32;
-    let count = values.len() as f32;
+    let zero = coordinate(scale.fraction(0.0).unwrap_or(0.0));
+    let count = drawing_index(values.len());
     let mut marks = Vec::new();
     for (index, bar) in values.iter().enumerate() {
         if bar.value == 0 {
             continue;
         }
-        let Some(end) = scale.fraction(bar.value as f64) else {
+        let Some(end) = scale.fraction(bar_value(bar.value)) else {
             continue;
         };
-        let row = index as f32;
+        let row = drawing_index(index);
         variants::BarGeometry {
             start: [zero, (row + 0.2) / count],
-            end: [end as f32, (row + 0.8) / count],
+            end: [coordinate(end), (row + 0.8) / count],
             color: if bar.value < 0 {
-                0xBC493AFF
+                0xBC49_3AFF
             } else {
-                0x3574B9FF
+                0x3574_B9FF
             },
             index,
         }
@@ -1016,18 +1023,18 @@ impl RadarChart {
                 .into_iter()
                 .map(|[x, y]| {
                     [
-                        ((x + 1.0) * 0.46 + 0.04) as f32,
-                        ((y + 1.0) * 0.46 + 0.04) as f32,
+                        coordinate((x + 1.0) * 0.46 + 0.04),
+                        coordinate((y + 1.0) * 0.46 + 0.04),
                     ]
                 })
                 .collect::<Vec<_>>();
-            let colors = [0x3574B9FF, 0xBC493AFF, 0x2C7956FF, 0x8A58A9FF];
+            let colors = [0x3574_B9FF, 0xBC49_3AFF, 0x2C79_56FF, 0x8A58_A9FF];
             let color = colors[index % colors.len()];
             if points.len() >= 3 {
                 if self.style == RadarStyle::Filled {
                     marks.push(polygon(
                         format!("{}-fill", series.name),
-                        color & 0xffffff50,
+                        color & 0xffff_ff50,
                         0.,
                         &points,
                     ));

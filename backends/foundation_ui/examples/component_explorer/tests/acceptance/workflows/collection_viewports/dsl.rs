@@ -78,24 +78,24 @@ impl<'a, D: CollectionPanel> Collection<'a, D> {
             use Observation::*;
             match *expected {
                 RowShown(row, visible) => {
-                    assert_eq!(self.0.row_is_shown(row).await, visible, "{expected:?}")
+                    assert_eq!(self.0.row_is_shown(row).await, visible, "{expected:?}");
                 }
                 NotesSelected => {
-                    assert_eq!(self.0.notes_selection().await, Some(true), "{expected:?}")
+                    assert_eq!(self.0.notes_selection().await, Some(true), "{expected:?}");
                 }
                 Text(report, text) => {
                     assert_eq!(
                         self.0.report(report).await.as_deref(),
                         Some(text),
                         "{expected:?}"
-                    )
+                    );
                 }
                 ProjectQuery(query) => {
                     assert_eq!(
                         self.0.project_query().await.as_deref(),
                         Some(query),
                         "{expected:?}"
-                    )
+                    );
                 }
             }
         }

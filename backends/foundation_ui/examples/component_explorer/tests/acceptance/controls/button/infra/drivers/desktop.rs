@@ -1,6 +1,7 @@
 use super::super::super::protocol::{ButtonPanel, Control, SaveState};
 use crate::simulated_button::{click, open};
 use foundation_ui_native::desktop::HeadlessDesktop;
+use std::future::{ready, Future};
 
 pub(crate) struct SimulatedButton(DesktopButton);
 
@@ -17,21 +18,21 @@ impl SimulatedButton {
 }
 
 impl ButtonPanel for DesktopButton {
-    async fn press_enter(&mut self, control: Control) -> bool {
+    fn press_enter(&mut self, control: Control) -> impl Future<Output = bool> {
         let accepted = self.0.enter_named(name(control));
         self.0.redraw();
-        accepted
+        ready(accepted)
     }
 
     async fn click(&mut self, control: Control) {
         click(&mut self.0, name(control));
     }
 
-    async fn save_state(&mut self) -> SaveState {
-        SaveState {
+    fn save_state(&mut self) -> impl Future<Output = SaveState> {
+        ready(SaveState {
             count_text: self.0.named_text("button-activation-count"),
             status: self.0.named_text("button-status"),
-        }
+        })
     }
 }
 

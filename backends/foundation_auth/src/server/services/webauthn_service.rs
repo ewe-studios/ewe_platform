@@ -118,8 +118,8 @@ pub struct WebAuthnService<S: AuthStore + Send + Sync, KV: KeyValueStore> {
 }
 
 impl<S: AuthStore + Send + Sync, KV: KeyValueStore> WebAuthnService<S, KV> {
-    /// Build the service. With `server-native`, the issuer URL becomes the
-    /// `WebAuthn` origin and relying-party id.
+    /// Build the service. Use the issuer domain as the `WebAuthn` relying party identifier.
+    /// Keep the configured issuer address as the allowed origin.
     ///
     /// # Panics
     ///
@@ -133,7 +133,10 @@ impl<S: AuthStore + Send + Sync, KV: KeyValueStore> WebAuthnService<S, KV> {
         {
             let origin = url::Url::parse(&config.issuer_url)
                 .expect("Invalid issuer URL for WebAuthn origin");
-            let webauthn = WebauthnBuilder::new(&config.issuer_url, &origin)
+            let rp_id = origin
+                .domain()
+                .expect("The WebAuthn issuer must have a domain name");
+            let webauthn = WebauthnBuilder::new(rp_id, &origin)
                 .expect("Invalid WebAuthn builder config")
                 .build()
                 .expect("Invalid WebAuthn config");

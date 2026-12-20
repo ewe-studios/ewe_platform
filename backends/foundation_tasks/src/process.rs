@@ -1175,18 +1175,16 @@ fn host(
     let env = TaskEnv::native(&ctx);
     let output = env.output.clone();
     ctx.store(env);
-    let guard = foundation_core::valtron::initialize_pool_with_ctx(100, None, ctx.clone());
+    let _guard = foundation_core::valtron::initialize_pool_with_ctx(100, None, ctx.clone());
     let runner =
         TaskRunner::new(ctx, std::env::args_os().collect()).with_name(label, "Run available tasks");
     let entry = entry(runner);
-    let outcome = foundation_core::valtron::block_on_future(async move {
+    foundation_core::valtron::block_on_future(async move {
         let result = entry.await;
         let flushed = output.flush().await.map_err(TaskError::operation);
         match result {
             Ok(()) => flushed,
             Err(error) => with_cleanup(error, flushed),
         }
-    });
-    drop(guard);
-    outcome
+    })
 }

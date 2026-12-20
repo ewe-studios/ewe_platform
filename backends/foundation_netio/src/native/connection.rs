@@ -2245,7 +2245,7 @@ impl TcpStreamWrapper {
         self.inner.peer_addr().map(SocketAddr::from)
     }
 
-    /// Sets the value for the SO_REUSEADDR socket option.
+    /// Sets the value for the `SO_REUSEADDR` socket option.
     ///
     /// # Errors
     /// Returns an error if setting the reuse address option fails.
@@ -2256,7 +2256,7 @@ impl TcpStreamWrapper {
         SockRef::from(&self.inner).set_reuse_address(reuse)
     }
 
-    /// Gets the value of the SO_REUSEADDR socket option.
+    /// Gets the value of the `SO_REUSEADDR` socket option.
     ///
     /// # Errors
     /// Returns an error if getting the reuse address option fails.

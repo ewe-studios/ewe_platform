@@ -1,4 +1,4 @@
-//! Measure the rendered GridLayout targets and row order.
+//! Measure the rendered `GridLayout` targets and row order.
 
 use crate::simulated_grid_layout::{
     drag_to_available_cell, drag_to_occupied_cell, enable_editing, open, resize,

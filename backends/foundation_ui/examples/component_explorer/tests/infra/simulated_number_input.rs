@@ -1,4 +1,4 @@
-//! Open NumberInput routes and read their draft state.
+//! Open `NumberInput` routes and read their draft state.
 
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 

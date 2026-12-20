@@ -1,4 +1,5 @@
 use foundation_ui_native::desktop::HeadlessDesktop;
+use std::future::{ready, Future};
 
 use super::protocol::{Key, RatingNavigation, Star};
 use crate::simulated_rating::{click, open, resize};
@@ -19,11 +20,11 @@ impl RatingNavigation for DesktopRating {
         click(&mut self.0, star_name(star));
     }
 
-    async fn focus(&mut self, star: Star) -> bool {
-        self.0.focus_named(star_name(star))
+    fn focus(&mut self, star: Star) -> impl Future<Output = bool> {
+        ready(self.0.focus_named(star_name(star)))
     }
 
-    async fn press(&mut self, key: Key) {
+    fn press(&mut self, key: Key) -> impl Future<Output = ()> {
         self.0.press_key(match key {
             Key::Right => "right",
             Key::Enter => "enter",
@@ -31,6 +32,7 @@ impl RatingNavigation for DesktopRating {
         if matches!(key, Key::Enter) {
             self.0.redraw();
         }
+        ready(())
     }
 
     fn focused_star(&mut self) -> Option<Star> {
@@ -38,7 +40,7 @@ impl RatingNavigation for DesktopRating {
         [
             Star::EditableFourth,
             Star::EditableFifth,
-            Star::LockedThird,
+            Star::LockedSecond,
             Star::LockedFifth,
         ]
         .into_iter()
@@ -54,7 +56,7 @@ fn star_name(star: Star) -> &'static str {
     match star {
         Star::EditableFourth => "rating-stars-4",
         Star::EditableFifth => "rating-stars-5",
-        Star::LockedThird => "rating-locked-3",
-        Star::LockedFifth => "rating-locked-5",
+        Star::LockedSecond => "rating-disabled-2",
+        Star::LockedFifth => "rating-disabled-5",
     }
 }

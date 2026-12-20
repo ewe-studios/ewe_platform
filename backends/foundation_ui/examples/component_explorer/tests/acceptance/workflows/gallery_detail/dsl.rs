@@ -80,13 +80,13 @@ impl<'a, D: GalleryDetailPanel> GalleryDetail<'a, D> {
     pub(super) async fn given_narrow_input_search_rejects_focus(&mut self) {
         self.given_input_detail_is_narrow().await;
         let result = self.0.act(Focus(SearchField(DetailRail))).await;
-        Self::then_input_is_rejected(result);
+        Self::then_input_is_rejected(&result);
     }
 
     pub(super) async fn given_narrow_input_row_also_rejects_focus(&mut self) {
         self.given_narrow_input_search_rejects_focus().await;
         let result = self.0.act(Focus(DetailRow(Input))).await;
-        Self::then_input_is_rejected(result);
+        Self::then_input_is_rejected(&result);
     }
 
     pub(super) async fn when(&mut self, action: Action) {
@@ -101,7 +101,7 @@ impl<'a, D: GalleryDetailPanel> GalleryDetail<'a, D> {
         result.expect("Accept Enter on the Back control");
     }
 
-    pub(super) fn then_input_is_rejected(result: Result<(), InputRejected>) {
+    pub(super) fn then_input_is_rejected(result: &Result<(), InputRejected>) {
         assert!(result.is_err(), "Reject focus on the hidden control");
     }
 

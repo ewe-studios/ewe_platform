@@ -3,6 +3,7 @@ use crate::simulated_grid_layout::{
     drag_to_available_cell, drag_to_occupied_cell, enable_editing, open, resize,
 };
 use foundation_ui_native::desktop::HeadlessDesktop;
+use std::future::{ready, Future};
 
 pub(crate) struct SimulatedGridLayout<const SERVER: bool>(DesktopGridLayout);
 
@@ -25,7 +26,7 @@ impl GridLayoutPanel for DesktopGridLayout {
         enable_editing(&mut self.0);
     }
 
-    async fn dashboard(&mut self) -> Dashboard {
+    fn dashboard(&mut self) -> impl Future<Output = Dashboard> {
         let activity = self
             .0
             .named_bounds("grid-layout-activity")
@@ -44,10 +45,10 @@ impl GridLayoutPanel for DesktopGridLayout {
             CardArrangement::Other
         };
 
-        Dashboard {
+        ready(Dashboard {
             result: self.0.named_text("grid-layout-result"),
             cards,
-        }
+        })
     }
 
     async fn drag_activity(&mut self, cell: DropCell) -> Dashboard {
@@ -58,8 +59,8 @@ impl GridLayoutPanel for DesktopGridLayout {
         self.dashboard().await
     }
 
-    async fn focus_column_control(&mut self) -> bool {
-        self.0.focus_named("grid-layout-columns")
+    fn focus_column_control(&mut self) -> impl Future<Output = bool> {
+        ready(self.0.focus_named("grid-layout-columns"))
     }
 
     async fn press_enter(&mut self) -> Dashboard {

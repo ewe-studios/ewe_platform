@@ -1,4 +1,4 @@
-//! Check how the MessageScroller example displays each sample response chunk.
+//! Check how the `MessageScroller` example displays each sample response chunk.
 
 mod desktop;
 mod dsl;

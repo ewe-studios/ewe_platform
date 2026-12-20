@@ -46,7 +46,7 @@ pub enum RadarStyle {
 
 pub(crate) fn dot(name: alloc::string::String, color: u32, [x, y]: [f32; 2]) -> DrawingMark {
     let points = core::array::from_fn::<_, 12, _>(|i| {
-        let angle = i as f32 * core::f32::consts::TAU / 12.;
+        let angle = super::drawing_index(i) * core::f32::consts::TAU / 12.;
         [
             (x + 0.024 * libm::cosf(angle)).clamp(0., 1.),
             (y + 0.024 * libm::sinf(angle)).clamp(0., 1.),
@@ -59,8 +59,8 @@ pub(super) fn smooth(points: &[[f32; 2]]) -> Vec<[f32; 2]> {
     let mut path = alloc::vec![points[0]];
     for pair in points.windows(2) {
         let [[x, y], [end_x, end_y]] = [pair[0], pair[1]];
-        for step in 1..=8 {
-            let t = step as f32 / 8.;
+        for step in 1_u8..=8 {
+            let t = f32::from(step) / 8.;
             path.push([x + (end_x - x) * t, y + (end_y - y) * t * t * (3. - 2. * t)]);
         }
     }
@@ -76,19 +76,19 @@ pub(super) fn area_gradient(
         let [x, y] = top[i];
         [x, y + (bottom[i][1] - y) * t]
     };
-    (0..16)
+    (0_u8..16)
         .map(|index| {
             let points = (0..top.len())
-                .map(|i| interpolate(i, index as f32 / 16.))
+                .map(|i| interpolate(i, f32::from(index) / 16.))
                 .chain(
                     (0..top.len())
                         .rev()
-                        .map(|i| interpolate(i, (index + 1) as f32 / 16.)),
+                        .map(|i| interpolate(i, f32::from(index + 1) / 16.)),
                 )
                 .collect::<Vec<_>>();
             polygon(
                 format!("{}-band-{index}", mark.name),
-                (mark.color & 0xffffff00) | (192 - 11 * index),
+                (mark.color & 0xffff_ff00) | (192 - 11 * u32::from(index)),
                 0.,
                 &points,
             )
@@ -126,7 +126,7 @@ impl BarGeometry {
             BarOrigin::Bottom => [y, 1. - x],
         };
         let project = |[u, v]: [f32; 2]| transform([x + (end - x) * u, y + (bottom - y) * v]);
-        let rounded = rounded && x != end && y != bottom;
+        let rounded = rounded && (x - end).abs() > 0. && (y - bottom).abs() > 0.;
         let corners = if rounded {
             let r = ((end - x).abs() * 0.5).min((bottom - y) * 0.5).min(0.04);
             let dx = r / (end - x).abs();
@@ -162,15 +162,15 @@ impl BarGeometry {
             }
         }
         if !matches!(fill, BarFill::Solid) {
-            mark.color = color & 0xffffff20;
-            for band in 0..16 {
-                let t = band as f32 / 16.;
-                let next = (band + 1) as f32 / 16.;
+            mark.color = color & 0xffff_ff20;
+            for band in 0_u8..16 {
+                let t = f32::from(band) / 16.;
+                let next = f32::from(band + 1) / 16.;
                 let strip = gradient_strip(&corners, t, next, matches!(fill, BarFill::Diagonal));
                 if strip.len() >= 3 {
                     output.push(polygon(
                         format!("{}-band-{band}", mark.name),
-                        (color & 0xffffff00) | (48 + 13 * band),
+                        (color & 0xffff_ff00) | (48 + 13 * u32::from(band)),
                         0.,
                         &strip.into_iter().map(project).collect::<Vec<_>>(),
                     ));
@@ -185,7 +185,8 @@ impl BarGeometry {
 fn gradient_strip(corners: &[[f32; 2]], t: f32, next: f32, diagonal: bool) -> Vec<[f32; 2]> {
     let mut strip = corners.to_vec();
     for (bound, side) in [(t, 1.), (next, -1.)] {
-        let distance = |[u, v]: [f32; 2]| (if diagonal { (u + v) * 0.5 } else { u } - bound) * side;
+        let distance =
+            |[u, v]: [f32; 2]| (if diagonal { f32::midpoint(u, v) } else { u } - bound) * side;
         let mut clipped = Vec::new();
         for (&a, &b) in strip.iter().zip(strip.iter().cycle().skip(1)) {
             let (da, db) = (distance(a), distance(b));

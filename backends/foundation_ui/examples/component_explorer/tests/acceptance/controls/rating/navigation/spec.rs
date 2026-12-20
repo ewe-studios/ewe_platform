@@ -23,15 +23,15 @@ impl<'a, D: RatingNavigation> RatingNavigationSpec<'a, D> {
             .rating
             .when_i_try_to_focus_the_locked_fifth_star()
             .await;
-        self.rating.then_focus_is_refused(focused);
+        RatingNavigationDsl::<D>::then_focus_is_refused(focused);
     }
 
-    pub(super) async fn clicking_the_locked_fifth_star_preserves_three(&mut self) {
+    pub(super) async fn clicking_the_locked_fifth_star_preserves_two(&mut self) {
         self.rating
-            .given_the_locked_rating_shows_three_and_refuses_focus()
+            .given_the_locked_rating_shows_two_and_refuses_focus()
             .await;
         self.rating.when_i_click_the_locked_fifth_star().await;
-        self.rating.then_the_locked_rating_shows_three_stars();
+        self.rating.then_the_locked_rating_shows_two_stars();
     }
 
     pub(super) async fn right_moves_focus_from_the_fourth_to_the_fifth_star(&mut self) {
@@ -42,12 +42,12 @@ impl<'a, D: RatingNavigation> RatingNavigationSpec<'a, D> {
         self.rating.then_the_editable_fifth_star_has_focus();
     }
 
-    pub(super) async fn enter_keeps_the_fifth_star_selected_after_right(&mut self) {
+    pub(super) async fn enter_on_the_filled_fifth_star_leaves_four_after_right(&mut self) {
         self.rating
             .given_right_moved_focus_to_the_selected_fifth_star()
             .await;
         self.rating.when_i_press_enter().await;
-        self.rating.then_the_editable_fifth_star_is_selected();
+        self.rating.then_four_stars_remain_filled();
     }
 
     pub(super) async fn enter_on_the_fifth_star_selects_five(&mut self) {

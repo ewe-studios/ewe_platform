@@ -38,30 +38,10 @@ pub struct Settings {
     pub(crate) desktop_tests: Vec<DesktopTest>,
     pub browser_preparation: bool,
     pub clippy_deny_warnings: bool,
-    /// Run `cargo hack --feature-powerset` in the clippy and test steps.
-    pub powerset: bool,
-    /// Features excluded from the feature powerset.
-    pub powerset_exclude: Vec<String>,
-    /// Feature groups that must not be enabled together.
-    pub powerset_exclusive: Vec<String>,
-    /// Feature groups where at least one member must be enabled.
-    pub powerset_require: Vec<String>,
-    /// The deepest feature combination the powerset checks.
-    ///
-    /// `None` is the default. It checks every combination, which is the
-    /// cargo-hack default. Cargo Hack builds the full combination list in
-    /// memory before it runs the first check. A package with many features
-    /// therefore needs a bound, or the runner kills Cargo with signal 9
-    /// (issue #1561). `Some(1)` checks each feature alone. A bound also
-    /// excludes the all-features run, because that run enables more features
-    /// than the bound.
-    pub powerset_depth: Option<usize>,
-    /// The steps that run the feature powerset.
-    ///
-    /// The default is every step that supports a powerset: `build`, `clippy`
-    /// and `test`. A package whose test suite is expensive sets this to
-    /// `["clippy"]` and keeps its named test runs.
-    pub powerset_steps: Vec<String>,
+    /// Each listed feature gets its own native run without defaults.
+    pub separate_features: Vec<String>,
+    #[serde(skip)]
+    pub(crate) build_runs: Vec<String>,
     pub wasm_deny_warnings: bool,
     pub failure_lines: usize,
     /// Retain up to 8 KiB per diagnostic line by default.
@@ -88,19 +68,15 @@ impl Default for Settings {
             clippy: "enforce".into(),
             test: "enforce".into(),
             wasm: "off".into(),
-            runs: vec![String::new()],
+            runs: Vec::new(),
             clippy_runs: Vec::new(),
             wasm_runs: vec![String::new()],
             test_args: Vec::new(),
             desktop_tests: Vec::new(),
             browser_preparation: false,
             clippy_deny_warnings: false,
-            powerset: false,
-            powerset_exclude: Vec::new(),
-            powerset_exclusive: Vec::new(),
-            powerset_require: Vec::new(),
-            powerset_depth: None,
-            powerset_steps: vec!["build".into(), "clippy".into(), "test".into()],
+            separate_features: Vec::new(),
+            build_runs: Vec::new(),
             wasm_deny_warnings: false,
             failure_lines: 200,
             failure_line_bytes: 8192,
@@ -138,7 +114,7 @@ impl Settings {
     fn validate_desktop_tests(
         &self,
         name: &str,
-        available: Option<&BTreeSet<String>>,
+        available: Option<&FeatureGraph>,
     ) -> Result<(), TaskError> {
         if self.skip.is_some() {
             return Ok(());
@@ -150,43 +126,13 @@ impl Settings {
                 )));
             }
             for feature in &suite.features {
-                if feature.is_empty() || available.is_some_and(|names| !names.contains(feature)) {
+                if feature.is_empty() || available.is_some_and(|names| !names.contains_key(feature))
+                {
                     return Err(TaskError::operation(format!(
                         "{name}: desktop-tests names undefined feature {feature:?}"
                     )));
                 }
             }
-        }
-        Ok(())
-    }
-
-    fn validate_powerset(
-        &self,
-        name: &str,
-        available: Option<&BTreeSet<String>>,
-    ) -> Result<(), TaskError> {
-        let invalid_exclusion = self.powerset_exclude.iter().find(|feature| {
-            self.skip.is_none()
-                && (feature.is_empty() || available.is_some_and(|names| !names.contains(*feature)))
-        });
-        if let Some(feature) = invalid_exclusion {
-            return Err(TaskError::operation(format!(
-                "{name}: powerset-exclude names undefined feature {feature:?}"
-            )));
-        }
-        if self.powerset_depth == Some(0) {
-            return Err(TaskError::operation(format!(
-                "{name}: powerset-depth must be a positive integer"
-            )));
-        }
-        if let Some(step) = self
-            .powerset_steps
-            .iter()
-            .find(|step| !matches!(step.as_str(), "build" | "clippy" | "test"))
-        {
-            return Err(TaskError::operation(format!(
-                "{name}: powerset-steps names unknown step {step:?}"
-            )));
         }
         Ok(())
     }
@@ -207,23 +153,6 @@ impl Settings {
             _ => None,
         }
         .unwrap_or(&self.env)
-    }
-    /// Set the deepest feature combination the powerset checks.
-    ///
-    /// Pass `None` to check every combination. Pass `Some(1)` to check each
-    /// feature alone. See [`Settings::powerset_depth`].
-    #[must_use]
-    pub fn with_powerset_depth(mut self, depth: Option<usize>) -> Self {
-        self.powerset_depth = depth;
-        self
-    }
-    /// Set the steps that run the feature powerset.
-    ///
-    /// See [`Settings::powerset_steps`].
-    #[must_use]
-    pub fn with_powerset_steps(mut self, steps: Vec<String>) -> Self {
-        self.powerset_steps = steps;
-        self
     }
 }
 
@@ -308,6 +237,103 @@ pub(crate) fn features(run: &str) -> Vec<&str> {
     names
 }
 
+type FeatureGraph = BTreeMap<String, Vec<String>>;
+
+/// Remove every alias that would enable a feature reserved for another run.
+/// Cargo enables a local dependency through `name/feature`, but not `name?/feature`.
+fn blocked_features(graph: &FeatureGraph, reserved: &[String]) -> BTreeSet<String> {
+    let mut blocked: BTreeSet<_> = reserved
+        .iter()
+        .filter(|name| graph.contains_key(*name))
+        .cloned()
+        .collect();
+    loop {
+        let before = blocked.len();
+        for (name, edges) in graph {
+            if edges.iter().any(|edge| {
+                let local = edge.split_once('/').map_or(edge.as_str(), |(dep, _)| dep);
+                blocked.contains(local)
+            }) {
+                blocked.insert(name.clone());
+            }
+        }
+        if before == blocked.len() {
+            return blocked;
+        }
+    }
+}
+
+fn native_runs(graph: &FeatureGraph, separate: &[String], reserved: &[String]) -> Vec<String> {
+    let unavailable = blocked_features(graph, reserved);
+    if separate.is_empty() && unavailable.is_empty() {
+        return vec!["--all-features".into()];
+    }
+    let isolated = blocked_features(graph, separate);
+    let together = graph
+        .keys()
+        .filter(|f| !isolated.contains(*f) && !unavailable.contains(*f))
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(",");
+    let mut runs = Vec::new();
+    if !together.is_empty() {
+        runs.push(format!("--no-default-features --features {together}"));
+    }
+    for feature in separate {
+        if !unavailable.contains(feature) {
+            runs.push(format!("--no-default-features --features {feature}"));
+        }
+    }
+    if runs.is_empty() {
+        runs.push("--no-default-features".into());
+    }
+    runs
+}
+
+impl Settings {
+    fn configure_native(&mut self, name: &str, graph: &FeatureGraph) -> Result<(), TaskError> {
+        if !self.runs.is_empty() || !self.clippy_runs.is_empty() {
+            if !self.separate_features.is_empty() {
+                return Err(TaskError::operation(format!(
+                    "{name}: separate-features conflicts with explicit runs"
+                )));
+            }
+            if self.runs.is_empty() {
+                self.runs.push(String::new());
+            }
+            self.build_runs = self.runs[..1].to_vec();
+            return Ok(());
+        }
+        let mut seen = BTreeSet::new();
+        for feature in &self.separate_features {
+            if !graph.contains_key(feature) {
+                return Err(TaskError::operation(format!(
+                    "{name}: separate-features names undefined feature {feature:?}"
+                )));
+            }
+            if !seen.insert(feature) {
+                return Err(TaskError::operation(format!(
+                    "{name}: duplicate separate-features entry {feature:?}"
+                )));
+            }
+            let blocked = blocked_features(graph, std::slice::from_ref(feature));
+            if let Some(other) = self
+                .separate_features
+                .iter()
+                .find(|f| *f != feature && blocked.contains(*f))
+            {
+                return Err(TaskError::operation(format!(
+                    "{name}: separate feature {other} enables {feature}"
+                )));
+            }
+        }
+        self.runs = native_runs(graph, &self.separate_features, &[]);
+        self.build_runs.clone_from(&self.runs);
+        self.clippy_runs.clone_from(&self.runs);
+        Ok(())
+    }
+}
+
 impl Policy {
     pub fn positive(&self, key: &str, default: usize) -> Result<usize, TaskError> {
         self.defaults.get(key).map_or(Ok(default), |v| {
@@ -322,7 +348,7 @@ impl Policy {
     pub fn settings(
         &self,
         name: &str,
-        available: Option<&BTreeSet<String>>,
+        available: Option<&FeatureGraph>,
     ) -> Result<Settings, TaskError> {
         let mut merged = self.defaults.clone();
         let package = self.packages.get(name).cloned().unwrap_or_default();
@@ -332,10 +358,10 @@ impl Policy {
             .map_err(TaskError::operation)?;
         s.validate_modes(name)?;
         s.validate_desktop_tests(name, available)?;
-        s.validate_powerset(name, available)?;
-        if s.runs.is_empty() {
-            s.runs.push(String::new());
-        }
+        let empty = FeatureGraph::new();
+        let graph = available.unwrap_or(&empty);
+        let generated = s.runs.is_empty() && s.clippy_runs.is_empty();
+        s.configure_native(name, graph)?;
         if s.wasm_runs.is_empty() {
             s.wasm_runs.push(String::new());
         }
@@ -369,7 +395,7 @@ impl Policy {
                             .next()
                             .unwrap_or(feature)
                             .trim_start_matches("dep:");
-                        if available.is_some_and(|names| !names.contains(base)) {
+                        if available.is_some_and(|names| !names.contains_key(base)) {
                             return Err(TaskError::operation(format!(
                                 "{name}: {key} names undefined feature {feature}"
                             )));
@@ -393,6 +419,8 @@ impl Policy {
                         "{name}: {os}-tests opt-out needs a reason"
                     )));
                 }
+            } else if runs.is_none() && generated {
+                *runs = Some(native_runs(graph, &s.separate_features, &linux));
             } else if runs.is_none() {
                 let filtered: Vec<_> = s
                     .runs

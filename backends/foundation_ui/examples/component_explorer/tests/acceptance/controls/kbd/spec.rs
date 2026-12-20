@@ -1,6 +1,9 @@
 //! Read the keyboard shortcuts shown in the component gallery.
 
-use super::{dsl::ShortcutDsl, protocol::ShortcutReader};
+use super::{
+    dsl::ShortcutDsl,
+    protocol::{Reading, ShortcutReader},
+};
 use ewe_specs::{scenario, specification, AsyncFixture};
 
 pub(super) struct KbdSpec<'a, F: AsyncFixture> {
@@ -17,6 +20,40 @@ where
         Self {
             hints: ShortcutDsl::new(fixture.protocol_driver()),
         }
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn open_kbd(&mut self) {
+        self.hints.given_i_can_browse_the_component_gallery().await;
+        let headings = self.hints.when_i_open_kbd(Reading::Page).await;
+        self.hints.then_i_read_the_headings(&headings);
+        self.hints
+            .then_each_group_is_under_its_description(&headings);
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn compare_outlined_and_label(&mut self) {
+        self.hints.given_i_can_browse_the_component_gallery().await;
+        self.hints.when_i_open_kbd(Reading::Comparison).await;
+        self.hints.then_i_compare_outlined_and_label();
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn compare_the_visible_headings_and_descriptions(&mut self) {
+        self.hints.given_i_can_browse_the_component_gallery().await;
+        let headings = self.hints.when_i_open_kbd(Reading::Headings).await;
+        self.hints.then_i_read_the_headings(&headings);
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn read_the_eight_key_hints_in_order(&mut self) {
+        self.hints.given_i_can_browse_the_component_gallery().await;
+        self.hints.when_i_open_kbd(Reading::Defaults).await;
+        self.hints.then_i_read_default();
     }
 
     #[scenario]
@@ -94,4 +131,4 @@ where
     }
 }
 
-pub(super) use kbd_cases;
+pub(super) use kbd_cases as cases;

@@ -18,14 +18,14 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
     pub(super) async fn given_jason_has_a_portrait(&mut self) {
         self.given_the_avatar_panel_is_open().await;
         let portrait = self.0.portrait().await;
-        self.then_jason_has_a_portrait(&portrait);
+        Self::then_jason_has_a_portrait(&portrait);
     }
 
     pub(super) async fn given_i_removed_the_portrait(&mut self) {
         self.given_jason_has_a_portrait().await;
         self.0.perform(Action::ClickRemove).await;
         let portrait = self.0.portrait().await;
-        self.then_jason_shows_initials(&portrait);
+        Self::then_jason_shows_initials(&portrait);
     }
 
     pub(super) async fn given_i_reopened_avatar_and_focused_restore(&mut self) {
@@ -34,35 +34,35 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
         self.0.perform(Action::OpenAvatar).await;
         self.given_the_avatar_panel_is_open().await;
         let portrait = self.0.portrait().await;
-        self.then_jason_shows_initials(&portrait);
+        Self::then_jason_shows_initials(&portrait);
         self.0.perform(Action::FocusRestore).await;
     }
 
     pub(super) async fn given_overflow_is_hidden(&mut self) {
         self.given_the_avatar_panel_is_open().await;
         let groups = self.0.groups().await;
-        self.then_the_groups_keep_their_member_limits(&groups);
-        self.then_the_optional_indicators_are_hidden(&groups);
+        Self::then_the_groups_keep_their_member_limits(&groups);
+        Self::then_the_optional_indicators_are_hidden(&groups);
     }
 
     pub(super) async fn given_overflow_is_shown(&mut self) {
         self.given_overflow_is_hidden().await;
         self.0.perform(Action::ToggleOverflow).await;
         let groups = self.0.groups().await;
-        self.then_each_group_shows_its_own_indicator(&groups);
+        Self::then_each_group_shows_its_own_indicator(&groups);
     }
 
     pub(super) async fn given_medium_is_selected(&mut self) {
         self.given_the_avatar_panel_is_open().await;
         let selected = self.0.size_selected(Size::Medium).await;
-        self.then_the_requested_size_is_selected(selected);
+        Self::then_the_requested_size_is_selected(selected);
     }
 
     pub(super) async fn given_large_is_selected(&mut self) {
         self.given_medium_is_selected().await;
         self.0.perform(Action::SelectSize(Size::Large)).await;
         let selected = self.0.size_selected(Size::Large).await;
-        self.then_the_requested_size_is_selected(selected);
+        Self::then_the_requested_size_is_selected(selected);
     }
 
     pub(super) async fn when_i_read_the_portrait_examples(&mut self) -> Portrait {
@@ -108,11 +108,11 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
         self.0.size_selected(Size::Medium).await
     }
 
-    pub(super) fn then_jason_has_a_portrait(&self, portrait: &Portrait) {
+    pub(super) fn then_jason_has_a_portrait(portrait: &Portrait) {
         assert!(portrait.shows_picture, "Show Jason Lee's portrait");
     }
 
-    pub(super) fn then_jason_shows_initials(&self, portrait: &Portrait) {
+    pub(super) fn then_jason_shows_initials(portrait: &Portrait) {
         assert!(!portrait.shows_picture, "Hide the removed portrait");
         assert_eq!(
             portrait.text.as_deref(),
@@ -121,7 +121,7 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
         );
     }
 
-    pub(super) fn then_the_other_examples_keep_their_content(&self, portrait: &Portrait) {
+    pub(super) fn then_the_other_examples_keep_their_content(portrait: &Portrait) {
         assert_eq!(
             portrait.initials_example.as_deref(),
             Some("JL"),
@@ -130,7 +130,7 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
         assert!(portrait.anonymous_has_picture, "Keep the unnamed portrait");
     }
 
-    pub(super) fn then_the_images_have_names(&self, portrait: &Portrait) {
+    pub(super) fn then_the_images_have_names(portrait: &Portrait) {
         for label in ["Jason Lee", "User", "Building"] {
             assert!(
                 portrait.image_labels.iter().any(|actual| actual == label),
@@ -139,14 +139,14 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
         }
     }
 
-    pub(super) fn then_restore_keeps_keyboard_focus(&self, portrait: &Portrait) {
+    pub(super) fn then_restore_keeps_keyboard_focus(portrait: &Portrait) {
         assert!(
             portrait.control_has_focus,
             "Keep keyboard focus on the image control"
         );
     }
 
-    pub(super) fn then_the_preview_keeps_initials_and_focus(&self, preview: &Preview) {
+    pub(super) fn then_the_preview_keeps_initials_and_focus(preview: &Preview) {
         assert_eq!(
             preview.text.as_deref(),
             Some("JL"),
@@ -155,7 +155,7 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
         assert!(preview.card_has_focus, "Return focus to the Avatar card");
     }
 
-    pub(super) fn then_the_groups_keep_their_member_limits(&self, groups: &Groups) {
+    pub(super) fn then_the_groups_keep_their_member_limits(groups: &Groups) {
         assert_eq!(
             groups.default_members,
             [1, 2, 3],
@@ -168,13 +168,13 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
         );
     }
 
-    pub(super) fn then_the_optional_indicators_are_hidden(&self, groups: &Groups) {
+    pub(super) fn then_the_optional_indicators_are_hidden(groups: &Groups) {
         assert_eq!(groups.default_ellipsis, None, "Hide the default ellipsis");
         assert_eq!(groups.initials_count, None, "Hide the initials count");
-        self.check_limited_ellipsis(groups);
+        Self::check_limited_ellipsis(groups);
     }
 
-    pub(super) fn then_each_group_shows_its_own_indicator(&self, groups: &Groups) {
+    pub(super) fn then_each_group_shows_its_own_indicator(groups: &Groups) {
         assert_eq!(
             groups.default_ellipsis.as_deref(),
             Some("⋯"),
@@ -185,14 +185,14 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
             Some("+3"),
             "Show three more people"
         );
-        self.check_limited_ellipsis(groups);
+        Self::check_limited_ellipsis(groups);
     }
 
-    pub(super) fn then_the_requested_size_is_selected(&self, selected: Option<bool>) {
+    pub(super) fn then_the_requested_size_is_selected(selected: Option<bool>) {
         assert_eq!(selected, Some(true), "Select the expected Avatar size");
     }
 
-    fn check_limited_ellipsis(&self, groups: &Groups) {
+    fn check_limited_ellipsis(groups: &Groups) {
         assert_eq!(
             groups.limited_ellipsis.as_deref(),
             Some("⋯"),

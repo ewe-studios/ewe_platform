@@ -82,7 +82,6 @@ impl<'a, D: ChartPanel> ChartDsl<'a, D> {
     }
 
     pub(super) fn then_the_first_guide_is_in_the_summary_and_accessible_text(
-        &self,
         example: Example,
         observed: FirstGuide,
     ) {
@@ -107,12 +106,11 @@ impl<'a, D: ChartPanel> ChartDsl<'a, D> {
     }
 
     pub(super) fn then_the_first_guide_changes(
-        &self,
         example: Example,
         first: &str,
-        observed: Option<String>,
+        observed: Option<&str>,
     ) {
-        assert_ne!(observed.as_deref(), Some(first), "{example:?}");
+        assert_ne!(observed, Some(first), "{example:?}");
     }
 
     pub(super) async fn when_i_press_escape(&mut self, example: Example) -> Option<String> {
@@ -120,7 +118,7 @@ impl<'a, D: ChartPanel> ChartDsl<'a, D> {
         self.panel.guide(example).await
     }
 
-    pub(super) fn then_the_guide_is_clear(&self, example: Example, observed: Option<String>) {
+    pub(super) fn then_the_guide_is_clear(example: Example, observed: Option<&str>) {
         assert_eq!(observed, None, "{example:?}");
     }
 
@@ -133,10 +131,9 @@ impl<'a, D: ChartPanel> ChartDsl<'a, D> {
     }
 
     pub(super) fn then_the_first_guide_returns(
-        &self,
         example: Example,
-        first: String,
-        observed: Option<String>,
+        first: &str,
+        observed: Option<&str>,
     ) {
         assert_eq!(observed, Some(first), "{example:?}");
     }
@@ -146,8 +143,8 @@ impl<'a, D: ChartPanel> ChartDsl<'a, D> {
         self.panel.adjustment().await
     }
 
-    pub(super) fn then_the_adjustment_reads_minus_three(&self, adjustment: Option<String>) {
-        assert_eq!(adjustment.as_deref(), Some("Adjustment: -3"));
+    pub(super) fn then_the_adjustment_reads_minus_three(adjustment: Option<&str>) {
+        assert_eq!(adjustment, Some("Adjustment: -3"));
     }
 
     pub(super) async fn when_i_scroll_to_the_two_week_radar(&mut self) -> Option<String> {
@@ -155,7 +152,7 @@ impl<'a, D: ChartPanel> ChartDsl<'a, D> {
         self.panel.summary(Example::TwoWeekRadar).await
     }
 
-    pub(super) fn then_the_radar_summary_names_both_weeks(&self, summary: Option<String>) {
+    pub(super) fn then_the_radar_summary_names_both_weeks(summary: Option<String>) {
         let summary = summary.expect("Read the two-week radar summary");
         assert!(summary.contains("Current week") && summary.contains("Prior week"));
     }
@@ -194,7 +191,7 @@ impl<'a, D: ChartPanel> ChartDsl<'a, D> {
         summaries
     }
 
-    pub(super) fn then_four_summaries_show_tuesday_at_nine(&self, summaries: Vec<UpdatedSummary>) {
+    pub(super) fn then_four_summaries_show_tuesday_at_nine(summaries: Vec<UpdatedSummary>) {
         assert_eq!(summaries.len(), 4);
         for UpdatedSummary {
             example,
@@ -212,7 +209,7 @@ impl<'a, D: ChartPanel> ChartDsl<'a, D> {
         self.panel.summary(Example::TwoWeekRadar).await
     }
 
-    pub(super) fn then_the_radar_shows_tuesday_at_seven(&self, summary: Option<String>) {
+    pub(super) fn then_the_radar_shows_tuesday_at_seven(summary: Option<String>) {
         let summary = summary.expect("Read the two-week radar summary");
         assert!(summary.contains("Tuesday: 7"), "{summary}");
     }
@@ -229,8 +226,8 @@ impl<'a, D: ChartPanel> ChartDsl<'a, D> {
         self.panel.preview_tuesday().await
     }
 
-    pub(super) fn then_the_gallery_shows_tuesday_at_seven(&self, preview: Option<String>) {
-        assert_eq!(preview.as_deref(), Some("Tuesday: 7"));
+    pub(super) fn then_the_gallery_shows_tuesday_at_seven(preview: Option<&str>) {
+        assert_eq!(preview, Some("Tuesday: 7"));
     }
 
     pub(super) async fn when_i_read_the_annual_report_from_its_first_guide(
@@ -258,7 +255,6 @@ impl<'a, D: ChartPanel> ChartDsl<'a, D> {
     }
 
     pub(super) fn then_the_report_shows_its_period_revenue_and_income_items(
-        &self,
         report: AnnualReport,
         observed: AnnualSummary,
     ) {
@@ -318,20 +314,15 @@ impl<'a, D: ChartPanel> ChartDsl<'a, D> {
     }
 
     pub(super) fn then_the_guide_matches_the_next_flow(
-        &self,
         report: AnnualReport,
         flow: Flow,
-        expected: String,
-        observed: Option<String>,
+        expected: &str,
+        observed: Option<&str>,
     ) {
         assert_eq!(observed, Some(expected), "{report:?} {flow:?}");
     }
 
-    pub(super) fn then_the_guide_reads_automotive(
-        &self,
-        report: AnnualReport,
-        guide: Option<String>,
-    ) {
-        assert_eq!(guide.as_deref(), Some("Automotive"), "{report:?}");
+    pub(super) fn then_the_guide_reads_automotive(report: AnnualReport, guide: Option<&str>) {
+        assert_eq!(guide, Some("Automotive"), "{report:?}");
     }
 }

@@ -1,5 +1,6 @@
 //! Apply Popover inputs and read the desktop observations.
 
+use std::future::{ready, Future};
 use std::time::Duration;
 
 use foundation_ui_native::desktop::HeadlessDesktop;
@@ -74,10 +75,10 @@ fn name(control: Control) -> String {
 }
 
 impl PopoverPanel for DesktopPopover {
-    async fn act(&mut self, action: Action) -> Option<bool> {
+    fn act(&mut self, action: Action) -> impl Future<Output = Option<bool>> {
         match action {
-            Action::OpenPanel => return Some(enter(&mut self.app, "Popover")),
-            Action::Enter(control) => return Some(enter(&mut self.app, &name(control))),
+            Action::OpenPanel => return ready(Some(enter(&mut self.app, "Popover"))),
+            Action::Enter(control) => return ready(Some(enter(&mut self.app, &name(control)))),
             Action::Click(control) => click(&mut self.app, &name(control)),
             Action::SecondaryClick(control) => {
                 let point = bounds(&self.app, &name(control)).center();
@@ -106,37 +107,39 @@ impl PopoverPanel for DesktopPopover {
                 redraw(&mut self.app);
             }
         }
-        None
+        ready(None)
     }
 
-    async fn is_open(&mut self) -> bool {
-        self.app.named_bounds("popover-form").is_some()
+    fn is_open(&mut self) -> impl Future<Output = bool> {
+        ready(self.app.named_bounds("popover-form").is_some())
     }
 
-    async fn shows_text(&mut self, text: &str) -> bool {
-        self.app
-            .current_accessibility_tree()
-            .expect("Read the accessibility tree")
-            .contains(text)
+    fn shows_text(&mut self, text: &str) -> impl Future<Output = bool> {
+        ready(
+            self.app
+                .current_accessibility_tree()
+                .expect("Read the accessibility tree")
+                .contains(text),
+        )
     }
 
-    async fn is_visible(&mut self, control: Control) -> bool {
-        self.app.named_bounds(&name(control)).is_some()
+    fn is_visible(&mut self, control: Control) -> impl Future<Output = bool> {
+        ready(self.app.named_bounds(&name(control)).is_some())
     }
 
-    async fn has_focus(&mut self, control: Control) -> bool {
-        self.app.focused_name().as_deref() == Some(name(control).as_str())
+    fn has_focus(&mut self, control: Control) -> impl Future<Output = bool> {
+        ready(self.app.focused_name().as_deref() == Some(name(control).as_str()))
     }
 
-    async fn draft(&mut self) -> Option<String> {
-        self.app.draft_value("popover-input")
+    fn draft(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.app.draft_value("popover-input"))
     }
 
-    async fn result(&mut self) -> Option<String> {
-        self.app.named_text("popover-result")
+    fn result(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.app.named_text("popover-result"))
     }
 
-    async fn arrow_enabled(&mut self) -> Option<bool> {
-        self.app.checked_flag("popover-arrow")
+    fn arrow_enabled(&mut self) -> impl Future<Output = Option<bool>> {
+        ready(self.app.checked_flag("popover-arrow"))
     }
 }

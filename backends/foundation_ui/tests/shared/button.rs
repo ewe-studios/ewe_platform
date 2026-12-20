@@ -58,8 +58,8 @@ fn passive_button_content_keeps_the_label_without_a_server_action() {
     assert_eq!(attribute(trigger, "enabled"), Some("true"));
     assert_eq!(attribute(trigger, "checked"), Some("true"));
     assert_eq!(attribute(trigger, "ewe:on:tap"), None);
-    assert!(trigger.parts.is_empty());
-    assert_eq!(face.text.as_ref().map(|text| text.as_ref()), Some("i"));
+    assert_eq!(trigger.parts.len(), 0);
+    assert_eq!(face.text.as_ref().map(AsRef::as_ref), Some("i"));
 }
 
 #[test]
@@ -69,5 +69,5 @@ fn disabled_passive_button_has_no_activation_or_state() {
     let view = button.render(false);
     assert_eq!(attribute(&view, "enabled"), Some("false"));
     assert_eq!(attribute(&view, "ewe:on:tap"), None);
-    assert!(view.parts.is_empty());
+    assert_eq!(view.parts.len(), 0);
 }

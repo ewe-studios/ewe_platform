@@ -3,6 +3,7 @@ use super::super::super::protocol::{
 };
 use crate::simulated_tabs::{click, context, drag, open, reveal};
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use std::future::{ready, Future};
 
 pub(crate) struct SimulatedTabs<const SERVER: bool>(DesktopTabs);
 
@@ -89,7 +90,7 @@ fn target_name(target: Target) -> String {
 }
 
 impl TabsPanel for DesktopTabs {
-    async fn act(&mut self, action: Action) -> bool {
+    fn act(&mut self, action: Action) -> impl Future<Output = bool> {
         let app = &mut self.0;
         match action {
             Action::Click(target) => click(app, &target_name(target)),
@@ -98,14 +99,14 @@ impl TabsPanel for DesktopTabs {
                 if app.named_bounds(&name).is_some() {
                     reveal(app, &name);
                 }
-                return app.focus_named(&name);
+                return ready(app.focus_named(&name));
             }
             Action::Activate(target) => {
                 let accepted = app.enter_named(&target_name(target));
                 app.redraw();
-                return accepted;
+                return ready(accepted);
             }
-            Action::Invoke(target) => return app.invoke_named(&target_name(target)),
+            Action::Invoke(target) => return ready(app.invoke_named(&target_name(target))),
             Action::Press(key) => {
                 app.press_key(match key {
                     Key::Right => "right",
@@ -129,26 +130,26 @@ impl TabsPanel for DesktopTabs {
             Action::NarrowWindow => app.resize(size(px(640.), px(760.))),
             Action::WidenWindow => app.resize(size(px(1320.), px(1000.))),
         }
-        true
+        ready(true)
     }
 
-    async fn read(&mut self, target: Target) -> TabReading {
+    fn read(&mut self, target: Target) -> impl Future<Output = TabReading> {
         let name = target_name(target);
         let bounds = self.0.named_bounds(&name);
         let in_dynamic_strip = matches!(target, Target::Tab(Row::Dynamic, _))
             && bounds
                 .zip(self.0.named_bounds("tabs-dynamic-strip"))
                 .is_some_and(|(tab, strip)| strip.contains(&tab.center()));
-        TabReading {
+        ready(TabReading {
             label: self.0.named_text(&name),
             selected: self.0.selected_flag(&name),
             visible: bounds.is_some(),
             focused: self.0.focused_name().as_deref() == Some(name.as_str()),
             in_dynamic_strip,
-        }
+        })
     }
 
-    async fn dynamic_order(&mut self, tabs: &[u8]) -> TabOrder {
+    fn dynamic_order(&mut self, tabs: &[u8]) -> impl Future<Output = TabOrder> {
         let mut positions: Vec<_> = tabs
             .iter()
             .filter_map(|&id| {
@@ -158,12 +159,14 @@ impl TabsPanel for DesktopTabs {
             .collect();
         positions.sort_by(|left, right| left.1.partial_cmp(&right.1).expect("Read tab positions"));
         if positions.windows(2).any(|pair| pair[0].1 == pair[1].1) {
-            return TabOrder::TiedCenters;
+            return ready(TabOrder::TiedCenters);
         }
-        TabOrder::Strict(positions.into_iter().map(|(id, _)| id).collect())
+        ready(TabOrder::Strict(
+            positions.into_iter().map(|(id, _)| id).collect(),
+        ))
     }
 
-    async fn use_right_to_left(&mut self) {
+    fn use_right_to_left(&mut self) -> impl Future<Output = ()> {
         let app = &mut self.0;
         for name in ["panel-back", "catalog-stories", "focused-command"] {
             assert!(app.enter_named(name), "Open {name}");
@@ -172,5 +175,6 @@ impl TabsPanel for DesktopTabs {
         for name in ["show-catalog", "catalog-components", "Tabs"] {
             assert!(app.enter_named(name), "Open {name}");
         }
+        ready(())
     }
 }

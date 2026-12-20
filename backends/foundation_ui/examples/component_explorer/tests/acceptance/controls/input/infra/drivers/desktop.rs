@@ -2,6 +2,7 @@
 
 use foundation_ui_native::desktop::HeadlessDesktop;
 use serde_json::Value as Json;
+use std::future::{ready, Future};
 
 use crate::simulated_input::{
     accessibility_nodes, accessibility_tree, open_input, open_quantity_correction,
@@ -157,16 +158,16 @@ fn contains_text(value: &Json, text: &str) -> bool {
 }
 
 impl InputPanel for DesktopInput {
-    async fn focus(&mut self, target: Target) -> bool {
-        self.host.focus_named(target_name(target))
+    fn focus(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.host.focus_named(target_name(target)))
     }
 
-    async fn activate(&mut self, target: Target) -> bool {
+    fn activate(&mut self, target: Target) -> impl Future<Output = bool> {
         let accepted = self.host.enter_named(target_name(target));
         if matches!(target, Target::Clear(Clear::Message)) {
             self.host.redraw();
         }
-        accepted
+        ready(accepted)
     }
 
     async fn click(&mut self, target: Target) {
@@ -180,7 +181,7 @@ impl InputPanel for DesktopInput {
         self.host.redraw();
     }
 
-    async fn press(&mut self, key: Key) {
+    fn press(&mut self, key: Key) -> impl Future<Output = ()> {
         let mut character = [0; 4];
         let name = match key {
             Key::Character(' ') => "space",
@@ -202,35 +203,36 @@ impl InputPanel for DesktopInput {
         if matches!(key, Key::Escape) {
             self.host.redraw();
         }
+        ready(())
     }
 
-    async fn value(&mut self, value: Value) -> Option<String> {
-        match value {
+    fn value(&mut self, value: Value) -> impl Future<Output = Option<String>> {
+        ready(match value {
             Value::Draft(field) => self.host.draft_value(field_name(field)),
             Value::Text(readout) => self.host.named_text(readout_name(readout)),
             Value::Clipboard => self.host.clipboard_text(),
-        }
-    }
-
-    async fn focused(&mut self, target: Target) -> bool {
-        self.host.focused_name().as_deref() == Some(target_name(target))
-    }
-
-    async fn visible(&mut self, target: Target) -> bool {
-        self.host.named_bounds(target_name(target)).is_some()
-    }
-
-    async fn selected(&mut self, target: Target) -> Option<bool> {
-        self.host.selected_flag(target_name(target))
-    }
-
-    async fn announces_role(&mut self, field: Field, role: InputRole) -> bool {
-        accessibility_nodes(&self.host).values().any(|node| {
-            node["aria"]["label"] == label(field) && node["aria"]["role"] == role_name(role)
         })
     }
 
-    async fn mask(&mut self, field: Field, private_text: &str) -> MaskEvidence {
+    fn focused(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.host.focused_name().as_deref() == Some(target_name(target)))
+    }
+
+    fn visible(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.host.named_bounds(target_name(target)).is_some())
+    }
+
+    fn selected(&mut self, target: Target) -> impl Future<Output = Option<bool>> {
+        ready(self.host.selected_flag(target_name(target)))
+    }
+
+    fn announces_role(&mut self, field: Field, role: InputRole) -> impl Future<Output = bool> {
+        ready(accessibility_nodes(&self.host).values().any(|node| {
+            node["aria"]["label"] == label(field) && node["aria"]["role"] == role_name(role)
+        }))
+    }
+
+    fn mask(&mut self, field: Field, private_text: &str) -> impl Future<Output = MaskEvidence> {
         let nodes = accessibility_nodes(&self.host);
         let text_is_exposed = nodes
             .values()
@@ -242,16 +244,16 @@ impl InputPanel for DesktopInput {
                     && node["aria"]["role"] == role_name(InputRole::Password)
             })
             .unwrap_or_else(|| panic!("Find masked field {field:?}"));
-        MaskEvidence {
+        ready(MaskEvidence {
             value: target["aria"]["value"]
                 .as_str()
                 .expect("Read the mask")
                 .to_owned(),
             text_is_exposed,
-        }
+        })
     }
 
-    async fn announces_text(&mut self, text: &str) -> bool {
-        accessibility_tree(&self.host).contains(text)
+    fn announces_text(&mut self, text: &str) -> impl Future<Output = bool> {
+        ready(accessibility_tree(&self.host).contains(text))
     }
 }

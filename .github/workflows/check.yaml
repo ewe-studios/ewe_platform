@@ -364,7 +364,7 @@ jobs:
 
       - name: Install the pinned browser binding tool
         # Match the wasm-bindgen crate in Cargo.lock.
-        if: matrix.package == 'ui_todo' || matrix.package == 'ui_gallery'
+        if: matrix.package == 'ui_todo' || matrix.package == 'ui_gallery' || matrix.package == 'foundation_db_browser_rusqlite_tests' || matrix.package == 'foundation_db_browser_turso_tests'
         shell: bash
         env:
           MISE_LOCKED: "1"
@@ -445,7 +445,7 @@ jobs:
       - name: Cache the pinned Chromium build
         # Spec 88 T8. The task installs `chrome-headless-shell` into this
         # directory; later runs restore it instead of downloading it again.
-        if: matrix.package == 'wasm-tests'
+        if: matrix.package == 'wasm-tests' || matrix.package == 'foundation_db_browser_rusqlite_tests' || matrix.package == 'foundation_db_browser_turso_tests'
         uses: actions/cache@v6
         with:
           path: ~/.cache/foundation/chromium
@@ -454,7 +454,7 @@ jobs:
       - name: Install Chromium when the image has none
         # The Linux image links Google Chrome on PATH, so the task prints that
         # path and downloads nothing. The cache covers a runner that lost it.
-        if: matrix.package == 'wasm-tests'
+        if: matrix.package == 'wasm-tests' || matrix.package == 'foundation_db_browser_rusqlite_tests' || matrix.package == 'foundation_db_browser_turso_tests'
         run: mise run test:browsers:chromium
 
       - name: Test the WebCrypto sealer in a headless browser
@@ -467,6 +467,55 @@ jobs:
             --no-default-features --features wasm --bin wasm-testbed -- \
             test bindgen-web backends/foundation_auth \
             --features secret,wasm-kek --headless
+
+      - name: Prepare the browser database guest
+        if: matrix.package == 'foundation_db_browser_rusqlite_tests' || matrix.package == 'foundation_db_browser_turso_tests'
+        shell: bash
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/$PACKAGE"
+          mkdir -p "$output/app"
+          build_guest() {
+            cargo build --locked --profile uat --target wasm32-unknown-unknown -p "$1"
+            "$WASM_BINDGEN" --target web --out-dir "$output/app" --out-name "$2" \
+              "target/wasm32-unknown-unknown/uat/$1.wasm"
+          }
+          if [[ "$PACKAGE" == foundation_db_browser_rusqlite_tests ]]; then
+            build_guest foundation_db_sqlite_worker rusqlite
+            build_guest "$PACKAGE" rusqlite_contract
+            echo "FOUNDATION_DB_RUSQLITE_GUEST=$output/app" >> "$GITHUB_ENV"
+          else
+            build_guest "$PACKAGE" turso_contract
+            archive="$output/database-wasm-0.8.4.tgz"
+            curl --fail --silent --show-error --location \
+              https://registry.npmjs.org/@tursodatabase/database-wasm/-/database-wasm-0.8.4.tgz \
+              --output "$archive"
+            test "$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = \
+              'CEKddmuTWGvmNwNVfzYNzPzIV+dRQsYxGuAp+lnQ5PeVbBSP7SDEphpZrZJIBcrj6j6DSoL4azMB31jzIuXOeA=='
+            tar -xf "$archive" -C "$output" package/bundle/main.es.js
+            echo "FOUNDATION_DB_TURSO_GUEST=$output/app" >> "$GITHUB_ENV"
+            echo "FOUNDATION_DB_TURSO_MODULE=$output/package/bundle/main.es.js" >> "$GITHUB_ENV"
+          fi
+          echo "PRIMAL_TEST_HEADFUL=0" >> "$GITHUB_ENV"
+          echo "RUST_TEST_THREADS=1" >> "$GITHUB_ENV"
+
+      - name: Install the pinned Worker tools for the local examples
+        if: matrix.package == 'foundation_toolings'
+        shell: bash
+        run: |
+          set -euo pipefail
+          build=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['worker_build_version'])")
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['wrangler_version'])")
+          tools="$RUNNER_TEMP/worker-tools"
+          cargo install --root "$tools" --locked --version "=$build" worker-build
+          npm install --global --prefix "$tools" "wrangler@$version"
+          "$tools/bin/worker-build" --version
+          "$tools/bin/wrangler" --version
+          echo "$tools/bin" >> "$GITHUB_PATH"
+          # Wrangler starts a second listener. Concurrent examples can select the same port.
+          echo "RUST_TEST_THREADS=1" >> "$GITHUB_ENV"
 
       - name: Install a separate runner for its own tests
         if: matrix.package == 'foundation_ci'

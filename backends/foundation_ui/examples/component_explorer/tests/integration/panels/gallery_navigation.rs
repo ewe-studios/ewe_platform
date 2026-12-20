@@ -4,10 +4,10 @@ use foundation_core::valtron::valtron_test;
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 
 fn boundary(host: &mut HeadlessDesktop) {
-    for width in [1320., 841., 840., 728., 640., 841.] {
-        host.resize(size(px(width), px(875.)));
+    for width in [1320_u16, 841, 840, 728, 640, 841] {
+        host.resize(size(px(f32::from(width)), px(875.)));
         host.redraw();
-        if width == 841. {
+        if width == 841 {
             let first = host
                 .named_bounds("gallery-card-Checkbox")
                 .expect("Show Checkbox");
@@ -21,7 +21,7 @@ fn boundary(host: &mut HeadlessDesktop) {
             assert!(first.right() <= second.left());
             assert!(third.top() >= first.bottom());
         }
-        let wide = width > 840.;
+        let wide = width > 840;
         for name in ["catalog-components", "catalog-stories", "catalog-theme"] {
             assert!(host.named_bounds(name).is_some(), "{name} at {width}");
         }

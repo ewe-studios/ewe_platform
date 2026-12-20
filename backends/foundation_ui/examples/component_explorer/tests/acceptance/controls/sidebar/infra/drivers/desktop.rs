@@ -1,6 +1,7 @@
 //! Deliver named inputs and read Sidebar state on the simulated desktop.
 
 use foundation_ui_native::desktop::HeadlessDesktop;
+use std::future::{ready, Future};
 
 use super::super::super::{
     protocol::{Action, Key, SidebarPanel, Target},
@@ -36,15 +37,21 @@ impl DesktopSidebar {
 }
 
 impl SidebarPanel for DesktopSidebar {
-    async fn act(&mut self, action: Action) -> Option<bool> {
+    fn act(&mut self, action: Action) -> impl Future<Output = Option<bool>> {
         match action {
             Action::Read => {}
-            Action::Enter(target) => return Some(enter(&mut self.host, target_name(target))),
+            Action::Enter(target) => {
+                return ready(Some(enter(&mut self.host, target_name(target))))
+            }
             Action::Click(target) => click(&mut self.host, target_name(target)),
-            Action::Focus(target) => return Some(self.host.focus_named(target_name(target))),
-            Action::Invoke(target) => return Some(self.host.invoke_named(target_name(target))),
+            Action::Focus(target) => {
+                return ready(Some(self.host.focus_named(target_name(target))))
+            }
+            Action::Invoke(target) => {
+                return ready(Some(self.host.invoke_named(target_name(target))))
+            }
             Action::Type(target, text) => {
-                crate::type_into(&mut self.host, target_name(target), text)
+                crate::type_into(&mut self.host, target_name(target), text);
             }
             Action::Press(key) => {
                 let key = match key {
@@ -55,27 +62,27 @@ impl SidebarPanel for DesktopSidebar {
                 self.host.redraw();
             }
         }
-        None
+        ready(None)
     }
 
-    async fn text(&mut self, target: Target) -> Option<String> {
-        self.host.named_text(target_name(target))
+    fn text(&mut self, target: Target) -> impl Future<Output = Option<String>> {
+        ready(self.host.named_text(target_name(target)))
     }
 
-    async fn visible(&mut self, target: Target) -> bool {
-        self.host.named_bounds(target_name(target)).is_some()
+    fn visible(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.host.named_bounds(target_name(target)).is_some())
     }
 
-    async fn selected(&mut self, target: Target) -> Option<bool> {
-        self.host.selected_flag(target_name(target))
+    fn selected(&mut self, target: Target) -> impl Future<Output = Option<bool>> {
+        ready(self.host.selected_flag(target_name(target)))
     }
 
-    async fn checked(&mut self, target: Target) -> Option<bool> {
-        self.host.checked_flag(target_name(target))
+    fn checked(&mut self, target: Target) -> impl Future<Output = Option<bool>> {
+        ready(self.host.checked_flag(target_name(target)))
     }
 
-    async fn has_focus(&mut self, target: Target) -> bool {
-        self.host.focused_name().as_deref() == Some(target_name(target))
+    fn has_focus(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.host.focused_name().as_deref() == Some(target_name(target)))
     }
 }
 

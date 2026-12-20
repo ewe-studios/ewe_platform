@@ -1,4 +1,4 @@
-//! Register each fresh DataTable scenario in both desktop delivery modes.
+//! Register each fresh `DataTable` scenario in both desktop delivery modes.
 
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
 

@@ -1,7 +1,8 @@
-//! Connect DataTable inputs and observations to the simulated desktop.
+//! Connect `DataTable` inputs and observations to the simulated desktop.
 
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use gpui::{Bounds, Pixels};
+use std::future::{ready, Future};
 
 use super::super::super::{
     dsl::Start,
@@ -65,8 +66,11 @@ impl DesktopDataTable {
                 .size
                 .height
         });
-        self.host
-            .scroll_to_offset(STOCK_VIEWPORT, height * -((record - 1) as f32));
+        self.host.scroll_to_offset(
+            STOCK_VIEWPORT,
+            height
+                * -num_traits::ToPrimitive::to_f32(&(record - 1)).expect("Convert the row offset"),
+        );
         self.host.redraw();
     }
 
@@ -208,15 +212,19 @@ fn target_name(target: Target) -> String {
 }
 
 impl DataTablePanel for DesktopDataTable {
-    async fn act(&mut self, action: Action) -> Option<bool> {
+    fn act(&mut self, action: Action) -> impl Future<Output = Option<bool>> {
         match action {
             Action::Enter(Target::Detail) => {
                 enter(&mut self.host, "DataTable");
                 self.file_viewport = self.host.named_bounds(FILE_VIEWPORT);
             }
             Action::Enter(target) => enter(&mut self.host, &target_name(target)),
-            Action::Focus(target) => return Some(self.host.focus_named(&target_name(target))),
-            Action::ClickFile(record) => click(&mut self.host, &file_name(Area::Detail, record)),
+            Action::Focus(target) => {
+                return ready(Some(self.host.focus_named(&target_name(target))))
+            }
+            Action::ClickFile(record) => {
+                click(&mut self.host, &file_name(Area::Detail, record));
+            }
             Action::SecondaryClickStockRecord(record) => secondary_click(
                 &mut self.host,
                 &stock_name(Area::Detail, StockTarget::Record(record)),
@@ -244,19 +252,19 @@ impl DataTablePanel for DesktopDataTable {
             }
             Action::ScrollStockToRecord(record) => self.scroll_stock_to(record),
         }
-        None
+        ready(None)
     }
 
-    async fn is_visible(&mut self, target: Target) -> bool {
-        self.host.named_bounds(&target_name(target)).is_some()
+    fn is_visible(&mut self, target: Target) -> impl Future<Output = bool> {
+        ready(self.host.named_bounds(&target_name(target)).is_some())
     }
 
-    async fn selected(&mut self, target: Target) -> Option<bool> {
-        self.host.selected_flag(&target_name(target))
+    fn selected(&mut self, target: Target) -> impl Future<Output = Option<bool>> {
+        ready(self.host.selected_flag(&target_name(target)))
     }
 
-    async fn text(&mut self, report: Report) -> Option<String> {
-        match report {
+    fn text(&mut self, report: Report) -> impl Future<Output = Option<String>> {
+        ready(match report {
             Report::SelectedFile => self.host.named_text("data-table-selection"),
             Report::FileBatches => self.host.named_text("data-table-loading"),
             Report::StockRange => self.host.named_text("stock-range"),
@@ -264,23 +272,27 @@ impl DataTablePanel for DesktopDataTable {
             Report::StockValue(record, column) => self
                 .host
                 .named_text(&stock_name(Area::Detail, StockTarget::Cell(record, column))),
-        }
+        })
     }
 
-    async fn file_precedes(&mut self, first: FileRecord, second: FileRecord) -> bool {
+    fn file_precedes(
+        &mut self,
+        first: FileRecord,
+        second: FileRecord,
+    ) -> impl Future<Output = bool> {
         let bounds = |record| {
             self.host
                 .named_bounds(&file_name(Area::Detail, record))
                 .unwrap_or_else(|| panic!("Find the file row {record:?}"))
         };
-        bounds(first).top() < bounds(second).top()
+        ready(bounds(first).top() < bounds(second).top())
     }
 
-    async fn surface_error(&mut self) -> Option<String> {
-        self.host.surface_error()
+    fn surface_error(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.host.surface_error())
     }
 
-    async fn export_bytes(&mut self) -> Vec<u8> {
-        self.export.bytes()
+    fn export_bytes(&mut self) -> impl Future<Output = Vec<u8>> {
+        ready(self.export.bytes())
     }
 }

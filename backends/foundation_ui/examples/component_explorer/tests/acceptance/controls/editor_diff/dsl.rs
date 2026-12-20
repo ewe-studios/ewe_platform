@@ -183,13 +183,13 @@ impl<'a, D: EditorDiffPanel> EditorDiffDsl<'a, D> {
     }
 
     pub(super) fn then_gutters_face_the_center(comparison: &Comparison) {
-        assert!(!comparison.original_gutter_left);
-        assert!(comparison.modified_gutter_left);
+        assert!(!comparison.gutters_left[0]);
+        assert!(comparison.gutters_left[1]);
     }
 
     pub(super) fn then_both_gutters_are_on_the_left(comparison: &Comparison) {
-        assert!(comparison.original_gutter_left);
-        assert!(comparison.modified_gutter_left);
+        assert!(comparison.gutters_left[0]);
+        assert!(comparison.gutters_left[1]);
     }
 
     pub(super) fn then_the_labeled_source_columns_align(comparison: &Comparison) {

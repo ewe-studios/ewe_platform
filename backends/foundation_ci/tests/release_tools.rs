@@ -88,15 +88,9 @@ chmod +x "$1/bin/release-plz"
 }
 
 #[cfg(unix)]
-#[test]
-fn attach_binaries_checks_both_standalone_slaves_before_upload() {
-    use std::{fs, os::unix::fs::PermissionsExt, path::Path, process::Command};
+fn write_release_tools(tools: &std::path::Path) {
+    use std::{fs, os::unix::fs::PermissionsExt};
 
-    let fixture = tempfile::tempdir().unwrap();
-    let tools = fixture.path();
-    let dist = tools.join("dist");
-    fs::create_dir(&dist).unwrap();
-    let upload = tools.join("upload.log");
     let gh = tools.join("gh");
     fs::write(
         &gh,
@@ -132,6 +126,19 @@ esac
     )
     .unwrap();
     fs::set_permissions(&bash, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn attach_binaries_checks_both_standalone_slaves_before_upload() {
+    use std::{fs, path::Path, process::Command};
+
+    let fixture = tempfile::tempdir().unwrap();
+    let tools = fixture.path();
+    let dist = tools.join("dist");
+    fs::create_dir(&dist).unwrap();
+    let upload = tools.join("upload.log");
+    write_release_tools(tools);
     let paths = std::iter::once(tools.to_owned())
         .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))
         .collect::<Vec<_>>();
@@ -219,7 +226,7 @@ fn verify_sandbox_publication(
     command: impl Fn(&str, bool, bool) -> std::process::Output,
 ) {
     use sha2::{Digest, Sha256};
-    use std::{fs, path::Path};
+    use std::fs;
 
     fs::remove_file(dist.join("operator.tar.gz")).unwrap();
     fs::remove_file(dist.join("operator.tar.gz.sha256")).unwrap();
@@ -304,6 +311,22 @@ fn verify_sandbox_publication(
         .output()
         .unwrap();
     assert!(complete_catalog.status.success(), "{complete_catalog:?}");
+    verify_release_promotion(tools, dist, upload, &run, command, &digest);
+    verify_preset_publication(tools, dist, upload, run);
+}
+
+#[cfg(unix)]
+fn verify_release_promotion(
+    tools: &std::path::Path,
+    dist: &std::path::Path,
+    upload: &std::path::Path,
+    run: impl Fn(bool, bool) -> std::process::Output,
+    command: impl Fn(&str, bool, bool) -> std::process::Output,
+    digest: &str,
+) {
+    use sha2::{Digest, Sha256};
+    use std::{fs, path::Path};
+
     let assets = fs::read_dir(dist)
         .unwrap()
         .map(|file| {
@@ -380,8 +403,6 @@ fn verify_sandbox_publication(
     assert!(idempotent.status.success(), "{idempotent:?}");
     assert!(!upload.exists());
     assert_eq!(fs::read_to_string(promotion).unwrap(), promoted);
-
-    verify_preset_publication(tools, dist, upload, run);
 }
 
 #[cfg(unix)]

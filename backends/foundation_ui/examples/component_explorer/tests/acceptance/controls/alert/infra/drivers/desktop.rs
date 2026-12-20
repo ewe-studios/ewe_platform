@@ -1,158 +1,154 @@
-//! Inspect alert text, controls and spacing in one desktop window.
-
-use super::super::super::protocol::{AlertDriver, AlertSize, AlertView, Notice};
+//! Observe the page and collect unexpected notices and controls as well.
+use super::super::super::protocol::{AlertDriver, Item, Page, Part};
 use crate::infra::{
-    DesktopDriver, ElementRole, ElementSelector, Example, WindowObservation, WindowRequest,
-    WindowStep,
+    CheckboxState, DesktopDriver, ElementRole, ElementSelector, Example, WindowRequest, WindowStep,
 };
-use foundation_ui_native::infrastructure::testing::desktop::DesktopFormOptions;
+use foundation_ui::gpui::inspection::{ElementCollection, PixelSample};
 
-impl Notice {
-    fn id(self) -> &'static str {
-        match self {
-            Self::Reporting => "alert-reporting-message",
-            Self::DismissReporting => "alert-reporting-dismiss",
-            Self::CloseMaintenance => "alert-maintenance-dismiss",
-            Self::Calendar => "alert-calendar",
-            Self::Dismissals => "alert-dismissals",
-            Self::Update => "alert-update-message",
-            Self::Import => "alert-import-message",
-            Self::Expiry => "alert-expiry-message",
-            Self::Disconnected => "alert-disconnected-message",
-            Self::MaintenanceTitle => "alert-maintenance-title",
-            Self::Maintenance => "alert-maintenance-message",
-            Self::WorkspaceTitle => "alert-workspace-title",
-            Self::Workspace => "alert-workspace-message",
-            Self::Members => "alert-members",
-            Self::Billing => "alert-billing",
-            Self::TransferTitle => "alert-transfer-title",
-            Self::Transfer => "alert-transfer-message",
-            Self::Recovery => "alert-recovery-message",
-            Self::PaymentTitle => "alert-payment-title",
-            Self::Payment => "alert-payment-message",
-            Self::Card => "alert-card",
-            Self::Funds => "alert-funds",
-            Self::Address => "alert-address",
-            Self::OverlapTitle => "alert-overlap-title",
-            Self::Overlap => "alert-overlap-message",
-        }
-    }
-
-    fn selector(self) -> ElementSelector {
-        let role = match self {
-            Self::DismissReporting | Self::CloseMaintenance => ElementRole::Button,
-            Self::Calendar => ElementRole::Image,
-            _ => ElementRole::Text,
-        };
-        ElementSelector {
-            id: self.id().into(),
-            role,
-            require_bounds: true,
-            border: None,
-        }
+fn selector(id: &str, role: ElementRole) -> ElementSelector {
+    ElementSelector {
+        id: id.into(),
+        role,
+        require_bounds: true,
+        border: None,
     }
 }
 
-fn spacing(window: &WindowObservation) -> Option<f64> {
-    let top = |notice: Notice| {
-        window
-            .elements
-            .get(notice.id())?
-            .bounds
-            .map(|bounds| bounds.y)
-    };
-    Some(top(Notice::Import)? - top(Notice::Update)?)
-}
-
-async fn read(
-    driver: &mut DesktopDriver,
-    press: Option<&str>,
-    required: &[Notice],
-    absent: &[Notice],
-) -> AlertView {
-    let request = WindowRequest {
-        required: required.iter().copied().map(Notice::selector).collect(),
-        absent: absent.iter().copied().map(Notice::selector).collect(),
-        steps: press
+async fn read(driver: &mut DesktopDriver, target: Option<&str>) -> Page {
+    use ElementRole::{Button, Checkbox, Image, RadioButton, Text};
+    let mut request = WindowRequest {
+        required: vec![
+            selector("panel-back", Button),
+            selector("panel-description", Text),
+            selector("alert-size", Button),
+        ],
+        collect: [Text, Image, Button, Checkbox, RadioButton]
             .into_iter()
-            .map(|id| WindowStep::Press { id: id.into() })
+            .map(|role| ElementCollection {
+                id_prefix: "alert-".into(),
+                role,
+            })
+            .chain([ElementCollection {
+                id_prefix: "panel-title".into(),
+                role: Text,
+            }])
             .collect(),
         ..WindowRequest::default()
     };
-    evidence(driver.observe(request).await, required, absent)
-}
-
-fn evidence(window: WindowObservation, required: &[Notice], absent: &[Notice]) -> AlertView {
-    let messages = required
-        .iter()
-        .map(|&notice| (notice, window.elements[notice.id()].text.clone()))
-        .collect();
-    // The inspector returns only after it verifies each absence selector.
-    AlertView {
-        messages,
-        absent: absent.to_vec(),
-        banner_spacing: spacing(&window),
+    if let Some(id) = target {
+        request.steps.push(WindowStep::Press {
+            id: format!("alert-{id}"),
+        });
+        match id {
+            "reporting-dismiss" => request
+                .absent
+                .push(selector("alert-reporting-message", Text)),
+            "size" => request
+                .required
+                .push(selector("alert-size-medium", RadioButton)),
+            choice if choice.starts_with("size-") => request
+                .absent
+                .push(selector("alert-size-medium", RadioButton)),
+            _ => {}
+        }
     }
+    driver
+        .observe(request)
+        .await
+        .elements
+        .into_iter()
+        .filter(|(id, item)| {
+            if id.starts_with("panel-title") {
+                return id == "panel-title" && item.bounds.is_some() && item.role == Some(Text);
+            }
+            id != "panel-back"
+        })
+        .map(|(id, item)| {
+            let b = item
+                .bounds
+                .unwrap_or_else(|| panic!("Missing bounds for {id}"));
+            let kind = match item.role.expect("Read the accessible role") {
+                Text => Part::Text,
+                Image => Part::Icon,
+                Button => Part::Button,
+                RadioButton => Part::Choice(match item.state.expect("Read the checked state") {
+                    CheckboxState::Checked => true,
+                    CheckboxState::Unchecked => false,
+                    CheckboxState::Indeterminate => panic!("Indeterminate size {id}"),
+                }),
+                other => panic!("Unexpected {other:?} for {id}"),
+            };
+            (
+                id.strip_prefix("alert-").unwrap_or(&id).to_owned(),
+                Item {
+                    kind,
+                    label: item.text,
+                    x: b.x,
+                    y: b.y,
+                    width: b.width,
+                    height: b.height,
+                },
+            )
+        })
+        .collect()
 }
-
-const REPORTING: &[Notice] = &[Notice::Reporting, Notice::DismissReporting];
 
 impl AlertDriver for DesktopDriver {
-    async fn open_alerts(&mut self, notices: &[Notice]) -> AlertView {
+    async fn open(&mut self) -> Page {
         self.open_example(Example::Alert).await;
-        read(self, None, notices, &[]).await
+        read(self, None).await
     }
-
-    async fn dismiss_reporting(&mut self, remaining: &[Notice]) -> AlertView {
-        let mut required = vec![Notice::Dismissals];
-        required.extend_from_slice(remaining);
-        read(
-            self,
-            Some(Notice::DismissReporting.id()),
-            &required,
-            REPORTING,
-        )
-        .await
-    }
-
-    async fn check_dismissal(&mut self) -> AlertView {
-        read(self, None, &[Notice::Dismissals], REPORTING).await
-    }
-
-    async fn close_maintenance(&mut self) -> AlertView {
-        read(
-            self,
-            Some(Notice::CloseMaintenance.id()),
-            &[Notice::MaintenanceTitle, Notice::Maintenance],
-            &[],
-        )
-        .await
-    }
-
-    async fn reset_alerts(&mut self) -> AlertView {
-        read(self, Some("alert-reset"), REPORTING, &[Notice::Dismissals]).await
-    }
-
-    async fn choose_size(&mut self, size: AlertSize, previous_spacing: f64) -> AlertView {
-        let id = match size {
-            AlertSize::ExtraSmall => "alert-size-xsmall",
-            AlertSize::Small => "alert-size-small",
-            AlertSize::Medium => "alert-size-medium",
-            AlertSize::Large => "alert-size-large",
-        };
-        let banners = [Notice::Update, Notice::Import];
-        let request = WindowRequest {
-            required: banners.map(Notice::selector).into(),
-            steps: vec![WindowStep::Press { id: id.into() }],
-            ..WindowRequest::default()
-        };
-        let interval = DesktopFormOptions::default().interval;
+    async fn check_fills(&mut self, rows: &[(&str, Vec<[u8; 3]>)]) {
+        let required: Vec<_> = rows
+            .iter()
+            .map(|(key, _)| selector(&format!("alert-{key}-icon"), ElementRole::Image))
+            .collect();
         let window = self
-            .observe_until(request, interval, |window| {
-                spacing(window)
-                    .is_some_and(|current| (current - previous_spacing).abs() > f64::EPSILON)
+            .observe(WindowRequest {
+                required: required.clone(),
+                ..WindowRequest::default()
             })
             .await;
-        evidence(window, &banners, &[])
+        let frame = window.window_bounds.expect("Measure the Alert window");
+        let percent = |offset: f64, extent: f64| {
+            let value = (100. * offset / extent).round();
+            assert!((0.0..100.0).contains(&value), "Sample inside the window");
+            num_traits::ToPrimitive::to_u8(&value).expect("Use a rounded percentage")
+        };
+        let pixels = required
+            .iter()
+            .zip(rows)
+            .map(|(icon, (_, colors))| {
+                let b = window.elements[&icon.id]
+                    .bounds
+                    .expect("Locate the status icon");
+                // Sample the center of the 16-point Medium padding before the icon.
+                let x_percent = percent(b.x - frame.x - 8., frame.width);
+                let x = frame.x + frame.width * f64::from(x_percent) / 100.;
+                assert!(
+                    ((b.x - 15.)..(b.x - 1.)).contains(&x),
+                    "Resolve the fill beside {}",
+                    icon.id
+                );
+                PixelSample {
+                    x_percent,
+                    y_percent: percent(b.y + b.height / 2. - frame.y, frame.height),
+                    colors: colors.clone(),
+                    tolerance: 0,
+                }
+            })
+            .collect();
+        let sampled = self
+            .observe(WindowRequest {
+                window: Some(window.window),
+                required,
+                pixels,
+                ..WindowRequest::default()
+            })
+            .await;
+        assert_eq!(sampled.window, window.window);
+    }
+    async fn press(&mut self, target: &str) -> Page {
+        read(self, Some(target)).await
     }
 }

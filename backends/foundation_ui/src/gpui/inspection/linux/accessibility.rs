@@ -104,7 +104,7 @@ impl Accessibility {
             let atspi_role = node.get_role().await?;
             let id = node.accessible_id().await?;
             let role = match atspi_role {
-                Role::Label => ElementRole::Text,
+                Role::Label | Role::Heading => ElementRole::Text,
                 Role::Image => ElementRole::Image,
                 Role::Entry => ElementRole::TextField,
                 Role::Button => ElementRole::Button,

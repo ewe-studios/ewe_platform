@@ -1,4 +1,4 @@
-//! Replay the Given steps and verify the visible DataTable result.
+//! Replay the Given steps and verify the visible `DataTable` result.
 
 use super::protocol::{Action, DataTablePanel, FileRecord, Report, Target};
 
@@ -139,7 +139,9 @@ impl<'a, D: DataTablePanel> DataTableSteps<'a, D> {
                         "{actual:?}"
                     );
                 }
-                Observation::EmptyExport => assert!(self.driver.export_bytes().await.is_empty()),
+                Observation::EmptyExport => {
+                    assert_eq!(self.driver.export_bytes().await, [] as [u8; 0]);
+                }
                 Observation::ExportMatches(expected) => {
                     let bytes = self.driver.export_bytes().await;
                     let rows = std::str::from_utf8(&bytes)

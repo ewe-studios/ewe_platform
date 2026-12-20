@@ -745,7 +745,7 @@ impl SidebarState {
                 self.route = Self::branch(&self.route)
                     .ok_or_else(|| input_error("Select a nested route"))?
                     .key
-                    .into()
+                    .into();
             }
             _ => {
                 if let Some((_, title)) = COMPANIES.iter().find(|(id, _)| *id == command) {
@@ -764,7 +764,7 @@ impl SidebarState {
                             self.open.insert(branch.key);
                         }
                     }
-                    self.route = command.to_owned();
+                    command.clone_into(&mut self.route);
                 } else {
                     return Err(input_error("Choose an available sidebar route"));
                 }
@@ -1204,86 +1204,7 @@ fn apply_gesture<const SERVER: bool, S>(
                 }
             }
         }
-        let candidates = [
-            ("Sidebar", "sidebar-notifications"),
-            ("Sidebar", "sidebar-models-notifications"),
-            ("Sidebar", "sidebar-documentation-notifications"),
-            ("Sidebar", "sidebar-settings-notifications"),
-            ("Accordion", "accordion-notices"),
-            ("Dock", "dock-split-target"),
-            ("Dock", "dock-explorer"),
-            ("GridLayout", "grid-layout-target"),
-            ("GridLayout", "grid-layout-activity"),
-            ("GridLayout", "grid-layout-status"),
-            ("GroupBox", "group-box-notices"),
-            ("GroupBox", "group-box-summaries"),
-            ("Resizable", "resizable-divider"),
-        ];
-        let owned = candidates.iter().find_map(|&(key, source)| {
-            let site = Site::for_panel(doc, key).ok()?;
-            site.owns(doc, source, event).then_some((site, key, source))
-        });
-        if let Some((site, key, source)) = owned {
-            let state = &mut doc.panel_state.navigation;
-            match (source, event.event_name.as_str()) {
-                (
-                    "sidebar-notifications"
-                    | "sidebar-models-notifications"
-                    | "sidebar-documentation-notifications"
-                    | "sidebar-settings-notifications",
-                    "change",
-                ) => {
-                    state.sidebar.notifications = checked_input(&event.input_value)?;
-                }
-                ("accordion-notices", "change") => {
-                    state.accordion_notices = checked_input(&event.input_value)?;
-                }
-                ("dock-split-target", "tap") => {
-                    state.dock.move_to_split(
-                        &event.input_value,
-                        "editor",
-                        "split",
-                        DockEdge::Right,
-                    );
-                }
-                ("dock-explorer", "tap") => return Ok(()),
-                ("grid-layout-target", "tap") => {
-                    if state
-                        .grid
-                        .move_tile(&event.input_value, GridCell::new(1, 1))
-                    {
-                        state.grid_last = "Tile moved";
-                    }
-                }
-                ("grid-layout-activity", "tap") => state.grid_last = "Selected activity",
-                ("grid-layout-status", "tap") => state.grid_last = "Selected status",
-                ("group-box-notices", "change") => {
-                    state.email_notices = checked_input(&event.input_value)?;
-                }
-                ("group-box-summaries", "change") => {
-                    state.summaries = checked_input(&event.input_value)?;
-                }
-                ("resizable-divider", "change") => {
-                    let width = event
-                        .input_value
-                        .parse::<u32>()
-                        .map_err(|_| input_error("Use an integer pane width"))?;
-                    state.pane_width = width.clamp(120, 320);
-                }
-                _ => return Err(input_error("Use the navigation control's named action")),
-            }
-            return site.replace::<SERVER>(ctx, doc, key);
-        }
-        let site = Site::for_panel(doc, "RevealTabFocus")?;
-        if event.event_name == "change" {
-            if let Some(index) = (0..14)
-                .find(|i| site.owns(doc, &format!("reveal-tab-focus-field-{}", i + 1), event))
-            {
-                doc.panel_state.navigation.fields[index].clone_from(&event.input_value);
-                return Ok(());
-            }
-        }
-        Err(input_error("Use a mounted navigation gesture"))
+        apply_navigation_field::<SERVER, _>(ctx, doc, event)
     })?
 }
 
@@ -1465,3 +1386,87 @@ pub(super) const PANELS: &[Panel] = &[
         [render::<false>, render::<true>],
     ),
 ];
+
+fn apply_navigation_field<const SERVER: bool, S>(
+    ctx: &Context,
+    doc: &mut Document,
+    event: &Interaction<S>,
+) -> ActionResult {
+    let candidates = [
+        ("Sidebar", "sidebar-notifications"),
+        ("Sidebar", "sidebar-models-notifications"),
+        ("Sidebar", "sidebar-documentation-notifications"),
+        ("Sidebar", "sidebar-settings-notifications"),
+        ("Accordion", "accordion-notices"),
+        ("Dock", "dock-split-target"),
+        ("Dock", "dock-explorer"),
+        ("GridLayout", "grid-layout-target"),
+        ("GridLayout", "grid-layout-activity"),
+        ("GridLayout", "grid-layout-status"),
+        ("GroupBox", "group-box-notices"),
+        ("GroupBox", "group-box-summaries"),
+        ("Resizable", "resizable-divider"),
+    ];
+    let owned = candidates.iter().find_map(|&(key, source)| {
+        let site = Site::for_panel(doc, key).ok()?;
+        site.owns(doc, source, event).then_some((site, key, source))
+    });
+    if let Some((site, key, source)) = owned {
+        let state = &mut doc.panel_state.navigation;
+        match (source, event.event_name.as_str()) {
+            (
+                "sidebar-notifications"
+                | "sidebar-models-notifications"
+                | "sidebar-documentation-notifications"
+                | "sidebar-settings-notifications",
+                "change",
+            ) => {
+                state.sidebar.notifications = checked_input(&event.input_value)?;
+            }
+            ("accordion-notices", "change") => {
+                state.accordion_notices = checked_input(&event.input_value)?;
+            }
+            ("dock-split-target", "tap") => {
+                state
+                    .dock
+                    .move_to_split(&event.input_value, "editor", "split", DockEdge::Right);
+            }
+            ("dock-explorer", "tap") => return Ok(()),
+            ("grid-layout-target", "tap") => {
+                if state
+                    .grid
+                    .move_tile(&event.input_value, GridCell::new(1, 1))
+                {
+                    state.grid_last = "Tile moved";
+                }
+            }
+            ("grid-layout-activity", "tap") => state.grid_last = "Selected activity",
+            ("grid-layout-status", "tap") => state.grid_last = "Selected status",
+            ("group-box-notices", "change") => {
+                state.email_notices = checked_input(&event.input_value)?;
+            }
+            ("group-box-summaries", "change") => {
+                state.summaries = checked_input(&event.input_value)?;
+            }
+            ("resizable-divider", "change") => {
+                let width = event
+                    .input_value
+                    .parse::<u32>()
+                    .map_err(|_| input_error("Use an integer pane width"))?;
+                state.pane_width = width.clamp(120, 320);
+            }
+            _ => return Err(input_error("Use the navigation control's named action")),
+        }
+        return site.replace::<SERVER>(ctx, doc, key);
+    }
+    let site = Site::for_panel(doc, "RevealTabFocus")?;
+    if event.event_name == "change" {
+        if let Some(index) =
+            (0..14).find(|i| site.owns(doc, &format!("reveal-tab-focus-field-{}", i + 1), event))
+        {
+            doc.panel_state.navigation.fields[index].clone_from(&event.input_value);
+            return Ok(());
+        }
+    }
+    Err(input_error("Use a mounted navigation gesture"))
+}

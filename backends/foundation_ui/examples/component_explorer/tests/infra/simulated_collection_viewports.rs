@@ -2,6 +2,7 @@
 
 use foundation_ui_native::desktop::{px, HeadlessDesktop};
 use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+use std::future::{ready, Future};
 
 use crate::{
     collection_workflow::protocol::{
@@ -72,11 +73,11 @@ pub(crate) fn wheel_wide_rows(host: &mut HeadlessDesktop) {
 }
 
 impl CollectionPanel for SimulatedCollection {
-    async fn act(&mut self, input: Input) -> Result<(), InputRejected> {
+    fn act(&mut self, input: Input) -> impl Future<Output = Result<(), InputRejected>> {
         match input {
             Input::Activate(control) => {
                 if !self.host.enter_named(control_name(control)) {
-                    return Err(InputRejected);
+                    return ready(Err(InputRejected));
                 }
                 self.host.redraw();
             }
@@ -99,16 +100,16 @@ impl CollectionPanel for SimulatedCollection {
                     .host
                     .focus_named(control_name(Control::SelectProjectBrief))
                 {
-                    return Err(InputRejected);
+                    return ready(Err(InputRejected));
                 }
             }
             Input::OpenFileMenuShortcut => self.host.press_key("shift-f10"),
         }
-        Ok(())
+        ready(Ok(()))
     }
 
-    async fn row_is_shown(&mut self, row: Row) -> bool {
-        match row {
+    fn row_is_shown(&mut self, row: Row) -> impl Future<Output = bool> {
+        ready(match row {
             Row::VirtualFirst => virtual_row_is_fully_shown(&self.host, "virtual-list-row-1"),
             Row::VirtualFiftieth => virtual_row_is_fully_shown(&self.host, "virtual-list-row-50"),
             Row::ListFiftieth => self.host.named_bounds("list-item-50").is_some(),
@@ -116,14 +117,14 @@ impl CollectionPanel for SimulatedCollection {
                 .host
                 .named_bounds(control_name(Control::SelectProjectBrief))
                 .is_some(),
-        }
+        })
     }
 
-    async fn notes_selection(&mut self) -> Option<bool> {
-        self.host.selected_flag(control_name(Control::SelectNotes))
+    fn notes_selection(&mut self) -> impl Future<Output = Option<bool>> {
+        ready(self.host.selected_flag(control_name(Control::SelectNotes)))
     }
 
-    async fn report(&mut self, report: Report) -> Option<String> {
+    fn report(&mut self, report: Report) -> impl Future<Output = Option<String>> {
         let name = match report {
             Report::FileBatches => "data-table-loading",
             Report::VirtualSelection => "virtual-list-current",
@@ -131,10 +132,10 @@ impl CollectionPanel for SimulatedCollection {
             Report::ListSelection => "list-current",
             Report::FileMenuTitle => "tree-menu-target",
         };
-        self.host.named_text(name)
+        ready(self.host.named_text(name))
     }
 
-    async fn project_query(&mut self) -> Option<String> {
-        self.host.named_value("empty-search")
+    fn project_query(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.host.named_value("empty-search"))
     }
 }

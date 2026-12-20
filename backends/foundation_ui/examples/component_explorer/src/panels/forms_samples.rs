@@ -1,6 +1,7 @@
 //! Demonstrate independent drafts and validated form controls.
 
 mod numbers;
+mod stars;
 
 use std::{
     borrow::Cow,
@@ -52,7 +53,7 @@ pub(super) struct State {
     questionnaire: Option<Questionnaire>,
     questionnaire_note: String,
     questionnaire_error: bool,
-    rating: usize,
+    rating: stars::Stars,
     speech: SpeechState,
     speech_attempt: Option<SpeechAttempt>,
     speech_revision: u64,
@@ -82,7 +83,7 @@ impl Default for State {
             questionnaire: None,
             questionnaire_note: String::new(),
             questionnaire_error: false,
-            rating: 2,
+            rating: stars::Stars::default(),
             speech: SpeechState::default(),
             speech_attempt: None,
             speech_revision: 0,
@@ -687,31 +688,15 @@ fn month_layout(
     example: Option<&str>,
 ) {
     let mut days = std::mem::take(&mut calendar.children).into_iter();
-    let (layout_class, month_class) = match layout {
-        MonthLayout::Preview { .. } => (
-            "explorer-calendar-preview-layout",
-            "explorer-calendar-preview-month",
-        ),
-        MonthLayout::Detail => ("explorer-calendar-layout", "explorer-calendar-month"),
-        MonthLayout::Compact => (
-            "explorer-calendar-compact",
-            "explorer-calendar-example-month",
-        ),
-        MonthLayout::Horizontal => (
-            "explorer-calendar-horizontal",
-            "explorer-calendar-example-month",
-        ),
-    };
+    let (layout_class, month_class) = month_classes(layout);
     crate::catalog::sample_class(calendar, layout_class);
-    let grid_class = if example.is_some() {
-        "explorer-calendar-grid explorer-calendar-plain-grid"
+    let (grid_class, weekday_class) = if example.is_some() {
+        (
+            "explorer-calendar-grid explorer-calendar-plain-grid",
+            "explorer-calendar-weekday explorer-calendar-plain-center",
+        )
     } else {
-        "explorer-calendar-grid"
-    };
-    let weekday_class = if example.is_some() {
-        "explorer-calendar-weekday explorer-calendar-plain-center"
-    } else {
-        "explorer-calendar-weekday"
+        ("explorer-calendar-grid", "explorer-calendar-weekday")
     };
     let headings = [
         foundation_i18n::text!(ctx, "Sun"),
@@ -1318,17 +1303,17 @@ fn picker_view(
     }
 }
 
-fn date_control(gallery: &PickerGallery, ctx: &Ctx, site: Site, action: String) -> Html {
+fn date_control(gallery: &PickerGallery, ctx: &Ctx, site: Site, action: &str) -> Html {
     let result = gallery.result.clone();
     if matches!(site, Site::Preview) {
-        let control = picker_view(gallery, ctx, PickerExample::Empty, &action, true);
+        let control = picker_view(gallery, ctx, PickerExample::Empty, action, true);
         return foundation_ui_runtime::html! {<Stack>{control}<Text id="date-picker-result">{result}</Text></Stack>};
     }
     let sizes = PICKER_SIZES
         .into_iter()
         .zip(["XSmall", "Small", "Medium", "Large"])
         .map(|(size, label)| {
-            Button::new(format!("date-picker-size-{size}"), label, action.clone())
+            Button::new(format!("date-picker-size-{size}"), label, action.to_owned())
                 .with_value(size)
                 .with_selected(gallery.size.unwrap_or("medium") == size)
                 .render(true)
@@ -1345,7 +1330,7 @@ fn date_control(gallery: &PickerGallery, ctx: &Ctx, site: Site, action: String) 
         ("Year range",&PickerExample::ALL[9..10]),
         ("Custom style",&PickerExample::ALL[10..]),
     ].into_iter().map(|(title,examples)|{
-        let controls=examples.iter().map(|example|picker_view(gallery,ctx,*example,&action,false)).collect::<Vec<_>>();
+        let controls=examples.iter().map(|example|picker_view(gallery,ctx,*example,action,false)).collect::<Vec<_>>();
         foundation_ui_runtime::html!{<Stack class="explorer-calendar-section"><Text class="explorer-calendar-heading">{title}</Text>{controls}</Stack>}
     }).collect::<Vec<_>>();
     foundation_ui_runtime::html! {
@@ -1547,7 +1532,7 @@ impl Default for StepperSample {
     }
 }
 
-fn stepper_sample<const SERVER: bool>(state: &StepperSample, site: Site, action: String) -> Html {
+fn stepper_sample<const SERVER: bool>(state: &StepperSample, site: Site, action: &str) -> Html {
     let render_group = |index: usize, vertical: bool| {
         let group = &STEP_GROUPS[index];
         let steps = group
@@ -1555,7 +1540,7 @@ fn stepper_sample<const SERVER: bool>(state: &StepperSample, site: Site, action:
             .iter()
             .map(|&(name, label)| Step::new(name, label, !state.disabled))
             .collect();
-        let mut view = Stepper::new(group.name, group.title, action.clone(), steps)
+        let mut view = Stepper::new(group.name, group.title, action.to_owned(), steps)
             .render(state.current[index], vertical);
         for (offset, step) in view.children.iter_mut().enumerate() {
             step.attributes.push(("class".into(), state.size.2.into()));
@@ -1630,39 +1615,14 @@ fn render<const SERVER: bool>(
             .clone()
             .unwrap_or_else(|| color_picker(action))
             .render_hover_palette(colors(), "Preview color"),
-        "DatePicker" => date_control(&state.date, ctx, site, action),
+        "DatePicker" => date_control(&state.date, ctx, site, &action),
         "Form" | "InputGroup" | "NumberInput" | "OtpInput" | "Questionnaire" => {
             entry_control::<SERVER>(state, ctx, site, key, action)
         }
-        "Rating" => {
-            let labels = [
-                "One star",
-                "Two stars",
-                "Three stars",
-                "Four stars",
-                "Five stars",
-            ];
-            let rate = Rating::new(
-                "rating-stars",
-                "Rating",
-                action.clone(),
-                labels.map(Into::into),
-            )
-            .render(state.rating, true);
-            let disabled = Rating::new(
-                "rating-locked",
-                "Locked rating",
-                action,
-                labels.map(Into::into),
-            )
-            .render(3, false);
-            let rate = sample_actions::with_class(rate, "explorer-wrapping-row");
-            let disabled = sample_actions::with_class(disabled, "explorer-wrapping-row");
-            foundation_ui_runtime::html! { <Stack>{rate}{disabled}</Stack> }
-        }
+        "Rating" => state.rating.render::<SERVER>(),
         "Speech" => Speech::new("speech-sample", "Speech input", action.clone(), action)
             .render(&state.speech, true),
-        "Stepper" => stepper_sample::<SERVER>(&state.stepper, site, action),
+        "Stepper" => stepper_sample::<SERVER>(&state.stepper, site, &action),
         "Textarea" => {
             let mut ordinary =
                 Textarea::new("textarea-notes", "Notes").render(state.notes.clone(), true);
@@ -1696,7 +1656,7 @@ fn render<const SERVER: bool>(
         }
         _ => unreachable!("Render a registered forms panel"),
     };
-    if matches!(site, Site::Preview) || key == "Calendar" {
+    if matches!(site, Site::Preview) || matches!(key, "Calendar" | "Rating") {
         return content;
     }
     let reset = button("reset", "Reset example");
@@ -1726,6 +1686,16 @@ fn fields(key: &str) -> &'static [&'static str] {
             "rating-stars-3",
             "rating-stars-4",
             "rating-stars-5",
+            "rating-green-1",
+            "rating-green-2",
+            "rating-green-3",
+            "rating-green-4",
+            "rating-green-5",
+            "rating-size",
+            "rating-size-extra-small",
+            "rating-size-small",
+            "rating-size-medium",
+            "rating-size-large",
         ],
         "Speech" => &["speech-sample-start", "speech-sample-cancel"],
         "Textarea" => &["textarea-notes", "textarea-chat"],
@@ -1892,103 +1862,7 @@ async fn change<const SERVER: bool, T>(
         return change_speech::<SERVER, _>(ctx, token, event).await;
     }
 
-    with_state::<SERVER, _>(ctx, token, |document, _| {
-        let (site, key, field) = locate(document, event)?;
-        let value = event.input_value.as_str();
-        let state = &mut document.panel_state.forms_samples;
-        match key {
-            "Calendar" | "ColorPicker" | "DatePicker" => {
-                change_date::<SERVER>(state, key, field, value, &event.event_name)?;
-            }
-            "Form" => match field {
-                "form-email" => state.email.clone_from(&event.input_value),
-                "form-bio" => state.bio.clone_from(&event.input_value),
-                _ => state.birthday.clone_from(&event.input_value),
-            },
-            "InputGroup" => state.group_draft.clone_from(&event.input_value),
-            "NumberInput" => {
-                return numbers::change::<SERVER>(
-                    ctx,
-                    document,
-                    site,
-                    field,
-                    &event.event_name,
-                    value,
-                )
-            }
-            "OtpInput" => {
-                let mut control = otp(action::<SERVER>());
-                control.input(value);
-                state.otp_entered = control.entered();
-            }
-            "Questionnaire" => {
-                let form = state
-                    .questionnaire
-                    .get_or_insert_with(|| questionnaire(action::<SERVER>()));
-                match field {
-                    "questionnaire-profile-submit" => {
-                        state.questionnaire_note = form.validate().map_or_else(
-                            |_| "Correct the flagged answer".into(),
-                            |values| values.values().cloned().collect::<Vec<_>>().join(", "),
-                        );
-                    }
-                    "questionnaire-profile-reason" => {
-                        if form.answer("reason", value) {
-                            state.questionnaire_error = false;
-                        }
-                    }
-                    _ => {
-                        form.answer("contact", value);
-                    }
-                }
-            }
-            "Rating" => {
-                state.rating = value
-                    .parse::<usize>()
-                    .ok()
-                    .filter(|value| (1..=5).contains(value))
-                    .ok_or_else(|| input_error("Choose a rating from one to five"))?;
-            }
-            "Stepper" => {
-                if state.stepper.disabled || field != value || event.event_name != "tap" {
-                    return Err(input_error("Choose an enabled step"));
-                }
-                let group = STEP_GROUPS
-                    .iter()
-                    .position(|group| group.items.iter().any(|&(name, _)| name == field))
-                    .ok_or_else(|| input_error("Choose a named step"))?;
-                state.stepper.current[group] = field;
-            }
-            "Textarea" if field == "textarea-notes" => value.clone_into(&mut state.notes),
-            "Textarea" => {
-                value.clone_into(&mut state.chat);
-                if event.event_name == "submit" {
-                    state.chat_count = state.chat_count.saturating_add(1);
-                }
-            }
-            "TimeField" => {
-                let time = state.time.get_or_insert_with(|| {
-                    time_field(
-                        "time-field-appointment",
-                        "Appointment time",
-                        action::<SERVER>(),
-                        true,
-                    )
-                });
-                if !time.set_segment_from_action(value) {
-                    time.step_from_action(value);
-                }
-            }
-            _ => return Err(input_error("Use a named forms control")),
-        }
-        match key {
-            "Form" | "InputGroup" => site.refresh::<SERVER>(ctx, document, key, &[field]),
-            "Textarea" if event.event_name != "submit" => Ok(()),
-            "TimeField" => site.refresh::<SERVER>(ctx, document, key, fields(key)),
-            "OtpInput" => site.refresh::<SERVER>(ctx, document, key, &["otp-input-entered"]),
-            _ => site.replace::<SERVER>(ctx, document, key),
-        }
-    })?
+    change_form::<SERVER, _>(ctx, token, event)
 }
 
 struct LocalChange;
@@ -2098,7 +1972,7 @@ fn title_rating(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_rating(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Choose a rating and compare a locked example.")
+    foundation_i18n::text!(ctx, "A simple interactive star rating component.")
 }
 
 fn title_speech(ctx: &Ctx) -> Cow<'static, str> {
@@ -2240,3 +2114,123 @@ pub(super) const PANELS: &[Panel] = &[
         [render::<false>, render::<true>],
     ),
 ];
+
+fn month_classes(layout: MonthLayout) -> (&'static str, &'static str) {
+    match layout {
+        MonthLayout::Preview { .. } => (
+            "explorer-calendar-preview-layout",
+            "explorer-calendar-preview-month",
+        ),
+        MonthLayout::Detail => ("explorer-calendar-layout", "explorer-calendar-month"),
+        MonthLayout::Compact => (
+            "explorer-calendar-compact",
+            "explorer-calendar-example-month",
+        ),
+        MonthLayout::Horizontal => (
+            "explorer-calendar-horizontal",
+            "explorer-calendar-example-month",
+        ),
+    }
+}
+
+fn change_form<const SERVER: bool, T>(
+    ctx: &Context,
+    token: &str,
+    event: &Interaction<T>,
+) -> ActionResult {
+    with_state::<SERVER, _>(ctx, token, |document, _| {
+        let (site, key, field) = locate(document, event)?;
+        let value = event.input_value.as_str();
+        let state = &mut document.panel_state.forms_samples;
+        match key {
+            "Calendar" | "ColorPicker" | "DatePicker" => {
+                change_date::<SERVER>(state, key, field, value, &event.event_name)?;
+            }
+            "Form" => match field {
+                "form-email" => state.email.clone_from(&event.input_value),
+                "form-bio" => state.bio.clone_from(&event.input_value),
+                _ => state.birthday.clone_from(&event.input_value),
+            },
+            "InputGroup" => state.group_draft.clone_from(&event.input_value),
+            "NumberInput" => {
+                return numbers::change::<SERVER>(
+                    ctx,
+                    document,
+                    site,
+                    field,
+                    &event.event_name,
+                    value,
+                );
+            }
+            "OtpInput" => {
+                let mut control = otp(action::<SERVER>());
+                control.input(value);
+                state.otp_entered = control.entered();
+            }
+            "Questionnaire" => {
+                let form = state
+                    .questionnaire
+                    .get_or_insert_with(|| questionnaire(action::<SERVER>()));
+                match field {
+                    "questionnaire-profile-submit" => {
+                        state.questionnaire_note = form.validate().map_or_else(
+                            |_| "Correct the flagged answer".into(),
+                            |values| values.values().cloned().collect::<Vec<_>>().join(", "),
+                        );
+                    }
+                    "questionnaire-profile-reason" => {
+                        if form.answer("reason", value) {
+                            state.questionnaire_error = false;
+                        }
+                    }
+                    _ => {
+                        form.answer("contact", value);
+                    }
+                }
+            }
+            "Rating" => {
+                if event.event_name != "tap" || field != value || !state.rating.activate(field) {
+                    return Err(input_error("Choose a star or size"));
+                }
+            }
+            "Stepper" => {
+                if state.stepper.disabled || field != value || event.event_name != "tap" {
+                    return Err(input_error("Choose an enabled step"));
+                }
+                let group = STEP_GROUPS
+                    .iter()
+                    .position(|group| group.items.iter().any(|&(name, _)| name == field))
+                    .ok_or_else(|| input_error("Choose a named step"))?;
+                state.stepper.current[group] = field;
+            }
+            "Textarea" if field == "textarea-notes" => value.clone_into(&mut state.notes),
+            "Textarea" => {
+                value.clone_into(&mut state.chat);
+                if event.event_name == "submit" {
+                    state.chat_count = state.chat_count.saturating_add(1);
+                }
+            }
+            "TimeField" => {
+                let time = state.time.get_or_insert_with(|| {
+                    time_field(
+                        "time-field-appointment",
+                        "Appointment time",
+                        action::<SERVER>(),
+                        true,
+                    )
+                });
+                if !time.set_segment_from_action(value) {
+                    time.step_from_action(value);
+                }
+            }
+            _ => return Err(input_error("Use a named forms control")),
+        }
+        match key {
+            "Form" | "InputGroup" => site.refresh::<SERVER>(ctx, document, key, &[field]),
+            "Textarea" if event.event_name != "submit" => Ok(()),
+            "TimeField" => site.refresh::<SERVER>(ctx, document, key, fields(key)),
+            "OtpInput" => site.refresh::<SERVER>(ctx, document, key, &["otp-input-entered"]),
+            _ => site.replace::<SERVER>(ctx, document, key),
+        }
+    })?
+}

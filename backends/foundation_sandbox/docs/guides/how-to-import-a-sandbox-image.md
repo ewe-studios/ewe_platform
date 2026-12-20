@@ -186,10 +186,11 @@ The operator reports when all input is available and the disk build starts.
 An application that embeds the importer can stop reading progress by dropping the import stream.
 If the application disconnects before the Docker export ends, the host removes the partial export and its temporary Docker container.
 If the application disconnects after all input is available, the host finishes the build and publishes the image.
-Use `image list` and `image verify` to check the result on the same host.
+The host can remove the temporary container before it publishes the tag.
+On the same host, check `image list` until the tag appears. Then run `image verify`.
 Run `image rm` only if the image was published.
 
-Both disconnect checks pass on Apple Silicon macOS with a controlled Docker export.
+Both disconnect checks passed 20 consecutive runs on Apple silicon with macOS 27.2.1 and a controlled Docker export.
 The early disconnect removes the partial export and container.
 The later disconnect completes the tagged disk, and the check reads an imported file from it.
 

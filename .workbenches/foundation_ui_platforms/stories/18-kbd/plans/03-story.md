@@ -1,6 +1,10 @@
 # Plan for Kbd gallery example
 
-The original plan records approval on 15 December 2026. The revised checks await review. Product work remains paused.
+The owner approves this revision on 20 December 2026 for pull request 2673.
+Implement the gallery examples in Local and signed Server modes.
+Keep the existing checks. Compare the rendered examples with the following Kit captures.
+
+- [Light Kit capture](../../../design/explorer-review/reference/light/38-kbd.jpg)
 
 ## Implementation
 

@@ -1,6 +1,7 @@
 use super::super::super::protocol::{Input, Item, Key, TreePanel};
 use crate::simulated_tree::{click, drag_away_from_folder, open, secondary_click};
 use foundation_ui_native::desktop::HeadlessDesktop;
+use std::future::{ready, Future};
 
 pub(crate) struct SimulatedTree<const SERVER: bool>(DesktopTree);
 
@@ -31,7 +32,7 @@ impl DesktopTree {
             Back => return "panel-back".into(),
             ComponentSearch => return "component-search".into(),
             RootFilter => "filter",
-            SelectItem => "select-item",
+            Select => "select-item",
             Folder => "select-documents",
             File => "select-brief",
             Notes => "select-notes",
@@ -63,12 +64,12 @@ impl DesktopTree {
 }
 
 impl TreePanel for DesktopTree {
-    async fn act(&mut self, input: Input) -> bool {
+    fn act(&mut self, input: Input) -> impl Future<Output = bool> {
         match input {
             Input::Activate(item) => {
                 let name = self.name(item);
                 if !self.app.enter_named(&name) {
-                    return false;
+                    return ready(false);
                 }
                 match item {
                     Item::Components | Item::Back => self.preview = true,
@@ -78,7 +79,7 @@ impl TreePanel for DesktopTree {
             }
             Input::Focus(item) => {
                 let name = self.name(item);
-                return self.app.focus_named(&name);
+                return ready(self.app.focus_named(&name));
             }
             Input::Click(item) => {
                 let name = self.name(item);
@@ -104,32 +105,32 @@ impl TreePanel for DesktopTree {
             }
         }
         self.app.redraw();
-        true
+        ready(true)
     }
 
-    async fn visible(&mut self, item: Item) -> bool {
-        self.app.named_bounds(&self.name(item)).is_some()
+    fn visible(&mut self, item: Item) -> impl Future<Output = bool> {
+        ready(self.app.named_bounds(&self.name(item)).is_some())
     }
 
-    async fn selected(&mut self, item: Item) -> Option<bool> {
-        self.app.selected_flag(&self.name(item))
+    fn selected(&mut self, item: Item) -> impl Future<Output = Option<bool>> {
+        ready(self.app.selected_flag(&self.name(item)))
     }
 
-    async fn expanded(&mut self, item: Item) -> Option<bool> {
-        self.app.named_expanded(&self.name(item))
+    fn expanded(&mut self, item: Item) -> impl Future<Output = Option<bool>> {
+        ready(self.app.named_expanded(&self.name(item)))
     }
 
-    async fn focused(&mut self, item: Item) -> bool {
-        self.app.focused_name().as_deref() == Some(self.name(item).as_str())
+    fn focused(&mut self, item: Item) -> impl Future<Output = bool> {
+        ready(self.app.focused_name().as_deref() == Some(self.name(item).as_str()))
     }
 
-    async fn text(&mut self, item: Item) -> Option<String> {
+    fn text(&mut self, item: Item) -> impl Future<Output = Option<String>> {
         let name = self.name(item);
-        self.app.named_text(&name)
+        ready(self.app.named_text(&name))
     }
 
-    async fn value(&mut self, item: Item) -> Option<String> {
+    fn value(&mut self, item: Item) -> impl Future<Output = Option<String>> {
         let name = self.name(item);
-        self.app.named_value(&name)
+        ready(self.app.named_value(&name))
     }
 }

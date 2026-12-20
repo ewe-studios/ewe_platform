@@ -286,7 +286,7 @@ pub(super) fn render<const SERVER: bool>(
     let content = desktop.then(|| content::render::<SERVER>(ctx, &action));
     let appearances = desktop.then(|| appearances(ctx));
     let formats = desktop.then(|| formats::<SERVER>(state, ctx, &action));
-    let states = desktop.then(|| states::<SERVER>(state, ctx, &action));
+    let state_examples = desktop.then(|| states::<SERVER>(state, ctx, &action));
     let body = foundation_ui_runtime::html! {
         <Stack id="input-sample" align="start" spacing="12">
             <Text>{label}</Text>{input}
@@ -297,7 +297,7 @@ pub(super) fn render<const SERVER: bool>(
             <Stack class="explorer-form-field"><Text>{raw_label}</Text><Text id={PHONE_RAW}>{raw}</Text></Stack>
             <Stack class="explorer-form-field"><Text>{formatted_label}</Text><Text id={PHONE_FORMATTED}>{formatted}</Text></Stack>
             {focus}
-            {formats}{states}{appearances}{content}{tokens}{menus}{reset}
+            {formats}{state_examples}{appearances}{content}{tokens}{menus}{reset}
         </Stack>
     };
     if desktop {
