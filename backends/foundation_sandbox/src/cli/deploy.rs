@@ -326,22 +326,45 @@ async fn fetch_tracked(
     path: String,
     limits: &crate::shared::limits::SandboxLimits,
 ) -> TaskResult {
-    crate::native::task_history::record_step(task.context(), TaskStep::Read, None)
-        .await
-        .map_err(TaskError::operation)?;
     let client = crate::cli::hosts::client(task.context(), limits)
         .await
         .map_err(TaskError::operation)?;
+    let route = client
+        .saved_workload_route(host, name)
+        .await
+        .map_err(TaskError::operation)?;
+    let selected = route
+        .saved
+        .as_ref()
+        .ok_or_else(|| input("the workload has no saved selection"))?;
+    crate::native::task_history::record_step(
+        task.context(),
+        TaskStep::Read,
+        (path == "/").then(|| TaskEvidence::WorkloadRoot {
+            selected: selected.id.clone(),
+        }),
+    )
+    .await
+    .map_err(TaskError::operation)?;
     let request = crate::shared::container::PortRequest {
         method: "GET".to_owned(),
         path,
         headers: Vec::new(),
         body: Vec::new(),
     };
-    let response = client
-        .workload_fetch(host, name, request)
+    let response = route
+        .session
+        .provider
+        .workload_fetch(selected.id.clone(), request)
         .await
         .map_err(TaskError::operation)?;
+    write_workload_response(task, response).await
+}
+
+pub(super) async fn write_workload_response(
+    task: &TaskContext,
+    response: crate::shared::container::PortResponse,
+) -> TaskResult {
     if !(200..300).contains(&response.status) {
         return Err(TaskError::operation(std::io::Error::other(format!(
             "the workload service returned HTTP {}",

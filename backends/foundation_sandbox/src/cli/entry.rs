@@ -421,7 +421,9 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
         ctx.store(foundation_tasks::TaskEnv::native(&ctx));
     }
     #[cfg(feature = "deploy-cloudflare-cli")]
-    if matches!(&command, HostCommand::Deploy(_)) {
+    if matches!(&command, HostCommand::Deploy(_))
+        || matches!(&command, HostCommand::Sandbox(command) if matches!(command.as_ref(), SandboxCommand::Tasks(_)))
+    {
         ctx.store(foundation_tasks::TaskEnv::native(&ctx));
     }
     run_host(ctx, env, command)

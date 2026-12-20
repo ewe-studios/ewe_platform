@@ -745,6 +745,43 @@ impl NamedHostClient {
             .map_err(Into::into)
     }
 
+    /// Read the service root of the exact selected workload in this scope.
+    ///
+    /// # Errors
+    /// Rejects a changed selection or scope before issuing the read.
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    pub async fn workload_fetch_root(
+        &self,
+        host: &HostName,
+        name: &SlaveName,
+        selected: &crate::shared::ids::SandboxId,
+        scope: &TaskScope,
+    ) -> Result<crate::shared::container::PortResponse, NamedHostError> {
+        let route = self.saved_workload_route(Some(host), name).await?;
+        if route.task_scope() != *scope
+            || route
+                .saved
+                .as_ref()
+                .is_none_or(|saved| &saved.id != selected)
+        {
+            return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+        }
+        route
+            .session
+            .provider
+            .workload_fetch(
+                selected.clone(),
+                crate::shared::container::PortRequest {
+                    method: "GET".to_owned(),
+                    path: "/".to_owned(),
+                    headers: Vec::new(),
+                    body: Vec::new(),
+                },
+            )
+            .await
+            .map_err(Into::into)
+    }
+
     #[cfg(feature = "workload-client")]
     pub(crate) async fn workload_route(
         &self,
@@ -764,7 +801,7 @@ impl NamedHostClient {
     }
 
     #[cfg(feature = "deploy-cloudflare-cli")]
-    pub(crate) async fn stop_workload_route(
+    pub(crate) async fn saved_workload_route(
         &self,
         host: Option<&HostName>,
         name: &SlaveName,

@@ -60,10 +60,20 @@ candidate only after it verifies the candidate and the control plane confirms
 that the candidate is inactive. Inspect the task again if cleanup is pending. When the control plane already
 confirms selection, a linked cleanup task records the retry.
 
-Recovery also supports a sandbox list request that uses the verified host.
-Other commands can require the original input or a confirmed remote result.
-If the task has neither, recovery reports the unresolved step. Check the
-original resource before submitting a new command with those inputs.
+Recovery also supports a sandbox list request and a workload root fetch on the
+verified host. For a root fetch, the saved workload must still select the same
+generation. The command streams the service response. A fetch that uses a
+different path requires the original command.
+
+Generated project applications record the project name, deployment name,
+account, and registry revision. For an interrupted project application, inspect
+the local task. Run the original project command with its plan and build
+inputs. The project deployment journal verifies provider progress.
+
+Commands that write images, install artifacts, or launch programs can require
+the original input or a confirmed remote result. If the task has neither,
+recovery reports the unresolved step. Check the original resource before
+submitting a new command with those inputs.
 
 ## Verification
 
@@ -73,7 +83,10 @@ scope, and duplicate delivery. The [recovery tests](../../tests/workload_client/
 use a mock provider and control plane. They check an interrupted upload,
 replacement cleanup, and cancellation without another upload. The
 [provider tests](../../tests/deploy/workload_provider.rs) check matching,
-conflicting, and missing evidence.
+conflicting, and missing evidence. The
+[project task test](../../tests/project_deploy/mod.rs) checks saved intent and
+safe metadata. The [fetch test](../../tests/workload_client/worker.rs) checks
+the original scope, selected generation, and streamed response.
 
 The [Worker runtime check](../../../../infrastructure/sandbox_worker/test/task-history.mjs)
 uses prepared modules and a pinned Wrangler binary on macOS. It checks

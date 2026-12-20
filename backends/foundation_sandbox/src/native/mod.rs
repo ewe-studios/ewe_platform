@@ -57,7 +57,7 @@ pub mod operator;
 pub mod workload;
 
 /// Durable operation records and recovery for the native client.
-#[cfg(feature = "deploy-cloudflare-cli")]
+#[cfg(feature = "deployment-project-task")]
 pub mod task_history;
 
 /// The tools for a local or remote execution host.

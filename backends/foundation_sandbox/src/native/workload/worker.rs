@@ -465,7 +465,7 @@ pub async fn stop_workload(
     name: &SlaveName,
     kill: bool,
 ) -> Result<ExitReport, NamedHostError> {
-    let route = client.stop_workload_route(host, name).await?;
+    let route = client.saved_workload_route(host, name).await?;
     let saved = route
         .saved
         .as_ref()

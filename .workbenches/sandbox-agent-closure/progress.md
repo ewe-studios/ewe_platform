@@ -1189,3 +1189,11 @@ A separate test confirms that a replacement client restores a cancellation reque
 The local Worker retains its history after a restart. Two concurrent recovery requests produce one claim.
 The client tests confirm activation after a lost upload response. Cleanup retries preserve the selected deployment.
 Both owners can list workloads. Project A passes all four formats and cleanup. The two-project check continues.
+
+## Project and fetch history
+
+The Mac passes 217 tests. Four external network tests stay outside this run.
+The focused project and fetch tests pass after the final fixture change. Strict lint passes.
+The project test rejects a plan and confirms that the task store saves safe input details before provider changes.
+The fetch test uses a simulated control plane. Recovery verifies the caller and selected deployment before it streams the response.
+The [guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) lists the commands that need original inputs.

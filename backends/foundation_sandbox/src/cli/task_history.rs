@@ -676,6 +676,20 @@ async fn recover_operation(
             .map_err(TaskError::operation)?;
         return result.map(|_| ()).map_err(TaskError::operation);
     }
+    if action != TaskRecovery::Cancel && current.descriptor.operation == TaskOperation::Fetch {
+        if let Some((name, selected)) =
+            current.descriptor.target.workload.as_ref().zip(
+                current.client_events.iter().rev().find_map(|event| {
+                    match event.evidence.as_ref() {
+                        Some(TaskEvidence::WorkloadRoot { selected }) => Some(selected),
+                        _ => None,
+                    }
+                }),
+            )
+        {
+            return replay_root_fetch(ctx, task, client, history, name, selected).await;
+        }
+    }
     crate::native::workload::recover_worker_task(
         ctx,
         task,
@@ -687,6 +701,50 @@ async fn recover_operation(
     )
     .await
     .map_err(TaskError::operation)
+}
+
+async fn replay_root_fetch(
+    ctx: &Ctx,
+    task: &TaskRun,
+    client: &NamedHostClient,
+    history: &History,
+    name: &SlaveName,
+    selected: &crate::shared::ids::SandboxId,
+) -> Result<(), TaskError> {
+    task.event(
+        ctx,
+        TaskStep::Read,
+        TaskState::Recovering,
+        Some(TaskEvidence::WorkloadRoot {
+            selected: selected.clone(),
+        }),
+        None,
+    )
+    .await
+    .map_err(TaskError::operation)?;
+    task.sync().await.map_err(TaskError::operation)?;
+    let result = match client
+        .workload_fetch_root(&history.host, name, selected, &history.scope)
+        .await
+    {
+        Ok(response) => {
+            super::deploy::write_workload_response(
+                &foundation_tasks::TaskContext::new(ctx.clone()),
+                response,
+            )
+            .await
+        }
+        Err(error) => Err(TaskError::operation(error)),
+    };
+    let (state, reason) = if result.is_ok() {
+        (TaskState::Completed, None)
+    } else {
+        (TaskState::Blocked, Some(TaskReason::RequestFailed))
+    };
+    task.event(ctx, TaskStep::Complete, state, None, reason)
+        .await
+        .map_err(TaskError::operation)?;
+    result
 }
 
 async fn release_claim(

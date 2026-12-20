@@ -11,3 +11,7 @@ Implement Task 08. The local_deployer worker owns the shared operation model, pe
 ## 1 · active
 
 The Mac passes 214 tests, a separate cancellation test and strict lint. The operator includes tasks. Continue project application and verified fetch coverage.
+
+## 2 · active
+
+The Mac passes 217 tests, strict lint and two final project and fetch tests. The next review checks operation coverage across both stores.

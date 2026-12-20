@@ -751,6 +751,7 @@ impl TaskRun {
     }
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 pub(crate) async fn record_step(
     ctx: &Ctx,
     step: TaskStep,
@@ -769,6 +770,7 @@ pub(crate) async fn record_step(
     record.map(|_| ()).map_err(history_error)
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 pub(crate) async fn record_cleanup(
     ctx: &Ctx,
     evidence: Option<TaskEvidence>,
@@ -782,6 +784,7 @@ pub(crate) async fn record_cleanup(
     run.sync().await.map(|_| ()).map_err(history_error)
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 pub(crate) async fn record_outcome(
     ctx: &Ctx,
     step: TaskStep,
@@ -798,6 +801,7 @@ pub(crate) async fn record_outcome(
         .map_err(history_error)
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 pub(crate) fn history_error(error: TaskStoreError) -> crate::host_client::NamedHostError {
     crate::host_client::NamedHostError::Sandbox(crate::shared::error::SandboxError::Io {
         op: "save sandbox task history".into(),

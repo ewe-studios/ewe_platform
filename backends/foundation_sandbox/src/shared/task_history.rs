@@ -162,6 +162,15 @@ pub enum TaskReason {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum TaskEvidence {
     SandboxList,
+    WorkloadRoot {
+        selected: SandboxId,
+    },
+    ProjectRevision {
+        project: String,
+        deployment: String,
+        account: String,
+        revision: u64,
+    },
     Receipt {
         receipt: SandboxId,
     },
@@ -295,9 +304,22 @@ impl TaskEvidence {
     pub fn is_safe(&self) -> bool {
         match self {
             Self::SandboxList
+            | Self::WorkloadRoot { .. }
             | Self::Receipt { .. }
             | Self::Removed { .. }
             | Self::Previous { .. } => true,
+            Self::ProjectRevision {
+                project,
+                deployment,
+                account,
+                revision,
+            } => {
+                dns_label(project)
+                    && dns_label(deployment)
+                    && account.len() == 32
+                    && account.bytes().all(|byte| byte.is_ascii_hexdigit())
+                    && *revision > 0
+            }
             Self::NativeReceipt { receipt } => receipt.len() == 32 && lower_hex(receipt),
             Self::Archive { sha256, .. } => digest(sha256),
             Self::Selected { address, .. } => address.as_deref().is_none_or(public_origin),

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 456,
+  "revision": 457,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1802,7 +1802,7 @@
       "role": "worker",
       "assignment": "Implement Task 08. The local_deployer worker owns the shared operation model, persistent client store, commands and recovery integration on macOS.",
       "status": "active",
-      "revision": 1,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [],
