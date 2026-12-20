@@ -13,9 +13,9 @@ use crate::shared::control::record::created_unix_ms;
 use crate::shared::control::SandboxProvider;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::task_history::{
-    TaskDescriptor, TaskEvent, TaskEvidence, TaskHistorySnapshot, TaskHistorySyncRequest,
-    TaskHistorySyncResponse, TaskId, TaskReason, TaskRecovery, TaskScope, TaskState, TaskStep,
-    TaskWriter, TASK_HISTORY_VERSION,
+    TaskDescriptor, TaskEvent, TaskEventMetadata, TaskEvidence, TaskHistorySnapshot,
+    TaskHistorySyncRequest, TaskHistorySyncResponse, TaskId, TaskReason, TaskRecovery, TaskScope,
+    TaskState, TaskStep, TaskTiming, TaskToolVersion, TaskWriter, TASK_HISTORY_VERSION,
 };
 
 const DIRECTORY: &str = "/sandbox-task-history";
@@ -68,6 +68,17 @@ pub struct TaskRecord {
     pub remote: Option<TaskHistorySnapshot>,
     #[serde(default)]
     pub recovery: Option<RecoveryIntent>,
+    /// Retries accepted by this local writer without a remote claim.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub local_retries: Vec<TaskRetryTime>,
+}
+
+/// The recorded start of one local retry.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskRetryTime {
+    pub attempt: u32,
+    pub timestamp_ms: u64,
 }
 
 /// The durable reference to a recovery claim and its requested action.
@@ -95,7 +106,27 @@ impl TaskRecord {
             remote_client_sequence: 0,
             remote: None,
             recovery: None,
+            local_retries: Vec::new(),
         }
+    }
+
+    /// Read client timing from the saved events and accepted retry records.
+    #[must_use]
+    pub fn client_timing(&self) -> TaskTiming {
+        let mut timing =
+            TaskTiming::from_events(Some(self.descriptor.created_ms), &self.client_events);
+        if let Some(retry) = self.local_retries.last() {
+            timing.last_retry_ms = Some(retry.timestamp_ms);
+            if self
+                .client_events
+                .last()
+                .is_none_or(|event| event.attempt < retry.attempt)
+            {
+                timing.updated_ms = Some(retry.timestamp_ms);
+                timing.completed_ms = None;
+            }
+        }
+        timing
     }
 
     /// Send only client events that the control plane has yet to confirm.
@@ -144,6 +175,10 @@ impl TaskRecord {
             state,
             evidence,
             reason,
+            metadata: TaskEventMetadata {
+                tool_version: TaskToolVersion::running(),
+                ..TaskEventMetadata::default()
+            },
         });
         self.state = state;
         Ok(())
@@ -212,6 +247,7 @@ fn merge_events(
         if &event.task != id
             || event.writer != writer
             || event.sequence == 0
+            || !event.has_safe_metadata()
             || event
                 .evidence
                 .as_ref()
@@ -694,6 +730,10 @@ impl TaskRun {
                             .attempt
                             .checked_add(1)
                             .ok_or(TaskStoreError::Storage)?;
+                        record.local_retries.push(TaskRetryTime {
+                            attempt: record.attempt,
+                            timestamp_ms: created_unix_ms(ctx),
+                        });
                     }
                     Ok(())
                 },

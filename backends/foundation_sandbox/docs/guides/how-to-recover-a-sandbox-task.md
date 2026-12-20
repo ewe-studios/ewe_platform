@@ -31,6 +31,17 @@ shows the client events and the last confirmed control plane snapshot. Compare
 the acknowledged client sequence with the last client event. A difference
 identifies events that the client still needs to synchronize.
 
+`client_timing` and `control_plane_timing` show the recorded times in Unix
+milliseconds. The summary gives creation, start, last update, and attempt end
+when the history contains those events. Deadline and retry times appear when
+the service observes a request deadline or accepts a retry. Verify the receipt
+and provider state after a request deadline expires.
+
+New events carry the running sandbox build version in `metadata.tool_version`.
+Worker build evidence also includes the verified Wrangler or Ewe build version.
+Use an operator and control plane from the same preview release to synchronize
+this metadata. Existing records keep their saved events and times.
+
 ## Continue or cancel the task
 
 Use the task identifier on the same operator machine or on a replacement
@@ -99,7 +110,7 @@ commands and for hosts that do not expose task history.
 
 The [operator and store tests](../../tests/task_history/mod.rs) pass on macOS.
 They check filtered listing, inspection, local cancellation, restart, caller
-scope, and duplicate delivery. The [recovery tests](../../tests/workload_client/worker/deployment.rs)
+scope, metadata across restart, and duplicate delivery. The [recovery tests](../../tests/workload_client/worker/deployment.rs)
 use a mock provider and control plane. They check an interrupted upload,
 replacement cleanup, and cancellation without another upload. The
 [provider tests](../../tests/deploy/workload_provider.rs) check matching,

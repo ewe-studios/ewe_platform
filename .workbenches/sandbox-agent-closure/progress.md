@@ -1222,3 +1222,10 @@ The full Mac image suite passes 534 tests. Four external tests stay outside the 
 The restart test starts the ignored child helper twice. The helper has no separate test case.
 The [image build guide](../../backends/foundation_sandbox/docs/guides/how-to-build-images-on-a-sandbox-host.md) covers recovery by receipt.
 Task history still needs the remaining timing and tool version fields and hosted verification.
+
+## Task timing after the master merge
+
+[Pull request #2722](https://github.com/ewe-studios/ewe_platform/pull/2722) merges at `27d4eeb94`.
+The follow-up records observed request deadlines, retry times and sandbox build versions.
+The Mac passes 19 focused checks. A controlled clock confirms that reopening the store preserves the original retry time.
+The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) explains the two timing summaries.

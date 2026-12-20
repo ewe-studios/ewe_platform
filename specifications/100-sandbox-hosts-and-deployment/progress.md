@@ -3121,3 +3121,21 @@ The release Worker build passes. Strict Worker lint passes with default features
 The new advertisement has local verification.
 
 [Issue #1784](https://github.com/ewe-studios/ewe_platform/issues/1784) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally)
+
+
+## Task history timing and tool versions
+
+The task detail shows separate client and control plane timing. The summary
+uses the saved event sequence. The control plane records a request deadline
+when the runtime provides one. A retry records the time that its writer
+accepts the claim. New events report the running sandbox build version.
+Worker compilation retains the verified build tool version in build evidence.
+
+Older history records preserve the original event shape and timestamps. The
+preview operator and control plane use the same task metadata format. Local
+provisioning and recovery continue to use their existing journals.
+
+On macOS, 19 focused tests pass after the integration merge. The locked
+WebAssembly (Wasm) check passes. The native test checks an observed deadline.
+The restart test retains the original retry timestamp as the clock advances.
+[Task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)

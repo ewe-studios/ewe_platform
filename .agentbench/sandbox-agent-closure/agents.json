@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 471,
+  "revision": 474,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1882,6 +1882,28 @@
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
       "harness": "codex"
+    },
+    "history_platform_checks": {
+      "name": "history_platform_checks",
+      "record": "workers/history_platform_checks.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify Task 08 on available Linux and Windows hosts. Use Dark Tower or the approved Kiri workflow for Linux on Mac. The provider worker owns the checks.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/sandbox-agent-closure",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/sandbox-agent-closure",
+      "worktree_name": "sandbox-agent-closure",
+      "branch": "sandbox-agent-closure",
+      "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
+      "harness": "codex"
     }
   },
   "coordination": {
@@ -1898,26 +1920,9 @@
     },
     "sequence": 140,
     "last_event": 85,
-    "reviewed_through": 83,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 84,
-        "name": "named_workloads",
-        "status": "completed",
-        "record": ".agentbench/sandbox-agent-closure/workers/named_workloads.md",
-        "outcome": "Spec 100 records four live formats. Specs 83 and 92 record all three agent turns and verified cleanup.",
-        "revision": 39
-      },
-      {
-        "number": 85,
-        "name": "agent_pair",
-        "status": "completed",
-        "record": ".agentbench/sandbox-agent-closure/workers/agent_pair.md",
-        "outcome": "Spec 100 records four live formats. Specs 83 and 92 record all three agent turns and verified cleanup.",
-        "revision": 2
-      }
-    ]
+    "reviewed_through": 85,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -1926,7 +1931,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 92,
+    "revision": 94,
     "resume_required": true,
     "pending": false,
     "history": [

@@ -333,7 +333,7 @@ mod activation {
                         &[TaskOperation::Deploy, TaskOperation::Replace],
                         workload,
                     )?;
-                    record.record(
+                    record.record_with_metadata(
                         timestamp_ms(&self.history.ctx),
                         TaskStep::Select,
                         TaskState::Running,
@@ -341,6 +341,7 @@ mod activation {
                             receipt: self.receipt.clone(),
                         }),
                         None,
+                        self.call.metadata(),
                     )
                 })
                 .await

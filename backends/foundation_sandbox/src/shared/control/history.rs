@@ -4,9 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::task_history::{
-    TaskDescriptor, TaskEvent, TaskEvidence, TaskHistoryRecoverRequest, TaskHistoryReleaseRequest,
-    TaskHistorySnapshot, TaskHistorySyncRequest, TaskHistorySyncResponse, TaskId, TaskOperation,
-    TaskReason, TaskRecovery, TaskScope, TaskState, TaskStep, TaskWriter, TASK_HISTORY_VERSION,
+    TaskDescriptor, TaskEvent, TaskEventMetadata, TaskEvidence, TaskHistoryRecoverRequest,
+    TaskHistoryReleaseRequest, TaskHistorySnapshot, TaskHistorySyncRequest,
+    TaskHistorySyncResponse, TaskId, TaskOperation, TaskReason, TaskRecovery, TaskScope, TaskState,
+    TaskStep, TaskToolVersion, TaskWriter, TASK_HISTORY_VERSION,
 };
 
 /// Task and recovery claim metadata from one authenticated call.
@@ -18,6 +19,8 @@ use crate::shared::task_history::{
 pub(crate) struct HistoryCall {
     pub(crate) id: TaskId,
     pub(crate) claim: Option<TaskId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) deadline_ms: Option<u64>,
 }
 
 #[cfg(any(
@@ -26,7 +29,18 @@ pub(crate) struct HistoryCall {
 ))]
 impl HistoryCall {
     pub(crate) fn from_rpc(ctx: &foundation_connectrpc::RpcCtx) -> SandboxResult<Option<Self>> {
-        Self::from_headers(&ctx.request.headers)
+        let mut call = Self::from_headers(&ctx.request.headers)?;
+        if let Some(call) = &mut call {
+            call.deadline_ms = observed_deadline_ms(ctx);
+        }
+        Ok(call)
+    }
+
+    pub(crate) fn metadata(&self) -> TaskEventMetadata {
+        TaskEventMetadata {
+            deadline_ms: self.deadline_ms,
+            ..TaskEventMetadata::default()
+        }
     }
 
     pub(crate) fn from_headers(
@@ -44,11 +58,35 @@ impl HistoryCall {
         let id = parse(header(TASK_ID_HEADER))?;
         let claim = parse(header(TASK_CLAIM_HEADER))?;
         match id {
-            Some(id) => Ok(Some(Self { id, claim })),
+            Some(id) => Ok(Some(Self {
+                id,
+                claim,
+                deadline_ms: None,
+            })),
             None if claim.is_none() => Ok(None),
             None => Err(invalid("a recovery claim requires a task")),
         }
     }
+}
+
+#[cfg(any(
+    all(target_family = "wasm", feature = "cloudflare"),
+    not(target_family = "wasm"),
+))]
+fn observed_deadline_ms(ctx: &foundation_connectrpc::RpcCtx) -> Option<u64> {
+    let deadline = ctx.request.deadline?;
+    let clock = ctx.request.ctx.clock();
+    let now = clock.now();
+    let wall = clock.wall_now();
+    let wall_deadline = if let Some(remaining) = deadline.checked_duration_since(now) {
+        wall.checked_add(remaining)?
+    } else {
+        wall.checked_sub(now.duration_since(deadline))?
+    };
+    let duration = wall_deadline
+        .duration_since(foundation_compact::SystemTime::UNIX_EPOCH)
+        .ok()?;
+    u64::try_from(duration.as_millis()).ok()
 }
 
 /// The only ordinary sandbox calls that currently carry shared task events.
@@ -137,7 +175,7 @@ impl HistoryRecord {
             .clone()
             .map(|id| TaskEvidence::SandboxTarget { id });
         if beginning {
-            return self.begin_remote_action(now, target, retained);
+            return self.begin_remote_action(now, target, retained, call.metadata());
         }
         let active = self.server.iter().rev().find(|event| {
             event.attempt == self.snapshot.attempt && event.state == TaskState::Running
@@ -198,6 +236,7 @@ impl HistoryRecord {
         now: u64,
         target: &RemoteTarget,
         retained: Option<TaskEvidence>,
+        metadata: TaskEventMetadata,
     ) -> SandboxResult<()> {
         let step = target.action.step();
         if !target.action.read_only()
@@ -250,7 +289,7 @@ impl HistoryRecord {
                 return Err(SandboxError::Unauthorized.into());
             }
         }
-        self.record(now, step, TaskState::Running, retained, None)
+        self.record_with_metadata(now, step, TaskState::Running, retained, None, metadata)
     }
 }
 
@@ -328,7 +367,7 @@ impl HistoryRecord {
             ),
             _ => None,
         };
-        self.record(
+        self.record_with_metadata(
             now,
             TaskStep::Build,
             TaskState::Running,
@@ -338,6 +377,7 @@ impl HistoryRecord {
                 input: input.clone(),
             }),
             None,
+            call.metadata(),
         )?;
         Ok(input)
     }
@@ -500,6 +540,7 @@ impl HistoryRecord {
             if event.task != input.id
                 || event.writer != TaskWriter::Client
                 || event.sequence == 0
+                || !event.has_safe_metadata()
                 || event
                     .evidence
                     .as_ref()
@@ -704,6 +745,7 @@ impl HistoryRecord {
         &mut self,
         timestamp_ms: u64,
         evidence: TaskEvidence,
+        metadata: TaskEventMetadata,
     ) -> SandboxResult<()> {
         if self
             .server
@@ -712,12 +754,13 @@ impl HistoryRecord {
         {
             return Err(invalid("task already has a workload receipt"));
         }
-        self.record(
+        self.record_with_metadata(
             timestamp_ms,
             TaskStep::RecordIntent,
             TaskState::Running,
             Some(evidence),
             None,
+            metadata,
         )
     }
 
@@ -841,6 +884,7 @@ impl HistoryRecord {
                     publication: None,
                 }),
                 None,
+                TaskEventMetadata::default(),
             );
         }
         Ok(())
@@ -877,6 +921,7 @@ impl HistoryRecord {
             state,
             Some(TaskEvidence::Removed { id }),
             None,
+            TaskEventMetadata::default(),
         );
     }
 
@@ -912,6 +957,25 @@ impl HistoryRecord {
         evidence: Option<TaskEvidence>,
         reason: Option<TaskReason>,
     ) -> SandboxResult<()> {
+        self.record_with_metadata(
+            timestamp_ms,
+            step,
+            state,
+            evidence,
+            reason,
+            TaskEventMetadata::default(),
+        )
+    }
+
+    pub(crate) fn record_with_metadata(
+        &mut self,
+        timestamp_ms: u64,
+        step: TaskStep,
+        state: TaskState,
+        evidence: Option<TaskEvidence>,
+        reason: Option<TaskReason>,
+        metadata: TaskEventMetadata,
+    ) -> SandboxResult<()> {
         if evidence
             .as_ref()
             .is_some_and(|evidence| !evidence.is_safe())
@@ -933,7 +997,7 @@ impl HistoryRecord {
         ) {
             return Err(invalid("task is closed"));
         }
-        self.append_event(timestamp_ms, step, state, evidence, reason);
+        self.append_event(timestamp_ms, step, state, evidence, reason, metadata);
         Ok(())
     }
 
@@ -944,7 +1008,9 @@ impl HistoryRecord {
         state: TaskState,
         evidence: Option<TaskEvidence>,
         reason: Option<TaskReason>,
+        mut metadata: TaskEventMetadata,
     ) {
+        metadata.tool_version = TaskToolVersion::running();
         self.snapshot.revision += 1;
         self.snapshot.last_server_sequence += 1;
         self.server.push(TaskEvent {
@@ -958,6 +1024,7 @@ impl HistoryRecord {
             state,
             evidence,
             reason,
+            metadata,
         });
         self.snapshot.state = state;
     }
@@ -998,12 +1065,16 @@ impl HistoryRecord {
                 .ok_or_else(|| invalid("task attempt limit reached"))?;
         }
         // A claim begins reconciliation. It does not attest that a provider write failed.
-        self.record(
+        self.record_with_metadata(
             timestamp_ms,
             TaskStep::Reconcile,
             TaskState::Recovering,
             None,
             (input.action == TaskRecovery::Cancel).then_some(TaskReason::CancelRequested),
+            TaskEventMetadata {
+                retry_started: input.action == TaskRecovery::Retry,
+                ..TaskEventMetadata::default()
+            },
         )?;
         self.claim = Some(RecoveryClaim {
             id: input.claim.clone(),

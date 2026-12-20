@@ -19,8 +19,9 @@ use foundation_sandbox::shared::ids::SandboxId;
 use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::rpc::messages::ExecEventKind;
 use foundation_sandbox::shared::task_history::{
-    TaskCaller, TaskDescriptor, TaskEvent, TaskEvidence, TaskHistorySyncRequest, TaskId,
-    TaskOperation, TaskScope, TaskState, TaskStep, TaskTarget, TaskWriter,
+    TaskCaller, TaskDescriptor, TaskEvent, TaskEventMetadata, TaskEvidence, TaskHistorySyncRequest,
+    TaskHistorySyncResponse, TaskId, TaskOperation, TaskScope, TaskState, TaskStep, TaskTarget,
+    TaskTiming, TaskWriter,
 };
 use foundation_storage::DeploymentStore;
 
@@ -29,7 +30,7 @@ use super::support;
 #[test]
 fn shared_remote_operations_save_verified_results_in_both_histories() {
     let _serial = support::serial();
-    let (ctx, _clock) = support::ctx(1152);
+    let (ctx, clock) = support::ctx(1152);
     support::block_on(async {
         let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
         let scope = bind_native_history(&ctx, root.path()).await;
@@ -58,15 +59,17 @@ fn shared_remote_operations_save_verified_results_in_both_histories() {
         .await;
 
         let listed = create_task(&reader, &ctx, &scope, TaskOperation::List, None).await;
+        clock.advance_wall(std::time::Duration::from_millis(420));
         assert_eq!(socket(Some(&listed)).list().await.unwrap().len(), 1);
         assert!(socket(Some(&listed)).list().await.is_err());
-        assert_history(
+        let result = assert_history(
             &reader,
             listed,
             TaskStep::Read,
             TaskEvidence::Listed { count: 1 },
         )
         .await;
+        assert_list_timing(&result, 420, limits.rpc_timeout);
 
         let executed = create_task(
             &reader,
@@ -123,6 +126,18 @@ fn shared_remote_operations_save_verified_results_in_both_histories() {
         )
         .await;
     });
+}
+
+fn assert_list_timing(result: &TaskHistorySyncResponse, now: u64, timeout: std::time::Duration) {
+    let observed = TaskTiming::from_events(None, &result.events);
+    let expected_deadline = now + u64::try_from(timeout.as_millis()).unwrap();
+    assert_eq!(observed.started_ms, Some(now));
+    assert_eq!(observed.updated_ms, Some(now));
+    assert_eq!(observed.completed_ms, Some(now));
+    assert_eq!(observed.last_deadline_ms, Some(expected_deadline));
+    assert_eq!(observed.last_retry_ms, None);
+    assert!(result.events[0].metadata.tool_version.is_some());
+    assert_eq!(result.events[1].metadata.deadline_ms, None);
 }
 
 fn operation_fixture_transport(
@@ -194,6 +209,7 @@ async fn create_task(
         state: TaskState::Running,
         evidence,
         reason: None,
+        metadata: TaskEventMetadata::default(),
     };
     let mut events = vec![event(1, TaskStep::RecordIntent, TaskState::Queued, None)];
     if let Some((step, id)) = resource {
@@ -233,7 +249,7 @@ async fn assert_history(
     id: TaskId,
     step: TaskStep,
     evidence: TaskEvidence,
-) {
+) -> TaskHistorySyncResponse {
     let result = client
         .task_history_sync(TaskHistorySyncRequest {
             id,
@@ -252,4 +268,5 @@ async fn assert_history(
     assert_eq!(result.events[1].evidence, Some(evidence));
     let raw = serde_json::to_string(&result).unwrap();
     assert!(!raw.contains("private"));
+    result
 }

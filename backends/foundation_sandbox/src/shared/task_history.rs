@@ -244,6 +244,100 @@ pub enum ImageBuildStatus {
     Expired,
 }
 
+/// The version of the sandbox build that writes an event.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskToolVersion {
+    pub major: u64,
+    pub minor: u64,
+    pub patch: u64,
+}
+
+impl TaskToolVersion {
+    #[cfg(feature = "control")]
+    pub(crate) fn running() -> Option<Self> {
+        Some(Self {
+            major: env!("CARGO_PKG_VERSION_MAJOR").parse().ok()?,
+            minor: env!("CARGO_PKG_VERSION_MINOR").parse().ok()?,
+            patch: env!("CARGO_PKG_VERSION_PATCH").parse().ok()?,
+        })
+    }
+}
+
+/// Optional metadata from the writer that observes the step.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskEventMetadata {
+    /// The observed request deadline in Unix milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline_ms: Option<u64>,
+    /// True for the event that starts an accepted retry.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub retry_started: bool,
+    /// The running version of this event writer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_version: Option<TaskToolVersion>,
+}
+
+impl TaskEventMetadata {
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Times derived from one writer's durable event sequence, in Unix milliseconds.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize)]
+pub struct TaskTiming {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub created_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub started_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub updated_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_deadline_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_retry_ms: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub completed_ms: Option<u64>,
+}
+
+impl TaskTiming {
+    /// Read the available times from the saved order of events.
+    #[must_use]
+    pub fn from_events(created_ms: Option<u64>, events: &[TaskEvent]) -> Self {
+        let last = events.last();
+        Self {
+            created_ms,
+            started_ms: events
+                .iter()
+                .find(|event| {
+                    (event.step != TaskStep::RecordIntent || event.evidence.is_some())
+                        && matches!(event.state, TaskState::Running | TaskState::Recovering)
+                })
+                .map(|event| event.timestamp_ms),
+            updated_ms: last.map(|event| event.timestamp_ms),
+            last_deadline_ms: events
+                .iter()
+                .rev()
+                .find_map(|event| event.metadata.deadline_ms),
+            last_retry_ms: events
+                .iter()
+                .rev()
+                .find(|event| event.metadata.retry_started)
+                .map(|event| event.timestamp_ms),
+            completed_ms: last
+                .filter(|event| {
+                    matches!(
+                        event.state,
+                        TaskState::Completed | TaskState::Canceled | TaskState::Failed
+                    )
+                })
+                .map(|event| event.timestamp_ms),
+        }
+    }
+}
+
 /// One ordered event from a writer.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -258,6 +352,15 @@ pub struct TaskEvent {
     pub state: TaskState,
     pub evidence: Option<TaskEvidence>,
     pub reason: Option<TaskReason>,
+    #[serde(default, skip_serializing_if = "TaskEventMetadata::is_empty")]
+    pub metadata: TaskEventMetadata,
+}
+
+#[cfg(feature = "control")]
+impl TaskEvent {
+    pub(crate) fn has_safe_metadata(&self) -> bool {
+        !self.metadata.retry_started || (self.attempt > 1 && self.step == TaskStep::Reconcile)
+    }
 }
 
 /// Confirmed state from the control plane.

@@ -382,3 +382,11 @@ The local exact-history model check passes. Both hosted model routes return the 
 ## 92 · active
 
 Verified the capability checks and remote commit f11abb716. The live agent proof passes with separate histories and empty lists. Provider cleanup is in progress. Task 08 timing and version fields remain.
+
+## 93 · active
+
+Confirmed the hosted receipts in d4a0302d7. Both agent lists and all temporary resources are empty. Task 08 continues with metadata and hosted checks.
+
+## 94 · active
+
+Master includes #2722. The integrated tree passes 19 focused Mac checks and the Worker build check. Linux and hosted checks continue. Dark Tower does not respond.

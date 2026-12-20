@@ -17,6 +17,7 @@ use crate::shared::task_history::{
     TaskCaller, TaskClaim, TaskDescriptor, TaskEvidence, TaskHistoryQuery,
     TaskHistoryRecoverRequest, TaskHistoryReleaseRequest, TaskHistorySyncRequest, TaskId,
     TaskOperation, TaskReason, TaskRecovery, TaskScope, TaskState, TaskStep, TaskTarget,
+    TaskTiming,
 };
 
 /// Inspect retained sandbox operations.
@@ -61,6 +62,15 @@ struct Selection {
     id: TaskId,
     #[arg(long)]
     host: Option<HostName>,
+}
+
+#[derive(serde::Serialize)]
+struct TaskDetail<'a> {
+    #[serde(flatten)]
+    record: &'a TaskRecord,
+    client_timing: TaskTiming,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    control_plane_timing: Option<TaskTiming>,
 }
 
 struct History {
@@ -515,9 +525,17 @@ async fn run(ctx: &Ctx, args: TasksArgs, limits: &SandboxLimits) -> Result<(), T
         }
         Command::Show(selection) => {
             let record = history.find(&selection.id).await?;
+            let detail = TaskDetail {
+                client_timing: record.client_timing(),
+                control_plane_timing: record
+                    .remote
+                    .as_ref()
+                    .map(|_| TaskTiming::from_events(None, &record.server_events)),
+                record: &record,
+            };
             println!(
                 "{}",
-                serde_json::to_string_pretty(&record).map_err(TaskError::operation)?
+                serde_json::to_string_pretty(&detail).map_err(TaskError::operation)?
             );
         }
         Command::Resume(selection) => {
