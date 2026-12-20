@@ -3,7 +3,11 @@
 //!
 //! # Quick start
 //!
+//! The `Repl` examples require the default `native` feature or the `wasm` feature.
+//!
 //! ```no_run
+//! # #[cfg(any(feature = "native", feature = "wasm"))]
+//! # {
 //! use foundation_context::Ctx;
 //! use foundation_repl::Repl;
 //!
@@ -19,6 +23,7 @@
 //! for input in repl.messages() {
 //!     repl.reply(&format!("You said: {input}"));
 //! }
+//! # }
 //! ```
 //!
 //! # What it looks like
@@ -67,6 +72,8 @@
 //! piece at a time:
 //!
 //! ```no_run
+//! # #[cfg(any(feature = "native", feature = "wasm"))]
+//! # {
 //! use foundation_context::Ctx;
 //! use foundation_repl::Repl;
 //!
@@ -79,6 +86,7 @@
 //!     stream.finish();
 //! }
 //! # fn generate(input: &str) -> Vec<String> { vec![input.to_string()] }
+//! # }
 //! ```
 //!
 //! Streamed text is committed to the terminal's scrollback a row at a time as
@@ -98,6 +106,8 @@
 //! Use [`Repl::builder()`] to change prompts, banners and the theme:
 //!
 //! ```no_run
+//! # #[cfg(any(feature = "native", feature = "wasm"))]
+//! # {
 //! use foundation_context::Ctx;
 //! use foundation_repl::{BorderKind, Repl, ReplColor, ReplPadding, ReplTheme};
 //!
@@ -118,6 +128,7 @@
 //! for input in repl.messages() {
 //!     repl.reply(&format!("got: {input}"));
 //! }
+//! # }
 //! ```
 //!
 //! # Clearing what you are typing
@@ -141,6 +152,8 @@
 //! greyscale this crate used to default to).
 //!
 //! ```
+//! # #[cfg(any(feature = "native", feature = "wasm"))]
+//! # {
 //! use foundation_context::Ctx;
 //! use foundation_repl::{Repl, ReplTheme};
 //!
@@ -149,6 +162,7 @@
 //!     .ctx(Ctx::host())
 //!     .build();
 //! # drop(repl);
+//! # }
 //! ```
 //!
 //! Every one is checked in `tests/palette.rs`: body text clears WCAG AA

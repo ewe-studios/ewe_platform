@@ -7,11 +7,7 @@ use alloc::{
     string::{String, ToString},
     vec::Vec,
 };
-use core::{
-    fmt,
-    num::NonZeroUsize,
-    str::FromStr,
-};
+use core::{fmt, num::NonZeroUsize, str::FromStr};
 
 use foundation_ui_traits::{Html, HtmlText};
 

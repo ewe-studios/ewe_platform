@@ -2,6 +2,13 @@
 
 ## Android bindings and strict Clippy checks
 
+The hosted Plan and Android jobs pass at ed6d054c2. The wider package run exposes additional failures.
+The Mac passes nine browser tests and 20 mock session tests.
+The Linux target passes strict browser and desktop inspection checks from the Mac.
+The provider fixes pass focused checks. The default Hetzner suite passes 31 tests.
+The sandbox disconnect checks pass 20 consecutive runs. The guide shows when to verify the imported image.
+The desktop job still cannot find the planned controls. The revised product plans remain on hold.
+
 The Explorer web lockfile now includes num-traits. Both Plan commands pass on the Mac.
 The check covers all 46 nested lockfiles after Firecracker preparation.
 The Android build reads Cargo workspace data as a stream. The compiler message limit stays active.

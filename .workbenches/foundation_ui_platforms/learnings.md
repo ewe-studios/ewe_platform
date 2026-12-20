@@ -2,6 +2,11 @@
 
 ## Android bindings and strict Clippy checks
 
+The sandbox removes its temporary container before it publishes the tag. Wait for the tag before verification.
+The browser needs an explicit lifetime only in its Mac constructor.
+The spin mutex remains usable after a panic. The standard mutex reports a poisoned lock.
+The Hetzner deployment operations require the generated client. Enable the client with the deployment tests.
+
 Cargo workspace data can exceed the size of one compiler message.
 Read the report in chunks. Check the command result before using the parsed data.
 The Todo test must create the parent directory before it requests a temporary directory.

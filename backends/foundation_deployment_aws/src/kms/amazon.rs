@@ -482,12 +482,11 @@ impl AwsKmsDeployment {
                     .any(|(id, scheduled)| id.is_some() && !**scheduled)
                 {
                     let resolved;
-                    let credentials = match supplied {
-                        Some(credentials) => credentials,
-                        None => {
-                            resolved = self.live_credentials()?;
-                            &resolved
-                        }
+                    let credentials = if let Some(credentials) = supplied {
+                        credentials
+                    } else {
+                        resolved = self.live_credentials()?;
+                        &resolved
                     };
                     for (key_id, scheduled) in keys {
                         let Some(key_id) = key_id.filter(|_| !*scheduled) else {
@@ -529,7 +528,7 @@ impl AwsKmsDeployment {
             match self.store(client).remove(state_key).await {
                 Ok(()) => return Ok(()),
                 Err(error) => {
-                    failures.push(format!("remove the completed cleanup record: {error}"))
+                    failures.push(format!("remove the completed cleanup record: {error}"));
                 }
             }
         }
@@ -1032,7 +1031,6 @@ impl AwsKmsAnswer {
 }
 
 /// Send one signed AWS KMS JSON request and read its answer.
-
 async fn aws_request(
     http: &DynNetClient,
     endpoint: &str,

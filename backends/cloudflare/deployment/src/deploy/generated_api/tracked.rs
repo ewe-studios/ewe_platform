@@ -85,15 +85,21 @@ impl GeneratedCloudflareApi {
         self.verify_live_deployment(worker, id).await
     }
 
-    pub(super) async fn verify_tracked_worker(&self, worker: &str) -> Result<(), DeployError> {
-        if worker != self.worker_name {
-            return Err(conflict("the provider and saved Worker names differ"));
+    pub(super) fn verify_tracked_worker(
+        &self,
+        worker: &str,
+    ) -> impl std::future::Future<Output = Result<(), DeployError>> + '_ {
+        let same_worker = worker == self.worker_name;
+        async move {
+            if !same_worker {
+                return Err(conflict("the provider and saved Worker names differ"));
+            }
+            #[cfg(feature = "cloudflare_access")]
+            if let Some(id) = self.personal_worker.as_deref() {
+                self.personal_worker_deployed(id).await?;
+            }
+            Ok(())
         }
-        #[cfg(feature = "cloudflare_access")]
-        if let Some(id) = self.personal_worker.as_deref() {
-            self.personal_worker_deployed(id).await?;
-        }
-        Ok(())
     }
 
     pub(super) async fn confirm_tracked_container(

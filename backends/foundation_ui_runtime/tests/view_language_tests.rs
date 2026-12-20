@@ -1,22 +1,22 @@
 use std::{
     borrow::Cow,
     sync::{
-        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
     },
 };
 
 #[cfg(not(target_family = "wasm"))]
 use std::{
-    sync::mpsc::{Receiver, Sender, channel},
+    sync::mpsc::{channel, Receiver, Sender},
     thread,
     time::Duration,
 };
 
 use foundation_context::Ctx;
-use foundation_i18n::{Message, MessageKey, RenderLanguage, Resolver, text};
+use foundation_i18n::{text, Message, MessageKey, RenderLanguage, Resolver};
 use foundation_ui_runtime::{
-    action::{Context, prepare_messages},
+    action::{prepare_messages, Context},
     html, html_swap,
     view::full_view,
 };
@@ -24,7 +24,7 @@ use foundation_ui_wire::{
     MountSurface, PlacementKind, PropId, PropValueT, SelectorKind, UiOperationT, WebOperationT,
 };
 
-use super::support::{WALL, test_ctx};
+use super::support::{test_ctx, WALL};
 
 #[derive(Default)]
 struct FileCatalog {
