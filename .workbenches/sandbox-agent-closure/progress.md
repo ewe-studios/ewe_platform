@@ -1,5 +1,17 @@
 # Closure progress
 
+## Acceptance operations on 20 December 2026
+
+Pull requests [#2722](https://github.com/ewe-studios/ewe_platform/pull/2722) and [#2753](https://github.com/ewe-studios/ewe_platform/pull/2753) merge into master.
+The review starts with the master tree at `f1a744278`. Each assignment keeps its own history.
+
+| Assignment | Worker | Operation | Result and next check |
+| --- | --- | --- | --- |
+| [77](../../.agentbench/sandbox-agent-closure/workers/acceptance_77.md) | local_deployer | Verify installation and container isolation. | Signed Mac installation passes. Check both local containers. |
+| [83](../../.agentbench/sandbox-agent-closure/workers/acceptance_83.md) | local_deployer | Compare the service requirements with native and hosted results. | Both hosted owners pass. Review the remaining feature records. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | provider | Check the release dependencies and run all packages on master. | [Run 50673423818](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818) enters the queue. Check both dependency trees. |
+| [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | named_workloads | Check deployment, identity and route readiness. | Four formats pass. Check the remaining owner and network cases. |
+
 ## Delivery on 16 December 2026 at revision e24ee841d
 
 The active branch tracks `origin/fix/sandbox-release-verification` for [pull request #2544](https://github.com/ewe-studios/ewe_platform/pull/2544).

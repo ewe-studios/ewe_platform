@@ -398,3 +398,11 @@ Verified the Mac and Linux results, cleanup, and guide. Windows remains unverifi
 ## 96 · active
 
 All 68 assignments have results. Both hosted list checks pass. Windows is unavailable. Local fixtures cover interrupted upload, claims and cancellation. Hosted interruption scenarios remain unverified. The owner requests completion of available checks.
+
+## 97 · active
+
+The owner requests completion of each specification. All 68 earlier assignments stay closed. Review requirements and receipts for 77, 83, 92 and 100. Pull request #2753 is merged. The full master audit is pending at run 50673423818.
+
+## 98 · active
+
+Four new specification acceptance assignments follow the owner request. Three workers review source and results. The full master test run is pending.

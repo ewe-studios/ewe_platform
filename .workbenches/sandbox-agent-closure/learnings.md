@@ -1,5 +1,13 @@
 # Verification findings
 
+## Evidence boundaries on 20 December 2026
+
+The signed Mac candidate verifies the repaired installer on Apple Silicon.
+It gives no installation result for Windows or Linux.
+Both hosted owners run separate workloads and preserve separate histories.
+The [task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) describes the hosted read check.
+A repeated read preserves both event lists. Interrupted uploads have separate local tests.
+
 ## Closure evidence on 15 December 2026
 
 GitHub confirms that 14 issue rows changed from open to closed. No tracked row changed to open.
