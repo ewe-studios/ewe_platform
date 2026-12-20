@@ -112,12 +112,98 @@ impl<D: Panel> Editor<D> {
         self.0.key("undo");
         self.document(Code, &SOURCE.replace("72. }", "72. } // ready"));
     }
+    fn check_marks(&mut self) {
+        let draft = self.0.draft(Decorations);
+        let paint = self.0.paint();
+        let at = |part: &str| self.0.position(draft.find(part).expect("Find marked text"));
+        let green = [0, 201, 80];
+        let red = [255, 44, 53];
+        for (part, color) in [
+            ("Italic", [243, 154, 0]),
+            ("Underline", green),
+            ("Fill:", red),
+        ] {
+            let (x, y) = at(part);
+            for (alpha, left) in [(1., true), (0.6, false)] {
+                let hits: Vec<_> = paint
+                    .iter()
+                    .filter(|p| {
+                        p.rgb == color
+                            && (p.alpha - alpha).abs() < 0.01
+                            && (p.rect.left < x) == left
+                    })
+                    .collect();
+                assert_eq!(hits.len(), 1, "{part} {alpha} {hits:?}");
+                let r = &hits[0].rect;
+                let center = (r.top + r.bottom) / 2.;
+                let expected = if part == "Fill:" { y - 10. } else { y };
+                assert!((center - expected).abs() < 2., "{part} {r:?} {expected}");
+            }
+        }
+        for (part, color) in [("Added:", green), ("Removed:", red)] {
+            let hits: Vec<_> = paint
+                .iter()
+                .filter(|p| p.rgb == color && (p.alpha - 0.12).abs() < 0.01)
+                .collect();
+            assert_eq!(
+                hits.len(),
+                usize::from(draft.contains(part)),
+                "{part} {hits:?}"
+            );
+            if let Some(hit) = hits.first() {
+                let (x, y) = at(part);
+                assert!(
+                    hit.rect.left < x
+                        && hit.rect.right > x
+                        && hit.rect.top <= y
+                        && hit.rect.bottom >= y
+                );
+            }
+        }
+        // The renderer clips a solid outline into four strips.
+        for (prefix, color, count) in [("Fill: ", [229; 3], 1), ("Frame: ", [37; 3], 4)] {
+            let start = draft.find(prefix).unwrap() + prefix.len();
+            let end = start + draft[start..].find('\n').unwrap();
+            let (x, y) = self.0.position(start);
+            let (right, _) = self.0.position(end);
+            let hits: Vec<_> = paint
+                .iter()
+                .filter(|p| {
+                    p.rgb == color
+                        && p.rect.left >= x - 1.
+                        && p.rect.right <= right + 1.
+                        && p.rect.top >= y - 12.
+                        && p.rect.bottom <= y + 12.
+                })
+                .collect();
+            assert_eq!(hits.len(), count, "{prefix} {x} {right} {y} {hits:?}");
+            assert!(hits
+                .iter()
+                .any(|p| (p.rect.left - x).abs() < 1. && (p.rect.right - right).abs() < 1.));
+            if count == 4 {
+                assert_eq!(
+                    hits.iter()
+                        .filter(|p| (p.rect.right - p.rect.left - 1.).abs() < 0.1)
+                        .count(),
+                    2
+                );
+                assert_eq!(
+                    hits.iter()
+                        .filter(|p| (p.rect.bottom - p.rect.top - 1.).abs() < 0.1)
+                        .count(),
+                    2
+                );
+            }
+        }
+    }
     pub fn shift_marked_rows(&mut self) {
         self.tab(Decorations);
+        self.check_marks();
         self.select(Decorations, MARKS, "Decoration styles");
         self.0.key("left");
         self.0.key("enter");
         self.document(Decorations, &format!("\n{MARKS}"));
+        self.check_marks();
         let draft = self.0.draft(Decorations);
         let lines: Vec<_> = draft.lines().collect();
         for (line, text) in [
@@ -133,6 +219,7 @@ impl<D: Panel> Editor<D> {
         }
         self.0.key("undo");
         self.document(Decorations, MARKS);
+        self.check_marks();
     }
     pub fn history(&mut self) {
         self.select(Code, SOURCE, "72");
@@ -173,9 +260,11 @@ impl<D: Panel> Editor<D> {
         self.0.key("enter");
         let shifted = MARKS.replace("Added:", "\nAdded:");
         self.document(Decorations, &shifted);
+        self.check_marks();
         self.select(Decorations, &shifted, "Added:");
         self.0.key("backspace");
         self.document(Decorations, &shifted.replace("Added:", ""));
+        self.check_marks();
         self.tab(Code);
         self.document(Code, &SOURCE.replacen("72", "84", 1));
     }
