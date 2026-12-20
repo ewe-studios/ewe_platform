@@ -390,3 +390,7 @@ Confirmed the hosted receipts in d4a0302d7. Both agent lists and all temporary r
 ## 94 · active
 
 Master includes #2722. The integrated tree passes 19 focused Mac checks and the Worker build check. Linux and hosted checks continue. Dark Tower does not respond.
+
+## 95 · active
+
+Verified the Mac and Linux results, cleanup, and guide. Windows remains unverified because Dark Tower does not respond. Hosted verification continues.

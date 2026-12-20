@@ -108,9 +108,11 @@ commands and for hosts that do not expose task history.
 
 ## Verification
 
-The [operator and store tests](../../tests/task_history/mod.rs) pass on macOS.
-They check filtered listing, inspection, local cancellation, restart, caller
-scope, metadata across restart, and duplicate delivery. The [recovery tests](../../tests/workload_client/worker/deployment.rs)
+On `b701efb0d`, 19 focused tests pass on macOS and 19 pass on Linux in Kiri.
+Strict sandbox Clippy and the locked WebAssembly build check pass on macOS.
+The [operator and store tests](../../tests/task_history/mod.rs) check filtered
+listing, inspection, local cancellation, caller scope, metadata across
+restart, and duplicate delivery. The [recovery tests](../../tests/workload_client/worker/deployment.rs)
 use a mock provider and control plane. They check an interrupted upload,
 replacement cleanup, and cancellation without another upload. The
 [provider tests](../../tests/deploy/workload_provider.rs) check matching,

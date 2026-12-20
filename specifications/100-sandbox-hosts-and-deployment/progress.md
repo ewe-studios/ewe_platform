@@ -3135,7 +3135,8 @@ Older history records preserve the original event shape and timestamps. The
 preview operator and control plane use the same task metadata format. Local
 provisioning and recovery continue to use their existing journals.
 
-On macOS, 19 focused tests pass after the integration merge. The locked
-WebAssembly (Wasm) check passes. The native test checks an observed deadline.
-The restart test retains the original retry timestamp as the clock advances.
+On `b701efb0d`, 19 focused tests pass on macOS and 19 pass on Linux in Kiri.
+Strict sandbox Clippy and the locked WebAssembly (Wasm) check pass on macOS.
+The native test checks an observed deadline. The restart test retains the
+original retry timestamp as the clock advances.
 [Task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)
