@@ -2062,3 +2062,12 @@ can remain stable across a lost response.
 
 Local command fixtures need the same task registry bundle as the operator.
 Without it, task intent fails before the image command reaches its assertions.
+
+## Named workload formats
+
+The sandbox Durable Object also stages Worker modules. Its presence alone cannot confirm a named Linux runtime.
+Use the configured program runtime for Linux support. Use the verified publication origin and project identity for Worker support.
+An older probe can omit the format field. Require acceptance of the exact request in the authenticated preflight.
+A Wrangler recipe can produce JavaScript alone or include a separate WebAssembly module.
+Check the prepared bundle against the refreshed host response before upload. Stop if the advertised formats disappear.
+[Named workload capability check](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally)

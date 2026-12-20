@@ -115,6 +115,10 @@ pub(super) async fn deploy_worker(
     let scope = PublicationScope::new(route)?;
     let (project, tool) = project;
     request.firecracker_launch.validate(None)?;
+    let advertised = route.session.probe.workload_capabilities.as_ref();
+    if let Some(capabilities) = advertised {
+        capabilities.confirm_worker_recipe(&tool)?;
+    }
     let mut requirements = WorkloadRequirements {
         name: request.name.clone(),
         expected_id: route.saved.as_ref().map(|saved| saved.id.clone()),
@@ -166,6 +170,9 @@ pub(super) async fn deploy_worker(
     {
         return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
     }
+    if let Some(capabilities) = advertised {
+        capabilities.confirm_worker_bundle(&prepared.manifest)?;
+    }
     check_cancellation(ctx)?;
     record_step(
         ctx,
@@ -200,8 +207,13 @@ pub(super) async fn deploy_worker(
         });
         Ok(WorkloadUpload::Chunk(data))
     });
-    let frames = futures::stream::iter([Ok(WorkloadUpload::Begin(header))]).chain(chunks);
     let session = client.reconnect_workload(route).await?;
+    if let Some(capabilities) =
+        super::workload_capabilities_for_stage(&route.session.probe, &session.probe)?
+    {
+        capabilities.confirm_worker_bundle(&prepared.manifest)?;
+    }
+    let frames = futures::stream::iter([Ok(WorkloadUpload::Begin(header))]).chain(chunks);
     let deadline = limits
         .create_timeout()
         .map(|timeout| ctx.clock().now() + timeout);

@@ -186,6 +186,7 @@ impl HostTransport for Transport {
                 host_identity: Some(identity),
                 personal_host: None,
                 guest_arch: self.arch,
+                workload_capabilities: None,
             },
             provider: self.receiver.clone(),
         })
@@ -290,7 +291,15 @@ impl SandboxProvider for Receiver {
         requirements: WorkloadRequirements,
     ) -> BoxFuture<'_, SandboxResult<WorkloadPreflight>> {
         #[cfg(feature = "deploy-cloudflare-cli")]
-        let existing_id = self.worker.as_ref().and_then(|worker| worker.selected_id());
+        let existing_id = match self
+            .worker
+            .as_ref()
+            .map(|worker| worker.preflight())
+            .transpose()
+        {
+            Ok(existing) => existing.flatten(),
+            Err(error) => return Box::pin(std::future::ready(Err(error))),
+        };
         #[cfg(not(feature = "deploy-cloudflare-cli"))]
         let existing_id = None;
         Box::pin(std::future::ready(Ok(WorkloadPreflight {

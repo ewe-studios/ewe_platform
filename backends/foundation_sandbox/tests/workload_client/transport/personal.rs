@@ -9,9 +9,12 @@ use foundation_sandbox::shared::worker_workload::{
     WorkerCleanupAck, WorkerCleanupBatch, WorkerCleanupCandidate, WorkerCleanupRequest,
     WorkerPublicationDestination, WorkerWorkload,
 };
+use foundation_sandbox::shared::workload_capabilities::{
+    WorkerWorkloadFormat, WorkloadCapabilities,
+};
 use sha2::{Digest as _, Sha256};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 pub(in super::super) fn personal_client(
     ctx: &Ctx,
@@ -35,6 +38,10 @@ pub(in super::super) fn worker_client(
         retired: Mutex::new(BTreeSet::new()),
         removed: Mutex::new(Vec::new()),
         contradictory: Mutex::new(None),
+        advertised: Mutex::new(VecDeque::new()),
+        identities: Mutex::new(VecDeque::new()),
+        preflights: AtomicUsize::new(0),
+        reject_preflight: AtomicBool::new(false),
     });
     let (client, registry, _) = setup(ctx, registered, Vec::new(), Some(worker.clone()), None);
     (client, registry, worker)
@@ -108,9 +115,32 @@ pub(in super::super) struct WorkerState {
     retired: Mutex<BTreeSet<SandboxId>>,
     pub(in super::super) removed: Mutex<Vec<SandboxId>>,
     pub(in super::super) contradictory: Mutex<Option<SandboxId>>,
+    pub(in super::super) advertised: Mutex<VecDeque<Option<WorkloadCapabilities>>>,
+    pub(in super::super) identities: Mutex<VecDeque<HostIdentity>>,
+    pub(in super::super) preflights: AtomicUsize,
+    pub(in super::super) reject_preflight: AtomicBool,
 }
 
 impl WorkerState {
+    pub(super) fn preflight(&self) -> SandboxResult<Option<SandboxId>> {
+        self.preflights.fetch_add(1, Ordering::Relaxed);
+        if self.reject_preflight.load(Ordering::Relaxed) {
+            return Err(SandboxError::UnsupportedCapability {
+                capability: "the exact requested Worker format".into(),
+            }
+            .into());
+        }
+        Ok(self.selected_id())
+    }
+
+    fn advertised(&self) -> Option<WorkloadCapabilities> {
+        self.advertised
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or_else(|| Some(default_capabilities()))
+    }
+
     pub(in super::super) fn selected_id(&self) -> Option<SandboxId> {
         self.selected
             .lock()
@@ -322,6 +352,13 @@ struct PersonalTransport {
     registered: RegisteredHost,
 }
 
+fn default_capabilities() -> WorkloadCapabilities {
+    WorkloadCapabilities {
+        workers: WorkerWorkloadFormat::ALL.to_vec(),
+        ..Default::default()
+    }
+}
+
 #[async_trait::async_trait]
 impl HostTransport for PersonalTransport {
     async fn local(&self) -> Result<HostSession, NamedHostError> {
@@ -336,13 +373,23 @@ impl HostTransport for PersonalTransport {
         assert_eq!(endpoint, &self.registered.registration.endpoint);
         assert_eq!(credential.expose(), "personal-session");
         let (host, _) = endpoint.personal_plane().unwrap();
+        let identity = self
+            .receiver
+            .worker
+            .as_ref()
+            .and_then(|worker| worker.identities.lock().unwrap().pop_front())
+            .unwrap_or_else(|| self.registered.identity.clone());
         Ok(HostSession {
-            identity: self.registered.identity.clone(),
+            identity: identity.clone(),
             probe: ProbeResponse {
                 reports: Vec::new(),
-                host_identity: Some(self.registered.identity.clone()),
+                host_identity: Some(identity),
                 personal_host: Some(host.clone()),
-                guest_arch: None,
+                guest_arch: Some(GuestArch::X86_64),
+                workload_capabilities: self.receiver.worker.as_ref().map_or_else(
+                    || Some(default_capabilities()),
+                    |worker| worker.advertised(),
+                ),
             },
             provider: self.receiver.clone(),
         })

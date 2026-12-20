@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 467,
+  "revision": 468,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1867,9 +1867,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Complete the approved Spec 100 Feature 05 format advertisement and early checks under #1784. The provider worker owns this change on the Mac.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-agent-closure",
@@ -1896,11 +1896,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 137,
-    "last_event": 82,
+    "sequence": 138,
+    "last_event": 83,
     "reviewed_through": 82,
-    "remaining_work": "ready",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 83,
+        "name": "workload_capabilities",
+        "status": "completed",
+        "record": ".agentbench/sandbox-agent-closure/workers/workload_capabilities.md",
+        "outcome": "13 workload tests, 7 message tests, 18 Cloudflare tests and the local Worker fixture pass. Hosted format checks use the earlier build.",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",

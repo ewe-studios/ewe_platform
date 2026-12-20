@@ -419,10 +419,34 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
         host_identity: Some(foundation_sandbox::host_client::HostIdentity::new([42; 32])),
         personal_host: None,
         guest_arch: Some(GuestArch::Aarch64),
+        workload_capabilities: None,
     });
     roundtrip(&ListResponse {
         sandboxes: vec![info],
     });
+}
+
+#[test]
+fn named_workload_capabilities_roundtrip_and_old_probes_still_decode() {
+    use foundation_sandbox::shared::workload_capabilities::{
+        WorkerWorkloadFormat, WorkloadCapabilities,
+    };
+
+    let old: ProbeResponse = serde_json::from_value(serde_json::json!({"reports":[]})).unwrap();
+    assert!(old.workload_capabilities.is_none());
+    let explicit = ProbeResponse {
+        workload_capabilities: Some(WorkloadCapabilities {
+            program: None,
+            workers: WorkerWorkloadFormat::ALL.to_vec(),
+        }),
+        ..old
+    };
+    roundtrip(&explicit);
+    let value = serde_json::to_value(&explicit).unwrap();
+    assert_eq!(
+        value["workload_capabilities"]["workers"],
+        serde_json::json!(["rust", "javascript", "javascript_with_wasm"])
+    );
 }
 
 proptest! {

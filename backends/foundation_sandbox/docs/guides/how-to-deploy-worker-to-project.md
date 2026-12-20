@@ -79,6 +79,11 @@ The client builds a private snapshot. The control plane verifies the module dige
 ## Deploy and remove the workload
 
 Use the name of the control plane that the client already registered.
+The client reads the named workload formats from the authenticated host probe.
+The host must accept the exact recipe in its preflight before the client starts the build.
+An older probe can omit the format list. The client still checks the exact recipe with the host.
+The client checks the prepared format again before it sends the upload.
+If the advertised formats disappear when the client reconnects, deployment stops before upload.
 
 ```sh
 ewe_sandbox deploy --host sample-project --name hello-worker .
@@ -121,6 +126,21 @@ The application's own error page still returned status 404.
 See the [provider receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-worker-route-response).
 The [hosted artifact receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-prepared-worker-formats) records the WebAssembly and Rust responses.
 The [paired hosted receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) records the ordinary deployment path.
+
+## Check named workload capabilities locally
+
+On the Mac, use Node.js, Wrangler 4.170.0, and the preview sandbox Worker module.
+Set `EWE_WRANGLER_BIN` to the Wrangler executable. Set `EWE_WORKER_MODULE_DIR` to the built module directory.
+From the repository root, run:
+
+```sh
+node infrastructure/sandbox_worker/test/workload-capabilities.mjs
+```
+
+The Worker-only fixture advertises Rust, JavaScript, and JavaScript with a separate WebAssembly module.
+The fixture with a configured container also reports its Linux architecture, image base, and entry programs.
+The fixture with an invalid publication origin omits Worker formats. The test closes the local Workers when it ends.
+The check passes on Apple Silicon with macOS 27.2.1 and Wrangler 4.170.0.
 
 ## Check the four source formats on two projects
 

@@ -61,7 +61,7 @@ use foundation_context::Ctx;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenMode, SyncFs};
 use futures::StreamExt as _;
 
-use crate::host_client::{NamedHostClient, NamedHostError};
+use crate::host_client::{HostEndpoint, NamedHostClient, NamedHostError};
 use crate::shared::error::SandboxError;
 use crate::shared::guest_deploy::{
     GuestBundleTarget, WorkloadBegin, WorkloadKind, WorkloadRequirements, WorkloadResult,
@@ -525,6 +525,21 @@ fn deploy_cloudflare_preset(
     ))
 }
 
+fn workload_capabilities_for_stage<'a>(
+    initial: &crate::shared::rpc::messages::ProbeResponse,
+    fresh: &'a crate::shared::rpc::messages::ProbeResponse,
+) -> Result<Option<&'a crate::shared::workload_capabilities::WorkloadCapabilities>, NamedHostError>
+{
+    if initial.workload_capabilities.is_some() && fresh.workload_capabilities.is_none() {
+        return Err(NamedHostError::Sandbox(
+            SandboxError::UnsupportedCapability {
+                capability: "the advertised named workload formats changed".into(),
+            },
+        ));
+    }
+    Ok(fresh.workload_capabilities.as_ref())
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "the unit keeps selection, preflight and activation in one audited flow"
@@ -557,6 +572,25 @@ where
     } else {
         None
     };
+    let cloudflare = route
+        .endpoint
+        .as_ref()
+        .and_then(HostEndpoint::personal_plane)
+        .is_some()
+        || route
+            .session
+            .probe
+            .reports
+            .iter()
+            .any(|report| report.driver == DriverId::CloudflareContainer);
+    let advertised_program = route
+        .session
+        .probe
+        .workload_capabilities
+        .as_ref()
+        .filter(|_| cloudflare)
+        .map(|capabilities| capabilities.program(target_arch))
+        .transpose()?;
     let (input, build) = match request.input {
         DeployInput::ProjectOrArchive(path) => {
             let source = Arc::clone(&files.source);
@@ -574,13 +608,10 @@ where
         &route.session.probe,
     )
     .await?;
-    let cloudflare = route
-        .session
-        .probe
-        .reports
-        .iter()
-        .any(|report| report.driver == DriverId::CloudflareContainer);
     let runtime = program_runtime(&files.source, &input, &limits, cloudflare).await?;
+    if let Some(advertised) = advertised_program {
+        advertised.confirm(runtime.as_ref())?;
+    }
     let mut requirements = WorkloadRequirements {
         name: request.name.clone(),
         kind,
@@ -647,6 +678,20 @@ where
     let uploaded = match client.reconnect_workload(&route).await {
         Ok(session) => {
             async {
+                if cloudflare {
+                    if session.probe.guest_arch != Some(target_arch) {
+                        return Err(io_failure(
+                            "the target guest architecture changed before upload",
+                        ));
+                    }
+                    if let Some(capabilities) =
+                        workload_capabilities_for_stage(&route.session.probe, &session.probe)?
+                    {
+                        capabilities
+                            .program(target_arch)?
+                            .confirm(prepared.metadata().requirements.runtime.as_ref())?;
+                    }
+                }
                 let frames = prepared.frames(Arc::clone(&progress)).await?;
                 send_and_activate(ctx, frames, &session.provider, &limits, progress).await
             }

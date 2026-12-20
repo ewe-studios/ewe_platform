@@ -428,6 +428,7 @@ fn custom_guest_preflight_checks_architecture_driver_and_disk() {
         host_identity: None,
         personal_host: None,
         guest_arch: Some(GuestArch::X86_64),
+        workload_capabilities: None,
     };
     target.confirm(&probe).expect("the compatible guest passes");
 

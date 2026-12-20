@@ -26,6 +26,7 @@ use foundation_context::env::{Timer, TimerFuture};
 use foundation_context::Ctx;
 use foundation_core::valtron::{initialize_pool, PoolGuard};
 use foundation_sandbox::cloudflare::read_bounded_body;
+use foundation_sandbox::host_client::HostIdentity;
 use foundation_sandbox::shared::cloudflare::routing::{
     forwards_request_abort, is_workload_stage_path,
 };
@@ -36,8 +37,13 @@ use foundation_sandbox::shared::driver::{Capabilities, HostCheck, HostReport};
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::ids::{DriverId, SandboxId};
 use foundation_sandbox::shared::limits::SandboxLimits;
+use foundation_sandbox::shared::personal_host::PersonalHostKey;
 use foundation_sandbox::shared::rpc::messages::ProbeResponse;
-use foundation_sandbox::shared::spec::RootMode;
+use foundation_sandbox::shared::spec::{GuestArch, RootMode};
+use foundation_sandbox::shared::worker_workload::WorkerPublicationDestination;
+use foundation_sandbox::shared::workload_capabilities::{
+    ProgramWorkloadCapability, WorkerWorkloadFormat, WorkloadCapabilities,
+};
 use foundation_sandbox::shared::Secret;
 use worker::wasm_bindgen::{JsCast, JsValue};
 use worker::Env;
@@ -431,6 +437,34 @@ fn personal_host_key(
         .ok_or_else(|| worker::Error::RustError("missing personal host bindings".into()))
 }
 
+fn named_workload_capabilities(
+    env: &Env,
+    host: Option<&PersonalHostKey>,
+    project: Option<&HostIdentity>,
+) -> worker::Result<WorkloadCapabilities> {
+    if env.durable_object(SANDBOX_BINDING).is_err() || env.durable_object(INDEX_BINDING).is_err() {
+        return Ok(WorkloadCapabilities::default());
+    }
+
+    let program = foundation_sandbox::cloudflare::program_runtime(env)?.map(|runtime| {
+        ProgramWorkloadCapability {
+            arch: GuestArch::X86_64,
+            runtime,
+        }
+    });
+    let can_publish = host.zip(project).is_some_and(|(host, project)| {
+        env.var("AGENT_RPC_PUBLIC_URL").is_ok_and(|endpoint| {
+            WorkerPublicationDestination::verify_plane(host, project, &endpoint.to_string()).is_ok()
+        })
+    });
+    let workers = if can_publish {
+        WorkerWorkloadFormat::ALL.to_vec()
+    } else {
+        Vec::new()
+    };
+    Ok(WorkloadCapabilities { program, workers })
+}
+
 fn probe_response(env: &Env) -> worker::Result<Response> {
     let capabilities = Capabilities {
         rootfs_container_image: true,
@@ -465,11 +499,14 @@ fn probe_response(env: &Env) -> worker::Result<Response> {
         .transpose()
         .map_err(|error: SandboxError| worker::Error::RustError(error.to_string()))?;
     let personal_host = foundation_sandbox::cloudflare::personal_host_binding(env)?;
+    let workload_capabilities =
+        named_workload_capabilities(env, personal_host.as_ref(), host_identity.as_ref())?;
     Response::from_json(&ProbeResponse {
         reports: vec![report],
         host_identity,
         personal_host,
-        guest_arch: Some(foundation_sandbox::shared::spec::GuestArch::X86_64),
+        guest_arch: Some(GuestArch::X86_64),
+        workload_capabilities: Some(workload_capabilities),
     })
 }
 

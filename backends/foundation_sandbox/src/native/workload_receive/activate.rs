@@ -280,6 +280,7 @@ impl NativeWorkloads {
                     host_identity: None,
                     personal_host: None,
                     guest_arch: Some(guest_arch),
+                    workload_capabilities: None,
                 })?;
                 if existing
                     .as_ref()

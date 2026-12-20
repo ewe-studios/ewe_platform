@@ -3103,3 +3103,21 @@ The image command fixtures use a private task registry. The focused macOS
 listener and local archive checks pass. The control-only build, Worker check,
 and sandbox lint also pass.
 [Fixture issue](https://github.com/ewe-studios/ewe_platform/issues/2749)
+
+## Named workload capability advertisement on 20 December 2026
+
+The authenticated probe reports the named Linux program runtime and the accepted Worker formats for its project.
+Worker publication capability requires the verified personal binding and exact project origin.
+Program capability requires a configured runtime. The client still sends the exact authenticated preflight before it builds.
+The client checks the route and the built format again before it sends artifact bytes.
+
+The local Worker fixture verifies a Worker-only project, a mixed project, and an invalid publication origin.
+The probe requires authentication. The fixture makes no provider calls.
+All 13 native workload-client tests pass on Apple Silicon macOS.
+They cover the older probe, denied preflight, Worker-only refusal, changed formats, and changed host identity.
+Seven message checks and 18 Cloudflare workload checks also pass.
+Strict native sandbox lint passes for the workload delivery test profile.
+The release Worker build passes. Strict Worker lint passes with default features and with the entry feature alone.
+The new advertisement has local verification.
+
+[Issue #1784](https://github.com/ewe-studios/ewe_platform/issues/1784) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-named-workload-capabilities-locally)

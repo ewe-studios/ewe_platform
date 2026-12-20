@@ -585,6 +585,9 @@ pub struct ProbeResponse {
     /// The architecture of a guest on this host.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guest_arch: Option<crate::shared::spec::GuestArch>,
+    /// The named deployment formats supported by this authenticated host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workload_capabilities: Option<crate::shared::workload_capabilities::WorkloadCapabilities>,
 }
 
 /// The response of `List`.
