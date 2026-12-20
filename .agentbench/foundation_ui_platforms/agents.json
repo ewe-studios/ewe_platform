@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1046,
+  "revision": 1051,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -355,6 +355,94 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "attachment-audit": {
+      "name": "attachment-audit",
+      "record": "workers/attachment-audit.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Audit story 77 against the Kit gallery and published product before handoff.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "attachment-product": {
+      "name": "attachment-product",
+      "record": "workers/attachment-product.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Own attachment-product for issue 2750 and verify the approved Attachment plan on Mac.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "attachment-host": {
+      "name": "attachment-host",
+      "record": "workers/attachment-host.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Own attachment-host for issue 2750 and verify the approved Attachment plan on Mac.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
+    },
+    "attachment-tests": {
+      "name": "attachment-tests",
+      "record": "workers/attachment-tests.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Own attachment-tests for issue 2750 and verify the approved Attachment plan on Mac.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -405,10 +493,19 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 488,
-    "last_event": 200,
+    "sequence": 489,
+    "last_event": 201,
     "reviewed_through": 200,
-    "remaining_work": "ready",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 201,
+        "name": "attachment-audit",
+        "status": "completed",
+        "record": ".agentbench/foundation_ui_platforms/workers/attachment-audit.md",
+        "outcome": ".workbenches/foundation_ui_platforms/stories/77-attachment/checks/04-acceptance/visuals.md",
+        "revision": 1
+      }
+    ]
   }
 }
