@@ -3691,4 +3691,12 @@ The kernel-build check runs before the package script sets private paths.
 An existing profile that needs migration stops this check before the host test.
 Set the private configuration, cache, and state paths when starting the script.
 The archived operator then reports the expected Linux host requirement.
+Driver selection checks also need the original directory tuple after installation binds the profile.
+Changing the cache or state path causes the storage check to reject the profile.
 [Package profile isolation](https://github.com/ewe-studios/ewe_platform/issues/2736)
+
+The production manifest can cover a local archive before publication.
+The file digests also bind the source revision, version patch, and both package script patches to the archive.
+Run the local installer with the committed production public key to verify the package before runtime setup.
+The installer rejects a modified archive even when its byte count matches the manifest.
+[Local signed installation](../../docs/release-signing.md#install-a-local-signed-archive)

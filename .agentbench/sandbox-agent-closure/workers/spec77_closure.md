@@ -51,3 +51,9 @@ The owner directs completion of live verification, signed package checks and Tas
 ## 8 · active
 
 Issue #2733 blocks the package. The archived Mac operator has 19 verified commands. Both missing entries pass help checks. The package rerun continues.
+
+## 9 · completed
+
+The local signed Mac 0.0.11 package passes installation and modified archive rejection. Dark Tower remains unavailable for separate Linux and Windows packages.
+
+Evidence: The release tool and OpenSSL accept the signed manifest. The staged installation guide passes on Apple M5 macOS 27.2.1.

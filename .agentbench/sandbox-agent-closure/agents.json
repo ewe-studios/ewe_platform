@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 458,
+  "revision": 459,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -962,9 +962,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Own specification 77 closure. Verify each remaining requirement on master. Start approved local installation and runtime checks. Record evidence and external dependencies.",
-      "status": "active",
-      "revision": 8,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 9,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1852,11 +1852,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 136,
-    "last_event": 81,
+    "sequence": 137,
+    "last_event": 82,
     "reviewed_through": 81,
-    "remaining_work": "blocked",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 82,
+        "name": "spec77_closure",
+        "status": "completed",
+        "record": ".agentbench/sandbox-agent-closure/workers/spec77_closure.md",
+        "outcome": "The release tool and OpenSSL accept the signed manifest. The staged installation guide passes on Apple M5 macOS 27.2.1.",
+        "revision": 9
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",

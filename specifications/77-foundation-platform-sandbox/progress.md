@@ -3018,7 +3018,15 @@ The package build verifies its embedded Arm64 Linux guest and continues with the
 The archived macOS operator matches the updated command inventory of 19 commands.
 The candidate includes the exact inventory repair from `c854b2ce7`.
 [Release gate repair](https://github.com/ewe-studios/ewe_platform/issues/2733)
+The candidate includes private profile isolation from `0b6c9f29a`.
+Both installations verify the embedded guest. The three driver selections pass with the same private profile.
+[Package profile isolation](https://github.com/ewe-studios/ewe_platform/issues/2736)
 The Secure Shell (SSH) connection to Dark Tower times out. Linux and Windows package checks wait for host access.
-The 1Password desktop integration authenticates the signing account.
-Release signing and signed installation wait for the verified package.
-[Release installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md)
+
+The release script builds and checks the tagged Mac package on Apple M5 with macOS 27.2.1.
+The production release key signs the manifest. The manifest covers the archive and all source revision records and patches.
+The release verifier and OpenSSL both accept this signature with the committed public key.
+The local installer reports `agent_sandbox 0.0.11`. All package checksums, command checks, and the private libkrun probe pass.
+The installer rejects a modified copy of the archive with the same byte count.
+The candidate stays local. The signed manifest digest is `ca270e42e479662ac0237734046c68fbbf9b51f185f0cd49e75ba9967ec0bbb9`.
+[Release installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#install-the-local-signed-version-0011-package)

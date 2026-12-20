@@ -1204,3 +1204,9 @@ Both owners pass the [four-format check](../../specifications/100-sandbox-hosts-
 The operator completes the Rust check with the saved registrations after a temporary error.
 Both workload lists and both cleanup queues are empty. The provider confirms removal of all ten temporary Workers.
 The [hosted agent check](../../specifications/83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026) requires separate agent and model services.
+
+## Signed local package verification
+
+The [signed version 0.0.11 installation](../../specifications/77-foundation-platform-sandbox/progress.md#local-version-0011-package-verification-on-20-december-2026) passes on Apple silicon.
+The installer rejects a modified archive. The two signature checks use the committed release public key.
+This result covers the local Mac package only. It excludes Linux and Windows packages and a new runtime catalog.
