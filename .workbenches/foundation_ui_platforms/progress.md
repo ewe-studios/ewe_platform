@@ -5,6 +5,8 @@
 The [Bubble audit](stories/78-bubble/plans/03-story.md#desktop-audit-for-issue-2592) confirms one reply in the published panel.
 Three workers implement the ten gallery sections, shared controls and acceptance checks for [issue 2592](https://github.com/ewe-studios/ewe_platform/issues/2592).
 
+All 87 native checks and five shared checks pass. Tab and Shift-Tab show the focused button in long rows.
+
 ## Breadcrumb desktop on 20 December 2026
 
 All 80 native tests and four shared checks pass. The simulated frames start at rows 203 and 359. All 30 path checks pass.

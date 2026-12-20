@@ -5,6 +5,9 @@
 The editable preview changes its reaction count. Kit keeps both gallery counts fixed.
 Check the disclosure after closing the failure details. Both controls must keep separate state.
 
+A whole scroll row can exceed the window. Measure the focused button and include both borders when the host scrolls.
+A hover group must preserve the absolute position of its indicator. Check press and release separately to catch duplicate actions.
+
 ## Breadcrumb desktop on 20 December 2026
 
 The description wraps when it shares a row with Back. The extra line moves both frames down 21 points.

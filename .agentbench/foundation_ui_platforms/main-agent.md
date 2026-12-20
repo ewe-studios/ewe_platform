@@ -818,3 +818,7 @@ All 51 Explorer checks and both Sidebar integration cases pass. The Mac lock blo
 ## 191 · active
 
 The audit confirms the missing Bubble examples. The owner approves the component sequence. Mac captures still require an unlocked display.
+
+## 192 · active
+
+The native checks cover both focus directions and single activation. The gallery and acceptance records follow.
