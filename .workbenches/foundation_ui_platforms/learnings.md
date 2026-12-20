@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The offline response can arrive between the pointer press and release.
+Replacing the entire gallery then removes the target of the click. Update only the named status and notification elements.
+
 The retry timer needs the clock that the task context provides. Store the context with the deadline.
 The peer certificate test needs a selected provider even when the package disables its default features.
 

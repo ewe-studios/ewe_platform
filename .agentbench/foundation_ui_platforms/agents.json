@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 906,
+  "revision": 910,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -18,28 +18,6 @@
       "worktree": ".worktrees/foundation_ui",
       "worktree_owned": false,
       "agent_id": "/root/triage",
-      "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/foundation_ui",
-      "worktree_name": "foundation_ui",
-      "branch": "foundation_ui",
-      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
-      "harness": "codex"
-    },
-    "gallery_fix": {
-      "name": "gallery_fix",
-      "record": "workers/gallery_fix.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Repair the first File click on the Gallery page for #2282. Use the Mac and preserve the single click.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
-      "pending": false,
-      "history": [],
-      "worktree": ".worktrees/foundation_ui",
-      "worktree_owned": false,
-      "agent_id": "/root/native_lint",
       "resume_id": null,
       "worktree_history": [],
       "worktree_path": ".worktrees/foundation_ui",
@@ -69,6 +47,28 @@
       "branch": "foundation_ui",
       "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
       "harness": "codex"
+    },
+    "offset_fix": {
+      "name": "offset_fix",
+      "record": "workers/offset_fix.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Check the offset case in #2687 and verify stream conformance on the Mac.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/foundation_ui",
+      "worktree_owned": false,
+      "agent_id": "/root/native_lint",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_ui",
+      "worktree_name": "foundation_ui",
+      "branch": "foundation_ui",
+      "session_id": "01a28e0f-eac3-72d2-b6d4-2b64b2f18972",
+      "harness": "codex"
     }
   },
   "main_agent": {
@@ -78,7 +78,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 150,
+    "revision": 151,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -119,9 +119,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 424,
-    "last_event": 162,
-    "reviewed_through": 162,
+    "sequence": 426,
+    "last_event": 163,
+    "reviewed_through": 163,
     "remaining_work": "ready",
     "events": []
   }

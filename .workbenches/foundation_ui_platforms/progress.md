@@ -2,6 +2,10 @@
 
 ## Android bindings and strict Clippy checks
 
+Gallery keeps the File button in the page during a synchronization status update.
+Chrome passes six startup cases, 40 repeated focus and click cases and 12 refresh and notification checks.
+The browser and WebAssembly targets pass strict Clippy on the Mac.
+
 Thirty focused tests pass for the package fixes. The clock check finds no violations.
 The Linux target passes the native file system and browser checks from the Mac.
 The default strict checks pass for seven packages. Selected feature combinations also pass.

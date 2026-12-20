@@ -654,3 +654,7 @@ Session checks, provider checks and sandbox disconnect tests pass. Browser and L
 ## 150 · active
 
 Browser strict checks pass on both targets. Thirty focused tests pass. Continue with the Todo and Gallery checks.
+
+## 151 · active
+
+Chrome passes the Gallery startup and first click checks. The next check covers the leading space in an offset.
