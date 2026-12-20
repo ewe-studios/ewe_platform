@@ -1,6 +1,6 @@
 ---
 feature: "Live proof on the real services"
-status: "complete"
+status: "original live proof verified; current full audit pending"
 priority: "high"
 model: "sonnet"
 phase: "1"

@@ -2196,3 +2196,17 @@ Regenerate the operator lock when a dependency changes in a crate it uses.
 Check the pinned source first. Then check the locked graph for both Linux targets.
 A clean checkout fails earlier because it lacks the generated monitor and event library sources.
 [Prepared lock issue #2759](https://github.com/ewe-studios/ewe_platform/issues/2759) · [Clean checkout issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577)
+
+## Managed update jobs and prepared product graphs
+
+A sibling updater job can succeed while the Cargo update job fails.
+Read the failed Cargo job before drawing a conclusion about the workspace resolver.
+Its MiniJinja attempt selects a major version that removes a named Cargo feature.
+The checked-in 2.21.0 lock still resolves.
+[Failed Cargo updater](https://github.com/ewe-studios/ewe_platform/actions/runs/50123020067/job/154549930105)
+
+The Firecracker preparation command uses a pinned upstream revision and a verified event library archive.
+A clean Actions checkout can run this command before it resolves the linked operator.
+This preserves the release dependency graph.
+A managed updater cannot use that job result as its own successful run.
+[Clean graph issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577)

@@ -1,6 +1,6 @@
 # Spec 92 Progress: closing specs 77 and 83
 
-**Current status, 15 December 2026.** See [feature acceptance and open gates](#feature-acceptance-on-15-december-2026).
+**Current status, 20 December 2026.** See the [acceptance review and open gates](acceptance.md).
 
 _Historical checkpoint: 29 November 2026._
 
@@ -3318,3 +3318,32 @@ cargo tree --locked --offline --manifest-path infrastructure/sandbox_firecracker
 
 The clean checkout still lacks the generated Firecracker sources.
 [Prepared lock issue #2759](https://github.com/ewe-studios/ewe_platform/issues/2759) · [Clean checkout issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577)
+
+## Spec 92 acceptance review on 20 December 2026
+
+The [acceptance ledger](acceptance.md) covers all original requirements and features 00 to 17.
+The approved full master audit uses `packages=all` and remains pending.
+The recent Sandbox E2E workflow passes the sandbox and Cloudflare jobs. It skips the two-agent Linux job.
+The recent key service workflow skips credential setup and live execution when credentials are absent.
+[Full audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818) · [Sandbox E2E](https://github.com/ewe-studios/ewe_platform/actions/runs/50656167262) · [Nightly KMS](https://github.com/ewe-studios/ewe_platform/actions/runs/50607782218)
+
+On Apple Silicon, all 20 ConnectRPC HTTP/2 streaming tests pass.
+The locked ConnectRPC transport tree has no authentication dependency.
+The locked sandbox operator tree has no model service dependency.
+The isolated AgentRPC simulation lock selects Notify 9.0.1 and resolves offline.
+
+### Wasmtime lock repair
+
+The workspace lock moves 31 related packages to Wasmtime 36.0.25 and its compatible compiler family.
+The workspace audit drops from 28 reports to 26. The two Wasmtime reports clear.
+The locked package test passes 18 tests on Apple Silicon. It skips one existing documentation example.
+Keep the workspace audit and the Cargo updater open under #447.
+[Wasmtime issue #2760](https://github.com/ewe-studios/ewe_platform/issues/2760) · [Workspace dependency issue #447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+### First check of prepared dependency automation
+
+The existing preparation command recreates the Firecracker monitor and event library in a clean source archive with the pinned submodule initialized.
+Both Linux targets resolve the repaired lock.
+An automated job can run this same setup before it checks or updates the operator lock.
+Use the product lock for the check. Keep the managed Cargo updater and the prepared job results separate.
+[Clean graph issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) · [Dependabot options](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)

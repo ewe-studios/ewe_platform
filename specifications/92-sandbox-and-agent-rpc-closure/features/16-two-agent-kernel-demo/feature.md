@@ -1,6 +1,6 @@
 ---
 feature: "Two agents with portable kernels and guest disks"
-status: "four driver and architecture combinations verified"
+status: "four host combinations verified; current hosted two-agent check open"
 ---
 
 # Two agents with portable kernels and guest disks
