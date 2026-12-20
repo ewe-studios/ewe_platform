@@ -33,3 +33,10 @@ Run the 39 scenarios in both modes. Keep the horizontal scroll inside Multiple m
 ![Calendar in the light theme](../../../design/explorer-review/reference/light/11-calendar.jpg)
 
 ![Calendar in the dark theme](../../../design/explorer-review/reference/dark/11-calendar.jpg)
+
+### Keyboard navigation
+
+Check the [keyboard behavior](../features/03-story.md#pointer-and-keyboard-behavior) in each mode.
+Use Home and End for week limits. Use Page Up and Page Down for months.
+Hold Shift with a page key to change the year. Keep the selection until Enter or Space.
+Check that the new month shows the focused date when the old grid ends.

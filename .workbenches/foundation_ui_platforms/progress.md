@@ -5,6 +5,9 @@
 The [Calendar audit](stories/37-calendar/plans/03-story.md#desktop-audit-for-issue-2781) covers three examples.
 Three workers address the gallery, shared controls and checks for issue 2781.
 
+All 89 native and 50 shared checks pass. The 39 gallery examples pass in both modes.
+The keyboard checks pass for week, month and year navigation. Check horizontal position after selection for issue 2786.
+
 ## Button desktop on 20 December 2026
 
 The [Button audit](stories/02-button/plans/03-story.md#desktop-audit-for-issue-2776) covers all twelve sections.

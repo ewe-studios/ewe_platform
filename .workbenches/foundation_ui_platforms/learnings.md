@@ -4,6 +4,9 @@
 
 Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.
 
+The accessibility report omits the disabled flag. Inspect the rendered day control to check the actual state.
+When February 28 is unavailable, move focus back to the last available day of February.
+
 ## Button desktop on 20 December 2026
 
 The section count alone misses layout and behavior differences. Check the menus, joined borders and loading symbols separately.

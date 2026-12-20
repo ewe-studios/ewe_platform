@@ -850,3 +850,7 @@ All Button, Carousel and Date Picker checks pass across focused runs. Both clien
 ## 199 · active
 
 The three plans include the Kit references. Workers implement the Calendar gallery, shared controls and tests.
+
+## 200 · active
+
+The Calendar controls pass navigation and accessibility checks. Check the month strip after selection.

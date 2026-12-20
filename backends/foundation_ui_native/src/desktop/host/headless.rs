@@ -282,7 +282,7 @@ impl HeadlessDesktop {
         self.checked_control_accessibility_disabled(name)
     }
 
-    /// Read the disabled flag from a rendered checkbox or switch accessibility node.
+    /// Read the disabled flag from a checkbox, switch or toggle button accessibility node.
     #[must_use]
     pub fn checked_control_accessibility_disabled(&self, name: &str) -> Option<bool> {
         self.0
