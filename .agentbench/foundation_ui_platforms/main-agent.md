@@ -698,3 +698,7 @@ Accepted strict Explorer lint on Linux and macOS plus both formatting checks. Co
 ## 161 · active
 
 Accepted the locked simulation build and 28 tests. Resolve native lint and platform gates for issues 2708 and 2709.
+
+## 162 · active
+
+Accepted iPhone query verification and Avatar measurements. Tracing limitations remain under issue 2719. Check Linux desktop discovery and release evidence.

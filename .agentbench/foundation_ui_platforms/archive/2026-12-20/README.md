@@ -4,7 +4,9 @@ The [roster](roster.json) contains the assignments and final status.
 
 - [android_query](workers/android_query.md)
 - [android_sync](workers/android_sync.md)
+- [apple_query](workers/apple_query.md)
 - [auth_startup](workers/auth_startup.md)
+- [avatar_review](workers/avatar_review.md)
 - [browser_fix](workers/browser_fix.md)
 - [controls_view](workers/controls_view.md)
 - [explorer_controls](workers/explorer_controls.md)

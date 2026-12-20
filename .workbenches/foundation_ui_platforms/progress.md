@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The [Avatar checks](checks/desktop-avatar-review/measurements.md) pass in Local and in-process Server modes. All eight measurements match within one pixel.
+The shared component test checks the exact limit and the count of three hidden portraits. The other 41 gallery cases still need verification.
+
 Strict Clippy passes for the native package on Linux with all targets and features. All 21 changed files match the tested source.
 The Linux tracing suite reports 23 passes and 18 failures on the original and final code in Kiri.
 Issue #2719 tracks native runner verification. The container does not support the required tracing and asynchronous kernel operations.

@@ -18,4 +18,8 @@ pub const MEDIA_FILES: &[&str] = &[
     "plus.svg",
     "invalid-portrait.png",
     "avatar-jason.png",
+    "avatar-28998859.png",
+    "avatar-20092316.jpg",
+    "avatar-22312482.jpg",
+    "avatar-150917089.png",
 ];

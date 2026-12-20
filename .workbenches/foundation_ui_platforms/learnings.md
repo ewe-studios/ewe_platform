@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The renderer draws a square center and clipped edges for a rounded portrait. Measure the full painted face and inspect each visible edge.
+The gallery uses a separate ellipsis. The shared component can show a numeric count when its caller requests one.
+
 Compare the same tracing cases on the original and changed sources. The same 18 cases fail on both builds.
 The local tracing probe reports an input or output error. A passing compiler check cannot prove runtime support.
 

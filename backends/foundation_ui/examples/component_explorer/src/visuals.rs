@@ -89,6 +89,22 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/avatar-jason.png"),
     ),
     (
+        "/explorer-media/avatar-28998859.png",
+        include_bytes!("../web/explorer-media/avatar-28998859.png"),
+    ),
+    (
+        "/explorer-media/avatar-20092316.jpg",
+        include_bytes!("../web/explorer-media/avatar-20092316.jpg"),
+    ),
+    (
+        "/explorer-media/avatar-22312482.jpg",
+        include_bytes!("../web/explorer-media/avatar-22312482.jpg"),
+    ),
+    (
+        "/explorer-media/avatar-150917089.png",
+        include_bytes!("../web/explorer-media/avatar-150917089.png"),
+    ),
+    (
         "/explorer-media/visits.png",
         include_bytes!("../web/explorer-media/visits.png"),
     ),
