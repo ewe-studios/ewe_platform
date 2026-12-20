@@ -32,6 +32,6 @@ Both fade to white. The shell, text and shadow differ slightly from Kit.
 ## Capture coverage
 
 The worker compares 24 pairs at each width. The table links selected captures.
-All 24 full-width pairs match pixel for pixel. At 390 points, 23 pairs match.
-The dark Large menu capture from the narrow server window repeats the previous frame.
-The Mac locks before the retry. This one visual comparison remains open.
+All 24 full-width pairs and all 24 narrow pairs match pixel for pixel between modes.
+The first narrow server capture of the dark Large menu repeats the previous frame.
+The repeat capture matches the [local menu](local/Narrow-Dark-Large-Menu.png) and the [server menu](server/Narrow-Dark-Large-Menu.png) has the same selection.

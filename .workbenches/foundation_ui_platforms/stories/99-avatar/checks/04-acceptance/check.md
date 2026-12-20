@@ -45,7 +45,7 @@ Record separate results for Local and signed Server. The in-process Server check
 | Local | [Opening](desktop/local/opening.mp4) | 12 pass | Pass | Two layers |
 | Signed Server | [Opening](desktop/server/opening.mp4) | 12 pass | Pass | Two layers |
 
-The [Mac comparison](desktop/results.md) lists one pending narrow menu capture.
+The [Mac comparison](desktop/results.md) covers 48 matching pairs.
 
 ## Mac headless results on 20 December 2026
 

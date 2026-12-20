@@ -6,8 +6,8 @@
 All 77 native visual checks pass. The host shows the selected size and reports the selection to screen readers.
 The [menu issue](https://github.com/ewe-studios/ewe_platform/issues/2757) covers the visible check.
 The [narrow group issue](https://github.com/ewe-studios/ewe_platform/issues/2762) covers the first and last portraits.
-The [Avatar comparison](stories/99-avatar/checks/04-acceptance/desktop/results.md) records 47 matching pairs across two widths.
-The locked Mac blocks one narrow server capture. All 40 desktop checks and 11 integration checks pass.
+The [Avatar comparison](stories/99-avatar/checks/04-acceptance/desktop/results.md) records 48 matching pairs across two widths.
+All 40 desktop checks and 11 integration checks pass.
 Both clients connect to the updated server on port 8191.
 
 ## Attachment desktop on 20 December 2026
