@@ -790,3 +790,11 @@ The Badge audit confirms the six groups and 17 indicators. Three workers check i
 ## 184 · active
 
 The native suite passes 79 checks. All 39 media files match. The gallery and test checks continue.
+
+## 185 · active
+
+The local gallery matches all six frames. Both clients use the updated server. Automated paint tests continue.
+
+## 186 · active
+
+All 69 Explorer checks pass. Both clients share port 8191. The Mac lock blocks final signed and narrow window captures.

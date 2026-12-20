@@ -8,6 +8,10 @@ The first count moves up ten points at XSmall and two at Small.
 The third count moves up four points at XSmall. The last dot moves up six at Large.
 All Medium offsets stay unchanged.
 
+The renderer splits a rounded marker into strips. Check their combined coverage and reject gaps.
+At Large, the sun and portrait share the same bounds. Check the front outline.
+The Avatar detail exposes Size. The editable preview owns the failed portrait action.
+
 The editable Inbox changes the unread count. The six fixed examples use one Size menu.
 Kit supplies only one light Medium image. The other sizes require the source measurements.
 

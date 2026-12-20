@@ -28,6 +28,7 @@ use foundation_ui_wire::{
 use super::named;
 
 mod attachment;
+mod badge;
 mod editors;
 mod live;
 

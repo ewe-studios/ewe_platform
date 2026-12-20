@@ -417,14 +417,28 @@ macro_rules! sample_examples {
             BADGE {
                 _ => Action::Enter(Target::CatalogComponents), [],
                 _ => Action::Enter(Target::GalleryCategory), [],
-                _ => Action::Enter(Target::CategoryVisuals), [],
-                _ => Action::Enter(Target::Badge), [Observation::Text(Target::BadgeUnread, "3")],
+                _ => Action::Enter(Target::CategoryVisuals), [Observation::Text(Target::BadgeUnread, "3")],
                 high_unread_count_caps_the_badge_and_keeps_other_indicators => Action::Enter(Target::BadgeCount), [
                     Observation::Text(Target::BadgeUnread, "99+"),
                     Observation::Text(Target::BadgeAvailable, "●"),
                     Observation::Shown(Target::BadgePinned, true),
                 ],
                 _ => Action::Enter(Target::BadgeReset), [Observation::Text(Target::BadgeUnread, "3")],
+                _ => Action::Enter(Target::Badge), [
+                    Observation::Shown(Target::BadgeCount, false),
+                    Observation::Text(Target::BadgeCurrentSize, "Size: Medium"),
+                    Observation::Text(Target::BadgeFirstCount, "3"),
+                    Observation::Text(Target::BadgeSecondCount, "99+"),
+                ],
+                _ => Action::Enter(Target::BadgeCurrentSize), [
+                    Observation::Shown(Target::BadgeSizeLarge, true),
+                ],
+                choosing_large_keeps_both_badge_counts => Action::Enter(Target::BadgeSizeLarge), [
+                    Observation::Text(Target::BadgeCurrentSize, "Size: Large"),
+                    Observation::Text(Target::BadgeFirstCount, "3"),
+                    Observation::Text(Target::BadgeSecondCount, "99+"),
+                    Observation::Shown(Target::BadgeSizeLarge, false),
+                ],
                 returning_from_badge_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::Badge),
                 ],

@@ -109,23 +109,59 @@ impl<'a, D: BadgePanel> BadgeSpec<'a, D> {
         self.badge.given_medium_is_selected().await;
         self.badge.when_i_select(Size::ExtraSmall).await;
         self.badge.then_the_size_is_selected();
+        self.badge.then_the_six_groups_match(Size::ExtraSmall);
     }
 
     pub async fn small_becomes_selected(&mut self) {
         self.badge.given_medium_is_selected().await;
         self.badge.when_i_select(Size::Small).await;
         self.badge.then_the_size_is_selected();
+        self.badge.then_the_six_groups_match(Size::Small);
     }
 
     pub async fn large_becomes_selected(&mut self) {
         self.badge.given_medium_is_selected().await;
         self.badge.when_i_select(Size::Large).await;
         self.badge.then_the_size_is_selected();
+        self.badge.then_the_six_groups_match(Size::Large);
     }
 
     pub async fn medium_becomes_selected_again(&mut self) {
         self.badge.given_large_is_selected().await;
         self.badge.when_i_select(Size::Medium).await;
         self.badge.then_the_size_is_selected();
+        self.badge.then_the_six_groups_match(Size::Medium);
+    }
+}
+
+impl<D: BadgePanel> BadgeSpec<'_, D> {
+    pub async fn opening_size_marks_only_medium(&mut self) {
+        self.badge.given_the_badge_panel_is_open().await;
+        let options = self.badge.when_i_open_size().await;
+        BadgeDsl::<D>::then_only_medium_is_selected(&options);
+    }
+
+    pub async fn page_description_explains_the_unread_indicator(&mut self) {
+        self.badge.given_the_badge_panel_is_open().await;
+        let description = self.badge.when_i_read_the_page_description().await;
+        BadgeDsl::<D>::then_the_description_explains_the_indicator(description.as_deref());
+    }
+
+    pub async fn gallery_matches_the_reference(&mut self) {
+        self.badge.given_the_badge_panel_is_open().await;
+        self.badge.when_i_read_the_gallery().await;
+        self.badge.then_the_six_groups_match(Size::Medium);
+    }
+
+    pub async fn dot_stays_numberless(&mut self) {
+        self.badge.given_the_badge_panel_is_open().await;
+        self.badge.when_i_read_the_gallery().await;
+        self.badge.then_each_dot_has_no_number();
+    }
+
+    pub async fn gallery_excludes_application_controls(&mut self) {
+        self.badge.given_the_badge_panel_is_open().await;
+        self.badge.when_i_read_the_gallery().await;
+        self.badge.then_only_gallery_examples_appear();
     }
 }
