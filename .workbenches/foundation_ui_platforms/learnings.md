@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+Compare the same tracing cases on the original and changed sources. The same 18 cases fail on both builds.
+The local tracing probe reports an input or output error. A passing compiler check cannot prove runtime support.
+
 A watcher record can start at an unaligned address. Read the header only when the full record fits.
 Reject an incomplete name before advancing the buffer. Reject negative file offsets before conversion.
 

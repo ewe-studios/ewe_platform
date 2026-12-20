@@ -71,7 +71,7 @@ fn write_all(fd: RawFd, data: &[u8]) {
     let n = unsafe { libc::write(fd, data.as_ptr().cast(), data.len()) };
     assert_eq!(
         n,
-        data.len() as isize,
+        isize::try_from(data.len()).expect("Test payload fits in isize"),
         "write: {}",
         io::Error::last_os_error()
     );
@@ -443,6 +443,7 @@ fn a_buffer_returned_before_the_enobufs_is_seen_still_re_arms() {
 /// the table.
 #[test]
 fn submissions_are_per_registration_not_per_read() {
+    const MESSAGES: usize = 64;
     require_completion_tier!();
 
     let sel = Selector::new().expect("completion selector");
@@ -454,7 +455,6 @@ fn submissions_are_per_registration_not_per_read() {
     let after_register = sel.submissions();
     assert_eq!(after_register, 1, "arming a socket takes exactly one SQE");
 
-    const MESSAGES: usize = 64;
     for i in 0..MESSAGES {
         let msg = format!("message {i}");
         write_all(b, msg.as_bytes());
@@ -561,7 +561,10 @@ fn plain_registration_leaves_the_bytes_in_the_socket() {
         "the kernel consumed bytes the caller never opted out of: {}",
         io::Error::last_os_error()
     );
-    assert_eq!(&buf[..n as usize], b"mine to read");
+    assert_eq!(
+        &buf[..usize::try_from(n).expect("Read succeeded")],
+        b"mine to read"
+    );
 
     sel.deregister_fd(a).expect("deregister");
     close(a);

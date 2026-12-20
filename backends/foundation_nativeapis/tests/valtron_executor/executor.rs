@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use foundation_core::valtron::{PoolGuard, collect_one, collect_result, execute, initialize_pool};
+use foundation_core::valtron::{collect_one, collect_result, execute, initialize_pool, PoolGuard};
 use foundation_nativeapis::{EventBroadcaster, FdMonitorTask, FileWatcherTask};
 use foundation_nativeapis::{NativeWatcher, PollWatcher};
 
@@ -390,7 +390,7 @@ fn file_watcher_task_unwatch() {
     );
 }
 
-/// Test: `FileWatcherTask` using InotifyWatcher (Linux only) — event-driven.
+/// Test: `FileWatcherTask` using `InotifyWatcher` (Linux only) — event-driven.
 #[cfg(target_os = "linux")]
 #[test]
 #[foundation_macros::timeout(60_000)]
@@ -433,7 +433,7 @@ fn file_watcher_task_inotify_execution() {
     );
 }
 
-/// Test: InotifyWatcher with multiple subscribers — all receive events
+/// Test: `InotifyWatcher` with multiple subscribers — all receive events
 #[cfg(target_os = "linux")]
 #[test]
 #[foundation_macros::timeout(60_000)]
@@ -475,7 +475,7 @@ fn file_watcher_task_inotify_multi_subscriber() {
     assert_eq!(event1.path, event2.path);
 }
 
-/// Test: InotifyWatcher unwatch — no events after unwatching (Linux)
+/// Test: `InotifyWatcher` unwatch — no events after unwatching (Linux)
 #[cfg(target_os = "linux")]
 #[test]
 #[foundation_macros::timeout(60_000)]
@@ -512,8 +512,7 @@ fn file_watcher_task_inotify_unwatch() {
 
     assert!(
         results.is_empty(),
-        "expected no events after unwatch with inotify, got {:?}",
-        results
+        "expected no events after unwatch with inotify, got {results:?}"
     );
 
     assert!(

@@ -2,6 +2,10 @@
 
 ## Android bindings and strict Clippy checks
 
+Strict Clippy passes for the native package on Linux with all targets and features. All 21 changed files match the tested source.
+The Linux tracing suite reports 23 passes and 18 failures on the original and final code in Kiri.
+Issue #2719 tracks native runner verification. The container does not support the required tracing and asynchronous kernel operations.
+
 Linux reports 22 passing watcher tests and 22 passing file mount tests. The three new regression cases also pass separately.
 Three live mount cases return early because the Kiri container has no /dev/fuse. These results do not verify a live mount.
 
