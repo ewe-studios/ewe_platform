@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 452,
+  "revision": 453,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -963,7 +963,7 @@
       "role": "worker",
       "assignment": "Own specification 77 closure. Verify each remaining requirement on master. Start approved local installation and runtime checks. Record evidence and external dependencies.",
       "status": "active",
-      "revision": 7,
+      "revision": 8,
       "resume_required": true,
       "pending": false,
       "history": [

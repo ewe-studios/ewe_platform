@@ -47,3 +47,7 @@ Evidence: Master contains the package repairs from pull request #2644 at f5b0150
 ## 7 · active
 
 The owner directs completion of live verification, signed package checks and Task 08. Resume the assigned verification.
+
+## 8 · active
+
+Issue #2733 blocks the package. The archived Mac operator has 19 verified commands. Both missing entries pass help checks. The package rerun continues.
