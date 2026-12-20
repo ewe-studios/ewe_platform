@@ -4,7 +4,11 @@
 
 The Explorer web lockfile now includes num-traits. Both Plan commands pass on the Mac.
 The check covers all 46 nested lockfiles after Firecracker preparation.
-[Issue 2676](https://github.com/ewe-studios/ewe_platform/issues/2676) tracks the Android build failure.
+The Android build reads Cargo workspace data as a stream. The compiler message limit stays active.
+The Mac builds the framework and Todo libraries for arm64-v8a and x86_64.
+The Android test setup generates both libraries and the Kotlin binding.
+All 57 native task tests and two Todo tests pass. Both strict Clippy checks pass.
+The Mac tool rust-objcopy cannot load libLLVM.dylib. The local libraries keep debug information.
 
 The [Android job](https://github.com/ewe-studios/ewe_platform/actions/runs/50507939235/job/155845664185) reports missing drawing bindings.
 The generator updates nine Kotlin files. The second check and Android behavior check pass.

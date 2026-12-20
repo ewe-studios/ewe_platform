@@ -84,14 +84,72 @@ async fn query_limit(
     Ok((result, std::mem::take(&mut *bytes)))
 }
 
-pub(super) async fn metadata_query(
+struct MetadataOutput {
+    chunks: async_channel::Sender<Vec<u8>>,
+    forward: Arc<dyn TaskOutput>,
+}
+
+impl TaskOutput for MetadataOutput {
+    fn write<'a>(&'a self, stream: OutputStream, bytes: &'a [u8]) -> BoxFuture<'a, io::Result<()>> {
+        if stream == OutputStream::Stderr {
+            return self.forward.write(stream, bytes);
+        }
+        Box::pin(async move {
+            self.chunks
+                .send(bytes.to_vec())
+                .await
+                .map_err(|_| io::Error::other("Cargo metadata reader stopped"))
+        })
+    }
+
+    fn flush(&self) -> BoxFuture<'_, io::Result<()>> {
+        self.forward.flush()
+    }
+}
+
+struct MetadataReader {
+    chunks: async_channel::Receiver<Vec<u8>>,
+    current: io::Cursor<Vec<u8>>,
+}
+
+impl io::Read for MetadataReader {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        while !buffer.is_empty() {
+            let count = self.current.read(buffer)?;
+            if count > 0 {
+                return Ok(count);
+            }
+            let Ok(chunk) = self.chunks.recv_blocking() else {
+                break;
+            };
+            self.current = io::Cursor::new(chunk);
+        }
+        Ok(0)
+    }
+}
+
+// Cargo metadata describes the workspace. Its size is independent of the compiler message limit.
+pub(super) async fn metadata_query<T: serde::de::DeserializeOwned + Send + 'static>(
     ctx: &TaskContext,
     command: ProcessCommand,
-) -> Result<Vec<u8>, TaskError> {
-    let env = ctx.require::<super::NativeBuildEnv>()?;
-    let (result, bytes) = query_limit(ctx, command, env.cargo_message_bytes).await?;
-    result?;
-    Ok(bytes)
+) -> Result<T, TaskError> {
+    // Hand off one process chunk at a time. The parser skips unused fields as it reads.
+    let (chunks, receiver) = async_channel::bounded(1);
+    let output = Arc::new(MetadataOutput {
+        chunks,
+        forward: ctx.require::<TaskEnv>()?.output.clone(),
+    });
+    let parse = blocking::unblock(move || {
+        let reader = MetadataReader {
+            chunks: receiver,
+            current: io::Cursor::default(),
+        };
+        serde_json::from_reader(io::BufReader::new(reader))
+    });
+    let (status, metadata) =
+        futures_lite::future::zip(ctx.exec_with_output(command, output), parse).await;
+    status?;
+    metadata.map_err(TaskError::operation)
 }
 
 /// Serialize staging operations that use Cargo's shared executable aliases.
@@ -111,8 +169,7 @@ pub(super) async fn lock_cargo_artifacts(
         "--format-version",
         "1",
     ]);
-    let bytes = metadata_query(ctx, command).await?;
-    let metadata: Metadata = serde_json::from_slice(&bytes).map_err(TaskError::operation)?;
+    let metadata: Metadata = metadata_query(ctx, command).await?;
     lock_target_artifacts(metadata.target_directory).await
 }
 

@@ -137,6 +137,7 @@ fn android_build_installs_two_abis_for_the_binding_and_todo() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("workspace with spaces");
     std::fs::create_dir_all(root.join("release")).unwrap();
+    std::fs::create_dir_all(root.join("temporary files")).unwrap();
     std::fs::write(root.join("release/native-ui.toml"), "").unwrap();
     std::fs::write(root.join("Cargo.toml"), "").unwrap();
     let process = Arc::new(FakeProcess(Mutex::default(), true));

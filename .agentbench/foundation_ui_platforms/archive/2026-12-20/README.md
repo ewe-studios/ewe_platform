@@ -2,6 +2,7 @@
 
 The [roster](roster.json) contains the assignments and final status.
 
+- [android_query](workers/android_query.md)
 - [android_sync](workers/android_sync.md)
 - [explorer_lint](workers/explorer_lint.md)
 - [explorer_tests](workers/explorer_tests.md)

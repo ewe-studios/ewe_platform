@@ -2,6 +2,10 @@
 
 ## Android bindings and strict Clippy checks
 
+Cargo workspace data can exceed the size of one compiler message.
+Read the report in chunks. Check the command result before using the parsed data.
+The Todo test must create the parent directory before it requests a temporary directory.
+
 The web example has a separate lockfile. Changes to Explorer dependencies can require updates in both lockfiles.
 Run the Firecracker preparation step before the nested lockfile check.
 
