@@ -758,3 +758,7 @@ AlertDialog audit confirms ten examples and one old confirmation. Three workers 
 ## 176 · active
 
 All 91 AlertDialog desktop checks pass after the last spacing correction. Three integration checks pass. The next Kit page is Attachment.
+
+## 177 · active
+
+The audit confirms one draft file and no published gallery tests. Separate workers implement desktop rendering, the five gallery sections and the acceptance checks.
