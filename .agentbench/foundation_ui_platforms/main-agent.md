@@ -746,3 +746,7 @@ The local and server motion reversal tests pass. Additional keyboard checks run.
 ## 173 · active
 
 Live desktop passes 21 session tests. The Alert audit confirms padding and banner gap differences. Start the approved corrections.
+
+## 174 · active
+
+Alert passes all 32 Mac checks. Both delivery modes match at three widths. The shared preview includes Alert and Accordion. Continue the Kit review in order.

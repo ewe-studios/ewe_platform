@@ -240,3 +240,78 @@ fn geometry(host: &HeadlessDesktop, page: &Page) {
         }
     }
 }
+
+// At phone width, titles use one line. Descriptions can use several lines.
+async fn narrow<const SERVER: bool>() {
+    let mut fixture = Fixture::<SERVER>::setup().await;
+    fixture.prepare().await.expect("Open Alert");
+    let mut host = fixture.paint();
+    host.resize(size(px(390.), px(923.)));
+    let bounds = |id: &str| {
+        host.named_bounds(&format!("alert-{id}"))
+            .unwrap_or_else(|| panic!("Measure {id}"))
+    };
+    let workspace = bounds("workspace-frame");
+    let members = bounds("members");
+    let access = bounds("members-access");
+    assert!(
+        access.top() >= members.bottom(),
+        "Wrap the membership sentence without overlap: {members:?} {access:?}"
+    );
+    for item in [members, access] {
+        assert!(
+            item.left() >= workspace.left()
+                && item.right() <= workspace.right()
+                && item.bottom() <= workspace.bottom(),
+            "Keep {item:?} inside {workspace:?}"
+        );
+    }
+    for key in ["workspace", "maintenance", "transfer", "payment", "overlap"] {
+        let title = bounds(&format!("{key}-title"));
+        let frame = bounds(&format!("{key}-frame"));
+        let message = bounds(&format!("{key}-message"));
+        assert_eq!(title.size.height, px(23.), "Use one title line on {key}");
+        assert!(
+            title.left() >= frame.left() && title.right() <= frame.right(),
+            "{key} title stays inside the frame"
+        );
+        assert!(
+            message.top() >= title.bottom() && message.size.height > title.size.height,
+            "Wrap the {key} description below the title"
+        );
+    }
+    // Expose all text to the accessibility service in the same narrow column.
+    host.resize(size(px(390.), px(4000.)));
+    let tree: serde_json::Value = serde_json::from_str(
+        &host
+            .current_accessibility_tree()
+            .expect("Read accessible text"),
+    )
+    .expect("Decode the accessibility tree");
+    let nodes = tree["nodes"].as_object().expect("Find accessible nodes");
+    for text in [
+        "Workspace settings saved",
+        "Scheduled maintenance",
+        "Transfer submitted",
+        "Unable to process your payment.",
+        "Two events overlap by 30 minutes",
+    ] {
+        assert!(
+            nodes
+                .values()
+                .any(|node| node["aria"]["role"] == "Label" && node["aria"]["value"] == text),
+            "Read full title {text}"
+        );
+    }
+    fixture.shutdown().await;
+}
+
+#[foundation_core::valtron::valtron_test]
+fn narrow_local() {
+    foundation_core::valtron::block_on_future_scoped(narrow::<false>());
+}
+
+#[foundation_core::valtron::valtron_test]
+fn narrow_signed_server() {
+    foundation_core::valtron::block_on_future_scoped(narrow::<true>());
+}

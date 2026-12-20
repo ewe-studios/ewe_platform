@@ -43,4 +43,15 @@ After the reporting banner closes, the desktop update moves to the first positio
 
 The Foundation header places the frames 33 pixels below their Kit positions.
 The measured tints differ by up to four levels per color channel.
-[Issue 2743](https://github.com/ewe-studios/ewe_platform/issues/2743) tracks title truncation in narrow windows.
+
+## Narrow windows
+
+At 390 points, the title uses one line and ends with an ellipsis when necessary.
+The accessibility tree retains the full title. The membership line wraps inside the card.
+At 640 and 1141 points, all 17 images match the images before the narrow layout change.
+All 51 local images match the corresponding server images.
+
+| Width in points | Workspace and variants | Banners and calendar |
+| --- | --- | --- |
+| 390 | [Top](390-Top.png) | [Bottom](390-Bottom.png) |
+| 640 | [Top](640-Top.png) | [Bottom](640-Bottom.png) |

@@ -58,3 +58,12 @@ The top and bottom padding each measure ten pixels inside a one-pixel border.
 All four clear gaps measure eight pixels. The native Mac captures show five single-line banners of 45 pixels each.
 The driver also checks one-pixel status borders, their colors, and the fills behind the messages.
 Use the native captures to check the shape of the selected mark. The driver checks the selected radio state.
+
+## Narrow window checks for issue 2743
+
+Use the same command with the filter `alert::narrow`. Both checks pass on 20 December 2026.
+The local and signed server checks resize the window to 390 by 923 points.
+Five titles keep one line. The descriptions wrap below them.
+The membership sentence wraps between “12 members” and “have access”. Both parts stay inside the workspace card.
+The driver increases the window height to expose every label to the accessibility service.
+All five labels retain their full titles at the same width. Use the narrow captures to inspect each ellipsis.

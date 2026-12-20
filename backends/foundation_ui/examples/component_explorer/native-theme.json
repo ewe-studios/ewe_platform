@@ -1932,6 +1932,8 @@
   "kit-alert-list": {"fill-width": ["true", "true"], "min-width": ["0", "0"]},
   "kit-alert-icon": {"width": ["15", "15"], "height": ["15", "15"], "min-width": ["15", "15"]},
   "kit-alert-offset": {"margin-top": ["5", "5"]},
+  "kit-alert-truncate": {"text-overflow": ["ellipsis", "ellipsis"], "min-width": ["0", "0"], "fill-width": ["true", "true"]},
+  "kit-alert-members": {"min-width": ["0", "0"], "flex-grow": ["1", "1"], "flex-basis": ["0", "0"], "flex-wrap": ["wrap", "wrap"]},
   "kit-alert-heading": {"font-size": ["14", "14"], "font-weight": ["600", "600"], "line-height": ["23", "23"]},
   "kit-alert-copy": {"font-size": ["14", "14"], "line-height": ["23", "23"], "min-width": ["0", "0"]},
   "kit-alert-bullet": {"padding-left": ["5", "5"], "margin-top": ["3", "3"]},

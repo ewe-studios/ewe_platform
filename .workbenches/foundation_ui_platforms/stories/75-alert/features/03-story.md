@@ -396,4 +396,4 @@ Keep a capture for each layout. The source links identify examples only.
 
 [Measured Kit layouts and exact section content](../checks/04-acceptance/visuals.md)
 
-[Compare the 17 Mac captures](../checks/04-acceptance/desktop/results.md) with the Kit images and the dismissal scenarios.
+[Compare the Mac captures at three widths](../checks/04-acceptance/desktop/results.md) with the Kit images and the dismissal scenarios.

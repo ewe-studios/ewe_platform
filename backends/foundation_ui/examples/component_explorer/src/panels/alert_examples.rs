@@ -364,7 +364,7 @@ fn bullet(content: Html) -> Html {
 
 fn members() -> Html {
     bullet(foundation_ui_runtime::html! {
-        <Stack axis="horizontal" spacing="4">
+        <Stack axis="horizontal" spacing="4" class="kit-alert-members">
             <Text id="alert-members" class="kit-alert-heading">{"12 members"}</Text>
             <Text id="alert-members-access" class="kit-alert-copy">{"have access"}</Text>
         </Stack>
@@ -373,7 +373,7 @@ fn members() -> Html {
 
 fn line(id: &str, label: &'static str) -> Html {
     let style = if id.ends_with("-title") {
-        "kit-alert-heading"
+        "kit-alert-heading kit-alert-truncate"
     } else {
         "kit-alert-copy"
     };

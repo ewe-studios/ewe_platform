@@ -214,6 +214,7 @@ pub(super) fn apply<E: Styled>(
                 {
                     element.h_full()
                 }
+                "text-overflow" if value == "ellipsis" => element.truncate(),
                 "text-align" if value == "center" => element.text_center(),
                 "text-align" if value == "right" => element.text_right(),
                 "width-share" if viewport.width >= MEDIUM_WIDTH => match value.parse::<f32>() {

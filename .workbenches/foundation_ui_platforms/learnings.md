@@ -5,6 +5,8 @@
 Measure the clear space between banner edges separately from the distance between two lines of text.
 Vertical padding changes that text distance. The clear space stays at eight pixels.
 The native acceptance driver reads the controls. The simulated driver also measures frame bounds.
+At 390 points, long titles need an ellipsis. Wrap the membership line separately to keep it inside the card.
+The native app embeds its theme. A theme change requires a desktop rebuild.
 
 ## Accordion behavior on 20 December 2026
 
