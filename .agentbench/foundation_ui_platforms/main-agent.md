@@ -734,3 +734,7 @@ Native, platform, template and media checks pass. Both native probes pass separa
 ## 170 · active
 
 All 57 Explorer tests pass on the Mac. Continue the Kit audit and implement each approved component in order.
+
+## 171 · active
+
+Review confirms 118 unique stories, 14 source differences and no missing local links. Accordion implementation and tests proceed.

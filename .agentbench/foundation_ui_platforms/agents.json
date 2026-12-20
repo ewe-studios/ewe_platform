@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1015,
+  "revision": 1017,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -76,9 +76,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Compare the published Explorer reviews with the pinned Kit gallery. Start with Accordion.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -144,7 +144,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 170,
+    "revision": 171,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -185,9 +185,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 474,
-    "last_event": 187,
-    "reviewed_through": 187,
+    "sequence": 475,
+    "last_event": 188,
+    "reviewed_through": 188,
     "remaining_work": "ready",
     "events": []
   }

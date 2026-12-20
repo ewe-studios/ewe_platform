@@ -1,5 +1,11 @@
 # Findings
 
+## Kit coverage on 20 December 2026
+
+The review includes 33 rows that cite local test drafts. Confirm published tests before reporting coverage.
+A reference image establishes the expected appearance only. Compare the running example and record its state.
+The previous Accordion test checks three rows. It cannot prove that two groups keep separate answers open.
+
 ## Browser test selection on 20 December 2026
 
 Rust skips each test with an ignore attribute even when Chrome is available.
