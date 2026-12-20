@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 425,
+  "revision": 427,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1736,7 +1736,7 @@
       "role": "worker",
       "assignment": "Integrate local Worker publication with named native deployment for #2666. Own the native client and its tests on the Mac.",
       "status": "active",
-      "revision": 0,
+      "revision": 2,
       "resume_required": true,
       "pending": false,
       "history": [],

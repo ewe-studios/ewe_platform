@@ -2973,3 +2973,8 @@ The hosted check sends no signed cross-owner request. The local signed fixture r
 
 The [Rust Worker guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md) and the deployment example select version 0.4.0 for issue #2693.
 The version matches the local deployment crate. The three hosted formats still need verification under #2666.
+
+## Build repair for issue #2695
+
+The workspace uses syn 2.0.119 for compatibility with the macros and the code generator.
+Seven named client tests pass on macOS with the locked dependencies. The Worker build reaches the sandbox crate.
