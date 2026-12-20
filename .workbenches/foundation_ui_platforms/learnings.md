@@ -1,5 +1,11 @@
 # Findings
 
+## Alert measurements on 20 December 2026
+
+Measure the clear space between banner edges separately from the distance between two lines of text.
+Vertical padding changes that text distance. The clear space stays at eight pixels.
+The native acceptance driver reads the controls. The simulated driver also measures frame bounds.
+
 ## Accordion behavior on 20 December 2026
 
 The first group opens one answer at a time. The second group keeps unrelated answers open.

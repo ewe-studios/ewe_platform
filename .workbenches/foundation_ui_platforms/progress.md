@@ -1,5 +1,12 @@
 # Progress
 
+## Alert desktop on 20 December 2026
+
+The [Alert plan](stories/75-alert/plans/03-story.md) covers the approved changes for issue 2731.
+The initial simulated desktop run selects zero Alert tests. Issue 2741 tracks registration and measurements.
+The test worker adds the four independent size cases. The product worker corrects the gallery.
+The preview worker combines the changes with the live desktop.
+
 ## Accordion desktop on 20 December 2026
 
 The [eight Mac captures](stories/52-accordion/checks/04-acceptance/desktop/results.md) show both groups and the shared controls.
