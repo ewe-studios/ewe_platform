@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The key store test crate uses the compiler depth of 256. All 36 tests pass with all features on macOS.
+The new compiler run reports no recursion warning. Pull request 2703 contains the Select and macro dependency changes.
+
 The two packages now pass the formatting checks from pull request 2673. The isolated check covers five Explorer files and one simulation file.
 
 The follow-up branch starts at 4eb5967f7 after the merge of pull request 2673.

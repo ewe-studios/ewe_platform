@@ -2,6 +2,9 @@
 
 ## Android bindings and strict Clippy checks
 
+The compiler checks whether the storage operation can move between threads. This check exceeds the default depth in the key store tests.
+The test crate now matches the depth of the related tests. Production settings stay the same.
+
 The hosted jobs report formatting separately from build and lint failures. Check each package from the same revision as the proposed changes.
 
 The update to syn 3 mixes incompatible syntax types in foundation_macros. The workspace uses syn 2.0.119 again.
