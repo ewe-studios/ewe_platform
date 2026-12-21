@@ -45,11 +45,19 @@ pub enum RadarStyle {
 }
 
 pub(crate) fn dot(name: alloc::string::String, color: u32, [x, y]: [f32; 2]) -> DrawingMark {
+    sized_dot(name, color, [x, y], 0.024)
+}
+pub(crate) fn sized_dot(
+    name: alloc::string::String,
+    color: u32,
+    [x, y]: [f32; 2],
+    radius: f32,
+) -> DrawingMark {
     let points = core::array::from_fn::<_, 12, _>(|i| {
         let angle = super::drawing_index(i) * core::f32::consts::TAU / 12.;
         [
-            (x + 0.024 * libm::cosf(angle)).clamp(0., 1.),
-            (y + 0.024 * libm::sinf(angle)).clamp(0., 1.),
+            (x + radius * libm::cosf(angle)).clamp(0., 1.),
+            (y + radius * libm::sinf(angle)).clamp(0., 1.),
         ]
     });
     polygon(name, color, 0., &points)

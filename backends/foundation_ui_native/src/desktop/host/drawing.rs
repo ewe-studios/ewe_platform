@@ -10,9 +10,13 @@ use gpui::{
 
 use super::{DesktopNode, Surface};
 
+mod bar_shading;
+mod captions;
 mod entrance;
+mod flow;
 mod guide;
 mod sector;
+mod stack;
 pub(super) use guide::prune;
 pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
 
@@ -38,13 +42,19 @@ pub(super) fn render(
 ) -> gpui::AnyElement {
     let is_icon = super::super::keyboard::has_class(node, "icon");
     view = icon_role(view, node, is_icon);
+    let limit = stack::limit(node, surface, dark);
     let guides = (!is_icon)
-        .then(|| guide::Guides::new(node, drawing, surface))
+        .then(|| guide::Guides::new(node, drawing, surface, limit))
         .flatten();
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
-    let tint = drawing_tint(node, surface, dark);
+    let tint = drawing_tint(node, surface, dark, "drawing-color");
+    let labels = captions::Labels::new(node, surface, dark, guides.as_ref());
+    let ribbons = flow::RibbonStyle::new(node, surface, dark, selected.as_ref());
+    let grid = drawing_tint(node, surface, dark, "drawing-grid-color");
     let entrance = entrance::Entrance::new(node, drawing);
+    let inset = bar_shading::plot_inset(node, surface, dark);
+    let shading = bar_shading::Shading::new(node, surface, dark, selected.as_ref());
     let drawing = Arc::clone(drawing);
     #[cfg(feature = "desktop-headless-tests")]
     let name = node.name().map(str::to_owned);
@@ -53,6 +63,7 @@ pub(super) fn render(
     let view = view.child(
         canvas(
             move |bounds, _, _| {
+                let bounds = inset(bounds);
                 if let Some(tracked) = tracked_bounds.as_ref() {
                     tracked.set(Some(bounds));
                 }
@@ -64,46 +75,39 @@ pub(super) fn render(
                     .as_ref()
                     .map(|animation| animation.frame(bounds, window, cx));
                 let clip = frame.as_ref().and_then(|frame| frame.mask(bounds));
+                let layout = labels.as_ref().map(|labels| labels.layout(bounds, window));
                 for original in &drawing.marks {
-                    let mark = sector::highlight(original, selected.as_ref(), bounds.size.width);
-                    let mut path = if mark.stroke_width > 0.0 {
-                        PathBuilder::stroke(
-                            bounds.size.width.min(bounds.size.height) * mark.stroke_width,
-                        )
-                    } else {
-                        PathBuilder::fill()
-                    };
-                    #[cfg(feature = "desktop-headless-tests")]
-                    let mut points = Vec::new();
-                    for command in &mark.commands {
-                        let current = frame
-                            .as_ref()
-                            .map_or(*command, |frame| frame.transform(*command));
-                        let endpoint = append_command(&mut path, bounds, &current);
-                        #[cfg(feature = "desktop-headless-tests")]
-                        points.extend(endpoint);
-                        #[cfg(not(feature = "desktop-headless-tests"))]
-                        let _ = endpoint;
+                    let mut mark =
+                        sector::highlight(original, selected.as_ref(), bounds.size.width);
+                    stack::constrain(&mut mark, bounds.size.width, limit);
+                    let color = mark_color(&mark, tint, grid, ribbons.as_ref());
+                    if let Some(layout) = &layout {
+                        layout.place(mark.to_mut());
                     }
+                    let (path, points) = drawing_path(&mark, bounds, frame.as_ref());
+                    #[cfg(not(feature = "desktop-headless-tests"))]
+                    drop(points);
                     match path.build() {
                         Ok(path) => {
-                            let color = tint.map_or(mark.color, |rgb| {
-                                (rgb & 0xFFFF_FF00) | (mark.color & 0xFF)
-                            });
                             window.with_content_mask(clip, |window| {
-                                window.paint_path(path, rgba(color));
+                                if let Some(quad) = shading.as_ref().and_then(|style| {
+                                    style.quad(&mark, bounds, frame.as_ref(), color)
+                                }) {
+                                    window.paint_quad(quad);
+                                } else {
+                                    window.paint_path(path, rgba(color));
+                                }
                             });
                             #[cfg(feature = "desktop-headless-tests")]
                             if let Some(name) = name.as_ref() {
-                                measured.borrow_mut().insert(
-                                    (name.clone(), mark.name.clone()),
-                                    PaintedMark {
-                                        points,
-                                        color: Some(color),
-                                        tooltip: None,
-                                        paint_width: clip
-                                            .map_or(bounds.size.width, |m| m.bounds.size.width),
-                                    },
+                                let width = clip.map_or(bounds.size.width, |m| m.bounds.size.width);
+                                record_path(
+                                    &measured,
+                                    name,
+                                    mark.name.clone(),
+                                    points,
+                                    color,
+                                    width,
                                 );
                             }
                         }
@@ -111,6 +115,9 @@ pub(super) fn render(
                             tracing::warn!(mark = %mark.name, %error, "Cannot paint drawing mark");
                         }
                     }
+                }
+                if let Some(labels) = &labels {
+                    labels.paint_masked(bounds, clip, window, cx);
                 }
                 if let Some(datum) = selected.as_ref() {
                     let positions = guide::paint(window, bounds, datum, dark);
@@ -135,6 +142,26 @@ pub(super) fn render(
 }
 
 #[cfg(feature = "desktop-headless-tests")]
+fn record_path(
+    measured: &PaintedPlots,
+    plot: &str,
+    mark: String,
+    points: Vec<Point<Pixels>>,
+    color: u32,
+    paint_width: Pixels,
+) {
+    measured.borrow_mut().insert(
+        (plot.to_owned(), mark),
+        PaintedMark {
+            points,
+            color: Some(color),
+            tooltip: None,
+            paint_width,
+        },
+    );
+}
+
+#[cfg(feature = "desktop-headless-tests")]
 fn record_guide(
     measured: &PaintedPlots,
     name: &str,
@@ -153,10 +180,53 @@ fn record_guide(
     );
 }
 
-fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<u32> {
-    super::style::value(node, &surface.utilities, "drawing-color", dark)
+fn mark_color(
+    mark: &DrawingMark,
+    tint: Option<u32>,
+    grid: Option<u32>,
+    ribbons: Option<&flow::RibbonStyle>,
+) -> u32 {
+    if let Some(ink) = ribbons.and_then(|style| style.tint(mark)) {
+        return ink;
+    }
+
+    if let Some(ink) = grid.filter(|_| mark.name.contains("-ring-") || mark.name.contains("-axis-"))
+    {
+        return ink;
+    }
+    tint.map_or(mark.color, |rgb| (rgb & 0xFFFF_FF00) | (mark.color & 0xFF))
+}
+
+fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool, property: &str) -> Option<u32> {
+    super::style::value(node, &surface.utilities, property, dark)
         .and_then(|color| gpui::Rgba::try_from(color).ok())
         .map(u32::from)
+}
+
+fn drawing_path(
+    mark: &DrawingMark,
+    bounds: Bounds<Pixels>,
+    frame: Option<&entrance::Frame>,
+) -> (PathBuilder, Vec<Point<Pixels>>) {
+    let mut path = mark_path(mark, bounds);
+    let mut points = Vec::new();
+    for command in &mark.commands {
+        let current = frame.map_or(*command, |frame| frame.transform(*command));
+        let endpoint = append_command(&mut path, bounds, &current);
+        if cfg!(feature = "desktop-headless-tests") {
+            points.extend(endpoint);
+        }
+    }
+
+    (path, points)
+}
+
+fn mark_path(mark: &DrawingMark, bounds: Bounds<Pixels>) -> PathBuilder {
+    if mark.stroke_width > 0.0 {
+        PathBuilder::stroke(bounds.size.width.min(bounds.size.height) * mark.stroke_width)
+    } else {
+        PathBuilder::fill()
+    }
 }
 
 fn append_command(

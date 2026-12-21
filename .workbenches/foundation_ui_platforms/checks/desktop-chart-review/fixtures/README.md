@@ -33,3 +33,10 @@ These price files use the same Kit license. The desktop gallery displays the fir
 
 - [intraday-prices.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/intraday-prices.json) has checksum `5d484294988be56c3dcb5aa422f46e8a1848290f2ef8f3846bffd85f67fe76b1`.
 - [stock-prices.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/stock-prices.json) has checksum `9f18cbad5943026827779f07627d98ff411928b88cbc8e468ed20d050b68a624`.
+
+
+## Product scores
+
+[product-scores.json](product-scores.json) preserves the [Kit fixture](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/product-scores.json).
+Compare each value with the [review table](../../../stories/102-chart/checks/04-acceptance/values.md#product-scores).
+The SHA-256 digest is `521403ab04a23868e9b0708aa8b29882ded0293dcfac598c64c6699e1981adba`.

@@ -141,16 +141,15 @@ impl<D: ChartGeometry> GallerySteps<D> {
         assert_eq!(signed.positive, Ordering::Greater);
         assert_eq!(signed.correction, Ordering::Less);
     }
-    pub(in crate::chart) fn given_i_see_two_distinct_weeks(&mut self) {
-        let weeks = self.weeks.as_ref().expect("View both weeks");
-        assert!(weeks.visible && weeks.distinct);
-    }
-    pub(in crate::chart) fn then_both_weeks_are_unchanged(&self) {
-        assert!(self.weeks.as_ref().expect("View radar").visible);
-        assert_eq!(
-            self.weeks.as_ref().expect("Compare weeks").unchanged,
-            Some(true)
-        );
+    pub(in crate::chart) fn then_both_profiles_are_unchanged(&self) {
+        assert_eq!(self.profiles.len(), 3);
+        let original = &self.profiles[0];
+        assert_ne!(original.alpha, original.beta);
+        for comparison in &self.profiles {
+            assert!(comparison.visible);
+            assert_eq!(comparison.alpha, original.alpha);
+            assert_eq!(comparison.beta, original.beta);
+        }
     }
     pub(in crate::chart) fn when_i_view_the_report(&mut self, year: AnnualReport) {
         self.report = Some(
@@ -185,11 +184,12 @@ impl<D: ChartGeometry> GallerySteps<D> {
         );
         assert!(styles.pie.ring_detail > styles.pie.pie_detail);
         assert!(styles.pie.gap_visible && styles.pie.leader_detail >= 2);
-        assert!(styles.radar.fill_corners >= 3 && styles.radar.dot_detail > 4);
-        assert_eq!(styles.radar.line_corners, 3);
+        assert!(styles.radar.fill_corners == 6 && styles.radar.dot_detail > 4);
+        assert_eq!(styles.radar.line_corners, 6);
         assert!(!styles.radar.line_filled);
         assert!(styles.rounded_detail > 4);
-        assert!(styles.gradient_corners >= 3 && styles.diagonal);
+        assert!(styles.gradient_corners >= 3);
+        assert_eq!(styles.diagonal, Some(45.));
         assert!(styles.line.curved_detail > styles.line.straight_detail);
         assert!(styles.line.stepped && styles.line.dot_detail > 4);
         assert!(styles.area.curved_detail > styles.area.linear_detail);
