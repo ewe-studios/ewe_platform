@@ -1,5 +1,10 @@
 # Findings
 
+## Component plan review on 21 December 2026
+
+Earlier plan text still reports pauses after the owner approves the component audit. Check dated decisions against each plan.
+The Avatar comparison checks local and server output. Matching output alone does not prove a match with the Kit image.
+
 ## Carousel desktop on 20 December 2026
 
 The three-image preview has different controls from the six gallery groups. Keep its workflow tests separate.

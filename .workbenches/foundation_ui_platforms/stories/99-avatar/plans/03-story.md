@@ -44,16 +44,28 @@ Kit registers `AvatarStory` for this panel. Compare named and unnamed portraits.
 
 ## Gallery verification
 
-Follow the [nine cases](../features/03-story.md#scenarios) in both modes.
+Follow the [gallery examples](../features/03-story.md#scenarios) in both modes.
 Check the exact copy, section order, image bytes, fallback outlines, overlap order and visible limits.
 Select each size and check every diameter. Reject unexpected controls, extra overflow and incorrect menu states.
 Use the [section measurements](../checks/04-acceptance/visuals.md) for the remaining capture checks.
-Product changes remain on hold.
+
+## Desktop status
+
+On 19 December 2026, the owner [resumes implementation](../../../progress.md#start-implementation-on-19-december-2026).
+On 20 December, the owner [approves the Kit work](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026) after the component audit.
+This approval supersedes the earlier Avatar hold.
+
+[Pull request 2756](https://github.com/ewe-studios/ewe_platform/pull/2756) delivers the five desktop examples.
+The [desktop comparison](../checks/04-acceptance/desktop/results.md) records 48 matching local and server pairs.
+Kit supplies the light reference. The shell, text and shadow differ slightly from Kit.
+
+[Issue 2795](https://github.com/ewe-studios/ewe_platform/issues/2795) tracks the [acceptance test corrections](../../../checks/acceptance-rework/check.md).
+Keep that review open for Avatar and the shared [group examples](../../119-avatar-group/features/03-story.md).
 
 ## Desktop audit for issue 2755
 
 The approved component review covers the [Avatar feature](../features/03-story.md) and the [group examples](../../119-avatar-group/features/03-story.md).
-The desktop theme limits the examples to 512 pixels at revision `f1a744278`.
+At the start of the audit, the desktop theme limits the examples to 512 pixels at revision `f1a744278`.
 The Kit image shows five wider frames. The first frame starts on row 239.
 
 ![Kit Avatar layout at 1141 pixels](../../../design/explorer-review/reference/light/06-avatar.jpg)
@@ -63,5 +75,5 @@ The Kit image shows five wider frames. The first frame starts on row 239.
 3. Check all four sizes, the initials and both fallback symbols in local and signed server modes.
 4. Check both portrait groups. Verify overlap order in both reading directions and the gap before the count.
 5. Verify the painted shadows on the custom portraits. Check the fixed shapes after a size change.
-6. Run the 40 desktop cases and eight integration cases. Add checks for uncovered results.
+6. Run the 40 desktop cases and 11 integration cases. Add checks for uncovered results.
 7. Save Mac images beside this story. Compare the light appearance with Kit. Record dark mode separately.
