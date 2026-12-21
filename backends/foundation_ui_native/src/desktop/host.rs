@@ -734,6 +734,8 @@ struct Surface {
     rating_hover: Option<u32>,
     hovered_group: Option<u32>,
     #[cfg(feature = "desktop-headless-tests")]
+    menu_marks: headless::MenuMarks,
+    #[cfg(feature = "desktop-headless-tests")]
     measured_bounds: headless::MeasuredBounds,
     #[cfg(feature = "desktop-headless-tests")]
     checked_control_disabled: std::cell::RefCell<BTreeMap<String, bool>>,
@@ -815,6 +817,8 @@ impl Surface {
             color_preview: None,
             rating_hover: None,
             hovered_group: None,
+            #[cfg(feature = "desktop-headless-tests")]
+            menu_marks: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
             measured_bounds: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
@@ -1860,6 +1864,8 @@ impl Render for Surface {
         let focused = self.focused_node(window);
         self.route_history.observe_focus(self.view.root(), focused);
         #[cfg(feature = "desktop-headless-tests")]
+        self.menu_marks.borrow_mut().clear();
+        #[cfg(feature = "desktop-headless-tests")]
         self.measured_bounds.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.checked_control_disabled.borrow_mut().clear();
@@ -2859,6 +2865,24 @@ fn element_content(
         } else {
             None
         };
+        let check = style::value(
+            node,
+            &surface.utilities,
+            "menu-checked-symbol",
+            viewport.dark,
+        )
+        .filter(|_| super::keyboard::has_class(node, "menu-item"));
+        let view = if let Some(symbol) = check {
+            let mark = (node.tab_selected() == Some(true)).then(|| symbol.to_owned());
+            #[cfg(feature = "desktop-headless-tests")]
+            let mark = mark.map(|value| headless::menu_mark(surface, node, value));
+            view.flex()
+                .items_center()
+                .gap_1()
+                .child(div().w_4().children(mark))
+        } else {
+            view
+        };
         let mut button = style::apply(
             view.px_3()
                 .py_2()
@@ -2876,7 +2900,7 @@ fn element_content(
         if let Some(expanded) = node.expanded_state() {
             button = button.aria_expanded(expanded);
         }
-        if let Some(selected) = node.tab_selected() {
+        if let Some(selected) = node.tab_selected().filter(|_| check.is_none()) {
             button = if let Some(style) =
                 foundation_ui::shared::tabs::TabStyle::from_classes(node.classes())
             {
@@ -2932,7 +2956,19 @@ fn element_content(
                 .role(Role::Button)
                 .aria_expanded(node.tab_selected().unwrap_or(false));
         } else if super::keyboard::has_class(node, "menu-item") {
-            button = button.role(Role::MenuItem);
+            button = if check.is_some() {
+                let selected = node.tab_selected().unwrap_or(false);
+                button
+                    .role(Role::MenuItemRadio)
+                    .aria_selected(selected)
+                    .aria_toggled(if selected {
+                        Toggled::True
+                    } else {
+                        Toggled::False
+                    })
+            } else {
+                button.role(Role::MenuItem)
+            };
         } else if super::keyboard::has_class(node, "tree-item") {
             button = button
                 .role(Role::TreeItem)

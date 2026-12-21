@@ -1,5 +1,15 @@
 # Progress
 
+## Avatar desktop on 20 December 2026
+
+[Pull request 2754](https://github.com/ewe-studios/ewe_platform/pull/2754) merges the Attachment gallery. Both desktop clients use port 8191.
+All 77 native visual checks pass. The host shows the selected size and reports the selection to screen readers.
+The [menu issue](https://github.com/ewe-studios/ewe_platform/issues/2757) covers the visible check.
+The [narrow group issue](https://github.com/ewe-studios/ewe_platform/issues/2762) covers the first and last portraits.
+The [Avatar comparison](stories/99-avatar/checks/04-acceptance/desktop/results.md) records 48 matching pairs across two widths.
+All 40 desktop checks and 11 integration checks pass.
+Both clients connect to the updated server on port 8191.
+
 ## Attachment desktop on 20 December 2026
 
 The [Attachment plan](stories/77-attachment/plans/03-story.md#desktop-audit-for-issue-2750) covers five sections.
