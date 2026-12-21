@@ -1,0 +1,172 @@
+//! Compare the gallery with the agreed grouping and style examples.
+use super::GallerySteps;
+use crate::chart::protocol::GalleryWidth;
+use crate::chart::protocol::{AnnualReport, ChartGeometry, Direction, Example};
+use std::cmp::Ordering;
+const GROUPS: &[&[Example]] = &[
+    &[Example::StackedArea],
+    &[
+        Example::Pie,
+        Example::Donut,
+        Example::PaddedDonut,
+        Example::PieWithLabels,
+    ],
+    &[
+        Example::Radar,
+        Example::TwoWeekRadar,
+        Example::RadarWithDots,
+        Example::RadarWithLines,
+    ],
+    &[
+        Example::Bar,
+        Example::SignedBar,
+        Example::StackedBar,
+        Example::RoundedBar,
+        Example::BarFromBottom,
+        Example::BarFromTop,
+        Example::BarFromLeft,
+        Example::BarFromRight,
+        Example::NegativeBar,
+        Example::GradientBarFromBottom,
+        Example::GradientBarFromTop,
+        Example::GradientBarFromLeft,
+        Example::GradientBarFromRight,
+        Example::PerBarGradient,
+        Example::DiagonalGradient,
+    ],
+    &[
+        Example::SmoothLine,
+        Example::StraightLine,
+        Example::SteppedLine,
+        Example::LineWithDots,
+    ],
+    &[
+        Example::SmoothArea,
+        Example::LinearArea,
+        Example::GradientArea,
+        Example::PartialArea,
+    ],
+    &[
+        Example::Candles,
+        Example::NarrowCandles,
+        Example::WideCandles,
+        Example::InsetCandles,
+    ],
+    &[
+        Example::Annual(AnnualReport::Year2025),
+        Example::Annual(AnnualReport::Year2024),
+    ],
+];
+
+impl<D: ChartGeometry> GallerySteps<D> {
+    pub(in crate::chart) fn when_i_resize_the_gallery(&mut self, width: GalleryWidth) {
+        self.cards = Some(
+            self.gallery
+                .arrange_cards(width)
+                .expect("Measure chart groups"),
+        );
+    }
+    pub(in crate::chart) fn then_each_group_contains_its_cards_in_order(&self) {
+        let layout = self.cards.as_ref().expect("Resize the gallery");
+        assert!(
+            layout
+                .groups
+                .iter()
+                .copied()
+                .eq(GROUPS.iter().map(|g| g.first().copied())),
+            "Group order {:?}",
+            layout.groups
+        );
+        let expected = GROUPS
+            .iter()
+            .flat_map(|g| g.iter().map(|item| (g.first().copied(), Some(*item))));
+        assert!(
+            layout
+                .cards
+                .iter()
+                .map(|c| (c.group, c.example))
+                .eq(expected),
+            "Card order {:?}",
+            layout.cards
+        );
+        for (place, card) in layout.cards.iter().enumerate() {
+            assert!(card.visible_area && card.within_group, "{card:?}");
+            assert_eq!(card.place, place, "Two cards at one location {card:?}");
+        }
+    }
+    pub(in crate::chart) fn then_signed_bars_share_zero(&self) {
+        let signed = self.signed.as_ref().expect("View signed bars");
+        assert!(signed.visible && signed.common_origin);
+        assert_eq!(signed.positive, Ordering::Greater);
+        assert_eq!(signed.correction, Ordering::Less);
+    }
+    pub(in crate::chart) fn given_i_see_two_distinct_weeks(&mut self) {
+        let weeks = self.weeks.as_ref().expect("View both weeks");
+        assert!(weeks.visible && weeks.distinct);
+    }
+    pub(in crate::chart) fn then_both_weeks_are_unchanged(&self) {
+        assert!(self.weeks.as_ref().expect("View radar").visible);
+        assert_eq!(
+            self.weeks.as_ref().expect("Compare weeks").unchanged,
+            Some(true)
+        );
+    }
+    pub(in crate::chart) fn when_i_view_the_report(&mut self, year: AnnualReport) {
+        self.report = Some(
+            self.gallery
+                .view_report(year)
+                .expect("Read income statement"),
+        );
+    }
+    pub(in crate::chart) fn then_each_income_node_and_flow_has_area(&self, year: AnnualReport) {
+        let report = self.report.as_ref().expect("Open the annual report");
+        assert_eq!(report.year, year);
+        assert!(report.visible);
+        assert_eq!(report.items.len(), 13);
+        assert_eq!(report.flows.len(), 12);
+        for (item, outline) in &report.items {
+            assert_eq!(outline.corners, 4, "{item:?}");
+            assert!(outline.across > 0. && outline.down > 0., "{item:?}");
+        }
+        for (flow, detail) in &report.flows {
+            assert!(*detail >= 4, "{flow:?}");
+        }
+    }
+    pub(in crate::chart) fn when_i_browse_the_chart_styles(&mut self) {
+        self.styles = Some(self.gallery.browse_styles().expect("View chart styles"));
+    }
+    pub(in crate::chart) fn then_styles_have_distinct_shapes(&self) {
+        let styles = self.styles.as_ref().expect("Browse the styles");
+        assert!(
+            styles.clipped.is_empty(),
+            "Clipped cards {:?}",
+            styles.clipped
+        );
+        assert!(styles.pie.ring_detail > styles.pie.pie_detail);
+        assert!(styles.pie.gap_visible && styles.pie.leader_detail >= 2);
+        assert!(styles.radar.fill_corners >= 3 && styles.radar.dot_detail > 4);
+        assert_eq!(styles.radar.line_corners, 3);
+        assert!(!styles.radar.line_filled);
+        assert!(styles.rounded_detail > 4);
+        assert!(styles.gradient_corners >= 3 && styles.diagonal);
+        assert!(styles.line.curved_detail > styles.line.straight_detail);
+        assert!(styles.line.stepped && styles.line.dot_detail > 4);
+        assert!(styles.area.curved_detail > styles.area.linear_detail);
+        assert!(styles.area.gradient_corners >= 3);
+        assert!(styles.area.partial_extent < styles.area.linear_extent);
+        for (bars, expected) in styles.bars.iter().zip([
+            Direction::Down,
+            Direction::Up,
+            Direction::Right,
+            Direction::Left,
+        ]) {
+            assert_eq!(bars.plain, expected);
+            assert_eq!(bars.shaded, expected);
+            assert!(bars.band_corners >= 3);
+        }
+        assert_eq!(styles.negative, Direction::Left);
+        assert_eq!(styles.narrow, Ordering::Less);
+        assert_eq!(styles.wide, Ordering::Greater);
+        assert_eq!(styles.wick_shift, Ordering::Greater);
+    }
+}

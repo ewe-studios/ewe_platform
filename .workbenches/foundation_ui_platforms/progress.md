@@ -1,5 +1,14 @@
 # Progress
 
+## Chart geometry review on 21 December 2026
+
+All 59 [focused checks](stories/102-chart/checks/04-acceptance/visitors.md) pass across the driver revision and the wheel correction. Full gallery verification remains open.
+
+## Chart preview and Visitors on 21 December 2026
+
+The [59 focused Chart checks](stories/102-chart/checks/04-acceptance/visitors.md) pass. The preview retains Update and Reset. The Visitors detail uses 91 daily readings.
+The remaining visual and interaction comparisons stay open under issue 2804.
+
 ## Carousel driver review on 21 December 2026
 
 All 112 Carousel checks pass in the simulated desktop. The [step map](stories/101-carousel/checks/04-acceptance/steps.tsv) covers all 56 scenarios.
@@ -30,6 +39,12 @@ The [acceptance review](checks/acceptance-rework/check.md) assigns 373 working i
 The Explorer review identifies 13 scenario bodies with host calls around named steps. The other packages have 38 affected bodies among 66 annotated scenarios. The review separates lower-level image tests from acceptance.
 
 The control audit flags 786 of 1,621 working scenario bodies. The published source has 172 flags among 628 bodies. Each written macro counts once.
+
+## Chart reference review on 21 December 2026
+
+The [Chart coverage table](stories/102-chart/checks/04-acceptance/coverage.tsv) maps all 99 examples. The draft lacks 57 gallery assertions. Two more contradict the 2025 tooltip.
+
+The [Chart review](stories/102-chart/plans/03-story.md) confirms all 38 positions. The current desktop lacks Replay and uses sample data. Issue 2804 tracks the corrections.
 
 ## Combobox desktop on 21 December 2026
 
