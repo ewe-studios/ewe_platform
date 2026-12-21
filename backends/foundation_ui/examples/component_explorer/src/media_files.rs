@@ -43,6 +43,7 @@ pub const MEDIA_FILES: &[&str] = &[
     "folder.svg",
     "folder-open.svg",
     "calendar.svg",
+    "rotate-cw.svg",
     "chevron-right.svg",
     "chevron-left.svg",
     "star-fill.svg",

@@ -84,6 +84,11 @@ Native views use the host time zone. WebAssembly uses Coordinated Universal Time
 
 The 39 examples run in both modes. The 11 integration checks and two signed session checks cover separate outcomes.
 
+## Button icons on 21 December 2026
+
+The fixed-width test font adds a line to the Icons example. Use platform fonts for reference geometry.
+Read the result of each input from the previous step. A focus request changes the view during a check.
+
 ## Workspace recovery on 21 December 2026
 
 The twelve archived images show the opening views. A selection count alone cannot show whether the menu lists Notes once.
@@ -1370,3 +1375,15 @@ Send the public page name without a signature on first contact. The server valid
 An empty signature still requests verification. This caused three test failures until the fixture omitted the signature.
 The restart check delays an old reply. The new page stays visible after that reply arrives.
 The desktop binary contains its native theme. Restart the desktop when that theme changes.
+
+## Chart Replay on 21 December 2026
+
+A named scroll view can still lack a retained handle. Six motion checks first fail with `Missing offset`.
+Keep the Replay button outside the view and retain the scroll position when the panel content changes.
+The lower scroll limit can put a plot above the viewport. Check visibility before using a drawing measurement.
+
+## Chart card heights on 21 December 2026
+
+The chart data table previously increased the Visitors card height to 6246 points.
+Keep a complete accessible alternative outside the visible drawing layout.
+A 15-point inset lets a second card fit at 607 points. Measure both insets at each column change.

@@ -35,6 +35,9 @@ use super::{
 
 mod carousel_gallery;
 mod description_gallery;
+mod chart_card;
+mod chart_replay;
+pub(crate) use chart_replay::chart_toolbar;
 
 #[path = "image.rs"]
 mod image;
@@ -90,6 +93,7 @@ pub(super) struct State {
     multiple: bool,
     chart_increased: bool,
     description: description_gallery::Gallery,
+    chart_generation: u64,
     description_vertical: bool,
     description_bordered: bool,
     icon_alternate: bool,
@@ -171,6 +175,7 @@ impl Family for Visuals {
                 state.vertical_carousel = false;
                 state.multiple = false;
             }
+            ("Chart", "replay") => state.chart_generation = state.chart_generation.wrapping_add(1),
             ("Chart", "update") => state.chart_increased = true,
             ("Chart", "reset") => state.chart_increased = false,
             ("DescriptionList", "vertical") => {
@@ -229,7 +234,8 @@ fn render<const SERVER: bool>(
         "Badge" => badge::<SERVER>(state, ctx, detail),
         "Carousel" if detail => return state.examples.render::<SERVER>(ctx),
         "Carousel" => carousel_preview::<SERVER>(state, ctx),
-        "Chart" => chart::<SERVER>(state, ctx, detail),
+        "Chart" if detail => return chart::<SERVER>(state, ctx, true),
+        "Chart" => chart::<SERVER>(state, ctx, false),
         "DescriptionList" if detail => return state.description.render::<SERVER>(ctx),
         "DescriptionList" => descriptions::<SERVER>(state, ctx),
         "Icon" => icon::<SERVER>(state, ctx, detail),
@@ -979,7 +985,9 @@ fn chart<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
         BarValue::new("chart-adjustment", "Adjustment", -3),
     ]);
     if detail {
-        return chart_families(tuesday, signed);
+        let mut gallery = chart_families(tuesday, signed);
+        chart_replay::animate(&mut gallery, state.chart_generation);
+        return gallery;
     }
     let update = b::<SERVER>(
         "Chart",
@@ -990,19 +998,11 @@ fn chart<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
     foundation_ui_runtime::html! { <Stack spacing="8">{signed}{update}{reset}</Stack> }
 }
 
-fn chart_card(key: &str, sample: Html) -> Html {
-    let id = format!("chart-{key}-card");
-    foundation_ui_runtime::html! { <Stack id={id} class="explorer-chart-case" spacing="8">{sample}</Stack> }
-}
+use chart_card::chart_card;
 
 fn chart_group(first: &str, cards: Vec<Html>) -> Html {
     let id = format!("chart-{first}-group");
-    let class = if cards.len() == 1 {
-        "explorer-story-group"
-    } else {
-        "explorer-chart-cases"
-    };
-    foundation_ui_runtime::html! { <Stack id={id} class={class}>{cards}</Stack> }
+    foundation_ui_runtime::html! { <Stack id={id} class="explorer-chart-cases" axis="horizontal">{cards}</Stack> }
 }
 
 fn chart_families(tuesday: u32, signed: Html) -> Html {
@@ -1065,8 +1065,14 @@ fn chart_families(tuesday: u32, signed: Html) -> Html {
     );
     let flows = annual_charts();
     foundation_ui_runtime::html! {
-        <Stack class="explorer-story-group" spacing="16">
-            {stacked}{pies}{radars}{bars}{lines}{areas}{candles}{flows}
+        <Stack class="chart-families" spacing="16">
+            {stacked}{pies}
+            <Stack class="chart-rule"/>{radars}
+            <Stack class="chart-rule"/>{bars}
+            <Stack class="chart-rule"/>{lines}
+            <Stack class="chart-rule"/>{areas}
+            <Stack class="chart-rule"/>{candles}
+            <Stack class="chart-rule"/>{flows}
         </Stack>
     }
 }
@@ -1200,28 +1206,27 @@ fn bar_cards(tuesday: u32, signed: Html) -> Html {
     use BarOrigin::{Bottom, Left, Right, Top};
     let bar = |key: &str, title: &str, origin, fill| {
         let id = format!("chart-{key}");
-        let sign = if key == "bar-negative" { -1 } else { 1 };
         let sample = BarChart::new(id.clone(), format!("{id}-summary"), title.to_owned())
             .with_style(origin, fill, key == "bar-rounded")
             .render(&[
-                BarValue::new(format!("{id}-mon"), "Monday", sign * 4),
-                BarValue::new(format!("{id}-tue"), "Tuesday", sign * i64::from(tuesday)),
-                BarValue::new(format!("{id}-wed"), "Wednesday", sign * 5),
+                BarValue::new(format!("{id}-mon"), "Monday", 4),
+                BarValue::new(format!("{id}-tue"), "Tuesday", i64::from(tuesday)),
+                BarValue::new(format!("{id}-wed"), "Wednesday", 5),
             ]);
         chart_card(key, sample)
     };
     chart_group(
         "bar",
         vec![
-            bar("bar", "Daily visits", Left, Solid),
+            chart_replay::monthly("bar"),
             chart_card("signed", signed),
-            traffic_card("stacked", "Stacked visits", tuesday),
-            bar("bar-rounded", "Rounded bars", Bottom, Solid),
+            chart_replay::devices(),
+            chart_replay::monthly("bar-rounded"),
             bar("bar-bottom", "Bottom aligned", Bottom, Solid),
             bar("bar-top", "Top aligned", Top, Solid),
             bar("bar-left", "Left aligned", Left, Solid),
             bar("bar-right", "Right aligned", Right, Solid),
-            bar("bar-negative", "Negative adjustments", Left, Solid),
+            chart_replay::monthly("bar-negative"),
             bar("bar-gradient-bottom", "Bottom gradient", Bottom, Gradient),
             bar("bar-gradient-top", "Top gradient", Top, Gradient),
             bar("bar-gradient-left", "Left gradient", Left, Gradient),

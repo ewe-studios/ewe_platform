@@ -6,9 +6,9 @@ use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase}
 use crate::{
     button::variants::protocol::{
         ButtonSize, ButtonVariantsPanel, Control, Example, GalleryOption, GroupChoice, InputResult,
-        Key, Progress, Text, Variant,
+        Key, Progress, Ring, Text, Variant,
     },
-    simulated_button::{click, open_gallery},
+    simulated_button::{click, open_gallery, Rect, Section},
 };
 
 pub(crate) const REVIEW_WIDTHS: [f32; 2] = [1320., 640.];
@@ -25,24 +25,26 @@ impl DesktopButtonVariants {
     }
 }
 
-pub(crate) fn show_choices(desktop: &mut HeadlessDesktop, control: Control) {
+pub(crate) fn show_choices(desktop: &mut HeadlessDesktop, control: Control) -> bool {
     let menu = match control {
         Control::Option(_) => "button-options",
         Control::Size(_) => "story-size",
-        _ => return,
+        _ => return true,
     };
     if desktop.named_bounds(control_name(control)).is_none() {
-        assert!(desktop.enter_named(menu), "Open {menu}");
+        let accepted = desktop.enter_named(menu);
         desktop.redraw();
+        return accepted;
     }
+    true
 }
 
 impl ButtonVariantsPanel for DesktopButtonVariants {
-    fn focus(&mut self, control: Control) -> impl Future<Output = InputResult> {
-        ready(self.0.focus_named(control_name(control)).into())
+    fn focus(&mut self, control: Control) -> InputResult {
+        self.0.focus_named(control_name(control)).into()
     }
 
-    fn press(&mut self, key: Key) -> impl Future<Output = ()> {
+    fn press(&mut self, key: Key) {
         self.0.press_key(match key {
             Key::Enter => "enter",
             Key::Space => "space",
@@ -50,59 +52,67 @@ impl ButtonVariantsPanel for DesktopButtonVariants {
             Key::ShiftTab => "shift-tab",
         });
         self.0.redraw();
-        ready(())
     }
 
-    fn enter(&mut self, control: Control) -> impl Future<Output = InputResult> {
-        show_choices(&mut self.0, control);
+    fn enter(&mut self, control: Control) -> InputResult {
+        if !show_choices(&mut self.0, control) {
+            return InputResult::Rejected;
+        }
         let accepted = self.0.enter_named(control_name(control));
         self.0.redraw();
-        ready(accepted.into())
+        accepted.into()
     }
 
-    fn invoke(&mut self, control: Control) -> impl Future<Output = InputResult> {
+    fn invoke(&mut self, control: Control) -> InputResult {
         let invoked = self.0.invoke_named(control_name(control));
         self.0.redraw();
-        ready(invoked.into())
+        invoked.into()
     }
 
-    fn reveal_final_example(&mut self) -> impl Future<Output = ()> {
+    fn reveal_final_example(&mut self) {
         scroll_to_final_example(&mut self.0);
-        ready(())
     }
 
-    fn click_final_example(&mut self) -> impl Future<Output = ()> {
+    fn click_final_example(&mut self) {
         click(
             &mut self.0,
             control_name(Control::Example(Example::CustomOutlineWithIcon)),
         );
-        ready(())
     }
 
-    fn is_focused(&mut self, control: Control) -> impl Future<Output = bool> {
-        ready(self.0.focused_name().as_deref() == Some(control_name(control)))
+    fn is_focused(&mut self, control: Control) -> bool {
+        self.0.focused_name().as_deref() == Some(control_name(control))
     }
 
-    fn selection(&mut self, control: Control) -> impl Future<Output = Option<bool>> {
-        show_choices(&mut self.0, control);
-        ready(self.0.selected_flag(control_name(control)))
+    fn surface_error(&self) -> Option<String> {
+        self.0.surface_error()
+    }
+    fn open_choices(&mut self, control: Control) -> bool {
+        show_choices(&mut self.0, control)
+    }
+    fn show_progress(&mut self, value: Progress) {
+        reveal_ring(&mut self.0, value);
+    }
+    fn ring(&mut self, value: Progress) -> Ring {
+        read_ring(&mut self.0, value)
+    }
+    fn selection(&mut self, control: Control) -> Option<bool> {
+        self.0.selected_flag(control_name(control))
     }
 
-    fn text(&mut self, text: Text) -> impl Future<Output = Option<String>> {
-        if let Text::Label(Control::Progress(value)) = text {
-            return ready(Some(progress_percentage(&mut self.0, value)));
-        }
+    fn text(&mut self, text: Text) -> Option<String> {
         let name = match text {
+            Text::Title => "panel-title",
             Text::Label(control) => control_name(control),
             Text::LastAction => "button-demo-last-action",
             Text::ExampleCount => "button-demo-activation-count",
         };
-        ready(self.0.named_text(name))
+        self.0.named_text(name)
     }
 }
 
 /// Read the percentage from the painted arc. The adjacent caption is always Installing...
-pub(crate) fn progress_percentage(d: &mut HeadlessDesktop, value: Progress) -> String {
+fn reveal_ring(d: &mut HeadlessDesktop, value: Progress) {
     let ring = format!("{}-ring", control_name(Control::Progress(value)));
     let target = d.named_bounds(&ring).unwrap();
     let viewport = d.named_bounds("panel-detail-scroll").unwrap();
@@ -110,19 +120,11 @@ pub(crate) fn progress_percentage(d: &mut HeadlessDesktop, value: Progress) -> S
         "panel-detail-scroll",
         viewport.center().y - target.center().y,
     );
+}
+fn read_ring(d: &mut HeadlessDesktop, value: Progress) -> Ring {
+    let ring = format!("{}-ring", control_name(Control::Progress(value)));
+    let viewport = d.named_bounds("panel-detail-scroll").unwrap();
     let center = d.named_bounds(&ring).unwrap().center();
-    assert!(viewport.contains(&center));
-    let color = match (value, d.is_dark()) {
-        (Progress::Percent25, true)
-        | (Progress::Percent35 | Progress::Percent68 | Progress::Percent85, false) => 0x1717_17ff,
-        (Progress::Percent25, false) => 0xfafa_faff,
-        _ => 0xf5f5_f5ff,
-    };
-    assert_eq!(d.plot_mark_color(&ring, "fill"), Some(color));
-    assert_eq!(
-        d.plot_mark_color(&ring, "track"),
-        Some((color & 0xffff_ff00) | 0x33)
-    );
     let points = d.plot_mark_points(&ring, "fill").unwrap();
     let angles = points
         .iter()
@@ -132,7 +134,13 @@ pub(crate) fn progress_percentage(d: &mut HeadlessDesktop, value: Progress) -> S
         .windows(2)
         .map(|w| (w[1] - w[0]).rem_euclid(std::f32::consts::TAU))
         .sum();
-    format!("{:.0}%", 100. * sweep / std::f32::consts::TAU)
+    Ring {
+        percentage: format!("{:.0}%", 100. * sweep / std::f32::consts::TAU),
+        visible: viewport.contains(&center),
+        dark: d.is_dark(),
+        fill: d.plot_mark_color(&ring, "fill"),
+        track: d.plot_mark_color(&ring, "track"),
+    }
 }
 
 pub(crate) fn scroll_to_final_example(desktop: &mut HeadlessDesktop) {
@@ -252,7 +260,7 @@ use std::collections::BTreeMap;
 
 /// Read the actual view and the drawing commands from the same delivery.
 pub(crate) struct Gallery {
-    pub(crate) view: DesktopView,
+    view: DesktopView,
     drawings: BTreeMap<u32, Drawing>,
 }
 
@@ -303,11 +311,11 @@ impl Gallery {
         Self { view, drawings }
     }
 
-    pub(crate) fn node(&self, name: &str) -> &DesktopNode {
+    fn node(&self, name: &str) -> &DesktopNode {
         find(self.view.root(), name)
     }
 
-    pub(crate) fn drawing(&self, name: &str) -> &Drawing {
+    fn drawing(&self, name: &str) -> &Drawing {
         self.drawings
             .get(&self.node(name).id())
             .unwrap_or_else(|| panic!("Read drawing {name}"))
@@ -350,14 +358,13 @@ fn face_fill(desktop: &mut HeadlessDesktop, name: &str) -> gpui::Rgba {
 }
 
 /// Read the five frames before any assertions about the colors.
-pub(crate) fn custom_pointer_fills(desktop: &mut HeadlessDesktop, name: &str) -> [gpui::Rgba; 5] {
+pub(crate) fn custom_pointer_fills(desktop: &mut HeadlessDesktop, name: &str) -> PointerSamples {
     scroll_to_final_example(desktop);
     let viewport = desktop.named_bounds("panel-detail-scroll").unwrap();
     let bounds = desktop.named_bounds(name).unwrap();
     let inside = bounds.center();
     let outside = point(inside.x, bounds.top() - px(8.));
-    assert!(viewport.contains(&inside) && viewport.contains(&outside));
-    assert!(!bounds.contains(&outside));
+
     desktop.pointer_hover(outside);
     let idle = face_fill(desktop, name);
     desktop.pointer_hover(inside);
@@ -368,80 +375,192 @@ pub(crate) fn custom_pointer_fills(desktop: &mut HeadlessDesktop, name: &str) ->
     let released = face_fill(desktop, name);
     desktop.pointer_hover(outside);
     let exited = face_fill(desktop, name);
-    [idle, hover, held, released, exited]
+    PointerSamples {
+        colors: [idle, hover, held, released, exited].map(channels),
+        both_in_view: viewport.contains(&inside) && viewport.contains(&outside),
+        exit_inside: bounds.contains(&outside),
+    }
 }
 
-/// Check the complete source of each symbol against the reference artwork.
-pub(crate) fn verify_symbol(source: &str, asset: &str, path: &std::path::Path) {
-    let served = if asset == "search" {
-        "button-search"
-    } else {
-        asset
-    };
-    assert_eq!(source, format!("/explorer-media/{served}.svg"));
+pub(crate) struct Artwork {
+    pub source: String,
+    pub contours: Vec<u8>,
+}
+pub(crate) fn kit_art(asset: &str) -> Vec<u8> {
     let reference = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../.workbenches/foundation_ui_platforms/design/kit-icons")
         .join(format!("{asset}.svg"));
-    assert_eq!(
-        std::fs::read(path).unwrap(),
-        std::fs::read(reference).unwrap(),
-        "{asset} contours and stroke"
-    );
+    std::fs::read(reference).expect("Read the approved symbol")
 }
-
-pub(crate) fn verify_source(node: &DesktopNode, asset: &str) {
-    let source = node.image_source().expect("Read icon source");
+fn artwork(node: &DesktopNode) -> Artwork {
+    let source = node
+        .image_source()
+        .expect("Read the icon source")
+        .to_owned();
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("web")
         .join(source.trim_start_matches('/'));
-    verify_symbol(source, asset, &path);
+    Artwork {
+        source,
+        contours: std::fs::read(path).expect("Read the delivered symbol"),
+    }
+}
+pub(crate) struct PaintedSymbol {
+    pub artwork: Artwork,
+    pub color: [f32; 4],
+    pub rotation: f32,
+    pub offset: [f32; 2],
+    pub in_mask: bool,
+}
+pub(crate) struct PointerSamples {
+    pub colors: [[f32; 4]; 5],
+    pub both_in_view: bool,
+    pub exit_inside: bool,
 }
 
-pub(crate) const GLYPHS: [&str; 6] = ["search", "info", "close", "search", "search", "arrow-left"];
-
-pub(crate) struct IconArtwork {
-    surface: String,
-}
-
-impl IconArtwork {
-    pub(crate) fn new(button: &str, loading: bool) -> Self {
+impl DesktopButtonVariants {
+    pub(crate) async fn review(server: bool, width: f32) -> Self {
+        Self(crate::simulated_button::open(server, width).await)
+    }
+    pub(crate) fn title(&mut self) -> Option<String> {
+        self.0.named_text("panel-title")
+    }
+    pub(crate) fn use_reference_window(&mut self) {
+        self.0.resize(size(px(1141.), px(1399.)));
+    }
+    pub(crate) fn return_to_top(&mut self) {
+        self.0.scroll_to_offset("panel-detail-scroll", px(0.));
+        self.0.redraw();
+    }
+    pub(crate) fn dark(&mut self) -> bool {
+        self.0.is_dark()
+    }
+    pub(crate) fn change_theme(&mut self) -> bool {
+        let result = self.0.enter_named("catalog-theme");
+        self.0.redraw();
+        result
+    }
+    pub(crate) fn options(&mut self) -> bool {
+        let result = self.0.enter_named("button-options");
+        self.0.redraw();
+        result
+    }
+    pub(crate) fn toolbar(&mut self) -> [(Option<String>, Rect); 2] {
+        ["story-size", "button-options"].map(|id| (self.0.named_text(id), self.bounds(id).into()))
+    }
+    fn bounds(&self, id: &str) -> gpui::Bounds<gpui::Pixels> {
+        self.0
+            .named_bounds(id)
+            .unwrap_or_else(|| panic!("Measure {id}"))
+    }
+    pub(crate) fn face(&self, c: Control) -> Rect {
+        self.bounds(control_name(c)).into()
+    }
+    pub(crate) fn glyph(&self, c: Control) -> Option<Rect> {
+        self.0
+            .named_bounds(&format!("{}-glyph", control_name(c)))
+            .map(Rect::from)
+    }
+    pub(crate) fn busy(&self, c: Control) -> Option<Rect> {
+        self.0
+            .named_bounds(&format!("{}-busy", control_name(c)))
+            .map(Rect::from)
+    }
+    pub(crate) fn viewport(&self) -> Rect {
+        self.bounds("panel-detail-scroll").into()
+    }
+    pub(crate) fn section(&self, key: Section) -> Rect {
+        self.bounds(&format!("button-section-{}", key.key())).into()
+    }
+    pub(crate) fn label(&mut self, c: Control) -> Option<String> {
+        self.0.named_text(control_name(c))
+    }
+    pub(crate) fn mark(&self, c: Control) -> Option<String> {
+        self.0.named_menu_mark(control_name(c))
+    }
+    pub(crate) fn tint(&mut self, c: Control) -> Option<String> {
+        self.0.named_text_color(control_name(c))
+    }
+    pub(crate) fn expanded(&self, c: Control) -> bool {
+        self.0.named_expanded(control_name(c)).unwrap_or(false)
+    }
+    pub(crate) fn controls(&self) -> serde_json::Value {
+        let mut tree: serde_json::Value =
+            serde_json::from_str(&self.0.current_accessibility_tree().unwrap()).unwrap();
+        tree["frame"]["rendered_at"] = serde_json::Value::Null;
+        tree
+    }
+    pub(crate) fn shadow_layers(&mut self, c: Control) -> Vec<f32> {
+        self.0.redraw();
+        let scale = self.0.scale_factor();
+        let face = self.bounds(control_name(c)).scale(scale);
+        let mut layers = self
+            .0
+            .painted_shadows()
+            .into_iter()
+            .filter(|s| face.contains(&s.shape_bounds.center()))
+            .map(|s| s.blur_radius.0 / scale)
+            .collect::<Vec<_>>();
+        layers.sort_by(f32::total_cmp);
+        layers
+    }
+    pub(crate) fn hold(&mut self, c: Control) {
+        self.0.pointer_press(self.bounds(control_name(c)).center());
+    }
+    pub(crate) fn release(&mut self, c: Control) {
+        self.0
+            .pointer_release(self.bounds(control_name(c)).center());
+    }
+    pub(crate) fn pointer_samples(&mut self, c: Control) -> PointerSamples {
+        custom_pointer_fills(&mut self.0, control_name(c))
+    }
+    pub(crate) fn symbol(&mut self, c: Control, loading: bool) -> PaintedSymbol {
         let suffix = if loading { "busy" } else { "glyph" };
-        Self {
-            surface: format!("{button}-{suffix}"),
+        let id = format!("{}-{suffix}", control_name(c));
+        let path = self
+            .0
+            .resolved_image_path(&id)
+            .expect("Resolve the painted symbol");
+        let source = self.0.image_source(&id).expect("Read the painted symbol");
+        let artwork = Artwork {
+            source,
+            contours: std::fs::read(path.as_ref()).expect("Read symbol contours"),
+        };
+        let target = self.bounds(&id).scale(self.0.scale_factor()).center();
+        let distance = |sprite: &gpui::MonochromeSprite| {
+            let p = sprite.bounds.center();
+            (target.x.0 - p.x.0).hypot(target.y.0 - p.y.0)
+        };
+        let sprite = self
+            .0
+            .painted_monochrome_sprites()
+            .into_iter()
+            .min_by(|a, b| distance(a).total_cmp(&distance(b)))
+            .expect("Read painted sprites");
+        let center = sprite.bounds.center();
+        let matrix = sprite.transformation.rotation_scale;
+        PaintedSymbol {
+            artwork,
+            color: channels(sprite.color.into()),
+            rotation: matrix[1][0].atan2(matrix[0][0]),
+            offset: [center.x.0 - target.x.0, center.y.0 - target.y.0],
+            in_mask: sprite.content_mask.bounds.contains(&center),
         }
     }
-
-    pub(crate) fn is_visible(&self, d: &HeadlessDesktop) -> bool {
-        d.named_bounds(&self.surface).is_some()
+    pub(crate) fn paint(&mut self, c: Control) -> IconFace {
+        icon_face(&mut self.0, control_name(c))
     }
-
-    pub(crate) fn bounds(&self, d: &HeadlessDesktop) -> gpui::Bounds<gpui::Pixels> {
-        d.named_bounds(&self.surface)
-            .unwrap_or_else(|| panic!("Measure {}", self.surface))
+    pub(crate) fn scale(&mut self) -> f32 {
+        self.0.scale_factor()
     }
-
-    pub(crate) fn sprite(&self, d: &mut HeadlessDesktop, asset: &str) -> gpui::MonochromeSprite {
-        let path = d
-            .resolved_image_path(&self.surface)
-            .expect("Resolve painted image");
-        verify_symbol(
-            &d.image_source(&self.surface).unwrap(),
-            asset,
-            path.as_ref(),
-        );
-        let target = self.bounds(d).scale(d.scale_factor()).center();
-        d.painted_monochrome_sprites()
-            .into_iter()
-            .find(|sprite| {
-                let center = sprite.bounds.center();
-                (center.x.0 - target.x.0).abs() <= 1.
-                    && (center.y.0 - target.y.0).abs() <= 1.
-                    && sprite.content_mask.bounds.contains(&center)
-            })
-            .unwrap_or_else(|| panic!("Paint {} at {target:?}", self.surface))
+    pub(crate) fn roles(&self) -> Vec<(String, String, bool)> {
+        icon_roles(&self.0)
+    }
+    pub(crate) fn advance(&mut self, millis: u64) {
+        self.0
+            .advance_animation(std::time::Duration::from_millis(millis));
     }
 }
-
 impl Gallery {
     fn icon_content(&self, button: &str) -> Vec<&DesktopNode> {
         let nodes = visible(self.node("button-section-icon-only"));
@@ -499,8 +618,10 @@ pub(crate) struct IconButton {
 }
 
 pub(crate) struct IconFace {
-    pub(crate) fills: Vec<gpui::Rgba>,
-    pub(crate) edges: Vec<(gpui::Rgba, [gpui::ScaledPixels; 4])>,
+    pub clips: Vec<(f32, bool)>,
+    pub area: f32,
+    pub(crate) fills: Vec<[f32; 4]>,
+    pub(crate) edges: Vec<([f32; 4], [f32; 4])>,
 }
 
 /// A transparent ghost can omit its background quad entirely.
@@ -510,10 +631,13 @@ pub(crate) fn icon_face(desktop: &mut HeadlessDesktop, name: &str) -> IconFace {
         .expect("Measure icon button")
         .scale(desktop.scale_factor());
     let mut face = IconFace {
+        clips: Vec::new(),
+        area: bounds.size.width.0 * bounds.size.height.0,
         fills: Vec::new(),
         edges: Vec::new(),
     };
-    let mut clips = Vec::new();
+
+    let mut pieces = Vec::new();
     for quad in desktop
         .painted_quads()
         .into_iter()
@@ -523,12 +647,11 @@ pub(crate) fn icon_face(desktop: &mut HeadlessDesktop, name: &str) -> IconFace {
         if fill.a > 0. {
             // The renderer splits a rounded face into separate clipping regions.
             let clip = bounds.intersect(&quad.content_mask.bounds);
-            assert!(!clip.is_empty());
-            for previous in &clips {
-                assert!(clip.intersect(previous).is_empty());
-            }
-            clips.push(clip);
-            let color = gpui::Rgba::from(fill);
+            let overlaps = pieces.iter().any(|other| !clip.intersect(other).is_empty());
+            face.clips
+                .push((clip.size.width.0 * clip.size.height.0, overlaps));
+            pieces.push(clip);
+            let color = channels(fill.into());
             if !face.fills.contains(&color) {
                 face.fills.push(color);
             }
@@ -536,19 +659,11 @@ pub(crate) fn icon_face(desktop: &mut HeadlessDesktop, name: &str) -> IconFace {
         let w = quad.border_widths;
         let edges = [w.left, w.right, w.top, w.bottom];
         if quad.border_color.a > 0. && edges.iter().any(|width| *width != gpui::ScaledPixels(0.)) {
-            let edge = (quad.border_color.into(), edges);
+            let edge = (channels(quad.border_color.into()), edges.map(|edge| edge.0));
             if !face.edges.contains(&edge) {
                 face.edges.push(edge);
             }
         }
-    }
-    if !clips.is_empty() {
-        let covered: f32 = clips.iter().map(|b| b.size.width.0 * b.size.height.0).sum();
-        let area = bounds.size.width.0 * bounds.size.height.0;
-        assert!(
-            (area - covered).abs() <= area * f32::EPSILON,
-            "{name} clipped"
-        );
     }
     face
 }
@@ -560,13 +675,11 @@ pub(crate) fn icon_roles(desktop: &HeadlessDesktop) -> Vec<(String, String, bool
         let node = &tree["nodes"][id];
         let aria = &node["aria"];
         if let Some(label) = aria["label"].as_str() {
-            if matches!(label, "Search" | "Info" | "Close" | "Back") {
-                items.push((
-                    label.to_owned(),
-                    aria["role"].as_str().unwrap_or_default().to_owned(),
-                    aria["disabled"].as_bool().unwrap_or(false),
-                ));
-            }
+            items.push((
+                label.to_owned(),
+                aria["role"].as_str().unwrap_or_default().to_owned(),
+                aria["disabled"].as_bool().unwrap_or(false),
+            ));
         }
         if let Some(children) = node["children"].as_array() {
             for child in children {
@@ -582,86 +695,181 @@ pub(crate) fn icon_roles(desktop: &HeadlessDesktop) -> Vec<(String, String, bool
     .unwrap();
     let mut items = Vec::new();
     visit(&tree, tree["root"].as_str().unwrap(), &mut items);
-    // The Variants section also contains Info. Start with the first Search in the icon row.
-    let start = items
-        .iter()
-        .position(|item| item.0 == "Search")
-        .expect("Read Search");
-    items.into_iter().skip(start).take(6).collect()
+    items
 }
 
-/// Internal diagnostics for the current native Button transport.
-mod icon_transport {
-    use super::*;
-    use foundation_core::valtron::valtron_test;
-    use foundation_ui_wire::NodeKind;
+pub(crate) enum Content<'a> {
+    Symbol(Artwork),
+    Label(&'a str),
+}
+pub(crate) struct SectionCopy<'a> {
+    pub headings: Vec<&'a str>,
+    pub buttons: Vec<(&'a str, bool)>,
+}
+#[derive(Clone, Copy)]
+pub(crate) enum Segment {
+    Start([f32; 2]),
+    Line([f32; 2]),
+    Other,
+}
+pub(crate) struct DeliveredRing<'a> {
+    pub cells: Vec<&'a str>,
+    pub interactive: bool,
+    pub paths: Vec<Vec<Segment>>,
+}
+pub(crate) struct TransportFace<'a> {
+    pub position: Option<usize>,
+    pub label: Option<&'a str>,
+    pub enabled: bool,
+    pub command: bool,
+    pub content_trigger: bool,
+    pub images: Vec<(bool, Artwork)>,
+    pub captions: Vec<&'a str>,
+}
+fn has_class(node: &DesktopNode, class: &str) -> bool {
+    node.classes().split_whitespace().any(|c| c == class)
+}
+impl Gallery {
+    pub(crate) fn title(&self) -> Option<&str> {
+        self.node("panel-title").text()
+    }
+    pub(crate) fn description(&self) -> Option<&str> {
+        self.node("panel-description").text()
+    }
+    pub(crate) fn sections(&self) -> Vec<Section> {
+        visible(self.node("button-demo-gallery"))
+            .into_iter()
+            .filter(|n| has_class(n, "button-demo-section"))
+            .map(|n| Section::from_key(n.name().unwrap().strip_prefix("button-section-").unwrap()))
+            .collect()
+    }
+    pub(crate) fn toolbar(&self) -> Vec<&str> {
+        visible(self.node("button-demo-gallery"))
+            .into_iter()
+            .take_while(|n| !has_class(n, "button-demo-section"))
+            .filter_map(DesktopNode::text)
+            .filter(|s| !s.is_empty())
+            .collect()
+    }
+    pub(crate) fn copy(&self, section: Section) -> SectionCopy<'_> {
+        let items = visible(self.node(&format!("button-section-{}", section.key())));
+        let headings = items
+            .iter()
+            .filter(|n| {
+                has_class(n, "button-demo-heading") || has_class(n, "button-demo-description")
+            })
+            .map(|n| n.text().unwrap())
+            .collect();
+        let buttons = items
+            .iter()
+            .filter(|n| n.kind() == foundation_ui_wire::NodeKind::BUTTON)
+            .map(|n| (n.text().unwrap(), n.tap_action().is_some()))
+            .collect();
+        SectionCopy { headings, buttons }
+    }
+    pub(crate) fn content(&self, section: Section) -> Vec<Content<'_>> {
+        visible(self.node(&format!("button-section-{}", section.key())))
+            .into_iter()
+            .filter(|n| {
+                !has_class(n, "button-demo-heading")
+                    && !has_class(n, "button-demo-description")
+                    && !has_class(n, "button-with-content-trigger")
+            })
+            .filter_map(|n| {
+                if n.kind() == foundation_ui_wire::NodeKind::IMAGE {
+                    Some(Content::Symbol(artwork(self.node(n.name().unwrap()))))
+                } else {
+                    n.text().filter(|s| !s.is_empty()).map(Content::Label)
+                }
+            })
+            .collect()
+    }
+    pub(crate) fn ring_order(&self) -> Vec<&str> {
+        visible(self.node("button-section-progress"))
+            .into_iter()
+            .filter_map(DesktopNode::name)
+            .filter_map(|n| n.strip_prefix("progress-button-"))
+            .filter(|n| !n.ends_with("-ring"))
+            .collect()
+    }
+    pub(crate) fn ring(&self, index: &str) -> DeliveredRing<'_> {
+        let nodes = visible(self.node(&format!("progress-button-{index}")));
+        let cells = nodes
+            .iter()
+            .filter_map(|n| {
+                if n.kind() == foundation_ui_wire::NodeKind::DRAWING_SURFACE {
+                    Some("ring")
+                } else {
+                    n.text().filter(|s| !s.is_empty())
+                }
+            })
+            .collect();
+        DeliveredRing {
+            cells,
+            interactive: nodes.iter().any(|n| n.tap_action().is_some()),
+            paths: self
+                .drawing(&format!("progress-button-{index}-ring"))
+                .marks
+                .iter()
+                .map(|mark| {
+                    mark.commands
+                        .iter()
+                        .map(|cmd| {
+                            use foundation_ui_wire::drawing::DrawingCommand;
+                            match cmd {
+                                DrawingCommand::Move(p) => Segment::Start(*p),
+                                DrawingCommand::Line(p) => Segment::Line(*p),
+                                _ => Segment::Other,
+                            }
+                        })
+                        .collect()
+                })
+                .collect(),
+        }
+    }
+    pub(crate) fn transport(&self, example: Example) -> TransportFace<'_> {
+        let id = control_name(Control::Example(example));
+        let node = self.node(id);
+        let position = visible(self.node("button-section-icon-only"))
+            .into_iter()
+            .filter(|n| n.kind() == foundation_ui_wire::NodeKind::BUTTON)
+            .position(|n| n.name() == Some(id));
+        let content = self.icon_content(id);
+        let glyph = format!("{id}-glyph");
+        let images = content
+            .iter()
+            .filter(|n| n.kind() == foundation_ui_wire::NodeKind::IMAGE)
+            .map(|n| (n.name() == Some(glyph.as_str()), artwork(n)))
+            .collect();
+        let captions = content
+            .iter()
+            .filter(|n| n.name() != Some(id))
+            .filter_map(|n| n.text())
+            .collect();
+        TransportFace {
+            position,
+            label: node.text(),
+            enabled: node.is_enabled(),
+            command: node.tap_action().is_some(),
+            content_trigger: has_class(node, "button-with-content-trigger"),
+            images,
+            captions,
+        }
+    }
+}
 
+mod icon_transport {
+    use crate::button::variants::gallery::transport;
+    use foundation_core::valtron::valtron_test;
     #[valtron_test]
     async fn icon_face_transport_local() {
-        check_faces(false).await;
+        transport(&super::Gallery::read(false).await);
     }
-
     #[valtron_test]
     async fn icon_face_transport_server() {
-        check_faces(true).await;
-    }
-
-    async fn check_faces(server: bool) {
-        use Example::*;
-        let g = Gallery::read(server).await;
-        for (slot, example) in [Search, Info, Close, SmallSearch, OutlineSearch, GhostBack]
-            .into_iter()
-            .enumerate()
-        {
-            check_transport(&g, slot, control_name(Control::Example(example)));
-        }
-    }
-
-    fn check_transport(g: &Gallery, slot: usize, button_id: &str) {
-        let section = visible(g.node("button-section-icon-only"));
-        let buttons: Vec<_> = section
-            .iter()
-            .filter(|node| node.kind() == NodeKind::BUTTON)
-            .collect();
-        assert_eq!(buttons.len(), 6);
-        let button = buttons[slot];
-        assert_eq!(button.name(), Some(button_id));
-        assert_eq!(
-            button.text(),
-            Some(["Search", "Info", "Close", "Search", "Search", "Back"][slot])
-        );
-        assert!(button.is_enabled(), "{button_id} must start enabled");
-        assert!(
-            button.tap_action().is_none(),
-            "The Kit example binds no command"
-        );
-        let face = section
-            .iter()
-            .find(|node| {
-                node.children()
-                    .iter()
-                    .any(|child| child.name() == Some(button_id))
-            })
-            .expect("Read the button face");
-        assert!(button
-            .classes()
-            .split_whitespace()
-            .any(|class| class == "button-with-content-trigger"));
-        let content = visible(face);
-        let images: Vec<_> = content
-            .iter()
-            .filter(|n| n.kind() == NodeKind::IMAGE)
-            .map(|n| n.name().unwrap())
-            .collect();
-        assert_eq!(images, [format!("{button_id}-glyph")]);
-        for child in content.into_iter().filter(|n| n.name() != Some(button_id)) {
-            assert!(
-                child.text().unwrap_or_default().is_empty(),
-                "Unexpected caption on {button_id}"
-            );
-        }
-        verify_source(g.node(images[0]), GLYPHS[slot]);
+        transport(&super::Gallery::read(true).await);
     }
 }
-
-use std::future::{ready, Future};
+fn channels(c: gpui::Rgba) -> [f32; 4] {
+    [c.r, c.g, c.b, c.a]
+}

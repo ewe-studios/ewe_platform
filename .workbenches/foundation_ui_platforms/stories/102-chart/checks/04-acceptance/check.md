@@ -58,3 +58,7 @@ This comparison checks source assertions. It does not record passing tests.
 
 Both conflicts concern the same 2025 tooltip. The 2025 value stays on one line. The 2024 value uses two lines.
 Keep the 38 pointer examples separate. Check the expected value for each card before testing pointer exit.
+
+## Chart Replay
+
+[Review the Replay checks and their limits](replay.md). The coverage table above describes the earlier draft.

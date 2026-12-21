@@ -214,6 +214,7 @@ impl<D: ChartPanel> GallerySteps<D> {
 
 pub(crate) struct GallerySteps<D> {
     gallery: D,
+    playback: Option<replay::Playback>,
     opening: Option<super::protocol::Opening>,
     first: Option<String>,
     focus: Option<Example>,
@@ -230,6 +231,7 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
     pub(crate) fn new(gallery: D) -> Self {
         Self {
             gallery,
+            playback: None,
             opening: None,
             first: None,
             focus: None,
@@ -381,3 +383,5 @@ fn expected_flow(report: AnnualReport, flow: Flow) -> &'static str {
 }
 
 mod geometry;
+
+mod replay;

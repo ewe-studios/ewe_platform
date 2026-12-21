@@ -1,0 +1,158 @@
+//! Keep Replay separate from the scrolling gallery and the editable visits preview.
+use super::{
+    chart_card, sample_actions, BarChart, BarFill, BarOrigin, BarValue, CartesianChart,
+    ChartCategory, ChartSeries, Ctx, Html, Visuals,
+};
+
+pub(crate) fn chart_toolbar<const SERVER: bool>(ctx: &Ctx) -> Html {
+    let label = foundation_i18n::text!(ctx, "Replay");
+    let face = foundation_ui_runtime::html! {
+        <Stack axis="horizontal" spacing="4" align="center">
+            <Image id="chart-replay-icon" class="decorative-icon icon-tint chart-action-ink" source="/explorer-media/rotate-cw.svg" width="14" height="14"/>
+            <Text id="chart-replay-label" class="chart-action-ink">{label.clone()}</Text>
+        </Stack>
+    };
+    let button = sample_actions::button::<SERVER, Visuals>("Chart", "replay", label)
+        .with_utility_classes("center-face chart-action")
+        .render_with_content(face, true);
+    foundation_ui_runtime::html! {<Stack axis="horizontal" id="chart-toolbar" class="chart-toolbar">{button}</Stack>}
+}
+
+// Each drawing restarts when its generation changes. The custom stack stays fully drawn.
+pub(super) fn animate(tree: &mut Html, generation: u64) {
+    if tree
+        .attributes
+        .iter()
+        .any(|(k, _)| k.name() == Some("drawing"))
+    {
+        let id = tree
+            .attributes
+            .iter()
+            .find(|(k, _)| k.name() == Some("id"))
+            .map_or("", |(_, v)| v.as_ref());
+        let kind = match id.trim_start_matches("chart-").trim_end_matches("-plot") {
+            "stacked" => return,
+            id if id.starts_with("pie") => "sweep",
+            id if id.starts_with("radar") => "radial",
+            "bar"
+            | "bar-negative"
+            | "bar-rounded"
+            | "bar-bottom"
+            | "bar-gradient-bottom"
+            | "bar-gradient-per-bar"
+            | "bar-gradient-diagonal" => "bottom",
+            "bar-top" | "bar-gradient-top" => "top",
+            "bar-left" | "bar-gradient-left" | "signed" => "left",
+            "bar-right" | "bar-gradient-right" => "right",
+            _ => "reveal",
+        };
+        tree.attributes.push((
+            "class".into(),
+            format!("draw-{kind} draw-cycle-{generation}").into(),
+        ));
+    }
+    for child in &mut tree.children {
+        animate(child, generation);
+    }
+}
+
+pub(super) fn monthly(key: &str) -> Html {
+    let revenue = [
+        38400, 40100, 43600, 46000, 47200, 47200, 45700, 47900, 52200, 54800, 57700, 61500,
+    ];
+    let expenses = [
+        29400, 35700, 35300, 41900, 41700, 48100, 36700, 48500, 44900, 42400, 43800, 45500,
+    ];
+    let signups = [437, 384, 409, 456, 493, 394, 438, 411, 462, 439, 524, 443];
+    let title = match key {
+        "bar" => "Monthly Revenue",
+        "bar-rounded" => "Signups",
+        "bar-negative" => "Net Cash Flow",
+        _ => unreachable!("The three monthly cards have a registered series"),
+    };
+    let id = format!("chart-{key}");
+    let values = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, month)| {
+        let amount = match key {
+            "bar-rounded" => signups[i],
+            "bar-negative" => revenue[i] - expenses[i],
+            _ => revenue[i],
+        };
+        let caption = if key == "bar-negative" {
+            format!("{month} {}", money(amount))
+        } else {
+            month.to_owned()
+        };
+        BarValue::new(
+            format!("{id}-{}", month.to_ascii_lowercase()),
+            caption,
+            amount,
+        )
+    })
+    .collect::<Vec<_>>();
+    let mut sample = BarChart::new(id.clone(), format!("{id}-summary"), title)
+        .with_style(BarOrigin::Bottom, BarFill::Solid, key == "bar-rounded")
+        .render(&values);
+    if key == "bar-negative" {
+        let net = values
+            .iter()
+            .enumerate()
+            .map(|(i, _)| revenue[i] - expenses[i])
+            .sum::<i64>();
+        let caption = format!("${}K", (net + 500) / 1000);
+        sample
+            .children
+            .push(foundation_ui_runtime::html! {<Text id="chart-yearly-net">{caption}</Text>});
+    }
+    chart_card(key, sample)
+}
+
+fn money(value: i64) -> String {
+    let sign = if value < 0 { "-" } else { "" };
+    format!("{sign}${}", value.unsigned_abs())
+}
+
+pub(super) fn devices() -> Html {
+    #[derive(serde::Deserialize)]
+    struct Device {
+        date: String,
+        desktop: u32,
+        mobile: u32,
+        tablet: u32,
+        watch: u32,
+    }
+    let days:Vec<Device>=serde_json::from_slice(include_bytes!("../../../../../../../.workbenches/foundation_ui_platforms/checks/desktop-chart-review/fixtures/daily-devices.json").as_slice()).expect("Read the daily device counts");
+    let week = &days[..8];
+    let dates = week
+        .iter()
+        .map(|day| ChartCategory::new(day.date.replace(' ', "-"), day.date.clone()))
+        .collect();
+    let series = ["Desktop", "Mobile", "Tablet", "Watch"].map(|name| {
+        let data = week
+            .iter()
+            .map(|day| {
+                f64::from(match name {
+                    "Desktop" => day.desktop,
+                    "Mobile" => day.mobile,
+                    "Tablet" => day.tablet,
+                    _ => day.watch,
+                })
+            })
+            .collect();
+        ChartSeries::new(
+            format!("chart-stacked-{}", name.to_ascii_lowercase()),
+            name,
+            data,
+        )
+    });
+    chart_card(
+        "stacked",
+        CartesianChart::new("chart-stacked", "Visitors by Device", dates)
+            .stacked_bars(&series)
+            .expect("Draw all four device types"),
+    )
+}

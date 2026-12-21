@@ -87,6 +87,10 @@ name = "explorer-media/calendar.svg"
 path = "explorer-media/calendar.svg"
 
 [[resource]]
+name = "explorer-media/rotate-cw.svg"
+path = "explorer-media/rotate-cw.svg"
+
+[[resource]]
 name = "explorer-media/chevron-right.svg"
 path = "explorer-media/chevron-right.svg"
 
