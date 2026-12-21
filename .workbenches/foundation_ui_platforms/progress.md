@@ -563,6 +563,8 @@ The Diff and Button stories now include their full options. Shimmer lists its te
 The [Kit audit](checks/explorer-coverage/kit-audit.md) identifies gaps in both menus, Settings, Table, Toolbar and Tree.
 Each updated plan links the original image and section measurements.
 The plans cover the existing examples. The implementation and desktop checks remain open.
+The base and style plans now link the same references for Native Menu, Settings, Table, Toolbar and Tree.
+[Native Menu](stories/23-native-menu/plans/03-story.md#deliver-the-host-menu) separates simulated requests from live system checks.
 
 ## Nested layout and time boundaries
 

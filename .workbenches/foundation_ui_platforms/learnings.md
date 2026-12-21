@@ -519,6 +519,8 @@ Read nested menus and distinguish the visible sender from the avatar name.
 
 The Native Menu builder and Open Menu share the Word Wrap setting. The Menu Items example has no Word Wrap command.
 For the long Menu example, scroll before opening More 99. Verify the duplicate Item 99 action.
+Table requests different Invoice widths. The reference shows the same visible spacing in both sections.
+Measure each result separately.
 
 ## Nested layout and time boundaries
 

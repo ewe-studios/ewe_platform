@@ -35,3 +35,16 @@ Use the [audit](../../../checks/explorer-coverage/kit-audit.md) and [gallery exa
 5. Start each case with a visible gallery. Use named targets and check local and signed server views.
 6. Keep setup, input and measurements in the driver. Compare observations only in explicit Then steps.
 7. Record the result of each example. Keep missing platform evidence open.
+
+## Deliver the host menu
+
+The [host support issue](https://github.com/ewe-studios/ewe_platform/issues/2927) tracks the missing popup operation.
+Keep the [original example](../../../design/explorer-review/reference/light/47-nativemenu.jpg) and the same command order on every supported host.
+
+1. Build a typed request from named entries, checks, disabled states and the trigger position.
+2. Use the receiving window to show the AppKit menu on macOS or the system popup on Windows.
+3. Dispatch only the selected enabled command. Dismissal sends no command.
+4. Follow the Kit fallback on hosts without native support. Report that result separately from native menu results.
+5. Inject a simulated host for the desktop cases. Check the requested anchor before the operating system adjusts placement.
+6. Verify native presentation on each supported platform. Keep missing live results open.
+7. Keep platform dependencies specific to their target. Use the shared workspace versions.
