@@ -502,3 +502,7 @@ Worker fix_doctor confirms the merge of pull request 2887 at 68de4cb74. The exte
 ## 122 · active
 
 Push check 50855060436 passes for affected packages. Worker fix_doctor starts full master audit 50868457745 for all packages at 68de4cb74. GitHub lists it as pending behind 50865458516. Check the result before any retry. Worker doctor_scope confirms no fresh root Cargo update for issue 447. Browser access remains unavailable. Keep all three external verification tasks pending.
+
+## 123 · active
+
+GitHub cancels full audit 50868457745 before any job starts. Push 50870952203 takes the pending slot. Worker fix_doctor records repeated cancellations in issue 2891. Preserve pending runs. Worker doctor_scope finds no new root Cargo security update for issue 447. Browser access remains unavailable. Keep the external tasks deferred.
