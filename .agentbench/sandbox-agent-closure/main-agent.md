@@ -510,3 +510,7 @@ GitHub cancels full audit 50868457745 before any job starts. Push 50870952203 ta
 ## 124 · active
 
 Worker fix_doctor opens pull request 2893 for issue 2891. GitHub queues run 50875806133. Seven event checks and 80 project tests pass. The local actionlint version rejects the queue key. Verify master queue behavior after merge. Worker doctor_scope confirms that issue 447 still needs a fresh root Cargo security result. Browser access remains unavailable. Keep external verification pending.
+
+## 125 · active
+
+GitHub cancels 50886312112 before jobs start. Pull request 2893 merges at 9555e3626. Worker fix_doctor starts full audit 50887156858 for all packages. The queue preserves earlier pushes. Check results before any retry. Separate packaging issue 2899 overlaps the manifest line in open pull request 2894. No duplicate edits. Worker doctor_scope cannot retry Dependabot alert 299 after the browser window changes. Issue 447 needs a fresh root Cargo result. Specification 92 has 16 of 18 conditions complete. Keep the three external checks deferred.
