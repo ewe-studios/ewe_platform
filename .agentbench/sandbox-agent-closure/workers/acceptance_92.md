@@ -65,3 +65,9 @@ Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md
 Feature 15 covers the original 17 issues and high-severity defects with direct sandbox or agent serving impact. Unrelated foundation_ui work cannot block acceptance. Issue #447 and the full master check remain open.
 
 Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md
+
+## 12 · blocked
+
+All 47 packages pass the public download and checksum checks. All 40 consumer calls compile with no override. Only the root dependency check for #447 and the full master run remain for Features 15 and 11.
+
+Evidence: specifications/92-sandbox-and-agent-rpc-closure/progress.md
