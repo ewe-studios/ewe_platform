@@ -1050,3 +1050,19 @@ GitHub confirms #2855 clean with zero changed files at b88c89f82. Draft #2874 ha
 ## 249 · active
 
 The owner requests a letsagent update. The foundation_ui checkout now uses ewe-skills 2.12.0. All 22 managed file hashes match. Both project hook settings stay unchanged. The registry retains 108 assignments and three active workers. No records are missing. Draft #2874 at 2bd742bec covers 94 of 96 Chart examples. Replay and narrow layout checks continue under #2868, #2869 and #2875. Native checks follow integration. Photo Gallery stays on hold. The checkout remains foundation_ui and the workbench remains foundation_ui_platforms. The shared pointer still names another workbench.
+
+## 250 · active
+
+The Chart sector and gradient branches now include their current bases. Pull requests #2851 and #2854 retain the verified Chart tree. Draft #2874 stays at 29686b8ab with 94 of 96 examples covered. The Replay worker checks the label and leader opacity separately. The narrow layout worker verifies flexible plot height. The desktop worker prepares the native comparison. Photo Gallery stays on hold.
+
+## 251 · active
+
+Verified Replay at af32e7136. Resize and native checks continue.
+
+## 252 · active
+
+Verified all 22 resize files remotely at 0b80d7e4e on draft #2874. Both modes pass narrow layout and Replay sweep. All 99 source mappings are complete. Native review and combined regression tests continue. The audit worker corrects #2878. The Mac linker warning has issue #2877. Photo Gallery stays on hold.
+
+## 253 · active
+
+The integrated build passes 14 of 16 cases. Annual caption positions fail in both modes under #2875. The Mac locked before native capture. All 1516 source and reference hashes match. Work continues on #2878 and #2875.
