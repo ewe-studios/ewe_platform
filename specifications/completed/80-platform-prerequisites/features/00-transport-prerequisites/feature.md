@@ -4,7 +4,7 @@ description: "Two small library fixes the hosts need: connectrpc keeps request e
 status: "completed"
 priority: "high"
 depends_on: ["specifications/84-context-injection"]
-part_of: "specifications/83-agent-rpc-serving-system/agent-rpc-architecture.md"
+part_of: "specifications/completed/83-agent-rpc-serving-system/agent-rpc-architecture.md"
 estimated_effort: "small"
 created: 2026-10-27
 last_updated: 2026-11-21

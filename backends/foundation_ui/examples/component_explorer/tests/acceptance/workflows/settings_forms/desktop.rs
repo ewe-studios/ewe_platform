@@ -18,6 +18,19 @@ macro_rules! register_one {
     };
 }
 
+macro_rules! food_preview {
+    ($server:literal) => {
+        #[valtron_test]
+        async fn searching_for_bro_shows_broccoli_and_hides_carrot() {
+            crate::combobox::check_food_preview($server).await;
+        }
+        #[valtron_test]
+        async fn clicking_filtered_broccoli_leaves_the_field_without_a_committed_value() {
+            crate::combobox::check_unavailable_food($server).await;
+        }
+    };
+}
+
 macro_rules! register_delivery_modes {
     (
         $($steps:ident($start:expr) {
@@ -38,12 +51,14 @@ macro_rules! register_delivery_modes {
             use super::*;
 
             $($(register_one!($steps, $name, $start, false);)*)+
+            food_preview!(false);
         }
 
         mod desktop_in_process_server {
             use super::*;
 
             $($(register_one!($steps, $name, $start, true);)*)+
+            food_preview!(true);
         }
     };
 }

@@ -64,7 +64,7 @@ wrangler secret put SANDBOX_TOKEN --config infrastructure/sandbox_worker/wrangle
 The secret file holds the sandbox service bearer token. See the
 [operator guide](../../docs/sandbox.md#connect-to-cloudflare) for the protected
 client file and the create, exec, and stop commands. The
-[deployed deadline proof](../../specifications/77-foundation-platform-sandbox/progress.md)
+[deployed deadline proof](../../specifications/completed/77-foundation-platform-sandbox/progress.md)
 uses a temporary Wrangler deployment and verifies resource removal afterward.
 
 `wrangler.toml` is a view of the deployment plan. The plan is the source of

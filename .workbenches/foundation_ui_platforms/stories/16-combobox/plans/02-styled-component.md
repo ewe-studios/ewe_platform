@@ -1,6 +1,6 @@
 # Plan for Styled Combobox
 
-Product work remains paused. These revisions await owner review.
+The owner [approves the audited components on 20 December 2026](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026).
 
 ## Implementation
 
@@ -27,3 +27,7 @@ Compare the closed states with both local images. Check the industry icons and s
 Keep the count separate from removable badges. Compare the centered triggers and the left edges of the four reports.
 
 [Cases](../features/03-story.md#scenarios) · [Kit images and dimensions](../checks/04-acceptance/visuals.md)
+
+[Kit audit](../../../checks/explorer-coverage/kit-audit.md) · [Issue 2729](https://github.com/ewe-studios/ewe_platform/issues/2729)
+
+[First view](../../../design/explorer-review/reference/light/18-combobox.jpg) · [Scrolled view](../../../design/explorer-review/reference/light/18-combobox-page2.jpg)

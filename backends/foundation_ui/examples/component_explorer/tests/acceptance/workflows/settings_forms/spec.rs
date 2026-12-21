@@ -163,16 +163,6 @@ macro_rules! examples {
                 ],
             }
 
-            FOOD_ITEMS(Detail(Panel::Combobox)) {
-                _ => Enter(FoodChooser), [],
-                searching_for_bro_shows_broccoli_and_hides_carrot => SubmitText(FoodQuery, "bro"), [
-                    Shown(Broccoli, true), Shown(Carrot, false),
-                ],
-                clicking_filtered_broccoli_leaves_the_field_without_a_committed_value => Click(Broccoli), [
-                    Value(Food, None),
-                ],
-            }
-
             FRUIT(Detail(Panel::Select)) {
                 _ => Enter(FruitChooser), [],
                 _ => SubmitText(FruitQuery, "orange"), [],

@@ -128,15 +128,15 @@ still needs its own audit after merge.
 
 The following issues directly affect the sandbox. Each row separates the evidence from the remaining check.
 On 21 December 2026, the owner accepts the local evidence for #2641 and #2456. Both issues close.
-The remaining local release reviews stay open. Public release remains separate under #2301.
+The [default Deployment archive](../../progress.md#verified-default-deployment-archive) and public consumer pass. Only #447 remains open for Feature 15.
 
 | Issue | Recorded result | Remaining check |
 |---|---|---|
 | [#2641](https://github.com/ewe-studios/ewe_platform/issues/2641) | The WebAssembly check failed because the network stack expected the wrong clock type. Commit `14ae9eb36` uses the injected clock type. Ten native tests and all five sandbox WebAssembly profiles pass on the Mac. [Local proof](../../progress.md#network-clock-repair-for-2641) | Closed. Owner accepts the local proof. |
 | [#2456](https://github.com/ewe-studios/ewe_platform/issues/2456) | The [hosted audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49461136394/job/152272531161) failed `unnecessary_wraps` for `private_firmware`. Commit `1b5ba1e85` gates the fallible helper. Strict Clippy passes for the libkrun-only and control and libkrun runtime profiles. [Local proof](../../../../.workbenches/sandbox-agent-closure/progress.md#pr-2438-lint-repair-on-15-december-2026) | Closed. Owner accepts the local proof. |
-| [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586) | [Workers 0.3.0](../../progress.md#first-six-public-archives-on-21-december-2026) passes stable archive verification and reaches the registry. Reservation and name-conflict cases pass. | Verify the default Cloudflare Deployment archive with stable Cargo and compatible generated clients. |
-| [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) | [NetIO 0.0.22](../../progress.md#public-netio-0022-on-21-december-2026) supplies the redirect control. All 28 redirect tests pass. | Verify the final Deployment archive with this dependency. |
-| [#2810](https://github.com/ewe-studios/ewe_platform/issues/2810) | The shared releases clear 232 Workers errors. The [consumer](../../progress.md#cloudflare-consumer-check-on-21-december-2026) reports 240 errors across 40 older generated clients. | Verify all 40 calls with a clean consumer using the public registry. Keep public publication under #2301. |
+| [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586) | [Workers 0.3.0](../../progress.md#first-six-public-archives-on-21-december-2026) passes stable archive verification and reaches the registry. Reservation and name-conflict cases pass. | Closed. Stable Cargo verifies the default Deployment archive. |
+| [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) | [NetIO 0.0.22](../../progress.md#public-netio-0022-on-21-december-2026) supplies the redirect control. All 28 redirect tests pass. | Closed. The archive resolves all 46 public dependency checksums. |
+| [#2810](https://github.com/ewe-studios/ewe_platform/issues/2810) | The shared releases clear 232 Workers errors. The [consumer](../../progress.md#cloudflare-consumer-check-on-21-december-2026) reports 240 errors across 40 older generated clients. | [Batch 8](../../progress.md#public-client-batch-8) brings the replacement count to 40 of 40. Closed. The [public consumer](../../progress.md#final-public-consumer-check) compiles all 40 calls. Issue #2301 closes separately. |
 
 ### Later sandbox packaging follow-ups
 

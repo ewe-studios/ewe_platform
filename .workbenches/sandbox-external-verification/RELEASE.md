@@ -7,4 +7,4 @@
 
 The tasks are independent.
 Record the package version, host, platform, command results, and cleanup for each proof.
-The [Specification 100 requirements](../../specifications/100-sandbox-hosts-and-deployment/requirements.md#acceptance-across-features) remain the source of the acceptance criteria.
+The [Specification 100 requirements](../../specifications/completed/100-sandbox-hosts-and-deployment/requirements.md#acceptance-across-features) remain the source of the acceptance criteria.

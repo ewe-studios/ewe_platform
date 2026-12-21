@@ -26,7 +26,7 @@ token_env = "REGISTRY_TOKEN"
 
 Set the named credential through the service environment. Put only its name in the manifest.
 Use Cloudflare Domain Name System (DNS) as the destination if it manages the record.
-The [feature record](../../../../specifications/100-sandbox-hosts-and-deployment/features/07-address-reporter/feature.md) shows that destination.
+The [feature record](../../../../specifications/completed/100-sandbox-hosts-and-deployment/features/07-address-reporter/feature.md) shows that destination.
 
 ```sh
 ewe_sandbox address-reporter --manifest ./address-reporter.toml

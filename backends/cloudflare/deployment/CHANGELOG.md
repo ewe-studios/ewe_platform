@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
+### Added
+
+- Record deployment progress and recover interrupted container provisioning.
+- Reserve personal Worker names before upload and release verified empty reservations.
+- Check personal Worker identity and Access policy before activation.
+
+### Changed
+
+- Use the corrected Workers 0.3.0 creation request.
+- Disable redirects for authenticated provider requests with NetIO 0.0.22.
+- Preserve confirmed provider resources during recovery.
+
 ## [0.4.0] - 2026-12-15
 
 ### Changed

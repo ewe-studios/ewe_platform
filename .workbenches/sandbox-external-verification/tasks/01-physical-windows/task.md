@@ -14,9 +14,9 @@ Verify authenticated remote sandbox management on Dark Tower.
 
 ## Source
 
-- [Specification 100 Feature 01](../../../../specifications/100-sandbox-hosts-and-deployment/features/01-operator-and-target/feature.md)
-- [Earlier Windows verification](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification)
-- [Current release gate](../../../../specifications/77-foundation-platform-sandbox/progress.md#local-version-0011-package-verification-on-20-december-2026)
+- [Specification 100 Feature 01](../../../../specifications/completed/100-sandbox-hosts-and-deployment/features/01-operator-and-target/feature.md)
+- [Earlier Windows verification](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification)
+- [Current release gate](../../../../specifications/completed/77-foundation-platform-sandbox/progress.md#local-version-0011-package-verification-on-20-december-2026)
 - [Source workbench](../../../sandbox-agent-closure/WORKBENCH.md)
 - [Windows client guide](../../../../backends/foundation_sandbox/docs/guides/how-to-enroll-a-linux-host.md#windows-client)
 - [Package verification guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#windows-client)

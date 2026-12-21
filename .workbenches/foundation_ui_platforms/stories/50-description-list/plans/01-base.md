@@ -1,6 +1,6 @@
 # Plan for DescriptionList · Base behavior
 
-The original plan records approval on 15 December 2026. This revision awaits review. See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
+The owner [approves the audited components on 20 December 2026](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026). See the [feature](../features/01-base.md) and [source record](../research/01-source.md).
 
 ## Test plan
 
@@ -12,4 +12,6 @@ The original plan records approval on 15 December 2026. This revision awaits rev
 
 ## Implementation plan
 
-Product work remains paused. After approval, use the linked feature and repeat the checks above.
+Use the linked feature and repeat the checks above.
+
+[Kit audit](../../../checks/explorer-coverage/kit-audit.md) · [Issue 2598](https://github.com/ewe-studios/ewe_platform/issues/2598)

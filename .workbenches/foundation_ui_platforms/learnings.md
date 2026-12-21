@@ -10,6 +10,11 @@ The Carousel preview and detail use different controls. Exercise the preview bef
 An attempt to focus a control can change the result of a later check. Read its enabled state directly.
 Check focus before and after each observation. Read the active padding instead of estimating the width of text.
 
+## Component plan review on 21 December 2026
+
+Earlier plan text still reports pauses after the owner approves the component audit. Check dated decisions against each plan.
+The Avatar comparison checks local and server output. Matching output alone does not prove a match with the Kit image.
+
 ## Carousel desktop on 20 December 2026
 
 The three-image preview has different controls from the six gallery groups. Keep its workflow tests separate.
@@ -36,6 +41,11 @@ A multiline call can cross the step boundary. The Notification scenario reaches 
 A check that compares a tooltip with its earlier value can miss incorrect text. Compare the first observation with the approved value. Check pointer exit separately.
 
 Count the examples in each outline. Chart has 96 gallery examples per mode. The earlier summary lists 28. Registration counts alone cannot show which outcomes the tests cover.
+
+## Combobox desktop on 21 December 2026
+
+A visible trigger can still open the popup at the wrong height. Compare the first and last frames. Check reduced motion separately.
+Keep the food filter in the gallery preview. The detail contains the full picker examples.
 
 ## Calendar desktop on 20 December 2026
 

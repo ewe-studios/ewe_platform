@@ -4,7 +4,7 @@ Use `.worktrees/sandbox-workstream` on `integration/sandbox-agent-closure` for [
 
 ## Direct and project deployment verification on 15 December 2026
 
-The [personal deployment checks](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462) pass on Apple Silicon macOS.
+The [personal deployment checks](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#personal-deployment-checks-for-2462) pass on Apple Silicon macOS.
 The first run passed 38 of 39 tests. The corrected request reader fixture passes the focused test and the full 39-test run.
 The demo checks the derived Worker name offline. Its cleanup accepts only a test plane with the expected random suffix.
 Live acceptance, simultaneous creation and separate bearer values remain open under #2462.
@@ -130,7 +130,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 The combined source in [draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177) passes the local scoped reset and index migration checks.
 The Apple Silicon run passes five native configuration checks and one connection revocation check.
 
-[Workers AI and container receipts](../../../../specifications/83-agent-rpc-serving-system/progress.md#feature-06-acceptance-receipts).
+[Workers AI and container receipts](../../../../specifications/completed/83-agent-rpc-serving-system/progress.md#feature-06-acceptance-receipts).
 [Hosted Linux model guest check](https://github.com/ewe-studios/ewe_platform/actions/runs/47992915759/job/147229210854).
 
 ### December 12. Agent operator and build profiles
@@ -391,7 +391,7 @@ The Access organization returns HTTP 403. No independent approved owner sign-ins
 The upstream localgcp 0.6.0 release and main branch still omit additional authenticated data in symmetric calls.
 The existing Apple Silicon wrong-key regression passes and stops the emulator.
 
-[Worker route receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-worker-route-response) · [Personal Worker prerequisites](../../../../specifications/83-agent-rpc-serving-system/progress.md#personal-worker-prerequisites) · [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117)
+[Worker route receipt](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#hosted-worker-route-response) · [Personal Worker prerequisites](../../../../specifications/completed/83-agent-rpc-serving-system/progress.md#personal-worker-prerequisites) · [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117)
 
 A direct localgcp check confirms that changed authenticated data returns the original plaintext.
 The wrong key returns different bytes with a successful status. The envelope still rejects those bytes.

@@ -454,3 +454,19 @@ The owner excludes unrelated foundation_ui issues from Specification 92. Only di
 ## 110 · active
 
 The owner accepts local verification for #2641 and #2456. Both close. Check #2586 and #2792 locally. Track public publication in #2301. Keep independent workflow failures separate.
+
+## 111 · active
+
+The owner approves required releases from the Mac. The registry supplies 46 verified dependencies. The final archive passes stable Cargo. GitHub closes #2586 and #2792. Confirm the public consumer for #2810 and #2301. Keep #447 and the full master run open.
+
+## 112 · active
+
+Public Cloudflare Deployment 0.5.0 uses 46 verified public dependencies. All 40 client calls compile. The gallery migration merges. The Tree-sitter checks pass 99 tests. The root dependency check and full master run remain open.
+
+## 113 · active
+
+All four Cloudflare package issues close. The public consumer compiles all 40 calls. Specification 92 retains the full master audit and the workspace dependency check for #447.
+
+## 114 · active
+
+The owner requests a completion review and archive. review_77_83 verifies 77, 83 and the later packaging evidence for 99. review_100_92 verifies 100 Features 01 through 07 and two open conditions for 92. task_history_audit confirms shared task records and preview recovery. archive_specs owns the moves and links. delivery_review verifies the delivery path. All five use .worktrees/sandbox-agent-closure.

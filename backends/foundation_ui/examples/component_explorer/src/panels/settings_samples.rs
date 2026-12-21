@@ -1,5 +1,6 @@
 //! Demonstrate named choice, menu, and formatting controls.
 
+mod combobox;
 mod countries;
 mod select;
 mod sliders;
@@ -52,6 +53,7 @@ pub(super) struct State {
     radio: RadioSample,
     slider: sliders::Examples,
     select: select::Gallery,
+    combobox: combobox::Gallery,
     auto_update: bool,
     toggle: ToggleSample,
     toolbar_bold: bool,
@@ -483,7 +485,7 @@ fn render_toggle<const SERVER: bool>(state: &ToggleSample, site: Site) -> Html {
 fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
-    _surface: MountSurface,
+    surface: MountSurface,
     site: Site,
     key: &'static str,
 ) -> Html {
@@ -493,6 +495,15 @@ fn render<const SERVER: bool>(
     let content = match key {
         "Menu" | "NativeMenu" | "DropdownButton" => render_menu::<SERVER>(key, state),
         "Select" => state.select.render::<SERVER>(),
+        "Combobox"
+            if matches!(site, Site::Detail)
+                && surface == MountSurface::Native
+                && ctx
+                    .get::<foundation_ui_wire::Platform>()
+                    .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop) =>
+        {
+            return state.combobox.render::<SERVER>()
+        }
         "Combobox" | "Command" => render_picker::<SERVER>(key, state),
         "Radio" => render_radio::<SERVER>(&state.radio, site),
         "Settings" => {
@@ -622,6 +633,9 @@ fn change<const SERVER: bool, T>(
     event: &Interaction<T>,
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
+        if let Some(update) = combobox::change::<SERVER, _>(ctx, document, event) {
+            return update;
+        }
         if let Some(update) = change_picker::<SERVER, _>(ctx, document, event) {
             return update;
         }
@@ -778,7 +792,10 @@ fn title_settings(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_settings(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Search grouped choices.")
+    foundation_i18n::text!(
+        ctx,
+        "An autocomplete input paired with a searchable dropdown list."
+    )
 }
 
 fn title_command(ctx: &Ctx) -> Cow<'static, str> {

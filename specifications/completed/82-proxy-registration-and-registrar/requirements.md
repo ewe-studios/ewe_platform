@@ -243,7 +243,7 @@ sidecar does not read the client credential either.
 - `specifications/completed/81-foundation-auth/` — enrollment and the signed secrets.
 - `specifications/completed/87-mutual-tls/` — the CA, the trust store, the mTLS verifiers and the mTLS
   providers.
-- `specifications/83-agent-rpc-serving-system/` — the app that the end-to-end test installs.
+- `specifications/completed/83-agent-rpc-serving-system/` — the app that the end-to-end test installs.
 
 ---
 

@@ -35,10 +35,10 @@ The notes use these positions as given. They do not argue with them.
 
 | Key | Source |
 |---|---|
-| TP | [`Cloudflare, DOs and D1s Architecture Thought process.md`](../../83-agent-rpc-serving-system/resources/Cloudflare,%20DOs%20and%20D1s%20Architecture%20Thought%20process.md) |
-| GED | [`Ged Scalable Dos and D1s Discussions.pdf`](../../83-agent-rpc-serving-system/resources/Ged%20Scalable%20Dos%20and%20D1s%20Discussions.pdf), 54 pages, cited as "GED p.N" |
-| NATS | [`Nats and Cloudflare.pdf`](../../83-agent-rpc-serving-system/resources/Nats%20and%20Cloudflare.pdf), 148 pages, cited as "NATS p.N" |
-| MM | [`Migration Management.md`](../../83-agent-rpc-serving-system/resources/Migration%20Management.md), for per-shard D1 migrations only |
+| TP | [`Cloudflare, DOs and D1s Architecture Thought process.md`](../../completed/83-agent-rpc-serving-system/resources/Cloudflare,%20DOs%20and%20D1s%20Architecture%20Thought%20process.md) |
+| GED | [`Ged Scalable Dos and D1s Discussions.pdf`](../../completed/83-agent-rpc-serving-system/resources/Ged%20Scalable%20Dos%20and%20D1s%20Discussions.pdf), 54 pages, cited as "GED p.N" |
+| NATS | [`Nats and Cloudflare.pdf`](../../completed/83-agent-rpc-serving-system/resources/Nats%20and%20Cloudflare.pdf), 148 pages, cited as "NATS p.N" |
+| MM | [`Migration Management.md`](../../completed/80-platform-prerequisites/resources/Migration%20Management.md), for per-shard D1 migrations only |
 | lunora | `github.com/anolilab/lunora`, branch `alpha`: docs `concepts/read-replicas.mdx`, `sharding.mdx`, `commit-ordering.mdx`, `caching.mdx`; code `packages/shard-engine/src/ctx-db-cdc.ts`, `ctx-db-cdc-archive.ts`, `packages/do/src/cdc-retention.ts` |
 | fokosdb | `github.com/lambrospetrou/fokosdb`: `README.md`, `docs/agent-plans/2026-09-19-fokos-sharding-runtime.md` |
 | authrim | `github.com/sgrastar/authrim`: `private/docs/implementation/tenant-d1-control-plane/README.md`, `packages/ar-lib-core/src/utils/region-sharding.ts` |

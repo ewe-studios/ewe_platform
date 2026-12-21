@@ -69,7 +69,7 @@ The Rust test stops both sandboxes and checks that neither identifier resolves.
 A successful isolation check prints `Verified separate product sandbox files and stopped both sandboxes.`
 The script also checks the original shim, the guest process, raw requests and the image without a guest.
 Kiri on Apple Silicon macOS with Wrangler 4.170.0 passes seven live product checks and the missing-guest fault.
-[Verification record](../../../../specifications/77-foundation-platform-sandbox/progress.md#registered-product-suite-in-kiri) · [Registered product test](../../../../infrastructure/sandbox_worker/test/product.sh)
+[Verification record](../../../../specifications/completed/77-foundation-platform-sandbox/progress.md#registered-product-suite-in-kiri) · [Registered product test](../../../../infrastructure/sandbox_worker/test/product.sh)
 
 ## Check two pinned container classes
 
@@ -122,7 +122,7 @@ After expiry, Get returns `not_found` and List omits the sandbox.
 
 The Apple Silicon macOS check uses local Workerd and a Linux guest under Kiri.
 It checks the deadline response, process removal, and cleanup after a Worker restart.
-See the [verification record](../../../../specifications/77-foundation-platform-sandbox/progress.md#local-worker-command-deadline-and-lifetime).
+See the [verification record](../../../../specifications/completed/77-foundation-platform-sandbox/progress.md#local-worker-command-deadline-and-lifetime).
 
 ## Register a host protected by Cloudflare Access
 
@@ -160,7 +160,7 @@ This check creates no new resources.
 
 The local Worker tests on macOS verify storage after restart and reject a different identity.
 They do not verify live Cloudflare access.
-See the [storage results](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#worker-storage-verification).
+See the [storage results](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#worker-storage-verification).
 
 ### Update an existing container
 

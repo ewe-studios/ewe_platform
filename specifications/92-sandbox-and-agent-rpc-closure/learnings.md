@@ -2182,7 +2182,7 @@ The final Linux run includes the guest, operator, installer and Cloudflare profi
 The same-name workload check verifies both saved owner routes and independent cleanup.
 Agent model completion needs a separate proof through the agent service.
 Use separate agent storage and deterministic model routes for both projects.
-See the [personal agent prerequisites](../83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026).
+See the [personal agent prerequisites](../completed/83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026).
 
 The native paired runner uses each disposable Worker's saved owner profile and verifies its exact Access application.
 Distinct model replies check routing. The exact prompt and answer history check upstream state isolation.
@@ -2331,3 +2331,11 @@ The [first six public releases](progress.md#first-six-public-archives-on-21-dece
 Issue #2586 concerns the package that calls this request.
 A passing Workers archive cannot prove that the default Cloudflare Deployment archive builds.
 Record the consuming package check separately from the provider tests and the registry receipt.
+
+## Verify each release against its original source
+
+Pull request [#2802](https://github.com/ewe-studios/ewe_platform/pull/2802) includes the first five client batches.
+The squash commit combines their changes under a new revision.
+Each archive still identifies the original source commit.
+Use that revision and the public checksum to verify each download.
+Compare later release changes with the last included batch to avoid replaying the earlier changes.

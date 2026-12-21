@@ -34,6 +34,7 @@ mod bubble;
 mod button;
 mod calendar;
 mod carousel;
+mod combobox;
 mod editors;
 mod live;
 

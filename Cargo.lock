@@ -6481,7 +6481,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_resources"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6495,7 +6495,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_routes"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6509,7 +6509,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_rules"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6523,7 +6523,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_secrets"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6537,7 +6537,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_security"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6551,7 +6551,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_security_center"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6565,7 +6565,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_shares"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6579,7 +6579,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_storage"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6593,7 +6593,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_stream"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6607,7 +6607,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_targets"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6621,7 +6621,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_tasks"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6635,7 +6635,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_tenants"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6649,7 +6649,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_tokens"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6663,7 +6663,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_tracer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6688,7 +6688,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_waiting_rooms"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -7077,7 +7077,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_deployment_cloudflare"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "async-fs",
  "chrono",
