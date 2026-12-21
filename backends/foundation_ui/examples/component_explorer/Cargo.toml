@@ -1,5 +1,6 @@
 [package]
 name = "component_explorer"
+build = "build_assets.rs"
 version = "0.1.0"
 default-run = "component_explorer"
 edition.workspace = true

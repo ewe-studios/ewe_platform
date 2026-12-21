@@ -102,6 +102,22 @@ name = "explorer-media/settings.svg"
 path = "explorer-media/settings.svg"
 
 [[resource]]
+name = "explorer-media/book-open.svg"
+path = "explorer-media/book-open.svg"
+
+[[resource]]
+name = "explorer-media/cpu.svg"
+path = "explorer-media/cpu.svg"
+
+[[resource]]
+name = "explorer-media/globe.svg"
+path = "explorer-media/globe.svg"
+
+[[resource]]
+name = "explorer-media/palette.svg"
+path = "explorer-media/palette.svg"
+
+[[resource]]
 name = "explorer-media/eye.svg"
 path = "explorer-media/eye.svg"
 
