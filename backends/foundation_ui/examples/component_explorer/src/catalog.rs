@@ -788,7 +788,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     };
     let (header_class, title_class) = if matches!(
         panel.key,
-        "AlertDialog" | "Attachment" | "Avatar" | "Badge" | "Breadcrumb" | "Bubble"
+        "AlertDialog" | "Attachment" | "Avatar" | "Badge" | "Breadcrumb" | "Bubble" | "Button"
     ) {
         (
             "explorer-detail-header kit-confirm-header",
@@ -811,7 +811,7 @@ fn desktop_panel_detail<const SERVER: bool>(
             </Stack>
         }
     } else {
-        let viewport = if panel.key == "Bubble" {
+        let viewport = if matches!(panel.key, "Bubble" | "Button") {
             "explorer-results explorer-detail-viewport reveal-tab-focus"
         } else {
             "explorer-results explorer-detail-viewport"
@@ -1008,6 +1008,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Badge"
             | "Breadcrumb"
             | "Bubble"
+            | "Button"
             | "Tag"
             | "Tooltip"
             | "Kbd"

@@ -1,5 +1,20 @@
 # Progress
 
+## Button desktop on 20 December 2026
+
+The [Button audit](stories/02-button/plans/03-story.md#desktop-audit-for-issue-2776) covers all twelve sections.
+Three workers address the gallery, native support and checks for issues 2776 and 2643.
+
+The Mac passes 84 native and 45 shared checks. The resource list matches all 46 media files.
+Save keeps focus while busy and rejects a repeat request. Tab moves to Finish.
+
+All twelve frames match the Kit measurements at 1141 by 1399 in both headless modes.
+The first frame starts at (271, 232). Icon-only starts at (271, 1922). The live comparison still needs the unlocked Mac.
+
+All 277 Button desktop cases pass across focused runs, including 132 icon cases. Two integration checks pass.
+All 127 Date Picker and 16 Carousel checks pass. Strict Clippy, formatting and story coverage pass.
+Both windows use the same rebuilt server on port 8191. [Issue 2780](https://github.com/ewe-studios/ewe_platform/issues/2780) needs the unlocked Mac.
+
 ## Bubble desktop on 20 December 2026
 
 The [Bubble audit](stories/78-bubble/plans/03-story.md#desktop-audit-for-issue-2592) confirms one reply in the published panel.

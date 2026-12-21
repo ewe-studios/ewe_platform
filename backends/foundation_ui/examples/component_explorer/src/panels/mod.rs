@@ -150,7 +150,10 @@ impl Panel {
             Sample::Checkbox => foundation_i18n::text!(ctx, "Select one file or the entire group."),
             Sample::Switch => foundation_i18n::text!(ctx, "Turn a preference on or off."),
             Sample::Button => {
-                foundation_i18n::text!(ctx, "Run a named action with a clear result.")
+                foundation_i18n::text!(
+                    ctx,
+                    "Displays a button or a component that looks like a button."
+                )
             }
             Sample::Input => {
                 foundation_i18n::text!(ctx, "Enter a value and keep the draft in view.")

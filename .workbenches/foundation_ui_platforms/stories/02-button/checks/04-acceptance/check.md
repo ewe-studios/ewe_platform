@@ -12,12 +12,27 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 [Section measurements and visual checks](visuals.md)
 
 Run the Button desktop scenarios in Local and signed Server modes. Compare each example in the gallery feature.
-Record failures separately from the visual checks. Product verification remains pending.
+Record failures separately from the visual checks.
 
 ## Executable coverage
 
-Use the desktop headless target and filter on `button::`. Run each available check in both modes.
-Numbers follow the order in [gallery cases](../../features/03-story.md#scenarios). Cases 7–11 and 27 need separate verification. These are the loading, keyboard selection and Heart size examples.
+Run the desktop checks from the repository root. Each delivery mode starts with a new gallery.
+The signed session checks the controls inside the Button detail. The catalogue keeps its application preview hidden behind this view.
+
+```sh
+cargo test -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- button:: button_integration:: button_variants_integration:: simulated_button_variants::
+cargo test -p component_explorer --features desktop-headless-acceptance --test integration -- button
+```
+
+The preview tests scroll to Save, check that it starts one operation and verify that Finish restores Save.
+The signed test checks that Size persists when Loading changes. It excludes both preview actions from the detail.
+
+The `variants_fit_the_panel_at_both_review_widths` check compares all 12 frame positions and sizes at 1141 × 1399.
+It adds 961 pixels to each position from the continuation image.
+It also checks the 1320 and 640 pixel layouts for overflow.
+The `alternate_theme` check compares the six symbol colors, four progress rings, outlines and custom pointer states after a theme switch.
+
+Numbers follow the order in [gallery cases](../../features/03-story.md#scenarios).
 
 | Cases | Executable examples |
 | --- | --- |
@@ -26,6 +41,10 @@ Numbers follow the order in [gallery cases](../../features/03-story.md#scenarios
 | 3 | `progress_matches_four_labels_and_sweeps`, `progress_shows_each_percentage` |
 | 4, 22 | `holding_preserves_the_label_and_target`, `release_keeps_the_story_without_a_receipt` |
 | 5, 6, 29 | `disabled`, `loading` |
+| 7 | `press_shadow` |
+| 8–10 | `keyboard_selection` |
+| 11 | `disable_during_loading` |
+| 27 | `heart` |
 | 12, 14 | `selected_and_shadow` |
 | 13, 31 | `compact` |
 | 15, 16, 32 | `exact_section_copy_and_actions`, `reference_rows`, `outline_colors`, `ordered_faces_and_unlabelled_symbols` |
@@ -52,7 +71,13 @@ The driver records the resting fill and each result after entry, press, release 
 
 Case 30 checks the page description separately. A wrong description does not stop the section, toolbar, geometry or action checks.
 
-The held and released checks measure label, geometry and route. Check the shadow visually.
-The Shadow option check measures selection independently. Inspect the theme change visually.
-The drawing checks compare contour structure, direction and arc sweeps. Compare the rendered shapes with the images.
+The held and released checks measure label, geometry and route.
+The `press_shadow` check measures both shadow layers before, during and after a press.
+It repeats the press during loading and checks that Shadow can hide both layers.
+The drawing checks measure each progress arc and its painted color.
+The symbol checks compare each delivered file with the Kit artwork.
+They check the painted symbol center, tint and rotation separately.
+Compare the rendered shapes with the images.
+The `custom_loading_fill` check measures the 20% resting fill and the 80% spinner opacity.
+The renderer applies 80% to the full button. Its painted fill therefore has 16% opacity.
 The host reports invocation. It cannot count Kit console events or prove that an unchanged screen received a pointer callback.

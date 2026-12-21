@@ -93,7 +93,19 @@ impl HeadlessDesktop {
                 .painted_plots
                 .borrow()
                 .get(&(plot.to_owned(), mark.to_owned()))
-                .cloned()
+                .map(|paint| paint.points.clone())
+        })
+    }
+
+    /// Read the red, green, blue and alpha bytes passed to the last path paint.
+    #[must_use]
+    pub fn plot_mark_color(&self, plot: &str, mark: &str) -> Option<u32> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), mark.to_owned()))
+                .and_then(|paint| paint.color)
         })
     }
 

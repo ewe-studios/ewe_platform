@@ -177,6 +177,30 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/play.svg"),
     ),
     (
+        "/explorer-media/button-search.svg",
+        include_bytes!("../web/explorer-media/button-search.svg"),
+    ),
+    (
+        "/explorer-media/maximize.svg",
+        include_bytes!("../web/explorer-media/maximize.svg"),
+    ),
+    (
+        "/explorer-media/arrow-left.svg",
+        include_bytes!("../web/explorer-media/arrow-left.svg"),
+    ),
+    (
+        "/explorer-media/heart.svg",
+        include_bytes!("../web/explorer-media/heart.svg"),
+    ),
+    (
+        "/explorer-media/loader.svg",
+        include_bytes!("../web/explorer-media/loader.svg"),
+    ),
+    (
+        "/explorer-media/loader-circle.svg",
+        include_bytes!("../web/explorer-media/loader-circle.svg"),
+    ),
+    (
         "/explorer-media/spinner.svg",
         include_bytes!("../web/explorer-media/spinner.svg"),
     ),

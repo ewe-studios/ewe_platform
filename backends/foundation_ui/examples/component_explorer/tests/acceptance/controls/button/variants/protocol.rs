@@ -98,7 +98,7 @@ pub(crate) enum Example {
     CustomOutlineWithIcon,
 }
 
-pub(crate) const ADDITIONAL_ACTIONS: [Example; 29] = {
+pub(crate) const ADDITIONAL_ACTIONS: [Example; 23] = {
     use Example::*;
 
     [
@@ -122,12 +122,6 @@ pub(crate) const ADDITIONAL_ACTIONS: [Example; 29] = {
         VerticalOne,
         VerticalTwo,
         VerticalThree,
-        Search,
-        Close,
-        SmallSearch,
-        OutlineSearch,
-        GhostBack,
-        Favorite,
         Custom,
         CustomOutline,
         CustomOutlineWithIcon,
@@ -147,6 +141,7 @@ pub(crate) enum GalleryOption {
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum GroupChoice {
     Disabled,
+    Loading,
     Selected,
     Compact,
 }
@@ -189,7 +184,6 @@ pub(crate) enum Control {
     Option(GalleryOption),
     Choice(GroupChoice),
     Size(ButtonSize),
-    Reset,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -197,7 +191,6 @@ pub(crate) enum Text {
     Label(Control),
     LastAction,
     ExampleCount,
-    SaveCount,
 }
 
 #[derive(Clone, Copy, Debug)]

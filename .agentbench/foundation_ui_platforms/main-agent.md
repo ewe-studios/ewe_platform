@@ -830,3 +830,19 @@ All ten groups render in both modes. The Mac lock prevents live comparison.
 ## 194 · active
 
 All 76 Explorer checks pass. Both clients connect to port 8191. Live comparison needs the unlocked desktop. Review Button next.
+
+## 195 · active
+
+Button has twelve groups. Three workers check and correct the gallery, host and tests for issues 2776 and 2643.
+
+## 196 · active
+
+The native tests cover pending Save, color, joined buttons and the press shadow. Continue the Button gallery checks.
+
+## 197 · active
+
+All twelve Button frames match Kit in both modes. Continue the Save preview and independent Date Picker checks.
+
+## 198 · active
+
+All Button, Carousel and Date Picker checks pass across focused runs. Both clients connect. The Mac lock blocks live comparison for issue 2780.

@@ -107,7 +107,18 @@ fn selected_tab(tabs: &DesktopNode) -> Option<&str> {
 }
 
 pub(super) fn find_control<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {
-    if node.is_hidden() || !node.is_enabled() {
+    retained_control(node, name).filter(|control| control.is_enabled())
+}
+
+/// Keep the current button when a replacement view temporarily disables it.
+pub(super) fn retained_control<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {
+    if node.is_hidden() {
+        return None;
+    }
+    if node.name() == Some(name) && node.kind() == foundation_ui_wire::NodeKind::BUTTON {
+        return Some(node);
+    }
+    if !node.is_enabled() {
         return None;
     }
     if node.name() == Some(name) {
@@ -115,7 +126,7 @@ pub(super) fn find_control<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a 
     }
     node.children()
         .iter()
-        .find_map(|child| find_control(child, name))
+        .find_map(|child| retained_control(child, name))
 }
 
 type ControlBounds = std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<gpui::Pixels>>>>;

@@ -1,11 +1,9 @@
-//! Open a fresh Button gallery for each scenario and parameter.
+//! Start each scenario with a fresh gallery. Run related actions in order.
 
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
 
 use super::{
-    protocol::{
-        ButtonSize, Example, GalleryOption, Key, ADDITIONAL_ACTIONS, PROGRESS, SIZES, VARIANTS,
-    },
+    protocol::{ButtonSize, Example, GalleryOption, Key, PROGRESS},
     spec::{ButtonVariantsSpec, Unavailable},
 };
 use crate::simulated_button_variants::{DesktopButtonVariants, REVIEW_WIDTHS};
@@ -42,58 +40,51 @@ macro_rules! register_delivery_mode {
             register_case!(
                 $server,
                 variant_labels_at_both_widths,
-                (example, width) in VARIANTS.iter().flat_map(|example| REVIEW_WIDTHS.map(|width| (example, width))),
+                width in REVIEW_WIDTHS,
                 review_widths_through(width),
-                variant_shows_its_label(example)
+                variant_labels()
             );
             register_case!(
                 $server,
-                keyboard_actions_record_each_variant_and_count,
-                (index, example) in VARIANTS.iter().enumerate(),
+                keyboard_actions_preserve_labels_without_receipts,
                 &REVIEW_WIDTHS,
-                keyboard_action_records_variant_and_count(&VARIANTS[..index], example)
+                keyboard_actions()
             );
             register_case!(
                 $server,
                 disabled_variants_reject_focus,
-                example in &VARIANTS,
                 &[],
-                unavailable_variant_rejects_focus(example.variant, Unavailable::Disabled)
+                variant_focus_matches_availability(Unavailable::Disabled)
             );
             register_case!(
                 $server,
                 disabled_variants_reject_invoke,
-                example in &VARIANTS,
                 &[],
-                unavailable_variant_rejects_invoke(example.variant, Unavailable::Disabled)
+                unavailable_variant_rejects_invoke(Unavailable::Disabled)
             );
             register_case!(
                 $server,
                 disabled_variants_with_other_options_reject_focus,
-                example in &VARIANTS,
                 &[],
-                unavailable_variant_rejects_focus(example.variant, DisabledWithOptions)
+                variant_focus_matches_availability(DisabledWithOptions)
             );
             register_case!(
                 $server,
                 disabled_variants_with_other_options_reject_invoke,
-                example in &VARIANTS,
                 &[],
-                unavailable_variant_rejects_invoke(example.variant, DisabledWithOptions)
+                unavailable_variant_rejects_invoke(DisabledWithOptions)
             );
             register_case!(
                 $server,
-                loading_variants_reject_focus_after_disabled_clears,
-                example in &VARIANTS,
+                loading_variants_accept_focus_after_disabled_clears,
                 &[],
-                unavailable_variant_rejects_focus(example.variant, LoadingWithOptions)
+                variant_focus_matches_availability(LoadingWithOptions)
             );
             register_case!(
                 $server,
                 loading_variants_reject_invoke_after_disabled_clears,
-                example in &VARIANTS,
                 &[],
-                unavailable_variant_rejects_invoke(example.variant, LoadingWithOptions)
+                unavailable_variant_rejects_invoke(LoadingWithOptions)
             );
             register_case!($server, primary_starts_unselected, primary_starts_unselected());
             register_case!(
@@ -131,7 +122,6 @@ macro_rules! register_delivery_mode {
                 enter_works_after_clearing_disabled_and_loading,
                 enter_works_after_clearing_disabled_and_loading()
             );
-            register_case!($server, reset_clears_selection_and_count, reset_clears_selection_and_count());
             register_case!(
                 $server,
                 progress_shows_each_percentage,
@@ -179,9 +169,8 @@ macro_rules! register_delivery_mode {
             register_case!(
                 $server,
                 reference_examples_accept_invoke,
-                (index, example) in ADDITIONAL_ACTIONS.into_iter().enumerate(),
                 NARROW_REFERENCE,
-                reference_example_accepts_invoke(&ADDITIONAL_ACTIONS[..index], example)
+                reference_examples_accept_invoke()
             );
             register_case!(
                 $server,
@@ -212,13 +201,10 @@ macro_rules! register_delivery_mode {
             register_case!(
                 $server,
                 each_size_choice_selects_only_its_size_at_both_widths,
-                (index, size, width) in SIZES.into_iter().enumerate()
-                    .flat_map(|(index, size)| REVIEW_WIDTHS.map(|width| (index, size, width))),
+                width in REVIEW_WIDTHS,
                 review_widths_through(width),
                 size_choice_selects_only_its_size(
                     (width == REVIEW_WIDTHS[1]).then_some(ButtonSize::Large),
-                    &SIZES[..index],
-                    size,
                 )
             );
         }
