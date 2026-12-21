@@ -109,6 +109,17 @@ impl BarDetails for SimulatedChart {
             .map(|month| self.read_column(Example::Bar, month))
             .collect()
     }
+    fn signup_columns(&mut self) -> Result<Vec<ColumnReading>, String> {
+        if !self.reveal_plot(Example::RoundedBar)? {
+            return Err("Cannot expose Signups".into());
+        }
+        [
+            "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+        ]
+        .into_iter()
+        .map(|month| self.read_column(Example::RoundedBar, month))
+        .collect()
+    }
     fn january_signup(&mut self) -> Result<ColumnReading, String> {
         if !self.reveal_plot(Example::RoundedBar)? {
             return Err("Cannot expose Signups".into());

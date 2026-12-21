@@ -1823,3 +1823,9 @@ The combined comparison with the regional and rounded charts remains separate.
 - With normal exit handling, Organic Search grows, the four other sectors fade and only the new amount remains.
 - All 16 simulated desktop checks pass on macOS. These include pointer, scrolling and keyboard checks. Strict Clippy passes.
 - The check uses painted marks and guide text. It does not compare live window screenshots.
+
+## Compare three bar cards on 21 December 2026
+
+Issue #2804 adds the [three-card comparison](stories/102-chart/features/03-story.md#L744) on `f51cb2aa5`.
+Both desktop modes checked the regional legend, note alignment, eight device stacks and 48 Signups corners during one visit.
+The 32 focused checks passed on macOS. Strict Clippy and formatting passed.

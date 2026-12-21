@@ -451,3 +451,16 @@ Open Chart once. Keep both plots visible. Read May 16 and move directly into Org
 Check the previous box disappears. Compare each sector with its earlier radius and opacity.
 Read the new count and percentage. Repeat with local and signed desktop rendering.
 Temporarily retain the old pointer selection to verify that the check detects two boxes.
+
+## Compare the three bar cards in one visit on 21 December 2026
+
+Issue #2804 covers the [comparison](../features/03-story.md#L744).
+Use the [regional bars](../../../design/explorer-review/reference/light/13-chart-page3.jpg),
+[device stacks and Signups](../../../design/explorer-review/reference/light/13-chart-page4.jpg),
+[regional amounts](../checks/04-acceptance/values.md#regions) and [device counts](../checks/04-acceptance/values.md#daily-devices).
+
+1. Open Chart once. Count one bar per region and compare all five fills with the legend.
+2. Check that “One shade per region” starts below “N. America ahead of Europe by $32K” at the same left edge.
+3. Read each stack from April 1 through April 8. Compare all 32 amounts.
+4. Check both ends of each Signups column in the same session.
+5. Change the regional note in an isolated build. Check that both modes detect the difference. Restore the text and verify both modes.

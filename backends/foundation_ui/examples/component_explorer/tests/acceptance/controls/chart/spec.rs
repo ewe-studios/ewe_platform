@@ -502,6 +502,15 @@ pub(super) fn monthly_year_change<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.then_i_read_year_change();
 }
 
+pub(super) fn compare_bar_cards<D: super::protocol::BarDetails>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_compare_regions_devices_and_signups();
+    chart.then_i_read_regional_bars();
+    chart.then_the_note_starts_below_the_finding();
+    chart.then_each_stack_matches_the_device_table();
+    chart.then_every_signup_column_has_rounded_ends();
+}
+
 pub(super) fn device_week<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.given_i_open_the_chart_detail();
     chart.when_i_inspect_the_eight_daily_stacks();

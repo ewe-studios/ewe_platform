@@ -160,7 +160,16 @@ impl SimulatedChart {
             self.host.redraw();
             second_tooltip = self.host.painted_plot_tooltip(&plot);
         }
+        let note_position = self
+            .host
+            .named_bounds(&format!("{key}-finding"))
+            .zip(self.host.named_bounds(&format!("{key}-note")))
+            .map(|(finding, note)| crate::chart::protocol::NotePosition {
+                left_offset: (note.left() - finding.left()).into(),
+                gap_below: (note.top() - finding.bottom()).into(),
+            });
         Ok(SolidCard {
+            note_position,
             title: self.round_label(&format!("{key}-heading")),
             period: self.round_label(&format!("{key}-period")),
             finding: self.round_label(&format!("{key}-finding")),

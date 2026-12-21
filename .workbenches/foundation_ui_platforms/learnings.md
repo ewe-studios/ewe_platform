@@ -1551,3 +1551,9 @@ Restoring the original input gave 51 and total 788.
 - Separate sessions discard the first guide and can hide a stale reading.
 - Keep both plots visible. A scroll between readings can clear the first guide before the pointer reaches the next plot.
 - Read the visible channel label and measure the sector arc. Its midpoint stays inside the sector when the chart changes size.
+
+## Compare three bar cards on 21 December 2026
+
+Checking the cards separately did not prove that readers could compare them during one visit.
+Changing the regional note to “One shade for all” made both comparisons fail.
+Restoring “One shade per region” kept the stored finding and its note available after scrolling to Signups.

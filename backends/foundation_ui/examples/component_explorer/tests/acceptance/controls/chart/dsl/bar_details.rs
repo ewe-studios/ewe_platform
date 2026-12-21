@@ -3,6 +3,40 @@ use super::GallerySteps;
 use crate::chart::protocol::{BarDetails, DownloadPaint};
 
 impl<D: BarDetails> GallerySteps<D> {
+    pub(in crate::chart) fn when_i_compare_regions_devices_and_signups(&mut self) {
+        self.when_i_read_the_bars(crate::chart::protocol::Example::RegionalBars);
+        self.when_i_inspect_the_eight_daily_stacks();
+        self.measured_columns = self
+            .gallery
+            .signup_columns()
+            .expect("Read each Signups column");
+    }
+    pub(in crate::chart) fn then_the_note_starts_below_the_finding(&self) {
+        let position = self
+            .solid
+            .as_ref()
+            .and_then(|card| card.note_position.as_ref())
+            .expect("Observe the regional finding and its note");
+        assert!(
+            position.left_offset.abs() < 1.,
+            "Left offset {}",
+            position.left_offset
+        );
+        assert!(
+            position.gap_below >= 0.,
+            "Vertical gap {}",
+            position.gap_below
+        );
+    }
+    pub(in crate::chart) fn then_every_signup_column_has_rounded_ends(&self) {
+        assert_eq!(self.measured_columns.len(), 12);
+        for column in &self.measured_columns {
+            compare_corners(column, [8.; 4]);
+        }
+        for pair in self.measured_columns.windows(2) {
+            assert!(pair[0].center < pair[1].center);
+        }
+    }
     pub(in crate::chart) fn when_i_compare_january_and_february_revenue(&mut self) {
         self.measured_columns = self.gallery.revenue_pair().expect("Read both revenue bars");
     }

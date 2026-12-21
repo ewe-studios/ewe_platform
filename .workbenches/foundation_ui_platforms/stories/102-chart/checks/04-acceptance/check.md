@@ -144,6 +144,7 @@ Open the visible Chart gallery in both desktop modes. Run these examples in the 
 
 | Example | Action | Expected result |
 |---|---|---|
+| `compare_bar_cards` | In one visit, compare Revenue by Region, Visitors by Device and Signups. | Check five bars against the [regional legend](values.md#regions). The note starts below the finding at the same left edge. Check all 32 [device amounts](values.md#daily-devices) in date order. Each of the 12 Signups columns has four rounded corners with an eight-point radius. |
 | `device_week` | Point to the eight bands from April 1 through April 8. | All 32 colored segments match the [daily counts](values.md#daily-devices). Each reading gives the date, four amounts and total. |
 | `device_last_stack` | Move from the first band to the last band. | The guide centers on April 8. Read Desktop 409, Mobile 205, Tablet 123, Watch 51 and total 788. |
 | `device_tooltip` | Point inside the April 1 band. | Read Apr 1, desktop 222, mobile 111, tablet 67, watch 28 and total 428 on separate lines. |

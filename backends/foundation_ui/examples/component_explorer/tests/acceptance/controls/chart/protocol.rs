@@ -627,6 +627,7 @@ pub(crate) struct SolidBar {
     pub outline_size: usize,
 }
 pub(crate) struct SolidCard {
+    pub note_position: Option<NotePosition>,
     pub second_tooltip: Option<String>,
     pub title: Option<String>,
     pub period: Option<String>,
@@ -802,7 +803,13 @@ pub(crate) struct DownloadMoves {
     pub january: DownloadPaint,
     pub february: Option<DownloadPaint>,
 }
+pub(crate) struct NotePosition {
+    pub left_offset: f32,
+    pub gap_below: f32,
+}
+
 pub(crate) trait BarDetails: ChartPanel {
+    fn signup_columns(&mut self) -> Result<Vec<ColumnReading>, String>;
     fn revenue_pair(&mut self) -> Result<Vec<ColumnReading>, String>;
     fn january_signup(&mut self) -> Result<ColumnReading, String>;
     fn start_downloads(&mut self) -> Result<DownloadMoves, String>;
