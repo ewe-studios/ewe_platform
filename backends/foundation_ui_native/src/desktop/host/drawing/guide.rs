@@ -17,7 +17,12 @@ pub(super) struct Datum {
     pub(super) label: String,
     pub(super) location: [f32; 2],
     pub(super) sector: Option<Sector>,
+    pub(super) node: Option<super::flow::Node>,
+    band: Option<super::stack::Band>,
+    radial_limit: Option<f32>,
     ink: u32,
+    series: bool,
+    color_value: bool,
     dots: Vec<([f32; 2], u32)>,
 }
 
@@ -59,6 +64,7 @@ fn collect_drawings<'a>(node: &'a DesktopNode, out: &mut BTreeMap<&'a str, &'a D
 
 #[derive(Clone, Copy)]
 enum Axis {
+    Nodes,
     Both,
     Horizontal,
     Vertical,
@@ -67,31 +73,50 @@ enum Axis {
 pub(super) struct Guides {
     axis: Axis,
     name: String,
-    candidates: Rc<Vec<Datum>>,
+    pub(super) candidates: Rc<Vec<Datum>>,
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     fit: DrawingFit,
     shared_x: bool,
 }
 
 impl Guides {
-    pub(super) fn new(node: &DesktopNode, drawing: &Drawing, surface: &Surface) -> Option<Self> {
+    pub(super) fn new(
+        node: &DesktopNode,
+        drawing: &Drawing,
+        surface: &Surface,
+        limit: Option<f32>,
+    ) -> Option<Self> {
         let name = node.name()?.to_owned();
         let mut labels = BTreeMap::new();
         collect_text(surface.view.root(), &mut labels);
-        let candidates = drawing
+        let radial = super::super::super::keyboard::has_class(node, "spoke-guide");
+        let flow = super::super::super::keyboard::has_class(node, "flow-guide");
+        let series = super::super::super::keyboard::has_class(node, "series-guide");
+        let mut candidates = drawing
             .marks
             .iter()
             .filter_map(|mark| {
                 let source = *labels.get(mark.name.as_str())?;
                 let tip = labels.get(format!("{}-tooltip", mark.name).as_str());
-                let sector = tip.and_then(|_| Sector::read(&mark.commands));
+                let sector = tip
+                    .filter(|_| !radial)
+                    .and_then(|_| Sector::read(&mark.commands));
                 Some(Datum {
+                    node: if flow {
+                        super::flow::Node::read(mark, &labels)
+                    } else {
+                        None
+                    },
                     sector,
                     name: mark.name.clone(),
                     label: tip.copied().unwrap_or(source).to_owned(),
                     location: sector
                         .map(Sector::middle)
                         .or_else(|| mark_center(&mark.commands))?,
+                    band: limit.and_then(|v| super::stack::Band::read(mark, v)),
+                    radial_limit: None,
+                    series,
+                    color_value: super::super::super::keyboard::has_class(node, "mark-color-value"),
                     ink: mark.color,
                     dots: Vec::new(),
                 })
@@ -99,13 +124,18 @@ impl Guides {
             .collect::<Vec<_>>();
         let has = |class| super::super::super::keyboard::has_class(node, class);
         let shared_x = has("shared-x-guide");
-        let axis = if shared_x || has("column-guide") {
+        let axis = if flow {
+            Axis::Nodes
+        } else if shared_x || has("column-guide") {
             Axis::Horizontal
         } else if has("row-guide") {
             Axis::Vertical
         } else {
             Axis::Both
         };
+        if radial {
+            candidates = spokes(candidates, drawing);
+        }
         (!candidates.is_empty()).then(|| Self {
             axis,
             name,
@@ -127,14 +157,32 @@ impl Guides {
             .iter()
             .find(|datum| datum.name == choice.name)
             .cloned()?;
-        if self.shared_x {
+        if selected.band.is_some() {
+            for datum in self
+                .candidates
+                .iter()
+                .filter(|d| (d.location[0] - selected.location[0]).abs() < f32::EPSILON)
+            {
+                if selected.dots.is_empty() {
+                    selected.label.clone_from(&datum.label);
+                }
+                selected.dots.push((datum.location, datum.ink));
+            }
+        } else if self.shared_x {
             let mut parts = Vec::new();
             for datum in self
                 .candidates
                 .iter()
                 .filter(|d| (d.location[0] - selected.location[0]).abs() < f32::EPSILON)
             {
-                selected.dots.push((datum.location, datum.ink));
+                selected.dots.push((
+                    datum.location,
+                    if datum.series && datum.ink.to_be_bytes()[3] == 0 {
+                        datum.ink | 0xff
+                    } else {
+                        datum.ink
+                    },
+                ));
                 if let Some((series, detail)) = datum.label.split_once(" · ") {
                     if let Some((date, value)) = detail.rsplit_once(": ") {
                         if parts.is_empty() {
@@ -144,7 +192,10 @@ impl Guides {
                         continue;
                     }
                 }
-                parts.push(datum.label.clone());
+                // A single comparison label can describe every line at this position.
+                if !datum.series || !parts.contains(&datum.label) {
+                    parts.push(datum.label.clone());
+                }
             }
             selected.label = parts.join("\n");
         }
@@ -165,18 +216,23 @@ impl Guides {
             } else {
                 (0x00FF_FFFF, 0x0022_2534)
             };
-            view = view.aria_description(datum.label.clone()).child(
-                div()
-                    .absolute()
-                    .top_1()
-                    .right_1()
-                    .px_2()
-                    .py_1()
-                    .rounded_md()
-                    .bg(gpui::rgb(background))
-                    .text_color(gpui::rgb(foreground))
-                    .child(datum.label),
-            );
+            let panel = div()
+                .absolute()
+                .px_2()
+                .py_1()
+                .rounded_md()
+                .bg(gpui::rgb(background))
+                .text_color(gpui::rgb(foreground));
+            let panel = if datum.node.is_some() {
+                super::flow::panel(panel, &datum.label, datum.ink, datum.location)
+            } else if datum.band.is_some() {
+                super::stack::panel(panel, &datum.label, &datum.dots, datum.location[0])
+            } else if datum.series {
+                series_panel(panel, &datum, dark, surface, &self.name)
+            } else {
+                panel.top_1().right_1().child(datum.label.clone())
+            };
+            view = view.aria_description(datum.label).child(panel);
         }
         let mouse_name = self.name.clone();
         let keyboard_name = self.name.clone();
@@ -248,14 +304,125 @@ impl Guides {
     }
 }
 
+// A series guide has a heading and one label and value per row.
+fn series_panel(panel: Div, datum: &Datum, dark: bool, surface: &Surface, plot: &str) -> Div {
+    #[cfg(not(feature = "desktop-headless-tests"))]
+    let _ = (surface, plot);
+    let mut lines = datum.label.lines();
+    let heading = lines.next().unwrap_or_default().to_owned();
+    let muted = if dark { 0x00a3_a3a3 } else { 0x0073_7373 };
+    let panel = if datum.location[0] > 0.5 {
+        panel.right(gpui::relative(1. - datum.location[0] + 0.03))
+    } else {
+        panel.left(gpui::relative(datum.location[0] + 0.03))
+    };
+    let panel = if datum.location[1] < 0.5 {
+        panel.top(gpui::relative(datum.location[1] + 0.03))
+    } else {
+        panel.bottom(gpui::relative(1. - datum.location[1] + 0.03))
+    };
+    let mut panel = panel
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .shadow_sm()
+        .text_xs()
+        .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(heading));
+    for row in lines {
+        let Some((label, value)) = row.rsplit_once(' ') else {
+            panel = panel.child(row.to_owned());
+            continue;
+        };
+        let mut line = div().flex().items_center().justify_between().gap(px(16.));
+        let mut key = div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .text_color(gpui::rgb(muted));
+        if value.starts_with(['+', '-']) && value.ends_with('%') {
+            let tint = if value.starts_with('-') {
+                0x00dc_2626
+            } else {
+                0x0016_a34a
+            };
+            line = line.text_color(gpui::rgb(tint));
+            key = key.text_color(gpui::rgb(tint));
+            #[cfg(feature = "desktop-headless-tests")]
+            {
+                line = measure_ink(line, surface, plot, "$guide-change");
+            }
+        } else if datum.dots.len() == 1 {
+            key = key.child(
+                div()
+                    .size(px(8.))
+                    .rounded_full()
+                    .bg(gpui::rgba(datum.ink | 0xff)),
+            );
+        }
+        let line = line.child(key.child(label.to_owned()));
+        panel = panel.child(if datum.color_value {
+            let amount = div()
+                .text_color(gpui::rgba(datum.ink))
+                .child(value.to_owned());
+            #[cfg(feature = "desktop-headless-tests")]
+            let amount = measure_ink(amount, surface, plot, "$guide-value");
+            line.child(amount)
+        } else {
+            line.child(value.to_owned())
+        });
+    }
+    panel
+}
+
+// The test font can omit glyph sprites. Read the inherited foreground inside the actual row.
+#[cfg(feature = "desktop-headless-tests")]
+fn measure_ink(line: Div, surface: &Surface, plot: &str, key: &'static str) -> Div {
+    let plots = surface.painted_plots.clone();
+    let name = plot.to_owned();
+    line.relative().child(
+        gpui::canvas(
+            |_, window, _| window.text_style().color,
+            move |bounds, foreground, _, _| {
+                let color = foreground.to_rgb();
+                let channel = |v: f32| (v * 255.).round() / 255.;
+                let rounded = gpui::Rgba {
+                    r: channel(color.r),
+                    g: channel(color.g),
+                    b: channel(color.b),
+                    a: channel(color.a),
+                };
+                plots.borrow_mut().insert(
+                    (name, key.into()),
+                    super::PaintedMark {
+                        points: vec![bounds.center()],
+                        color: Some(rounded.into()),
+                        tooltip: None,
+                        paint_width: bounds.size.width,
+                    },
+                );
+            },
+        )
+        .absolute()
+        .size_full(),
+    )
+}
+
 pub(super) fn paint(
     window: &mut gpui::Window,
     bounds: Bounds<Pixels>,
     datum: &Datum,
     dark: bool,
 ) -> Vec<Point<Pixels>> {
-    let at = project(bounds, datum.location);
-    if datum.sector.is_some() {
+    let at = datum
+        .node
+        .as_ref()
+        .and_then(|node| node.painted.get())
+        .map_or_else(|| project(bounds, datum.location), |rect| rect.center());
+    if let Some(band) = datum.band {
+        band.paint(window, bounds, dark);
+        return vec![at];
+    }
+    if datum.node.is_some() || datum.sector.is_some() {
         return vec![at];
     }
     let color = if dark {
@@ -265,7 +432,9 @@ pub(super) fn paint(
     };
     let vertical = Bounds::new(point(at.x, bounds.top()), size(px(1.0), bounds.size.height));
     let horizontal = Bounds::new(point(bounds.left(), at.y), size(bounds.size.width, px(1.0)));
-    window.paint_quad(gpui::fill(vertical, color));
+    if datum.radial_limit.is_none() {
+        window.paint_quad(gpui::fill(vertical, color));
+    }
     if datum.dots.is_empty() {
         window.paint_quad(gpui::fill(horizontal, color));
         return vec![at];
@@ -275,6 +444,15 @@ pub(super) fn paint(
         .iter()
         .map(|(location, ink)| {
             let center = project(bounds, *location);
+            if datum.series {
+                let halo = Bounds::new(
+                    point(center.x - px(6.), center.y - px(6.)),
+                    size(px(12.), px(12.)),
+                );
+                window.paint_quad(
+                    gpui::fill(halo, gpui::rgba((*ink & 0xffff_ff00) | 0x30)).corner_radii(px(6.)),
+                );
+            }
             let dot = Bounds::new(
                 point(center.x - px(3.), center.y - px(3.)),
                 size(px(6.), px(6.)),
@@ -301,7 +479,7 @@ fn distance(point: Point<Pixels>, target: Point<Pixels>, axis: Axis) -> f32 {
     let dx: f32 = (point.x - target.x).into();
     let dy: f32 = (point.y - target.y).into();
     match axis {
-        Axis::Both => dx * dx + dy * dy,
+        Axis::Both | Axis::Nodes => dx * dx + dy * dy,
         Axis::Horizontal => dx.abs(),
         Axis::Vertical => dy.abs(),
     }
@@ -339,6 +517,36 @@ fn mark_center(commands: &[DrawingCommand]) -> Option<[f32; 2]> {
     (right >= left && bottom >= top).then_some([left.midpoint(right), top.midpoint(bottom)])
 }
 
+// The first series sets keyboard order. Keep each additional reading on the same spoke.
+fn spokes(candidates: Vec<Datum>, drawing: &Drawing) -> Vec<Datum> {
+    let mut groups = Vec::<Datum>::new();
+    let limit = drawing
+        .marks
+        .iter()
+        .filter(|mark| mark.name.contains("-axis-"))
+        .filter_map(|mark| match mark.commands.get(1)? {
+            DrawingCommand::Line([x, y]) => Some((x - 0.5).hypot(y - 0.5)),
+            _ => None,
+        })
+        .max_by(f32::total_cmp);
+    for mut datum in candidates {
+        let Some((_, axis)) = datum.name.rsplit_once('-') else {
+            continue;
+        };
+        let dot = (datum.location, datum.ink | 0xff);
+        if let Some(group) = groups
+            .iter_mut()
+            .find(|item| item.name.rsplit_once('-').is_some_and(|(_, id)| id == axis))
+        {
+            group.dots.push(dot);
+        } else {
+            datum.radial_limit = limit;
+            datum.dots.push(dot);
+            groups.push(datum);
+        }
+    }
+    groups
+}
 fn nearest(
     candidates: &[Datum],
     bounds: Bounds<Pixels>,
@@ -347,6 +555,28 @@ fn nearest(
 ) -> Option<&Datum> {
     if !bounds.contains(&at) {
         return None;
+    }
+    if matches!(axis, Axis::Nodes) {
+        return candidates.iter().find(|datum| {
+            datum
+                .node
+                .as_ref()
+                .is_some_and(|node| node.contains(bounds, at))
+        });
+    }
+    if let Some(limit) = candidates.first()?.radial_limit {
+        let delta = at - bounds.center();
+        let x = f32::from(delta.x);
+        let y = f32::from(delta.y);
+        if x.hypot(y) > limit * f32::from(bounds.size.width) + 10. {
+            return None;
+        }
+        let angle = y.atan2(x);
+        let alignment =
+            |d: &Datum| ((d.location[1] - 0.5).atan2(d.location[0] - 0.5) - angle).cos();
+        return candidates
+            .iter()
+            .max_by(|a, b| alignment(a).total_cmp(&alignment(b)));
     }
     if candidates.first()?.sector.is_some() {
         return candidates

@@ -8,9 +8,9 @@ supply the input values. A data match does not confirm the appearance of a card.
 
 ## Data sources
 
-The original comparison used Explorer revision `5ab5a331e`. This table includes the [four circular chart corrections](round.md).
+The original comparison used Explorer revision `5ab5a331e`. This table includes the [four circular chart corrections](round.md), the [five solid bars](solid-bars.md), the [six shaded bars](gradients.md) and the [five price charts](prices.md).
 The main example file is `src/panels/visual_information.rs` in `component_explorer`.
-The monthly and device examples use `src/panels/visual_information/chart_replay.rs`.
+The monthly bar and device examples use `src/panels/visual_information/chart_replay.rs`.
 
 | Cards | Kit input | Explorer input and result |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ The monthly and device examples use `src/panels/visual_information/chart_replay.
 | 3 | Browsers | All five shares match. Chrome has 63.4 percent. The center rounds this to 63 percent. |
 | 4 | Plans | All four counts match. Free has 6,420 of the 9,310 accounts. |
 | 5 | Regions | All five amounts match. North America contributes 128,400 of the 334,000 dollars. |
-| 6–9 | Product scores | Open. `radar_card` has three weekday values. Kit has six dimensions and two products. |
+| 6–9 | Product scores | All twelve product scores match. See the [six dimensions and grades](radar.md). |
 | 10 | Monthly revenue | All 12 amounts in `monthly` match. Total revenue is 582,300. |
 | 11 | Regions | The [five regional revenues](solid-bars.md) total 334,000 dollars. |
 | 12 | Daily devices | `devices` uses the first eight dates from the same fixture as Kit. |
@@ -30,13 +30,13 @@ The monthly and device examples use `src/panels/visual_information/chart_replay.
 | 19–20 | Downloads and refunds | The [shaded bars](gradients.md) show all 12 monthly readings for each series. |
 | 21–22 | Pages and products | The [horizontal bars](gradients.md) show five pages and six products in source order. |
 | 23–24 | Sessions and orders | The [shaded bars](gradients.md) show all 12 monthly readings for each series. |
-| 25–28 | Recurring revenue, conversion, subscriptions and deploys | Open. `traffic_card` uses three weekday values instead of monthly metrics. |
-| 29–31 | Active users, sessions and revenue comparison | Open. `traffic_card` uses weekday values instead of the monthly series. |
-| 32 | Intraday prices | Open. `traffic_card` uses three weekdays. The price fixture has 391 rows. |
-| 33–36 | Daily stock prices | Open. `chart_families` supplies three candles. Kit supplies 40 trading days. |
+| 25–28 | Recurring revenue, conversion, subscriptions and deploys | The [four lines](monthly-lines.md) use all 48 monthly readings. |
+| 29–31 | Active users, sessions and revenue comparison | The [four area series](monthly-lines.md) use all 48 monthly readings. |
+| 32 | Intraday prices | The first 312 minutes use 391 time slots. The guide stops at 14:41. |
+| 33–36 | Daily stock prices | All four cards use 40 sessions. Only the body width and label spacing change. |
 | 37–38 | Annual reports | `annual_charts` reads both years from a byte-identical copy of the Kit income statement. |
 
-Twenty-two cards use the corresponding data. The other 16 cards need source corrections under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
+All 38 cards now use their source data. Keep the remaining visual checks open under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
 Keep the three weekday records for the editable preview.
 
 ## Visitors

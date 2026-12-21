@@ -1,8 +1,8 @@
 //! Measure plot marks relative to the chart origin.
 use super::{flow_name, node_name, plot_name, px, size, Example, SimulatedChart};
 use crate::chart::protocol::{
-    AnnualReport, Bars, Card, ChartGeometry, Direction, Flow, IncomeItem, Report, Signed, Styles,
-    Weeks,
+    AnnualReport, Bars, Card, ChartGeometry, Direction, Flow, IncomeItem, Profiles, Report, Signed,
+    Styles,
 };
 use crate::chart::protocol::{
     AreaStyle, GalleryWidth, Layout, LineStyle, Outline, PieStyle, RadarStyle,
@@ -13,18 +13,17 @@ enum Mark {
     Slice,
     Leader,
     Fill,
-    CurrentMonday,
-    Current,
+    AlphaPerformance,
     January,
     June,
-    Monday,
     Series,
-    SeriesMonday,
+    SeriesJanuary,
     SeriesBand,
+    FirstSession,
     Wick,
     FirstSolid,
-    ThisWeek,
-    LastWeek,
+    Alpha,
+    Beta,
     Node(AnnualReport, IncomeItem),
     Ribbon(AnnualReport, Flow),
 }
@@ -35,20 +34,19 @@ pub(super) struct Position {
 }
 fn mark_name(example: Example, mark: Mark) -> String {
     let suffix = match mark {
-        Mark::Slice | Mark::FirstSolid => "0",
+        Mark::Slice | Mark::FirstSolid | Mark::FirstSession => "0",
         Mark::Leader => "0-leader",
-        Mark::Fill => "current-fill",
-        Mark::CurrentMonday => "current-mon",
-        Mark::Current => "current",
+        Mark::Fill if matches!(example, Example::RadarWithLines) => "beta-fill",
+        Mark::Fill => "alpha-fill",
+        Mark::AlphaPerformance => "alpha-0",
         Mark::January => "jan",
         Mark::June => "jun",
-        Mark::Monday => "mon",
         Mark::Series => "series",
-        Mark::SeriesMonday => "series-mon",
+        Mark::SeriesJanuary => "series-jan",
         Mark::SeriesBand => "series-band-1",
-        Mark::Wick => "mon-wick",
-        Mark::ThisWeek => return "chart-week".into(),
-        Mark::LastWeek => return "chart-prior".into(),
+        Mark::Wick => "0-wick",
+        Mark::Alpha => "alpha",
+        Mark::Beta => "beta",
 
         Mark::Node(report, item) => return node_name(report, item),
         Mark::Ribbon(report, flow) => return flow_name(report, flow),
@@ -161,21 +159,15 @@ impl SimulatedChart {
             correction: f32::from(d.x).total_cmp(&c.x.into()),
         })
     }
-    pub(super) fn week_comparison(&mut self) -> Result<Weeks, String> {
+    pub(super) fn product_comparison(&mut self) -> Result<Profiles, String> {
         let plot = Example::TwoWeekRadar;
         let visible = self.reveal_plot(plot)?;
-        let pair = (
-            self.trace(plot, Mark::ThisWeek)?,
-            self.trace(plot, Mark::LastWeek)?,
-        );
-        let distinct = pair.0 != pair.1;
-        let unchanged = self.original.as_ref().map(|weeks| *weeks == pair);
-        self.original.get_or_insert(pair);
-        Ok(Weeks {
+        let series = |line: Vec<Position>| line.into_iter().map(|p| (p.x, p.y)).collect();
+        Ok(Profiles {
             visible,
             summary: self.summary(plot),
-            distinct,
-            unchanged,
+            alpha: series(self.trace(plot, Mark::Alpha)?),
+            beta: series(self.trace(plot, Mark::Beta)?),
         })
     }
 }
@@ -225,6 +217,20 @@ fn identify(name: &str, suffix: &str) -> Option<Example> {
     .find(|item| example_name(*item) == key)
 }
 impl ChartGeometry for SimulatedChart {
+    fn cash_colors(
+        &mut self,
+        toggle_theme: bool,
+    ) -> Result<crate::chart::protocol::CashColors, String> {
+        self.compare_sign_colors(toggle_theme)
+    }
+    fn compare_cash_flow(
+        &mut self,
+        widths: [u16; 2],
+        toggle_theme: bool,
+    ) -> Result<Vec<[crate::chart::protocol::CashPlot; 2]>, String> {
+        self.cash_flow(widths, toggle_theme)
+    }
+
     fn arrange_cards(&mut self, width: GalleryWidth) -> Result<Layout, String> {
         match width {
             GalleryWidth::Reference => self.change_width(1320.),
@@ -352,8 +358,8 @@ impl ChartGeometry for SimulatedChart {
         };
         let mut radar = RadarStyle {
             fill_corners: inspect(Example::Radar, Mark::Fill)?.len(),
-            dot_detail: inspect(Example::RadarWithDots, Mark::CurrentMonday)?.len(),
-            line_corners: inspect(Example::RadarWithLines, Mark::Current)?.len(),
+            dot_detail: inspect(Example::RadarWithDots, Mark::AlphaPerformance)?.len(),
+            line_corners: inspect(Example::RadarWithLines, Mark::Beta)?.len(),
             line_filled: false,
         };
         let rounded_detail = inspect(Example::RoundedBar, Mark::January)?.len();
@@ -367,7 +373,7 @@ impl ChartGeometry for SimulatedChart {
             curved_detail: inspect(Example::SmoothLine, Mark::Series)?.len(),
             straight_detail: inspect(Example::StraightLine, Mark::Series)?.len(),
             stepped: matches!(inspect(Example::SteppedLine,Mark::Series)?.as_slice(),[a,b,c,..] if a.y.to_bits()==b.y.to_bits()&&b.x.to_bits()==c.x.to_bits()),
-            dot_detail: inspect(Example::LineWithDots, Mark::SeriesMonday)?.len(),
+            dot_detail: inspect(Example::LineWithDots, Mark::SeriesJanuary)?.len(),
         };
         let linear = inspect(Example::LinearArea, Mark::Series)?;
         let extent = |shape: &[Position]| {
@@ -384,7 +390,7 @@ impl ChartGeometry for SimulatedChart {
             partial_extent: extent(&inspect(Example::PartialArea, Mark::Series)?)?,
             linear_extent: extent(&linear)?,
         };
-        let mut candle = |case| match inspect(case, Mark::Monday)?.as_slice() {
+        let mut candle = |case| match inspect(case, Mark::FirstSession)?.as_slice() {
             [a, b, ..] => Ok::<_, String>(b.x - a.x),
             _ => Err("Incomplete candle".into()),
         };
@@ -397,7 +403,18 @@ impl ChartGeometry for SimulatedChart {
                 .map(|p| p.x)
                 .ok_or_else(|| String::from("Missing wick"))
         };
-        let wick_shift = wick(Example::InsetCandles)?.total_cmp(&wick(Example::Candles)?);
+        let normal_wick = wick(Example::Candles)?;
+        let sparse_wick = wick(Example::InsetCandles)?;
+        let width = |example| {
+            self.host
+                .named_bounds(&plot_name(example))
+                .map(|b| f32::from(b.size.width))
+                .ok_or("Missing candle plot")
+        };
+        let wick_centers = [
+            normal_wick / width(Example::Candles)?,
+            sparse_wick / width(Example::InsetCandles)?,
+        ];
         let diagonal = self.first_angle(Example::DiagonalGradient)?;
         radar.line_filled = self.shape(Example::RadarWithLines, Mark::Fill).is_some();
         Ok(Styles {
@@ -413,7 +430,7 @@ impl ChartGeometry for SimulatedChart {
             area,
             narrow,
             wide,
-            wick_shift,
+            wick_centers,
         })
     }
 }

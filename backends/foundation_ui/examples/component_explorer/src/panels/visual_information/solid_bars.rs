@@ -161,7 +161,7 @@ fn pages_series() -> Series {
         note: "Right aligned: bars grow leftward",
     }
 }
-fn compact(value: u32) -> String {
+pub(super) fn compact(value: u32) -> String {
     let thousands = f64::from(value) / 1000.;
     match value {
         10_000.. => format!("{thousands:.0}K"),

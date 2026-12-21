@@ -1,10 +1,39 @@
-//! Paint a linear color transition on rectangular bars.
+//! Paint solid and shaded columns inside the plot area.
 use super::{
     entrance::Frame, project, Bounds, DesktopNode, DrawingCommand, DrawingMark, Pixels, Surface,
 };
 use gpui::{fill, linear_color_stop, linear_gradient, point, px, rgba, Hsla, PaintQuad, Rgba};
 
+// Reserve the gutter for axis labels. Keep the full drawing surface by default.
+pub(super) fn plot_inset(
+    node: &DesktopNode,
+    surface: &Surface,
+    dark: bool,
+) -> impl Fn(Bounds<Pixels>) -> Bounds<Pixels> + 'static {
+    let inset = |name| {
+        px(
+            super::super::style::value(node, &surface.utilities, name, dark)
+                .and_then(|s| s.parse::<f32>().ok())
+                .unwrap_or_default()
+                .max(0.),
+        )
+    };
+    let (left, top, bottom) = (
+        inset("plot-inset-left"),
+        inset("plot-inset-top"),
+        inset("plot-inset-bottom"),
+    );
+    move |mut area| {
+        let x = left.min(area.size.width);
+        let y = top.min(area.size.height);
+        area.origin += point(x, y);
+        area.size.width -= x;
+        area.size.height = (area.size.height - y - bottom).max(px(0.));
+        area
+    }
+}
 enum Axis {
+    Solid { all: bool },
     Across,
     Down,
     Diagonal(Hsla),
@@ -13,21 +42,44 @@ enum Axis {
 pub(super) struct Shading {
     axis: Axis,
     radius: Pixels,
+    focus: Option<(String, f32)>,
 }
 
 impl Shading {
-    pub(super) fn new(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<Self> {
+    pub(super) fn new(
+        node: &DesktopNode,
+        surface: &Surface,
+        dark: bool,
+        selected: Option<&super::guide::Datum>,
+    ) -> Option<Self> {
         let value = |name| super::super::style::value(node, &surface.utilities, name, dark);
-        let axis = match value("bar-gradient")? {
-            "across" => Axis::Across,
-            "down" => Axis::Down,
-            "diagonal" => Axis::Diagonal(Rgba::try_from(value("bar-end-color")?).ok()?.into()),
-            _ => return None,
+        let axis = if let Some(kind @ ("top" | "all")) = value("bar-corners") {
+            Axis::Solid { all: kind == "all" }
+        } else {
+            match value("bar-gradient")? {
+                "across" => Axis::Across,
+                "down" => Axis::Down,
+                "diagonal" => Axis::Diagonal(Rgba::try_from(value("bar-end-color")?).ok()?.into()),
+                _ => return None,
+            }
         };
         let radius = px(value("bar-radius")
             .and_then(|v| v.parse().ok())
             .unwrap_or_default());
-        Some(Self { axis, radius })
+        let focus = selected.and_then(|datum| {
+            Some((
+                datum.name.clone(),
+                value("bar-inactive-opacity")?
+                    .parse::<f32>()
+                    .ok()?
+                    .clamp(0., 1.),
+            ))
+        });
+        Some(Self {
+            axis,
+            radius,
+            focus,
+        })
     }
 
     pub(super) fn quad(
@@ -38,6 +90,37 @@ impl Shading {
         color: u32,
     ) -> Option<PaintQuad> {
         let transform = |cmd| frame.map_or(cmd, |f| f.transform(cmd));
+        if let Axis::Solid { all } = self.axis {
+            let mut corners = mark
+                .commands
+                .iter()
+                .filter_map(|cmd| match transform(*cmd) {
+                    DrawingCommand::Move(p)
+                    | DrawingCommand::Line(p)
+                    | DrawingCommand::Cubic(_, _, p) => Some(project(plot, p)),
+                    DrawingCommand::Close => None,
+                });
+            let mut start = corners.next()?;
+            let mut end = start;
+            for p in corners {
+                start.x = start.x.min(p.x);
+                start.y = start.y.min(p.y);
+                end.x = end.x.max(p.x);
+                end.y = end.y.max(p.y);
+            }
+            let bounds = Bounds::from_corners(start, end);
+            let top = self
+                .radius
+                .min(bounds.size.width / 2.)
+                .min(bounds.size.height / 2.);
+            let bottom = if all { top } else { px(0.) };
+            return Some(fill(bounds, rgba(color)).corner_radii(gpui::Corners {
+                top_left: top,
+                top_right: top,
+                bottom_left: bottom,
+                bottom_right: bottom,
+            }));
+        }
         let [first, _, opposite, _, DrawingCommand::Close] = mark.commands.as_slice() else {
             return None;
         };
@@ -62,6 +145,7 @@ impl Shading {
         *position += (*extent - capped) / 2.;
         *extent = capped;
         let (angle, lo, hi) = match self.axis {
+            Axis::Solid { .. } => return None,
             Axis::Across => (90., start, start.opacity(0.7)),
             Axis::Down => (0., start, start.opacity(0.7)),
             Axis::Diagonal(end) => {
@@ -69,7 +153,16 @@ impl Shading {
                 (45., stop(bar.bottom_left()), stop(bar.top_right()))
             }
         };
-        let gradient = linear_gradient(angle, linear_color_stop(lo, 0.), linear_color_stop(hi, 1.));
+        let opacity = self
+            .focus
+            .as_ref()
+            .filter(|(name, _)| *name != mark.name)
+            .map_or(1., |(_, opacity)| *opacity);
+        let gradient = linear_gradient(
+            angle,
+            linear_color_stop(lo.opacity(opacity), 0.),
+            linear_color_stop(hi.opacity(opacity), 1.),
+        );
         Some(fill(bar, gradient).corner_radii(self.radius))
     }
 }
