@@ -35,6 +35,21 @@ The [desktop review](stories/50-description-list/checks/04-acceptance/check.md) 
 Local and signed Server each pass 20 gallery examples. The detail shows the eight pairs. The preview retains file controls and Reset.
 The session lock prevented the final window comparison. The visual check remains open.
 
+## Checkbox desktop on 21 December 2026
+
+Issue #2849. Register `checkbox-minus.svg` in the browser resource list for the mixed Checkbox state.
+This branch stages 47 matching files. With the four shared entries, the packager stages 51 matching files.
+
+
+Issue #2843 corrects the order of setup, action and result steps in 18 examples.
+All 76 Checkbox examples now follow that order. The review retains all earlier comparisons.
+
+The [Checkbox examples](stories/07-checkbox/checks/04-acceptance/check.md) now use five sections and one All files control for three project files.
+The preview keeps Notes, Photos, the locked value and Reset.
+All 147 headless desktop checks and both integration checks passed on the Mac.
+The signed session and catalog examples now separate registration, scenario steps, observations and host actions.
+Live comparison with the two reference images remains open.
+
 ## Clipboard desktop on 21 December 2026
 
 Issue #2849. Register `copy.svg` in the browser resource list for Clipboard.

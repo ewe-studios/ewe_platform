@@ -280,3 +280,11 @@ Test the exit decisions and the operator messages.
 
 The owner defers [hosted package verification](../../../sandbox-external-verification/tasks/03-hosted-package-checks/task.md) after [pull request 2831](https://github.com/ewe-studios/ewe_platform/pull/2831).
 The deferred checks cover Linux jail rejection and Windows installation guidance. No decision remains open.
+
+## Preserve pending master audits
+
+[Issue 2891](https://github.com/ewe-studios/ewe_platform/issues/2891) records two manual audits that lose their place before any job starts.
+Use the [GitHub queue setting](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) for master pushes, scheduled checks and manual audits on master.
+Keep one active run per group. Preserve the runner limits, the release branch policy and pull request cancellation.
+Check the workflow schema and evaluate all event paths before delivery.
+Confirm that a later push preserves a pending full audit on GitHub.

@@ -893,3 +893,5 @@ async fn signed_info_icon_restores_after_loading() {
         assert_eq!(count("icon-button-secondary-busy"), usize::from(loading));
     }
 }
+
+mod checkbox;

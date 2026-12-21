@@ -11,6 +11,7 @@ cpu.svg
 info.svg
 bell.svg
 check.svg
+checkbox-minus.svg
 copy.svg
 sun.svg
 asterisk.svg
