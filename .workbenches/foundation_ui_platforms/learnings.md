@@ -25,6 +25,19 @@ A tooltip does not imply a circular sector. Require a nonzero arc before using a
 The signed visits example belongs to the preview. Card 11 uses the same five categories as the regional ring.
 Compare exact values in the guide and compact labels separately. A rounded value cannot verify the underlying quantity.
 
+## Explorer media inputs on 21 December 2026, issue #2818
+
+Issue #2849. The desktop list alone does not publish browser resources. Compare the staged bytes against the active source list.
+
+
+Cargo can reuse a build program that contains the media names from a different source directory.
+The older export then requested `trending-down.svg` from Chart. Its list did not include this image.
+A compiled directory name hid the fault. Cargo succeeded but read the previous export.
+A newer cached program can still run before Cargo reads a revised build script with an older timestamp.
+The new script path separates this program from the previous one.
+Read the list when the build program runs. Track the list and the shell working directory.
+Compare every source path and byte after switching directories. A successful build alone cannot prove the match.
+
 ## Chart geometry review on 21 December 2026
 
 A visible node can lack a tracked scroll handle. Send wheel input and verify the target center before activation.

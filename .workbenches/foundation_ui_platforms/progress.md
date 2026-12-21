@@ -27,6 +27,24 @@ Cards 11 and 14 through 17 now use the source data. The separate visits preview 
 All 61 [solid bar and regression checks](stories/102-chart/checks/04-acceptance/solid-bars.md) passed on macOS.
 Strict Clippy and Rust formatting passed. Real window comparisons and the remaining Chart examples stay open.
 
+## Explorer media inputs on 21 December 2026, issue #2818
+
+Issue #2849. Add the book, processor, globe and palette icons to the browser resource list.
+The resource packager staged 50 matching files after this change.
+
+
+Cargo uses `build_assets.rs` to separate the new build from old cached programs.
+The Explorer build now reads the media names from `src/media_files.txt` in the active source directory.
+Desktop and browser code share one generated list. The desktop build reports the path if a copy fails.
+Four builds on one Mac target used 52, 50, 52 and 50 names. Every listed source path and copied file matched.
+The build failed when we removed a required image. The error named the missing image.
+The build passed again after we restored it.
+To reproduce, enter each export directory and run the following command. Alternate directories twice without changing file times.
+
+```sh
+cargo check --locked --offline --profile uat -p component_explorer --features desktop-headless-acceptance --lib
+```
+
 ## Chart geometry review on 21 December 2026
 
 All 59 [focused checks](stories/102-chart/checks/04-acceptance/visitors.md) pass across the driver revision and the wheel correction. Full gallery verification remains open.
