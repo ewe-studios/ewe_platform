@@ -451,20 +451,30 @@ fn demo_button<const SERVER: bool>(state: &State, demo: Demo, joined: &str) -> H
         Face::Leading(shape) => Some(glyph(shape)),
         _ => None,
     };
+    let gap = if state.size < 2 { "4" } else { "8" };
+    let content = if matches!(demo.face, Face::Custom) {
+        let child_size = [12, 14, 14, 16][state.size];
+        let caret = Glyph::Caret.render(format!("{}-caret", demo.id), child_size, tint);
+        let eye = Glyph::Eye.render(format!("{}-eye", demo.id), child_size, tint);
+        foundation_ui_runtime::html! {
+            <Stack class="button-demo-face" axis="horizontal" spacing="8">
+                <Text>{label}</Text>{caret}{eye}
+            </Stack>
+        }
+    } else {
+        foundation_ui_runtime::html! { <Text>{label}</Text> }
+    };
     let right = match demo.face {
         Face::Trailing(shape) => Some(shape.render(
             format!("{}-glyph", demo.id),
             size,
             &format!("{tint} button-caret"),
         )),
-        Face::Custom => Some(Glyph::Caret.render(format!("{}-caret", demo.id), size, tint)),
         _ => None,
     };
-    let eye = matches!(demo.face, Face::Custom)
-        .then(|| Glyph::Eye.render(format!("{}-eye", demo.id), size, tint));
     let face = foundation_ui_runtime::html! {
-        <Stack class="button-demo-face" axis="horizontal" spacing="4">
-            {left}<Text>{label}</Text>{right}{eye}
+        <Stack class="button-demo-face" axis="horizontal" spacing={gap}>
+            {left}{content}{right}
         </Stack>
     };
     button.render_with_content(face, available)
