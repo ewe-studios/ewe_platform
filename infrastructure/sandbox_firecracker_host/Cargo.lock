@@ -1871,7 +1871,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_accounts"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -1885,7 +1885,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_ai"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -1899,7 +1899,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_analytics"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -1913,7 +1913,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_apps"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -1927,7 +1927,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_billing"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
