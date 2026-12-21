@@ -522,3 +522,7 @@ Full audit 50887156858 remains pending. Worker fix_doctor records issue 2903 for
 ## 127 · active
 
 Full audit 50887156858 remains fourth in the queue. Worker fix_doctor records nine failures in earlier Windows job 157080642620. Issue 2905 covers two browser timeouts. Issue 2906 covers four server timeouts and three frame read failures. Dark Tower does not respond. Worker doctor_scope confirms that issue 447 needs a separate security update result for alert 299. Browser access remains unavailable. Keep external checks pending.
+
+## 128 · active
+
+Worker doctor_scope starts the root Cargo security update for alert 299. GitHub queues Dependabot run 50902885784. Check this run before any retry. Keep issue 447 open until verification succeeds. Worker fix_doctor confirms that audit 50887156858 remains fourth in the queue. Earlier job 157075124024 repeats issue 2899 for foundation_ui_native. GitHub cannot allocate a macOS runner for job 157080642758. Dark Tower does not respond. Keep all external checks pending.
