@@ -4,7 +4,9 @@ use super::{
     steps::Steps,
 };
 pub(super) fn automatic_updates_explain_when_downloads_occur(s: &mut Steps) {
-    s.given_checkbox_is_open();
+    s.given_the_preview_is_ready();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.then_help_is_readable();
 }
 pub(super) fn choose_extra_small(s: &mut Steps) {
@@ -127,6 +129,7 @@ pub(super) fn click_last_line(s: &mut Steps) {
 }
 pub(super) fn click_locked_file(s: &mut Steps) {
     s.given_the_preview_is_ready();
+    s.when_i_check_the_preview_list();
     s.then_the_preview_shows(false, 0);
     s.when_i_use_preview(Preview::Locked, false);
     s.then_the_preview_shows(false, 0);
@@ -181,6 +184,7 @@ pub(super) fn enter_on_disabled_clear(s: &mut Steps) {
 }
 pub(super) fn enter_on_locked_file(s: &mut Steps) {
     s.given_the_preview_is_ready();
+    s.when_i_check_the_preview_list();
     s.then_the_preview_shows(false, 0);
     s.when_i_use_preview(Preview::Locked, true);
     s.then_the_preview_shows(false, 0);
@@ -198,11 +202,15 @@ pub(super) fn entering_the_link_keeps_terms_accepted(s: &mut Steps) {
     s.then_the_preview_shows(false, 1);
 }
 pub(super) fn exact_initial_selection(s: &mut Steps) {
-    s.given_checkbox_is_open();
+    s.given_the_preview_is_ready();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.then_the_values_are_unchanged();
 }
 pub(super) fn initial_indicator_paint(s: &mut Steps) {
-    s.given_checkbox_is_open();
+    s.given_the_preview_is_ready();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.then_the_values_are_unchanged();
     s.when_i_inspect_the_marks();
     s.then_icons_match(Medium, false);
@@ -283,22 +291,28 @@ pub(super) fn narrow_window_unlabelled(s: &mut Steps) {
 }
 pub(super) fn notes_selection_makes_all_files_mixed_in_detail(s: &mut Steps) {
     s.given_the_preview_is_ready();
+    s.when_i_check_the_preview_list();
     s.then_the_preview_shows(false, 0);
     s.when_i_use_preview(Preview::Notes, false);
     s.then_the_preview_shows(true, 1);
-    s.given_checkbox_is_open();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
 }
 pub(super) fn reset_restores_initial_file_selections(s: &mut Steps) {
     s.given_the_preview_is_ready();
+    s.when_i_check_the_preview_list();
     s.then_the_preview_shows(false, 0);
     s.when_i_use_preview(Preview::Notes, false);
     s.then_the_preview_shows(true, 1);
     s.when_i_use_preview(Preview::Reset, false);
     s.then_the_preview_shows(false, 0);
-    s.given_checkbox_is_open();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
 }
 pub(super) fn reset_restores_medium_and_clears_the_checkbox(s: &mut Steps) {
-    s.given_checkbox_is_open();
+    s.given_the_preview_is_ready();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.when_i_activate(Bare, Pointer);
     s.then_only_this_option_changed(Bare);
     s.when_i_open_size();
@@ -309,14 +323,17 @@ pub(super) fn reset_restores_medium_and_clears_the_checkbox(s: &mut Steps) {
     s.then_the_preview_shows(false, 1);
     s.when_i_use_preview(Preview::Reset, false);
     s.then_the_preview_shows(false, 0);
-    s.given_checkbox_is_open();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
 }
 pub(super) fn returning_keeps_the_gallery_selection(s: &mut Steps) {
     s.given_the_preview_is_ready();
+    s.when_i_check_the_preview_list();
     s.then_the_preview_shows(false, 0);
     s.when_i_use_preview(Preview::Notes, false);
     s.then_the_preview_shows(true, 1);
-    s.given_checkbox_is_open();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.when_i_go_back();
     s.then_the_preview_shows(true, 1);
 }
@@ -520,7 +537,9 @@ pub(super) fn tab_from_main_to_automatic(s: &mut Steps) {
     s.then_the_values_are_unchanged();
 }
 pub(super) fn terms_description_includes_the_link(s: &mut Steps) {
-    s.given_checkbox_is_open();
+    s.given_the_preview_is_ready();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.then_terms_include_a_separate_link();
 }
 pub(super) fn wide_window_accept_terms(s: &mut Steps) {
@@ -605,16 +624,20 @@ pub(super) fn enter_on_reset_after_selecting_all_files_clears_both(s: &mut Steps
     s.then_the_preview_count_is("Selected 0 of 2");
 }
 pub(super) fn changing_product_updates_from_checkbox_records_one_change(s: &mut Steps) {
+    s.given_the_preview_is_ready();
     s.when_i_check_the_preview_list();
-    s.given_checkbox_is_open();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.when_i_activate(Cargo, Pointer);
     s.then_the_files_are([true, true, false], State::Mixed);
     s.when_i_change_the_related_preference();
     s.then_settings_records_one_change();
 }
 pub(super) fn returning_from_related_settings_keeps_the_partial_file_selection(s: &mut Steps) {
+    s.given_the_preview_is_ready();
     s.when_i_check_the_preview_list();
-    s.given_checkbox_is_open();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.when_i_activate(Cargo, Pointer);
     s.then_the_files_are([true, true, false], State::Mixed);
     s.when_i_change_the_related_preference();
@@ -623,8 +646,10 @@ pub(super) fn returning_from_related_settings_keeps_the_partial_file_selection(s
     s.then_the_files_are([true, true, false], State::Mixed);
 }
 pub(super) fn back_from_checkbox_restores_search_and_focus_after_the_related_story(s: &mut Steps) {
+    s.given_the_preview_is_ready();
     s.when_i_check_the_preview_list();
-    s.given_checkbox_is_open();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.when_i_activate(Cargo, Pointer);
     s.then_the_files_are([true, true, false], State::Mixed);
     s.when_i_change_the_related_preference();
@@ -668,7 +693,9 @@ pub(super) fn independent_options_fit_the_panel_at_both_window_sizes(s: &mut Ste
     s.then_each_option_fits();
 }
 pub(super) fn reset_restores_files_medium_and_zero_changes(s: &mut Steps) {
-    s.given_checkbox_is_open();
+    s.given_the_preview_is_ready();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.when_i_activate(Bare, Pointer);
     s.then_only_this_option_changed(Bare);
     s.when_i_activate(Cargo, Pointer);
@@ -682,12 +709,15 @@ pub(super) fn reset_restores_files_medium_and_zero_changes(s: &mut Steps) {
     s.then_the_preview_shows(false, 2);
     s.when_i_use_preview(Preview::Reset, false);
     s.then_the_preview_shows(false, 0);
-    s.given_checkbox_is_open();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.when_i_inspect_the_marks();
     s.then_icons_match(Medium, false);
 }
 pub(super) fn size_options_resize_the_indicator_and_reset_restores_its_dimensions(s: &mut Steps) {
-    s.given_checkbox_is_open();
+    s.given_the_preview_is_ready();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.when_i_activate(Bare, Space);
     s.then_only_this_option_changed(Bare);
     s.when_i_open_size();
@@ -721,16 +751,19 @@ pub(super) fn size_options_resize_the_indicator_and_reset_restores_its_dimension
     s.when_i_go_back();
     s.when_i_use_preview(Preview::Reset, false);
     s.then_the_preview_shows(false, 0);
-    s.given_checkbox_is_open();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.when_i_inspect_the_marks();
     s.then_icons_match(Medium, false);
 }
 
 pub(super) fn returning_from_related_settings_exposes_the_mixed_accessible_checkbox(s: &mut Steps) {
+    s.given_the_preview_is_ready();
     s.when_i_check_the_preview_list();
     s.when_i_use_preview(Preview::Notes, false);
     s.then_the_preview_shows(true, 1);
-    s.given_checkbox_is_open();
+    s.when_i_open_checkbox();
+    s.then_initial_values();
     s.when_i_change_the_related_preference();
     s.then_settings_records_one_change();
     s.when_i_leave_settings();

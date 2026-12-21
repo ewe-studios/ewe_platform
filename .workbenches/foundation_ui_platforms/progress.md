@@ -2,6 +2,9 @@
 
 ## Checkbox desktop on 21 December 2026
 
+Issue #2843 corrects the order of setup, action and result steps in 18 examples.
+All 76 Checkbox examples now follow that order. The review retains all earlier comparisons.
+
 The [Checkbox examples](stories/07-checkbox/checks/04-acceptance/check.md) now use five sections and one All files control for three project files.
 The preview keeps Notes, Photos, the locked value and Reset.
 All 147 headless desktop checks and both integration checks passed on the Mac.

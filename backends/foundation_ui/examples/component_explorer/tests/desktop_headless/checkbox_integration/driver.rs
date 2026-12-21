@@ -76,6 +76,9 @@ impl LinkDriver {
 
         Self(host)
     }
+    pub(super) fn visible_terms_links(&self) -> [bool; 4] {
+        ["disabled", "unknown", "other", "rejected"].map(|name| self.0.named_bounds(name).is_some())
+    }
     pub(super) fn try_unavailable_links(&mut self) -> [Reply; 4] {
         let host = &mut self.0;
         let point = host.named_bounds("disabled").unwrap().center();
