@@ -36,6 +36,10 @@ close.svg
 select-search.svg
 chevron-down.svg
 ellipsis.svg
+file.svg
+folder.svg
+folder-open.svg
+calendar.svg
 rotate-cw.svg
 chevron-right.svg
 chevron-left.svg

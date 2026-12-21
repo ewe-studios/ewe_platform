@@ -18,6 +18,23 @@ To reproduce, enter each export directory and run the following command. Alterna
 cargo check --locked --offline --profile uat -p component_explorer --features desktop-headless-acceptance --lib
 ```
 
+## Collapsible desktop on 21 December 2026
+
+The [Collapsible gallery](stories/54-collapsible/checks/04-acceptance/check.md) shows seven sections for [issue 2729](https://github.com/ewe-studios/ewe_platform/issues/2729).
+The preview keeps Workspace and Reset. All 88 focused checks pass.
+The step audit includes the original preview and the cross-component workflows. Manual checks for final paint and tooltip position remain open.
+
+## DescriptionList action steps on 21 December 2026
+
+The [DescriptionList checks](stories/50-description-list/checks/04-acceptance/check.md) show an action before each set of results.
+All 25 affected desktop registrations pass. [Issue 2843](https://github.com/ewe-studios/ewe_platform/issues/2843) tracks the checks across components.
+
+## DescriptionList on 21 December 2026
+
+The [desktop review](stories/50-description-list/checks/04-acceptance/check.md) records 53 passing checks on macOS.
+Local and signed Server each pass 20 gallery examples. The detail shows the eight pairs. The preview retains file controls and Reset.
+The session lock prevented the final window comparison. The visual check remains open.
+
 ## Chart geometry review on 21 December 2026
 
 All 59 [focused checks](stories/102-chart/checks/04-acceptance/visitors.md) pass across the driver revision and the wheel correction. Full gallery verification remains open.
