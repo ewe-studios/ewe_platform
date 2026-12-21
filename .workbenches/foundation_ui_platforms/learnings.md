@@ -9,6 +9,8 @@ The slide keeps its release position while the server processes the action. Chec
 
 The description wraps when it shares a line with Back. Give it the width of the heading to keep the first frame at 243 points.
 
+The headless checks use a different input path. The live wheel driver dispatched an event while it still held the surface.
+
 ## Calendar desktop on 20 December 2026
 
 Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.

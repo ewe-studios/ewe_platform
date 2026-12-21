@@ -9,6 +9,8 @@ On 21 December, all 87 native and 51 shared checks pass. The gallery and live co
 
 The shared Explorer server on port 8191 serves six Carousel examples. Each example keeps its position when the size changes. The separate image gallery stays on hold.
 
+All 55 Carousel examples and the bounded navigation check pass in each desktop mode. The signed session and strict lint pass. Issue 2789 blocks the live scroll comparison.
+
 ## Calendar desktop on 20 December 2026
 
 The [Calendar audit](stories/37-calendar/plans/03-story.md#desktop-audit-for-issue-2781) covers three examples.

@@ -448,8 +448,7 @@ macro_rules! sample_examples {
             CAROUSEL {
                 _ => Action::Enter(Target::CatalogComponents), [],
                 _ => Action::Enter(Target::GalleryCategory), [],
-                _ => Action::Enter(Target::CategoryVisuals), [],
-                _ => Action::Enter(Target::Carousel), [
+                _ => Action::Enter(Target::CategoryVisuals), [
                     Observation::Media(Target::CarouselVisits, Media::Visits),
                 ],
                 first_carousel_page_rejects_previous => Action::Reject(Target::CarouselPrevious), [],
@@ -470,13 +469,15 @@ macro_rules! sample_examples {
                     Observation::Shown(Target::CarouselVisits, true),
                     Observation::Shown(Target::CarouselTrend, false),
                 ],
+                _ => Action::Enter(Target::Carousel), [],
                 returning_from_carousel_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::Carousel),
                 ],
             }
             CAROUSEL_PREVIOUS {
                 _ => Action::Enter(Target::CatalogComponents), [],
-                _ => Action::Enter(Target::Carousel), [],
+                _ => Action::Enter(Target::GalleryCategory), [],
+                _ => Action::Enter(Target::CategoryVisuals), [],
                 _ => Action::Enter(Target::CarouselNext), [],
                 previous_carousel_page_restores_the_visits_image => Action::Enter(Target::CarouselPrevious), [
                     Observation::Media(Target::CarouselVisits, Media::Visits),

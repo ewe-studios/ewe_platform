@@ -878,3 +878,7 @@ The native controls pass all motion checks. Continue the gallery checks in both 
 ## 206 · active
 
 Both windows use the same server. Continue the acceptance checks.
+
+## 207 · active
+
+Check the live wheel fix and compare the selected page color.
