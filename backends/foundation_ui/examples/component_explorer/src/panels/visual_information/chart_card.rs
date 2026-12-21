@@ -90,7 +90,7 @@ pub(super) fn chart_card(
     let legend = cash.as_ref().map(|_| super::chart_replay::cash::legend());
     let drawing = match cash {
         Some((_, field)) => field.field(drawing),
-        None => drawing,
+        None => super::sample_actions::with_class(drawing, "chart-flex-plot"),
     };
     // The shared charts include a complete text table for assistive technology.
     let body = foundation_ui_runtime::html! {
@@ -107,6 +107,7 @@ pub(super) fn chart_card(
         </Stack>
     };
     sample.children = body.children;
+    let sample = super::sample_actions::with_class(sample, "chart-body");
     foundation_ui_runtime::html! {<Stack id={id} class="explorer-chart-case">{sample}</Stack>}
 }
 

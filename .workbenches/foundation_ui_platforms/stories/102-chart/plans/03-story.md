@@ -504,3 +504,28 @@ Check immediate completion with reduced motion. Keep static plots and unrelated 
 Scroll away from Top Products before Replay. Wait one second before returning.
 Check the bars start at zero on first view. Leave after 250 milliseconds and return at 500 milliseconds.
 Check the same drawing cycle continues. Verify the value labels follow the bars throughout.
+
+## Keep the chart labels when the page narrows on 21 December 2026
+
+Issue #2804 covers [narrowing the page](../features/03-story.md#L836).
+Use the [two-column reference](../../../design/explorer-review/reference/light/13-chart.jpg),
+the [regional legend](../../../design/explorer-review/reference/light/13-chart-page3.jpg),
+the [date labels](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+and the [final income statement](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Use the [Kit column limits](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L30-L49).
+
+1. Start at four columns. Read the cards, legend names, swatches, dates and annual periods.
+2. Narrow the same gallery through two columns to one. Check that each group moves complete cards onto later rows.
+3. Compare label text and edges within each card. Keep all legend entries and dates after the change.
+4. Scroll to the final 2024 statement. Check the title, period and visible nodes.
+5. Remove a date in an isolated build. Check that both modes detect it. Restore the date and repeat both checks.
+6. Use the platform font system. Read the actual text after layout at the 280-point card minimum.
+7. Compare each note and finding with its full text and available width. Check every rendered line.
+
+Issue #2875 tracks measured text loss at a 280-point card width.
+First test natural wrapping with the same font, line height and chart dimensions.
+Measure all lines against their available space before adjusting the layout.
+
+Use the available plot height after wrapping. Keep each card 400 points high.
+Compare all 38 plot heights at the reference width.
+Keep the 11-point daily date font. Allow two 12-point lines in the existing 24-point axis.

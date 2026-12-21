@@ -678,3 +678,23 @@ pub(super) fn chart_two_columns<D: super::protocol::ReadGallery>(mut chart: Gall
     chart.then_each_note_follows_its_own_headline();
     chart.then_six_rules_separate_the_later_groups();
 }
+
+pub(super) fn narrow_the_gallery<D: super::protocol::Reflow>(mut chart: GallerySteps<D>) {
+    chart.given_i_read_a_wide_gallery();
+    chart.when_i_resize_to_the_reference();
+    chart.then_every_card_fits_its_row(2);
+    chart.then_the_plots_retain_the_reference_heights();
+    chart.then_the_legends_and_dates_remain_inside_their_cards();
+    chart.then_all_lines_fit_their_labels();
+    chart.when_i_narrow_the_page_to_pairs();
+    chart.then_i_still_read_every_device_date();
+    chart.then_every_card_fits_its_row(2);
+    chart.then_the_legends_and_dates_remain_inside_their_cards();
+    chart.then_all_lines_fit_their_labels();
+    chart.when_i_narrow_to_a_single_column();
+    chart.then_every_card_fits_its_row(1);
+    chart.then_the_legends_and_dates_remain_inside_their_cards();
+    chart.then_all_lines_fit_their_labels();
+    chart.when_i_read_the_final_income_statement();
+    chart.then_the_final_income_statement_is_complete();
+}

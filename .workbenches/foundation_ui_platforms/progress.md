@@ -1852,3 +1852,11 @@ All eight desktop checks and strict Clippy pass on the Mac.
 - The candidate keeps the grid fixed. It shares the start time between each named drawing and its labels.
 - Both modes pass 16 Replay checks each. The corrected leader color and opacity checks pass in both modes.
 - Strict lint, formatting, scenario structure, story coverage and reference checks pass. Compare the live rendering separately.
+
+### Chart resize (#2804 and #2875)
+
+The Explorer keeps each card 400 points high. Text wraps within the card.
+Daily date labels keep the 11-point font and use two 12-point lines when needed.
+The desktop checks read the same page at four sizes in both delivery modes.
+The missing April 8 test failed in both modes before restoration.
+The corrected checks pass in both modes. Strict Clippy and formatting pass.

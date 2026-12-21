@@ -882,3 +882,48 @@ pub(crate) trait ReadGallery: ChartGeometry {
     fn read_intro(&mut self) -> Result<Introduction, String>;
     fn read_columns(&mut self, layout: &Layout) -> Result<Columns, String>;
 }
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Detail {
+    Note,
+    Finding,
+    Heading,
+    Period,
+    Tick,
+    Key,
+    Swatch,
+}
+#[derive(Debug)]
+pub(crate) struct Typeset {
+    pub rendered: String,
+    pub font: Option<(String, f32)>,
+    pub font_size: f32,
+    pub available: f32,
+    pub painted: f32,
+    pub lines_height: f32,
+}
+#[derive(Debug)]
+pub(crate) struct ChartLabel {
+    pub fit: Option<Typeset>,
+    pub kind: Detail,
+    pub text: Option<String>,
+    pub width: f32,
+    pub height: f32,
+    pub clearance: f32,
+}
+#[derive(Debug)]
+pub(crate) struct LabelSet {
+    pub plot_height: f32,
+    pub text_gap: f32,
+    pub example: Option<Example>,
+    pub labels: Vec<ChartLabel>,
+}
+pub(crate) enum PageSize {
+    Reference,
+    Wide,
+    Paired,
+    Single,
+}
+pub(crate) trait Reflow: ChartGeometry {
+    fn read_page(&mut self, size: PageSize) -> Result<(Layout, Vec<LabelSet>), String>;
+}

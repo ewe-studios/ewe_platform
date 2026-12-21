@@ -761,6 +761,8 @@ struct Surface {
     #[cfg(feature = "desktop-headless-tests")]
     menu_marks: headless::MenuMarks,
     #[cfg(feature = "desktop-headless-tests")]
+    label_layouts: std::cell::RefCell<BTreeMap<String, gpui::TextLayout>>,
+    #[cfg(feature = "desktop-headless-tests")]
     measured_bounds: headless::MeasuredBounds,
     #[cfg(feature = "desktop-headless-tests")]
     checked_control_disabled: std::cell::RefCell<BTreeMap<String, bool>>,
@@ -849,6 +851,8 @@ impl Surface {
             hovered_group: None,
             #[cfg(feature = "desktop-headless-tests")]
             menu_marks: Rc::default(),
+            #[cfg(feature = "desktop-headless-tests")]
+            label_layouts: std::cell::RefCell::default(),
             #[cfg(feature = "desktop-headless-tests")]
             measured_bounds: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
@@ -1897,6 +1901,8 @@ impl Render for Surface {
         self.route_history.observe_focus(self.view.root(), focused);
         #[cfg(feature = "desktop-headless-tests")]
         self.menu_marks.borrow_mut().clear();
+        #[cfg(feature = "desktop-headless-tests")]
+        self.label_layouts.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.measured_bounds.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]

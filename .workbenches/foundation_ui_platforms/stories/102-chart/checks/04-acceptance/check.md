@@ -51,8 +51,8 @@ This comparison checks source assertions. It does not record passing tests.
 
 | Working gallery mapping | Examples |
 | --- | ---: |
-| Covered | 95 |
-| Partial | 1 |
+| Covered | 96 |
+| Partial | 0 |
 | Missing | 0 |
 
 Both [base checks](../../features/01-base.md#independent-input-examples) now cover their examples.
@@ -390,3 +390,20 @@ The May 16 box must cause a failure in each mode. Restore exit handling and repe
 8. Allow 16 points above and below each rule. Check the last pair against [view 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg).
 
 The desktop driver reads text and layout bounds. Check the actual letters and wrapping in the window.
+
+### Narrow the page (#2804 and #2875)
+
+Use `narrow_the_gallery` in the local desktop and signed desktop.
+Keep the same page open through all four sizes.
+Compare the 38 plot heights at the 1141-point reference width.
+Measure each line with the platform font. Compare the displayed text with the source text.
+Check the edges of the label, the plot and the card.
+At 608 points of content width, the two cards each have 280 points.
+At 607 points, move the second card to the next row.
+Read all eight dates, four device names and the last statement with 13 nodes and 12 flows.
+
+Removing April 8 in a separate build failed both checks.
+The original layout cut 19 notes and 13 findings at 280 points.
+Natural wrapping alone put seven notes below their cards.
+The corrected layout gives each wrapped caption space inside its 400-point card.
+Both modes use the platform font for this case. Other cases keep their existing text setup.

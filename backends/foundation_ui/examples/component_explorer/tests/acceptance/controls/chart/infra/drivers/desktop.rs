@@ -17,6 +17,7 @@ pub(crate) enum Viewport {
     Narrow,
     Tall,
     Kit,
+    PlatformText,
 }
 
 pub(crate) struct SimulatedChart {
@@ -30,7 +31,19 @@ impl SimulatedChart {
     pub(crate) async fn setup(server: bool, viewport: Viewport) -> Self {
         Self {
             host: {
-                let mut host = crate::explorer(server).await;
+                let mut host = if matches!(viewport, Viewport::PlatformText) {
+                    let (view, core) = crate::catalog(server).await;
+                    HeadlessDesktop::open_with_launch_and_platform_text(
+                        view,
+                        Some(core),
+                        size(px(1320.), px(900.)),
+                        crate::native_theme().expect("Read Explorer styles"),
+                        &crate::launch_assets(),
+                        !server,
+                    )
+                } else {
+                    crate::explorer(server).await
+                };
                 host.set_reduce_motion(true);
                 host
             },
@@ -534,3 +547,4 @@ impl crate::chart::protocol::ChartGallery for SimulatedChart {
 
 mod cash_flow;
 mod geometry;
+mod reflow;

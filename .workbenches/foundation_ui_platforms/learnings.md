@@ -1576,3 +1576,11 @@ A layout box cannot show whether a long caption ends in an ellipsis. Check the r
 - A clock that starts at registration can finish before an offscreen chart comes into view.
 - Check the position and data while the drawing changes. A settled screenshot alone cannot show a missing fade.
 - A leader line finishes with 85 of 255 opacity levels. The text finishes at 255. Check each separately.
+
+### Chart label widths (#2875)
+
+The named text reports the full source string even when the renderer draws an ellipsis.
+Read the shaped text, line breaks and glyph positions after the platform lays out the label.
+Use the measured line widths and heights to check the available space.
+Natural wrapping restored the words but pushed seven notes outside the cards.
+Keep caption height and use the remaining space for the plot, as the reference does.

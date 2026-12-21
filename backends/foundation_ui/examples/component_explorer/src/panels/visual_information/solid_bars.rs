@@ -228,6 +228,7 @@ impl Series {
             <Stack class="chart-readings">{readings}</Stack>
         </Stack>};
         sample.children = body.children;
+        let sample = super::sample_actions::with_class(sample, "chart-body");
         foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class="explorer-chart-case">{sample}</Stack>}
     }
 

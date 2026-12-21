@@ -288,6 +288,8 @@ pub(crate) struct GallerySteps<D> {
     focus: Option<Example>,
     reading: Option<Guide>,
     cards: Option<Layout>,
+    wide_page: Option<(Layout, Vec<super::protocol::LabelSet>)>,
+    narrow_labels: Vec<super::protocol::LabelSet>,
     traffic: Option<super::protocol::TrafficTransition>,
     introduction: Option<super::protocol::Introduction>,
     columns: Option<super::protocol::Columns>,
@@ -332,6 +334,8 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             focus: None,
             reading: None,
             cards: None,
+            wide_page: None,
+            narrow_labels: Vec::new(),
             traffic: None,
             introduction: None,
             columns: None,
@@ -497,6 +501,7 @@ fn expected_flow(report: AnnualReport, flow: Flow) -> &'static str {
 }
 
 mod geometry;
+mod reflow;
 
 mod families;
 mod replay;
