@@ -67,6 +67,7 @@ macro_rules! annual_reports {
 
 macro_rules! chart_examples {
     ($server:literal) => {
+        register_case!($server, Kit, radar_clearance, radar_clearance);
         register_case!($server, Kit, point_boundary, point_boundary);
         register_case!($server, Narrow, every_pointer, every_pointer);
         register_case!(

@@ -1,7 +1,15 @@
 //! Observations from the visible markers on a chart.
 use super::{ChartPanel, Example};
 
+#[derive(Debug)]
+pub(crate) struct RadarTip {
+    pub chart: Example,
+    pub dark: bool,
+    pub label: Option<String>,
+    pub rings: Vec<(f32, f32)>,
+}
 pub(crate) trait HoverPanel: ChartPanel {
+    fn inspect_radar_scores(&mut self, chart: Example) -> Result<Vec<RadarTip>, String>;
     fn cross_midpoint(&mut self) -> Result<[Option<String>; 3], String>;
     fn follow_markers(&mut self, example: Example) -> Result<HoverTrace, String>;
     fn switch_marker_theme(&mut self) -> Result<(), String>;

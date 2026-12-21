@@ -2152,3 +2152,9 @@ Both modes previously showed an immediate six-point radar dot and selected June 
 The marker checks cover 13 point charts in both themes. All 38 cards restore the first reading after dismissal.
 The other 25 cards use shapes. Track sector motion in #2901 and category bands in #2902.
 Issue #2904 tracks tooltips that hide moving markers. These checks do not establish tooltip clearance.
+
+### Chart radar tooltip clearance (#2904)
+
+On the Mac, both [radar clearance checks](stories/102-chart/checks/04-acceptance/check.md#check-radar-tooltip-clearance) pass after the placement change.
+The local and signed views each took 94.33 seconds. Strict lint passes.
+These checks cover settled readings on four radar cards in both themes.

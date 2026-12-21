@@ -5,6 +5,7 @@ use gpui::{point, px};
 use num_traits::ToPrimitive;
 use std::time::Duration;
 
+use crate::chart::protocol::hover::RadarTip;
 type Location = Point<Pixels>;
 
 fn passage(position: Location, from: Location, to: Location) -> Passage {
@@ -146,6 +147,65 @@ impl SimulatedChart {
     }
 }
 impl HoverPanel for SimulatedChart {
+    fn inspect_radar_scores(&mut self, chart: Example) -> Result<Vec<RadarTip>, String> {
+        self.host.set_reduce_motion(true);
+        if !self.reveal_plot(chart)? {
+            return Err(format!("Cannot reveal {chart:?}"));
+        }
+        let key = format!("chart-{}", example_name(chart));
+        let plot = plot_name(chart);
+        let bounds = self.host.named_bounds(&plot).ok_or("Missing radar")?;
+        let away = point(bounds.center().x, bounds.top() - px(2.));
+        self.host.pointer_hover(away);
+        let initial = self.host.painted_quads();
+        let dark = self.host.is_dark();
+        let ink = if dark { 0x001c_2030 } else { 0x00ff_ffff };
+        let scale = self.host.scale_factor();
+        let mut tips = Vec::new();
+        for target in self.score_targets(&key, &plot, bounds.center())? {
+            self.host.pointer_hover(target);
+            let mut shapes = Vec::new();
+            for q in self.host.painted_quads() {
+                let Some(fill) = q.background.as_solid() else {
+                    continue;
+                };
+                if q.content_mask.bounds.is_empty()
+                    || q.corner_radii.top_left.0 <= 0.
+                    || initial
+                        .iter()
+                        .any(|old| old.bounds == q.bounds && old.background == q.background)
+                {
+                    continue;
+                }
+                let shape = (q.bounds, fill, q.corner_radii.top_left.0);
+                if !shapes.contains(&shape) {
+                    shapes.push(shape);
+                }
+            }
+            let (panel, _, _) = shapes
+                .iter()
+                .find(|(_, color, _)| rgb(*color) == ink)
+                .ok_or_else(|| format!("No tooltip background on {chart:?}"))?;
+            let rings = shapes
+                .iter()
+                .filter(|(_, fill, _)| fill.a > 0. && fill.a < 1.)
+                .map(|(b, _, r)| {
+                    let p = b.center();
+                    let dx = p.x.0 - p.x.0.clamp(panel.left().0, panel.right().0);
+                    let dy = p.y.0 - p.y.0.clamp(panel.top().0, panel.bottom().0);
+                    (r / scale, (dx.hypot(dy) - r) / scale)
+                })
+                .collect();
+            tips.push(RadarTip {
+                chart,
+                dark,
+                label: self.host.painted_plot_tooltip(&plot),
+                rings,
+            });
+        }
+        self.host.pointer_hover(away);
+        Ok(tips)
+    }
     fn cross_midpoint(&mut self) -> Result<[Option<String>; 3], String> {
         let chart = Example::StraightLine;
         if !self.reveal_plot(chart)? {

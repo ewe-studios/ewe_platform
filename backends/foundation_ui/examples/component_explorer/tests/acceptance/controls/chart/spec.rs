@@ -939,6 +939,17 @@ pub(super) fn moving_markers<D: super::protocol::hover::HoverPanel>(
     chart.then_each_score_glides_with_its_ring(examples);
 }
 
+pub(super) fn radar_clearance<D: super::protocol::hover::HoverPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.then_chart_opens();
+    chart.when_i_follow_the_first_two_scores();
+    chart.then_the_reading_clears_every_ring(false);
+    chart.when_i_switch_the_gallery_theme();
+    chart.when_i_follow_the_first_two_scores();
+    chart.then_the_reading_clears_every_ring(true);
+}
+
 pub(super) fn point_boundary<D: super::protocol::hover::HoverPanel>(mut chart: GallerySteps<D>) {
     chart.given_i_find_chart_in_the_component_gallery();
     chart.when_i_open_chart();

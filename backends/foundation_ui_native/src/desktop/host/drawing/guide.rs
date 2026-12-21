@@ -4,8 +4,8 @@ use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 
 use foundation_ui_wire::drawing::{Drawing, DrawingCommand, DrawingFit};
 use gpui::{
-    div, point, px, size, Bounds, Context, Div, InteractiveElement, ParentElement, Pixels, Point,
-    Stateful, StatefulInteractiveElement, Styled,
+    div, point, px, size, Bounds, Context, Div, InteractiveElement, IntoElement, ParentElement,
+    Pixels, Point, Stateful, StatefulInteractiveElement, Styled,
 };
 
 use super::super::{ButtonFocusKey, DesktopNode, Surface};
@@ -216,6 +216,48 @@ impl Guides {
         Some(selected)
     }
 
+    fn panel(&self, datum: Datum, surface: &Surface, dark: bool) -> gpui::AnyElement {
+        let (background, foreground) = if dark {
+            (0x001C_2030, 0x00FF_FFFF)
+        } else {
+            (0x00FF_FFFF, 0x0022_2534)
+        };
+        let panel = div()
+            .absolute()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .bg(gpui::rgb(background))
+            .text_color(gpui::rgb(foreground));
+        if let Some(effect) = self.highlight.clone() {
+            let content = if datum.series {
+                series_panel(panel, &datum, dark, surface, &self.name)
+            } else {
+                panel.child(datum.label.clone())
+            };
+            effect
+                .panel(content, datum.dots, self.fit)
+                .into_any_element()
+        } else {
+            let panel = if datum.node.is_some() {
+                super::flow::panel(panel, &datum.label, datum.ink, datum.location)
+            } else if datum.band.is_some() {
+                super::stack::panel(panel, &datum.label, &datum.dots, datum.location[0])
+            } else if datum.series {
+                series_panel(
+                    series_position(panel, &datum),
+                    &datum,
+                    dark,
+                    surface,
+                    &self.name,
+                )
+            } else {
+                panel.top_1().right_1().child(datum.label.clone())
+            };
+            panel.into_any_element()
+        }
+    }
+
     pub(super) fn attach(
         self,
         mut view: Stateful<Div>,
@@ -225,28 +267,9 @@ impl Guides {
         dark: bool,
     ) -> Stateful<Div> {
         if let Some(datum) = self.selected(surface) {
-            let (background, foreground) = if dark {
-                (0x001C_2030, 0x00FF_FFFF)
-            } else {
-                (0x00FF_FFFF, 0x0022_2534)
-            };
-            let panel = div()
-                .absolute()
-                .px_2()
-                .py_1()
-                .rounded_md()
-                .bg(gpui::rgb(background))
-                .text_color(gpui::rgb(foreground));
-            let panel = if datum.node.is_some() {
-                super::flow::panel(panel, &datum.label, datum.ink, datum.location)
-            } else if datum.band.is_some() {
-                super::stack::panel(panel, &datum.label, &datum.dots, datum.location[0])
-            } else if datum.series {
-                series_panel(panel, &datum, dark, surface, &self.name)
-            } else {
-                panel.top_1().right_1().child(datum.label.clone())
-            };
-            view = view.aria_description(datum.label).child(panel);
+            let label = datum.label.clone();
+            let panel = self.panel(datum, surface, dark);
+            view = view.aria_description(label).child(panel);
         }
         let mouse_name = self.name.clone();
         let keyboard_name = self.name.clone();
@@ -318,6 +341,19 @@ impl Guides {
     }
 }
 
+fn series_position(panel: Div, datum: &Datum) -> Div {
+    let panel = if datum.location[0] > 0.5 {
+        panel.right(gpui::relative(1. - datum.location[0] + 0.03))
+    } else {
+        panel.left(gpui::relative(datum.location[0] + 0.03))
+    };
+    if datum.location[1] < 0.5 {
+        panel.top(gpui::relative(datum.location[1] + 0.03))
+    } else {
+        panel.bottom(gpui::relative(1. - datum.location[1] + 0.03))
+    }
+}
+
 // A series guide has a heading and one label and value per row.
 fn series_panel(panel: Div, datum: &Datum, dark: bool, surface: &Surface, plot: &str) -> Div {
     #[cfg(not(feature = "desktop-headless-tests"))]
@@ -325,16 +361,6 @@ fn series_panel(panel: Div, datum: &Datum, dark: bool, surface: &Surface, plot: 
     let mut lines = datum.label.lines();
     let heading = lines.next().unwrap_or_default().to_owned();
     let muted = if dark { 0x00a3_a3a3 } else { 0x0073_7373 };
-    let panel = if datum.location[0] > 0.5 {
-        panel.right(gpui::relative(1. - datum.location[0] + 0.03))
-    } else {
-        panel.left(gpui::relative(datum.location[0] + 0.03))
-    };
-    let panel = if datum.location[1] < 0.5 {
-        panel.top(gpui::relative(datum.location[1] + 0.03))
-    } else {
-        panel.bottom(gpui::relative(1. - datum.location[1] + 0.03))
-    };
     let mut panel = panel
         .flex()
         .flex_col()

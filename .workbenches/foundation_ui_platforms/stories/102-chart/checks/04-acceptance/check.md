@@ -733,3 +733,16 @@ Check sector lift separately under #2901, band placement under #2902 and tooltip
 Before the fix, `moving_radar` and `point_boundary` failed in both modes.
 The radar dot appeared at full opacity without a border. The exact midpoint selected June.
 All six cases now pass in each mode on the Mac. No case was ignored.
+
+### Check radar tooltip clearance
+
+Run `radar_clearance` in the local desktop and signed server views.
+Use both themes and reduced motion. Point at Performance and then Reliability on cards 6–9.
+Check the reading and the number of rings. Each radius must measure 10 points within 0.01 point.
+Each ring must have zero or positive clearance from the painted tooltip.
+Check both rings on Alpha vs Beta.
+
+Before the fix, both modes measured −10 points at Alpha Performance 88.
+The tooltip covered the center of the ring.
+After the fix, both modes passed on the Mac. Neither case was ignored.
+This check covers settled positions only. It does not measure clearance during movement or on other charts.

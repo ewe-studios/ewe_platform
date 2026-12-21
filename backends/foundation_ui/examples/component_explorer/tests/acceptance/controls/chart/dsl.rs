@@ -270,6 +270,7 @@ impl<D: ChartPanel> GallerySteps<D> {
 
 pub(crate) struct GallerySteps<D> {
     gallery: D,
+    readings: Vec<super::protocol::hover::RadarTip>,
     markers: Vec<super::protocol::hover::HoverTrace>,
     revisited: Vec<(Example, super::protocol::FirstMark, Guide)>,
     boundary: [Option<String>; 3],
@@ -326,6 +327,7 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
     pub(crate) fn new(gallery: D) -> Self {
         Self {
             gallery,
+            readings: Vec::new(),
             markers: Vec::new(),
             revisited: Vec::new(),
             boundary: Default::default(),

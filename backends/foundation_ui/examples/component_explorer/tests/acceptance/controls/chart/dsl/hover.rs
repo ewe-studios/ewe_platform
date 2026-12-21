@@ -113,23 +113,28 @@ fn check_trace(t: &HoverTrace) {
     for dot in &t.fixed_after {
         assert!(dot.iter().all(|side| (*side - 8.).abs() < 0.5), "{dot:?}");
     }
-    let tips = match t.chart {
-        Example::Radar => ["Performance\nAlpha 88 / 100", "Reliability\nAlpha 81 / 100"],
-        Example::TwoWeekRadar => [
-            "Performance\nAlpha 88\nBeta 72",
-            "Reliability\nAlpha 81\nBeta 90",
-        ],
-        Example::RadarWithDots => {
-            assert_eq!(t.fixed, ["A", "B", "B", "A", "B", "C"]);
-            ["Alpha 88", "Alpha 81"]
-        }
-        Example::RadarWithLines => ["Performance\nBeta 72", "Reliability\nBeta 90"],
-        _ => return,
+    if t.chart == Example::RadarWithDots {
+        assert_eq!(t.fixed, ["A", "B", "B", "A", "B", "C"]);
+    }
+    let Some(tips) = radar_labels(t.chart) else {
+        return;
     };
     assert_eq!(t.first.tooltip.as_deref(), Some(tips[0]));
     assert_eq!(t.second.tooltip.as_deref(), Some(tips[1]));
 }
 
+fn radar_labels(chart: Example) -> Option<[&'static str; 2]> {
+    Some(match chart {
+        Example::Radar => ["Performance\nAlpha 88 / 100", "Reliability\nAlpha 81 / 100"],
+        Example::TwoWeekRadar => [
+            "Performance\nAlpha 88\nBeta 72",
+            "Reliability\nAlpha 81\nBeta 90",
+        ],
+        Example::RadarWithDots => ["Alpha 88", "Alpha 81"],
+        Example::RadarWithLines => ["Performance\nBeta 72", "Reliability\nBeta 90"],
+        _ => return None,
+    })
+}
 impl<D: HoverPanel> GallerySteps<D> {
     pub(in crate::chart) fn when_i_move_between_values_and_leave(&mut self, charts: &[Example]) {
         self.markers = charts
@@ -161,6 +166,36 @@ impl<D: HoverPanel> GallerySteps<D> {
     }
 }
 impl<D: HoverPanel> GallerySteps<D> {
+    pub(in crate::chart) fn when_i_follow_the_first_two_scores(&mut self) {
+        self.readings = [
+            Example::Radar,
+            Example::TwoWeekRadar,
+            Example::RadarWithDots,
+            Example::RadarWithLines,
+        ]
+        .into_iter()
+        .flat_map(|card| {
+            self.gallery
+                .inspect_radar_scores(card)
+                .expect("Point at radar scores")
+        })
+        .collect();
+    }
+    pub(in crate::chart) fn then_the_reading_clears_every_ring(&self, dark: bool) {
+        assert_eq!(self.readings.len(), 8);
+        for (tip, spoke) in self.readings.iter().zip([0, 1].into_iter().cycle()) {
+            assert_eq!(tip.dark, dark);
+            assert_eq!(
+                tip.label.as_deref(),
+                Some(radar_labels(tip.chart).expect("Radar label")[spoke])
+            );
+            assert_eq!(tip.rings.len(), series(tip.chart).len(), "{tip:?}");
+            for &(radius, clearance) in &tip.rings {
+                assert!((radius - 10.).abs() < 0.01, "{tip:?}");
+                assert!(clearance >= 0., "{tip:?}");
+            }
+        }
+    }
     pub(in crate::chart) fn when_i_cross_the_june_july_boundary(&mut self) {
         self.boundary = self
             .gallery

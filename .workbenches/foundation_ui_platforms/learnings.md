@@ -1849,3 +1849,10 @@ A tooltip key can have the series color. Use the path between the two readings t
 Equal horizontal distances previously selected the first sample. Kit rounds half a step toward the later sample.
 Compare the positions on both sides of the midpoint and at the midpoint itself.
 Keep the readings for all series at the selected position.
+
+### Measure the radar tooltip against the ring (#2904)
+
+The reading can be correct while the tooltip covers the score.
+Measure the painted panel and each ring in the same frame.
+Subtract the ring radius from the distance between its center and the closest point on the panel.
+A negative result means the panel covers part of the ring.
