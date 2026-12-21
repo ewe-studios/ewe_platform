@@ -2158,3 +2158,11 @@ Issue #2904 tracks tooltips that hide moving markers. These checks do not establ
 On the Mac, both [radar clearance checks](stories/102-chart/checks/04-acceptance/check.md#check-radar-tooltip-clearance) pass after the placement change.
 The local and signed views each took 94.33 seconds. Strict lint passes.
 These checks cover settled readings on four radar cards in both themes.
+
+### Story 102 and story 114 — Verify visible point markers
+
+All eight motion checks pass again after the tooltip correction. Each desktop mode covers 13 point charts in both themes.
+The [local captures](stories/102-chart/features/03-story.md#compare-the-desktop-point-markers) show the four radar cards in both themes.
+The signed light capture covers Product Score and Alpha vs Beta. Screen lock interrupts the remaining signed captures.
+Both automated clearance checks cover all four cards in both modes and themes.
+Issue #2907 tracks a tooltip that can hide an axis label in Review Grades.

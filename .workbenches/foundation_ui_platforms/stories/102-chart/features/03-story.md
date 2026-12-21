@@ -1457,3 +1457,12 @@ When I change the selection, each dot and its ring move together without passing
 When I leave the plot, the rings shrink and all temporary markers fade.
 The six Review Grades dots and the fixed Deploys dots remain visible.
 With reduced motion, I see the final selection immediately.
+
+### Compare the desktop point markers
+
+Open the [desktop captures](../checks/04-acceptance/native/narrow-review/). Compare `radar-light.png` and `radar-dark.png`.
+Use `line-area-hover.png` for the line and area points.
+
+Read each radar row from left to right. Compare the first score, the change of spoke and the second score.
+After exit, the temporary markers disappear. The fixed dots remain on Review Grades.
+The frame after input can still show the previous position. The timed checks measure intermediate positions.

@@ -1856,3 +1856,9 @@ The reading can be correct while the tooltip covers the score.
 Measure the painted panel and each ring in the same frame.
 Subtract the ring radius from the distance between its center and the closest point on the panel.
 A negative result means the panel covers part of the ring.
+
+### Capture motion and settled markers separately
+
+A desktop screenshot can show the previous position just after a pointer event.
+Use the controlled clock to check travel and reversal. Use native images to check ring visibility and tooltip placement.
+Keep the selected point active during capture. The original review driver cleared it before each image.
