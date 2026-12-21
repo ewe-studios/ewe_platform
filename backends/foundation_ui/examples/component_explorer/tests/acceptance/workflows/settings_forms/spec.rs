@@ -98,18 +98,6 @@ macro_rules! examples {
                 ],
             }
 
-            FILES(Detail(Panel::Checkbox)) {
-                clicking_notes_selects_one_file => Click(NotesFile), [
-                    Text(SelectedFileCount, "Selected 1 of 2"),
-                ],
-                clicking_all_files_from_a_mixed_selection_selects_two_files => Click(AllFiles), [
-                    Text(SelectedFileCount, "Selected 2 of 2"),
-                ],
-                enter_on_reset_after_selecting_all_files_clears_both => Enter(ResetFiles), [
-                    Text(SelectedFileCount, "Selected 0 of 2"),
-                ],
-            }
-
             LOCKED_SWITCH(Detail(Panel::Switch)) {
                 clicking_the_editable_switch_accepts_one_change => Click(EditableSwitch), [
                     Text(SwitchCount, ONE_CHANGE),
@@ -382,24 +370,6 @@ macro_rules! examples {
                 ],
                 enter_on_the_components_tab_opens_components => Press(EnterKey), [
                     Text(SectionTitle, "Components"),
-                ],
-            }
-
-            RELATED_STORY(Catalog) {
-                _ => Enter(ComponentsTab), [],
-                _ => SubmitText(ComponentSearch, "check"), [],
-                _ => Click(Panel(Panel::Checkbox)), [],
-                _ => Click(NotesFile), [],
-                _ => Enter(RelatedProductUpdates), [],
-                changing_product_updates_from_checkbox_records_one_change => Click(ProductUpdates), [
-                    Text(AcceptedPreferences, ONE_CHANGE),
-                ],
-                returning_from_related_settings_keeps_the_partial_file_selection => Enter(StoryBack), [
-                    Text(SelectedFileCount, "Selected 1 of 2"), Selected(NotesFile, true),
-                    Selected(PhotosFile, false),
-                ],
-                back_from_checkbox_restores_search_and_focus_after_the_related_story => Enter(PanelBack), [
-                    Value(ComponentSearch, Some("check")), Focused(Panel(Panel::Checkbox)),
                 ],
             }
 

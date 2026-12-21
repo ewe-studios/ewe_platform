@@ -15,6 +15,8 @@ use foundation_ui_runtime::{
 use foundation_ui_wire::MountSurface;
 
 use super::Site;
+use foundation_ui_wire::Platform;
+mod gallery;
 
 use crate::document::{input_error, with_state};
 
@@ -53,6 +55,7 @@ const FILES: &[&str] = &[NOTES, PHOTOS];
 pub(super) struct Selection {
     checked: BTreeSet<&'static str>,
     activations: usize,
+    menu_open: bool,
     size: CheckboxSize,
 }
 
@@ -61,6 +64,7 @@ impl Default for Selection {
         Self {
             checked: BTreeSet::from([REMEMBER, README]),
             activations: 0,
+            menu_open: false,
             size: CheckboxSize::default(),
         }
     }
@@ -152,13 +156,43 @@ pub(super) fn preview<const SERVER: bool>(selection: &Selection, ctx: &Ctx) -> H
         true,
         selection.size,
     );
-    foundation_ui_runtime::html! {
+    let mut body = foundation_ui_runtime::html! {
         <Stack id="checkbox-sample" align="start" spacing="12">
             <Stack axis="horizontal" align="center" spacing="10"><Text>{all_label}</Text>{all}</Stack>
             <Stack axis="horizontal" align="center" spacing="10"><Text>{notes_label}</Text>{notes}</Stack>
             <Stack axis="horizontal" align="center" spacing="10"><Text>{photos_label}</Text>{photos}</Stack>
         </Stack>
+    };
+    if ctx
+        .get::<Platform>()
+        .is_some_and(|p| *p == Platform::Desktop)
+    {
+        let locked = checkbox_row::<SERVER>(
+            selection,
+            MountSurface::Native,
+            LOCKED,
+            foundation_i18n::text!(ctx, "Locked file"),
+        );
+        let reset = gallery::command::<SERVER>(
+            RESET,
+            foundation_i18n::text!(ctx, "Reset example"),
+            "kit-alert-trigger",
+        );
+        let activations = foundation_i18n::text!(
+            ctx,
+            "Checkbox activations: {count}",
+            count = selection.activations
+        );
+        let count = foundation_ui_runtime::html! {<Text id={ACCEPTED}>{activations}</Text>};
+        let total = FILES
+            .iter()
+            .filter(|name| selection.checked.contains(**name))
+            .count();
+        let label = foundation_i18n::text!(ctx, "Selected {count} of 2", count = total);
+        let summary = foundation_ui_runtime::html! {<Text id={SELECTED}>{label}</Text>};
+        body.children.extend([locked, summary, count, reset]);
     }
+    body
 }
 
 pub(super) fn render<const SERVER: bool>(
@@ -166,6 +200,13 @@ pub(super) fn render<const SERVER: bool>(
     ctx: &Ctx,
     surface: MountSurface,
 ) -> Html {
+    if surface == MountSurface::Native
+        && ctx
+            .get::<Platform>()
+            .is_some_and(|p| *p == Platform::Desktop)
+    {
+        return gallery::render::<SERVER>(selection, ctx);
+    }
     let row = |id, label| checkbox_row::<SERVER>(selection, surface, id, label);
     let all = row(ALL, foundation_i18n::text!(ctx, "All files"));
     let notes = row(NOTES, foundation_i18n::text!(ctx, "Notes"));
@@ -251,9 +292,26 @@ fn change<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Checkbox")?;
+        let desktop = ctx.surface() == MountSurface::Native && ctx.platform() == Platform::Desktop;
+        let gallery = desktop && matches!(site, Site::Detail);
         if matches!(event.event_name.as_str(), "click" | "tap") {
+            if gallery && site.owns(document, gallery::MENU, event) {
+                let s = &mut document.panel_state.checkbox;
+                s.menu_open = !s.menu_open;
+                return site.replace::<SERVER>(ctx, document, "Checkbox");
+            }
+            if gallery && site.owns(document, gallery::HELP, event) {
+                let s = &mut document.panel_state.checkbox;
+                s.set_checked(AUTOMATIC, !s.checked.contains(AUTOMATIC));
+                return site.refresh::<SERVER>(ctx, document, "Checkbox", &[AUTOMATIC]);
+            }
             if site.owns(document, TERMS_LINK, event) && event.input_value == "terms" {
-                return site.refresh::<SERVER>(ctx, document, "Checkbox", &[ACCEPTED]);
+                return site.refresh::<SERVER>(
+                    ctx,
+                    document,
+                    "Checkbox",
+                    if gallery { &[TERMS] } else { &[ACCEPTED] },
+                );
             }
             if site.owns(document, RESET, event) {
                 document.panel_state.checkbox = Selection::default();
@@ -263,6 +321,10 @@ fn change<const SERVER: bool, T>(
                     .find(|(id, _)| site.owns(document, id, event))
                     .ok_or_else(|| input_error("Choose a mounted size or reset the example"))?;
                 document.panel_state.checkbox.size = chosen_size;
+                if gallery {
+                    document.panel_state.checkbox.menu_open = false;
+                    return site.replace::<SERVER>(ctx, document, "Checkbox");
+                }
             }
         } else if event.event_name == "change" {
             let name = [ALL, PROJECT]
@@ -277,6 +339,23 @@ fn change<const SERVER: bool, T>(
                 "false" => false,
                 _ => return Err(input_error("Use a Boolean checked value")),
             };
+            if gallery {
+                let group = name == ALL || PROJECT_FILES.contains(&name);
+                document
+                    .panel_state
+                    .checkbox
+                    .set_checked(if name == ALL { PROJECT } else { name }, checked);
+                return site.refresh::<SERVER>(
+                    ctx,
+                    document,
+                    "Checkbox",
+                    if group {
+                        &[ALL, README, CARGO, MAIN]
+                    } else {
+                        std::slice::from_ref(&name)
+                    },
+                );
+            }
             document.panel_state.checkbox.set_checked(name, checked);
             let names: &[&str] = if name == ALL || FILES.contains(&name) {
                 &[ALL, NOTES, PHOTOS, SELECTED, ACCEPTED]

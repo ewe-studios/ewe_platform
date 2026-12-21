@@ -773,6 +773,16 @@ fn panel_list<const SERVER: bool>(state: &Document, render: &Context) -> Html {
     }
 }
 
+fn desktop_description(panel: &panels::Panel, render: &Context) -> std::borrow::Cow<'static, str> {
+    match panel.key {
+        "Chart" => foundation_i18n::text!(render.inner(), "Beautiful Charts & Graphs."),
+        "Checkbox" => {
+            foundation_i18n::text!(render.inner(), "Select one or more independent options.")
+        }
+        _ => panel.description(render.inner()),
+    }
+}
+
 fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
     if matches!(
         key,
@@ -786,6 +796,7 @@ fn desktop_header_classes(key: &str) -> (&'static str, &'static str) {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Checkbox"
             | "Collapsible"
             | "DescriptionList"
     ) {
@@ -822,11 +833,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     focus_back: bool,
 ) -> Html {
     let title = (panel.title)(render.inner());
-    let description = if panel.key == "Chart" {
-        foundation_i18n::text!(render.inner(), "Beautiful Charts & Graphs.")
-    } else {
-        panel.description(render.inner())
-    };
+    let description = desktop_description(panel, render);
     let content = panel_content::<SERVER>(panel, state, render);
     let related = related_story::<SERVER>(state, panel.related_story);
     let back = foundation_i18n::text!(render.inner(), "Back to components");
@@ -866,6 +873,7 @@ fn desktop_panel_detail<const SERVER: bool>(
                 | "Calendar"
                 | "Carousel"
                 | "Combobox"
+                | "Checkbox"
                 | "Collapsible"
                 | "DescriptionList"
         ) {
@@ -887,7 +895,13 @@ fn desktop_panel_detail<const SERVER: bool>(
     let status_title = title.clone();
     let full_width_description = matches!(
         panel.key,
-        "Chart" | "Breadcrumb" | "Carousel" | "Combobox" | "Collapsible" | "DescriptionList"
+        "Chart"
+            | "Breadcrumb"
+            | "Carousel"
+            | "Combobox"
+            | "Checkbox"
+            | "Collapsible"
+            | "DescriptionList"
     );
     let back_class = if full_width_description {
         format!("{back_class} breadcrumb-back")
@@ -1078,6 +1092,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Checkbox"
             | "Collapsible"
             | "DescriptionList"
             | "Tag"

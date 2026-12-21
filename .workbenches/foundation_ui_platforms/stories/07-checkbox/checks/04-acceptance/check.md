@@ -10,18 +10,19 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 
 Use the [section measurements](visuals.md) for both images. Start a fresh desktop for each example.
 
-**Pending local test mapping.** The paths and case names below refer to the local worktree. This documentation update excludes the revised tests.
+Run the 73 desktop examples in Local and in-process Server modes.
+The examples use `backends/foundation_ui/examples/component_explorer/tests/desktop_headless/checkbox/spec.rs`.
+Use the platform text system at 1141 by 1399 points for the reference frames.
+The last frame must measure 180 points high. Check the final line of the wrapped label by clicking it.
 
-Run the executable examples (`backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/checkbox/desktop.rs`) in Local and in-process Server modes.
 Compare the six heading pairs, twelve values, eight file transitions and four indicator sizes.
 Try Tab, Space, pointer actions, disabled Enter, supporting text and the separate link.
 Fail on a wrong sibling value, duplicate link request, wrong destination or missing observation.
 Record the mode and failing case. Review the remaining visual details separately.
 
-The driver expects `checkbox-size` for the menu trigger.
-It reads `-title` and `-description` on the checkbox-default, checkbox-unlabelled, checkbox-indeterminate, checkbox-disabled and checkbox-labels prefixes.
-These named observations remain pending in the current product.
-
+The driver reads five section titles, five descriptions and the Size menu.
+The opening steps compare the twelve values before each action.
+Use the signed session example in `tests/integration/server_sessions/checkbox/spec.rs` to check duplicate file actions and size changes.
 
 ## Scenario mapping
 
@@ -58,8 +59,9 @@ Each row uses a fresh fixture in each delivery mode. Compare the marks and text 
 
 ## Separate Explorer workflow
 
-The Explorer integration test (`backends/foundation_ui/examples/component_explorer/tests/integration/panels/checkbox_simulated_desktop.rs`) runs `explorer_workflow::reset_restores_files_medium_and_zero_changes` in both modes.
-It selects the bare box and Cargo.toml, chooses XSmall and checks two accepted changes.
-Reset restores Medium, clears the bare box, selects only README.md and returns the count to zero.
-Kit supplies neither Reset nor a counter. The Kit checks compare the resulting selection directly.
-A final selection alone cannot prove how many change events occurred.
+Run `reset_restores_files_medium_and_zero_changes` in both modes.
+Select the bare box and Cargo.toml. Choose XSmall and return to the preview.
+Check that the preview reports two changes. Use Reset in the preview and check that the count returns to zero.
+Reopen Checkbox and check the original selection and Medium marks.
+The preview contains Notes, Photos and the locked item. The gallery contains README.md, Cargo.toml and main.rs.
+The Kit page has no Reset button or counter.
