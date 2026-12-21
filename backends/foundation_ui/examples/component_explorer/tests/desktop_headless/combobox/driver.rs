@@ -20,29 +20,42 @@ impl Gallery {
         host.redraw();
         Self(host)
     }
-    pub(super) async fn open(server: bool) -> Self {
-        let Self(mut host) = Self::preview(server).await;
-        let area = host
-            .named_bounds("component-results-scroll")
-            .expect("Measure the component list");
-        let card = host.named_bounds("Combobox").expect("Locate Combobox");
+    fn reveal_in_catalog(&mut self, id: &str) -> bool {
+        let Some(area) = self.0.named_bounds("component-results-scroll") else {
+            return false;
+        };
+        let Some(card) = self.0.named_bounds(id) else {
+            return false;
+        };
         if !area.contains(&card.center()) {
-            host.scroll_to_offset(
+            self.0.scroll_to_offset(
                 "component-results-scroll",
                 area.center().y - card.center().y,
             );
-            host.redraw();
+            self.0.redraw();
         }
-        let point = host
-            .named_bounds("Combobox")
-            .expect("Measure Combobox")
-            .center();
-        host.pointer_press(point);
-        host.pointer_release(point);
-        host.redraw();
-        Self(host)
+        self.catalog_point(id).is_some()
     }
-
+    fn catalog_point(&self, id: &str) -> Option<gpui::Point<gpui::Pixels>> {
+        let area = self.0.named_bounds("component-results-scroll")?;
+        let point = self.0.named_bounds(id)?.center();
+        area.contains(&point).then_some(point)
+    }
+    fn select_in_catalog(&mut self, id: &str) -> bool {
+        let Some(point) = self.catalog_point(id) else {
+            return false;
+        };
+        self.0.pointer_press(point);
+        self.0.pointer_release(point);
+        self.0.redraw();
+        true
+    }
+    pub(super) fn reveal_card(&mut self) -> bool {
+        self.reveal_in_catalog("Combobox")
+    }
+    pub(super) fn open_card(&mut self) -> bool {
+        self.select_in_catalog("Combobox")
+    }
     pub(super) fn scroll_one_page(&mut self) {
         use gpui::{point, ScrollDelta, ScrollEvent, TouchPhase};
         let bounds = self
@@ -240,35 +253,38 @@ fn name(target: Target) -> String {
 }
 
 impl Gallery {
-    pub(super) fn food_available(&self) -> bool {
-        self.0
-            .named_bounds("gallery-combobox-food-trigger")
-            .is_some()
+    pub(super) fn reveal_food(&mut self) -> bool {
+        self.reveal_in_catalog("gallery-combobox-food-trigger")
     }
     pub(super) fn filter_food(&mut self, query: &str) -> bool {
-        if !self.0.enter_named("gallery-combobox-food-trigger") {
+        if !self.select_in_catalog("gallery-combobox-food-trigger")
+            || !self.select_in_catalog("gallery-combobox-food-query")
+        {
             return false;
         }
-        self.0.redraw();
-        crate::type_into(&mut self.0, "gallery-combobox-food-query", query);
-        self.0.redraw();
+        self.type_query(query);
         true
     }
-    pub(super) fn food_results(&self) -> (bool, bool) {
-        (
-            self.0
-                .named_bounds("gallery-combobox-food-broccoli")
-                .is_some(),
-            self.0
-                .named_bounds("gallery-combobox-food-carrot")
-                .is_some(),
-        )
+    pub(super) fn food_results(&self) -> Vec<String> {
+        self.0
+            .displayed_descendants("gallery-combobox-food-vegetables")
+            .into_iter()
+            .filter(|(id, _)| self.catalog_point(id).is_some())
+            .map(|(id, _)| {
+                self.0
+                    .named_value(&id)
+                    .expect("Read the visible vegetable value")
+            })
+            .collect()
     }
-}
-impl Gallery {
     pub(super) fn allow_motion(&mut self) {
         self.0.set_reduce_motion(false);
         self.0.redraw();
+    }
+    pub(super) fn upper_gap(&self) -> Option<f32> {
+        let popup = self.0.named_bounds("combobox-custom-popup")?;
+        let trigger = self.0.named_bounds("combobox-custom-trigger")?;
+        Some((trigger.top() - popup.bottom()).into())
     }
     fn advance(&mut self, ms: u64) {
         self.0
@@ -366,8 +382,7 @@ mod evidence;
 pub(super) use evidence::{Page, Reading};
 impl Gallery {
     pub(super) fn show_choices(&mut self, picker: Picker) -> bool {
-        self.measure(Target::Item(picker, Part::Query)).is_some()
-            || self.click(Target::Item(picker, Part::Trigger))
+        self.click(Target::Item(picker, Part::Trigger))
     }
     pub(super) fn open_by_keyboard(&mut self, picker: Picker) -> bool {
         self.activate(Target::Item(picker, Part::Trigger))
@@ -407,15 +422,21 @@ impl Gallery {
 #[derive(Debug)]
 pub(super) struct FoodSelection {
     pub reachable: bool,
+    pub enabled: Option<bool>,
+    pub field_enabled: Option<bool>,
     pub committed: Option<String>,
 }
 impl Gallery {
     pub(super) fn try_broccoli(&mut self) -> FoodSelection {
-        let reachable =
-            crate::simulated_settings_forms::click(&mut self.0, "gallery-combobox-food-broccoli");
+        let choice = "gallery-combobox-food-broccoli";
+        let enabled = self.0.named_enabled(choice);
+        let reachable = self.select_in_catalog(choice);
+        let field_enabled = self.0.named_enabled("gallery-combobox-food");
         let committed = self.0.named_value("gallery-combobox-food");
         FoodSelection {
             reachable,
+            enabled,
+            field_enabled,
             committed,
         }
     }

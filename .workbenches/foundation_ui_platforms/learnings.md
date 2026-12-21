@@ -75,6 +75,10 @@ The file tile measures 190 by 60 points. Limit the filename to its 112-point col
 
 The guide check observes one browser request. It cannot confirm a visible browser window.
 
+## Combobox popup and input on 21 December 2026
+
+Moving the trigger changes the anchor after a flip. Apply the gap to the popup offset and measure both opening directions.
+
 ## Breadcrumb desktop on 20 December 2026
 
 The description wraps when it shares a row with Back. The extra line moves both frames down 21 points.

@@ -78,6 +78,10 @@ The desktop gallery has all ten Bubble sections. The editable preview keeps its 
 All 76 Explorer checks pass. The story check reports no problems. Both desktop windows connect to the same server on port 8191.
 The Mac session is locked. Compare the live images, browser launch and accessible tooltip before closing the review.
 
+## Combobox popup and input on 21 December 2026
+
+The [Combobox review](stories/16-combobox/checks/04-acceptance/check.md) covers both opening directions and empty search results. All 112 checks pass on the Mac.
+
 ## Breadcrumb desktop on 20 December 2026
 
 All 80 native tests and four shared checks pass. The simulated frames start at rows 203 and 359. All 30 path checks pass.
