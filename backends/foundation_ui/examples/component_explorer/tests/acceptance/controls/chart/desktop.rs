@@ -170,6 +170,9 @@ macro_rules! chart_examples {
         register_case!($server, Default, signed_adjustment, signed_bar_reports_the_negative_adjustment);
         register_case!($server, Default, radar_week_names, radar_summary_names_both_profiles);
 
+        register_case!($server, Kit, candles_to_statements, candles_to_statements);
+        register_case!($server, Kit, annual_headlines, annual_headlines);
+        register_case!($server, Kit, chart_headline_styles, chart_headline_styles);
         annual_reports!(
             $server,
             right_reads_energy_revenue => EnergyRevenue,

@@ -1453,3 +1453,19 @@ A working keyboard guide cannot establish that pointer input selects only node r
 - The radar chart places its summary after the product rows. The bar chart places its summary first.
 - Find each summary by name. Read both again to detect changes in the input or text.
 - An isolated test copy retained Alpha 88 and removed the deficit signs. Both checks rejected those changes.
+
+### Compare statement periods and headline weights on 21 December 2026
+
+The report amounts match the approved table. The complete headlines also match the annual reference.
+The former prefix check missed the emphasis difference. Both modes resolved the finding to weight 500.
+Kit uses 600 for all findings, including monthly revenue. Check the shared style and keep the notes muted.
+A resolved weight does not show how a platform font draws each letter.
+
+The style check found 37 named findings for 38 cards.
+Net Cash Flow took the generic summary path and showed a separate total.
+That path left the period and the note empty.
+Use the calculated total in the visible finding. Keep the separate value with the accessible readings.
+
+The first correction tried to read the total from the parent text element.
+The template puts that text in a child, so the read failed in both modes.
+Pass the calculated value directly to the caption. Keep the original numeric reading for Replay.

@@ -1,6 +1,6 @@
 //! Measure the painted columns and fixed control without modifying the report.
 use super::{plot_name, Example, ReplayControl, ReplayFrame, SimulatedChart};
-use crate::chart::protocol::{AnnualReport, Statement};
+use crate::chart::protocol::{AnnualCard, AnnualPair, AnnualReport, CandleLabel, Flow, Statement};
 use crate::simulated_chart::example_name;
 
 impl SimulatedChart {
@@ -181,5 +181,154 @@ impl ReplayFrame {
     }
     pub(in crate::chart) fn scroll_change(&self, reference: &Self) -> f32 {
         (self.offset - reference.offset).abs()
+    }
+}
+
+impl SimulatedChart {
+    fn card_bounds(&self, example: Example) -> Result<gpui::Bounds<gpui::Pixels>, String> {
+        let name = format!("chart-{}-card", example_name(example));
+        self.host
+            .named_bounds(&name)
+            .ok_or_else(|| format!("Missing {name}"))
+    }
+
+    fn read_card_text(&mut self, example: Example, part: &str) -> Result<String, String> {
+        let key = format!("chart-{}-{part}", example_name(example));
+        let viewport = self
+            .host
+            .named_bounds("panel-detail-scroll")
+            .ok_or("Missing gallery")?;
+        let text = self
+            .host
+            .named_bounds(&key)
+            .ok_or_else(|| format!("Missing {key}"))?;
+        if text.is_empty()
+            || !viewport.contains(&text.center())
+            || !self.card_bounds(example)?.contains(&text.center())
+        {
+            return Err(format!("Unreadable {key}"));
+        }
+        self.host
+            .named_text(&key)
+            .ok_or_else(|| format!("Missing text for {key}"))
+    }
+
+    pub(super) fn candle_labels(&mut self) -> Result<Vec<CandleLabel>, String> {
+        let mut labels = Vec::new();
+        for chart in [
+            Example::Candles,
+            Example::NarrowCandles,
+            Example::WideCandles,
+            Example::InsetCandles,
+        ] {
+            if !self.reveal_plot(chart)? {
+                return Err(format!("Cannot reach {chart:?}"));
+            }
+            let label = CandleLabel {
+                title: self.read_card_text(chart, "heading")?,
+                variant: self.read_card_text(chart, "period")?,
+            };
+            labels.push((chart, label));
+        }
+        let mut positions = Vec::new();
+        for (chart, label) in labels {
+            let bounds = self.card_bounds(chart)?;
+            positions.push((f32::from(bounds.top()), f32::from(bounds.left()), label));
+        }
+        positions.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+        Ok(positions.into_iter().map(|(_, _, label)| label).collect())
+    }
+
+    fn annual_card(&mut self, year: AnnualReport) -> Result<AnnualCard, String> {
+        let chart = Example::Annual(year);
+        let key = format!("chart-{}", example_name(chart));
+        let statement = self.statement(year)?;
+        let flows = Flow::ALL
+            .into_iter()
+            .map(|flow| (flow, self.host.named_text(&super::flow_name(year, flow))))
+            .collect();
+        let images = self
+            .host
+            .displayed_descendants(&format!("{key}-card"))
+            .into_iter()
+            .filter_map(|(name, _)| self.host.image_source(&name))
+            .collect();
+        let lines = ["heading", "period", "plot", "finding", "note"]
+            .map(|part| self.host.named_bounds(&format!("{key}-{part}")));
+        let [Some(heading), Some(period), Some(plot), Some(headline), Some(note)] = lines else {
+            return Err(format!("Missing statement line in {key}"));
+        };
+        let gaps = [
+            f32::from(period.top() - heading.bottom()),
+            f32::from(plot.top() - period.bottom()),
+            f32::from(headline.top() - plot.bottom()),
+            f32::from(note.top() - headline.bottom()),
+        ];
+        Ok(AnnualCard {
+            statement,
+            flows,
+            images,
+            gaps,
+            note: self.read_card_text(chart, "note")?,
+            headline_weight: self.host.named_font_weight(&format!("{key}-finding")),
+            title_weight: self.host.named_font_weight(&format!("{key}-heading")),
+        })
+    }
+
+    pub(super) fn annual_pair(&mut self) -> Result<AnnualPair, String> {
+        let before = self
+            .host
+            .vertical_scroll_offset("panel-detail-scroll")
+            .ok_or("Missing starting position")?;
+        self.scroll_to_chart(Example::Annual(AnnualReport::Year2025))
+            .ok_or("Missing statement viewport")?;
+        let after = self
+            .host
+            .vertical_scroll_offset("panel-detail-scroll")
+            .ok_or("Missing ending position")?;
+        let mut reports = [
+            self.annual_card(AnnualReport::Year2025)?,
+            self.annual_card(AnnualReport::Year2024)?,
+        ];
+        reports.sort_by(|a, b| a.statement.location.0.total_cmp(&b.statement.location.0));
+        let first = self.card_bounds(Example::Annual(AnnualReport::Year2025))?;
+        let last = self.card_bounds(Example::InsetCandles)?;
+        Ok(AnnualPair {
+            row_difference: reports[0].statement.location.1 - reports[1].statement.location.1,
+            gap_after_candles: (first.top() - last.bottom()).into(),
+            distance_down: (before - after).into(),
+            reports,
+        })
+    }
+}
+
+impl SimulatedChart {
+    pub(super) fn captions(&mut self) -> Result<crate::chart::protocol::ChartCaptions, String> {
+        use crate::chart::protocol::{CaptionStyle, ChartCaptions};
+        let mut cards = Vec::new();
+        for (target, _) in self.host.displayed_descendants("chart-scroll-body") {
+            let Some(key) = target.strip_suffix("-finding") else {
+                continue;
+            };
+            let note = format!("{key}-note");
+            let title = self
+                .host
+                .named_text(&format!("{key}-heading"))
+                .ok_or_else(|| format!("Missing title for {key}"))?;
+            cards.push(CaptionStyle {
+                period: self.host.named_text(&format!("{key}-period")),
+                finding: self.host.named_text(&target),
+                note: self.host.named_text(&note),
+                title,
+                weight: self.host.named_font_weight(&target),
+                note_weight: self.host.named_font_weight(&note),
+                ink: self.host.named_text_color(&target),
+                muted: self.host.named_text_color(&note),
+            });
+        }
+        Ok(ChartCaptions {
+            dark: self.host.is_dark(),
+            cards,
+        })
     }
 }

@@ -38,3 +38,12 @@ Use [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jp
 Read Automotive in both fiscal years. Show a blue swatch beside the amount.
 Keep growth out of the tooltip. Point to the next period to replace the first reading.
 Only a node accepts pointer input. A ribbon keeps its keyboard reading.
+
+## Compare the two statement periods
+
+Use [the paired footer examples](../features/03-story.md#scenario-reference-2)
+and [the shared Chart plan](../../102-chart/plans/03-story.md#follow-the-last-candles-to-both-statements).
+[Page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg) shows fiscal year 2025 on the left and 2024 on the right.
+Compare each heading, period, complete semibold headline and note with its own set of flow amounts.
+The headline uses Automotive. Total Revenue includes the second incoming amount.
+Verify the shared gallery in both desktop modes. Keep node label layout and ribbon emphasis separate.

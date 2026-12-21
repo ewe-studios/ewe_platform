@@ -295,6 +295,8 @@ pub(crate) struct GallerySteps<D> {
     device: Option<super::protocol::DeviceReading>,
     legends: Vec<super::protocol::DeviceLegend>,
     tip: Option<super::protocol::PaintedTooltip>,
+    pair: Option<super::protocol::AnnualPair>,
+    captions: Option<[super::protocol::ChartCaptions; 2]>,
     preview: Option<Preview>,
 }
 
@@ -325,6 +327,8 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             device: None,
             legends: Vec::new(),
             tip: None,
+            pair: None,
+            captions: None,
             preview: None,
         }
     }
@@ -477,3 +481,124 @@ mod radar;
 mod round;
 mod solid;
 mod visitors;
+
+impl<D: ChartPanel> GallerySteps<D> {
+    pub(super) fn given_i_view_the_candle_examples(&mut self) {
+        let labels = self
+            .gallery
+            .view_candles()
+            .expect("Scroll to the daily charts");
+        let variants = ["Daily", "Narrow bodies", "Wide bodies", "Every tenth label"];
+        assert_eq!(labels.len(), variants.len());
+        for (label, variant) in labels.iter().zip(variants) {
+            assert_eq!(label.title, "ACME Daily");
+            assert_eq!(label.variant, format!("Jun 2 – Jul 25 2025 · {variant}"));
+        }
+    }
+    pub(super) fn when_i_scroll_to_the_annual_pair(&mut self) {
+        self.pair = Some(
+            self.gallery
+                .scroll_to_reports()
+                .expect("Scroll to both statements"),
+        );
+    }
+    fn pair(&self) -> &super::protocol::AnnualPair {
+        self.pair.as_ref().expect("Read both statements")
+    }
+    pub(super) fn then_the_statements_follow_the_fourth_candle(&self) {
+        let pair = self.pair();
+        assert!(pair.distance_down > 0., "Scroll {}", pair.distance_down);
+        assert!(
+            (pair.gap_after_candles - 32.).abs() <= 2.,
+            "Gap {}",
+            pair.gap_after_candles
+        );
+        assert!(pair.row_difference.abs() <= 1.);
+        for (card, period) in pair.reports.iter().zip(["FY 2025", "FY 2024"]) {
+            assert!(card.statement.card_visible);
+            assert_eq!(card.statement.heading, "TSLA Income Statement");
+            assert_eq!(card.statement.period, period);
+        }
+    }
+    pub(super) fn then_each_period_has_its_own_flows(&self) {
+        for (card, year) in self
+            .pair()
+            .reports
+            .iter()
+            .zip([AnnualReport::Year2025, AnnualReport::Year2024])
+        {
+            assert_eq!(card.flows.len(), Flow::ALL.len());
+            for (flow, actual) in &card.flows {
+                assert_eq!(actual.as_deref(), Some(expected_flow(year, *flow)));
+            }
+        }
+    }
+    pub(super) fn then_each_headline_describes_automotive(&self) {
+        let expected = [
+            ("FY 2025", "$82056.0M of revenue, down 6.3% year over year"),
+            ("FY 2024", "$87604.0M of revenue, down 3.5% year over year"),
+        ];
+        for (card, (period, headline)) in self.pair().reports.iter().zip(expected) {
+            assert_eq!(card.statement.heading, "TSLA Income Statement");
+            assert_eq!(card.statement.period, period);
+            assert_eq!(card.statement.finding, headline);
+            assert_eq!(card.note, "How revenue flows into profit and expenses");
+            assert!(card.images.is_empty(), "{:?}", card.images);
+            assert!(
+                card.gaps.iter().all(|gap| *gap >= 0.),
+                "{period} labels must surround the diagram"
+            );
+            assert_eq!(card.title_weight, Some(600));
+            assert_eq!(card.headline_weight, Some(600));
+        }
+    }
+}
+
+impl<D: ChartPanel> GallerySteps<D> {
+    pub(super) fn when_i_compare_headlines_in_both_appearances(&mut self) {
+        self.captions = Some(
+            self.gallery
+                .compare_captions()
+                .expect("Read both gallery appearances"),
+        );
+    }
+    pub(super) fn then_the_findings_stand_out_above_muted_notes(&self) {
+        let themes = self.captions.as_ref().expect("Compare headline styles");
+        assert_ne!(themes[0].dark, themes[1].dark);
+        for page in themes {
+            let (ink, muted) = if page.dark {
+                ("#FAFAFA", "#A3A3A3")
+            } else {
+                ("#171717", "#737373")
+            };
+            assert_eq!(page.cards.len(), 38);
+            for (title, count) in [
+                ("Net Cash Flow", 1),
+                ("Monthly Revenue", 1),
+                ("Monthly Recurring Revenue", 1),
+                ("TSLA Income Statement", 2),
+            ] {
+                assert_eq!(
+                    page.cards.iter().filter(|card| card.title == title).count(),
+                    count,
+                    "{title}"
+                );
+            }
+            for card in &page.cards {
+                let title = &card.title;
+                if title == "Net Cash Flow" {
+                    assert_eq!(card.period.as_deref(), Some("2025"));
+                    assert_eq!(card.finding.as_deref(), Some("$88K net for the year"));
+                    assert_eq!(
+                        card.note.as_deref(),
+                        Some("Revenue less expenses; the axis sits at zero")
+                    );
+                }
+                assert_eq!(card.weight, Some(600), "{title}");
+                assert!(matches!(card.note_weight, None | Some(400)), "{title}");
+                assert_eq!(card.ink.as_deref(), Some(ink), "{title}");
+                assert_eq!(card.muted.as_deref(), Some(muted), "{title}");
+            }
+        }
+    }
+}

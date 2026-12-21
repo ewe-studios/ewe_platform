@@ -1709,3 +1709,20 @@ Keep the separate visual checks open under issue 2804.
 - Before hover, the summary reports January 9000, June −900 and August −600. A second read preserves both summaries and the inputs.
 - Two base examples and 51 existing shared checks pass on the Mac. Formatting and strict lint pass.
 - The gallery has no new actions. The styled example and the 96 gallery cases have separate evidence.
+
+### Chart findings and annual periods on 21 December 2026
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) adds the
+[transition and comparison](stories/102-chart/checks/04-acceptance/check.md#follow-the-candles-to-both-annual-statements).
+The check scrolls past four candle variants, then reads fiscal years 2025 and 2024.
+Each report has its own twelve flow readings, complete headline and note.
+[Issue 2858](https://github.com/ewe-studios/ewe_platform/issues/2858) changes the shared finding weight from 500 to 600.
+Both desktop modes detected the old weight. Check actual lettering separately from resolved style.
+
+[Issue 2859](https://github.com/ewe-studios/ewe_platform/issues/2859) restores the Net Cash Flow period, yearly finding and note.
+The gallery uses the same calculated total for the headline and accessible reading.
+
+All sixteen focused Chart checks passed on macOS in the local and signed desktop modes.
+They cover both appearances, the candle transition, the annual pair, two monthly pointers and three Replay positions.
+Strict Clippy and formatting passed. The style checks measured the resolved weight and color.
+Compare rendered lettering separately.

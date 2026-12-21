@@ -51,9 +51,9 @@ This comparison checks source assertions. It does not record passing tests.
 
 | Working gallery mapping | Examples |
 | --- | ---: |
-| Covered | 70 |
-| Partial | 20 |
-| Missing | 6 |
+| Covered | 79 |
+| Partial | 17 |
+| Missing | 0 |
 
 Both [base checks](../../features/01-base.md#independent-input-examples) now cover their examples.
 Check the styled example separately.
@@ -153,3 +153,32 @@ Use the `desktop_headless` test target.
 Home selects the first link. Right traverses the links before it reaches Automotive.
 Escape dismisses the guide. Move to the first node to restore its reading.
 Compare the permanent node captions and the precise tooltip typography separately.
+
+## Follow the candles to both annual statements
+
+Use [page 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+and the [paired statements](../../../116-sankey-chart/features/03-story.md#scenario-reference-2).
+Run the three cases in local and signed server modes at 1141 × 1399 points.
+
+1. Run `candles_to_statements`. Read Daily, Narrow bodies, Wide bodies and Every tenth label in order.
+2. Scroll down from the final candle pair. Check the gap and the left and right periods.
+3. Run `annual_headlines`. Compare each account pair and amount with the [flow tables](values.md#fy-2025-flows).
+4. Read each complete semibold headline below its diagram. Check the period, note and absence of a trend icon.
+5. Run `chart_headline_styles`. Activate Toggle theme. Compare the resolved style of all 38 mounted findings and notes.
+
+The title and headline both use weight 600. The original headline used 500.
+In light mode the finding uses `#171717` and the note uses `#737373`.
+In dark mode the finding uses `#FAFAFA` and the note uses `#A3A3A3`.
+These checks verify the resolved style. Compare actual lettering in the window separately.
+Both notes read “How revenue flows into profit and expenses”.
+Verify the connecting bands and node labels separately.
+
+### Check the Net Cash Flow caption
+
+1. Compare Net Cash Flow with [page 7](../../../../design/explorer-review/reference/light/13-chart-page7.jpg).
+2. Run `chart_headline_styles` in both desktop modes.
+3. Confirm 2025, the complete yearly finding and the zero-axis note in both appearances.
+4. Run `replay_cash_flow`. Check the retained $88K total and the loss months.
+5. Repeat `january_cash_flow` and `june_cash_flow` to check both sides of zero.
+
+The original all-card check found 37 findings. Net Cash Flow only showed the numeric total.

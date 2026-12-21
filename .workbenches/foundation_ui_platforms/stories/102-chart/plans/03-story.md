@@ -304,3 +304,44 @@ Use [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) and th
 6. Check both desktop modes. Keep keyboard access to each flow even though the pointer selects nodes only.
 
 Leave the headline and footer reviews separate.
+
+## Follow the last candles to both statements
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers the
+[transition from the fourth candle](../features/03-story.md#scenarios).
+Compare [the last candle row and both complete reports](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Use [both sets of flow amounts](../checks/04-acceptance/values.md#fy-2025-flows)
+and [the period and footer examples](../../116-sankey-chart/features/03-story.md#scenario-reference-2).
+Kit uses [semibold headlines](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L378-L392).
+
+1. Read all four candle variants in their displayed order. Scroll down to the last pair.
+2. Compare the card positions and the fiscal years from left to right.
+3. Match every named flow to its own year. Check the complete headline and note below each diagram.
+4. Check the semibold headline and the absence of a trend icon. Keep other cards unchanged.
+5. Use both desktop modes. Repeat Replay at the bottom and on the complete pair.
+
+## Keep each chart headline stronger than its note
+
+[Issue 2858](https://github.com/ewe-studios/ewe_platform/issues/2858) applies the
+[shared caption rule](../checks/04-acceptance/visuals.md) to all chart findings.
+Compare [Monthly Revenue](../../../design/explorer-review/reference/light/13-chart-page3.jpg),
+[Monthly Recurring Revenue](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+and [both statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Use [the Kit headline and note](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L375-L392).
+
+1. Check the resolved headline weight and the note color before and after Toggle theme.
+2. Use the shared finding style. Set semibold weight 600 for light and dark appearances.
+3. Keep the notes muted. Repeat in both desktop delivery modes.
+4. Record the resolved style separately from the visual comparison of rendered lettering.
+
+### Restore the Net Cash Flow caption
+
+[Issue 2859](https://github.com/ewe-studios/ewe_platform/issues/2859) covers the missing period, finding and note.
+
+Compare [page 7](../../../design/explorer-review/reference/light/13-chart-page7.jpg) with
+[card 18](../features/03-story.md#L607) and the
+[Kit calculation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L954-L980).
+The first check found only 37 findings across 38 cards.
+Show 2025, the calculated yearly net and the note about the zero axis.
+Keep the numeric total in the accessible readings. Check the full caption in both appearances.
+Verify that Replay keeps the same total and monthly values.

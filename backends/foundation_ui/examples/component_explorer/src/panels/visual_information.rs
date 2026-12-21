@@ -1207,7 +1207,7 @@ fn annual_charts() -> Html {
                 .render(&nodes, &links)
                 .expect("Valid annual income data");
             sample.children.extend(tooltips);
-            chart_card(key, sample)
+            chart_card(key, sample, None)
         })
         .collect();
     chart_group("flows", cards)

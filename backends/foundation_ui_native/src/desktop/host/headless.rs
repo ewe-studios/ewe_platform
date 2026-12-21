@@ -421,6 +421,22 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Read the explicit font weight for a named element in the current appearance.
+    #[must_use]
+    pub fn named_font_weight(&mut self, name: &str) -> Option<u16> {
+        self.0.update(|surface, window, _| {
+            let node = visible(surface, name)?;
+            super::super::style::value(
+                node,
+                &surface.utilities,
+                "font-weight",
+                surface.is_dark(window),
+            )?
+            .parse()
+            .ok()
+        })
+    }
+
     /// Read the horizontal padding utility for the named element and current appearance.
     #[must_use]
     pub fn named_horizontal_padding(&mut self, name: &str) -> Option<Pixels> {

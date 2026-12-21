@@ -267,6 +267,20 @@ impl ChartPanel for SimulatedChart {
     ) -> Result<crate::chart::protocol::VisitorGuide, String> {
         self.point_to_day(date)
     }
+    fn view_candles(&mut self) -> Result<Vec<crate::chart::protocol::CandleLabel>, String> {
+        self.candle_labels()
+    }
+    fn scroll_to_reports(&mut self) -> Result<crate::chart::protocol::AnnualPair, String> {
+        self.annual_pair()
+    }
+    fn compare_captions(&mut self) -> Result<[crate::chart::protocol::ChartCaptions; 2], String> {
+        let initial = self.captions()?;
+        if !self.host.enter_named("catalog-theme") {
+            return Err("Cannot activate Toggle theme".into());
+        }
+        self.host.redraw();
+        Ok([initial, self.captions()?])
+    }
     fn replay_control(&mut self) -> Option<ReplayControl> {
         self.toolbar()
     }

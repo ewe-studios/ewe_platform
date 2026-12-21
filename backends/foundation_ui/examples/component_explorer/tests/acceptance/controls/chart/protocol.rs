@@ -325,6 +325,9 @@ pub(crate) trait ChartPanel: ChartGallery {
 
     fn daily_visits(&mut self) -> Result<DailyVisits, String>;
     fn inspect_visits(&mut self, date: &str) -> Result<VisitorGuide, String>;
+    fn view_candles(&mut self) -> Result<Vec<CandleLabel>, String>;
+    fn scroll_to_reports(&mut self) -> Result<AnnualPair, String>;
+    fn compare_captions(&mut self) -> Result<[ChartCaptions; 2], String>;
     fn replay_control(&mut self) -> Option<ReplayControl>;
     fn settle(&mut self, chart: Example, motion: Motion) -> Result<ReplayFrame, String>;
     fn replay(&mut self, chart: Example) -> Result<ReplayFrame, String>;
@@ -606,4 +609,42 @@ pub(crate) struct DeviceLegend {
     pub dates: Vec<String>,
     pub heading: f32,
     pub keys: Vec<DeviceKey>,
+}
+
+#[derive(Debug)]
+pub(crate) struct CandleLabel {
+    pub title: String,
+    pub variant: String,
+}
+
+pub(crate) struct AnnualPair {
+    pub reports: [AnnualCard; 2],
+    pub distance_down: f32,
+    pub gap_after_candles: f32,
+    pub row_difference: f32,
+}
+
+pub(crate) struct AnnualCard {
+    pub statement: Statement,
+    pub flows: Vec<(Flow, Option<String>)>,
+    pub note: String,
+    pub headline_weight: Option<u16>,
+    pub title_weight: Option<u16>,
+    pub images: Vec<String>,
+    pub gaps: [f32; 4],
+}
+
+pub(crate) struct ChartCaptions {
+    pub dark: bool,
+    pub cards: Vec<CaptionStyle>,
+}
+pub(crate) struct CaptionStyle {
+    pub period: Option<String>,
+    pub finding: Option<String>,
+    pub note: Option<String>,
+    pub title: String,
+    pub weight: Option<u16>,
+    pub note_weight: Option<u16>,
+    pub ink: Option<String>,
+    pub muted: Option<String>,
 }

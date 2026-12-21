@@ -8,7 +8,7 @@ struct Caption<'a> {
     note: &'a str,
 }
 
-fn caption<'a>(key: &str, title: &'a str) -> Caption<'a> {
+fn caption<'a>(key: &str, title: &'a str, net: Option<&'a str>) -> Caption<'a> {
     let (title, period, finding, note) = match key {
         "flows" => (
             "TSLA Income Statement",
@@ -34,7 +34,13 @@ fn caption<'a>(key: &str, title: &'a str) -> Caption<'a> {
             "Trending down by 15.5%",
             "5.3K new accounts this year, fully rounded bars",
         ),
-        _ => (title, "", "", ""),
+        "bar-negative" => (
+            title,
+            "2025",
+            net.expect("Net Cash Flow includes the annual sum"),
+            "Revenue less expenses; the axis sits at zero",
+        ),
+        _ => unreachable!("The annual statement and monthly bar cards have captions"),
     };
     Caption {
         title,
@@ -66,55 +72,26 @@ pub(super) fn take_plot(sample: &mut Html, pixels: &str) -> Html {
     height.1 = pixels.to_owned().into();
     drawing
 }
-pub(super) fn chart_card(key: &str, mut sample: Html) -> Html {
+pub(super) fn chart_card(key: &str, mut sample: Html, net: Option<&str>) -> Html {
     let id = format!("chart-{key}-card");
     let drawing = take_plot(&mut sample, "264");
-    let summary = sample
+    let title = sample
         .children
         .iter()
-        .position(|child| name(child).is_some_and(|id| id.ends_with("-summary")))
-        .expect("A gallery chart has a text summary");
-    let mut summary = sample.children.remove(summary);
-    let title = summary
-        .children
-        .first()
-        .and_then(|child| child.text.as_ref())
-        .expect("A summary starts with the chart title")
-        .to_string();
-    let caption = caption(key, &title);
-    let center = if key.starts_with("radar") {
-        " chart-card-center"
-    } else {
-        ""
-    };
-    let title_class = format!("chart-card-title{center}");
-    let note_class = format!("chart-card-note{center}");
-    let finding_class = format!("chart-card-finding{center}");
-    let total = sample
-        .children
-        .iter()
-        .position(|child| name(child) == Some("chart-yearly-net"))
-        .map(|index| sample.children.remove(index));
-    let finding = if caption.finding.is_empty() {
-        summary
-            .attributes
-            .push(("class".into(), note_class.clone().into()));
-        summary
-    } else {
-        sample.children.insert(0, summary);
-        foundation_ui_runtime::html! {<Text id={format!("chart-{key}-finding")} class={finding_class}>{caption.finding.to_owned()}</Text>}
-    };
+        .find(|child| name(child).is_some_and(|id| id.ends_with("-summary")))
+        .and_then(|summary| summary.children.first())
+        .and_then(|child| child.text.as_deref())
+        .expect("A summary starts with the chart title");
+    let caption = caption(key, title, net);
     // The shared charts include a complete text table for assistive technology.
-    let readings = std::mem::take(&mut sample.children);
     let body = foundation_ui_runtime::html! {
         <Stack>
-            <Text id={format!("chart-{key}-heading")} class={title_class}>{caption.title.to_owned()}</Text>
-            <Text id={format!("chart-{key}-period")} class={note_class.clone()}>{caption.period.to_owned()}</Text>
+            <Text id={format!("chart-{key}-heading")} class="chart-card-title">{caption.title.to_owned()}</Text>
+            <Text id={format!("chart-{key}-period")} class="chart-card-note">{caption.period.to_owned()}</Text>
             {drawing}
-            {finding}
-            <Text id={format!("chart-{key}-note")} class={note_class}>{caption.note.to_owned()}</Text>
-            {total}
-            <Stack class="chart-readings">{readings}</Stack>
+            <Text id={format!("chart-{key}-finding")} class="chart-card-finding">{caption.finding.to_owned()}</Text>
+            <Text id={format!("chart-{key}-note")} class="chart-card-note">{caption.note.to_owned()}</Text>
+            <Stack class="chart-readings">{sample.children}</Stack>
         </Stack>
     };
     sample.children = body.children;

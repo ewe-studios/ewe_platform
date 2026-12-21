@@ -140,18 +140,22 @@ pub(super) fn monthly(key: &str) -> Html {
         .with_style(BarOrigin::Bottom, BarFill::Solid, key == "bar-rounded")
         .render(&values);
     sample.children.extend(tooltips);
-    if key == "bar-negative" {
+    let annual_finding = if key == "bar-negative" {
         let net = values
             .iter()
             .enumerate()
             .map(|(i, _)| revenue[i] - expenses[i])
             .sum::<i64>();
         let caption = format!("${}K", (net + 500) / 1000);
+        let finding = format!("{caption} net for the year");
         sample
             .children
             .push(foundation_ui_runtime::html! {<Text id="chart-yearly-net">{caption}</Text>});
-    }
-    chart_card(key, sample)
+        Some(finding)
+    } else {
+        None
+    };
+    chart_card(key, sample, annual_finding.as_deref())
 }
 
 fn money(value: i64) -> String {

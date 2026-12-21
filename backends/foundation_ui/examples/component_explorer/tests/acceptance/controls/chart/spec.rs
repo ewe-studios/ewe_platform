@@ -502,3 +502,23 @@ pub(super) fn device_legend<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.when_i_narrow_the_device_card();
     chart.then_the_device_legend_keeps_its_order_and_colors();
 }
+
+pub(super) fn candles_to_statements<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_i_view_the_candle_examples();
+    chart.when_i_scroll_to_the_annual_pair();
+    chart.then_the_statements_follow_the_fourth_candle();
+}
+
+pub(super) fn annual_headlines<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_scroll_to_the_annual_pair();
+    chart.then_each_period_has_its_own_flows();
+    chart.then_each_headline_describes_automotive();
+}
+
+pub(super) fn chart_headline_styles<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_compare_headlines_in_both_appearances();
+    chart.then_the_findings_stand_out_above_muted_notes();
+}
