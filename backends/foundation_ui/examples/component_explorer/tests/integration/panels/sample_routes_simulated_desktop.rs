@@ -134,63 +134,6 @@ const NAVIGATION: &[ComponentRoute] = &[
     },
 ];
 
-const VISUALS: &[ComponentRoute] = &[
-    ComponentRoute {
-        card: "Avatar",
-        sequence: "AVATAR",
-        panel: Target::Avatar,
-        control: "avatar-current-size",
-    },
-    ComponentRoute {
-        card: "Badge",
-        sequence: "BADGE",
-        panel: Target::Badge,
-        control: "badge-current-size",
-    },
-    ComponentRoute {
-        card: "Carousel",
-        sequence: "CAROUSEL",
-        panel: Target::Carousel,
-        control: "carousel-next",
-    },
-    ComponentRoute {
-        card: "Chart",
-        sequence: "CHART",
-        panel: Target::Chart,
-        control: "chart-update",
-    },
-    ComponentRoute {
-        card: "DescriptionList",
-        sequence: "DESCRIPTION_LIST",
-        panel: Target::DescriptionList,
-        control: "description-list-sample",
-    },
-    ComponentRoute {
-        card: "Icon",
-        sequence: "ICON",
-        panel: Target::Icon,
-        control: "icon-search",
-    },
-    ComponentRoute {
-        card: "Image",
-        sequence: "IMAGE",
-        panel: Target::Image,
-        control: "image-fail",
-    },
-    ComponentRoute {
-        card: "Marker",
-        sequence: "MARKER",
-        panel: Target::Marker,
-        control: "marker-sample",
-    },
-    ComponentRoute {
-        card: "Tag",
-        sequence: "TAG",
-        panel: Target::Tag,
-        control: "tag-filled-danger",
-    },
-];
-
 #[valtron_test]
 fn language_component_routes_draw_and_restore_each_card_in_one_session() {
     block_on_future_scoped(async {
@@ -206,9 +149,15 @@ fn navigation_component_routes_draw_and_restore_each_card_in_one_session() {
 }
 
 #[valtron_test]
+// The desktop retains Rc<gpui::AppCell> across route steps. Keep the future on this thread.
 fn visual_component_routes_draw_and_restore_each_card_in_one_session() {
     block_on_future_scoped(async {
-        visit_components("visuals", VISUALS).await;
+        for server in [false, true] {
+            crate::sample_workflows::routes::visuals(crate::sample_workflows::SampleSteps::new(
+                &mut crate::simulated_sample_routes::gallery_session(server).await,
+            ))
+            .await;
+        }
     });
 }
 
@@ -392,58 +341,14 @@ fn story_routes_restore_catalog_and_scrolled_position_in_one_session() {
 }
 
 #[valtron_test]
+// The desktop retains Rc<gpui::AppCell> across route steps. Keep the future on this thread.
 fn sibling_sample_controls_keep_their_native_targets() {
     block_on_future_scoped(async {
         for server in [false, true] {
-            let mut desktop = explorer(server).await;
-            assert!(desktop.enter_named("catalog-components"));
-
-            assert!(desktop.enter_named("Chart"));
-            observe_sample_step(
-                &mut desktop,
-                "CHART",
-                "chart_starts_with_seven_visits_on_tuesday",
-            )
+            crate::sample_workflows::routes::siblings(crate::sample_workflows::SampleSteps::new(
+                &mut crate::simulated_sample_routes::gallery_session(server).await,
+            ))
             .await;
-            assert!(desktop.enter_named("chart-update"));
-            observe_sample_step(
-                &mut desktop,
-                "CHART",
-                "updating_chart_shows_nine_visits_in_its_value_and_summaries",
-            )
-            .await;
-            assert!(desktop.enter_named("panel-back"));
-
-            assert!(desktop.enter_named("Carousel"));
-            assert!(desktop.image_source("carousel-visits").is_some());
-            assert!(!desktop.enter_named("carousel-previous"));
-            assert!(desktop.enter_named("carousel-next"));
-            assert!(desktop.image_source("carousel-trend").is_some());
-            assert!(desktop.enter_named("carousel-previous"));
-            assert!(desktop.image_source("carousel-visits").is_some());
-            assert!(desktop.enter_named("panel-back"));
-
-            assert!(desktop.enter_named("Collapsible"));
-            assert!(!desktop.enter_named("collapsible-inner"));
-            assert!(desktop.enter_named("collapsible-outer"));
-            assert!(desktop.enter_named("collapsible-inner"));
-            assert!(desktop.named_bounds("collapsible-inner-content").is_some());
-            assert!(desktop.enter_named("collapsible-outer"));
-            assert!(!desktop.enter_named("collapsible-inner"));
-            assert!(desktop.enter_named("panel-back"));
-
-            assert!(desktop.enter_named("Shell"));
-            assert!(desktop.enter_named("shell-events"));
-            observe_sample_step(&mut desktop, "SHELL", "choosing_events_replaces_activity").await;
-            assert!(desktop.enter_named("shell-events"));
-            observe_sample_step(
-                &mut desktop,
-                "SHELL",
-                "reselecting_events_keeps_one_feed_change",
-            )
-            .await;
-            assert!(desktop.named_bounds("shell-events-feed").is_some());
-            assert!(desktop.named_bounds("shell-activity-feed").is_none());
         }
     });
 }

@@ -878,3 +878,61 @@ fn the_docker_install_caches_the_release_catalog() {
     assert!(verified.join(CATALOG_FILE).is_file());
     assert!(verified.join(CATALOG_SUMS).is_file());
 }
+
+// See ../../docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator
+#[test]
+fn doctor_verifies_release_guests_presets_and_matching_kernel() {
+    use foundation_sandbox::native::doctor::{diagnose, DoctorSelection};
+    let ctx = Ctx::host();
+    let directory = tempfile::tempdir().expect("create a private release fixture");
+    write_preset_catalog(directory.path(), PRESET_TAG);
+    let images = install_libkrun_fixture(&ctx, directory.path(), PRESET_TAG);
+    let checks = || {
+        crate::pool::block_on(diagnose(
+            ctx.clone(),
+            DoctorSelection::Libkrun,
+            Default::default(),
+        ))
+        .remove(0)
+        .checks
+    };
+    let initial = checks();
+    for name in [
+        RELEASE_GUEST_NAME,
+        AGENT_RPC_BASE,
+        RELEASE_LIBKRUN_KERNEL_NAME,
+    ] {
+        assert!(
+            initial.iter().any(|c| c.ok && c.message == name),
+            "{initial:?}"
+        );
+    }
+    for name in [RELEASE_GUEST_NAME, AGENT_RPC_BASE] {
+        let (disk, _) = crate::pool::block_on(images.resolve(&ImageRef::Tag(name.into())))
+            .expect("resolve the disk");
+        std::fs::remove_file(disk).expect("remove the selected guest disk");
+    }
+    let store = crate::pool::block_on(ArtifactStore::for_host(ctx.clone()))
+        .expect("open the release store");
+    let (kernel, _) = crate::pool::block_on(store.named_kernel(
+        RELEASE_LIBKRUN_KERNEL_NAME,
+        KernelDriver::Libkrun,
+        GuestArch::host(),
+    ))
+    .expect("resolve the kernel")
+    .expect("find the matching kernel");
+    std::fs::remove_file(kernel).expect("remove the selected kernel");
+    let missing = checks();
+    for name in [
+        RELEASE_GUEST_NAME,
+        AGENT_RPC_BASE,
+        RELEASE_LIBKRUN_KERNEL_NAME,
+    ] {
+        assert!(
+            missing.iter().any(|c| !c.ok
+                && c.message.contains(name)
+                && c.message.contains("ewe_sandbox install")),
+            "{missing:?}"
+        );
+    }
+}

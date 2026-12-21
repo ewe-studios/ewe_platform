@@ -702,6 +702,49 @@ impl HeadlessDesktop {
             .read(|surface, _| surface.measured_bounds.borrow().get(name).copied())
     }
 
+    /// List each displayed descendant and its nearest named ancestor in document order.
+    #[must_use]
+    pub fn displayed_descendants(&self, name: &str) -> Vec<(String, String)> {
+        fn visit(
+            node: &DesktopNode,
+            parent: &str,
+            hovered: Option<u32>,
+            result: &mut Vec<(String, String)>,
+        ) {
+            for child in node.children() {
+                if child.is_hidden() || !super::interactive::shown(node, child, hovered) {
+                    continue;
+                }
+                let ancestor = if let Some(id) = child.name() {
+                    result.push((id.to_owned(), parent.to_owned()));
+                    id
+                } else {
+                    parent
+                };
+                visit(child, ancestor, hovered, result);
+            }
+        }
+        self.0.read(|surface, _| {
+            let mut result = Vec::new();
+            if let Some(root) = visible(surface, name) {
+                visit(root, name, surface.hovered_group, &mut result);
+            }
+            result
+        })
+    }
+
+    /// Read the vertical displacement of a mounted viewport.
+    #[must_use]
+    pub fn vertical_scroll_offset(&self, name: &str) -> Option<Pixels> {
+        self.0.read(|surface, _| {
+            let region = visible(surface, name)?;
+            surface
+                .scroll_handles
+                .get(&region.id())
+                .map(|handle| handle.offset().y)
+        })
+    }
+
     /// Set the offset in a named viewport and draw its next frame.
     ///
     /// # Panics

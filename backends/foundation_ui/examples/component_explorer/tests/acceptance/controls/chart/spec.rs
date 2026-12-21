@@ -1,110 +1,123 @@
-//! Check one chart action and its result in each scenario.
-
+//! Describe each action without desktop input or result handling.
 use super::{
-    dsl::ChartDsl,
+    dsl::GallerySteps,
     protocol::{AnnualReport, ChartPanel, Example, Flow, Input},
 };
 
-pub(super) async fn home_reads_the_first_guide<D: ChartPanel>(panel: &mut D, example: Example) {
-    let mut chart = ChartDsl::new(panel);
-    chart.given_i_focus_the_chart(example).await;
-    let observed = chart.when_i_press_home(example).await;
-    ChartDsl::<D>::then_the_first_guide_is_in_the_summary_and_accessible_text(example, observed);
+pub(super) fn home_reads_the_first_guide<D: ChartPanel>(
+    mut chart: GallerySteps<D>,
+    example: Example,
+) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_i_focus_the_chart(example);
+    chart.when_i_press_home();
+    chart.then_the_first_guide_is_in_the_summary_and_accessible_text(example);
 }
 
-pub(super) async fn right_changes_the_guide<D: ChartPanel>(panel: &mut D, example: Example) {
-    let mut chart = ChartDsl::new(panel);
-    let first = chart.given_i_read_the_first_guide(example).await;
-    let observed = chart.when_i_press_right(example).await;
-    ChartDsl::<D>::then_the_first_guide_changes(example, &first, observed.as_deref());
+pub(super) fn right_changes_the_guide<D: ChartPanel>(mut chart: GallerySteps<D>, example: Example) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_i_read_the_first_guide(example);
+    chart.when_i_press_right();
+    chart.then_the_first_guide_changes(example);
 }
 
-pub(super) async fn escape_clears_the_guide<D: ChartPanel>(panel: &mut D, example: Example) {
-    let mut chart = ChartDsl::new(panel);
-    chart.given_i_read_the_next_guide(example).await;
-    let observed = chart.when_i_press_escape(example).await;
-    ChartDsl::<D>::then_the_guide_is_clear(example, observed.as_deref());
+pub(super) fn escape_clears_the_guide<D: ChartPanel>(mut chart: GallerySteps<D>, example: Example) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_i_read_the_next_guide(example);
+    chart.when_i_press_escape();
+    chart.then_the_guide_is_clear(example);
 }
 
-pub(super) async fn hover_restores_the_first_guide<D: ChartPanel>(panel: &mut D, example: Example) {
-    let mut chart = ChartDsl::new(panel);
-    let first = chart
-        .given_i_dismiss_the_guide_after_remembering_its_first_mark(example)
-        .await;
-    let observed = chart.when_i_hover_over_the_first_mark(example).await;
-    ChartDsl::<D>::then_the_first_guide_returns(example, &first, observed.as_deref());
+pub(super) fn hover_restores_the_first_guide<D: ChartPanel>(
+    mut chart: GallerySteps<D>,
+    example: Example,
+) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_i_dismiss_the_guide_after_remembering_its_first_mark(example);
+    chart.when_i_hover_over_the_first_mark();
+    chart.then_the_first_guide_returns(example);
 }
 
-pub(super) async fn signed_bar_reports_the_negative_adjustment<D: ChartPanel>(panel: &mut D) {
-    let mut chart = ChartDsl::new(panel);
-    let adjustment = chart.when_i_scroll_to_the_signed_chart().await;
-    ChartDsl::<D>::then_the_adjustment_reads_minus_three(adjustment.as_deref());
+pub(super) fn signed_bar_reports_the_negative_adjustment<D: ChartPanel>(
+    mut chart: GallerySteps<D>,
+) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_scroll_to_the_signed_chart();
+    chart.then_the_adjustment_reads_minus_three();
 }
 
-pub(super) async fn radar_summary_names_both_weeks<D: ChartPanel>(panel: &mut D) {
-    let mut chart = ChartDsl::new(panel);
-    let summary = chart.when_i_scroll_to_the_two_week_radar().await;
-    ChartDsl::<D>::then_the_radar_summary_names_both_weeks(summary);
+pub(super) fn radar_summary_names_both_weeks<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_scroll_to_the_two_week_radar();
+    chart.then_the_radar_summary_names_both_weeks();
 }
 
-pub(super) async fn update_changes_four_summaries<D: ChartPanel>(panel: &mut D, input: Input) {
-    let mut chart = ChartDsl::new(panel);
-    let summaries = chart.when_i_increase_tuesday(input).await;
-    ChartDsl::<D>::then_four_summaries_show_tuesday_at_nine(summaries);
-}
-
-pub(super) async fn reset_restores_tuesday<D: ChartPanel>(panel: &mut D, input: Input) {
-    let mut chart = ChartDsl::new(panel);
-    chart.given_i_increased_tuesday(input).await;
-    let summary = chart.when_i_reset_the_example().await;
-    ChartDsl::<D>::then_the_radar_shows_tuesday_at_seven(summary);
-}
-
-pub(super) async fn back_shows_the_reset_gallery_preview<D: ChartPanel>(panel: &mut D) {
-    let mut chart = ChartDsl::new(panel);
-    chart
-        .given_i_updated_and_reset_with_both_input_methods()
-        .await;
-    let preview = chart.when_i_go_back_to_the_gallery().await;
-    ChartDsl::<D>::then_the_gallery_shows_tuesday_at_seven(preview.as_deref());
-}
-
-pub(super) async fn home_reads_annual_revenue_and_summary<D: ChartPanel>(
-    panel: &mut D,
+pub(super) fn home_reads_annual_revenue_and_summary<D: ChartPanel>(
+    mut chart: GallerySteps<D>,
     report: AnnualReport,
 ) {
-    let mut chart = ChartDsl::new(panel);
-    chart.given_i_focus_the_chart(Example::Annual(report)).await;
-    let summary = chart
-        .when_i_read_the_annual_report_from_its_first_guide(report)
-        .await;
-    ChartDsl::<D>::then_the_report_shows_its_period_revenue_and_income_items(report, summary);
+    chart.given_i_open_the_chart_detail();
+    chart.given_i_focus_the_chart(Example::Annual(report));
+    chart.when_i_press_home();
+    chart.then_the_report_shows_its_period_revenue_and_income_items(report);
 }
 
-pub(super) async fn right_reads_the_next_revenue_flow<D: ChartPanel>(
-    panel: &mut D,
+pub(super) fn right_reads_the_next_revenue_flow<D: ChartPanel>(
+    mut chart: GallerySteps<D>,
     report: AnnualReport,
     flow: Flow,
 ) {
-    let mut chart = ChartDsl::new(panel);
-    let expected = chart
-        .given_i_read_the_previous_revenue_flow(report, flow)
-        .await;
-    let observed = chart.when_i_press_right(Example::Annual(report)).await;
-    ChartDsl::<D>::then_the_guide_matches_the_next_flow(
-        report,
-        flow,
-        &expected,
-        observed.as_deref(),
-    );
+    chart.given_i_open_the_chart_detail();
+    chart.given_i_read_the_previous_revenue_flow(report, flow);
+    chart.when_i_press_right();
+    chart.then_the_guide_matches_the_next_flow(report, flow);
 }
 
-pub(super) async fn right_after_the_last_flow_reads_automotive<D: ChartPanel>(
-    panel: &mut D,
+pub(super) fn right_after_the_last_flow_reads_automotive<D: ChartPanel>(
+    mut chart: GallerySteps<D>,
     report: AnnualReport,
 ) {
-    let mut chart = ChartDsl::new(panel);
-    chart.given_i_read_the_final_revenue_flow(report).await;
-    let guide = chart.when_i_press_right(Example::Annual(report)).await;
-    ChartDsl::<D>::then_the_guide_reads_automotive(report, guide.as_deref());
+    chart.given_i_open_the_chart_detail();
+    chart.given_i_read_the_final_revenue_flow(report);
+    chart.when_i_press_right();
+    chart.then_the_guide_reads_automotive(report);
+}
+
+pub(super) fn opening_chart_shows_april_visits<D: super::protocol::ChartGallery>(
+    mut gallery: GallerySteps<D>,
+) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.then_i_read_the_first_two_days_of_april();
+    gallery.then_the_series_share_a_baseline();
+    gallery.then_the_detail_has_no_preview_controls();
+}
+
+pub(super) fn updating_preview<D: super::protocol::ChartGallery>(
+    mut gallery: GallerySteps<D>,
+    input: Input,
+) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.given_the_preview_starts_at_seven();
+    gallery.when_i_update_the_preview(input);
+    gallery.then_preview_tuesday_reads(9);
+}
+
+pub(super) fn resetting_preview<D: super::protocol::ChartGallery>(
+    mut gallery: GallerySteps<D>,
+    input: Input,
+) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.given_i_increased_preview_visits(input);
+    gallery.when_i_reset_the_preview();
+    gallery.then_preview_tuesday_reads(7);
+}
+
+pub(super) fn returning_to_preview<D: super::protocol::ChartGallery>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.given_i_reset_the_preview_after_both_inputs();
+    gallery.when_i_open_chart();
+    gallery.then_the_detail_has_no_preview_controls();
+    gallery.when_i_return_to_the_gallery();
+    gallery.then_preview_tuesday_reads(7);
 }
