@@ -14,7 +14,7 @@ pub(crate) fn example_name(example: Example) -> &'static str {
         Example::RadarWithDots => "radar-dots",
         Example::RadarWithLines => "radar-lines-only",
         Example::Bar => "bar",
-        Example::SignedBar => "signed",
+        Example::RegionalBars => "bar-regions",
         Example::StackedBar => "stacked",
         Example::RoundedBar => "bar-rounded",
         Example::BarFromBottom => "bar-bottom",
@@ -50,9 +50,6 @@ pub(crate) fn plot_name(example: Example) -> String {
 }
 
 pub(crate) fn summary_name(example: Example) -> String {
-    if example == Example::SignedBar {
-        return "chart-visit-summary".to_owned();
-    }
     format!("chart-{}-summary", example_name(example))
 }
 

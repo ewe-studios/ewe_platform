@@ -261,6 +261,10 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/trending-down.svg"),
     ),
     (
+        "/explorer-media/trending-up.svg",
+        include_bytes!("../web/explorer-media/trending-up.svg"),
+    ),
+    (
         "/explorer-media/rotate-cw.svg",
         include_bytes!("../web/explorer-media/rotate-cw.svg"),
     ),

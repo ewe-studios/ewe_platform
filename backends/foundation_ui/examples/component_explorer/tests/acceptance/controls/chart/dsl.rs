@@ -1,20 +1,74 @@
 //! Read chart guides, compare values and restore the visits example.
 
-use super::protocol::{AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeItem, Input};
+use super::protocol::{
+    AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeItem, Input, MonthlyReading,
+};
 
 use super::protocol::{Guide, Layout, Preview, Profiles, Report, Signed, Styles};
 
+mod captions;
+mod cash_flow;
+mod ribbons;
 impl<D: ChartPanel> GallerySteps<D> {
-    pub(super) fn given_i_open_the_chart_detail(&mut self) {
-        self.given_i_find_chart_in_the_component_gallery();
-        self.when_i_open_chart();
-        let opened = self.opening.as_ref().expect("Read the opened panel");
-        assert_eq!(opened.title.as_deref(), Some("Chart"));
+    fn point_to_column(&mut self, reading: MonthlyReading) {
+        self.tip = Some(
+            self.gallery
+                .point_to_column(reading)
+                .expect("Point inside the monthly column"),
+        );
+    }
+    pub(super) fn when_i_point_to_january_signups(&mut self) {
+        self.point_to_column(MonthlyReading::JanuarySignups);
+    }
+    pub(super) fn then_i_read_january_signups(&self) {
+        self.check_tooltip("Jan\nSignups 437");
+    }
+    pub(super) fn when_i_point_to_january_revenue(&mut self) {
+        self.point_to_column(MonthlyReading::JanuaryRevenue);
+    }
+    pub(super) fn when_i_point_to_january_net(&mut self) {
+        self.point_to_column(MonthlyReading::JanuaryNet);
+    }
+    pub(super) fn when_i_point_to_june_net(&mut self) {
+        self.point_to_column(MonthlyReading::JuneNet);
     }
 
-    pub(super) fn given_i_focus_the_chart(&mut self, example: Example) {
-        assert!(self.gallery.prepare_guide(example).expect("Focus chart"));
+    fn check_tooltip(&self, expected: &str) {
+        let observed = self.tip.as_ref().expect("Read the tooltip");
+        assert_eq!(observed.text.as_deref(), Some(expected));
+    }
+    pub(super) fn then_i_read_january_revenue(&self) {
+        self.check_tooltip("Jan\nRevenue 38400");
+    }
+    pub(super) fn then_i_read_january_surplus(&self) {
+        self.check_tooltip("Jan 2025\nNet $9.0K");
+    }
+    pub(super) fn then_i_read_june_deficit(&self) {
+        self.check_tooltip("Jun 2025\nNet -$900");
+    }
+
+    pub(super) fn when_i_point_to_automotive(&mut self, report: AnnualReport) {
+        self.tip = Some(
+            self.gallery
+                .point_to_income(report, IncomeItem::Automotive)
+                .expect("Point to the Automotive node"),
+        );
+    }
+
+    pub(super) fn then_i_read_the_automotive_amount(&self, report: AnnualReport) {
+        let expected = match report {
+            AnnualReport::Year2025 => "Automotive $82.06B",
+            AnnualReport::Year2024 => "Automotive\n$87.60B",
+        };
+        self.check_tooltip(expected);
+    }
+
+    pub(super) fn when_i_focus_the_chart(&mut self, example: Example) {
+        self.visible = Some(self.gallery.prepare_guide(example).expect("Focus chart"));
         self.focus = Some(example);
+    }
+    pub(super) fn then_the_chart_is_visible(&self) {
+        assert_eq!(self.visible, Some(true));
     }
     fn navigate(&mut self, key: GuideKey) {
         let example = self.focus.expect("Focus a chart");
@@ -23,30 +77,27 @@ impl<D: ChartPanel> GallerySteps<D> {
     fn reading(&self) -> &Guide {
         self.reading.as_ref().expect("Read a chart guide")
     }
-    pub(super) fn given_i_read_the_first_guide(&mut self, example: Example) {
-        self.given_i_focus_the_chart(example);
-        self.when_i_press_home();
-        self.first = Some(self.reading().label.clone().expect("Read first guide"));
+    pub(super) fn when_i_read_the_first_guide(&mut self) {
+        self.navigate(GuideKey::Home);
+        self.first = self.reading().label.clone();
     }
-
-    pub(super) fn given_i_read_the_next_guide(&mut self, example: Example) {
-        self.given_i_read_the_first_guide(example);
-        self.when_i_press_right();
-        self.then_the_first_guide_changes(example);
+    pub(super) fn then_the_first_guide_has_a_label(&self) {
+        assert!(self.first.is_some());
     }
-
-    pub(super) fn given_i_dismiss_the_guide_after_remembering_its_first_mark(
-        &mut self,
-        example: Example,
-    ) {
+    pub(super) fn when_i_dismiss_the_first_guide(&mut self, example: Example) {
         let evidence = self
             .gallery
             .dismiss_first_mark(example)
             .expect("Dismiss the first guide");
-        assert!(evidence.visible);
         self.focus = Some(example);
-        self.first = Some(evidence.first.expect("Read first guide"));
-        assert_eq!(evidence.after_escape, None, "{example:?}");
+        self.first.clone_from(&evidence.first);
+        self.dismissal = Some(evidence);
+    }
+    pub(super) fn then_the_first_guide_disappears(&self) {
+        let evidence = self.dismissal.as_ref().expect("Dismiss the guide");
+        assert!(evidence.visible);
+        self.then_the_first_guide_has_a_label();
+        assert_eq!(evidence.after_escape, None);
     }
 
     pub(super) fn when_i_press_home(&mut self) {
@@ -90,7 +141,9 @@ impl<D: ChartPanel> GallerySteps<D> {
                 | Example::WideCandles
                 | Example::InsetCandles
         ) {
-            assert!(summary.contains("Monday: Open 3, High 9, Low 1, Close 7"));
+            assert!(
+                summary.contains("Jun 2: Open $181.36, High $185.18, Low $180.87, Close $184.10")
+            );
         }
     }
 
@@ -161,29 +214,32 @@ impl<D: ChartPanel> GallerySteps<D> {
             assert!(summary.contains(label), "{report:?} {item:?} {label}");
         }
     }
-    pub(super) fn given_i_read_the_previous_revenue_flow(
+    pub(super) fn when_i_read_the_previous_revenue_flow(
         &mut self,
         report: AnnualReport,
         next: Flow,
     ) {
         let previous = next.offset().checked_sub(1).expect("Read a later flow");
-        self.given_i_read_the_annual_flow(report, Flow::ALL[previous]);
+        self.when_i_read_the_annual_flow(report, Flow::ALL[previous]);
     }
 
-    pub(super) fn given_i_read_the_final_revenue_flow(&mut self, report: AnnualReport) {
-        self.given_i_read_the_annual_flow(report, Flow::ExpensesToOther);
+    pub(super) fn when_i_read_the_final_revenue_flow(&mut self, report: AnnualReport) {
+        self.when_i_read_the_annual_flow(report, Flow::ExpensesToOther);
     }
 
-    fn given_i_read_the_annual_flow(&mut self, report: AnnualReport, flow: Flow) {
+    fn when_i_read_the_annual_flow(&mut self, report: AnnualReport, flow: Flow) {
         let (visible, first, guide) = self
             .gallery
             .read_flow(report, flow)
             .expect("Read a revenue flow");
-        assert!(visible);
+        self.visible = Some(visible);
         self.focus = Some(Example::Annual(report));
-        self.first = Some(first.expect("Read first guide"));
+        self.first = first;
         self.reading = Some(guide);
-        self.then_the_guide_matches_the_next_flow(report, flow);
+    }
+    pub(super) fn then_the_previous_flow_is_shown(&self, report: AnnualReport, next: Flow) {
+        let previous = next.offset().checked_sub(1).expect("Read a later flow");
+        self.then_the_guide_matches_the_next_flow(report, Flow::ALL[previous]);
     }
     pub(super) fn then_the_guide_matches_the_next_flow(&self, report: AnnualReport, flow: Flow) {
         let expected = expected_flow(report, flow);
@@ -214,21 +270,50 @@ impl<D: ChartPanel> GallerySteps<D> {
 
 pub(crate) struct GallerySteps<D> {
     gallery: D,
+    monthly: Option<super::protocol::MonthlyCard>,
+    solid: Option<super::protocol::SolidCard>,
+    prices: Option<super::protocol::Prices>,
+    channel_move: Option<super::protocol::ChannelMove>,
     round: Option<super::protocol::RoundCard>,
+    initial_dark: Option<bool>,
     daily: Option<super::protocol::DailyVisits>,
     visitor_guide: Option<super::protocol::VisitorGuide>,
+    family: Option<(Example, super::protocol::FamilyPlayback)>,
     playback: Option<replay::Playback>,
     opening: Option<super::protocol::Opening>,
+    result: Option<String>,
+    visible: Option<bool>,
+    dismissal: Option<super::protocol::FirstMark>,
+    candle_labels: Vec<super::protocol::CandleLabel>,
     first: Option<String>,
     focus: Option<Example>,
     reading: Option<Guide>,
     cards: Option<Layout>,
+    wide_page: Option<(Layout, Vec<super::protocol::LabelSet>)>,
+    narrow_labels: Vec<super::protocol::LabelSet>,
+    traffic: Option<super::protocol::TrafficTransition>,
+    introduction: Option<super::protocol::Introduction>,
+    columns: Option<super::protocol::Columns>,
+    walk: Option<super::protocol::RowWalk>,
+    measured_columns: Vec<super::protocol::ColumnReading>,
+    downloads: Option<super::protocol::DownloadMoves>,
     styles: Option<Styles>,
     report: Option<Report>,
     profiles: Vec<Profiles>,
     grid_palettes: Option<[super::protocol::GridPalette; 2]>,
     radar: Option<super::protocol::RadarCard>,
+    cash_colors: Vec<super::protocol::CashColors>,
+    cash_flow: Vec<Vec<[super::protocol::CashPlot; 2]>>,
     signed: Option<Signed>,
+    statements: Vec<super::protocol::IncomePage>,
+    original_flows: Option<super::protocol::FlowReading>,
+    traced_flows: Option<super::protocol::FlowReading>,
+    daily_devices: Vec<super::protocol::DeviceStack>,
+    device: Option<super::protocol::DeviceReading>,
+    legends: Vec<super::protocol::DeviceLegend>,
+    tip: Option<super::protocol::PaintedTooltip>,
+    pair: Option<super::protocol::AnnualPair>,
+    captions: Option<[super::protocol::ChartCaptions; 2]>,
     preview: Option<Preview>,
 }
 
@@ -236,31 +321,67 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
     pub(crate) fn new(gallery: D) -> Self {
         Self {
             gallery,
+            monthly: None,
+            solid: None,
+            channel_move: None,
             round: None,
+            prices: None,
             daily: None,
+            initial_dark: None,
             visitor_guide: None,
+            family: None,
             playback: None,
             opening: None,
+            result: None,
+            visible: None,
+            dismissal: None,
+            candle_labels: Vec::new(),
             first: None,
             focus: None,
             reading: None,
             cards: None,
+            wide_page: None,
+            narrow_labels: Vec::new(),
+            traffic: None,
+            introduction: None,
+            columns: None,
+            walk: None,
+            measured_columns: Vec::new(),
+            downloads: None,
             styles: None,
             report: None,
             profiles: Vec::new(),
             radar: None,
             grid_palettes: None,
+            cash_colors: Vec::new(),
+            cash_flow: Vec::new(),
             signed: None,
+            statements: Vec::new(),
+            original_flows: None,
+            traced_flows: None,
+            daily_devices: Vec::new(),
+            device: None,
+            legends: Vec::new(),
+            tip: None,
+            pair: None,
+            captions: None,
             preview: None,
         }
     }
 
     pub(super) fn given_i_find_chart_in_the_component_gallery(&mut self) {
-        let result = self
+        self.result = self
             .gallery
             .search_components("chart")
             .expect("Search for Chart");
-        assert_eq!(result.as_deref(), Some("Chart"));
+    }
+    pub(super) fn then_i_found_chart(&self) {
+        assert_eq!(self.result.as_deref(), Some("Chart"));
+    }
+    pub(super) fn then_chart_opens(&self) {
+        self.then_i_found_chart();
+        let opened = self.opening.as_ref().expect("Read the opened panel");
+        assert_eq!(opened.title.as_deref(), Some("Chart"));
     }
 
     pub(super) fn when_i_open_chart(&mut self) {
@@ -287,24 +408,9 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
         assert!(!opened.reset_present, "Detail contains Reset");
     }
 
-    pub(super) fn given_the_preview_starts_at_seven(&mut self) {
+    pub(super) fn when_i_read_the_preview(&mut self) {
         self.record_preview();
-        self.then_preview_tuesday_reads(7);
     }
-
-    pub(super) fn given_i_increased_preview_visits(&mut self, input: Input) {
-        self.when_i_update_the_preview(input);
-        self.then_preview_tuesday_reads(9);
-    }
-
-    pub(super) fn given_i_reset_the_preview_after_both_inputs(&mut self) {
-        for input in [Input::Pointer, Input::Keyboard] {
-            self.given_i_increased_preview_visits(input);
-            self.when_i_reset_the_preview();
-            self.then_preview_tuesday_reads(7);
-        }
-    }
-
     pub(super) fn when_i_reset_the_preview(&mut self) {
         self.gallery
             .reset_preview()
@@ -393,9 +499,142 @@ fn expected_flow(report: AnnualReport, flow: Flow) -> &'static str {
 }
 
 mod geometry;
+mod reflow;
 
+mod families;
 mod replay;
 
+mod bar_details;
+mod devices;
+mod monthly;
+mod prices;
 mod radar;
+mod reading;
 mod round;
+mod scroll;
+mod solid;
 mod visitors;
+
+impl<D: ChartPanel> GallerySteps<D> {
+    pub(super) fn when_i_view_the_candle_examples(&mut self) {
+        self.candle_labels = self
+            .gallery
+            .view_candles()
+            .expect("Scroll to the daily charts");
+    }
+    pub(super) fn then_i_read_all_four_candle_variants(&self) {
+        let labels = &self.candle_labels;
+        let variants = ["Daily", "Narrow bodies", "Wide bodies", "Every tenth label"];
+        assert_eq!(labels.len(), variants.len());
+        for (label, variant) in labels.iter().zip(variants) {
+            assert_eq!(label.title, "ACME Daily");
+            assert_eq!(label.variant, format!("Jun 2 – Jul 25 2025 · {variant}"));
+        }
+    }
+    pub(super) fn when_i_scroll_to_the_annual_pair(&mut self) {
+        self.pair = Some(
+            self.gallery
+                .scroll_to_reports()
+                .expect("Scroll to both statements"),
+        );
+    }
+    fn pair(&self) -> &super::protocol::AnnualPair {
+        self.pair.as_ref().expect("Read both statements")
+    }
+    pub(super) fn then_the_statements_follow_the_fourth_candle(&self) {
+        let pair = self.pair();
+        assert!(pair.distance_down > 0., "Scroll {}", pair.distance_down);
+        assert!(
+            (pair.gap_after_candles - 32.).abs() <= 2.,
+            "Gap {}",
+            pair.gap_after_candles
+        );
+        assert!(pair.row_difference.abs() <= 1.);
+        for (card, period) in pair.reports.iter().zip(["FY 2025", "FY 2024"]) {
+            assert!(card.statement.card_visible);
+            assert_eq!(card.statement.heading, "TSLA Income Statement");
+            assert_eq!(card.statement.period, period);
+        }
+    }
+    pub(super) fn then_each_period_has_its_own_flows(&self) {
+        for (card, year) in self
+            .pair()
+            .reports
+            .iter()
+            .zip([AnnualReport::Year2025, AnnualReport::Year2024])
+        {
+            assert_eq!(card.flows.len(), Flow::ALL.len());
+            for (flow, actual) in &card.flows {
+                assert_eq!(actual.as_deref(), Some(expected_flow(year, *flow)));
+            }
+        }
+    }
+    pub(super) fn then_each_headline_describes_automotive(&self) {
+        let expected = [
+            ("FY 2025", "$82056.0M of revenue, down 6.3% year over year"),
+            ("FY 2024", "$87604.0M of revenue, down 3.5% year over year"),
+        ];
+        for (card, (period, headline)) in self.pair().reports.iter().zip(expected) {
+            assert_eq!(card.statement.heading, "TSLA Income Statement");
+            assert_eq!(card.statement.period, period);
+            assert_eq!(card.statement.finding, headline);
+            assert_eq!(card.note, "How revenue flows into profit and expenses");
+            assert!(card.images.is_empty(), "{:?}", card.images);
+            assert!(
+                card.gaps.iter().all(|gap| *gap >= 0.),
+                "{period} labels must surround the diagram"
+            );
+            assert_eq!(card.title_weight, Some(600));
+            assert_eq!(card.headline_weight, Some(600));
+        }
+    }
+}
+
+impl<D: ChartPanel> GallerySteps<D> {
+    pub(super) fn when_i_compare_headlines_in_both_appearances(&mut self) {
+        self.captions = Some(
+            self.gallery
+                .compare_captions()
+                .expect("Read both gallery appearances"),
+        );
+    }
+    pub(super) fn then_the_findings_stand_out_above_muted_notes(&self) {
+        let themes = self.captions.as_ref().expect("Compare headline styles");
+        assert_ne!(themes[0].dark, themes[1].dark);
+        for page in themes {
+            let (ink, muted) = if page.dark {
+                ("#FAFAFA", "#A3A3A3")
+            } else {
+                ("#171717", "#737373")
+            };
+            assert_eq!(page.cards.len(), 38);
+            for (title, count) in [
+                ("Net Cash Flow", 1),
+                ("Monthly Revenue", 1),
+                ("Monthly Recurring Revenue", 1),
+                ("TSLA Income Statement", 2),
+            ] {
+                assert_eq!(
+                    page.cards.iter().filter(|card| card.title == title).count(),
+                    count,
+                    "{title}"
+                );
+            }
+            for card in &page.cards {
+                let title = &card.title;
+                if title == "Net Cash Flow" {
+                    assert_eq!(card.period.as_deref(), Some("2025"));
+                    assert_eq!(card.finding.as_deref(), Some("$88K net for the year"));
+                    assert_eq!(
+                        card.note.as_deref(),
+                        Some("Revenue less expenses; the axis sits at zero")
+                    );
+                }
+                assert_eq!(card.weight, Some(600), "{title}");
+                assert!(matches!(card.note_weight, None | Some(400)), "{title}");
+                assert_eq!(card.ink.as_deref(), Some(ink), "{title}");
+                assert_eq!(card.muted.as_deref(), Some(muted), "{title}");
+            }
+        }
+    }
+}

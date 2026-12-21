@@ -820,7 +820,11 @@ fn desktop_panel_detail<const SERVER: bool>(
     focus_back: bool,
 ) -> Html {
     let title = (panel.title)(render.inner());
-    let description = panel.description(render.inner());
+    let description = if panel.key == "Chart" {
+        foundation_i18n::text!(render.inner(), "Beautiful Charts & Graphs.")
+    } else {
+        panel.description(render.inner())
+    };
     let content = panel_content::<SERVER>(panel, state, render);
     let related = related_story::<SERVER>(state, panel.related_story);
     let back = foundation_i18n::text!(render.inner(), "Back to components");

@@ -1,4 +1,5 @@
 //! Keep Replay separate from the scrolling gallery and the editable visits preview.
+pub(super) mod cash;
 use super::{
     chart_card, sample_actions, BarChart, BarFill, BarOrigin, BarValue, CartesianChart,
     ChartCategory, ChartSeries, Ctx, Html, Visuals,
@@ -35,6 +36,7 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             id if id.starts_with("pie") => "sweep",
             id if id.starts_with("radar") => "radial",
             "bar"
+            | "bar-regions"
             | "bar-negative"
             | "bar-rounded"
             | "bar-bottom"
@@ -42,21 +44,51 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             | "bar-gradient-per-bar"
             | "bar-gradient-diagonal" => "bottom",
             "bar-top" | "bar-gradient-top" => "top",
-            "bar-left" | "bar-gradient-left" | "signed" => "left",
+            "bar-left" | "bar-gradient-left" => "left",
             "bar-right" | "bar-gradient-right" => "right",
             _ => "reveal",
         };
-        let guide = if id == "chart-area-stacked-plot" {
-            " shared-x-guide"
-        } else if kind == "radial" {
-            " spoke-guide"
-        } else {
-            ""
+        let guide = match id {
+            "chart-bar-negative-plot" => " column-guide series-guide mark-color-value",
+            "chart-flows-plot" | "chart-flows-2024-plot" => " flow-guide",
+            "chart-line-plot"
+            | "chart-line-linear-plot"
+            | "chart-line-dots-plot"
+            | "chart-line-step-after-plot"
+            | "chart-area-plot"
+            | "chart-area-linear-plot"
+            | "chart-area-gradient-plot" => " shared-x-guide series-guide",
+            "chart-area-stacked-plot" => " shared-x-guide area-fade visitor-grid",
+            name if name == "chart-area-in-progress-plot" || name.starts_with("chart-candles") => {
+                " shared-x-guide"
+            }
+            "chart-bar-plot" => " revenue-bars column-guide",
+            "chart-bar-rounded-plot" => " signup-bars column-guide",
+            "chart-bar-gradient-bottom-plot" => " shade-across column-guide download-focus",
+            "chart-bar-gradient-top-plot" => " shade-across column-guide",
+            "chart-bar-gradient-left-plot" | "chart-bar-gradient-right-plot" => {
+                " shade-down row-guide"
+            }
+            "chart-bar-gradient-per-bar-plot" => " shade-round column-guide",
+            "chart-bar-gradient-diagonal-plot" => " shade-diagonal column-guide",
+            _ if kind == "radial" => " spoke-guide",
+            _ => "",
         };
-        tree.attributes.push((
-            "class".into(),
-            format!("draw-{kind} draw-cycle-{generation}{guide}").into(),
-        ));
+        let animation = format!("draw-{kind} draw-cycle-{generation}{guide}");
+        super::sample_actions::add_classes(tree, &animation);
+    }
+    if let Some((_, classes)) = tree
+        .attributes
+        .iter_mut()
+        .find(|(key, _)| key.name() == Some("class"))
+    {
+        if classes
+            .as_ref()
+            .split_ascii_whitespace()
+            .any(|class| class.starts_with("draw-with-"))
+        {
+            *classes = format!("{} draw-cycle-{generation}", classes.as_ref()).into();
+        }
     }
     for child in &mut tree.children {
         animate(child, generation);
@@ -78,6 +110,8 @@ pub(super) fn monthly(key: &str) -> Html {
         _ => unreachable!("The three monthly cards have a registered series"),
     };
     let id = format!("chart-{key}");
+    let mut cash = cash::CashFlow::default();
+    let mut tooltips = Vec::new();
     let values = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ]
@@ -94,28 +128,62 @@ pub(super) fn monthly(key: &str) -> Html {
         } else {
             month.to_owned()
         };
-        BarValue::new(
-            format!("{id}-{}", month.to_ascii_lowercase()),
-            caption,
-            amount,
-        )
+        let name = format!("{id}-{}", month.to_ascii_lowercase());
+        let reading = match key {
+            "bar" => format!("{month}\nRevenue {amount}"),
+            "bar-rounded" => format!("{month}\nSignups {amount}"),
+            "bar-negative" => {
+                let absolute =
+                    u32::try_from(amount.unsigned_abs()).expect("Monthly net fits a 32-bit amount");
+                let magnitude = super::solid_bars::compact(absolute);
+                let sign = if amount < 0 { "-" } else { "" };
+                let text = format!("{sign}${magnitude}");
+                cash.column(&name, month, amount, &text);
+                format!("{month} 2025\nNet {text}")
+            }
+            _ => unreachable!("Known monthly series"),
+        };
+        let tooltip = foundation_ui_runtime::html! {
+            <Text id={format!("{name}-tooltip")}>{reading}</Text>
+        };
+        tooltips.push(tooltip);
+        BarValue::new(name, caption, amount)
     })
     .collect::<Vec<_>>();
-    let mut sample = BarChart::new(id.clone(), format!("{id}-summary"), title)
-        .with_style(BarOrigin::Bottom, BarFill::Solid, key == "bar-rounded")
-        .render(&values);
-    if key == "bar-negative" {
+    let chart = BarChart::new(id.clone(), format!("{id}-summary"), title).with_style(
+        BarOrigin::Bottom,
+        BarFill::Solid,
+        key == "bar-rounded",
+    );
+    let chart = if key == "bar-negative" {
+        cash.apply(chart)
+    } else if key == "bar" {
+        chart.with_axis_maximum(100_000)
+    } else {
+        chart.with_axis_maximum(800)
+    };
+    let mut sample = chart.render(&values);
+    sample.children.extend(tooltips);
+    let annual_finding = if key == "bar-negative" {
         let net = values
             .iter()
             .enumerate()
             .map(|(i, _)| revenue[i] - expenses[i])
             .sum::<i64>();
         let caption = format!("${}K", (net + 500) / 1000);
+        let finding = format!("{caption} net for the year");
         sample
             .children
             .push(foundation_ui_runtime::html! {<Text id="chart-yearly-net">{caption}</Text>});
-    }
-    chart_card(key, sample)
+        Some(finding)
+    } else {
+        None
+    };
+    chart_card(
+        key,
+        sample,
+        annual_finding.as_deref().map(|finding| (finding, cash)),
+    )
 }
 
 fn money(value: i64) -> String {
@@ -156,10 +224,30 @@ pub(super) fn devices() -> Html {
             data,
         )
     });
-    chart_card(
-        "stacked",
-        CartesianChart::new("chart-stacked", "Visitors by Device", dates)
-            .stacked_bars(&series)
-            .expect("Draw all four device types"),
-    )
+    let mut sample = CartesianChart::new("chart-stacked", "Visitors by Device", dates)
+        .with_stack_palette(vec![0x1d4e_d8ff, 0x2563_ebff, 0x3b82_f6ff, 0x93c5_fdff])
+        .stacked_bars(&series)
+        .expect("Draw all four device types");
+    let mut ticks = Vec::new();
+    let mut visitors = 0;
+    for (index, day) in week.iter().enumerate() {
+        let Device {
+            date,
+            desktop,
+            mobile,
+            tablet,
+            watch,
+        } = day;
+        let total = desktop + mobile + tablet + watch;
+        visitors += total;
+        let reading=format!("{date}\ndesktop {desktop}\nmobile {mobile}\ntablet {tablet}\nwatch {watch}\ntotal {total}");
+        let name = format!("chart-stacked-desktop-{}-tooltip", date.replace(' ', "-"));
+        sample
+            .children
+            .push(foundation_ui_runtime::html! {<Text id={name}>{reading}</Text>});
+        ticks.push(foundation_ui_runtime::html!{
+        <Stack class="solid-column"><Text class="solid-category solid-center" id={format!("chart-stacked-tick-{index}")}>{day.date.clone()}</Text></Stack>});
+    }
+    let headline = format!("{:.1}K visitors in eight days", f64::from(visitors) / 1000.);
+    super::chart_card::device_card(sample, ticks, headline)
 }

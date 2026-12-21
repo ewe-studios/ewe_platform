@@ -1,0 +1,135 @@
+//! Measure the visible monthly charts and point at the first and last months.
+use super::{plot_name, Example, Pixels, Point, SimulatedChart};
+use crate::chart::protocol::{MonthlyCard, MonthlyCurve};
+use crate::simulated_chart::example_name;
+
+impl SimulatedChart {
+    pub(super) fn monthly_card(&mut self, example: Example) -> Result<MonthlyCard, String> {
+        if !self.reveal_plot(example)? {
+            return Err(format!("Cannot reveal {example:?}"));
+        }
+        let id = format!("chart-{}", example_name(example));
+        let plot = plot_name(example);
+        let mut curves = Vec::new();
+        for series in ["series", "prior"] {
+            let root = format!("{id}-{series}");
+            if self.host.plot_mark_color(&plot, &root).is_some() {
+                curves.push(self.monthly_curve(&plot, &root)?);
+            }
+        }
+        let mut read = |suffix: &str| self.round_label(&format!("{id}-{suffix}"));
+        let title = read("heading");
+        let period = read("period");
+        let trend = read("finding");
+        let note = read("note");
+        let ticks = self.axis_labels(&id, "tick");
+        let amounts = self.axis_labels(&id, "amount");
+        let trend_icon = self.host.image_source(&format!("{id}-trend"));
+        let years = ["series", "prior"]
+            .into_iter()
+            .filter_map(|key| {
+                self.round_label(&format!("{id}-{key}-label"))
+                    .zip(self.swatch_ink(&format!("{id}-{key}-swatch")))
+            })
+            .collect();
+        let mut point_to = |month: &str| {
+            let center = self.month_center(&plot, &format!("{id}-series-{month}"))?;
+            self.host.pointer_hover(center);
+            self.host.redraw();
+            self.host.painted_plot_tooltip(&plot)
+        };
+        Ok(MonthlyCard {
+            trend_icon,
+            title,
+            period,
+            trend,
+            note,
+            ticks,
+            amounts,
+            years,
+            curves,
+            january: point_to("jan"),
+            december: point_to("dec"),
+            footer_after: self.round_label(&format!("{id}-finding")),
+            icon_after: self.host.image_source(&format!("{id}-trend")),
+            icon_color: self.host.named_text_color(&format!("{id}-trend")),
+            change_ink: self.host.plot_mark_color(&plot, "$guide-change"),
+            december_dots: self
+                .host
+                .plot_mark_points(&plot, "$guide")
+                .map_or(0, |dots| dots.len()),
+        })
+    }
+    pub(super) fn axis_labels(&mut self, id: &str, axis: &str) -> Vec<String> {
+        let prefix = format!("{id}-{axis}-");
+        let mut labels: Vec<_> = self
+            .host
+            .displayed_descendants(id)
+            .into_iter()
+            .filter_map(|(key, _)| {
+                Some((
+                    key.strip_prefix(&prefix)?.parse::<usize>().ok()?,
+                    self.round_label(&key)?,
+                ))
+            })
+            .collect();
+        labels.sort_by_key(|(i, _)| *i);
+        labels.into_iter().map(|(_, text)| text).collect()
+    }
+    fn month_center(&mut self, plot: &str, name: &str) -> Option<Point<Pixels>> {
+        let points = self.host.plot_mark_points(plot, name)?;
+        let (a, b) = (points.first()?, points.get(points.len() / 2)?);
+        Some(gpui::point((a.x + b.x) / 2., (a.y + b.y) / 2.))
+    }
+    fn monthly_curve(&mut self, plot: &str, root: &str) -> Result<MonthlyCurve, String> {
+        let bounds = self.host.named_bounds(plot).ok_or("Missing monthly plot")?;
+        let mut values = Vec::new();
+        let mut heights = Vec::new();
+        let mut point_sizes = Vec::new();
+        for (name, _) in self
+            .host
+            .displayed_descendants(root.trim_end_matches("-series").trim_end_matches("-prior"))
+        {
+            if !name.starts_with(&format!("{root}-")) {
+                continue;
+            }
+            let Some(value) = self.host.named_text(&name) else {
+                continue;
+            };
+            let Some(center) = self.month_center(plot, &name) else {
+                continue;
+            };
+            heights.push(f32::from(bounds.bottom() - center.y) / f32::from(bounds.size.height));
+            values.push(value);
+            point_sizes.push(
+                self.host
+                    .plot_mark_points(plot, &name)
+                    .ok_or("Missing sample")?
+                    .len(),
+            );
+        }
+        let stroke = format!("{root}-stroke");
+        let ink = self.host.plot_mark_color(plot, root);
+        let edge = self.host.plot_mark_color(plot, &stroke);
+        let points = self
+            .host
+            .plot_mark_points(plot, root)
+            .ok_or("Missing monthly curve")?;
+        let baseline = edge
+            .and_then(|_| points.last())
+            .map(|p| f32::from(bounds.bottom() - p.y) / f32::from(bounds.size.height));
+        let gradient = (0..)
+            .map_while(|n| self.host.plot_mark_color(plot, &format!("{root}-band-{n}")))
+            .collect();
+        Ok(MonthlyCurve {
+            values,
+            heights,
+            point_sizes,
+            gradient,
+            baseline,
+            outline: edge.or(ink),
+            fill: edge.and(ink),
+            vertices: points.len(),
+        })
+    }
+}

@@ -1,5 +1,30 @@
 # Findings
 
+## Monthly lines and areas on 21 December 2026
+
+The old gallery drew three weekdays for seven different metrics. The input file already contained the twelve months.
+A scale that starts at the lowest sample exaggerates small differences. Start the monthly scales at zero.
+December grows from 41,000 to 61,500. Compute the 50% change before rounding the amounts for display.
+The full year grows from 424,500 to 582,300. Keep the annual 37.2% separate from the monthly reading.
+
+## Chart prices on 21 December 2026, issue #2804
+
+The price chart needs 312 observed points but 391 positions. Use 311 intervals from the 390 available intervals.
+Move the area baseline to 146.725. Keep the guide values in their original units.
+The last daily chart changes the label interval. Changing the plot margin also moves the wicks.
+Issue #2850 prevents a rectangle from entering the pie check when the path has no sweep.
+The first tooltip showed no price before this fix.
+Compare wick centers as fractions of the plot width. The raw distances depend on panel width.
+
+## Chart pointer correction on 21 December 2026
+
+A tooltip does not imply a circular sector. Require a nonzero arc before using a sector for pointer input.
+
+## Chart solid bars on 21 December 2026
+
+The signed visits example belongs to the preview. Card 11 uses the same five categories as the regional ring.
+Compare exact values in the guide and compact labels separately. A rounded value cannot verify the underlying quantity.
+
 ## Chart geometry review on 21 December 2026
 
 A visible node can lack a tracked scroll handle. Send wheel input and verify the target center before activation.
@@ -1380,6 +1405,13 @@ Use the original value to calculate the sector angle and the percentage shown to
 A ring needs a radial hit test. Distance to a rectangle center can select an empty hole or gap.
 Text placed outside a drawing can have zero width. Reserve a label area before placing the text.
 
+## Shaded bar guides on 21 December 2026
+
+A pointer above a short bar can be closer to a neighboring bar.
+Compare the horizontal distance for columns and the vertical distance for rows.
+For a diagonal transition, project both corners on the full plot. A repeated gradient restarts the light color on each bar.
+
+
 ## Radar inspection on 21 December 2026
 
 Distance to the nearest score can select the wrong dimension near the center.
@@ -1393,3 +1425,219 @@ The window can change appearance without replacing a drawing.
 Resolve the ring and spoke colors at paint time.
 Read the actual color sent to the painter after the theme changes.
 Keep the two product series independent of the grid color.
+
+### Chart pointer text and preview independence on 21 December 2026
+
+A keyboard guide identifies a node by name. Its name alone cannot verify the pointer amount or line break.
+The painted guide originally returned only Automotive for both years. The mapped value now comes from each node.
+An unchanged radar plot also passes if Update does nothing.
+Check Tuesday before each comparison. Then compare both independent product profiles.
+
+### Monthly chart amounts on 21 December 2026
+
+The original bars reused their keyboard summaries as pointer text.
+This repeated each signed cash amount. It also omitted the year and the line break.
+Give each column a separate pointer reading. Keep the signed summary available for keyboard users.
+
+### Check the pointer and the summary separately on 21 December 2026
+
+Signups can have the correct January count and still show the wrong format.
+The summary needs the count. The tooltip also needs the series name on the next line.
+Use the named bar to read the painted tooltip and keep the Replay check for the summary.
+
+### Annual chart comparisons on 21 December 2026
+
+Positive area proves a band exists. Its endpoints, width and color need independent visual checks.
+A working keyboard guide cannot establish that pointer input selects only node rectangles.
+
+## Visitors by Device • 21 December 2026
+
+- Individual segment readings lost the other counts. A shared column reading now supplies all four amounts and the daily total.
+- The plot ends before the date labels. A pointer over a label clears the previous reading.
+- In the simulated desktop, an 840-pixel window shows two cards per row. A 600-pixel window gives a single wider card.
+- The first legend used 51 pixels for two rows. Two 15-pixel lines and a 12-pixel gap fit the existing 42-pixel header.
+
+## Automotive flow guides • 21 December 2026
+
+- The nearest mark included ribbons. A pointer inside a ribbon kept the reading visible.
+- Test each pointer position against the rendered node rectangle. Keep the complete list for keyboard guides.
+- The first keyboard target is a ribbon. Automotive is the first pointer target after the twelve links.
+- The ribbon endpoints identify the connected nodes. Changing only the alpha byte keeps the paths fixed.
+
+## Read the caller’s chart data before hover • 21 December 2026
+
+- The public radar and bar components already expose named summary text. The Tuesday preview checks a different action.
+- The radar chart places its summary after the product rows. The bar chart places its summary first.
+- Find each summary by name. Read both again to detect changes in the input or text.
+- An isolated test copy retained Alpha 88 and removed the deficit signs. Both checks rejected those changes.
+
+### Compare statement periods and headline weights on 21 December 2026
+
+The report amounts match the approved table. The complete headlines also match the annual reference.
+The former prefix check missed the emphasis difference. Both modes resolved the finding to weight 500.
+Kit uses 600 for all findings, including monthly revenue. Check the shared style and keep the notes muted.
+A resolved weight does not show how a platform font draws each letter.
+
+The style check found 37 named findings for 38 cards.
+Net Cash Flow took the generic summary path and showed a separate total.
+That path left the period and the note empty.
+Use the calculated total in the visible finding. Keep the separate value with the accessible readings.
+
+The first correction tried to read the total from the parent text element.
+The template puts that text in a child, so the read failed in both modes.
+Pass the calculated value directly to the caption. Keep the original numeric reading for Replay.
+
+## Annual diagram captions on 21 December 2026
+
+The old diagrams gave names and amounts to pointer tooltips. Neither diagram painted permanent captions.
+The first desktop check found zero of the 37 required lines in 2025.
+The pointer now uses the same measured node rectangles as the drawing.
+The name can end in an ellipsis while the accessible reading and tooltip keep the full text.
+
+An 863-point window put each statement on its own row.
+Its 541-point plot could not test how the captions fit a narrow column.
+Use the 953-point reference window and measure the main panel before setting its width to 608 points.
+
+The shared Sankey check linked page 17 twice. The verifier counts each image link.
+Keep one image link and refer to it from the other steps.
+
+## One zero line for Net Cash Flow • 21 December 2026
+
+- The editable visits preview uses Monday and Adjustment. It cannot verify January, June or August in Net Cash Flow.
+- A test copy moved the deficit origin by two percent of the plot height. The summary stayed correct.
+- Both desktop modes detected a 5.28 pixel difference at width 607. Compare each origin before comparing lengths.
+
+## Keep the Chart runs separate
+
+The desktop checks continued while the annual diagrams changed.
+A copy of the test executable keeps each run on one revision.
+Compare the complete test names and results before adding the totals.
+The original navigation checks cannot establish whether the later captions fit.
+
+## Projected ribbon edges on 21 December 2026
+
+The caption test measured labels and rectangles. It did not check the connection between each rectangle and its ribbon.
+Subtracting the node width from a stored right edge changed the last bit of the source position.
+The first column started at `0x3e4ccccd`. Reversing the addition gave `0x3e4cccce`.
+The diagram now stores the projected position of each edge.
+The ribbon uses the same position as the node. This keeps the exact equality check.
+
+### Check what the reader can see when scrolling
+
+A card can have bounds outside the viewport. Its place in a list cannot prove that the reader reached it.
+Check the scroll offset and each visible heading after wheel input.
+A transparent rule preserves the gap between groups. Check the paint in that gap as well as the spacing.
+
+## Check each end of each annual ribbon
+
+The six caption checks passed even when the ribbon source missed the exact node edge.
+The corrected checks compare both source and destination accounts for each of twelve flows in each year.
+A repeated check of the same 38 test names separates the projection correction from later gallery changes.
+
+## Keep the sign color with the reading • 21 December 2026
+
+- A correct amount in a hidden text row does not prove the label is visible.
+- The public bar chart defaults to blue for positive values. Net Cash Flow supplies its own green and red palette.
+- The default Kit theme uses the same sign colors in both modes. Apply the mark color to the pointer amount only.
+- The signed axis includes zero and both requested limits. Expand the range when a value falls outside it.
+
+### Measure the Kit columns at their settled scale (#2804, #2864, #2865)
+
+The original bars used the largest amount as the top of the plot.
+Kit reserves space for labels and rounds the upper limit.
+The January bars used 164.84 points for revenue and 220.17 points for signups in Explorer.
+The settled image shows about 81 points for revenue and 114 points for signups.
+
+Read all resting gradients before the first pointer move.
+Reading each gradient after the first move mixes resting and dimmed colors.
+The renderer snaps the four edges to device pixels and splits a rounded rectangle across paint masks.
+Match the edges and combine those masks to read each corner once.
+
+## Read all eight device stacks on 21 December 2026
+
+Counting 32 segments cannot detect a wrong segment value.
+The checks compare heights with the daily table and read the tooltip for each date.
+The isolated negative check used the device tests on `7303d229c`.
+Changing only the final Watch count to 52 gave a total of 789.
+Both modes rejected that reading. The first Desktop segment also revealed the changed scale.
+Its height was 222 divided by 789 instead of 222 divided by 788.
+Restoring the original input gave 51 and total 788.
+
+## Verify a pointer move between charts • 21 December 2026
+
+- Separate sessions discard the first guide and can hide a stale reading.
+- Keep both plots visible. A scroll between readings can clear the first guide before the pointer reaches the next plot.
+- Read the visible channel label and measure the sector arc. Its midpoint stays inside the sector when the chart changes size.
+
+## Compare three bar cards on 21 December 2026
+
+Checking the cards separately did not prove that readers could compare them during one visit.
+Changing the regional note to “One shade for all” made both comparisons fail.
+Restoring “One shade per region” kept the stored finding and its note available after scrolling to Signups.
+
+### Read the rendered Chart page (#2866, #2867)
+
+The catalog and the desktop page shared one description. That description told readers to update a series.
+Keep the editing hint in the catalog so the search terms and preview stay available.
+Read the translated gallery introduction separately.
+
+The review found two incomplete trend sentences. It also found different punctuation in the Signups note.
+Compare each complete headline with its own note. Read both below the plot while the row is visible.
+A missing separator can leave every card in order. Measure the paint between groups to detect it.
+A layout box cannot show whether a long caption ends in an ellipsis. Check the rendered letters separately.
+
+## Follow the first visible drawing frame • 21 December 2026
+
+- The original radial transform moved all six spokes and four rings to the profile center.
+- A label can precede the drawing in the layout. Both need the same start time, plot name and Replay cycle.
+- A clock that starts at registration can finish before an offscreen chart comes into view.
+- Check the position and data while the drawing changes. A settled screenshot alone cannot show a missing fade.
+- A leader line finishes with 85 of 255 opacity levels. The text finishes at 255. Check each separately.
+
+### Chart label widths (#2875)
+
+The named text reports the full source string even when the renderer draws an ellipsis.
+Read the shaped text, line breaks and glyph positions after the platform lays out the label.
+Use the measured line widths and heights to check the available space.
+Natural wrapping restored the words but pushed seven notes outside the cards.
+Keep caption height and use the remaining space for the plot, as the reference does.
+
+### Chart setup and saved results (#2878)
+
+A scenario can use the right step order and still hide a comparison in a helper.
+The original Chart setup opened the detail and checked its title. Replay preparation also checked settled bars and the toolbar.
+Follow each call from a setup step. Store the observation before another action changes it.
+Compare the first guide before pressing Right. Compare the selected flow before advancing to the next one.
+The same rule keeps the preview checks at seven, nine and seven visible in their own steps.
+
+### Annual drawing height and class order (#2875 and #2879)
+
+The diagram uses a 264-point coordinate system. Shrinking the plot to 244 points changed the node centers and gaps.
+Flexible margins alone left a 246-point plot. The 2025 center was still 139.77 points.
+A temporary probe measured zero vertical padding, two 15-point margins and no gaps.
+It found no shrink setting on the drawing. Replay wrote a second class attribute and replaced the layout class.
+Use one class attribute for layout and animation. Let the two margins shrink while the plot stays fixed.
+A title and period use 42 points. Two wrapped footer lines per label use 80 points together.
+The 400-point card then has 12 points available for both margins after the plot and borders.
+
+### Chart source and image comparison
+
+The same monthly counts can produce different step positions. The same prices can produce unwanted point markers.
+Read the original series settings and the renderer defaults together.
+The 2024 fixture includes changes that the Kit renderer hides. Only the 2025 statement shows signed changes.
+Check each ribbon at both ends. Equal opacity alone cannot show whether its color changes.
+
+## Visitors curves and guides (#2880)
+
+The Kit uses four neighboring values for each smooth interval. It repeats the endpoint at the first and last interval.
+Read the data scale from the daily samples. A smooth curve can rise above its highest sample between dates.
+A clipped diamond shifts the center of its bounding box. Use the intersection of its two axes to position the guide.
+The desktop renderer can divide a rounded shape into a center and edge strips. Read all strips for the corner radius.
+
+### Annual diagram paint (#2883 and #2884)
+
+The two annual fixtures match the reference file byte for byte.
+A flat source color hid the transition into the receiving node.
+Read the receiving color where the ribbon meets the node. Preserve the opacity on both ends.
+The annual headline sat 15 points too high. Flexible gaps return it to the reference position without moving the narrow footer outside the card.
+Issue #2885 tracks interior caption collisions separately. Moving nodes would change the reference geometry.

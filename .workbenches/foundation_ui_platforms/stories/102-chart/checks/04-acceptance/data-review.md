@@ -8,9 +8,9 @@ supply the input values. A data match does not confirm the appearance of a card.
 
 ## Data sources
 
-The original comparison used Explorer revision `5ab5a331e`. This table includes the [four circular chart corrections](round.md).
+The original comparison used Explorer revision `5ab5a331e`. This table includes the [four circular chart corrections](round.md), the [five solid bars](solid-bars.md), the [six shaded bars](gradients.md) and the [five price charts](prices.md).
 The main example file is `src/panels/visual_information.rs` in `component_explorer`.
-The monthly and device examples use `src/panels/visual_information/chart_replay.rs`.
+The monthly bar and device examples use `src/panels/visual_information/chart_replay.rs`.
 
 | Cards | Kit input | Explorer input and result |
 | --- | --- | --- |
@@ -21,22 +21,22 @@ The monthly and device examples use `src/panels/visual_information/chart_replay.
 | 5 | Regions | All five amounts match. North America contributes 128,400 of the 334,000 dollars. |
 | 6–9 | Product scores | All twelve product scores match. See the [six dimensions and grades](radar.md). |
 | 10 | Monthly revenue | All 12 amounts in `monthly` match. Total revenue is 582,300. |
-| 11 | Regions | Open. `chart` shares the signed weekday example with the preview. Kit has five regional revenues. |
+| 11 | Regions | The [five regional revenues](solid-bars.md) total 334,000 dollars. |
 | 12 | Daily devices | `devices` uses the first eight dates from the same fixture as Kit. |
 | 13 | Monthly signups | All 12 counts in `monthly` match. The total is 5,290. |
-| 14–15 | Orders and refunds | Open. `bar_cards` has three weekdays instead of 12 months. |
-| 16–17 | Products and pages | Open. `bar_cards` has three weekdays. Kit has six products and five pages. |
+| 14–15 | Orders and refunds | The [two monthly series](solid-bars.md) have all 12 values each. |
+| 16–17 | Products and pages | The [six products and five pages](solid-bars.md) follow source order. |
 | 18 | Monthly cash flow | All 12 revenue and expense pairs in `monthly` match. The difference totals 88,400. |
-| 19–20 | Downloads and refunds | Open. `bar_cards` has three weekdays instead of 12 months. |
-| 21–22 | Pages and products | Open. `bar_cards` has three weekdays instead of five pages and six products. |
-| 23–24 | Sessions and orders | Open. `bar_cards` has three weekdays instead of 12 months. |
-| 25–28 | Recurring revenue, conversion, subscriptions and deploys | Open. `traffic_card` uses three weekday values instead of monthly metrics. |
-| 29–31 | Active users, sessions and revenue comparison | Open. `traffic_card` uses weekday values instead of the monthly series. |
-| 32 | Intraday prices | Open. `traffic_card` uses three weekdays. The price fixture has 391 rows. |
-| 33–36 | Daily stock prices | Open. `chart_families` supplies three candles. Kit supplies 40 trading days. |
+| 19–20 | Downloads and refunds | The [shaded bars](gradients.md) show all 12 monthly readings for each series. |
+| 21–22 | Pages and products | The [horizontal bars](gradients.md) show five pages and six products in source order. |
+| 23–24 | Sessions and orders | The [shaded bars](gradients.md) show all 12 monthly readings for each series. |
+| 25–28 | Recurring revenue, conversion, subscriptions and deploys | The [four lines](monthly-lines.md) use all 48 monthly readings. |
+| 29–31 | Active users, sessions and revenue comparison | The [four area series](monthly-lines.md) use all 48 monthly readings. |
+| 32 | Intraday prices | The first 312 minutes use 391 time slots. The guide stops at 14:41. |
+| 33–36 | Daily stock prices | All four cards use 40 sessions. Only the body width and label spacing change. |
 | 37–38 | Annual reports | `annual_charts` reads both years from a byte-identical copy of the Kit income statement. |
 
-Fifteen cards use the corresponding data. The other 23 cards need source corrections under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
+All 38 cards now use their source data. Keep the remaining visual checks open under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
 Keep the three weekday records for the editable preview.
 
 ## Visitors

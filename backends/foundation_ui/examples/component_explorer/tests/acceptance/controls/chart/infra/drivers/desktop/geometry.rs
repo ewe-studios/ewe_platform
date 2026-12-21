@@ -16,15 +16,12 @@ enum Mark {
     AlphaPerformance,
     January,
     June,
-    Monday,
-    MondayBand,
-    TuesdayBand,
     Series,
-    SeriesMonday,
+    SeriesJanuary,
     SeriesBand,
+    FirstSession,
     Wick,
-    Positive,
-    Adjustment,
+    FirstSolid,
     Alpha,
     Beta,
     Node(AnnualReport, IncomeItem),
@@ -37,22 +34,17 @@ pub(super) struct Position {
 }
 fn mark_name(example: Example, mark: Mark) -> String {
     let suffix = match mark {
-        Mark::Slice => "0",
+        Mark::Slice | Mark::FirstSolid | Mark::FirstSession => "0",
         Mark::Leader => "0-leader",
         Mark::Fill if matches!(example, Example::RadarWithLines) => "beta-fill",
         Mark::Fill => "alpha-fill",
         Mark::AlphaPerformance => "alpha-0",
         Mark::January => "jan",
         Mark::June => "jun",
-        Mark::Monday => "mon",
-        Mark::MondayBand => "mon-band-1",
-        Mark::TuesdayBand => "tue-band-1",
         Mark::Series => "series",
-        Mark::SeriesMonday => "series-mon",
+        Mark::SeriesJanuary => "series-jan",
         Mark::SeriesBand => "series-band-1",
-        Mark::Wick => "mon-wick",
-        Mark::Positive => return "chart-monday".into(),
-        Mark::Adjustment => return "chart-adjustment".into(),
+        Mark::Wick => "0-wick",
         Mark::Alpha => "alpha",
         Mark::Beta => "beta",
 
@@ -111,7 +103,7 @@ impl SimulatedChart {
     }
 }
 
-fn direction(delta: f32, vertical: bool) -> Direction {
+pub(super) fn direction(delta: f32, vertical: bool) -> Direction {
     match (delta.partial_cmp(&0.), vertical) {
         (Some(std::cmp::Ordering::Greater), true) => Direction::Down,
         (Some(std::cmp::Ordering::Less), true) => Direction::Up,
@@ -126,18 +118,45 @@ impl SimulatedChart {
             .ok_or_else(|| format!("Missing {example:?} {mark:?}"))
     }
     pub(super) fn signed_bars(&mut self) -> Result<Signed, String> {
-        let visible = self.reveal_plot(Example::SignedBar)?;
-        let plus = self.trace(Example::SignedBar, Mark::Positive)?;
-        let minus = self.trace(Example::SignedBar, Mark::Adjustment)?;
+        use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+        let plot = "gallery-chart-signed-plot";
+        let viewport = self
+            .host
+            .named_bounds("component-results-scroll")
+            .ok_or("Missing gallery viewport")?;
+        let bounds = self
+            .host
+            .named_bounds(plot)
+            .ok_or("Missing visits preview")?;
+        self.host.scroll_event(ScrollEvent {
+            position: viewport.center(),
+            delta: ScrollDelta::Pixels(point(px(0.), viewport.center().y - bounds.center().y)),
+            modifiers: Modifiers::default(),
+            touch_phase: TouchPhase::Moved,
+            source: ScrollSource::Pointer,
+        });
+        self.host.redraw();
+        let visible = self
+            .host
+            .named_bounds(plot)
+            .is_some_and(|b| viewport.contains(&b.center()) && !b.is_empty());
+        let plus = self
+            .host
+            .plot_mark_points(plot, "gallery-chart-monday")
+            .ok_or("Missing Monday")?;
+        let minus = self
+            .host
+            .plot_mark_points(plot, "gallery-chart-adjustment")
+            .ok_or("Missing adjustment")?;
         let ([a, b, ..], [c, d, ..]) = (plus.as_slice(), minus.as_slice()) else {
             return Err("Incomplete signed bars".into());
         };
         Ok(Signed {
             visible,
-            adjustment: self.host.named_text("chart-adjustment"),
-            common_origin: a.x.to_bits() == c.x.to_bits(),
-            positive: b.x.total_cmp(&a.x),
-            correction: d.x.total_cmp(&c.x),
+            adjustment: self.host.named_text("gallery-chart-adjustment"),
+            common_origin: a.x == c.x,
+            positive: f32::from(b.x).total_cmp(&a.x.into()),
+            correction: f32::from(d.x).total_cmp(&c.x.into()),
         })
     }
     pub(super) fn product_comparison(&mut self) -> Result<Profiles, String> {
@@ -191,13 +210,27 @@ fn identify(name: &str, suffix: &str) -> Option<Example> {
         Example::RadarWithDots,
         Example::RadarWithLines,
         Example::TwoWeekRadar,
-        Example::SignedBar,
+        Example::RegionalBars,
         Example::StackedBar,
     ]
     .into_iter()
     .find(|item| example_name(*item) == key)
 }
 impl ChartGeometry for SimulatedChart {
+    fn cash_colors(
+        &mut self,
+        toggle_theme: bool,
+    ) -> Result<crate::chart::protocol::CashColors, String> {
+        self.compare_sign_colors(toggle_theme)
+    }
+    fn compare_cash_flow(
+        &mut self,
+        widths: [u16; 2],
+        toggle_theme: bool,
+    ) -> Result<Vec<[crate::chart::protocol::CashPlot; 2]>, String> {
+        self.cash_flow(widths, toggle_theme)
+    }
+
     fn arrange_cards(&mut self, width: GalleryWidth) -> Result<Layout, String> {
         match width {
             GalleryWidth::Reference => self.change_width(1320.),
@@ -335,15 +368,12 @@ impl ChartGeometry for SimulatedChart {
             [a, b, ..] => direction(b.y - a.y, true),
             _ => Direction::Flat,
         };
-        let gradient_corners = inspect(Example::PerBarGradient, Mark::TuesdayBand)?.len();
-        let diagonal = inspect(Example::DiagonalGradient, Mark::MondayBand)?
-            .windows(2)
-            .any(|p| p[0].x.to_bits() != p[1].x.to_bits() && p[0].y.to_bits() != p[1].y.to_bits());
+        let gradient_corners = inspect(Example::PerBarGradient, Mark::FirstSolid)?.len();
         let line = LineStyle {
             curved_detail: inspect(Example::SmoothLine, Mark::Series)?.len(),
             straight_detail: inspect(Example::StraightLine, Mark::Series)?.len(),
             stepped: matches!(inspect(Example::SteppedLine,Mark::Series)?.as_slice(),[a,b,c,..] if a.y.to_bits()==b.y.to_bits()&&b.x.to_bits()==c.x.to_bits()),
-            dot_detail: inspect(Example::LineWithDots, Mark::SeriesMonday)?.len(),
+            dot_detail: inspect(Example::LineWithDots, Mark::SeriesJanuary)?.len(),
         };
         let linear = inspect(Example::LinearArea, Mark::Series)?;
         let extent = |shape: &[Position]| {
@@ -360,7 +390,7 @@ impl ChartGeometry for SimulatedChart {
             partial_extent: extent(&inspect(Example::PartialArea, Mark::Series)?)?,
             linear_extent: extent(&linear)?,
         };
-        let mut candle = |case| match inspect(case, Mark::Monday)?.as_slice() {
+        let mut candle = |case| match inspect(case, Mark::FirstSession)?.as_slice() {
             [a, b, ..] => Ok::<_, String>(b.x - a.x),
             _ => Err("Incomplete candle".into()),
         };
@@ -373,7 +403,19 @@ impl ChartGeometry for SimulatedChart {
                 .map(|p| p.x)
                 .ok_or_else(|| String::from("Missing wick"))
         };
-        let wick_shift = wick(Example::InsetCandles)?.total_cmp(&wick(Example::Candles)?);
+        let normal_wick = wick(Example::Candles)?;
+        let sparse_wick = wick(Example::InsetCandles)?;
+        let width = |example| {
+            self.host
+                .named_bounds(&plot_name(example))
+                .map(|b| f32::from(b.size.width))
+                .ok_or("Missing candle plot")
+        };
+        let wick_centers = [
+            normal_wick / width(Example::Candles)?,
+            sparse_wick / width(Example::InsetCandles)?,
+        ];
+        let diagonal = self.first_angle(Example::DiagonalGradient)?;
         radar.line_filled = self.shape(Example::RadarWithLines, Mark::Fill).is_some();
         Ok(Styles {
             clipped,
@@ -388,7 +430,7 @@ impl ChartGeometry for SimulatedChart {
             area,
             narrow,
             wide,
-            wick_shift,
+            wick_centers,
         })
     }
 }
@@ -410,9 +452,9 @@ fn bar_styles(
             direction(if vertical { b.y - a.y } else { b.x - a.x }, vertical)
         };
         Ok::<_, String>(Bars {
-            plain: heading(inspect(plain, Mark::Monday)?),
-            shaded: heading(inspect(shaded, Mark::Monday)?),
-            band_corners: inspect(shaded, Mark::MondayBand)?.len(),
+            plain: heading(inspect(plain, Mark::FirstSolid)?),
+            shaded: heading(inspect(shaded, Mark::FirstSolid)?),
+            band_corners: inspect(shaded, Mark::FirstSolid)?.len(),
         })
     });
     let [a, b, c, d] = bars;

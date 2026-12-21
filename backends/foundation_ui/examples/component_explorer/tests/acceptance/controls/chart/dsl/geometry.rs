@@ -19,7 +19,7 @@ const GROUPS: &[&[Example]] = &[
     ],
     &[
         Example::Bar,
-        Example::SignedBar,
+        Example::RegionalBars,
         Example::StackedBar,
         Example::RoundedBar,
         Example::BarFromBottom,
@@ -188,7 +188,8 @@ impl<D: ChartGeometry> GallerySteps<D> {
         assert_eq!(styles.radar.line_corners, 6);
         assert!(!styles.radar.line_filled);
         assert!(styles.rounded_detail > 4);
-        assert!(styles.gradient_corners >= 3 && styles.diagonal);
+        assert!(styles.gradient_corners >= 3);
+        assert_eq!(styles.diagonal, Some(45.));
         assert!(styles.line.curved_detail > styles.line.straight_detail);
         assert!(styles.line.stepped && styles.line.dot_detail > 4);
         assert!(styles.area.curved_detail > styles.area.linear_detail);
@@ -207,6 +208,16 @@ impl<D: ChartGeometry> GallerySteps<D> {
         assert_eq!(styles.negative, Direction::Down);
         assert_eq!(styles.narrow, Ordering::Less);
         assert_eq!(styles.wide, Ordering::Greater);
-        assert_eq!(styles.wick_shift, Ordering::Greater);
+        let [daily, sparse] = styles.wick_centers;
+        for center in [daily, sparse] {
+            assert!(
+                (center - 0.5 / 40.).abs() < 0.0001,
+                "First wick at {center}"
+            );
+        }
+        assert!(
+            (daily - sparse).abs() < 0.0001,
+            "Wick positions {daily} and {sparse}"
+        );
     }
 }
