@@ -5224,18 +5224,19 @@ dependencies = [
 
 [[package]]
 name = "ewe_specs"
-version = "0.4.2"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5984b81bc069ad682e8269cc8dedcce0cc54e253183a843d04ba8eaee9ef2acb"
+checksum = "e7b63503bba66077742cfdf8fa3edf8a63c46315f68edbc7f1184da3a05ee6f5"
 dependencies = [
  "ewe_specs_macros",
+ "rand_core 0.10.1",
 ]
 
 [[package]]
 name = "ewe_specs_macros"
-version = "0.4.2"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e0155525cc64460150ff6bda796bd877baade4401ff71edcdfe0ce6665e569b"
+checksum = "d0d9371c4096e1f3d35b3ec827d10a59a68f7fe0d3b1c415e0227b3b74ca0cc8"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -19997,6 +19998,7 @@ dependencies = [
  "derive_more",
  "ewe_specs",
  "foundation_browser",
+ "foundation_compact",
  "foundation_context",
  "foundation_core",
  "foundation_db",
