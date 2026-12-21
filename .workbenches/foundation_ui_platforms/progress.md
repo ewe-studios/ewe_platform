@@ -31,6 +31,11 @@ The Explorer review identifies 13 scenario bodies with host calls around named s
 
 The control audit flags 786 of 1,621 working scenario bodies. The published source has 172 flags among 628 bodies. Each written macro counts once.
 
+## Combobox desktop on 21 December 2026
+
+The [Combobox checks](stories/16-combobox/checks/04-acceptance/check.md) pass in both desktop modes. The Mac run covers 109 desktop registrations and one signed session.
+The shared sidebar comparison remains open under issue 2817.
+
 ## Calendar desktop on 20 December 2026
 
 The [Calendar audit](stories/37-calendar/plans/03-story.md#desktop-audit-for-issue-2781) covers three examples.

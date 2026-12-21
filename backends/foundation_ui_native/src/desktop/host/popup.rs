@@ -14,6 +14,7 @@ pub(super) struct Placement {
     element: AnyElement,
     edge: Option<Anchor>,
     bounded: bool,
+    dropdown: bool,
 }
 
 impl Placement {
@@ -23,8 +24,41 @@ impl Placement {
             element,
             edge,
             bounded: has_class(node, "popup-bounded"),
+            dropdown: has_class(node, "popup-dropdown"),
         }
     }
+}
+
+/// Slide the menu into place. The shadow appears after the surface.
+pub(super) fn dropdown(
+    surface: gpui::Stateful<gpui::Div>,
+    node: &DesktopNode,
+    dark: bool,
+) -> AnyElement {
+    use gpui::{hsla, Animation, AnimationExt, BoxShadow};
+    let animation =
+        Animation::new(Duration::from_millis(150)).with_easing(|time| 1. - (1. - time).powi(3));
+    let id = ("foundation-dropdown", node.id() as usize);
+    surface
+        .bg(gpui::rgb(if dark { 0x0017_1717 } else { 0x00ff_ffff }))
+        .border_color(gpui::transparent_black())
+        .with_animation(id, animation, move |pane, progress| {
+            let alpha = 0.1 * progress.powi(3);
+            let ring = hsla(0., 0., if dark { 1. } else { 0. }, alpha);
+            let ink = hsla(0., 0., 0., alpha);
+            pane.top(px(-8. * (1. - progress)))
+                .opacity(progress)
+                .shadow(vec![
+                    BoxShadow::new(px(0.), px(0.), ring).spread_radius(px(1.)),
+                    BoxShadow::new(px(0.), px(4.), ink)
+                        .blur_radius(px(3.))
+                        .spread_radius(px(-1.)),
+                    BoxShadow::new(px(0.), px(2.), ink)
+                        .blur_radius(px(2.))
+                        .spread_radius(px(-2.)),
+                ])
+        })
+        .into_any_element()
 }
 
 fn edge(node: &DesktopNode) -> Option<Anchor> {
@@ -203,9 +237,13 @@ impl Element for PopupTrigger {
                 window.defer_draw(popup.element, origin, 1, None);
                 continue;
             }
+            let mut anchor_bounds = bounds;
+            if popup.dropdown {
+                anchor_bounds.origin.y += px(6.);
+            }
             let mut element = anchored()
                 .anchor(popup_edge)
-                .attach(bounds, trigger_edge)
+                .attach(anchor_bounds, trigger_edge)
                 .snap_to_window_with_margin(Edges::all(px(8.)))
                 .child(popup.element)
                 .into_any_element();
