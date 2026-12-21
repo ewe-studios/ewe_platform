@@ -299,3 +299,25 @@ This focused run is separate from the earlier full run at `dd0eb7e7e`.
 
 All four measured widths matched the table. Both modes showed the rule and both periods in order.
 The checks read desktop layout and paint in the simulator. They do not compare live window images.
+
+## Annual caption regression results
+
+Both macOS executables listed 4,573 desktop tests. The runs selected the same 38 names.
+The first build used the Chart sources at `6ff89e05a`.
+The second build added only the two Rust changes from `bd306edb3`.
+The corrected source files were the desktop drawing module `captions.rs` and the Chart comparison module `dsl/ribbons.rs`.
+Neither run includes the later checks for signed bar geometry or scrolling.
+
+| Scope | Before correction | After correction |
+| --- | ---: | ---: |
+| Captions, narrow plots and Replay | 6 of 6 | 6 of 6 |
+| Statement headings, order, cash flow and Replay | 16 of 16 | 16 of 16 |
+| Other pointer, keyboard and geometry checks | 14 of 16 | 16 of 16 |
+| Total | 36 of 38 | 38 of 38 |
+
+Only `trace_automotive` failed in the first build. It failed locally and through the signed server.
+The corrected `trace_automotive` case checks the 2025 joins. The corrected `switch_automotive` case checks the 2024 joins.
+The two checks retain exact coordinate comparisons.
+The shared test for default Sankey rendering and cycle rejection passed separately.
+Strict Clippy, formatting and both story and visual reference checks passed.
+These checks measure rendering operations. Compare the final desktop window with the reference separately.

@@ -1510,3 +1510,9 @@ The ribbon uses the same position as the node. This keeps the exact equality che
 A card can have bounds outside the viewport. Its place in a list cannot prove that the reader reached it.
 Check the scroll offset and each visible heading after wheel input.
 A transparent rule preserves the gap between groups. Check the paint in that gap as well as the spacing.
+
+## Check each end of each annual ribbon
+
+The six caption checks passed even when the ribbon source missed the exact node edge.
+The corrected checks compare both source and destination accounts for each of twelve flows in each year.
+A repeated check of the same 38 test names separates the projection correction from later gallery changes.

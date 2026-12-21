@@ -1773,3 +1773,11 @@ Both desktop modes rejected the stationary viewport and transparent rule in the 
 All ten scrolling checks passed on macOS after restoration.
 The two existing card height checks and both B3 checks also passed with the annual captions.
 Formatting and strict Clippy passed. The original full run remains a separate record.
+
+## Annual ribbon verification on 21 December 2026
+
+The [annual regression checks](stories/102-chart/checks/04-acceptance/check.md#annual-caption-regression-results) used two desktop builds.
+With the Chart sources from `6ff89e05a`, 36 of 38 checks passed.
+The Automotive ribbon missed the exact source edge in both delivery modes.
+With the two corrected Rust files from `bd306edb3`, all 38 checks passed.
+Both runs included the same 16 statement checks. The original 473 checks at `dd0eb7e7e` remain a separate result.
