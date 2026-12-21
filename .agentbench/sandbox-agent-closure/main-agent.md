@@ -494,3 +494,7 @@ Worker delivery_review starts full master audit 50857140823 on 5e2be4db8 with al
 ## 120 · active
 
 The owner defers the hosted package check. Track it as pending Task 03 in sandbox-external-verification. The decision replaces the earlier approval question. Do not dispatch the package workflow or upload the two private images. Worker fix_doctor owns the transfer. Worker delivery_review confirms that GitHub cancels full audit 50857140823 before any jobs start. Worker doctor_scope finds no fresh root Cargo check for #447. Specification 92 remains at 16 of 18 conditions.
+
+## 121 · active
+
+Worker fix_doctor confirms the merge of pull request 2887 at 68de4cb74. The external workbench on master lists all three checks as pending. Keep them deferred. Run 50865458516 occupies the pending slot. Start the full audit when the slot clears. Worker doctor_scope confirms that issue 447 still needs a fresh root Cargo security result. Browser access remains unavailable.
