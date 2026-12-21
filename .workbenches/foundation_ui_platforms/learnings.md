@@ -1,5 +1,18 @@
 # Findings
 
+## Explorer media inputs on 21 December 2026, issue #2818
+
+Issue #2849. The desktop list alone does not publish browser resources. Compare the staged bytes against the active source list.
+
+
+Cargo can reuse a build program that contains the media names from a different source directory.
+The older export then requested `trending-down.svg` from Chart. Its list did not include this image.
+A compiled directory name hid the fault. Cargo succeeded but read the previous export.
+A newer cached program can still run before Cargo reads a revised build script with an older timestamp.
+The new script path separates this program from the previous one.
+Read the list when the build program runs. Track the list and the shell working directory.
+Compare every source path and byte after switching directories. A successful build alone cannot prove the match.
+
 ## Clipboard desktop on 21 December 2026
 
 Issue #2849. The branch adds one icon. Its browser registration and the four shared entries have separate patches.
