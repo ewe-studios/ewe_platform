@@ -13,3 +13,9 @@ Worker /root/attachment_tests owns the controls acceptance review and rework que
 The worker accepts the owner rule for all components and tests. The worker owns the controls queue. Check each scenario for direct driver calls between steps.
 
 Evidence: .workbenches/foundation_ui_platforms/checks/acceptance-rework/controls.tsv
+
+## 2 · completed
+
+The control inventory and scenario review are complete. Issue 2795 tracks rework.
+
+Evidence: .workbenches/foundation_ui_platforms/checks/acceptance-rework/controls-boundary-bodies.tsv

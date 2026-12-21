@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1157,
+  "revision": 1159,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1088,9 +1088,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Worker /root/attachment_tests owns the controls acceptance review and rework queue on the Mac. Apply Lets Begin and Spec by Example to each test and component.",
-      "status": "active",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": null,
@@ -1156,7 +1156,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 209,
+    "revision": 210,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1197,9 +1197,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 531,
-    "last_event": 235,
-    "reviewed_through": 235,
+    "sequence": 532,
+    "last_event": 236,
+    "reviewed_through": 236,
     "remaining_work": "ready",
     "events": []
   }

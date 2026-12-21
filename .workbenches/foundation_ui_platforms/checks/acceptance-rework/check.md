@@ -131,3 +131,16 @@ Move the capture into the named observation step. Keep the file name and focus c
 The [other package review](family-boundary.tsv) finds 38 affected bodies among 66 annotated scenarios.
 The photo Gallery accounts for 34. The checkbox and Linux inspection cases account for four.
 The review separates driver calls, host selectors and inline assertions.
+
+### Control scenarios
+
+The [suite totals](controls-boundary.tsv) link findings to the [individual scenario bodies](controls-boundary-bodies.tsv).
+Count a written macro body once. A single body can register many cases.
+An await on a named step is valid. The await column identifies asynchronous code for review.
+
+| Source | Written bodies | Direct calls | Raw assertions | Both problems | Either problem |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Working | 1,621 | 645 | 541 | 400 | 786 |
+| Published | 628 | 145 | 113 | 86 | 172 |
+
+These findings identify code for rework. A clear row for these two checks does not establish full compliance.

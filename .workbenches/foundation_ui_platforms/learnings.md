@@ -19,6 +19,8 @@ A passing test can bypass a visible action. Inspect the scenario body for calls 
 
 In the browser language case, a direct capture sits between two named checks. A module name cannot show this defect. Inspect each action inside the scenario.
 
+A multiline call can cross the step boundary. The Notification scenario reaches the driver through the notices field. Inspect the receiver before classifying a call.
+
 ## Calendar desktop on 20 December 2026
 
 Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.

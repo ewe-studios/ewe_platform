@@ -890,3 +890,7 @@ Attach the six desktop comparisons to the Carousel feature.
 ## 209 · active
 
 The other Explorer tests and package tests have assigned rework. Check the control scenarios next.
+
+## 210 · active
+
+All three inventories have assigned rework. The owner requests an automatic check for each specification.

@@ -19,6 +19,8 @@ The [acceptance review](checks/acceptance-rework/check.md) assigns 373 working i
 
 The Explorer review identifies 13 scenario bodies with host calls around named steps. The other packages have 38 affected bodies among 66 annotated scenarios. The review separates lower-level image tests from acceptance.
 
+The control audit flags 786 of 1,621 working scenario bodies. The published source has 172 flags among 628 bodies. Each written macro counts once.
+
 ## Calendar desktop on 20 December 2026
 
 The [Calendar audit](stories/37-calendar/plans/03-story.md#desktop-audit-for-issue-2781) covers three examples.
