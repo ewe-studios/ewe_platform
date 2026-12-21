@@ -9,6 +9,14 @@
 | [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | List both hosted projects with their saved registrations. | Both lists succeed without another sign-in. | [Both protected updates](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-alias-only-project-update-on-21-december-2026) pass. Both projects retain the previous version. |
 | [Host availability](../../.agentbench/sandbox-agent-closure/workers/host_availability.md) | Check access to Dark Tower and the existing offsite client. | Dark Tower times out on its management and container connections. | Physical Windows and an enrolled offsite client remain unavailable. |
 
+### Independent deployment checks
+
+The [owner identity review](../../specifications/100-sandbox-hosts-and-deployment/progress.md#owner-identity-acceptance-review-on-21-december-2026) verifies the four identity combinations locally.
+Two hosted projects verify owner isolation and deployment. Both use saved registrations.
+The local Worker verifies competing server claims. Two hosted commands verify the client write lock.
+Features 03 through 07 have verification independent of physical Windows and offsite access.
+Feature 08 stays deferred. Keep the physical Windows check and the offsite reconnect separate.
+
 ### Hosted recovery after publication
 
 The first disposable deployment confirms publication. Resume then fails because the control plane lacks a verified workload name.

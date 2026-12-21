@@ -33,3 +33,13 @@ Evidence: specifications/100-sandbox-hosts-and-deployment/progress.md
 Hosted recovery, cancellation and simultaneous resume on one client pass. All four temporary workloads are absent. Both original projects return empty lists. Independent client registration, additional account checks, physical Windows and offsite access remain open.
 
 Evidence: specifications/100-sandbox-hosts-and-deployment/progress.md
+
+## 6 · active
+
+The owner requests independent closure. Review the remaining requirements and separate verified features from external checks. Keep physical Windows and offsite access separate.
+
+## 7 · blocked
+
+Features 03 through 07 pass independently. Local fixtures verify the account matrix and competing claims. Two hosted owners pass. Track physical Windows and offsite reconnection separately. Feature 08 stays deferred.
+
+Evidence: specifications/100-sandbox-hosts-and-deployment/progress.md
