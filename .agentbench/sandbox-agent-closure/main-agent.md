@@ -514,3 +514,7 @@ Worker fix_doctor opens pull request 2893 for issue 2891. GitHub queues run 5087
 ## 125 · active
 
 GitHub cancels 50886312112 before jobs start. Pull request 2893 merges at 9555e3626. Worker fix_doctor starts full audit 50887156858 for all packages. The queue preserves earlier pushes. Check results before any retry. Separate packaging issue 2899 overlaps the manifest line in open pull request 2894. No duplicate edits. Worker doctor_scope cannot retry Dependabot alert 299 after the browser window changes. Issue 447 needs a fresh root Cargo result. Specification 92 has 16 of 18 conditions complete. Keep the three external checks deferred.
+
+## 126 · active
+
+Full audit 50887156858 remains pending. Worker fix_doctor records issue 2903 for Windows job 157080642486. The linker cannot open .obj during Component Explorer setup. Check the same step in the full audit before attributing the cause. Issue 2899 remains open. Worker doctor_scope finds no new root Cargo result for issue 447. Browser activity prevents the retry. Keep the three external tasks pending.
