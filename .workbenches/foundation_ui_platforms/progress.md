@@ -1,5 +1,14 @@
 # Progress
 
+## Chart geometry review on 21 December 2026
+
+All 59 [focused checks](stories/102-chart/checks/04-acceptance/visitors.md) pass across the driver revision and the wheel correction. Full gallery verification remains open.
+
+## Chart preview and Visitors on 21 December 2026
+
+The [59 focused Chart checks](stories/102-chart/checks/04-acceptance/visitors.md) pass. The preview retains Update and Reset. The Visitors detail uses 91 daily readings.
+The remaining visual and interaction comparisons stay open under issue 2804.
+
 ## Carousel driver review on 21 December 2026
 
 All 112 Carousel checks pass in the simulated desktop. The [step map](stories/101-carousel/checks/04-acceptance/steps.tsv) covers all 56 scenarios.
@@ -31,6 +40,12 @@ The Explorer review identifies 13 scenario bodies with host calls around named s
 
 The control audit flags 786 of 1,621 working scenario bodies. The published source has 172 flags among 628 bodies. Each written macro counts once.
 
+## Chart reference review on 21 December 2026
+
+The [Chart coverage table](stories/102-chart/checks/04-acceptance/coverage.tsv) maps all 99 examples. The draft lacks 57 gallery assertions. Two more contradict the 2025 tooltip.
+
+The [Chart review](stories/102-chart/plans/03-story.md) confirms all 38 positions. The current desktop lacks Replay and uses sample data. Issue 2804 tracks the corrections.
+
 ## Combobox desktop on 21 December 2026
 
 The [Combobox checks](stories/16-combobox/checks/04-acceptance/check.md) pass in both desktop modes. The Mac run covers 109 desktop registrations and one signed session.
@@ -50,6 +65,11 @@ All three Calendar frames match the reference dimensions in both simulated theme
 
 All 91 Calendar Explorer checks pass. Both desktop windows connect to the rebuilt server on port 8191.
 The Mac is locked. Compare both themes in the live windows when the Mac is available.
+
+## Workspace recovery on 21 December 2026
+
+The [Workspace proposal](checks/workspace-recovery/STORY.md) maps 22 desktop registrations to three historical scenarios. It preserves the Dropdown Button story.
+The review still needs current images of focus, tab selection and the restored draft.
 
 ## Button desktop on 20 December 2026
 
@@ -96,6 +116,10 @@ The [Badge comparison](stories/100-badge/checks/04-acceptance/desktop/results.md
 All 69 Explorer checks pass. Both clients connect to the same server on port 8191.
 [Issue 2771](https://github.com/ewe-studios/ewe_platform/issues/2771) covers the corrected Avatar control in the shared Visuals test.
 [Issue 2769](https://github.com/ewe-studios/ewe_platform/issues/2769) tracks two unrelated missing server icons.
+
+## Avatar acceptance on 21 December 2026
+
+The [visible card checks](stories/99-avatar/checks/04-acceptance/visible-card.md) reject a hidden Avatar card in both modes. All 51 checks pass with the visible card.
 
 ## Avatar desktop on 20 December 2026
 

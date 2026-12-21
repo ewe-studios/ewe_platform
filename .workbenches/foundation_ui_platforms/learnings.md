@@ -1,5 +1,15 @@
 # Findings
 
+## Chart geometry review on 21 December 2026
+
+A visible node can lack a tracked scroll handle. Send wheel input and verify the target center before activation.
+A helper inside a Then step can change the view. Inspect calls through helpers and compare saved observations only.
+
+## Chart preview and Visitors on 21 December 2026
+
+Check the painted baseline separately from the data. The first two Visitors readings alone cannot verify the rendering of all 91 dates.
+The Carousel preview and detail use different controls. Exercise the preview before opening the detail.
+
 ## Carousel driver review on 21 December 2026
 
 An attempt to focus a control can change the result of a later check. Read its enabled state directly.
@@ -31,6 +41,12 @@ In the browser language case, a direct capture sits between two named checks. A 
 
 A multiline call can cross the step boundary. The Notification scenario reaches the driver through the notices field. Inspect the receiver before classifying a call.
 
+## Chart reference review on 21 December 2026
+
+A check that compares a tooltip with its earlier value can miss incorrect text. Compare the first observation with the approved value. Check pointer exit separately.
+
+Count the examples in each outline. Chart has 96 gallery examples per mode. The earlier summary lists 28. Registration counts alone cannot show which outcomes the tests cover.
+
 ## Combobox desktop on 21 December 2026
 
 A visible trigger can still open the popup at the wrong height. Compare the first and last frames. Check reduced motion separately.
@@ -48,6 +64,11 @@ A named scroll region can move horizontally without a visible scrollbar. Save it
 Native views use the host time zone. WebAssembly uses Coordinated Universal Time unless the host supplies CalendarToday.
 
 The 39 examples run in both modes. The 11 integration checks and two signed session checks cover separate outcomes.
+
+## Workspace recovery on 21 December 2026
+
+The twelve archived images show the opening views. A selection count alone cannot show whether the menu lists Notes once.
+Check the [missing observations](checks/workspace-recovery/plans/01-outcome.md) before using the recovered examples as acceptance evidence.
 
 ## Button desktop on 20 December 2026
 
@@ -99,6 +120,10 @@ The Avatar detail exposes Size. The editable preview owns the failed portrait ac
 
 The editable Inbox changes the unread count. The six fixed examples use one Size menu.
 Kit supplies only one light Medium image. The other sizes require the source measurements.
+
+## Avatar acceptance on 21 December 2026
+
+A registered action can open Avatar while the card stays hidden. Select Visuals and click the visible gallery link. Check the destination title.
 
 ## Avatar desktop on 20 December 2026
 

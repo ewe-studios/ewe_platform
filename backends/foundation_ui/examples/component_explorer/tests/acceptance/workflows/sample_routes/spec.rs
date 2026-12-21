@@ -1,21 +1,11 @@
 //! Define one trigger for each named sample outcome.
 
-use super::{
-    dsl::{SampleSteps, Step},
-    protocol::SampleRoutes,
-};
+use super::{dsl::SampleCase, protocol::SampleRoutes};
 
-pub(super) async fn act_and_observe<D: SampleRoutes>(driver: &mut D, steps: &[Step], name: &str) {
-    let index = steps
-        .iter()
-        .position(|step| step.name == Some(name))
-        .expect("Find the named sample scenario");
-    let (prior, remaining) = steps.split_at(index);
-    let step = &remaining[0];
-    let mut dsl = SampleSteps::new(driver);
-    dsl.given(prior).await;
-    let accepted = dsl.when(step.action).await;
-    dsl.then(step.action, accepted, step.observations).await;
+pub(super) async fn act_and_observe<D: SampleRoutes>(mut sample: SampleCase<'_, D>) {
+    sample.given_i_complete_the_previous_steps().await;
+    sample.when_i_take_the_named_action().await;
+    sample.then_i_see_the_expected_result();
 }
 
 macro_rules! sample_examples {
@@ -487,23 +477,26 @@ macro_rules! sample_examples {
                 _ => Action::Enter(Target::CatalogComponents), [],
                 _ => Action::Enter(Target::GalleryCategory), [],
                 _ => Action::Enter(Target::CategoryVisuals), [],
-                chart_starts_with_seven_visits_on_tuesday => Action::Enter(Target::Chart), [
+                chart_starts_with_seven_visits_on_tuesday => Action::ScrollTo(Target::ComponentResultsScroll, Target::ChartUpdate), [
                     Observation::Text(Target::ChartTuesday, "Tuesday: 7"),
                     Observation::Contains(Target::ChartVisitSummary, "Tuesday: 7"),
                 ],
                 updating_chart_shows_nine_visits_in_its_value_and_summaries => Action::Enter(Target::ChartUpdate), [
                     Observation::Text(Target::ChartTuesday, "Tuesday: 9"),
                     Observation::Contains(Target::ChartVisitSummary, "Tuesday: 9"),
-                    Observation::Contains(Target::ChartRadarSummary, "Tuesday: 9"),
+                ],
+                resetting_chart_restores_seven_visits => Action::Enter(Target::ChartReset), [
+                    Observation::Text(Target::ChartTuesday, "Tuesday: 7"),
+                    Observation::Contains(Target::ChartVisitSummary, "Tuesday: 7"),
+                ],
+                opening_chart_shows_its_read_only_examples => Action::Enter(Target::Chart), [
+                    Observation::Contains(Target::ChartRadarSummary, "Tuesday: 7"),
                     Observation::Shown(Target::ChartLinePlot, true),
                     Observation::Shown(Target::ChartAreaPlot, true),
                     Observation::Shown(Target::ChartStackedPlot, true),
                     Observation::Shown(Target::ChartPiePlot, true),
                     Observation::Shown(Target::ChartCandlesPlot, true),
                     Observation::Shown(Target::ChartFlowsPlot, true),
-                ],
-                resetting_chart_restores_seven_visits => Action::Enter(Target::ChartReset), [
-                    Observation::Text(Target::ChartTuesday, "Tuesday: 7"),
                 ],
                 returning_from_chart_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::Chart),

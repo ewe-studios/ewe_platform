@@ -2,7 +2,18 @@
 
 [Story](../STORY.md) · [Feature](../features/03-story.md) · [Source index](../research/01-source.md)
 
-The previous plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
+## Reference review on 21 December 2026
+
+The owner approves component work after each Kit audit. [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) tracks the Chart differences.
+The review checks 18 reference images, 570 table rows and both annual reports.
+The current desktop has all 38 positions. Its sample data and missing Replay control prevent a match.
+
+[![Visitors and circular charts in Kit](../../../design/explorer-review/reference/light/13-chart.jpg)](../checks/04-acceptance/visuals.md)
+
+Keep the editable preview separate from the read-only gallery.
+Each scenario calls only named Given, When and Then steps.
+The domain-specific language (DSL) owns expected results. The driver owns setup, visible input and observations.
+Show a failing example before correcting the implementation.
 
 ## Chart reference and scope
 
@@ -53,6 +64,11 @@ Kit registers `ChartStory` for this panel. Compare the eight groups in source or
 
 [Visual checks for every group](../checks/04-acceptance/visuals.md) · [Values](../checks/04-acceptance/values.md) · [Gallery scenarios](../features/03-story.md#scenarios)
 
-Check 24 scenarios and the four rows of the resize outline in both delivery modes.
+Run 48 individual scenarios and 48 outline rows in each delivery mode.
+The outlines cover six panel widths, 38 pointer examples and four row counts.
+Preserve the existing guide checks and annual report checks. Record the outcome for each example separately.
+Check Replay without changing the data or scroll position. Check reduced motion and pointer exit.
+Compare the [dark opening](../../../design/explorer-review/reference/dark/13-chart.jpg) and all 17 light images.
+The older count in the locked feature summary omits examples. Keep the feature unchanged and check every scenario.
 Reject extra controls, missing periods, incorrect data, clipped cards and an incomplete final row.
 The final row of bars at two columns contains one full-width Orders card.

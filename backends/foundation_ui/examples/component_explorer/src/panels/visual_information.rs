@@ -232,7 +232,7 @@ fn render<const SERVER: bool>(
         "Tag" => tag_examples::render::<SERVER>(state.tag_size, state.tag_menu),
         _ => unreachable!("An active visual panel has a registered renderer"),
     };
-    let reset = (detail && !matches!(key, "Avatar" | "Badge"))
+    let reset = (detail && !matches!(key, "Avatar" | "Badge" | "Chart"))
         .then(|| b::<SERVER>(key, "reset", foundation_i18n::text!(ctx, "Reset")));
     let id = sample_actions::name(key, "demo");
     foundation_ui_runtime::html! { <Stack id={id} align="start" spacing="8">{sample}{reset}</Stack> }
@@ -962,22 +962,26 @@ fn carousel_preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
 }
 
 fn chart<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
-    let tuesday: u32 = if state.chart_increased { 9 } else { 7 };
+    let tuesday: u32 = if !detail && state.chart_increased {
+        9
+    } else {
+        7
+    };
     let signed = BarChart::new("chart-signed", "chart-visit-summary", "Daily visits").render(&[
         BarValue::new("chart-monday", "Monday", 4),
         BarValue::new("chart-tuesday", "Tuesday", i64::from(tuesday)),
         BarValue::new("chart-adjustment", "Adjustment", -3),
     ]);
+    if detail {
+        return chart_families(tuesday, signed);
+    }
     let update = b::<SERVER>(
         "Chart",
         "update",
         foundation_i18n::text!(ctx, "Increase Tuesday visits"),
     );
-    if detail {
-        chart_families(tuesday, signed, update)
-    } else {
-        foundation_ui_runtime::html! { <Stack spacing="8">{signed}{update}</Stack> }
-    }
+    let reset = b::<SERVER>("Chart", "reset", foundation_i18n::text!(ctx, "Reset"));
+    foundation_ui_runtime::html! { <Stack spacing="8">{signed}{update}{reset}</Stack> }
 }
 
 fn chart_card(key: &str, sample: Html) -> Html {
@@ -995,11 +999,8 @@ fn chart_group(first: &str, cards: Vec<Html>) -> Html {
     foundation_ui_runtime::html! { <Stack id={id} class={class}>{cards}</Stack> }
 }
 
-fn chart_families(tuesday: u32, signed: Html, update: Html) -> Html {
-    let stacked = chart_group(
-        "area-stacked",
-        vec![traffic_card("area-stacked", "Visitors", tuesday)],
-    );
+fn chart_families(tuesday: u32, signed: Html) -> Html {
+    let stacked = chart_group("area-stacked", vec![visitors_card()]);
     let pies = pie_charts();
     let radars = chart_group(
         "radar",
@@ -1059,9 +1060,44 @@ fn chart_families(tuesday: u32, signed: Html, update: Html) -> Html {
     let flows = annual_charts();
     foundation_ui_runtime::html! {
         <Stack class="explorer-story-group" spacing="16">
-            {update}{stacked}{pies}{radars}{bars}{lines}{areas}{candles}{flows}
+            {stacked}{pies}{radars}{bars}{lines}{areas}{candles}{flows}
         </Stack>
     }
+}
+
+fn visitors_card() -> Html {
+    #[derive(serde::Deserialize)]
+    struct Day {
+        date: String,
+        desktop: u32,
+        mobile: u32,
+    }
+
+    let days: Vec<Day> = serde_json::from_str(include_str!(
+        "../../../../../../.workbenches/foundation_ui_platforms/checks/desktop-chart-review/fixtures/daily-devices.json"
+    ))
+    .expect("Read daily visitor counts");
+    let dates = days
+        .iter()
+        .map(|day| ChartCategory::new(day.date.replace(' ', "-"), day.date.clone()))
+        .collect();
+    let desktop = ChartSeries::new(
+        "chart-area-stacked-series",
+        "Desktop",
+        days.iter().map(|day| f64::from(day.desktop)).collect(),
+    );
+    let mobile = ChartSeries::new(
+        "chart-area-stacked-mobile",
+        "Mobile",
+        days.iter().map(|day| f64::from(day.mobile)).collect(),
+    );
+    // Both series measure visitors from zero even though the card name includes "stacked".
+    let visitors = CartesianChart::new("chart-area-stacked", "Visitors", dates)
+        .with_smoothing()
+        .with_gradient()
+        .area(&[desktop, mobile], false)
+        .expect("Draw daily visits for both devices");
+    chart_card("area-stacked", visitors)
 }
 
 fn traffic_card(key: &str, title: &str, tuesday: u32) -> Html {
@@ -1082,10 +1118,6 @@ fn traffic_card(key: &str, title: &str, tuesday: u32) -> Html {
     );
     let mobile = ChartSeries::new(format!("{id}-mobile"), "Mobile", vec![3., 2., 4.]);
     let sample = match key {
-        "area-stacked" => chart
-            .with_smoothing()
-            .with_gradient()
-            .area(&[current, mobile], true),
         "stacked" => chart.stacked_bars(&[current, mobile]),
         "line" => chart.with_smoothing().line(&[current], LineShape::Straight),
         "line-linear" => chart.line(&[current], LineShape::Straight),
