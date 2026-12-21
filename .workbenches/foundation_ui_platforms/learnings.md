@@ -32,6 +32,19 @@ Use platform text metrics for the [measured layout](stories/50-description-list/
 The theme can specify the correct color while the host still paints blue. Check the rendered underline and the destination separately.
 Measure geometry in the driver. Keep expected positions and tolerances in the outcome steps.
 
+## Checkbox desktop on 21 December 2026
+
+Issue #2849. The branch adds one icon. Its browser registration and the four shared entries have separate patches.
+
+
+Issue #2843 includes the signed example. Reading the first selection is a separate action after setup.
+Check every phase in order. A later setup step can hide a new action and its result.
+
+The mock font wrapped the help text and added 15 points to the final frame.
+The platform text system reproduced the expected 180 points.
+Check the Settings return in the preview because the gallery uses a different file group.
+Keep signed actions and catalog selectors in drivers. Compare the saved values in separate steps.
+
 ## Chart geometry review on 21 December 2026
 
 A visible node can lack a tracked scroll handle. Send wheel input and verify the target center before activation.

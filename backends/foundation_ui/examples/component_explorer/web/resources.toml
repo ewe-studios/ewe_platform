@@ -111,6 +111,10 @@ name = "explorer-media/minus.svg"
 path = "explorer-media/minus.svg"
 
 [[resource]]
+name = "explorer-media/checkbox-minus.svg"
+path = "explorer-media/checkbox-minus.svg"
+
+[[resource]]
 name = "explorer-media/plus.svg"
 path = "explorer-media/plus.svg"
 
