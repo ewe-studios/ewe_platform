@@ -1,5 +1,9 @@
 # Progress
 
+## Chart geometry review on 21 December 2026
+
+All 59 [focused checks](stories/102-chart/checks/04-acceptance/visitors.md) pass across the driver revision and the wheel correction. Full gallery verification remains open.
+
 ## Chart preview and Visitors on 21 December 2026
 
 The [59 focused Chart checks](stories/102-chart/checks/04-acceptance/visitors.md) pass. The preview retains Update and Reset. The Visitors detail uses 91 daily readings.

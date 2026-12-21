@@ -82,7 +82,7 @@ impl IncomeItem {
     ];
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Flow {
     AutomotiveRevenue,
     EnergyRevenue,
@@ -141,26 +141,55 @@ pub(crate) struct Margins {
     pub right: f32,
 }
 
-pub(crate) trait ChartPanel: ChartGallery {
-    fn scroll_to_chart(&mut self, example: Example) -> Option<Margins>;
-    fn prepare_guide(&mut self, example: Example) -> Result<Margins, String>;
-    fn press(&mut self, key: GuideKey);
-    fn dismiss_first_mark(&mut self, example: Example) -> Result<FirstMark, String>;
-    fn revisit_first_mark(&mut self) -> Result<(), String>;
-    fn guide(&mut self, example: Example) -> Option<String>;
-    fn summary(&mut self, example: Example) -> Option<String>;
-    fn accessibility_tree(&mut self) -> Option<String>;
-    fn adjustment(&mut self) -> Option<String>;
-    fn income_item(&mut self, report: AnnualReport, item: IncomeItem) -> Option<String>;
-    fn report_flow(&mut self, report: AnnualReport, flow: Flow) -> Option<String>;
+impl Margins {
+    pub(crate) fn fully_visible(&self) -> bool {
+        self.top >= 0. && self.bottom >= 0. && self.left >= 0. && self.right >= 0.
+    }
 }
-
+pub(crate) struct Guide {
+    pub label: Option<String>,
+    pub summary: Option<String>,
+    pub accessible: Option<String>,
+    pub incomes: Vec<(IncomeItem, Option<String>)>,
+    pub flows: Vec<(Flow, Option<String>)>,
+}
+pub(crate) struct Signed {
+    pub visible: bool,
+    pub adjustment: Option<String>,
+    pub common_origin: bool,
+    pub positive: std::cmp::Ordering,
+    pub correction: std::cmp::Ordering,
+}
+pub(crate) struct Weeks {
+    pub visible: bool,
+    pub summary: Option<String>,
+    pub distinct: bool,
+    pub unchanged: Option<bool>,
+}
+pub(crate) trait ChartPanel: ChartGallery {
+    fn prepare_guide(&mut self, example: Example) -> Result<bool, String>;
+    fn navigate(&mut self, example: Example, key: GuideKey) -> Guide;
+    fn read_flow(
+        &mut self,
+        report: AnnualReport,
+        flow: Flow,
+    ) -> Result<(bool, Option<String>, Guide), String>;
+    fn dismiss_first_mark(&mut self, example: Example) -> Result<FirstMark, String>;
+    fn revisit_first_mark(&mut self, example: Example) -> Result<Guide, String>;
+    fn view_signed_bars(&mut self) -> Result<Signed, String>;
+    fn compare_weeks(&mut self) -> Result<Weeks, String>;
+}
+pub(crate) struct Baseline {
+    pub equal_lengths: bool,
+    pub greatest_deviation: f32,
+    pub first_desktop_height: f32,
+    pub first_mobile_height: f32,
+}
 /// What a reader can see after opening Chart.
 pub(crate) struct Opening {
     pub title: Option<String>,
     pub visitors: Option<String>,
-    pub desktop: Vec<f32>,
-    pub mobile: Vec<f32>,
+    pub baseline: Option<Baseline>,
     pub update_present: bool,
     pub reset_present: bool,
 }
@@ -181,48 +210,94 @@ pub(crate) trait ChartGallery {
 }
 
 pub(crate) struct FirstMark {
-    pub margins: Margins,
+    pub visible: bool,
     pub first: Option<String>,
     pub after_escape: Option<String>,
 }
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum Mark {
-    Slice,
-    Leader,
-    Fill,
-    CurrentMonday,
-    Current,
-    Monday,
-    Tuesday,
-    MondayBand,
-    TuesdayBand,
-    Series,
-    SeriesMonday,
-    SeriesBand,
-    Wick,
-    Positive,
-    Adjustment,
-    ThisWeek,
-    LastWeek,
-    Node(AnnualReport, IncomeItem),
-    Ribbon(AnnualReport, Flow),
+
+#[derive(Clone, Copy)]
+pub(crate) enum GalleryWidth {
+    Reference,
+    Compact,
 }
-#[derive(Debug, PartialEq)]
-pub(crate) struct Position {
-    pub x: f32,
-    pub y: f32,
+#[derive(Debug)]
+pub(crate) struct Card {
+    pub example: Option<Example>,
+    pub group: Option<Example>,
+    pub visible_area: bool,
+    pub within_group: bool,
+    pub place: usize,
 }
-pub(crate) struct CardPosition {
-    pub height: f32,
-    pub width: f32,
-    pub top: f32,
-    pub bottom: f32,
-    pub left: f32,
-    pub group_top: f32,
-    pub group_bottom: f32,
+pub(crate) struct Layout {
+    pub groups: Vec<Option<Example>>,
+    pub cards: Vec<Card>,
+}
+pub(crate) struct Outline {
+    pub corners: usize,
+    pub across: f32,
+    pub down: f32,
+}
+pub(crate) struct Report {
+    pub year: AnnualReport,
+    pub visible: bool,
+    pub items: Vec<(IncomeItem, Outline)>,
+    pub flows: Vec<(Flow, usize)>,
+}
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Direction {
+    Up,
+    Down,
+    Left,
+    Right,
+    Flat,
+}
+pub(crate) struct Bars {
+    pub plain: Direction,
+    pub shaded: Direction,
+    pub band_corners: usize,
+}
+pub(crate) struct PieStyle {
+    pub pie_detail: usize,
+    pub ring_detail: usize,
+    pub gap_visible: bool,
+    pub leader_detail: usize,
+}
+pub(crate) struct RadarStyle {
+    pub fill_corners: usize,
+    pub dot_detail: usize,
+    pub line_corners: usize,
+    pub line_filled: bool,
+}
+pub(crate) struct LineStyle {
+    pub curved_detail: usize,
+    pub straight_detail: usize,
+    pub stepped: bool,
+    pub dot_detail: usize,
+}
+pub(crate) struct AreaStyle {
+    pub curved_detail: usize,
+    pub linear_detail: usize,
+    pub gradient_corners: usize,
+    pub partial_extent: f32,
+    pub linear_extent: f32,
+}
+pub(crate) struct Styles {
+    pub clipped: Vec<Example>,
+    pub pie: PieStyle,
+    pub radar: RadarStyle,
+    pub rounded_detail: usize,
+    pub bars: [Bars; 4],
+    pub negative: Direction,
+    pub gradient_corners: usize,
+    pub diagonal: bool,
+    pub line: LineStyle,
+    pub area: AreaStyle,
+    pub narrow: std::cmp::Ordering,
+    pub wide: std::cmp::Ordering,
+    pub wick_shift: std::cmp::Ordering,
 }
 pub(crate) trait ChartGeometry: ChartPanel {
-    fn change_width(&mut self, width: f32);
-    fn card_position(&mut self, group: Example, example: Example) -> Option<CardPosition>;
-    fn shape(&mut self, example: Example, mark: Mark) -> Option<Vec<Position>>;
+    fn arrange_cards(&mut self, width: GalleryWidth) -> Result<Layout, String>;
+    fn view_report(&mut self, year: AnnualReport) -> Result<Report, String>;
+    fn browse_styles(&mut self) -> Result<Styles, String>;
 }

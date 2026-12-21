@@ -2,7 +2,7 @@
 
 use super::protocol::{Action, Media, Priority, SampleRoutes, Target};
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Observation {
     Text(Target, &'static str),
     DifferentText(Target, &'static str),
@@ -30,11 +30,39 @@ pub(super) struct Step {
     pub observations: &'static [Observation],
 }
 
-pub(crate) struct SampleSteps<'a, D>(&'a mut D);
+#[derive(Debug)]
+enum Reading {
+    Text(Option<String>),
+    Flag(Option<bool>),
+    Media(Option<Media>),
+    Priority(Option<Priority>),
+}
+
+type Recorded = Vec<(Observation, Reading)>;
+struct Visit {
+    card: Result<(), String>,
+    example: Result<(), String>,
+    readings: Vec<(&'static [Observation], Recorded)>,
+}
+pub(crate) struct SampleSteps<'a, D> {
+    driver: &'a mut D,
+    saved: Recorded,
+    actions: Vec<(Action, bool)>,
+    visit: Option<Visit>,
+    action: Option<(Action, bool)>,
+    carousel: Option<Result<(), String>>,
+}
 
 impl<'a, D: SampleRoutes> SampleSteps<'a, D> {
     pub(crate) fn new(driver: &'a mut D) -> Self {
-        Self(driver)
+        Self {
+            driver,
+            saved: Vec::new(),
+            actions: Vec::new(),
+            visit: None,
+            action: None,
+            carousel: None,
+        }
     }
 
     pub(super) async fn given(&mut self, prior: &[Step]) {
@@ -46,7 +74,7 @@ impl<'a, D: SampleRoutes> SampleSteps<'a, D> {
     }
 
     pub(super) async fn when(&mut self, action: Action) -> bool {
-        self.0
+        self.driver
             .act(action)
             .await
             .unwrap_or_else(|error| panic!("{action:?} failed: {error}"))
@@ -56,114 +84,87 @@ impl<'a, D: SampleRoutes> SampleSteps<'a, D> {
         assert_eq!(accepted, !matches!(action, Action::Reject(_)), "{action:?}");
     }
 
-    pub(super) async fn then(
-        &mut self,
-        action: Action,
-        accepted: bool,
-        observations: &[Observation],
-    ) {
-        Self::assert_action(action, accepted);
-        self.observe(observations).await;
-    }
-
-    pub(super) async fn observe(&mut self, observations: &[Observation]) {
-        for observation in observations {
-            match *observation {
-                Observation::Text(target, expected) => {
-                    assert_eq!(
-                        self.0.text(target).await.as_deref(),
-                        Some(expected),
-                        "{target:?}"
-                    );
+    async fn save(&mut self, observations: &[Observation]) {
+        self.saved.clear();
+        for &observation in observations {
+            let reading = match observation {
+                Observation::Text(t, _)
+                | Observation::DifferentText(t, _)
+                | Observation::StartsWith(t, _)
+                | Observation::Contains(t, _) => Reading::Text(self.driver.text(t).await),
+                Observation::Shown(t, _) => Reading::Flag(Some(self.driver.shown(t).await)),
+                Observation::Checked(t, _) => Reading::Flag(self.driver.checked(t).await),
+                Observation::Selected(t, _) => Reading::Flag(self.driver.selected(t).await),
+                Observation::Focused(t) => Reading::Flag(Some(self.driver.focused(t).await)),
+                Observation::InView(t, _) => Reading::Flag(Some(self.driver.in_view(t).await)),
+                Observation::AccessibleText(..) => {
+                    Reading::Text(self.driver.accessible_text().await)
                 }
-                Observation::DifferentText(target, old) => {
-                    assert_ne!(
-                        self.0.text(target).await.as_deref(),
-                        Some(old),
-                        "{target:?}"
-                    );
+                Observation::Priority(t, _) => Reading::Priority(self.driver.priority(t).await),
+                Observation::Value(t, _) => Reading::Text(self.driver.value(t).await),
+                Observation::Draft(t, _) => Reading::Text(self.driver.draft(t).await),
+                Observation::Fallback(t, _) | Observation::NoFallback(t) => {
+                    Reading::Text(self.driver.fallback(t).await)
                 }
-                Observation::StartsWith(target, expected) => {
-                    let text = self.0.text(target).await.expect("Read the sample text");
-                    assert!(
-                        text.starts_with(expected),
-                        "{target:?} starts with {expected:?}: {text:?}"
-                    );
-                }
-                Observation::Contains(target, expected) => {
-                    let text = self.0.text(target).await.expect("Read the sample text");
-                    assert!(
-                        text.contains(expected),
-                        "{target:?} contains {expected:?}: {text:?}"
-                    );
-                }
-                Observation::Shown(target, expected) => {
-                    assert_eq!(self.0.shown(target).await, expected, "{target:?}");
-                }
-                Observation::Checked(target, expected) => {
-                    assert_eq!(self.0.checked(target).await, Some(expected), "{target:?}");
-                }
-                Observation::Selected(target, expected) => {
-                    assert_eq!(self.0.selected(target).await, Some(expected), "{target:?}");
-                }
-                Observation::Focused(target) => {
-                    assert!(self.0.focused(target).await, "Focus is on {target:?}");
-                }
-                Observation::InView(target, expected) => {
-                    assert_eq!(self.0.in_view(target).await, expected, "{target:?}");
-                }
-                Observation::AccessibleText(text, expected) => {
-                    assert_eq!(
-                        self.0.accessible_text(text).await,
-                        Some(expected),
-                        "{text:?}"
-                    );
-                }
-                Observation::Priority(target, expected) => {
-                    assert_eq!(self.0.priority(target).await, Some(expected), "{target:?}");
-                }
-                Observation::Value(target, expected) => {
-                    assert_eq!(
-                        self.0.value(target).await.as_deref(),
-                        Some(expected),
-                        "{target:?}"
-                    );
-                }
-                Observation::Draft(target, expected) => {
-                    assert_eq!(
-                        self.0.draft(target).await.as_deref(),
-                        Some(expected),
-                        "{target:?}"
-                    );
-                }
-                Observation::Fallback(target, expected) => {
-                    assert_eq!(
-                        self.0.fallback(target).await.as_deref(),
-                        Some(expected),
-                        "{target:?}"
-                    );
-                }
-                Observation::NoFallback(target) => {
-                    assert_eq!(self.0.fallback(target).await, None, "{target:?}");
-                }
-                Observation::Media(target, expected) => {
-                    assert_eq!(self.0.media(target).await, Some(expected), "{target:?}");
-                }
-                Observation::ClipboardContains(expected) => {
-                    let text = self.0.clipboard().await.expect("Read the copied text");
-                    assert!(text.contains(expected), "{text:?}");
-                }
-                Observation::Guide(target) => {
-                    assert!(
-                        self.0.guide(target).await.is_some(),
-                        "Select a named guide in {target:?}"
-                    );
-                }
-            }
+                Observation::Media(t, _) => Reading::Media(self.driver.media(t).await),
+                Observation::ClipboardContains(_) => Reading::Text(self.driver.clipboard().await),
+                Observation::Guide(t) => Reading::Text(self.driver.guide(t).await),
+            };
+            self.saved.push((observation, reading));
         }
     }
+    fn check_saved(&self, expected: &[Observation]) {
+        self.check_actions();
+        Self::check_readings(&self.saved, expected);
+    }
+    fn check_actions(&self) {
+        for (action, accepted) in &self.actions {
+            Self::assert_action(*action, *accepted);
+        }
+    }
+    fn check_readings(saved: &Recorded, expected: &[Observation]) {
+        assert_eq!(saved.len(), expected.len());
+        for ((observed, reading), expected) in saved.iter().zip(expected) {
+            assert_eq!(observed, expected);
+            let matches = match (*observed, reading) {
+                (
+                    Observation::Text(_, e)
+                    | Observation::Value(_, e)
+                    | Observation::Draft(_, e)
+                    | Observation::Fallback(_, e),
+                    Reading::Text(v),
+                ) => v.as_deref() == Some(e),
+                (Observation::DifferentText(_, e), Reading::Text(v)) => v.as_deref() != Some(e),
+                (Observation::StartsWith(_, e), Reading::Text(Some(v))) => v.starts_with(e),
+                (
+                    Observation::Contains(_, e) | Observation::ClipboardContains(e),
+                    Reading::Text(Some(v)),
+                ) => v.contains(e),
+                (
+                    Observation::Shown(_, e)
+                    | Observation::Checked(_, e)
+                    | Observation::Selected(_, e)
+                    | Observation::InView(_, e),
+                    Reading::Flag(Some(v)),
+                ) => *v == e,
+                (Observation::Focused(_), Reading::Flag(Some(true)))
+                | (Observation::NoFallback(_), Reading::Text(None))
+                | (Observation::Guide(_), Reading::Text(Some(_))) => true,
+                (Observation::AccessibleText(text, e), Reading::Text(Some(v))) => {
+                    v.contains(text) == e
+                }
+                (Observation::Priority(_, e), Reading::Priority(Some(v))) => *v == e,
+                (Observation::Media(_, e), Reading::Media(Some(v))) => *v == e,
+                _ => false,
+            };
+            assert!(matches, "{expected:?} observed {reading:?}");
+        }
+    }
+    async fn observe(&mut self, observations: &[Observation]) {
+        self.save(observations).await;
+        self.check_saved(observations);
+    }
 }
-
 mod routes;
 
 use super::desktop::sample_steps;
@@ -192,16 +193,22 @@ impl<'a, D: SampleRoutes> SampleCase<'a, D> {
     }
     pub(super) async fn when_i_take_the_named_action(&mut self) {
         self.accepted = Some(self.steps.when(self.trigger.action).await);
+        self.steps.save(self.trigger.observations).await;
     }
-    pub(super) async fn then_i_see_the_expected_result(&mut self) {
-        self.steps
-            .then(
-                self.trigger.action,
-                self.accepted.expect("Activate the sample first"),
-                self.trigger.observations,
-            )
-            .await;
+    pub(super) fn then_i_see_the_expected_result(&self) {
+        SampleSteps::<D>::assert_action(
+            self.trigger.action,
+            self.accepted.expect("Activate the sample first"),
+        );
+        self.steps.check_saved(self.trigger.observations);
     }
+}
+fn expected(example: &str, name: &str) -> &'static [Observation] {
+    sample_steps(example)
+        .iter()
+        .find(|step| step.name == Some(name))
+        .expect("Find named outcome")
+        .observations
 }
 pub(crate) fn sample_actions(example: &str) -> impl Iterator<Item = Action> {
     sample_steps(example).iter().map(|step| step.action)

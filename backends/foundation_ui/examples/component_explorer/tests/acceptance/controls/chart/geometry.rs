@@ -1,13 +1,13 @@
 //! Compare all chart groups, both income reports and the editable preview.
 use super::{
     dsl::GallerySteps,
-    protocol::{AnnualReport, ChartGeometry, Input},
+    protocol::{AnnualReport, ChartGeometry, GalleryWidth, Input},
 };
 pub(crate) fn card_order<D: ChartGeometry>(mut chart: GallerySteps<D>) {
     chart.given_i_open_the_chart_detail();
-    chart.when_i_resize_the_gallery(1320.);
+    chart.when_i_resize_the_gallery(GalleryWidth::Reference);
     chart.then_each_group_contains_its_cards_in_order();
-    chart.when_i_resize_the_gallery(640.);
+    chart.when_i_resize_the_gallery(GalleryWidth::Compact);
     chart.then_each_group_contains_its_cards_in_order();
 }
 pub(crate) fn signed_bars<D: ChartGeometry>(mut chart: GallerySteps<D>) {
@@ -39,6 +39,7 @@ pub(crate) fn annual<D: ChartGeometry>(mut chart: GallerySteps<D>) {
 }
 pub(crate) fn styles<D: ChartGeometry>(mut chart: GallerySteps<D>) {
     chart.given_i_open_the_chart_detail();
-    chart.when_i_resize_the_gallery(640.);
+    chart.when_i_resize_the_gallery(GalleryWidth::Compact);
+    chart.when_i_browse_the_chart_styles();
     chart.then_styles_have_distinct_shapes();
 }

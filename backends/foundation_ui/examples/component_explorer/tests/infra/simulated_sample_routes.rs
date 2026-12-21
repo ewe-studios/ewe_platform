@@ -37,11 +37,8 @@ impl SampleRoutes for HeadlessDesktop {
         ready(self.focus_row_is_visible(target_name(target)))
     }
 
-    fn accessible_text(&mut self, text: &str) -> impl Future<Output = Option<bool>> {
-        ready(
-            self.current_accessibility_tree()
-                .map(|tree| tree.contains(text)),
-        )
+    fn accessible_text(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.current_accessibility_tree())
     }
 
     fn priority(&mut self, target: Target) -> impl Future<Output = Option<Priority>> {
@@ -88,7 +85,65 @@ impl SampleRoutes for HeadlessDesktop {
 pub(crate) fn perform(desktop: &mut HeadlessDesktop, action: Action) -> bool {
     matches!(dispatch(desktop, action), Ok(true))
 }
+fn reveal(desktop: &mut HeadlessDesktop, scroller: &str, name: &str) -> Result<(), String> {
+    let viewport = desktop
+        .named_bounds(scroller)
+        .ok_or_else(|| format!("Missing viewport {scroller}"))?;
+    let item = desktop
+        .named_bounds(name)
+        .ok_or_else(|| format!("Missing control {name}"))?;
+    if !viewport.contains(&item.center()) {
+        let movement = viewport.center().y - item.center().y;
+        if let Some(offset) = desktop.vertical_scroll_offset(scroller) {
+            desktop.scroll_to_offset(scroller, offset + movement);
+        } else {
+            desktop.scroll_event(gpui::ScrollEvent {
+                position: viewport.center(),
+                delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.), movement)),
+                modifiers: gpui::Modifiers::default(),
+                touch_phase: gpui::TouchPhase::Moved,
+                source: gpui::ScrollSource::Pointer,
+            });
+        }
+        desktop.redraw();
+    }
+    let shown = desktop
+        .named_bounds(name)
+        .ok_or_else(|| format!("Lost {name} after scrolling"))?;
+    if shown.is_empty() || !viewport.contains(&shown.center()) {
+        return Err(format!("{name} {shown:?} outside {scroller} {viewport:?}"));
+    }
+    Ok(())
+}
+
+fn reveal_input(desktop: &mut HeadlessDesktop, name: &str) -> Result<(), String> {
+    for region in ["component-results-scroll", "panel-detail-scroll"] {
+        if desktop.named_bounds(region).is_some()
+            && desktop
+                .displayed_descendants(region)
+                .iter()
+                .any(|(id, _)| id == name)
+        {
+            return reveal(desktop, region, name);
+        }
+    }
+    Ok(())
+}
+
 fn dispatch(desktop: &mut HeadlessDesktop, action: Action) -> Result<bool, String> {
+    if let Action::Enter(target)
+    | Action::Reject(target)
+    | Action::Focus(target)
+    | Action::Pointer(target)
+    | Action::Type(target, _) = action
+    {
+        let name = target_name(target);
+        if desktop.named_bounds(name).is_some() {
+            reveal_input(desktop, name)?;
+        } else if !matches!(action, Action::Reject(_)) {
+            return Err(format!("Missing rendered input {name}"));
+        }
+    }
     let accepted = match action {
         Action::Enter(target) | Action::Reject(target) => desktop.enter_named(target_name(target)),
         Action::Invoke(target) => desktop.invoke_named(target_name(target)),
@@ -123,9 +178,7 @@ fn dispatch(desktop: &mut HeadlessDesktop, action: Action) -> Result<bool, Strin
         Action::ScrollTo(scroller, target) => {
             let scroller = target_name(scroller);
             let target = target_name(target);
-            let viewport = desktop.named_bounds(scroller).ok_or(scroller)?;
-            let item = desktop.named_bounds(target).ok_or(target)?;
-            desktop.scroll_to_offset(scroller, viewport.center().y - item.center().y);
+            reveal(desktop, scroller, target)?;
             true
         }
         Action::ScrollIntroduction => {
@@ -439,7 +492,7 @@ pub(crate) async fn gallery_session(server: bool) -> impl VisualRoutes {
     crate::explorer(server).await
 }
 impl VisualRoutes for HeadlessDesktop {
-    fn has_card(&self, component: Visual) -> bool {
+    fn reveal_card(&mut self, component: Visual) -> Result<(), String> {
         let card = match component {
             Visual::Avatar => "gallery-card-Avatar",
             Visual::Badge => "gallery-card-Badge",
@@ -451,9 +504,9 @@ impl VisualRoutes for HeadlessDesktop {
             Visual::Marker => "gallery-card-Marker",
             Visual::Tag => "gallery-card-Tag",
         };
-        self.named_bounds(card).is_some()
+        reveal(self, "component-results-scroll", card)
     }
-    fn displays_example(&self, component: Visual) -> bool {
+    fn reveal_example(&mut self, component: Visual) -> Result<(), String> {
         let control = match component {
             Visual::Avatar => "avatar-current-size",
             Visual::Badge => "badge-current-size",
@@ -465,6 +518,6 @@ impl VisualRoutes for HeadlessDesktop {
             Visual::Marker => "marker-sample",
             Visual::Tag => "tag-filled-danger",
         };
-        self.named_bounds(control).is_some()
+        reveal(self, "panel-detail-scroll", control)
     }
 }

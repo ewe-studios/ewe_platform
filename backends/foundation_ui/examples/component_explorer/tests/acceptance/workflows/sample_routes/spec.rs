@@ -5,7 +5,7 @@ use super::{dsl::SampleCase, protocol::SampleRoutes};
 pub(super) async fn act_and_observe<D: SampleRoutes>(mut sample: SampleCase<'_, D>) {
     sample.given_i_complete_the_previous_steps().await;
     sample.when_i_take_the_named_action().await;
-    sample.then_i_see_the_expected_result().await;
+    sample.then_i_see_the_expected_result();
 }
 
 macro_rules! sample_examples {

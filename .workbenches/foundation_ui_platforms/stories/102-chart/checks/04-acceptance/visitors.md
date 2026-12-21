@@ -20,3 +20,15 @@ cargo test --locked --offline --profile uat -p component_explorer --features des
 
 The fixture check covers all dates. It cannot establish how each date appears on screen.
 [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) remains open for date presentation, colors, footer, Replay, other chart data and pointer behavior.
+
+## Review of the step definitions
+
+The driver discovers the cards, measures the shapes and records what the user sees.
+Each of the 31 Then methods reads saved observations. The step definitions compare card order, direction, counts and dimensions.
+An indirect call to browse the gallery from a Then helper makes the local review check fail.
+
+The first run exposes a missing scroll handle in the shared route.
+The revised driver sends wheel input and verifies the target center before activation.
+Both mixed routes and all affected workflows pass after that change.
+The two runs together cover all 59 names in the [focused results](focused-results.tsv).
+The Mac checks use the simulated desktop before integration with master.

@@ -319,7 +319,7 @@ pub(crate) trait SampleRoutes {
     async fn selected(&mut self, target: Target) -> Option<bool>;
     async fn focused(&mut self, target: Target) -> bool;
     async fn in_view(&mut self, target: Target) -> bool;
-    async fn accessible_text(&mut self, text: &str) -> Option<bool>;
+    async fn accessible_text(&mut self) -> Option<String>;
     async fn priority(&mut self, target: Target) -> Option<Priority>;
     async fn value(&mut self, target: Target) -> Option<String>;
     async fn draft(&mut self, target: Target) -> Option<String>;
@@ -342,6 +342,6 @@ pub(crate) enum Visual {
     Tag,
 }
 pub(crate) trait VisualRoutes: SampleRoutes {
-    fn has_card(&self, component: Visual) -> bool;
-    fn displays_example(&self, component: Visual) -> bool;
+    fn reveal_card(&mut self, component: Visual) -> Result<(), String>;
+    fn reveal_example(&mut self, component: Visual) -> Result<(), String>;
 }

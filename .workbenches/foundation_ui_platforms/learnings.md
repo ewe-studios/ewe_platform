@@ -1,5 +1,10 @@
 # Findings
 
+## Chart geometry review on 21 December 2026
+
+A visible node can lack a tracked scroll handle. Send wheel input and verify the target center before activation.
+A helper inside a Then step can change the view. Inspect calls through helpers and compare saved observations only.
+
 ## Chart preview and Visitors on 21 December 2026
 
 Check the painted baseline separately from the data. The first two Visitors readings alone cannot verify the rendering of all 91 dates.

@@ -1,13 +1,13 @@
 //! Share route assertions with the individual sample checks.
-use super::{Action, Media, Observation, SampleSteps, Target};
+use super::{expected, Action, Media, Observation, SampleSteps, Target};
 use crate::sample_workflows::{
-    desktop::{observe_sample_step, replay_sample_after_opening},
+    desktop::sample_steps,
     protocol::{Visual, VisualRoutes},
 };
 impl<D: VisualRoutes> SampleSteps<'_, D> {
     async fn follow(&mut self, action: Action) {
         let accepted = self.when(action).await;
-        Self::assert_action(action, accepted);
+        self.actions.push((action, accepted));
     }
     pub(in crate::sample_workflows) async fn given_i_browse_components(&mut self) {
         self.follow(Action::Enter(Target::CatalogComponents)).await;
@@ -28,16 +28,44 @@ impl<D: VisualRoutes> SampleSteps<'_, D> {
             Visual::Marker => ("MARKER", Target::Marker),
             Visual::Tag => ("TAG", Target::Tag),
         };
-        assert!(self.0.has_card(visual), "Missing {visual:?} card");
+        let card = self.driver.reveal_card(visual);
         self.follow(Action::Enter(panel)).await;
-        assert!(
-            self.0.displays_example(visual),
-            "Missing {visual:?} example"
-        );
-        replay_sample_after_opening(self.0, sequence, panel).await;
+        let example = self.driver.reveal_example(visual);
+        let steps = sample_steps(sequence);
+        let mut readings = Vec::new();
+        for step in steps
+            .iter()
+            .skip_while(|s| s.action != Action::Enter(panel))
+        {
+            if !readings.is_empty() {
+                self.follow(step.action).await;
+            }
+            self.save(step.observations).await;
+            readings.push((step.observations, std::mem::take(&mut self.saved)));
+        }
+        self.visit = Some(super::Visit {
+            card,
+            example,
+            readings,
+        });
+        self.save(&[Observation::Focused(panel)]).await;
     }
-    pub(in crate::sample_workflows) async fn then_focus_returns_to(&mut self, panel: Target) {
-        self.observe(&[Observation::Focused(panel)]).await;
+    async fn try_action(&mut self, action: Action) {
+        self.action = Some((action, self.when(action).await));
+    }
+    pub(in crate::sample_workflows) fn then_focus_returns_to(&self, panel: Target) {
+        let visit = self.visit.as_ref().expect("Open a component");
+        assert!(
+            visit.card.is_ok() && visit.example.is_ok(),
+            "Missing visible card or detail for {panel:?}: {:?} {:?}",
+            visit.card,
+            visit.example
+        );
+        assert!(!visit.readings.is_empty(), "No route for {panel:?}");
+        for (observations, readings) in &visit.readings {
+            Self::check_readings(readings, observations);
+        }
+        self.check_saved(&[Observation::Focused(panel)]);
     }
     pub(in crate::sample_workflows) async fn when_i_find_chart(&mut self) {
         self.follow(Action::ScrollTo(
@@ -45,31 +73,57 @@ impl<D: VisualRoutes> SampleSteps<'_, D> {
             Target::ChartUpdate,
         ))
         .await;
+        self.save(expected(
+            "CHART",
+            "chart_starts_with_seven_visits_on_tuesday",
+        ))
+        .await;
     }
-    pub(in crate::sample_workflows) async fn then_tuesday_has_seven_visits(&mut self) {
-        observe_sample_step(self.0, "CHART", "chart_starts_with_seven_visits_on_tuesday").await;
+    pub(in crate::sample_workflows) fn then_tuesday_has_seven_visits(&self) {
+        self.check_saved(expected(
+            "CHART",
+            "chart_starts_with_seven_visits_on_tuesday",
+        ));
     }
     pub(in crate::sample_workflows) async fn when_i_update_visits(&mut self) {
         self.follow(Action::Enter(Target::ChartUpdate)).await;
-    }
-    pub(in crate::sample_workflows) async fn then_tuesday_has_nine_visits(&mut self) {
-        observe_sample_step(
-            self.0,
+        self.save(expected(
             "CHART",
             "updating_chart_shows_nine_visits_in_its_value_and_summaries",
-        )
+        ))
         .await;
+    }
+    pub(in crate::sample_workflows) fn then_tuesday_has_nine_visits(&self) {
+        self.check_saved(expected(
+            "CHART",
+            "updating_chart_shows_nine_visits_in_its_value_and_summaries",
+        ));
     }
     pub(in crate::sample_workflows) async fn when_i_open(&mut self, component: Target) {
         self.follow(Action::Enter(component)).await;
+        match component {
+            Target::Chart => {
+                self.save(expected(
+                    "CHART",
+                    "opening_chart_shows_its_read_only_examples",
+                ))
+                .await;
+            }
+            Target::Carousel => {
+                self.carousel = Some(self.driver.reveal_example(Visual::Carousel));
+            }
+            Target::Collapsible => {
+                self.try_action(Action::Reject(Target::CollapsibleInner))
+                    .await;
+            }
+            _ => {}
+        }
     }
-    pub(in crate::sample_workflows) async fn then_the_chart_is_read_only(&mut self) {
-        observe_sample_step(
-            self.0,
+    pub(in crate::sample_workflows) fn then_the_chart_is_read_only(&self) {
+        self.check_saved(expected(
             "CHART",
             "opening_chart_shows_its_read_only_examples",
-        )
-        .await;
+        ));
     }
     pub(in crate::sample_workflows) async fn when_i_return_to_components(&mut self) {
         self.follow(Action::Enter(Target::PanelBack)).await;
@@ -80,55 +134,91 @@ impl<D: VisualRoutes> SampleSteps<'_, D> {
             Target::CarouselNext,
         ))
         .await;
-    }
-    pub(in crate::sample_workflows) async fn then_visits_is_the_first_image(&mut self) {
-        self.observe(&[Observation::Media(Target::CarouselVisits, Media::Visits)])
+        self.save(&[Observation::Media(Target::CarouselVisits, Media::Visits)])
             .await;
-        self.follow(Action::Reject(Target::CarouselPrevious)).await;
+        self.try_action(Action::Reject(Target::CarouselPrevious))
+            .await;
+    }
+    pub(in crate::sample_workflows) fn then_visits_is_the_first_image(&self) {
+        self.check_saved(&[Observation::Media(Target::CarouselVisits, Media::Visits)]);
+        assert_eq!(
+            self.action,
+            Some((Action::Reject(Target::CarouselPrevious), false))
+        );
     }
     pub(in crate::sample_workflows) async fn when_i_advance_the_preview(&mut self) {
         self.follow(Action::Enter(Target::CarouselNext)).await;
-    }
-    pub(in crate::sample_workflows) async fn then_i_see_trend(&mut self) {
-        self.observe(&[Observation::Media(Target::CarouselTrend, Media::Trend)])
+        self.save(&[Observation::Media(Target::CarouselTrend, Media::Trend)])
             .await;
+    }
+    pub(in crate::sample_workflows) fn then_i_see_trend(&self) {
+        self.check_saved(&[Observation::Media(Target::CarouselTrend, Media::Trend)]);
     }
     pub(in crate::sample_workflows) async fn when_i_reverse_the_preview(&mut self) {
         self.follow(Action::Enter(Target::CarouselPrevious)).await;
-    }
-    pub(in crate::sample_workflows) async fn then_i_see_visits(&mut self) {
-        self.observe(&[Observation::Media(Target::CarouselVisits, Media::Visits)])
+        self.save(&[Observation::Media(Target::CarouselVisits, Media::Visits)])
             .await;
     }
-    pub(in crate::sample_workflows) fn then_the_horizontal_carousel_appears(&self) {
-        assert!(self.0.displays_example(Visual::Carousel));
+    pub(in crate::sample_workflows) fn then_i_see_visits(&self) {
+        self.check_saved(&[Observation::Media(Target::CarouselVisits, Media::Visits)]);
     }
-    pub(in crate::sample_workflows) async fn then_the_inner_control_is_unavailable(&mut self) {
-        self.follow(Action::Reject(Target::CollapsibleInner)).await;
+    pub(in crate::sample_workflows) fn then_the_horizontal_carousel_appears(&self) {
+        self.check_actions();
+        assert_eq!(self.carousel, Some(Ok(())));
+    }
+    pub(in crate::sample_workflows) fn then_the_inner_control_is_unavailable(&self) {
+        self.check_actions();
+        assert_eq!(
+            self.action,
+            Some((Action::Reject(Target::CollapsibleInner), false))
+        );
     }
     pub(in crate::sample_workflows) async fn when_i_expand_both_controls(&mut self) {
         self.follow(Action::Enter(Target::CollapsibleOuter)).await;
         self.follow(Action::Enter(Target::CollapsibleInner)).await;
-    }
-    pub(in crate::sample_workflows) async fn then_the_inner_content_appears(&mut self) {
-        self.observe(&[Observation::Shown(Target::CollapsibleInnerContent, true)])
+        self.save(&[Observation::Shown(Target::CollapsibleInnerContent, true)])
             .await;
+    }
+    pub(in crate::sample_workflows) fn then_the_inner_content_appears(&self) {
+        self.check_saved(&[Observation::Shown(Target::CollapsibleInnerContent, true)]);
     }
     pub(in crate::sample_workflows) async fn when_i_close_the_outer_control(&mut self) {
         self.follow(Action::Enter(Target::CollapsibleOuter)).await;
+        self.try_action(Action::Reject(Target::CollapsibleInner))
+            .await;
     }
     pub(in crate::sample_workflows) async fn when_i_choose_events(&mut self) {
         self.follow(Action::Enter(Target::ShellEvents)).await;
+        self.save(expected("SHELL", "choosing_events_replaces_activity"))
+            .await;
     }
-    pub(in crate::sample_workflows) async fn then_events_replaces_activity(&mut self) {
-        observe_sample_step(self.0, "SHELL", "choosing_events_replaces_activity").await;
+    pub(in crate::sample_workflows) fn then_events_replaces_activity(&self) {
+        self.check_saved(expected("SHELL", "choosing_events_replaces_activity"));
     }
-    pub(in crate::sample_workflows) async fn then_only_events_remains_after_one_change(&mut self) {
-        observe_sample_step(self.0, "SHELL", "reselecting_events_keeps_one_feed_change").await;
-        self.observe(&[
-            Observation::Shown(Target::ShellEventsFeed, true),
-            Observation::Shown(Target::ShellActivityFeed, false),
-        ])
+    pub(in crate::sample_workflows) async fn when_i_reselect_events(&mut self) {
+        self.follow(Action::Enter(Target::ShellEvents)).await;
+        self.save(
+            &[
+                expected("SHELL", "reselecting_events_keeps_one_feed_change"),
+                &[
+                    Observation::Shown(Target::ShellEventsFeed, true),
+                    Observation::Shown(Target::ShellActivityFeed, false),
+                ],
+            ]
+            .concat(),
+        )
         .await;
+    }
+    pub(in crate::sample_workflows) fn then_only_events_remains_after_one_change(&self) {
+        self.check_saved(
+            &[
+                expected("SHELL", "reselecting_events_keeps_one_feed_change"),
+                &[
+                    Observation::Shown(Target::ShellEventsFeed, true),
+                    Observation::Shown(Target::ShellActivityFeed, false),
+                ],
+            ]
+            .concat(),
+        );
     }
 }

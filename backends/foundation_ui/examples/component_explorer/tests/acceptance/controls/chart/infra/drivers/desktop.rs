@@ -6,6 +6,7 @@ use gpui::{Pixels, Point};
 use crate::chart::protocol::{
     AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeItem, Input, Margins, Preview,
 };
+use crate::chart::protocol::{Baseline, Guide, Signed, Weeks};
 use crate::chart_desktop::reveal;
 use crate::simulated_chart::{flow_name, node_name, plot_name, summary_name};
 
@@ -17,6 +18,7 @@ pub(crate) enum Viewport {
 
 pub(crate) struct SimulatedChart {
     host: HeadlessDesktop,
+    original: Option<(Vec<geometry::Position>, Vec<geometry::Position>)>,
     pointer_target: Option<Point<Pixels>>,
     viewport: Viewport,
 }
@@ -25,24 +27,30 @@ impl SimulatedChart {
     pub(crate) async fn setup(server: bool, viewport: Viewport) -> Self {
         Self {
             host: crate::explorer(server).await,
+            original: None,
             pointer_target: None,
             viewport,
         }
     }
 }
 
-impl ChartPanel for SimulatedChart {
+impl SimulatedChart {
+    fn reveal_plot(&mut self, example: Example) -> Result<bool, String> {
+        self.scroll_to_chart(example)
+            .map(|m| m.fully_visible())
+            .ok_or_else(|| format!("No viewport for {example:?}"))
+    }
     fn scroll_to_chart(&mut self, example: Example) -> Option<Margins> {
         reveal(&mut self.host, &plot_name(example))
     }
 
-    fn prepare_guide(&mut self, example: Example) -> Result<Margins, String> {
+    fn focus_chart(&mut self, example: Example) -> Result<bool, String> {
         let margins = self
             .scroll_to_chart(example)
             .ok_or("Missing chart viewport")?;
         self.host
             .focus_named(&plot_name(example))
-            .then_some(margins)
+            .then_some(margins.fully_visible())
             .ok_or_else(|| format!("Cannot focus {example:?}"))
     }
     fn press(&mut self, key: GuideKey) {
@@ -53,10 +61,7 @@ impl ChartPanel for SimulatedChart {
         });
     }
 
-    fn dismiss_first_mark(
-        &mut self,
-        example: Example,
-    ) -> Result<crate::chart::protocol::FirstMark, String> {
+    fn dismiss(&mut self, example: Example) -> Result<crate::chart::protocol::FirstMark, String> {
         let margins = self.prepare_guide(example)?;
         self.press(GuideKey::Home);
         let first = self.guide(example);
@@ -68,13 +73,13 @@ impl ChartPanel for SimulatedChart {
         self.press(GuideKey::Right);
         self.press(GuideKey::Escape);
         Ok(crate::chart::protocol::FirstMark {
-            margins,
+            visible: margins,
             first,
             after_escape: self.guide(example),
         })
     }
 
-    fn revisit_first_mark(&mut self) -> Result<(), String> {
+    fn revisit(&mut self) -> Result<(), String> {
         let target = self.pointer_target.ok_or("No guide location")?;
         self.host.pointer_hover(target);
         self.host.surface_error().map_or(Ok(()), Err)
@@ -88,21 +93,89 @@ impl ChartPanel for SimulatedChart {
         self.host.named_text(&summary_name(example))
     }
 
-    fn accessibility_tree(&mut self) -> Option<String> {
-        self.host.current_accessibility_tree()
+    fn read_guide(&mut self, example: Example, full: bool) -> Guide {
+        let mut incomes = Vec::new();
+        let mut flows = Vec::new();
+        if let Example::Annual(year) = example {
+            if full {
+                incomes.extend(
+                    IncomeItem::ALL
+                        .map(|item| (item, self.host.named_text(&node_name(year, item)))),
+                );
+            }
+            flows
+                .extend(Flow::ALL.map(|flow| (flow, self.host.named_text(&flow_name(year, flow)))));
+        }
+        Guide {
+            label: self.guide(example),
+            summary: if full { self.summary(example) } else { None },
+            accessible: if full {
+                self.host.current_accessibility_tree()
+            } else {
+                None
+            },
+            incomes,
+            flows,
+        }
     }
+}
 
-    fn adjustment(&mut self) -> Option<String> {
-        self.host.named_text("chart-adjustment")
+impl ChartPanel for SimulatedChart {
+    fn prepare_guide(&mut self, example: Example) -> Result<bool, String> {
+        self.focus_chart(example)
     }
-
-    fn income_item(&mut self, report: AnnualReport, item: IncomeItem) -> Option<String> {
-        self.host.named_text(&node_name(report, item))
+    fn navigate(&mut self, example: Example, key: GuideKey) -> Guide {
+        self.press(key);
+        self.read_guide(example, matches!(key, GuideKey::Home))
     }
-
-    fn report_flow(&mut self, report: AnnualReport, flow: Flow) -> Option<String> {
-        self.host.named_text(&flow_name(report, flow))
+    fn read_flow(
+        &mut self,
+        report: AnnualReport,
+        flow: Flow,
+    ) -> Result<(bool, Option<String>, Guide), String> {
+        let example = Example::Annual(report);
+        let visible = self.focus_chart(example)?;
+        self.press(GuideKey::Home);
+        let first = self.guide(example);
+        for _ in 0..flow.offset() {
+            self.press(GuideKey::Right);
+        }
+        Ok((visible, first, self.read_guide(example, false)))
     }
+    fn dismiss_first_mark(
+        &mut self,
+        example: Example,
+    ) -> Result<crate::chart::protocol::FirstMark, String> {
+        self.dismiss(example)
+    }
+    fn revisit_first_mark(&mut self, example: Example) -> Result<Guide, String> {
+        self.revisit()?;
+        Ok(self.read_guide(example, false))
+    }
+    fn view_signed_bars(&mut self) -> Result<Signed, String> {
+        self.signed_bars()
+    }
+    fn compare_weeks(&mut self) -> Result<Weeks, String> {
+        self.week_comparison()
+    }
+}
+fn baseline(desktop: &[f32], mobile: &[f32]) -> Option<Baseline> {
+    let half = desktop.len() / 2;
+    let origin = *desktop.get(half)?;
+    if desktop.iter().chain(mobile).any(|n| !n.is_finite()) {
+        return None;
+    }
+    let greatest_deviation = desktop[half..]
+        .iter()
+        .chain(mobile.get(half..)?)
+        .map(|y| (origin - y).abs())
+        .reduce(f32::max)?;
+    Some(Baseline {
+        equal_lengths: desktop.len() == mobile.len(),
+        greatest_deviation,
+        first_desktop_height: origin - desktop.first()?,
+        first_mobile_height: origin - mobile.first()?,
+    })
 }
 
 impl crate::chart::protocol::ChartGallery for SimulatedChart {
@@ -201,7 +274,7 @@ impl crate::chart::protocol::ChartGallery for SimulatedChart {
             self.host.resize(size(px(640.), px(760.)));
         }
         let plot = plot_name(Example::StackedArea);
-        let ordinates = |series| {
+        let ordinates = |series| -> Vec<f32> {
             let name = format!("chart-area-stacked-{series}");
             self.host
                 .plot_mark_points(&plot, &name)
@@ -211,8 +284,7 @@ impl crate::chart::protocol::ChartGallery for SimulatedChart {
                 .collect()
         };
         Ok(crate::chart::protocol::Opening {
-            desktop: ordinates("series"),
-            mobile: ordinates("mobile"),
+            baseline: baseline(&ordinates("series"), &ordinates("mobile")),
             update_present: self.host.named_bounds("chart-update").is_some(),
             reset_present: self.host.named_bounds("chart-reset").is_some(),
             title: self.host.named_text("panel-title"),
