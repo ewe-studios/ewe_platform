@@ -2368,3 +2368,12 @@ Use `max` on master to preserve pending audits within the queue limit.
 Use `single` for pull requests because GitHub rejects `max` with active cancellation.
 Check both the template and the evaluated event values.
 The [GitHub schema](https://github.com/actions/languageservices/blob/8e5973b4c9a14ebd526a44799823ac168dbcd291/workflow-parser/src/workflow-v1.0.json) supports the queue key before the pinned local validator does.
+
+## Root Cargo security update on 21 December 2026
+
+The [root security job](https://github.com/ewe-studios/ewe_platform/actions/runs/50902885784/job/157127604391) reports four errors after the workspace adopts Rust 1.98.
+The earlier MiniJinja loader error does not appear in this security job.
+Deno dependencies still require Hickory 0.25. The default `libsql` features select the affected parser and certificate library.
+A local database check with only the core feature misses these paths.
+Use the [workspace dependency evidence](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/dependency-audit.md#root-cargo-security-update-on-21-december-2026) for Feature 15.
+The separate operator check covers a different lock file.

@@ -256,3 +256,32 @@ The [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/ru
 [Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) still requires a successful workspace Dependabot run.
 The uploaded artifact has 28,057 bytes.
 The artifact SHA-256 digest is `29ac83e680e750baf561e4dcc20afbfbf20b65e1a75144aee14921355e893f86`.
+
+## Root Cargo security update on 21 December 2026
+
+The operator selects **Try again** on [alert 299](https://github.com/ewe-studios/ewe_platform/security/dependabot/299).
+GitHub starts [run 50902885784](https://github.com/ewe-studios/ewe_platform/actions/runs/50902885784) on [master 9555e3626](https://github.com/ewe-studios/ewe_platform/commit/9555e362604d2436972ab0059d5b167b608d967c).
+The [Dependabot job](https://github.com/ewe-studios/ewe_platform/actions/runs/50902885784/job/157127604391) ends at 21:43:15 Coordinated Universal Time (UTC).
+The updater exits with status 1 and reports four errors.
+
+| Package | Version | Dependabot result |
+| --- | --- | --- |
+| [hickory-proto](https://github.com/ewe-studios/ewe_platform/security/dependabot/97) | 0.25.2 | Current constraints prevent the required update to 0.26.1 or later. |
+| [hickory-resolver](https://github.com/ewe-studios/ewe_platform/security/dependabot/256) | 0.25.2 | Current constraints prevent the required update to 0.26.2 or later. |
+| [libsql-sqlite3-parser](https://github.com/ewe-studios/ewe_platform/security/dependabot/38) | 0.13.0 | Dependabot finds no security update. |
+| [rustls-webpki](https://github.com/ewe-studios/ewe_platform/security/dependabot/54) | 0.102.8 | Dependabot finds no compatible security update. |
+
+The [workspace lock](https://github.com/ewe-studios/ewe_platform/blob/9555e362604d2436972ab0059d5b167b608d967c/Cargo.lock) identifies two dependency paths.
+
+- `foundation_testbed` selects `deno_fetch` 0.285.0 and `deno_net` 0.253.0 directly and through `deno_websocket` 0.266.0.
+  Both require Hickory Resolver 0.25.2 within the 0.25 series.
+  The resolver and `deno_net` select Hickory Proto 0.25.2.
+  [Issue 139](https://github.com/ewe-studios/ewe_platform/issues/139) tracks replacement of the Deno integration.
+- `libsql` 0.10.0 selects the parser and `hyper-rustls` 0.25.0.
+  The latter selects `rustls` 0.22.4 directly and through `tokio-rustls` 0.25.0.
+  This version of `rustls` selects `rustls-webpki` 0.102.8.
+
+The current stable releases of both Deno packages and `libsql` retain these constraints.
+Check the [Deno fetch](https://index.crates.io/de/no/deno_fetch), [Deno network](https://index.crates.io/de/no/deno_net) and [libsql](https://index.crates.io/li/bs/libsql) package records before another update.
+Keep [issue 447](https://github.com/ewe-studios/ewe_platform/issues/447) open until the root Cargo security update succeeds.
+Feature 11 separately requires the full Linux, macOS and Windows audit.
