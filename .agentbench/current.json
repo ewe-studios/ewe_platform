@@ -1,8 +1,8 @@
 {
-  "workbench": "sandbox-agent-closure",
-  "branch": "sandbox-agent-closure",
-  "worktree": ".worktrees/sandbox-agent-closure",
-  "session_path": ".agentbench/sandbox-agent-closure",
-  "workbench_path": ".workbenches/sandbox-agent-closure",
-  "checkpoint": "29421a12980faf1589ba8190d241b47382fbf930"
+  "workbench": "durable-promises-and-tasks",
+  "branch": "durable-promises-and-tasks",
+  "worktree": ".worktrees/durable-promises-and-tasks",
+  "session_path": ".agentbench/durable-promises-and-tasks",
+  "workbench_path": ".workbenches/durable-promises-and-tasks",
+  "checkpoint": "29030558ff2000698dbc04fe4e26b592b42b34ff"
 }
