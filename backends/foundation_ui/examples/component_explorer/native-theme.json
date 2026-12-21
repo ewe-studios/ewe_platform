@@ -1584,6 +1584,7 @@
   "month-plot-top": {"height":["9.6","9.6"]},
   "month-title": {"flex-grow":["1","1"],"min-width":["0","0"]},
   "device-key": {"line-height":["15","15"]},
+  "flow-guide": {"ribbon-alpha": ["77", "77"], "ribbon-faded-alpha": ["23", "23"]},
   "device-bands": {"stack-band-limit":["30","30"]},
   "device-desktop": {"background":["#1D4ED8","#1D4ED8"]},
   "device-mobile": {"background":["#2563EB","#2563EB"]},

@@ -290,3 +290,17 @@ Use the first band to show four counts and their total of 428. Center its guide.
 Move the pointer into the date strip. Check that the box and guide disappear.
 Check these four examples in both desktop modes through the visible gallery.
 Preserve the existing keyboard readings, replay behavior and editable preview.
+
+## Trace Automotive in the final pair
+
+Compare the [annual statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg) with the [shared flow example](../../116-sankey-chart/features/03-story.md).
+Use [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) and the existing Chart desktop review.
+
+1. Open Chart from the gallery. Show both fiscal years and record all node positions and band colors.
+2. Point inside Automotive. Check the complete reading for the selected year.
+3. Keep its link to Total Revenue at 30 percent opacity. Fade the other links to 9 percent.
+4. Move to the middle of that ribbon. Clear both guide and tooltip. Restore every band and compare all node positions.
+5. Move from the 2025 node to the 2024 node. Keep only the second reading visible.
+6. Check both desktop modes. Keep keyboard access to each flow even though the pointer selects nodes only.
+
+Leave the headline and footer reviews separate.

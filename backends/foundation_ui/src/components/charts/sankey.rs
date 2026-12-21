@@ -18,13 +18,21 @@ use super::{color, coordinate, drawing_index, polygon, ChartCategory, Header, Re
 
 /// A named stage in a flow chart.
 #[derive(Clone, Debug)]
-pub struct SankeyNode(ChartCategory);
+pub struct SankeyNode(ChartCategory, Option<u32>);
 
 impl SankeyNode {
     /// Set the stage identity and label.
     #[must_use]
     pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
-        Self(ChartCategory::new(name, label))
+        Self(ChartCategory::new(name, label), None)
+    }
+
+    /// Set the node fill and the source color of its outgoing ribbons.
+    /// The bytes specify red, green, blue and alpha in this order.
+    #[must_use]
+    pub fn with_color(mut self, ink: u32) -> Self {
+        self.1 = Some(ink);
+        self
     }
 }
 
@@ -101,7 +109,7 @@ impl SankeyChart {
             let target = stages[flow.to];
             marks.push(ribbon(
                 link.name.to_string(),
-                color(flow.from) & 0xffff_ff80,
+                (nodes[flow.from].1.unwrap_or_else(|| color(flow.from)) & 0xffff_ff00) | 0x80,
                 source,
                 target,
                 width,
@@ -123,7 +131,7 @@ impl SankeyChart {
             let [top, bottom] = [stage.top, stage.bottom];
             marks.push(polygon(
                 node.0.name.to_string(),
-                color(index),
+                node.1.unwrap_or_else(|| color(index)),
                 0.0,
                 &[[left, top], [right, top], [right, bottom], [left, bottom]],
             ));

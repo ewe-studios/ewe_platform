@@ -1439,3 +1439,10 @@ A working keyboard guide cannot establish that pointer input selects only node r
 - The plot ends before the date labels. A pointer over a label clears the previous reading.
 - In the simulated desktop, an 840-pixel window shows two cards per row. A 600-pixel window gives a single wider card.
 - The first legend used 51 pixels for two rows. Two 15-pixel lines and a 12-pixel gap fit the existing 42-pixel header.
+
+## Automotive flow guides • 21 December 2026
+
+- The nearest mark included ribbons. A pointer inside a ribbon kept the reading visible.
+- Test each pointer position against the rendered node rectangle. Keep the complete list for keyboard guides.
+- The first keyboard target is a ribbon. Automotive is the first pointer target after the twelve links.
+- The ribbon endpoints identify the connected nodes. Changing only the alpha byte keeps the paths fixed.

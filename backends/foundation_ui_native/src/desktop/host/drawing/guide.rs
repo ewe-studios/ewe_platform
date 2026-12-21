@@ -17,6 +17,7 @@ pub(super) struct Datum {
     pub(super) label: String,
     pub(super) location: [f32; 2],
     pub(super) sector: Option<Sector>,
+    pub(super) node: Option<super::flow::Node>,
     band: Option<super::stack::Band>,
     radial_limit: Option<f32>,
     ink: u32,
@@ -62,6 +63,7 @@ fn collect_drawings<'a>(node: &'a DesktopNode, out: &mut BTreeMap<&'a str, &'a D
 
 #[derive(Clone, Copy)]
 enum Axis {
+    Nodes,
     Both,
     Horizontal,
     Vertical,
@@ -87,6 +89,7 @@ impl Guides {
         let mut labels = BTreeMap::new();
         collect_text(surface.view.root(), &mut labels);
         let radial = super::super::super::keyboard::has_class(node, "spoke-guide");
+        let flow = super::super::super::keyboard::has_class(node, "flow-guide");
         let series = super::super::super::keyboard::has_class(node, "series-guide");
         let mut candidates = drawing
             .marks
@@ -98,6 +101,11 @@ impl Guides {
                     .filter(|_| !radial)
                     .and_then(|_| Sector::read(&mark.commands));
                 Some(Datum {
+                    node: if flow {
+                        super::flow::Node::read(mark)
+                    } else {
+                        None
+                    },
                     sector,
                     name: mark.name.clone(),
                     label: tip.copied().unwrap_or(source).to_owned(),
@@ -114,7 +122,9 @@ impl Guides {
             .collect::<Vec<_>>();
         let has = |class| super::super::super::keyboard::has_class(node, class);
         let shared_x = has("shared-x-guide");
-        let axis = if shared_x || has("column-guide") {
+        let axis = if flow {
+            Axis::Nodes
+        } else if shared_x || has("column-guide") {
             Axis::Horizontal
         } else if has("row-guide") {
             Axis::Vertical
@@ -211,7 +221,9 @@ impl Guides {
                 .rounded_md()
                 .bg(gpui::rgb(background))
                 .text_color(gpui::rgb(foreground));
-            let panel = if datum.band.is_some() {
+            let panel = if datum.node.is_some() {
+                super::flow::panel(panel, &datum.label, datum.ink, datum.location)
+            } else if datum.band.is_some() {
                 super::stack::panel(panel, &datum.label, &datum.dots, datum.location[0])
             } else if datum.series {
                 series_panel(panel, &datum, dark, surface, &self.name)
@@ -397,7 +409,7 @@ pub(super) fn paint(
         band.paint(window, bounds, dark);
         return vec![at];
     }
-    if datum.sector.is_some() {
+    if datum.node.is_some() || datum.sector.is_some() {
         return vec![at];
     }
     let color = if dark {
@@ -454,7 +466,7 @@ fn distance(point: Point<Pixels>, target: Point<Pixels>, axis: Axis) -> f32 {
     let dx: f32 = (point.x - target.x).into();
     let dy: f32 = (point.y - target.y).into();
     match axis {
-        Axis::Both => dx * dx + dy * dy,
+        Axis::Both | Axis::Nodes => dx * dx + dy * dy,
         Axis::Horizontal => dx.abs(),
         Axis::Vertical => dy.abs(),
     }
@@ -530,6 +542,11 @@ fn nearest(
 ) -> Option<&Datum> {
     if !bounds.contains(&at) {
         return None;
+    }
+    if matches!(axis, Axis::Nodes) {
+        return candidates
+            .iter()
+            .find(|datum| datum.node.is_some_and(|node| node.contains(bounds, at)));
     }
     if let Some(limit) = candidates.first()?.radial_limit {
         let delta = at - bounds.center();

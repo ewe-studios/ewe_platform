@@ -1694,3 +1694,10 @@ Keep the separate visual checks open under issue 2804.
 - The device example keeps the eight dates and 32 segments. The four blue swatches follow the stack order.
 - Both modes pass the four examples. The gallery has 74 covered, 20 partial and two missing examples.
 - The checks measure guide position and painted values. Exact tooltip placement and dashed guides still need a visual comparison.
+
+## Trace Automotive • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers the [three flow examples](stories/102-chart/checks/04-acceptance/check.md#automotive-pointer-and-keyboard-checks).
+- Both desktop modes rejected the original ribbon tooltip, missing swatch and initial opacity on `27ae47060`.
+- Both modes now pass the three examples. The reference checks for stories 102 and 116 report zero problems.
+- The Chart gallery has 76 covered, 20 partial and 0 missing examples. The permanent account captions still need comparison.

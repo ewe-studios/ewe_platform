@@ -31,3 +31,10 @@ Record input, observed result and comparison for each case. Report any mismatch 
 This example shares `ChartStory`. Kit has no separate SankeyChart registration. Compare the two statement periods. Check the source, destination and amount on each branch against the period data.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Inspect Automotive in the shared gallery
+
+Use [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg) with the [Chart trace plan](../../102-chart/plans/03-story.md#trace-automotive-in-the-final-pair).
+Read Automotive in both fiscal years. Show a blue swatch beside the amount.
+Keep growth out of the tooltip. Point to the next period to replace the first reading.
+Only a node accepts pointer input. A ribbon keeps its keyboard reading.

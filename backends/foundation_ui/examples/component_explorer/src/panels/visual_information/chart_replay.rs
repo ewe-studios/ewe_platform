@@ -48,6 +48,7 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             _ => "reveal",
         };
         let guide = match id {
+            "chart-flows-plot" | "chart-flows-2024-plot" => " flow-guide",
             "chart-line-plot"
             | "chart-line-linear-plot"
             | "chart-line-dots-plot"

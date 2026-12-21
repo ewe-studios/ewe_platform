@@ -1137,6 +1137,7 @@ fn annual_charts() -> Html {
     }
     #[derive(serde::Deserialize)]
     struct Node {
+        color: String,
         key: String,
         name: String,
         value: String,
@@ -1182,7 +1183,12 @@ fn annual_charts() -> Html {
             let nodes = report
                 .nodes
                 .into_iter()
-                .map(|node| SankeyNode::new(format!("{id}-{}", node.key), node.name))
+                .map(|node| {
+                    let ink = u32::from_str_radix(node.color.trim_start_matches('#'), 16)
+                        .expect("Read the node color");
+                    SankeyNode::new(format!("{id}-{}", node.key), node.name)
+                        .with_color((ink << 8) | 255)
+                })
                 .collect::<Vec<_>>();
             let links = report
                 .links

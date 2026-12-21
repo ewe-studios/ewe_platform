@@ -4,6 +4,34 @@ use super::{
     protocol::{AnnualReport, ChartPanel, Example, Flow, Input},
 };
 
+pub(super) fn trace_automotive<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_view_both_income_statements();
+    chart.when_i_inspect_current_automotive();
+    chart.then_only_its_revenue_band_stays_at_full_strength();
+    chart.then_the_current_nodes_stay_in_place();
+}
+pub(super) fn leave_for_ribbon<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_view_both_income_statements();
+    chart.when_i_inspect_current_automotive();
+    chart.then_the_current_reading_excludes_growth();
+    chart.when_i_move_into_its_revenue_ribbon();
+    chart.then_the_reading_clears_and_the_bands_recover();
+    chart.then_the_current_nodes_stay_in_place();
+}
+pub(super) fn switch_automotive<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_view_both_income_statements();
+    chart.when_i_inspect_current_automotive();
+    chart.then_the_current_reading_excludes_growth();
+    chart.when_i_point_to_prior_automotive();
+    chart.then_the_prior_reading_replaces_the_current_reading();
+}
+
 pub(super) fn home_reads_the_first_guide<D: ChartPanel>(
     mut chart: GallerySteps<D>,
     example: Example,

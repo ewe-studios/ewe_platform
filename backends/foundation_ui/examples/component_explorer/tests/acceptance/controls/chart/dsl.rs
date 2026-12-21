@@ -6,6 +6,7 @@ use super::protocol::{
 
 use super::protocol::{Guide, Layout, Preview, Profiles, Report, Signed, Styles};
 
+mod ribbons;
 impl<D: ChartPanel> GallerySteps<D> {
     fn point_to_column(&mut self, reading: MonthlyReading) {
         self.tip = Some(
@@ -289,6 +290,8 @@ pub(crate) struct GallerySteps<D> {
     grid_palettes: Option<[super::protocol::GridPalette; 2]>,
     radar: Option<super::protocol::RadarCard>,
     signed: Option<Signed>,
+    original_flows: Option<super::protocol::FlowReading>,
+    traced_flows: Option<super::protocol::FlowReading>,
     device: Option<super::protocol::DeviceReading>,
     legends: Vec<super::protocol::DeviceLegend>,
     tip: Option<super::protocol::PaintedTooltip>,
@@ -317,6 +320,8 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             radar: None,
             grid_palettes: None,
             signed: None,
+            original_flows: None,
+            traced_flows: None,
             device: None,
             legends: Vec::new(),
             tip: None,

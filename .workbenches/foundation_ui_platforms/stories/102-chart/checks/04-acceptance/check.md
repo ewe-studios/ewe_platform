@@ -116,3 +116,19 @@ Both sizes show April 1 through 8. The first column reaches 30 pixels on the wid
 Check each swatch and label against the card edges, heading, period, plot and other entries.
 The original Replay example checks 32 settled segments and alignment with Signups.
 Compare the exact tooltip placement and the dashed guides separately with the Kit.
+
+## Automotive pointer and keyboard checks
+
+Open the [final two statements](../../../../design/explorer-review/reference/light/13-chart-page17.jpg) in the local and signed server desktop modes.
+Compare the [account values](values.md#fy-2025-flows) with [the shared flow reference](../../../116-sankey-chart/features/03-story.md).
+Use the `desktop_headless` test target.
+
+| Example | Action | Expected result |
+|---|---|---|
+| `trace_automotive` | Point inside the 2025 Automotive node. | One ribbon reaches Total Revenue. Its opacity stays at 30 percent. The other eleven reach 9 percent. All thirteen node positions stay fixed. |
+| `leave_for_ribbon` | Move from that node to the middle of its ribbon. | The guide and tooltip disappear. All ribbons return to their original opacity. The nodes stay fixed. |
+| `switch_automotive` | Move from Automotive in 2025 to Automotive in 2024. | The first box closes. Read Automotive above $87.60B in the second box. The swatch matches the source blue. |
+
+Home selects the first link. Right traverses the links before it reaches Automotive.
+Escape dismisses the guide. Move to the first node to restore its reading.
+Compare the permanent node captions and the precise tooltip typography separately.

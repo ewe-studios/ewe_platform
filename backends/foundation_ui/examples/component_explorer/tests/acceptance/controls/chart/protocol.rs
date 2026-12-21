@@ -286,8 +286,29 @@ pub(crate) struct PaintedTooltip {
     pub text: Option<String>,
 }
 
+#[derive(Debug, PartialEq)]
+pub(crate) struct AccountBox {
+    pub left: f32,
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+}
+#[derive(Debug)]
+pub(crate) struct FlowReading {
+    pub joins: Vec<(Flow, Option<IncomeItem>, Option<IncomeItem>)>,
+    pub nodes: Vec<AccountBox>,
+    pub bands: Vec<(Flow, u8)>,
+    pub guide: Option<String>,
+    pub tooltip: Option<String>,
+    pub other_tooltip: Option<String>,
+    pub swatches: Vec<u32>,
+}
+
 pub(crate) trait ChartPanel: ChartGallery {
     fn point_to_column(&mut self, reading: MonthlyReading) -> Result<PaintedTooltip, String>;
+    fn view_statements(&mut self) -> Result<FlowReading, String>;
+    fn inspect_automotive(&mut self, report: AnnualReport) -> Result<FlowReading, String>;
+    fn follow_automotive_link(&mut self) -> Result<FlowReading, String>;
     fn read_device_band(&mut self, date_strip: bool) -> Result<DeviceReading, String>;
     fn read_device_legend(&mut self, narrow: bool) -> Result<DeviceLegend, String>;
     fn point_to_income(

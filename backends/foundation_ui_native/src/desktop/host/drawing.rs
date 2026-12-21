@@ -12,6 +12,7 @@ use super::{DesktopNode, Surface};
 
 mod bar_shading;
 mod entrance;
+mod flow;
 mod guide;
 mod sector;
 mod stack;
@@ -47,6 +48,7 @@ pub(super) fn render(
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
     let tint = drawing_tint(node, surface, dark, "drawing-color");
+    let ribbons = flow::RibbonStyle::new(node, surface, dark, selected.as_ref());
     let grid = drawing_tint(node, surface, dark, "drawing-grid-color");
     let entrance = entrance::Entrance::new(node, drawing);
     let shading = bar_shading::Shading::new(node, surface, dark);
@@ -88,7 +90,7 @@ pub(super) fn render(
                     }
                     match path.build() {
                         Ok(path) => {
-                            let color = mark_color(&mark, tint, grid);
+                            let color = mark_color(&mark, tint, grid, ribbons.as_ref());
                             window.with_content_mask(clip, |window| {
                                 if let Some(quad) = shading.as_ref().and_then(|style| {
                                     style.quad(&mark, bounds, frame.as_ref(), color)
@@ -158,7 +160,16 @@ fn record_guide(
     );
 }
 
-fn mark_color(mark: &DrawingMark, tint: Option<u32>, grid: Option<u32>) -> u32 {
+fn mark_color(
+    mark: &DrawingMark,
+    tint: Option<u32>,
+    grid: Option<u32>,
+    ribbons: Option<&flow::RibbonStyle>,
+) -> u32 {
+    if let Some(ink) = ribbons.and_then(|style| style.tint(mark)) {
+        return ink;
+    }
+
     if let Some(ink) = grid.filter(|_| mark.name.contains("-ring-") || mark.name.contains("-axis-"))
     {
         return ink;

@@ -71,6 +71,12 @@ impl SimulatedChart {
     fn dismiss(&mut self, example: Example) -> Result<crate::chart::protocol::FirstMark, String> {
         let margins = self.prepare_guide(example)?;
         self.press(GuideKey::Home);
+        // Keyboard guides visit the links before the first pointer target.
+        if matches!(example, Example::Annual(_)) {
+            for _ in Flow::ALL {
+                self.press(GuideKey::Right);
+            }
+        }
         let first = self.guide(example);
         self.pointer_target = self
             .host
@@ -129,6 +135,7 @@ impl SimulatedChart {
 
 mod devices;
 mod replay;
+mod ribbons;
 use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
 mod monthly;
 mod prices;
@@ -178,6 +185,18 @@ impl ChartPanel for SimulatedChart {
         self.point_inside_mark(chart, &format!("chart-{}-{month}", example_name(chart)))
     }
 
+    fn view_statements(&mut self) -> Result<crate::chart::protocol::FlowReading, String> {
+        self.expose_statements()
+    }
+    fn inspect_automotive(
+        &mut self,
+        report: AnnualReport,
+    ) -> Result<crate::chart::protocol::FlowReading, String> {
+        self.inspect_band(report, None)
+    }
+    fn follow_automotive_link(&mut self) -> Result<crate::chart::protocol::FlowReading, String> {
+        self.inspect_band(AnnualReport::Year2025, Some(Flow::AutomotiveRevenue))
+    }
     fn read_device_band(
         &mut self,
         date_strip: bool,
