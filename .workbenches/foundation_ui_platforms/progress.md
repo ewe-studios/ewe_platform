@@ -1670,3 +1670,9 @@ Issue 2804 remains open for the remaining chart data, layout and interactions.
 The chart gallery uses 400-point cards and 16-point insets.
 The [row and Replay checks](stories/102-chart/checks/04-acceptance/replay.md) measure all 38 cards.
 Both statement plots now fit the 900-point window. Issue 2804 remains open for other chart differences.
+
+### Check all 118 components
+
+The [review list](checks/acceptance-rework/2026-12-21/) records ten confirmed gallery differences and 549 test bodies for inspection.
+The [ColorPicker plan](stories/40-color-picker/plans/03-story.md) includes the shared empty field in Color Select.
+Implementation and acceptance checks start together. Test results remain open.

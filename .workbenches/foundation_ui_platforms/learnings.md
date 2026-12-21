@@ -1413,3 +1413,8 @@ The lower scroll limit can put a plot above the viewport. Check visibility befor
 The chart data table previously increased the Visitors card height to 6246 points.
 Keep a complete accessible alternative outside the visible drawing layout.
 A 15-point inset lets a second card fit at 607 points. Measure both insets at each column change.
+
+### Distinguish references from results
+
+The file scan cannot check the execution of a scenario. A shared example can run under another component name.
+Check each [unresolved reference](checks/acceptance-rework/2026-12-21/references.tsv) against the test registration and the original example.
