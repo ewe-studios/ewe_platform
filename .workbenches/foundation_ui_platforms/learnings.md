@@ -21,6 +21,10 @@ In the browser language case, a direct capture sits between two named checks. A 
 
 A multiline call can cross the step boundary. The Notification scenario reaches the driver through the notices field. Inspect the receiver before classifying a call.
 
+## Chart reference review on 21 December 2026
+
+Count the examples in each outline. Chart has 96 gallery examples per mode. The earlier summary lists 28. Registration counts alone cannot show which outcomes the tests cover.
+
 ## Calendar desktop on 20 December 2026
 
 Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.

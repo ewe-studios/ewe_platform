@@ -29,8 +29,10 @@ Compare the full page with each Kit image. Scroll to the remaining examples befo
 ## Compare results
 
 Use the [measured positions and source rules](visuals.md) in Local and signed Server modes.
-Run the 24 scenarios and one resize outline through the Chart desktop tests.
-Each mode has 25 test functions. The resize function checks all four widths.
+Check all 96 gallery examples in each mode. Count 48 individual scenarios and 48 outline rows.
+The three outlines cover six widths, 38 pointer examples and four row counts.
+Check the two base scenarios and one styled scenario separately.
+The 25 draft tests per mode do not establish full coverage.
 Use the Chart module under `backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/chart`.
 Record each failure with the card, expected result, actual result, mode and capture.
 Check all remaining visual details by direct comparison. A file digest cannot verify rendering.
