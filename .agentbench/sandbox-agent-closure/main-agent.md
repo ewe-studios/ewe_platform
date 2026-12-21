@@ -482,3 +482,7 @@ The owner requests a letsagent update. All 22 project files match the installed 
 ## 117 · active
 
 The coordinator reviews all 73 assignments through event 100. Only acceptance_92 remains blocked. Worker delivery_review confirms that #2831 includes the merged #2873 fix. Its hosted checks wait. GitHub cancels the full run. Worker doctor_scope confirms that the last root Cargo failure predates #2761. Wait for a current Dependabot result for #447. Worker fix_doctor checks Linux compilation twice in Kiri with cached dependencies. The driver and installer paths pass. Stale Cloudflare metadata prevents the full operator check. Kiri lacks guest devices and writable control groups. Dark Tower times out. Check Linux jail execution and Windows packages when host access returns. No worker deletes shared data.
+
+## 118 · active
+
+Pull request #2831 merges at cf9f3518b. All 18 files match the review. Pull request #2876 merges at 5e2be4db8. Sandbox run 50825440053 passes the Firecracker demo and skips the two-agent job. Dark Tower times out. Verify the Linux jail and Windows guidance before closing #2825 and #2826. Specification 92 needs a full master run and a fresh root security update for #447. The master push check remains pending.
