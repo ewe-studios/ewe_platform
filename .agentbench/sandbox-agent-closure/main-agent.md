@@ -490,3 +490,7 @@ Pull request #2831 merges at cf9f3518b. All 18 files match the review. Pull requ
 ## 119 · active
 
 Worker delivery_review starts full master audit 50857140823 on 5e2be4db8 with all packages. Push 50855060436 keeps its running jobs. Worker doctor_scope confirms no fresh root Cargo result for #447. Browser access remains unavailable. Worker fix_doctor confirms that Dark Tower still times out. The hosted package check uploads two private Docker images. Wait for the owner decision on those uploads. No package run starts.
+
+## 120 · active
+
+The owner defers the hosted package check. Track it as pending Task 03 in sandbox-external-verification. The decision replaces the earlier approval question. Do not dispatch the package workflow or upload the two private images. Worker fix_doctor owns the transfer. Worker delivery_review confirms that GitHub cancels full audit 50857140823 before any jobs start. Worker doctor_scope finds no fresh root Cargo check for #447. Specification 92 remains at 16 of 18 conditions.
