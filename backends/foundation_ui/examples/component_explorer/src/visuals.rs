@@ -133,6 +133,22 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/info.svg"),
     ),
     (
+        "/explorer-media/bell.svg",
+        include_bytes!("../web/explorer-media/bell.svg"),
+    ),
+    (
+        "/explorer-media/check.svg",
+        include_bytes!("../web/explorer-media/check.svg"),
+    ),
+    (
+        "/explorer-media/sun.svg",
+        include_bytes!("../web/explorer-media/sun.svg"),
+    ),
+    (
+        "/explorer-media/asterisk.svg",
+        include_bytes!("../web/explorer-media/asterisk.svg"),
+    ),
+    (
         "/explorer-media/sdk.svg",
         include_bytes!("../web/explorer-media/sdk.svg"),
     ),

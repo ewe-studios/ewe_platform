@@ -511,3 +511,138 @@ async fn checked_menu_items_keep_their_labels_and_paint_only_the_selected_mark()
     assert!(host.enter_named("other"));
     assert_eq!(host.named_menu_mark("current"), None);
 }
+
+// A longer count moves farther past the logical end. A dot and an icon stay flush.
+#[valtron_test]
+async fn sized_badges_keep_their_offsets_and_paint_in_both_directions() {
+    use foundation_ui::components::visuals::{BadgeColor, BadgeSize};
+    for (variant, top, overhang, diameter) in [
+        (BadgeSize::XSmall, -4., 4., 10.),
+        (BadgeSize::Small, -4., 4., 10.),
+        (BadgeSize::Medium, -3., 3., 16.),
+        (BadgeSize::Large, 2., 1., 24.),
+    ] {
+        for direction in [LayoutDirection::LeftToRight, LayoutDirection::RightToLeft] {
+            let marker = |id, color| Badge::new(id, id).with_size(variant).with_color(color);
+            let symbol = marker("symbol", BadgeColor::Yellow)
+                .with_icon_overlay()
+                .render(
+                    html! { <Stack id="portrait" width="48" height="48"/> },
+                    BadgeContent::Icon(html! { <Stack id="glyph" width="6" height="6"/> }),
+                );
+            let count = marker("count", BadgeColor::Red).render(
+                symbol,
+                BadgeContent::Count {
+                    value: 103,
+                    maximum: 99,
+                },
+            );
+            let dot = marker("dot", BadgeColor::Green).render(
+                html! { <Stack id="small" width="24" height="24"/> },
+                BadgeContent::Dot,
+            );
+            let row = direction.apply(
+                html! {
+                    <Stack height="120" align="center" axis="horizontal" spacing="24">
+                        <Stack width="20"/>
+                        {count}{dot}
+                    </Stack>
+                },
+                "en",
+            );
+            let (core, view) = mount(row).await;
+            let mut host =
+                HeadlessDesktop::open_with_core(view, Some(core), size(px(320.), px(160.)));
+            let portrait = host.named_bounds("portrait").unwrap();
+            let small = host.named_bounds("small").unwrap();
+            let count = host.named_bounds("count").unwrap();
+            let symbol = host.named_bounds("symbol").unwrap();
+            let dot = host.named_bounds("dot").unwrap();
+            let end = |b: gpui::Bounds<Pixels>| {
+                if direction == LayoutDirection::LeftToRight {
+                    b.right()
+                } else {
+                    -b.left()
+                }
+            };
+            close(portrait.center().y, small.center().y);
+            close(count.top() - portrait.top(), px(top));
+            close(count.size.height, px(14.));
+            close(end(count) - end(portrait), px(overhang * 3.));
+            close(end(dot), end(small));
+            close(dot.top(), small.top());
+            close(dot.size.width, px(6.));
+            close(end(symbol), end(portrait));
+            close(symbol.bottom(), portrait.bottom());
+            close(symbol.size.width, px(diameter));
+            assert_eq!(
+                symbol.center(),
+                host.named_bounds("glyph").unwrap().center()
+            );
+            let scale = host.scale_factor();
+            let paint = host.painted_quads();
+            for (bounds, color) in [
+                (count, 0x00dc_2626),
+                (symbol, 0x00ca_8a04),
+                (dot, 0x0016_a34a),
+            ] {
+                let quad = paint
+                    .iter()
+                    .find(|q| q.bounds == bounds.scale(scale) && !q.background.is_transparent())
+                    .unwrap();
+                assert_eq!(quad.background.as_solid(), Some(gpui::rgb(color).into()));
+                if bounds == symbol {
+                    // GPUI paints the outline in a separate layer above the children.
+                    let outline = paint
+                        .iter()
+                        .find(|q| {
+                            q.bounds == quad.bounds && q.border_widths.left > px(0.).scale(scale)
+                        })
+                        .expect("Find the symbol border");
+                    let border = outline.border_widths;
+                    assert_eq!(
+                        [border.left, border.right, border.top, border.bottom],
+                        [px(1.).scale(scale); 4]
+                    );
+                    assert_eq!(outline.border_color, gpui::white());
+                }
+            }
+        }
+    }
+}
+
+#[valtron_test]
+async fn nested_badges_move_only_a_colliding_upper_indicator() {
+    use foundation_ui::components::visuals::BadgeSize;
+    for (height, variant, top) in [
+        ("16", BadgeSize::XSmall, -8.),
+        ("24", BadgeSize::Small, 0.),
+        ("48", BadgeSize::Medium, 2.),
+        ("80", BadgeSize::Large, 2.),
+    ] {
+        let inner = Badge::new("symbol", "Verified")
+            .with_size(variant)
+            .with_icon_overlay()
+            .render(
+                html! { <Stack id="portrait" width={height} height={height}/> },
+                BadgeContent::Icon(html! { <Stack width="6" height="6"/> }),
+            );
+        let outer = Badge::new("unread", "New")
+            .with_size(BadgeSize::Large)
+            .render(
+                inner,
+                BadgeContent::Count {
+                    value: 212,
+                    maximum: 99,
+                },
+            );
+        let (core, view) = mount(html! { <Stack padding="20">{outer}</Stack> }).await;
+        let host = HeadlessDesktop::open_with_core(view, Some(core), size(px(300.), px(200.)));
+        let count = host.named_bounds("unread").unwrap();
+        let symbol = host.named_bounds("symbol").unwrap();
+        let portrait = host.named_bounds("portrait").unwrap();
+        close(count.top() - portrait.top(), px(top));
+        assert!(count.bottom() <= symbol.top());
+        close(symbol.bottom(), portrait.bottom());
+    }
+}

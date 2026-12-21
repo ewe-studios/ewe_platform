@@ -1,5 +1,14 @@
 # Progress
 
+## Badge desktop on 20 December 2026
+
+[Pull request 2756](https://github.com/ewe-studios/ewe_platform/pull/2756) includes all 48 matching Avatar pairs in the comparison results.
+All 79 native checks pass. [Issue 2768](https://github.com/ewe-studios/ewe_platform/issues/2768) tracks four overlapping markers.
+The [Badge comparison](stories/100-badge/checks/04-acceptance/desktop/results.md) shows all six local sections. The Mac lock blocks the signed and narrow captures.
+All 69 Explorer checks pass. Both clients connect to the same server on port 8191.
+[Issue 2771](https://github.com/ewe-studios/ewe_platform/issues/2771) covers the corrected Avatar control in the shared Visuals test.
+[Issue 2769](https://github.com/ewe-studios/ewe_platform/issues/2769) tracks two unrelated missing server icons.
+
 ## Avatar desktop on 20 December 2026
 
 [Pull request 2754](https://github.com/ewe-studios/ewe_platform/pull/2754) merges the Attachment gallery. Both desktop clients use port 8191.

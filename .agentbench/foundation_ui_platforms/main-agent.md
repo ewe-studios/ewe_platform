@@ -782,3 +782,19 @@ All frame positions match Kit. One narrow capture needs an unlocked Mac. Final t
 ## 182 · active
 
 All 51 Explorer checks pass. Both updated clients use port 8191. One screenshot needs an unlocked Mac.
+
+## 183 · active
+
+The Badge audit confirms the six groups and 17 indicators. Three workers check issue 2600.
+
+## 184 · active
+
+The native suite passes 79 checks. All 39 media files match. The gallery and test checks continue.
+
+## 185 · active
+
+The local gallery matches all six frames. Both clients use the updated server. Automated paint tests continue.
+
+## 186 · active
+
+All 69 Explorer checks pass. Both clients share port 8191. The Mac lock blocks final signed and narrow window captures.
