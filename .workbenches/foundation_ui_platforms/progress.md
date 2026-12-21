@@ -1,5 +1,11 @@
 # Progress
 
+## Collapsible desktop on 21 December 2026
+
+The [Collapsible gallery](stories/54-collapsible/checks/04-acceptance/check.md) shows seven sections for [issue 2729](https://github.com/ewe-studios/ewe_platform/issues/2729).
+The preview keeps Workspace and Reset. All 88 focused checks pass.
+The step audit includes the original preview and the cross-component workflows. Manual checks for final paint and tooltip position remain open.
+
 ## DescriptionList action steps on 21 December 2026
 
 The [DescriptionList checks](stories/50-description-list/checks/04-acceptance/check.md) show an action before each set of results.

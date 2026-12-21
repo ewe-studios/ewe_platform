@@ -113,7 +113,7 @@ impl<D: VisualRoutes> SampleSteps<'_, D> {
                 self.carousel = Some(self.driver.reveal_example(Visual::Carousel));
             }
             Target::Collapsible => {
-                self.try_action(Action::Reject(Target::CollapsibleInner))
+                self.save(&[Observation::Shown(Target::CollapsibleOrder, true)])
                     .await;
             }
             _ => {}
@@ -165,6 +165,18 @@ impl<D: VisualRoutes> SampleSteps<'_, D> {
     pub(in crate::sample_workflows) fn then_the_horizontal_carousel_appears(&self) {
         self.check_actions();
         assert_eq!(self.carousel, Some(Ok(())));
+    }
+    pub(in crate::sample_workflows) async fn when_i_try_the_closed_workspace(&mut self) {
+        self.follow(Action::ScrollTo(
+            Target::ComponentResultsScroll,
+            Target::CollapsibleOuter,
+        ))
+        .await;
+        self.try_action(Action::Reject(Target::CollapsibleInner))
+            .await;
+    }
+    pub(in crate::sample_workflows) fn then_the_order_appears(&self) {
+        self.check_saved(&[Observation::Shown(Target::CollapsibleOrder, true)]);
     }
     pub(in crate::sample_workflows) fn then_the_inner_control_is_unavailable(&self) {
         self.check_actions();
@@ -220,5 +232,56 @@ impl<D: VisualRoutes> SampleSteps<'_, D> {
             ]
             .concat(),
         );
+    }
+}
+
+use crate::sample_workflows::protocol::{NavigationExample, NavigationRoutes};
+impl<D: NavigationRoutes> SampleSteps<'_, D> {
+    pub(in crate::sample_workflows) async fn when_i_select_navigation(&mut self) {
+        self.follow(Action::Enter(Target::GalleryCategory)).await;
+        self.follow(Action::Enter(Target::CategoryNavigation)).await;
+    }
+    pub(in crate::sample_workflows) async fn when_i_use_navigation(
+        &mut self,
+        example: NavigationExample,
+    ) {
+        let (sequence, panel) = match example {
+            NavigationExample::Accordion => ("ACCORDION", Target::Accordion),
+            NavigationExample::Breadcrumb => ("BREADCRUMB", Target::Breadcrumb),
+            NavigationExample::Collapsible => ("COLLAPSIBLE", Target::Collapsible),
+            NavigationExample::Dock => ("DOCK", Target::Dock),
+            NavigationExample::GridLayout => ("GRID_LAYOUT", Target::GridLayout),
+            NavigationExample::GroupBox => ("GROUP_BOX", Target::GroupBox),
+            NavigationExample::Resizable => ("RESIZABLE", Target::Resizable),
+            NavigationExample::Separator => ("SEPARATOR", Target::Separator),
+            NavigationExample::Shell => ("SHELL", Target::Shell),
+            NavigationExample::Sidebar => ("SIDEBAR", Target::Sidebar),
+            NavigationExample::StatusBar => ("STATUS_BAR", Target::StatusBar),
+            NavigationExample::Tabs => ("TABS", Target::Tabs),
+            NavigationExample::Welcome => ("WELCOME", Target::Welcome),
+            NavigationExample::RevealTabFocus => ("REVEAL_TAB_FOCUS", Target::RevealTabFocus),
+        };
+        let card = self.driver.find_navigation_card(example);
+        let mut detail = Err("The route never opened the component".to_owned());
+        let mut readings = Vec::new();
+        for step in sample_steps(sequence)
+            .iter()
+            .skip_while(|s| s.action != Action::Enter(Target::CategoryNavigation))
+            .skip(1)
+        {
+            self.follow(step.action).await;
+            if step.action == Action::Enter(panel) {
+                detail = self.driver.show_navigation_example(example);
+            }
+            self.save(step.observations).await;
+            readings.push((step.observations, std::mem::take(&mut self.saved)));
+        }
+        self.driver.finish_navigation_example(example);
+        self.visit = Some(super::Visit {
+            card,
+            example: detail,
+            readings,
+        });
+        self.save(&[Observation::Focused(panel)]).await;
     }
 }

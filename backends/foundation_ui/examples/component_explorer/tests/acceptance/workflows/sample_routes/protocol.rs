@@ -105,6 +105,7 @@ pub(crate) enum Target {
     ChartUpdate,
     ChartVisitSummary,
     Collapsible,
+    CollapsibleOrder,
     CollapsibleInner,
     CollapsibleInnerContent,
     CollapsibleOuter,
@@ -346,4 +347,27 @@ pub(crate) enum Visual {
 pub(crate) trait VisualRoutes: SampleRoutes {
     fn reveal_card(&mut self, component: Visual) -> Result<(), String>;
     fn reveal_example(&mut self, component: Visual) -> Result<(), String>;
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum NavigationExample {
+    Accordion,
+    Breadcrumb,
+    Collapsible,
+    Dock,
+    GridLayout,
+    GroupBox,
+    Resizable,
+    Separator,
+    Shell,
+    Sidebar,
+    StatusBar,
+    Tabs,
+    Welcome,
+    RevealTabFocus,
+}
+pub(crate) trait NavigationRoutes: VisualRoutes {
+    fn find_navigation_card(&mut self, example: NavigationExample) -> Result<(), String>;
+    fn show_navigation_example(&mut self, example: NavigationExample) -> Result<(), String>;
+    fn finish_navigation_example(&mut self, example: NavigationExample);
 }

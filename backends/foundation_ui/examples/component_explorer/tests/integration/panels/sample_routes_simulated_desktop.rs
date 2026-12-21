@@ -47,93 +47,6 @@ const LANGUAGE: &[ComponentRoute] = &[
     },
 ];
 
-const NAVIGATION: &[ComponentRoute] = &[
-    ComponentRoute {
-        card: "Accordion",
-        sequence: "ACCORDION",
-        panel: Target::Accordion,
-        control: "accordion-accessible",
-    },
-    ComponentRoute {
-        card: "Breadcrumb",
-        sequence: "BREADCRUMB",
-        panel: Target::Breadcrumb,
-        control: "breadcrumb-documents",
-    },
-    ComponentRoute {
-        card: "Collapsible",
-        sequence: "COLLAPSIBLE",
-        panel: Target::Collapsible,
-        control: "collapsible-outer",
-    },
-    ComponentRoute {
-        card: "Dock",
-        sequence: "DOCK",
-        panel: Target::Dock,
-        control: "dock-bottom",
-    },
-    ComponentRoute {
-        card: "GridLayout",
-        sequence: "GRID_LAYOUT",
-        panel: Target::GridLayout,
-        control: "grid-layout-edit",
-    },
-    ComponentRoute {
-        card: "GroupBox",
-        sequence: "GROUP_BOX",
-        panel: Target::GroupBox,
-        control: "group-box-notices",
-    },
-    ComponentRoute {
-        card: "Resizable",
-        sequence: "RESIZABLE",
-        panel: Target::Resizable,
-        control: "resizable-divider",
-    },
-    ComponentRoute {
-        card: "Separator",
-        sequence: "SEPARATOR",
-        panel: Target::Separator,
-        control: "separator-docs",
-    },
-    ComponentRoute {
-        card: "Shell",
-        sequence: "SHELL",
-        panel: Target::Shell,
-        control: "shell-events",
-    },
-    ComponentRoute {
-        card: "Sidebar",
-        sequence: "SIDEBAR",
-        panel: Target::Sidebar,
-        control: "sidebar-notes",
-    },
-    ComponentRoute {
-        card: "StatusBar",
-        sequence: "STATUS_BAR",
-        panel: Target::StatusBar,
-        control: "status-bar-end",
-    },
-    ComponentRoute {
-        card: "Tabs",
-        sequence: "TABS",
-        panel: Target::Tabs,
-        control: "tabs-details",
-    },
-    ComponentRoute {
-        card: "Welcome",
-        sequence: "WELCOME",
-        panel: Target::Welcome,
-        control: "welcome-open",
-    },
-    ComponentRoute {
-        card: "RevealTabFocus",
-        sequence: "REVEAL_TAB_FOCUS",
-        panel: Target::RevealTabFocus,
-        control: "reveal-tab-focus-field-14",
-    },
-];
-
 #[valtron_test]
 fn language_component_routes_draw_and_restore_each_card_in_one_session() {
     block_on_future_scoped(async {
@@ -142,9 +55,15 @@ fn language_component_routes_draw_and_restore_each_card_in_one_session() {
 }
 
 #[valtron_test]
+// Keep the desktop on this thread while the same window receives every action.
 fn navigation_component_routes_draw_and_restore_each_card_in_one_session() {
     block_on_future_scoped(async {
-        visit_components("navigation", NAVIGATION).await;
+        for server in [false, true] {
+            crate::sample_workflows::routes::navigation(crate::sample_workflows::SampleSteps::new(
+                &mut crate::simulated_sample_routes::gallery_session(server).await,
+            ))
+            .await;
+        }
     });
 }
 
