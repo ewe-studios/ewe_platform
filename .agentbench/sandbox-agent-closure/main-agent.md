@@ -550,3 +550,7 @@ Worker fix_doctor confirms audit 50887156858 remains fourth. Issues 2923 and 292
 ## 134 · active
 
 Worker fix_doctor confirms that full audit 50887156858 remains fourth. Two jobs remain on the earlier push. Linux job 157080643280 reproduces Calendar issue 2912 and Button issue 2913. Dark Tower does not respond. Worker doctor_scope confirms that pull request 2910 awaits Rust analysis and three Valtron checks. Issue 447 still lacks a successful workspace update. Keep external checks pending.
+
+## 135 · active
+
+Worker fix_doctor records the Linux Todo browser replay failure in issue 2926. Full audit 50887156858 remains pending. Dark Tower does not respond. Worker doctor_scope confirms that the Rust build passes on pull request 2910. CodeQL analysis and three Valtron checks remain pending. Issue 447 has no new Cargo result. Keep external checks pending.
