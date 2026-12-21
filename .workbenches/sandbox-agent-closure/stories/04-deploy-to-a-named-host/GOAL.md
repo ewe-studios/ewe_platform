@@ -5,4 +5,4 @@ The first travel test uses a Mac and Dark Tower.
 The same command can deploy a compatible program to another registered host.
 Success means the developer receives the expected service response on the requesting client.
 
-[Story](STORY.md) · [Specification](../../../../specifications/100-sandbox-hosts-and-deployment/requirements.md)
+[Story](STORY.md) · [Specification](../../../../specifications/completed/100-sandbox-hosts-and-deployment/requirements.md)

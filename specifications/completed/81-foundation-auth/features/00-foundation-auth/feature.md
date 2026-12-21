@@ -4,7 +4,7 @@ description: "Signed secrets (v1 and v2), operator key files (proof of concept),
 status: "completed"
 priority: "high"
 depends_on: ["specifications/completed/86-auth-primitives", "specifications/completed/87-mutual-tls", "specifications/completed/80-platform-prerequisites"]
-part_of: "specifications/83-agent-rpc-serving-system/agent-rpc-architecture.md"
+part_of: "specifications/completed/83-agent-rpc-serving-system/agent-rpc-architecture.md"
 estimated_effort: "large"
 created: 2026-10-27
 last_updated: 2026-11-23

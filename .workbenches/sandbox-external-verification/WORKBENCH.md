@@ -3,7 +3,7 @@
 **Status:** Pending.
 
 The owner transfers two outstanding proofs from the [sandbox closure workbench](../sandbox-agent-closure/WORKBENCH.md).
-The [original acceptance record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#specification-100-acceptance-on-20-december-2026) defines the scope.
+The [original acceptance record](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#specification-100-acceptance-on-20-december-2026) defines the scope.
 Both tasks are independent.
 
 | Task | State | Required result |

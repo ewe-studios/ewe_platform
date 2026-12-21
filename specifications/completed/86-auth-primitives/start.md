@@ -14,7 +14,7 @@ created: 2026-11-15
    secrets, the key files and the provider set; it does not own the blocks of this spec.
 3. Read `../87-mutual-tls/requirements.md` section 4. The mTLS provider implements the
    `ClientAuth` trait of this specification.
-4. Read `../../77-foundation-platform-sandbox/features/00-contract/feature.md` section 6.10 and
+4. Read `../77-foundation-platform-sandbox/features/00-contract/feature.md` section 6.10 and
    `features/02-control-plane-core/feature.md` section 6.10. They are the two places that
    delete their own secret type and bearer parser.
 5. Read `backends/foundation_auth/src/shared/types.rs`, `shared/middleware.rs`,

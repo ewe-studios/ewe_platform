@@ -2182,7 +2182,7 @@ The final Linux run includes the guest, operator, installer and Cloudflare profi
 The same-name workload check verifies both saved owner routes and independent cleanup.
 Agent model completion needs a separate proof through the agent service.
 Use separate agent storage and deterministic model routes for both projects.
-See the [personal agent prerequisites](../83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026).
+See the [personal agent prerequisites](../completed/83-agent-rpc-serving-system/progress.md#hosted-personal-agent-prerequisites-on-20-december-2026).
 
 The native paired runner uses each disposable Worker's saved owner profile and verifies its exact Access application.
 Distinct model replies check routing. The exact prompt and answer history check upstream state isolation.
