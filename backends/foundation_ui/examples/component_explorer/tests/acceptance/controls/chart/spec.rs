@@ -180,6 +180,37 @@ pub(super) fn returning_to_preview<D: super::protocol::ChartGallery>(mut gallery
     gallery.then_preview_tuesday_reads(7);
 }
 
+pub(super) fn replay_family<D: ChartPanel>(mut chart: GallerySteps<D>, example: Example) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_replay_the_visible_example(example);
+    chart.then_the_replay_arrow_leads_on_the_fixed_toolbar();
+    chart.then_the_chart_keeps_its_values_and_position();
+    chart.then_the_drawing_and_labels_repeat_the_opening();
+}
+
+pub(super) fn replay_after_scrolling<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_replay_away_from_products_and_return();
+    chart.then_the_replay_arrow_leads_on_the_fixed_toolbar();
+    chart.then_the_chart_keeps_its_values_and_position();
+    chart.then_the_drawing_and_labels_repeat_the_opening();
+}
+
+pub(super) fn replay_without_motion<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_replay_with_reduced_motion(Example::Radar);
+    chart.then_replay_finishes_immediately();
+    chart.when_i_replay_with_reduced_motion(Example::PieWithLabels);
+    chart.then_replay_finishes_immediately();
+    chart.when_i_replay_with_reduced_motion(Example::BarFromLeft);
+    chart.then_replay_finishes_immediately();
+    chart.when_i_replay_with_reduced_motion(Example::Annual(AnnualReport::Year2025));
+    chart.then_replay_finishes_immediately();
+}
+
 pub(super) fn replay<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.given_i_open_the_chart_detail();
     chart.given_signups_and_devices_have_settled();

@@ -1843,3 +1843,12 @@ The measured panel is 608 points wide. Visitors and the last Orders card each fi
 The local and signed desktop checks pass. The separate preview still updates Tuesday and returns to seven visits.
 The checks read mounted text and layout bounds. Narrow text clipping remains a separate check.
 All eight desktop checks and strict Clippy pass on the Mac.
+
+## Check Replay across chart families • 21 December 2026
+
+- [Issue 2868](https://github.com/ewe-studios/ewe_platform/issues/2868) tracks the moving radar grid.
+- [Issue 2869](https://github.com/ewe-studios/ewe_platform/issues/2869) tracks the early label display.
+- Both modes reproduce all four failures in the [Replay checks](stories/102-chart/checks/04-acceptance/replay.md#compare-the-chart-families).
+- The candidate keeps the grid fixed. It shares the start time between each named drawing and its labels.
+- Both modes pass 16 Replay checks each. The corrected leader color and opacity checks pass in both modes.
+- Strict lint, formatting, scenario structure, story coverage and reference checks pass. Compare the live rendering separately.

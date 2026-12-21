@@ -1568,3 +1568,11 @@ The review found two incomplete trend sentences. It also found different punctua
 Compare each complete headline with its own note. Read both below the plot while the row is visible.
 A missing separator can leave every card in order. Measure the paint between groups to detect it.
 A layout box cannot show whether a long caption ends in an ellipsis. Check the rendered letters separately.
+
+## Follow the first visible drawing frame • 21 December 2026
+
+- The original radial transform moved all six spokes and four rings to the profile center.
+- A label can precede the drawing in the layout. Both need the same start time, plot name and Replay cycle.
+- A clock that starts at registration can finish before an offscreen chart comes into view.
+- Check the position and data while the drawing changes. A settled screenshot alone cannot show a missing fade.
+- A leader line finishes with 85 of 255 opacity levels. The text finishes at 255. Check each separately.

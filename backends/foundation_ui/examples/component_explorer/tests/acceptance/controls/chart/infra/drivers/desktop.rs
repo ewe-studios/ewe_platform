@@ -135,6 +135,7 @@ impl SimulatedChart {
 
 mod captions;
 mod devices;
+mod families;
 mod replay;
 mod ribbons;
 use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
@@ -311,6 +312,13 @@ impl ChartPanel for SimulatedChart {
         }
         self.host.redraw();
         Ok([initial, self.captions()?])
+    }
+    fn replay_visible_chart(
+        &mut self,
+        example: Example,
+        motion: Motion,
+    ) -> Result<crate::chart::protocol::FamilyPlayback, String> {
+        self.play_visible(example, motion)
     }
     fn replay_control(&mut self) -> Option<ReplayControl> {
         self.toolbar()

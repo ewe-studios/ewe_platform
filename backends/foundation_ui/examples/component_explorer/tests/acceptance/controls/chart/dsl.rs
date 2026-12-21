@@ -281,6 +281,7 @@ pub(crate) struct GallerySteps<D> {
     round: Option<super::protocol::RoundCard>,
     daily: Option<super::protocol::DailyVisits>,
     visitor_guide: Option<super::protocol::VisitorGuide>,
+    family: Option<(Example, super::protocol::FamilyPlayback)>,
     playback: Option<replay::Playback>,
     opening: Option<super::protocol::Opening>,
     first: Option<String>,
@@ -324,6 +325,7 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             prices: None,
             daily: None,
             visitor_guide: None,
+            family: None,
             playback: None,
             opening: None,
             first: None,
@@ -496,6 +498,7 @@ fn expected_flow(report: AnnualReport, flow: Flow) -> &'static str {
 
 mod geometry;
 
+mod families;
 mod replay;
 
 mod bar_details;

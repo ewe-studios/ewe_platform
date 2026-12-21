@@ -82,6 +82,19 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             format!("draw-{kind} draw-cycle-{generation}{guide}").into(),
         ));
     }
+    if let Some((_, classes)) = tree
+        .attributes
+        .iter_mut()
+        .find(|(key, _)| key.name() == Some("class"))
+    {
+        if classes
+            .as_ref()
+            .split_ascii_whitespace()
+            .any(|class| class.starts_with("draw-with-"))
+        {
+            *classes = format!("{} draw-cycle-{generation}", classes.as_ref()).into();
+        }
+    }
     for child in &mut tree.children {
         animate(child, generation);
     }

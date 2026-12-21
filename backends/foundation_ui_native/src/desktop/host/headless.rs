@@ -85,6 +85,13 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Return the opacity passed to the named text element in this frame.
+    #[must_use]
+    pub fn label_opacity(&self, name: &str) -> Option<f32> {
+        self.0
+            .read(|surface, _| surface.label_opacities.borrow().get(name).copied())
+    }
+
     /// Read the drawing width inside its reveal mask before the enclosing viewport clips it.
     #[must_use]
     pub fn plot_paint_width(&self, plot: &str) -> Option<Pixels> {

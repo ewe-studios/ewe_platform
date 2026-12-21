@@ -482,3 +482,25 @@ Check the translated text in both desktop modes. Keep editing in the separate vi
 8. Prove the old description and a missing rule fail. Restore the rule before checking the final source.
 9. Compare the [monthly trends and Signups punctuation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L803-L888) with cards 10 and 13.
 10. Read every displayed control under the detail, including controls without names. Preserve the preview actions on the catalog.
+
+### Check Replay across chart families (#2804)
+
+Use the [family references](../checks/04-acceptance/replay.md#compare-the-chart-families) and the [motion rules](../features/03-story.md#follow-replay-across-chart-families).
+Find [RotateCw](../../../design/kit-icons/rotate-cw.svg) before Replay in the fixed toolbar.
+
+1. Open Chart in each desktop mode. Bring the target chart into view. Let it finish drawing.
+2. Record its data, drawing, position, scroll offset and toolbar. Choose Replay with the pointer.
+3. Compare the first frame, both intermediate frames and the settled drawing with the opening frame.
+4. Check the circular sweep, fixed radar grid, expanding profiles and left-to-right drawing masks.
+5. Include line, area, intraday and candle examples. Keep the earlier bar, device and annual checks.
+6. Keep all four parts of each daily stack visible during the entire sequence.
+
+[Issue 2868](https://github.com/ewe-studios/ewe_platform/issues/2868) covers radar. Compare every ring and spoke while the profile grows.
+[Issue 2869](https://github.com/ewe-studios/ewe_platform/issues/2869) covers value, pie and flow label opacity.
+Use each named drawing's first visible frame. Start a new clock for each Replay.
+Match the [label comparison](../checks/04-acceptance/replay.md#label-opacity) in both modes.
+Check immediate completion with reduced motion. Keep static plots and unrelated text unchanged.
+
+Scroll away from Top Products before Replay. Wait one second before returning.
+Check the bars start at zero on first view. Leave after 250 milliseconds and return at 500 milliseconds.
+Check the same drawing cycle continues. Verify the value labels follow the bars throughout.

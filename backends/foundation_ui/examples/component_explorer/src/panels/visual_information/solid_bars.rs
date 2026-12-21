@@ -257,7 +257,7 @@ impl Series {
             );
             let price = if regional { "$" } else { "" };
             let text = format!("{price}{}", compact(row.amount));
-            let label = foundation_ui_runtime::html! {<Text id={format!("{key}-value")} class="solid-value">{text}</Text>};
+            let label = foundation_ui_runtime::html! {<Text id={format!("{key}-value")} class={format!("solid-value draw-with-{id}-plot")}>{text}</Text>};
             let extent = format!(
                 "{:.4}%",
                 100. * f64::from(row.amount) / f64::from(self.limit)

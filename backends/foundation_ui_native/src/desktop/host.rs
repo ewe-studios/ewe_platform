@@ -767,6 +767,9 @@ struct Surface {
     external_links: ExternalLinks,
     exports: Exports,
     open_link: Option<LinkOpener>,
+    drawing_clocks: drawing::Clocks,
+    #[cfg(feature = "desktop-headless-tests")]
+    label_opacities: std::cell::RefCell<BTreeMap<String, f32>>,
     #[cfg(feature = "desktop-headless-tests")]
     painted_plots: drawing::PaintedPlots,
     #[cfg(feature = "desktop-headless-tests")]
@@ -853,6 +856,9 @@ impl Surface {
             external_links: BTreeMap::new(),
             exports: BTreeMap::new(),
             open_link: None,
+            drawing_clocks: drawing::Clocks::default(),
+            #[cfg(feature = "desktop-headless-tests")]
+            label_opacities: std::cell::RefCell::default(),
             #[cfg(feature = "desktop-headless-tests")]
             painted_plots: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
@@ -1895,6 +1901,9 @@ impl Render for Surface {
         self.measured_bounds.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.checked_control_disabled.borrow_mut().clear();
+        self.drawing_clocks.begin_frame();
+        #[cfg(feature = "desktop-headless-tests")]
+        self.label_opacities.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.painted_plots.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
@@ -3429,6 +3438,16 @@ fn element_content(
             label = label.a11y_synthetic_children(move |builder| {
                 set_live_region_accessibility(builder.parent_node(), priority);
             });
+        }
+        if let Some(value) = surface.drawing_clocks.label_opacity(node, cx) {
+            label = label.opacity(value);
+        }
+        #[cfg(feature = "desktop-headless-tests")]
+        if let Some(name) = node.name() {
+            surface
+                .label_opacities
+                .borrow_mut()
+                .insert(name.to_owned(), label.style().opacity.unwrap_or(1.));
         }
         return Some(selectable_text::render(
             label,

@@ -58,3 +58,69 @@ The full summary contains the reading table for assistive technology.
 
 [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) still covers label placement, other series and pointer behavior.
 The measurements do not verify every caption, label fade, color or chart shape.
+
+## Compare the chart families
+
+[RotateCw](../../../../design/kit-icons/rotate-cw.svg) appears before Replay.
+Use [page one](../../../../design/explorer-review/reference/light/13-chart.jpg) for Visitors and the circular charts.
+Use [page two](../../../../design/explorer-review/reference/light/13-chart-page2.jpg) for the radar grid and profiles.
+Check [Signups and all eight device stacks](../../../../design/explorer-review/reference/light/13-chart-page4.jpg).
+Compare [monthly lines](../../../../design/explorer-review/reference/light/13-chart-page11.jpg) and [area plots](../../../../design/explorer-review/reference/light/13-chart-page13.jpg).
+Check [prices and candles](../../../../design/explorer-review/reference/light/13-chart-page15.jpg) and [annual reports](../../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+
+Keep the toolbar stationary before and after scrolling. Choose the visible control.
+At 250 and 500 milliseconds, compare each drawing with the [specified progress](../../features/03-story.md#follow-replay-across-chart-families).
+Compare data and plot positions at each frame. Check the final drawing after one second.
+
+### Label opacity
+
+Use the [regional pie and fixed radar grid](../../../../design/explorer-review/reference/light/13-chart-page2.jpg),
+[bar values](../../../../design/explorer-review/reference/light/13-chart-page7.jpg) and [flow captions](../../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+The Kit files `pie_chart.rs`, `bar_chart.rs` and `sankey_chart.rs` set the opacity.
+The outer text and leader lines start fading in at 70% of the pie sweep.
+Bar values and flow captions follow drawing progress. Reduced motion immediately shows all labels.
+
+| Elapsed milliseconds | Bar and flow | Outer pie text | Leader alpha byte |
+| --- | ---: | ---: | ---: |
+| 0 | 0 | 0 | 0 |
+| 250 | 0.6836 | 0 | 0 |
+| 500 | 0.9375 | 0.7917 | 67 |
+| 1000 | 1 | 1 | 85 |
+
+The [shared chart](../../../../../../backends/foundation_ui/src/components/charts/mod.rs#L581) sets the final line color to `0x88888855`.
+Alpha measures opacity from 0 to 255. Multiply 85 by the outer text opacity and discard the fractional part.
+Keep the red, green and blue channels at 136 each.
+
+### Original failures on 21 December 2026
+
+The local and signed in-process desktop modes both rejected the original renderer.
+All eight failures use the original gallery from `f51cb2aa5` and the new observations.
+
+| Check name | Original first frame |
+| --- | --- |
+| `replay_amounts` | The Top Products value has full opacity. |
+| `replay_captions` | The annual report caption has full opacity. |
+| `replay_radar` | Six spokes and four rings collapse to the same center at (481, 795.5). |
+| `replay_sweep` | The regional label has full opacity before its sector appears. |
+
+Check `replay_visitors`, `replay_line`, `replay_area`, `replay_intraday` and `replay_candles` for the left-to-right drawing masks.
+Check `replay_after_scrolling` for the first visible frame and the return after a second scroll.
+Check `replay_without_motion` for immediate completion of all three fades and the radar profile.
+
+### Desktop results on 21 December 2026
+
+The local and signed in-process desktop modes each pass 16 Replay checks.
+Both modes use the same product code. The tests use simulated time and the desktop renderer.
+The first test run expected full opacity on the leader lines. That check confused the text with its line.
+The corrected check measures each color and opacity separately. Both affected cases pass again in each mode.
+
+| Check group | Local | Signed server |
+| --- | ---: | ---: |
+| Visitors, line, area, intraday and candles | 5 | 5 |
+| Pie sweep, radar profile, bar amounts and flow captions | 4 | 4 |
+| Offscreen restart and reduced motion across four examples | 2 | 2 |
+| Existing stack, cash, scroll and reduced motion checks | 5 | 5 |
+
+The checks compare the leading icon, toolbar position, visible data and scroll position.
+The eight device stacks keep all four segments. The radar grid keeps all six spokes and four rings.
+The headless checks do not replace the [live visual comparison](check.md).

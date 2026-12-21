@@ -369,6 +369,11 @@ pub(crate) trait ChartPanel: ChartGallery {
     fn view_candles(&mut self) -> Result<Vec<CandleLabel>, String>;
     fn scroll_to_reports(&mut self) -> Result<AnnualPair, String>;
     fn compare_captions(&mut self) -> Result<[ChartCaptions; 2], String>;
+    fn replay_visible_chart(
+        &mut self,
+        example: Example,
+        motion: Motion,
+    ) -> Result<FamilyPlayback, String>;
     fn replay_control(&mut self) -> Option<ReplayControl>;
     fn settle(&mut self, chart: Example, motion: Motion) -> Result<ReplayFrame, String>;
     fn replay(&mut self, chart: Example) -> Result<ReplayFrame, String>;
@@ -565,8 +570,41 @@ pub(crate) trait ChartGeometry: ChartPanel {
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Motion {
+    ReturnToChart,
     Normal,
     Reduced,
+}
+
+pub(crate) struct FamilyPlayback {
+    pub original: ReplayControl,
+    pub settled: FamilyFrame,
+    pub frames: Vec<FamilyFrame>,
+}
+pub(crate) struct FamilyFrame {
+    pub control: ReplayControl,
+    pub position: (f32, f32, f32),
+    pub summary: String,
+    pub drawing: FamilyDrawing,
+    pub opacity: Vec<f32>,
+}
+#[derive(Debug, PartialEq)]
+pub(crate) enum FamilyDrawing {
+    Reveal {
+        fraction: f32,
+        dates: usize,
+        future: Option<f32>,
+    },
+    Sweep {
+        starts: Vec<f32>,
+        leaders: Vec<[u8; 4]>,
+    },
+    Radial {
+        distances: Vec<f32>,
+        grid: Vec<Vec<(f32, f32)>>,
+    },
+    Columns {
+        lengths: Vec<f32>,
+    },
 }
 
 #[derive(Debug, PartialEq)]

@@ -51,8 +51,8 @@ This comparison checks source assertions. It does not record passing tests.
 
 | Working gallery mapping | Examples |
 | --- | ---: |
-| Covered | 91 |
-| Partial | 5 |
+| Covered | 95 |
+| Partial | 1 |
 | Missing | 0 |
 
 Both [base checks](../../features/01-base.md#independent-input-examples) now cover their examples.

@@ -17,6 +17,7 @@ mod flow;
 mod guide;
 mod sector;
 mod stack;
+pub(super) use entrance::Clocks;
 pub(super) use guide::prune;
 pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
 
@@ -52,7 +53,7 @@ pub(super) fn render(
     let labels = captions::Labels::new(node, surface, dark, guides.as_ref());
     let ribbons = flow::RibbonStyle::new(node, surface, dark, selected.as_ref());
     let grid = drawing_tint(node, surface, dark, "drawing-grid-color");
-    let entrance = entrance::Entrance::new(node, drawing);
+    let entrance = entrance::Entrance::new(node, drawing, &surface.drawing_clocks);
     let inset = bar_shading::plot_inset(node, surface, dark);
     let shading = bar_shading::Shading::new(node, surface, dark, selected.as_ref());
     let drawing = Arc::clone(drawing);
@@ -81,6 +82,9 @@ pub(super) fn render(
                         sector::highlight(original, selected.as_ref(), bounds.size.width);
                     stack::constrain(&mut mark, bounds.size.width, limit);
                     let color = mark_color(&mark, tint, grid, ribbons.as_ref());
+                    let color = frame
+                        .as_ref()
+                        .map_or(color, |frame| frame.color(&mark.name, color));
                     if let Some(layout) = &layout {
                         layout.place(mark.to_mut());
                     }
@@ -101,14 +105,7 @@ pub(super) fn render(
                             #[cfg(feature = "desktop-headless-tests")]
                             if let Some(name) = name.as_ref() {
                                 let width = clip.map_or(bounds.size.width, |m| m.bounds.size.width);
-                                record_path(
-                                    &measured,
-                                    name,
-                                    mark.name.clone(),
-                                    points,
-                                    color,
-                                    width,
-                                );
+                                record_path(&measured, name, &mark, points, color, width);
                             }
                         }
                         Err(error) => {
@@ -117,7 +114,7 @@ pub(super) fn render(
                     }
                 }
                 if let Some(labels) = &labels {
-                    labels.paint_masked(bounds, clip, window, cx);
+                    labels.paint_fading(bounds, clip, window, cx);
                 }
                 if let Some(datum) = selected.as_ref() {
                     let positions = guide::paint(window, bounds, datum, dark);
@@ -145,13 +142,13 @@ pub(super) fn render(
 fn record_path(
     measured: &PaintedPlots,
     plot: &str,
-    mark: String,
+    mark: &DrawingMark,
     points: Vec<Point<Pixels>>,
     color: u32,
     paint_width: Pixels,
 ) {
     measured.borrow_mut().insert(
-        (plot.to_owned(), mark),
+        (plot.to_owned(), mark.name.clone()),
         PaintedMark {
             points,
             color: Some(color),
@@ -180,6 +177,10 @@ fn record_guide(
     );
 }
 
+fn grid_mark(name: &str) -> bool {
+    name.contains("-ring-") || name.contains("-axis-")
+}
+
 fn mark_color(
     mark: &DrawingMark,
     tint: Option<u32>,
@@ -190,8 +191,7 @@ fn mark_color(
         return ink;
     }
 
-    if let Some(ink) = grid.filter(|_| mark.name.contains("-ring-") || mark.name.contains("-axis-"))
-    {
+    if let Some(ink) = grid.filter(|_| grid_mark(&mark.name)) {
         return ink;
     }
     tint.map_or(mark.color, |rgb| (rgb & 0xFFFF_FF00) | (mark.color & 0xFF))
@@ -208,6 +208,7 @@ fn drawing_path(
     bounds: Bounds<Pixels>,
     frame: Option<&entrance::Frame>,
 ) -> (PathBuilder, Vec<Point<Pixels>>) {
+    let frame = frame.filter(|animation| animation.moves(&mark.name));
     let mut path = mark_path(mark, bounds);
     let mut points = Vec::new();
     for command in &mark.commands {

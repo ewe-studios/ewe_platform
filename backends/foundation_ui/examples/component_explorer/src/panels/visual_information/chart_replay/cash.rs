@@ -14,7 +14,7 @@ impl CashFlow {
         let style = if positive { "cash-gain" } else { "cash-loss" };
         self.shades
             .push(if positive { 0x16a3_4aff } else { 0xdc26_26ff });
-        let amount = foundation_ui_runtime::html! {<Text id={format!("{name}-value")} class={format!("cash-value {style}")}>{text.to_owned()}</Text>};
+        let amount = foundation_ui_runtime::html! {<Text id={format!("{name}-value")} class={format!("cash-value {style} draw-with-chart-bar-negative-plot")}>{text.to_owned()}</Text>};
         let tick = foundation_ui_runtime::html! {<Text id={format!("{name}-month")} class="cash-month">{month.to_owned()}</Text>};
         // Each quarter of the plot represents ten thousand dollars.
         let (above, below) = if positive {

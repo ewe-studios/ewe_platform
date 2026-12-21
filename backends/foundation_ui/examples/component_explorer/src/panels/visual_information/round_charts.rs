@@ -127,7 +127,7 @@ fn round(
             };
             foundation_ui_runtime::html! {
                 <Stack class={position}>
-                    <Text id={format!("{id}-{index}-label")} class={style}>{row.name.clone()}</Text>
+                    <Text id={format!("{id}-{index}-label")} class={format!("{style} draw-with-{id}-plot draw-late")}>{row.name.clone()}</Text>
                 </Stack>
             }
         } else {
