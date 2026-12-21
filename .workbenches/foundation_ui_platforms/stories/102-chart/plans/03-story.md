@@ -72,3 +72,19 @@ Compare the [dark opening](../../../design/explorer-review/reference/dark/13-cha
 The older count in the locked feature summary omits examples. Keep the feature unchanged and check every scenario.
 Reject extra controls, missing periods, incorrect data, clipped cards and an incomplete final row.
 The final row of bars at two columns contains one full-width Orders card.
+
+## Replay verification on 21 December 2026
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers the approved Replay action.
+Kit `chart_story.rs` lines 1692–1708 change the drawing generation and retain the gallery scroll handle.
+[Opening](../../../design/explorer-review/reference/light/13-chart.jpg) and [last pair](../../../design/explorer-review/reference/light/13-chart-page17.jpg) show the fixed action.
+[Device stack and Signups](../../../design/explorer-review/reference/light/13-chart-page4.jpg) show the unchanged stack beside the growing bars.
+[Cash flow](../../../design/explorer-review/reference/light/13-chart-page7.jpg) shows the shared zero line.
+Use the [clockwise arrow](../../../design/kit-icons/rotate-cw.svg) before Replay.
+
+1. Prove that the current panel lacks the visible Replay action in both desktop modes.
+2. Keep the action above the scroll view. Change only the drawing generation on activation.
+3. Extend desktop drawing with optional timed reveals. Leave unmarked drawings and the device stack unchanged.
+4. Use the desktop animation clock and [family motion rules](../features/03-story.md#follow-replay-across-chart-families).
+5. Read painted marks before activation and at 250, 500 and 1000 milliseconds. Check reduced motion separately.
+6. Compare values and positions before and after activation. Keep the editable preview separate.

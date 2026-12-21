@@ -15,8 +15,9 @@ enum Mark {
     Fill,
     CurrentMonday,
     Current,
+    January,
+    June,
     Monday,
-    Tuesday,
     MondayBand,
     TuesdayBand,
     Series,
@@ -42,8 +43,9 @@ fn mark_name(example: Example, mark: Mark) -> String {
         Mark::Fill => "current-fill",
         Mark::CurrentMonday => "current-mon",
         Mark::Current => "current",
+        Mark::January => "jan",
+        Mark::June => "jun",
         Mark::Monday => "mon",
-        Mark::Tuesday => "tue",
         Mark::MondayBand => "mon-band-1",
         Mark::TuesdayBand => "tue-band-1",
         Mark::Series => "series",
@@ -283,10 +285,10 @@ impl ChartGeometry for SimulatedChart {
             line_corners: inspect(Example::RadarWithLines, Mark::Current)?.len(),
             line_filled: false,
         };
-        let rounded_detail = inspect(Example::RoundedBar, Mark::Monday)?.len();
+        let rounded_detail = inspect(Example::RoundedBar, Mark::January)?.len();
         let bars = bar_styles(&mut inspect)?;
-        let negative = match inspect(Example::NegativeBar, Mark::Tuesday)?.as_slice() {
-            [a, b, ..] => direction(b.x - a.x, false),
+        let negative = match inspect(Example::NegativeBar, Mark::June)?.as_slice() {
+            [a, b, ..] => direction(b.y - a.y, true),
             _ => Direction::Flat,
         };
         let gradient_corners = inspect(Example::PerBarGradient, Mark::TuesdayBand)?.len();

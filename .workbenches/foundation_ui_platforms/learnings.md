@@ -1334,3 +1334,9 @@ Send the public page name without a signature on first contact. The server valid
 An empty signature still requests verification. This caused three test failures until the fixture omitted the signature.
 The restart check delays an old reply. The new page stays visible after that reply arrives.
 The desktop binary contains its native theme. Restart the desktop when that theme changes.
+
+## Chart Replay on 21 December 2026
+
+A named scroll view can still lack a retained handle. Six motion checks first fail with `Missing offset`.
+Keep the Replay button outside the view and retain the scroll position when the panel content changes.
+The lower scroll limit can put a plot above the viewport. Check visibility before using a drawing measurement.

@@ -121,3 +121,56 @@ pub(super) fn returning_to_preview<D: super::protocol::ChartGallery>(mut gallery
     gallery.when_i_return_to_the_gallery();
     gallery.then_preview_tuesday_reads(7);
 }
+
+pub(super) fn replay<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_signups_and_devices_have_settled();
+    chart.when_i_choose_replay();
+    chart.then_signups_start_from_zero();
+    chart.when_a_quarter_second_passes();
+    chart.then_signups_reach(0.6836);
+    chart.when_a_quarter_second_passes();
+    chart.then_signups_reach(0.9375);
+    chart.when_half_a_second_passes();
+    chart.then_all_columns_return();
+}
+
+pub(super) fn replay_reduced_motion<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_revenue_with_reduced_motion();
+    chart.when_i_choose_replay();
+    chart.then_all_columns_return();
+}
+
+pub(super) fn replay_cash_flow<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_cash_flow_has_settled();
+    chart.when_i_choose_replay();
+    chart.when_half_a_second_passes();
+    chart.then_losses_extend_downward();
+    chart.when_half_a_second_passes();
+    chart.then_all_columns_return();
+    chart.then_losses_extend_downward();
+}
+
+pub(super) fn replay_at_the_final_pair<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_both_statements_are_visible();
+    chart.when_i_choose_replay();
+    chart.then_both_statements_are_revealed_to(0.);
+    chart.when_half_a_second_passes();
+    chart.then_both_statements_are_revealed_to(0.9375);
+    chart.when_half_a_second_passes();
+    chart.then_both_statements_are_revealed_to(1.);
+}
+
+pub(super) fn replay_at_the_bottom<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_the_last_card_is_visible();
+    chart.when_i_choose_replay();
+    chart.then_the_last_card_keeps_its_position_and_values();
+    chart.when_half_a_second_passes();
+    chart.then_the_last_card_keeps_its_position_and_values();
+    chart.when_half_a_second_passes();
+    chart.then_the_last_card_keeps_its_position_and_values();
+}

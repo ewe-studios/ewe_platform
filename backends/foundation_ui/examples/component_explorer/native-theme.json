@@ -1499,6 +1499,9 @@
     "color": ["#243754", "#e0e9fa"],
     "font-size": ["15", "15"]
   },
+  "chart-toolbar": {"fill-width": ["true", "true"], "justify-content": ["end", "end"], "padding-right": ["16", "16"], "padding-top": ["16", "16"], "padding-bottom": ["16", "16"]},
+  "chart-action": {"width": ["80", "80"], "height": ["24", "24"], "padding": ["0", "0"], "background": ["#FFFFFF", "#171717"], "border-width": ["1", "1"], "border-radius": ["6", "6"], "border-color": ["#E5E5E5", "#404040"]},
+  "chart-action-ink": {"font-size": ["14", "14"], "color": ["#171717", "#FAFAFA"]},
   "explorer-chart-cases": {
     "fill-width": ["true", "true"],
     "min-width": ["0", "0"],

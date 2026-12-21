@@ -164,7 +164,7 @@ impl<D: ChartGeometry> GallerySteps<D> {
             assert_eq!(bars.shaded, expected);
             assert!(bars.band_corners >= 3);
         }
-        assert_eq!(styles.negative, Direction::Left);
+        assert_eq!(styles.negative, Direction::Down);
         assert_eq!(styles.narrow, Ordering::Less);
         assert_eq!(styles.wide, Ordering::Greater);
         assert_eq!(styles.wick_shift, Ordering::Greater);

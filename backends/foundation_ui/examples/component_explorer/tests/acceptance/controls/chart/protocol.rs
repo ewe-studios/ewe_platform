@@ -167,6 +167,14 @@ pub(crate) struct Weeks {
     pub unchanged: Option<bool>,
 }
 pub(crate) trait ChartPanel: ChartGallery {
+    fn replay_control(&mut self) -> Option<ReplayControl>;
+    fn settle(&mut self, chart: Example, motion: Motion) -> Result<ReplayFrame, String>;
+    fn replay(&mut self, chart: Example) -> Result<ReplayFrame, String>;
+    fn advance(
+        &mut self,
+        chart: Example,
+        elapsed: std::time::Duration,
+    ) -> Result<ReplayFrame, String>;
     fn prepare_guide(&mut self, example: Example) -> Result<bool, String>;
     fn navigate(&mut self, example: Example, key: GuideKey) -> Guide;
     fn read_flow(
@@ -300,4 +308,37 @@ pub(crate) trait ChartGeometry: ChartPanel {
     fn arrange_cards(&mut self, width: GalleryWidth) -> Result<Layout, String>;
     fn view_report(&mut self, year: AnnualReport) -> Result<Report, String>;
     fn browse_styles(&mut self) -> Result<Styles, String>;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Motion {
+    Normal,
+    Reduced,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct ReplayControl {
+    pub label: Option<String>,
+    pub icon: Option<String>,
+    pub icon_leads: bool,
+    pub center: (f32, f32),
+}
+#[derive(Debug)]
+pub(crate) struct ReplayFrame {
+    pub control: ReplayControl,
+    pub offset: f32,
+    pub location: (f32, f32),
+    pub summary: String,
+    pub columns: Vec<f32>,
+    pub reports: Vec<Statement>,
+    pub stack: Vec<f32>,
+    pub total: Option<String>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Statement {
+    pub summary: String,
+    pub location: (f32, f32),
+    pub width: f32,
+    pub revealed: f32,
 }
