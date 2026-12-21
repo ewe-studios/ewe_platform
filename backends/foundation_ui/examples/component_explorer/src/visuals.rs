@@ -165,6 +165,10 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/ban.svg"),
     ),
     (
+        "/explorer-media/chevrons-up-down.svg",
+        include_bytes!("../web/explorer-media/chevrons-up-down.svg"),
+    ),
+    (
         "/explorer-media/circle-check.svg",
         include_bytes!("../web/explorer-media/circle-check.svg"),
     ),

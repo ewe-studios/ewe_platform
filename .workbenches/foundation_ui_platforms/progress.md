@@ -1,5 +1,17 @@
 # Progress
 
+## Bubble desktop on 20 December 2026
+
+The [Bubble audit](stories/78-bubble/plans/03-story.md#desktop-audit-for-issue-2592) confirms one reply in the published panel.
+Three workers implement the ten gallery sections, shared controls and acceptance checks for [issue 2592](https://github.com/ewe-studios/ewe_platform/issues/2592).
+
+All 87 native checks and five shared checks pass. Tab and Shift-Tab show the focused button in long rows.
+
+The desktop gallery has all ten Bubble sections. The editable preview keeps its own reaction count and Reset action.
+
+All 76 Explorer checks pass. The story check reports no problems. Both desktop windows connect to the same server on port 8191.
+The Mac session is locked. Compare the live images, browser launch and accessible tooltip before closing the review.
+
 ## Breadcrumb desktop on 20 December 2026
 
 All 80 native tests and four shared checks pass. The simulated frames start at rows 203 and 359. All 30 path checks pass.

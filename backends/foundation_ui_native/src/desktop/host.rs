@@ -775,6 +775,7 @@ struct Surface {
     active_layer: Option<u32>,
     tabs_were_narrow: bool,
     tab_scroll_positions: BTreeMap<u32, usize>,
+    reveal: tabs_focus::Reveal,
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
     requested_form_focus: Option<u32>,
     time_entry: form_input::TimeEntry,
@@ -860,6 +861,7 @@ impl Surface {
             active_layer: None,
             tabs_were_narrow: false,
             tab_scroll_positions: BTreeMap::new(),
+            reveal: tabs_focus::Reveal::default(),
             scroll_handles: BTreeMap::new(),
             requested_form_focus: None,
             time_entry: form_input::TimeEntry::default(),
@@ -1208,12 +1210,12 @@ impl Surface {
         } else {
             window.focus_next(cx);
         }
-        if let Some((region, row)) = self
+        if let Some((id, (region, row))) = self
             .focused_node(window)
-            .and_then(|id| self.view.focus_reveal_target(id))
+            .and_then(|id| self.view.focus_reveal_target(id).map(|target| (id, target)))
         {
             if let Some(handle) = self.scroll_handles.get(&region.id()) {
-                handle.scroll_to_item(row);
+                self.reveal.show(handle, row, id);
                 cx.notify();
             }
         }
@@ -1897,7 +1899,13 @@ impl Render for Surface {
         self.viewport_requests.retain(|id, _| scrolls.contains(id));
         self.tab_scroll_positions
             .retain(|id, _| scrolls.contains(id));
+        self.reveal = tabs_focus::Reveal::default();
         for id in scrolls {
+            if let Some(region) =
+                find_node_id(self.view.root(), id).filter(|node| node.tracks_focus_reveal())
+            {
+                self.reveal.collect(region);
+            }
             let handle = self.scroll_handles.entry(id).or_insert_with(|| {
                 let handle = gpui::ScrollHandle::new();
                 if let Some(row) = find_node_id(self.view.root(), id)
@@ -3081,11 +3089,13 @@ fn element_content(
             if time_tab_stop.is_some() {
                 button = button.role(Role::SpinButton).aria_value(text.to_owned());
             }
-            let tab_stop = time_tab_stop
-                .or_else(|| form_input::calendar_tab_stop(surface.view.root(), node))
-                .or(tab_group_stop)
-                .or_else(|| collection_input::tree_tab_stop(surface.view.root(), node))
-                .unwrap_or(true);
+            button = surface.reveal.track(node.id(), button);
+            let tab_stop = !super::keyboard::has_class(node, "skip-tab")
+                && time_tab_stop
+                    .or_else(|| form_input::calendar_tab_stop(surface.view.root(), node))
+                    .or(tab_group_stop)
+                    .or_else(|| collection_input::tree_tab_stop(surface.view.root(), node))
+                    .unwrap_or(true);
             button = button
                 .track_focus(&handle.clone().tab_stop(tab_stop))
                 .focus_visible(|style| style.border_color(gpui::rgb(0x0041_69E1)));
@@ -3152,12 +3162,28 @@ fn element_content(
             let key_reference = reference.to_owned();
             let file_row = super::keyboard::has_class(node, "tree-file-row");
             let selected = node.tab_selected() == Some(true);
+            let on_press = super::keyboard::has_class(node, "activate-on-press");
+            if on_press {
+                let action = click_reference.clone();
+                let input = click_event.clone();
+                button = button.on_mouse_down(
+                    gpui::MouseButton::Left,
+                    cx.listener(move |view, _, window, cx| {
+                        view.focus_node(input.node_id, window, cx);
+                        view.activate(action.clone(), input.clone(), window, cx);
+                    }),
+                );
+            }
             button = button
                 .cursor_pointer()
                 .focusable()
-                .on_click(cx.listener(move |view, _, window, cx| {
-                    view.activate(click_reference.clone(), click_event.clone(), window, cx);
-                }))
+                .on_click(
+                    cx.listener(move |view, click: &gpui::ClickEvent, window, cx| {
+                        if !on_press || !matches!(click, gpui::ClickEvent::Mouse(_)) {
+                            view.activate(click_reference.clone(), click_event.clone(), window, cx);
+                        }
+                    }),
+                )
                 .on_key_down(
                     cx.listener(move |view, key: &gpui::KeyDownEvent, window, cx| {
                         if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
@@ -3286,6 +3312,9 @@ fn element_content(
             .role(Role::Label)
             .aria_label(node.label().unwrap_or(text).to_owned())
             .aria_value(text.to_owned());
+        if super::keyboard::has_class(node, "hover-tooltip") {
+            label = label.role(Role::Tooltip);
+        }
         if super::keyboard::has_class(node, "breadcrumb-location") {
             label = breadcrumb_item(label.role(Role::ListItem), node);
         }

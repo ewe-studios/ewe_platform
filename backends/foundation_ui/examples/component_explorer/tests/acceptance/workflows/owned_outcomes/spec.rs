@@ -215,10 +215,10 @@ macro_rules! owned_workflow_examples {
             }
             BUBBLE(Frames) {
                 _ => Activate(Panel(PanelName::Bubble)), [],
-                reacting_keeps_the_reaction_control_available =>
-                    Activate(BubbleReact), [Shown(BubbleReact, true)],
-                resetting_the_bubble_restores_the_message =>
-                    Activate(BubbleReset), [Shown(BubbleMessage, true)],
+                expanding_the_review_shows_the_menu_advice =>
+                    Activate(BubbleDisclosure), [Text(BubbleDisclosure, "Show less"), Text(BubbleAdvice, "Update the menu focus token separately from its pointer hover state.")],
+                collapsing_the_review_keeps_the_opening_line =>
+                    Activate(BubbleDisclosure), [Text(BubbleDisclosure, "Show more"), Shown(BubbleAdvice, false), Text(BubbleReview, "The accessibility review found two focus states that need more contrast.")],
             }
             CLIPBOARD(Frames) {
                 _ => Activate(Panel(PanelName::Clipboard)), [],

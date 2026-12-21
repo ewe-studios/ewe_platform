@@ -17,6 +17,7 @@ pub const MEDIA_FILES: &[&str] = &[
     "refresh-cw.svg",
     "ban.svg",
     "circle-check.svg",
+    "chevrons-up-down.svg",
     "play.svg",
     "spinner.svg",
     "triangle-alert.svg",

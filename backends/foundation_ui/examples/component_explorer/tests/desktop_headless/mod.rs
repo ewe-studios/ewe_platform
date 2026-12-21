@@ -31,6 +31,10 @@ mod badge_integration;
 mod breadcrumb;
 #[path = "../integration/panels/breadcrumb_simulated_desktop.rs"]
 mod breadcrumb_integration;
+#[path = "../acceptance/controls/bubble/mod.rs"]
+mod bubble;
+#[path = "../integration/panels/bubble_simulated_desktop.rs"]
+mod bubble_integration;
 #[path = "../acceptance/controls/button/mod.rs"]
 mod button;
 #[path = "../integration/panels/button_simulated_desktop.rs"]
@@ -151,6 +155,8 @@ mod simulated_avatar;
 mod simulated_badge;
 #[path = "../infra/simulated_breadcrumb.rs"]
 mod simulated_breadcrumb;
+#[path = "../infra/simulated_bubble.rs"]
+mod simulated_bubble;
 #[path = "../infra/simulated_button.rs"]
 mod simulated_button;
 #[path = "../infra/simulated_button_variants.rs"]

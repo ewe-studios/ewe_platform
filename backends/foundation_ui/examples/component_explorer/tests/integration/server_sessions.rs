@@ -30,6 +30,7 @@ use super::named;
 mod attachment;
 mod badge;
 mod breadcrumb;
+mod bubble;
 mod editors;
 mod live;
 

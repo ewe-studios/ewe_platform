@@ -63,7 +63,36 @@ pub(super) fn place_inline<E: Styled>(
     dark: bool,
     direction: DesktopDirection,
 ) -> E {
+    let rtl = direction == DesktopDirection::RightToLeft;
+    let element = match value(node, utilities, "align-self", dark) {
+        Some("start") if rtl => element.self_end(),
+        Some("end") if !rtl => element.self_end(),
+        Some("start" | "end") => element.self_start(),
+        Some("center") => element.self_center(),
+        _ => element,
+    };
+    let inset = |key| {
+        value(node, utilities, key, dark)
+            .and_then(signed_points)
+            .unwrap_or_default()
+    };
     let element = match value(node, utilities, "position", dark) {
+        Some("absolute-bottom-end") => {
+            let layer = element.absolute().bottom(inset("bottom"));
+            if rtl {
+                layer.left(inset("right"))
+            } else {
+                layer.right(inset("right"))
+            }
+        }
+        Some("absolute-top-start") => {
+            let layer = element.absolute().top(inset("top"));
+            if rtl {
+                layer.right(inset("left"))
+            } else {
+                layer.left(inset("left"))
+            }
+        }
         Some("absolute-fill") => element.absolute().top_0().left_0().size_full(),
         Some("absolute-end") => {
             let top = value(node, utilities, "top", dark)
