@@ -9,6 +9,15 @@
 | [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | List both hosted projects with their saved registrations. | Both lists succeed without another sign-in. | [Both protected updates](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-alias-only-project-update-on-21-december-2026) pass. Both projects retain the previous version. |
 | [Host availability](../../.agentbench/sandbox-agent-closure/workers/host_availability.md) | Check access to Dark Tower and the existing offsite client. | Dark Tower times out on its management and container connections. | Physical Windows and an enrolled offsite client remain unavailable. |
 
+### Hosted recovery after publication
+
+The first disposable deployment confirms publication. Resume then fails because the control plane lacks a verified workload name.
+The worker removes that candidate after its receipt expires. The fixed Worker verifies the pending receipt before it returns the name.
+The second task resumes from the confirmed publication. The client records nine events. The control plane records five events.
+One selection completes the task. The service returns the expected text. A second read preserves both event lists.
+The provider confirms removal of both temporary workloads.
+[Hosted task recovery](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-task-recovery-on-21-december-2026) · [Issue #2791](https://github.com/ewe-studios/ewe_platform/issues/2791)
+
 ### Cloudflare release packages
 
 Stable Cargo verifies the current network library, Workers and Deployment packages together in a private registry.

@@ -2153,3 +2153,16 @@ The provider readback checks the exact previous active version and all existing 
 The alias-only command needs neither the owner email nor a new browser sign-in.
 A new plane still requires the owner email.
 [Protected update guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md)
+
+
+## Reconcile a confirmed provider publication
+
+The hosted task records the published Worker before the client starts selection.
+A client interruption can leave the client Running and the control plane Waiting.
+The control plane requires the verified workload name when it authorizes task-bound activation.
+The receipt status supplies its name when the owner and receipt identifier are verified.
+An expired receipt and an unbound upload cannot authorize the task.
+The 600-second receipt admission period also limits how long recovery can wait for a new Worker build.
+An expired candidate needs confirmed provider settlement and explicit cleanup of its exact receipt.
+A fresh disposable task verifies the corrected path. Both writers retain their prior events and complete once.
+[Receipt authorization fix](https://github.com/ewe-studios/ewe_platform/issues/2791) · [Typed error follow-up](https://github.com/ewe-studios/ewe_platform/issues/2794)

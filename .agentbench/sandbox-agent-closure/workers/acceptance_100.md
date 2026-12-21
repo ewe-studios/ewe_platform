@@ -21,3 +21,9 @@ Evidence: specifications/100-sandbox-hosts-and-deployment/progress.md
 ## 3 · active
 
 The owner requests continued verification. Check the current hosted results and resume available work for specification 100.
+
+## 4 · active
+
+Both protected projects accept the repair for #2791. The hosted interrupted upload resumes on the same publication. The service returns the expected response. Both temporary workloads are absent. Check cancellation and competing claims.
+
+Evidence: specifications/100-sandbox-hosts-and-deployment/progress.md

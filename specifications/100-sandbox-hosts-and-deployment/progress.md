@@ -3157,7 +3157,7 @@ A repeat read advances only the client revision, from 10 to 11 on each project.
 Both event sequences, the remote revision, and the single server list result stay the same.
 No temporary Worker, container, or workload is created. The task records remain available.
 
-This verifies hosted list synchronization. Hosted interrupted publication, recovery claims, and cancellation remain separate checks.
+This verifies hosted list synchronization. The 21 December check also verifies interrupted publication and a recovery claim. Hosted cancellation and concurrent recovery claims remain separate checks.
 [Hosted list history guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
 
 
@@ -3201,7 +3201,7 @@ Ordinary workload commands already use the saved alias.
 
 On both existing Workers, `b701efb0d` verifies ordinary List history on a matching Mac operator.
 The repeat read advances only the client revision. Both event sequences and the remote revision stay the same.
-The test preserves both projects and creates no temporary resources. Hosted interrupted publication and recovery claims remain separate.
+The list test preserves both projects and creates no temporary resources. The hosted recovery check on 21 December verifies an interrupted publication and recovery claim.
 [Hosted history record](#hosted-list-task-history-on-20-december-2026) · [Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
 
 
@@ -3255,3 +3255,53 @@ The Worker tag, namespace bindings, exposure, container, image, Access applicati
 The saved registrations still work. Both authenticated lists are empty.
 No new browser sign-in, project, or temporary workload is needed for this update.
 [Protected update guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) · [Saved-alias issue](https://github.com/ewe-studios/ewe_platform/issues/2763)
+
+
+### Hosted task recovery on 21 December 2026
+
+The Mac operator uses preview revision `ebcc2d45f`. The project uses its saved owner registration.
+The two temporary workloads use different names and a synthetic JavaScript response.
+A controlled client interruption follows the durable event that confirms provider publication.
+The first attempt records five client events and two control plane events. The remote state is Waiting.
+Resume initially returns Unauthorized after it obtains a recovery claim.
+The control plane requires the workload name to authorize the Select step.
+Its pending receipt status omits that name even when the saved receipt identifier and owner agree.
+The corrected Worker returns the name only for an active receipt with its exact verified identifier.
+A foreign or unbound receipt cannot supply task authority.
+The local Workerd check fails before the fix and passes after it. All 16 native workload tests pass.
+[Workload receipt issue](https://github.com/ewe-studios/ewe_platform/issues/2791) · [Worker runtime fixture](../../infrastructure/sandbox_worker/test/task-history.mjs)
+
+The first receipt approaches its admission deadline while the corrected Worker builds.
+The operator waits for the provider write to settle and uses the exact saved receipt for explicit cleanup.
+A repeat cleanup finds no candidate. The exact provider script settings request returns status 404.
+The first project's authenticated list is empty.
+
+The corrected Worker uses the same project, owner registration, and existing bindings.
+The second disposable task is interrupted after its first confirmed provider publication.
+The client is Running and the control plane is Waiting, with five and two events.
+Run the original supported recovery commands using that task identifier.
+
+```sh
+ewe_sandbox tasks show "$TASK_ID" --host edge
+ewe_sandbox tasks resume "$TASK_ID" --host edge
+ewe_sandbox tasks show "$TASK_ID" --host edge
+ewe_sandbox deploy fetch --host edge --name "$WORKLOAD" /
+ewe_sandbox stop --host edge --name "$WORKLOAD"
+ewe_sandbox deploy cleanup --host edge --name "$WORKLOAD"
+ewe_sandbox list --host edge
+```
+
+Both writers reach Completed. The client retains nine events and the control plane retains five events.
+Two client observations identify the same verified publication. One control plane Select event confirms selection.
+The recovery claim is released. The service returns the exact synthetic text.
+A repeat read preserves both event streams and the remote revision 16. The client revision advances from 26 to 27.
+Stop and Cleanup remove the exact selected workload. The authenticated list is empty.
+The exact provider script settings request returns status 404.
+The earlier interrupted task remains in history. The second task also remains in history.
+The hosted check covers recovery after a confirmed upload. Hosted cancellation and competing claims remain separate.
+The local fixture rejects the wrong claim without changing the remote recovery state.
+Both approved control planes receive the tested Worker fix through their saved aliases.
+Both keep their previous Worker versions, exact resource identities, and owner policies. Both authenticated lists are empty.
+Strict lint passes for the full native operator with Cloudflare and the locked WebAssembly Worker.
+The separate minimal native Cloudflare lint warning is tracked under [#2798](https://github.com/ewe-studios/ewe_platform/issues/2798).
+[Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) · [Typed error follow-up](https://github.com/ewe-studios/ewe_platform/issues/2794)
