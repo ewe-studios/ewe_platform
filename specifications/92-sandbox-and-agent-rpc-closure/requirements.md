@@ -9,7 +9,8 @@ Defence Industries Association of Europe (ASD), the owner of the STE standard AS
 
 Status on 21 December 2026: **acceptance remains open**.
 The [acceptance ledger](acceptance.md) records evidence for features 00 to 17.
-The full master audit, current credentialed tests, and remaining high-severity issues keep the spec open.
+Sixteen of the 18 features meet their acceptance conditions.
+The full master audit and remaining high-severity issues keep the spec open.
 The workstreams of the completed features live in
 [`specifications/96-issue-workstreams/`](../96-issue-workstreams/README.md).
 
@@ -94,8 +95,9 @@ happens when they are absent (the test prints the reason and returns).
 - The full `check.yaml` run with `packages=all` is green on `master`, including
   `sandbox-cloudflare` and `sandbox-e2e`.
 - The Cloudflare live test runs against the owner's account and records its date and result.
-- The AWS KMS and GCP KMS tests pass against the real services in a manual workflow, and the
-  Vault test passes in the normal run.
+- The AWS and GCP key service tests pass against the real services, and the Vault test passes in the normal run.
+  On 21 December 2026, the owner accepts the [four live tests from 28 November](progress.md#feature-04-result-2026-11-28).
+  A manual hosted repeat becomes an [optional check](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/task.md#optional-hosted-key-service-check).
 - The WebCrypto sealer has a runtime test in the browser job.
 - #908 part (b) lands: the DST `TestWorld` uses the real registry, and 32 seeds give the same
   trace twice.
@@ -111,8 +113,8 @@ happens when they are absent (the test prints the reason and returns).
   success, and #1283 is closed (feature 10).
 - The combined landing is green on every required check (feature 11).
 - #1409, #1463 and #1478 are closed (feature 12).
-- The AWS and GCP KMS backends have emulator tests on every pull request and live tests nightly
-  (feature 13).
+- The AWS and GCP KMS backends have emulator tests on every relevant pull request.
+  The nightly workflow runs live tests when the owner provides credentials (feature 13).
 - The client reaches a TLS h2 endpoint, and #1223 is closed (feature 14).
 - Every open high-severity issue outside the authentication lane is closed (feature 15).
 

@@ -260,3 +260,11 @@ The check keeps the Git source revisions and limits the update to the operator l
 The [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837/artifacts/17405344151) contains the review patch.
 [Issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) meets the approved hosted check condition.
 [Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) still requires a successful workspace Dependabot run.
+
+
+## Optional hosted key service check
+
+The owner accepts the four real local key service tests on 28 November 2026 for specification 92 Feature 00.
+The [execution record](../../../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-04-result-2026-11-28) confirms the tests and resource cleanup.
+The manual hosted check remains optional. It does not block acceptance of Feature 00.
+No secret changes or workflow dispatch form part of this closure.

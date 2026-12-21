@@ -1,6 +1,7 @@
 # Spec 92 Progress: closing specs 77 and 83
 
-**Current status, 21 December 2026.** See the [acceptance review and open gates](acceptance.md).
+**Current status, 21 December 2026.** Sixteen of 18 features meet their acceptance conditions.
+Features 11 and 15 remain open. See the [acceptance review](acceptance.md).
 
 _Historical checkpoint: 29 November 2026._
 
@@ -3440,8 +3441,9 @@ The local candidate checks do not change published versions.
 ## Merged acceptance review on 21 December 2026
 
 The review uses merged master `e13b25c6f` and the linked execution records.
-The [acceptance ledger](acceptance.md) records 15 of 18 original feature rows as verified.
-Feature 00 needs the manual hosted real-key-service receipt. Features 11 and 15 keep their original gates open.
+At this review, 15 of 18 feature rows have evidence for the original acceptance conditions.
+Feature 00 still requires a manual hosted receipt at this point. See the subsequent owner decision below.
+Features 11 and 15 keep their original gates open.
 The native Google Cloud gRPC check and hosted two-agent repeat stay open as later verification work.
 
 The manual full master audit is canceled before any job starts.
@@ -3485,3 +3487,19 @@ The [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/ru
 [Issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) meets the approved hosted check condition.
 [Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) still requires a successful workspace Dependabot run.
 Feature 15 still needs the workspace dependency check and all remaining high-severity issue fixes.
+
+## Accept the live key service receipt on 21 December 2026
+
+The owner accepts the four live tests from 28 November 2026 for Feature 00.
+The two Amazon Web Services (AWS) tests and two Google Cloud Platform (GCP) tests pass with teardown.
+The AWS keys enter PendingDeletion and their aliases are absent.
+The Google Cloud key versions are destroyed. The ring and key entries remain.
+[Execution receipt](#feature-04-result-2026-11-28)
+
+The manual hosted repeat becomes optional automation. The [follow-up record](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/task.md#optional-hosted-key-service-check) keeps the credential prerequisites.
+The latest nightly run skips both live tests. No manual hosted run has occurred.
+[Nightly result](https://github.com/ewe-studios/ewe_platform/actions/runs/50607782218/job/156156998524)
+
+Sixteen of the 18 features meet the approved acceptance conditions.
+Features 11 and 15 remain open for the full hosted audit and high-severity issues, including #447.
+The later native Google Cloud live test [#2362](https://github.com/ewe-studios/ewe_platform/issues/2362) and two-agent hosted repeat [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) remain separate.

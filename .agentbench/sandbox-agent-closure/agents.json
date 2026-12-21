@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 515,
+  "revision": 518,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1956,7 +1956,7 @@
       "role": "worker",
       "assignment": "Complete specification 92 against its agreed requirements and verify each feature against the merged source. Record checks and unresolved dependencies.",
       "status": "blocked",
-      "revision": 9,
+      "revision": 10,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1978,9 +1978,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Complete specification 100 against its agreed requirements and verify each feature against the merged source. Record checks and unresolved dependencies.",
-      "status": "blocked",
-      "revision": 7,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 8,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-agent-closure",
@@ -1992,8 +1992,7 @@
       "worktree_name": "sandbox-agent-closure",
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
-      "harness": "codex",
-      "blocker": "specifications/100-sandbox-hosts-and-deployment/progress.md"
+      "harness": "codex"
     },
     "host_availability": {
       "name": "host_availability",
@@ -2030,9 +2029,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 153,
-    "last_event": 98,
-    "reviewed_through": 98,
+    "sequence": 154,
+    "last_event": 99,
+    "reviewed_through": 99,
     "remaining_work": "blocked",
     "events": []
   },
@@ -2043,7 +2042,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 107,
+    "revision": 108,
     "resume_required": true,
     "pending": false,
     "history": [

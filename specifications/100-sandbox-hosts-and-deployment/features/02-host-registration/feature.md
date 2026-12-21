@@ -1,6 +1,6 @@
 # Register and pair a host
 
-**Status:** Native local enrollment, restart, and selective revocation pass. The outside-network reconnect remains open. [Current acceptance record](../../progress.md#specification-100-acceptance-on-20-december-2026).
+**Status:** Current scope closes on 21 December 2026. Native local enrollment, restart, and selective revocation pass. The owner transfers outside-network reconnect verification to the [external verification workbench](../../../../.workbenches/sandbox-external-verification/WORKBENCH.md). [Current acceptance record](../../progress.md#current-scope-closure-on-21-december-2026).
 
 Host registration uses the shared [deployment storage plan](../../deployment-storage.md).
 Discovery saves a local alias and verified identity. It does not save secrets.

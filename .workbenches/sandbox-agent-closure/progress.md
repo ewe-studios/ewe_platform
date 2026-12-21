@@ -14,8 +14,9 @@
 [Pull request #2761](https://github.com/ewe-studios/ewe_platform/pull/2761) merges at `e13b25c6f`. All 88 files match the reviewed source.
 [Hosted operator check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) passes on master. Both Linux graphs resolve before and after the registry update.
 The [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837/artifacts/17405344151) meets the approved review requirement for #2577. [Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) remains open.
-The [acceptance record](../../specifications/92-sandbox-and-agent-rpc-closure/acceptance.md) verifies 15 of 18 original feature conditions.
-Feature 00 needs a manual hosted test of both cloud key services.
+The [acceptance record](../../specifications/92-sandbox-and-agent-rpc-closure/acceptance.md) verifies 16 of 18 original feature conditions.
+The owner accepts the [four live local key service tests](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-04-result-2026-11-28) from 28 November for Feature 00.
+The [hosted key service check](tasks/06-release-and-safety/task.md#optional-hosted-key-service-check) is optional.
 Feature 11 needs a successful full master run. The previous full run ends before any job starts.
 Feature 15 needs the dependency checks and the remaining high-severity issue closures.
 
@@ -24,8 +25,9 @@ Feature 15 needs the dependency checks and the remaining high-severity issue clo
 The [owner identity review](../../specifications/100-sandbox-hosts-and-deployment/progress.md#owner-identity-acceptance-review-on-21-december-2026) verifies the four identity combinations locally.
 Two hosted projects verify owner isolation and deployment. Both use saved registrations.
 The local Worker verifies competing server claims. Two hosted commands verify the client write lock.
-Features 03 through 07 have verification independent of physical Windows and offsite access.
-Feature 08 stays deferred. Keep the physical Windows check and the offsite reconnect separate.
+The [Spec 100 closure record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#current-scope-closure-on-21-december-2026) closes Features 01 through 07 in the current scope. Feature 08 stays deferred.
+The owner transfers physical Windows installation and authenticated outside-network access to the [pending external verification workbench](../sandbox-external-verification/WORKBENCH.md).
+72 assignments are complete. The specification 92 acceptance assignment remains blocked on Features 11 and 15.
 
 ### Hosted recovery after publication
 

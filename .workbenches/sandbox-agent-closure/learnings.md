@@ -585,3 +585,12 @@ A missing client response leaves the provider outcome unknown. Recovery must ver
 An authenticated workload list confirms access to the control plane.
 The provider can still fail during the account check before an update.
 Record each check separately. Keep a saved registration when a browser callback times out.
+
+
+## Acceptance scope on 21 December 2026
+
+The owner accepts four real local key service tests from 28 November for specification 92 Feature 00.
+The optional hosted test remains available. It does not block this feature.
+Features 11 and 15 remain open.
+The owner transfers physical Windows installation and authenticated outside-network verification to the [pending external verification workbench](../sandbox-external-verification/WORKBENCH.md).
+Specification 100 closes its current scope for Features 01 through 07. Feature 08 remains deferred.

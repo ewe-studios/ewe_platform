@@ -442,3 +442,7 @@ Pull request #2761 merges. Follow-up #2801 separates verified features from exte
 ## 107 · active
 
 Run 50722186837 passes both linked Linux targets on master. Issue #2577 closes. The root dependency check in #447 remains open.
+
+## 108 · active
+
+The owner accepts the existing live key checks. Specification 100 closes its current scope. Two external checks move to the pending sandbox-external-verification workbench. Specification 92 retains Features 11 and 15.

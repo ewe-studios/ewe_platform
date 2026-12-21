@@ -2189,3 +2189,16 @@ The approved plan removes obsolete identity keys without migration.
 The shared task claim fixture verifies independent competing claims. The hosted same-client run verifies the local operation lock and one remote selection.
 Physical Windows and offsite authenticated access remain separate acceptance records.
 [Identity acceptance review](progress.md#owner-identity-acceptance-review-on-21-december-2026)
+
+
+## External acceptance transfer
+
+The owner separates physical Windows and outside-network verification from this release scope.
+The public Windows package passes signature and checksum verification on the Mac.
+Physical Windows installation and operation still need a physical client and an available Dark Tower host.
+The previous outside-network attempt did not reach the Tower listener.
+The transferred check needs an approved inbound route and an enrolled client on an independent network.
+The [External verification workbench](../../.workbenches/sandbox-external-verification/WORKBENCH.md) retains both conditions and their evidence.
+The local competing-claim test and hosted same-client test cover the current recovery scope.
+An additional hosted independent-client test needs a second verified registration for the same owner.
+Feature 08 remains deferred.

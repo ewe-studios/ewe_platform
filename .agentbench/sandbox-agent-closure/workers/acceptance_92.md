@@ -53,3 +53,9 @@ The owner requests independent closure. Review the remaining requirements and se
 Fifteen original feature conditions pass. Features 00, 11 and 15 need hosted key checks, full master checks and high-severity issue closure. The first operator check starts from master.
 
 Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md
+
+## 10 · blocked
+
+The owner accepts the four live key service tests from November. Hosted execution becomes optional. Sixteen of 18 original conditions pass. Feature 11 needs a full master run. Feature 15 needs issue #447 and remaining high-severity fixes outside authentication.
+
+Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md
