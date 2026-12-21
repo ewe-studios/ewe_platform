@@ -3806,3 +3806,12 @@ The debug operator returns status 1 with an empty profile on Apple silicon.
 The package script passes the Bash syntax check.
 Dark Tower does not answer. The Mac has less than one gigabyte of available build storage.
 The Linux jail and Windows package checks remain open. No public release changes.
+
+[Pull request 2831](https://github.com/ewe-studios/ewe_platform/pull/2831) merges both repairs.
+The owner defers [hosted package verification](../../.workbenches/sandbox-external-verification/tasks/03-hosted-package-checks/task.md). No owner decision remains open.
+The two package checks do not change the acceptance count.
+
+## Feature 11 full audit on 21 December 2026
+
+GitHub reports [the full master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50857140823) at `5e2be4db` as canceled.
+Feature 11 remains open. It does not depend on external verification task 03.
