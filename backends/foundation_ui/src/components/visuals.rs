@@ -710,6 +710,9 @@ pub struct BarChart {
     origin: BarOrigin,
     fill: BarFill,
     rounded: bool,
+    shades: Vec<u32>,
+    axis_maximum: i64,
+    tip_radii: Option<[f32; 2]>,
 }
 
 impl BarChart {
@@ -727,6 +730,9 @@ impl BarChart {
             origin: BarOrigin::Left,
             fill: BarFill::Solid,
             rounded: false,
+            shades: Vec::new(),
+            axis_maximum: 0,
+            tip_radii: None,
         }
     }
 
@@ -736,6 +742,30 @@ impl BarChart {
         self.origin = origin;
         self.fill = fill;
         self.rounded = rounded;
+        self
+    }
+
+    /// Repeat the given red, green, blue and alpha colors in category order.
+    /// An empty list keeps the default sign colors.
+    #[must_use]
+    pub fn with_bar_palette(mut self, shades: Vec<u32>) -> Self {
+        self.shades = shades;
+        self
+    }
+
+    /// Extend the positive axis to at least this value. Never clip larger values.
+    #[must_use]
+    pub fn with_axis_maximum(mut self, maximum: i64) -> Self {
+        self.axis_maximum = maximum;
+        self
+    }
+
+    /// Round only the free ends of solid bars. The radii are fractions of the
+    /// drawing length and breadth. Full corner rounding takes precedence.
+    #[must_use]
+    pub fn with_round_tips(mut self, length: f32, breadth: f32) -> Self {
+        self.tip_radii = (length.is_finite() && breadth.is_finite() && length > 0. && breadth > 0.)
+            .then_some([length, breadth]);
         self
     }
 
@@ -754,7 +784,13 @@ impl BarChart {
         );
         set_text(&mut summary, self.summary.clone());
         let minimum = values.iter().map(|bar| bar.value).min().unwrap_or(0).min(0);
-        let maximum = values.iter().map(|bar| bar.value).max().unwrap_or(0).max(0);
+        let maximum = values
+            .iter()
+            .map(|bar| bar.value)
+            .max()
+            .unwrap_or(0)
+            .max(self.axis_maximum)
+            .max(0);
         for bar in values {
             set_text(&mut summary, ". ".into());
             set_text(&mut summary, bar.label.clone());
@@ -818,7 +854,10 @@ fn bar_marks(chart: &BarChart, values: &[BarValue], scale: LinearScale) -> Vec<D
         variants::BarGeometry {
             start: [zero, (row + 0.2) / count],
             end: [coordinate(end), (row + 0.8) / count],
-            color: if bar.value < 0 {
+            tip_radii: chart.tip_radii,
+            color: if let Some(index) = index.checked_rem(chart.shades.len()) {
+                chart.shades[index]
+            } else if bar.value < 0 {
                 0xBC49_3AFF
             } else {
                 0x3574_B9FF

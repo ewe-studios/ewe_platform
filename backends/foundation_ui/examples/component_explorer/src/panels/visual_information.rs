@@ -37,6 +37,7 @@ mod carousel_gallery;
 mod chart_card;
 mod chart_replay;
 mod round_charts;
+mod solid_bars;
 pub(crate) use chart_replay::chart_toolbar;
 
 #[path = "image.rs"]
@@ -974,16 +975,16 @@ fn chart<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
     } else {
         7
     };
+    if detail {
+        let mut gallery = chart_families(tuesday);
+        chart_replay::animate(&mut gallery, state.chart_generation);
+        return gallery;
+    }
     let signed = BarChart::new("chart-signed", "chart-visit-summary", "Daily visits").render(&[
         BarValue::new("chart-monday", "Monday", 4),
         BarValue::new("chart-tuesday", "Tuesday", i64::from(tuesday)),
         BarValue::new("chart-adjustment", "Adjustment", -3),
     ]);
-    if detail {
-        let mut gallery = chart_families(tuesday, signed);
-        chart_replay::animate(&mut gallery, state.chart_generation);
-        return gallery;
-    }
     let update = b::<SERVER>(
         "Chart",
         "update",
@@ -1000,7 +1001,7 @@ fn chart_group(first: &str, cards: Vec<Html>) -> Html {
     foundation_ui_runtime::html! { <Stack id={id} class="explorer-chart-cases" axis="horizontal">{cards}</Stack> }
 }
 
-fn chart_families(tuesday: u32, signed: Html) -> Html {
+fn chart_families(tuesday: u32) -> Html {
     let stacked = chart_group("area-stacked", vec![visitors_card()]);
     let pies = pie_charts();
     let radars = chart_group(
@@ -1012,7 +1013,7 @@ fn chart_families(tuesday: u32, signed: Html) -> Html {
             radar_card("radar-lines-only", RadarStyle::LinesOnly, tuesday),
         ],
     );
-    let bars = bar_cards(tuesday, signed);
+    let bars = bar_cards(tuesday);
     let lines = chart_group(
         "line",
         vec![
@@ -1193,8 +1194,8 @@ fn radar_card(key: &str, style: RadarStyle, tuesday: u32) -> Html {
     chart_card(key, radar.render(&series))
 }
 
-fn bar_cards(tuesday: u32, signed: Html) -> Html {
-    use BarFill::{Diagonal, Gradient, PerBar, Solid};
+fn bar_cards(tuesday: u32) -> Html {
+    use BarFill::{Diagonal, Gradient, PerBar};
     use BarOrigin::{Bottom, Left, Right, Top};
     let bar = |key: &str, title: &str, origin, fill| {
         let id = format!("chart-{key}");
@@ -1211,13 +1212,13 @@ fn bar_cards(tuesday: u32, signed: Html) -> Html {
         "bar",
         vec![
             chart_replay::monthly("bar"),
-            chart_card("signed", signed),
+            solid_bars::regions(),
             chart_replay::devices(),
             chart_replay::monthly("bar-rounded"),
-            bar("bar-bottom", "Bottom aligned", Bottom, Solid),
-            bar("bar-top", "Top aligned", Top, Solid),
-            bar("bar-left", "Left aligned", Left, Solid),
-            bar("bar-right", "Right aligned", Right, Solid),
+            solid_bars::monthly(false),
+            solid_bars::monthly(true),
+            solid_bars::products(),
+            solid_bars::pages(),
             chart_replay::monthly("bar-negative"),
             bar("bar-gradient-bottom", "Bottom gradient", Bottom, Gradient),
             bar("bar-gradient-top", "Top gradient", Top, Gradient),

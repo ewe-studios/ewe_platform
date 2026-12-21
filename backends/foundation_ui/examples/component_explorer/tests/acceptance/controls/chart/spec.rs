@@ -41,7 +41,7 @@ pub(super) fn hover_restores_the_first_guide<D: ChartPanel>(
 pub(super) fn signed_bar_reports_the_negative_adjustment<D: ChartPanel>(
     mut chart: GallerySteps<D>,
 ) {
-    chart.given_i_open_the_chart_detail();
+    chart.given_i_find_chart_in_the_component_gallery();
     chart.when_i_scroll_to_the_signed_chart();
     chart.then_the_adjustment_reads_minus_three();
 }
@@ -235,4 +235,34 @@ pub(super) fn regional_revenue<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.given_i_open_the_chart_detail();
     gallery.when_i_inspect_regional_revenue();
     gallery.then_i_read_regional_revenue();
+}
+pub(super) fn solid_regional_bars<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_solid_bars(Example::RegionalBars);
+    gallery.then_i_read_regional_bars();
+}
+pub(super) fn solid_monthly_orders<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_solid_bars(Example::BarFromBottom);
+    gallery.then_i_read_monthly_orders();
+}
+pub(super) fn solid_monthly_refunds<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_solid_bars(Example::BarFromTop);
+    gallery.then_i_read_monthly_refunds();
+}
+pub(super) fn solid_product_units<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_solid_bars(Example::BarFromLeft);
+    gallery.then_i_read_product_units();
+}
+pub(super) fn solid_page_views<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_solid_bars(Example::BarFromRight);
+    gallery.then_i_read_page_views();
 }

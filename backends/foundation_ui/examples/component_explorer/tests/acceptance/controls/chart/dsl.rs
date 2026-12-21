@@ -214,6 +214,7 @@ impl<D: ChartPanel> GallerySteps<D> {
 
 pub(crate) struct GallerySteps<D> {
     gallery: D,
+    solid: Option<super::protocol::SolidCard>,
     round: Option<super::protocol::RoundCard>,
     daily: Option<super::protocol::DailyVisits>,
     visitor_guide: Option<super::protocol::VisitorGuide>,
@@ -234,6 +235,7 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
     pub(crate) fn new(gallery: D) -> Self {
         Self {
             gallery,
+            solid: None,
             round: None,
             daily: None,
             visitor_guide: None,
@@ -393,4 +395,5 @@ mod geometry;
 mod replay;
 
 mod round;
+mod solid;
 mod visitors;

@@ -4,6 +4,13 @@
 
 The [sector checks](stories/102-chart/checks/04-acceptance/sector-guides.md) distinguish a pie segment, a ring hole and a rectangle.
 
+## Chart solid bars on 21 December 2026
+
+Both desktop modes first showed five incorrect bar titles.
+Cards 11 and 14 through 17 now use the source data. The separate visits preview stays editable.
+All 61 [solid bar and regression checks](stories/102-chart/checks/04-acceptance/solid-bars.md) passed on macOS.
+Strict Clippy and Rust formatting passed. Real window comparisons and the remaining Chart examples stay open.
+
 ## Chart geometry review on 21 December 2026
 
 All 59 [focused checks](stories/102-chart/checks/04-acceptance/visitors.md) pass across the driver revision and the wheel correction. Full gallery verification remains open.

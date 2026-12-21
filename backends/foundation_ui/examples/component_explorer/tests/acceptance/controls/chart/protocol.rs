@@ -12,7 +12,7 @@ pub(crate) enum Example {
     RadarWithDots,
     RadarWithLines,
     Bar,
-    SignedBar,
+    RegionalBars,
     StackedBar,
     RoundedBar,
     BarFromBottom,
@@ -216,6 +216,7 @@ pub(crate) struct RoundCard {
 }
 
 pub(crate) trait ChartPanel: ChartGallery {
+    fn inspect_solid_card(&mut self, example: Example) -> Result<SolidCard, String>;
     fn inspect_round_card(&mut self, example: Example) -> Result<RoundCard, String>;
 
     fn daily_visits(&mut self) -> Result<DailyVisits, String>;
@@ -412,4 +413,27 @@ pub(crate) struct Statement {
     pub card_height: f32,
     pub card_visible: bool,
     pub bottom: f32,
+}
+
+pub(crate) struct SolidBar {
+    pub reading: Option<String>,
+    pub axis_label: Option<String>,
+    pub value_label: Option<String>,
+    pub color: Option<u32>,
+    pub legend: Option<(String, u32)>,
+    pub direction: Direction,
+    pub fraction: f32,
+    pub band: f32,
+    pub baseline: f32,
+    pub outline_size: usize,
+}
+pub(crate) struct SolidCard {
+    pub title: Option<String>,
+    pub period: Option<String>,
+    pub finding: Option<String>,
+    pub note: Option<String>,
+    pub summary: Option<String>,
+    pub bars: Vec<SolidBar>,
+    pub tooltip: Option<String>,
+    pub pointer: Option<String>,
 }

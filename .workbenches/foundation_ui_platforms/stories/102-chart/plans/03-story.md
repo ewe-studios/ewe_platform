@@ -135,3 +135,17 @@ defines the pointer and label behavior.
 4. Center the browser leader and keep the other centers empty. Separate plan sectors by 0.04 radians.
 5. Allow these charts to select a sector under the pointer. Display the exact quantity and its percentage.
 6. Check all four examples in both desktop modes. Retain keyboard inspection and Replay.
+
+## Solid bars on 21 December 2026
+
+Compare the [region bars](../../../design/explorer-review/reference/light/13-chart-page3.jpg),
+[monthly pair](../../../design/explorer-review/reference/light/13-chart-page5.jpg) and
+[horizontal pair](../../../design/explorer-review/reference/light/13-chart-page6.jpg).
+Read the [Kit source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L826-L951)
+and [exact input tables](../checks/04-acceptance/values.md#regions).
+
+1. Reproduce the weekday substitution in cards 11 and 14 through 17 in both desktop modes.
+2. Read the 40 values in source order. Compare each label, bar length, direction and color.
+3. Match the region ring shades. Show the correct periods, findings and notes.
+4. Keep signed visits and their existing checks with the editable preview.
+5. Retain keyboard and pointer inspection. Report any gaps in label paint and layout.

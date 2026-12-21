@@ -11,7 +11,7 @@ pub(crate) fn card_order<D: ChartGeometry>(mut chart: GallerySteps<D>) {
     chart.then_each_group_contains_its_cards_in_order();
 }
 pub(crate) fn signed_bars<D: ChartGeometry>(mut chart: GallerySteps<D>) {
-    chart.given_i_open_the_chart_detail();
+    chart.given_i_find_chart_in_the_component_gallery();
     chart.when_i_scroll_to_the_signed_chart();
     chart.then_signed_bars_share_zero();
 }

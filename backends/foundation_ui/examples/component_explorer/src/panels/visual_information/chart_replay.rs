@@ -35,6 +35,7 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             id if id.starts_with("pie") => "sweep",
             id if id.starts_with("radar") => "radial",
             "bar"
+            | "bar-regions"
             | "bar-negative"
             | "bar-rounded"
             | "bar-bottom"
@@ -42,7 +43,7 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             | "bar-gradient-per-bar"
             | "bar-gradient-diagonal" => "bottom",
             "bar-top" | "bar-gradient-top" => "top",
-            "bar-left" | "bar-gradient-left" | "signed" => "left",
+            "bar-left" | "bar-gradient-left" => "left",
             "bar-right" | "bar-gradient-right" => "right",
             _ => "reveal",
         };

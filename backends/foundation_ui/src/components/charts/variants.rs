@@ -101,10 +101,38 @@ pub(super) fn area_gradient(
 }
 
 pub(crate) struct BarGeometry {
+    pub(crate) tip_radii: Option<[f32; 2]>,
     pub(crate) start: [f32; 2],
     pub(crate) end: [f32; 2],
     pub(crate) color: u32,
     pub(crate) index: usize,
+}
+
+fn rounded_tip(
+    name: alloc::string::String,
+    color: u32,
+    dx: f32,
+    dy: f32,
+    project: impl Fn([f32; 2]) -> [f32; 2],
+) -> DrawingMark {
+    let mut mark = polygon(
+        name,
+        color,
+        0.,
+        &[
+            project([0., 0.]),
+            project([1. - dx, 0.]),
+            project([1., dy]),
+            project([1., 1. - dy]),
+            project([1. - dx, 1.]),
+            project([0., 1.]),
+        ],
+    );
+    for (i, side, tip) in [(2, 0., [1., dy]), (4, 1., [1. - dx, 1.])] {
+        let control = project([1., side]);
+        mark.commands[i] = DrawingCommand::Cubic(control, control, project(tip));
+    }
+    mark
 }
 
 impl BarGeometry {
@@ -131,6 +159,17 @@ impl BarGeometry {
         };
         let project = |[u, v]: [f32; 2]| transform([x + (end - x) * u, y + (bottom - y) * v]);
         let rounded = rounded && (x - end).abs() > 0. && (y - bottom).abs() > 0.;
+        if let Some([length, breadth]) = self.tip_radii.filter(|_| {
+            !rounded
+                && matches!(fill, BarFill::Solid)
+                && (x - end).abs() > 0.
+                && (y - bottom).abs() > 0.
+        }) {
+            let dx = (length / (end - x).abs()).min(0.5);
+            let dy = (breadth / (bottom - y).abs()).min(0.5);
+            output.push(rounded_tip(name, color, dx, dy, project));
+            return;
+        }
         let corners = if rounded {
             let r = ((end - x).abs() * 0.5).min((bottom - y) * 0.5).min(0.04);
             let dx = r / (end - x).abs();

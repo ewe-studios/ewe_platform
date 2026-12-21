@@ -76,7 +76,7 @@ fn chart(key: &str, id: &str, title: &'static str) -> PieChart {
     .expect("Valid ring dimensions")
 }
 
-fn legend_item(id: &str, index: usize, label: &str) -> Html {
+pub(super) fn legend_item(id: &str, index: usize, label: &str) -> Html {
     foundation_ui_runtime::html! {
     <Stack axis="horizontal" align="center" spacing="6" class="round-item">
     <Stack id={format!("{id}-{index}-swatch")} class={format!("visitor-swatch round-ink-{index}")}/>

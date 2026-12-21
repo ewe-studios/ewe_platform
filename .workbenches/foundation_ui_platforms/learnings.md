@@ -4,6 +4,11 @@
 
 A tooltip does not imply a circular sector. Require a nonzero arc before using a sector for pointer input.
 
+## Chart solid bars on 21 December 2026
+
+The signed visits example belongs to the preview. Card 11 uses the same five categories as the regional ring.
+Compare exact values in the guide and compact labels separately. A rounded value cannot verify the underlying quantity.
+
 ## Chart geometry review on 21 December 2026
 
 A visible node can lack a tracked scroll handle. Send wheel input and verify the target center before activation.

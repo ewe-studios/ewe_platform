@@ -24,8 +24,7 @@ enum Mark {
     SeriesMonday,
     SeriesBand,
     Wick,
-    Positive,
-    Adjustment,
+    FirstSolid,
     ThisWeek,
     LastWeek,
     Node(AnnualReport, IncomeItem),
@@ -38,7 +37,7 @@ pub(super) struct Position {
 }
 fn mark_name(example: Example, mark: Mark) -> String {
     let suffix = match mark {
-        Mark::Slice => "0",
+        Mark::Slice | Mark::FirstSolid => "0",
         Mark::Leader => "0-leader",
         Mark::Fill => "current-fill",
         Mark::CurrentMonday => "current-mon",
@@ -52,8 +51,6 @@ fn mark_name(example: Example, mark: Mark) -> String {
         Mark::SeriesMonday => "series-mon",
         Mark::SeriesBand => "series-band-1",
         Mark::Wick => "mon-wick",
-        Mark::Positive => return "chart-monday".into(),
-        Mark::Adjustment => return "chart-adjustment".into(),
         Mark::ThisWeek => return "chart-week".into(),
         Mark::LastWeek => return "chart-prior".into(),
 
@@ -112,7 +109,7 @@ impl SimulatedChart {
     }
 }
 
-fn direction(delta: f32, vertical: bool) -> Direction {
+pub(super) fn direction(delta: f32, vertical: bool) -> Direction {
     match (delta.partial_cmp(&0.), vertical) {
         (Some(std::cmp::Ordering::Greater), true) => Direction::Down,
         (Some(std::cmp::Ordering::Less), true) => Direction::Up,
@@ -127,18 +124,45 @@ impl SimulatedChart {
             .ok_or_else(|| format!("Missing {example:?} {mark:?}"))
     }
     pub(super) fn signed_bars(&mut self) -> Result<Signed, String> {
-        let visible = self.reveal_plot(Example::SignedBar)?;
-        let plus = self.trace(Example::SignedBar, Mark::Positive)?;
-        let minus = self.trace(Example::SignedBar, Mark::Adjustment)?;
+        use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
+        let plot = "gallery-chart-signed-plot";
+        let viewport = self
+            .host
+            .named_bounds("component-results-scroll")
+            .ok_or("Missing gallery viewport")?;
+        let bounds = self
+            .host
+            .named_bounds(plot)
+            .ok_or("Missing visits preview")?;
+        self.host.scroll_event(ScrollEvent {
+            position: viewport.center(),
+            delta: ScrollDelta::Pixels(point(px(0.), viewport.center().y - bounds.center().y)),
+            modifiers: Modifiers::default(),
+            touch_phase: TouchPhase::Moved,
+            source: ScrollSource::Pointer,
+        });
+        self.host.redraw();
+        let visible = self
+            .host
+            .named_bounds(plot)
+            .is_some_and(|b| viewport.contains(&b.center()) && !b.is_empty());
+        let plus = self
+            .host
+            .plot_mark_points(plot, "gallery-chart-monday")
+            .ok_or("Missing Monday")?;
+        let minus = self
+            .host
+            .plot_mark_points(plot, "gallery-chart-adjustment")
+            .ok_or("Missing adjustment")?;
         let ([a, b, ..], [c, d, ..]) = (plus.as_slice(), minus.as_slice()) else {
             return Err("Incomplete signed bars".into());
         };
         Ok(Signed {
             visible,
-            adjustment: self.host.named_text("chart-adjustment"),
-            common_origin: a.x.to_bits() == c.x.to_bits(),
-            positive: b.x.total_cmp(&a.x),
-            correction: d.x.total_cmp(&c.x),
+            adjustment: self.host.named_text("gallery-chart-adjustment"),
+            common_origin: a.x == c.x,
+            positive: f32::from(b.x).total_cmp(&a.x.into()),
+            correction: f32::from(d.x).total_cmp(&c.x.into()),
         })
     }
     pub(super) fn week_comparison(&mut self) -> Result<Weeks, String> {
@@ -198,7 +222,7 @@ fn identify(name: &str, suffix: &str) -> Option<Example> {
         Example::RadarWithDots,
         Example::RadarWithLines,
         Example::TwoWeekRadar,
-        Example::SignedBar,
+        Example::RegionalBars,
         Example::StackedBar,
     ]
     .into_iter()
@@ -417,7 +441,7 @@ fn bar_styles(
             direction(if vertical { b.y - a.y } else { b.x - a.x }, vertical)
         };
         Ok::<_, String>(Bars {
-            plain: heading(inspect(plain, Mark::Monday)?),
+            plain: heading(inspect(plain, Mark::FirstSolid)?),
             shaded: heading(inspect(shaded, Mark::Monday)?),
             band_corners: inspect(shaded, Mark::MondayBand)?.len(),
         })

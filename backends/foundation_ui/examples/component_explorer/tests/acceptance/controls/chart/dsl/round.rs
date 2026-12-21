@@ -52,7 +52,10 @@ impl<D: ChartPanel> GallerySteps<D> {
             "Share 63.4 (63.4%)",
         );
         assert_eq!(card.center, ["63%", "Chrome"]);
-        assert_eq!(card.center_tooltip, None, "The ring hole must clear the guide");
+        assert_eq!(
+            card.center_tooltip, None,
+            "The ring hole must clear the guide"
+        );
         check_slices(
             card,
             &[

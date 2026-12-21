@@ -19,7 +19,7 @@ const GROUPS: &[&[Example]] = &[
     ],
     &[
         Example::Bar,
-        Example::SignedBar,
+        Example::RegionalBars,
         Example::StackedBar,
         Example::RoundedBar,
         Example::BarFromBottom,

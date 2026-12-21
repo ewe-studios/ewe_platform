@@ -21,11 +21,11 @@ The monthly and device examples use `src/panels/visual_information/chart_replay.
 | 5 | Regions | All five amounts match. North America contributes 128,400 of the 334,000 dollars. |
 | 6–9 | Product scores | Open. `radar_card` has three weekday values. Kit has six dimensions and two products. |
 | 10 | Monthly revenue | All 12 amounts in `monthly` match. Total revenue is 582,300. |
-| 11 | Regions | Open. `chart` shares the signed weekday example with the preview. Kit has five regional revenues. |
+| 11 | Regions | The [five regional revenues](solid-bars.md) total 334,000 dollars. |
 | 12 | Daily devices | `devices` uses the first eight dates from the same fixture as Kit. |
 | 13 | Monthly signups | All 12 counts in `monthly` match. The total is 5,290. |
-| 14–15 | Orders and refunds | Open. `bar_cards` has three weekdays instead of 12 months. |
-| 16–17 | Products and pages | Open. `bar_cards` has three weekdays. Kit has six products and five pages. |
+| 14–15 | Orders and refunds | The [two monthly series](solid-bars.md) have all 12 values each. |
+| 16–17 | Products and pages | The [six products and five pages](solid-bars.md) follow source order. |
 | 18 | Monthly cash flow | All 12 revenue and expense pairs in `monthly` match. The difference totals 88,400. |
 | 19–20 | Downloads and refunds | Open. `bar_cards` has three weekdays instead of 12 months. |
 | 21–22 | Pages and products | Open. `bar_cards` has three weekdays instead of five pages and six products. |
@@ -36,7 +36,7 @@ The monthly and device examples use `src/panels/visual_information/chart_replay.
 | 33–36 | Daily stock prices | Open. `chart_families` supplies three candles. Kit supplies 40 trading days. |
 | 37–38 | Annual reports | `annual_charts` reads both years from a byte-identical copy of the Kit income statement. |
 
-Eleven cards use the corresponding data. The other 27 cards need source corrections under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
+Sixteen cards use the corresponding data. The other 22 cards need source corrections under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
 Keep the three weekday records for the editable preview.
 
 ## Visitors

@@ -72,6 +72,11 @@ macro_rules! chart_examples {
         register_case!($server, Kit, browser_share, browser_share);
         register_case!($server, Kit, plan_mix, plan_mix);
         register_case!($server, Kit, regional_revenue, regional_revenue);
+        register_case!($server, Kit, solid_regional_bars, solid_regional_bars);
+        register_case!($server, Kit, solid_monthly_orders, solid_monthly_orders);
+        register_case!($server, Kit, solid_monthly_refunds, solid_monthly_refunds);
+        register_case!($server, Kit, solid_product_units, solid_product_units);
+        register_case!($server, Kit, solid_page_views, solid_page_views);
         register_case!($server, Kit, visitors_series, visitors_series);
         register_case!($server, Kit, visitors_guide, visitors_guide);
         register_case!($server, Kit, visitors_guide_april_first, visitors_guide_april_first);
@@ -97,7 +102,7 @@ macro_rules! chart_examples {
         chart_guides!($server, radar_with_dots, Example::RadarWithDots);
         chart_guides!($server, radar_with_lines, Example::RadarWithLines);
         chart_guides!($server, bar, Example::Bar);
-        chart_guides!($server, signed_bar, Example::SignedBar);
+        chart_guides!($server, signed_bar, Example::RegionalBars);
         chart_guides!($server, stacked_bar, Example::StackedBar);
         chart_guides!($server, rounded_bar, Example::RoundedBar);
         chart_guides!($server, bar_from_bottom, Example::BarFromBottom);

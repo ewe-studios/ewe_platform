@@ -129,8 +129,15 @@ impl SimulatedChart {
 mod replay;
 use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
 mod round;
+mod solid;
 mod visitors;
 impl ChartPanel for SimulatedChart {
+    fn inspect_solid_card(
+        &mut self,
+        example: Example,
+    ) -> Result<crate::chart::protocol::SolidCard, String> {
+        self.solid_card(example)
+    }
     fn inspect_round_card(
         &mut self,
         example: Example,
