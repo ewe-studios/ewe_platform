@@ -105,7 +105,10 @@ impl SimulatedChart {
             })
             .collect::<Vec<_>>();
         center.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+        self.host.pointer_hover(origin);
+        self.host.redraw();
         Ok(RoundCard {
+            center_tooltip: self.host.painted_plot_tooltip(&plot),
             wedges,
             pointer,
             lift,

@@ -28,7 +28,7 @@ impl Sector {
                     sweep += (angle - last).rem_euclid(TAU);
                     last = angle;
                 }
-                DrawingCommand::Line(p) => {
+                DrawingCommand::Line(p) if sweep > 0. => {
                     return Some(Self {
                         start,
                         sweep,

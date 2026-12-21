@@ -209,6 +209,7 @@ pub(crate) struct RoundCard {
     pub finding: Option<String>,
     pub note: Option<String>,
     pub center: Vec<String>,
+    pub center_tooltip: Option<String>,
     pub pointer: Option<String>,
     pub lift: f32,
     pub neighbor: Option<u32>,

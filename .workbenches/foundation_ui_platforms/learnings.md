@@ -1,5 +1,9 @@
 # Findings
 
+## Chart pointer correction on 21 December 2026
+
+A tooltip does not imply a circular sector. Require a nonzero arc before using a sector for pointer input.
+
 ## Chart geometry review on 21 December 2026
 
 A visible node can lack a tracked scroll handle. Send wheel input and verify the target center before activation.

@@ -1,5 +1,9 @@
 # Progress
 
+## Chart pointer correction on 21 December 2026
+
+The [sector checks](stories/102-chart/checks/04-acceptance/sector-guides.md) distinguish a pie segment, a ring hole and a rectangle.
+
 ## Chart geometry review on 21 December 2026
 
 All 59 [focused checks](stories/102-chart/checks/04-acceptance/visitors.md) pass across the driver revision and the wheel correction. Full gallery verification remains open.
