@@ -9,6 +9,13 @@
 | [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | List both hosted projects with their saved registrations. | Both lists succeed without another sign-in. | [Both protected updates](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-alias-only-project-update-on-21-december-2026) pass. Both projects retain the previous version. |
 | [Host availability](../../.agentbench/sandbox-agent-closure/workers/host_availability.md) | Check access to Dark Tower and the existing offsite client. | Dark Tower times out on its management and container connections. | Physical Windows and an enrolled offsite client remain unavailable. |
 
+### Cloudflare release packages
+
+Stable Cargo verifies the current network library, Workers and Deployment packages together in a private registry.
+The public network library lacks the redirect control that Deployment requires.
+The public registry also lacks Workers 0.3.0. Keep the release checks open until compatible versions are available.
+[Package results](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md) · [Network library issue](https://github.com/ewe-studios/ewe_platform/issues/2792)
+
 ### Public Windows package
 
 On the Mac, OpenSSL 4.1.1 verifies the [published 0.0.10 release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) with the repository release key.

@@ -37,3 +37,9 @@ Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md
 ## 6 · active
 
 Check the public dependency versions for #2586 and the release archive after the dependency changes. Do not publish.
+
+## 7 · blocked
+
+All 46 nested locks and hosted planning pass. Three private packages pass stable Cargo verification. The public registry lacks compatible Workers and NetIO releases. The full master run and hosted operator check remain open.
+
+Evidence: specifications/92-sandbox-and-agent-rpc-closure/progress.md

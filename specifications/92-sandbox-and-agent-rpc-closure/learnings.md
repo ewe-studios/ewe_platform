@@ -2242,3 +2242,13 @@ After repairing one edge, check all the tracked locks with the same full metadat
 The Cloudflare demo and linked Linux operator use different lock files.
 Both must record the direct dependency of the Cloudflare deployment library.
 [Demo lock issue #2788](https://github.com/ewe-studios/ewe_platform/issues/2788)
+
+## Generated client packages and transport releases must match
+
+The source workspace can use a new transport method from a path dependency.
+The normalized Deployment archive uses the public version of that transport package.
+The published NetIO version lacks the redirect control for authenticated provider requests.
+The private grouped archive check must include all changed producer packages.
+Compare the locked candidate checksums with the actual archives to confirm the dependency selection.
+The three-package check passes. Public registry acceptance still needs compatible published versions.
+[NetIO issue #2792](https://github.com/ewe-studios/ewe_platform/issues/2792) · [Workers issue #2586](https://github.com/ewe-studios/ewe_platform/issues/2586)

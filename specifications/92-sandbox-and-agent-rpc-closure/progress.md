@@ -3393,3 +3393,46 @@ The existing `foundation-ci sandbox-prepare-firecracker` and `foundation-ci chec
 The root workspace lock stays unchanged.
 The full master audit remains pending.
 [Failed Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/50678769709/job/156394466991) · [Issue #2788](https://github.com/ewe-studios/ewe_platform/issues/2788) · [Full master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818)
+
+### Hosted Plan after the lock repair
+
+The next Plan job at `dacd8047d` passes every step.
+It checks the toolchain, selects packages, prepares Firecracker, and resolves the nested locks.
+The full package matrix remains separate.
+[Passing Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/50716375098/job/156498371042) · [Issue #2788](https://github.com/ewe-studios/ewe_platform/issues/2788)
+
+## Cloudflare package compatibility on 21 December 2026
+
+The public registry still offers Workers 0.2.0 as its latest release.
+The published Deployment 0.4.0 archive requests Workers 0.2.0.
+The current source requires Workers 0.3.0 for the corrected creation request.
+
+Stable Cargo 1.98.1 verifies the candidate Workers 0.3.0 archive.
+The candidate Deployment then fails to compile against published NetIO 0.0.21.
+That release lacks the redirect control added in `b07da7d50`.
+[Issue #2792](https://github.com/ewe-studios/ewe_platform/issues/2792) tracks the missing published dependency.
+
+The three-package check passes on Apple Silicon with Cargo's private temporary registry.
+Use the repository Cargo cache. Remove the nightly compiler backend setting from this command.
+
+```sh
+env -u CARGO_PROFILE_DEV_CODEGEN_BACKEND CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 \
+  cargo +stable package --locked -p foundation_netio \
+    -p foundation_cloudflare_workers -p foundation_deployment_cloudflare
+```
+
+| Candidate archive | File count |
+| --- | ---: |
+| NetIO 0.0.21 | 362 |
+| Workers 0.3.0 | 7 |
+| Deployment 0.4.0 | 41 |
+
+The normalized Deployment manifest names all 44 Cloudflare dependencies.
+Its lock selects Types 0.1.5 and the private Workers and NetIO candidates.
+Its locked candidate checksums match the verified archives.
+The normalized dependency entries contain no path, Git, or alternate registry declarations.
+The root lock stays unchanged.
+
+The public release gate remains open. Publish compatible NetIO and Workers releases before the next Deployment release.
+The local candidate checks do not change published versions.
+[Workers issue #2586](https://github.com/ewe-studios/ewe_platform/issues/2586) · [Deployment issue #2301](https://github.com/ewe-studios/ewe_platform/issues/2301) · [NetIO issue #2792](https://github.com/ewe-studios/ewe_platform/issues/2792)
