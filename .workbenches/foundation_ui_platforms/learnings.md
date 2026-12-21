@@ -1,5 +1,10 @@
 # Findings
 
+## Workspace recovery on 21 December 2026
+
+The twelve archived images show the opening views. A selection count alone cannot show whether the menu lists Notes once.
+Check the [missing observations](checks/workspace-recovery/plans/01-outcome.md) before using the recovered examples as acceptance evidence.
+
 ## Carousel desktop on 20 December 2026
 
 The three-image preview has different controls from the six gallery groups. Keep its workflow tests separate.

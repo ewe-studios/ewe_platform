@@ -1,5 +1,10 @@
 # Progress
 
+## Workspace recovery on 21 December 2026
+
+The [Workspace proposal](checks/workspace-recovery/STORY.md) maps 22 desktop registrations to three historical scenarios. It preserves the Dropdown Button story.
+The review still needs current images of focus, tab selection and the restored draft.
+
 ## Carousel desktop on 20 December 2026
 
 The [Carousel audit](stories/101-carousel/plans/03-story.md#desktop-audit-for-issue-2639) covers all six groups.
