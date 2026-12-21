@@ -32,7 +32,8 @@ Measure the outer box with the root name and the `-frame` suffix.
 Run `desktop_headless` with the `carousel` filter.
 Each mode registers 55 independent gallery examples and one extra bounded navigation test.
 Each test opens a new desktop. The four size tests each set the starting positions and size before the specified transition.
-Read the step definitions in `tests/acceptance/controls/carousel/spec.rs` and the desktop observations in `desktop.rs`.
+Read the scenarios in `tests/acceptance/controls/carousel/spec.rs` and the shared steps in `dsl.rs`.
+The `desktop.rs` module registers each case. The driver in `infra/drivers/desktop.rs` opens the gallery and sends pointer and keyboard input.
 
 | Example | Test |
 | --- | --- |

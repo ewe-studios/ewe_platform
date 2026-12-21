@@ -1,6 +1,6 @@
 # Named sandbox hosts and project deployment
 
-**Status:** Implementation is approved, including the personal Cloudflare identity. The current release scope has verified native and hosted cases. The local owner matrix and paired hosted owner workflows pass. Physical Windows and authenticated offsite access remain separate checks. [Current acceptance record](progress.md#specification-100-acceptance-on-20-december-2026).
+**Status:** Current scope closes on 21 December 2026 for Features 01 through 07. The owner transfers two external checks to the [External verification workbench](../../.workbenches/sandbox-external-verification/WORKBENCH.md). Feature 08 remains deferred. [Current acceptance record](progress.md#current-scope-closure-on-21-december-2026).
 
 ## Terms
 
@@ -169,6 +169,7 @@ Keep driver-specific checks for Docker, Firecracker, libkrun, and the supported 
 
 Pair the Mac at home. Create named build and web sandboxes on Dark Tower.
 Run a Linux build in one. Request the Python service identity from the Mac.
+The owner transfers the following outside-network check to the [External verification workbench](../../.workbenches/sandbox-external-verification/WORKBENCH.md).
 Restart the client and move the Mac to an outside network. Reach both existing sandboxes with the saved enrollment.
 Repeat the service request using a built guest disk and explicit kernel.
 Record the actual host, driver, architecture, artifact digest, and returned response.

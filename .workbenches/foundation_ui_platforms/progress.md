@@ -1,9 +1,9 @@
 # Progress
 
-## Workspace recovery on 21 December 2026
+## Carousel driver review on 21 December 2026
 
-The [Workspace proposal](checks/workspace-recovery/STORY.md) maps 22 desktop registrations to three historical scenarios. It preserves the Dropdown Button story.
-The review still needs current images of focus, tab selection and the restored draft.
+All 112 Carousel checks pass in the simulated desktop. The [step map](stories/101-carousel/checks/04-acceptance/steps.tsv) covers all 56 scenarios.
+Both modes reject the hidden card. The [verification record](stories/101-carousel/checks/04-acceptance/hidden-card.md) describes the checks.
 
 ## Carousel desktop on 20 December 2026
 
@@ -40,6 +40,11 @@ All three Calendar frames match the reference dimensions in both simulated theme
 
 All 91 Calendar Explorer checks pass. Both desktop windows connect to the rebuilt server on port 8191.
 The Mac is locked. Compare both themes in the live windows when the Mac is available.
+
+## Workspace recovery on 21 December 2026
+
+The [Workspace proposal](checks/workspace-recovery/STORY.md) maps 22 desktop registrations to three historical scenarios. It preserves the Dropdown Button story.
+The review still needs current images of focus, tab selection and the restored draft.
 
 ## Button desktop on 20 December 2026
 

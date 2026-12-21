@@ -31,7 +31,7 @@ foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20",
 foundation_connectrpc_auth = { workspace = true }
 # The listener (h1 + h2c, TLS) and the client/TLS plumbing.
 foundation_http = { path = "../foundation_http", version = "0.0.20", default-features = false, optional = true }
-foundation_netio = { path = "../foundation_netio", version = "0.0.21", default-features = false, optional = true }
+foundation_netio = { path = "../foundation_netio", version = "0.0.22", default-features = false, optional = true }
 # Entropy for bootstrap secrets (the cross-platform substrate).
 foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
 # Client auth: the certificate authority, the trust store and the mutual-TLS

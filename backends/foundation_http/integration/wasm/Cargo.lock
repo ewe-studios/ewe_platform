@@ -643,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_netio"
-version = "0.0.21"
+version = "0.0.22"
 dependencies = [
  "async-trait",
  "base64",

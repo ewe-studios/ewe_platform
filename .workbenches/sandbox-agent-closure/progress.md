@@ -7,24 +7,36 @@
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Check the Windows guest at `018ff716b`. | The [hosted Windows guest](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496/job/156387638608) passes. | Keep physical client verification separate. |
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Check nested lock files at `ebcc2d45f`. | The [planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/50678769709/job/156394466991) stops at the Cloudflare sandbox example. | All 46 local checks and the [hosted planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/50716375098/job/156498371042) pass at `dacd8047d`. |
 | [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | List both hosted projects with their saved registrations. | Both lists succeed without another sign-in. | [Both protected updates](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-alias-only-project-update-on-21-december-2026) pass. Both projects retain the previous version. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Confirm Feature 15 scope with the owner. | Sixteen of the 17 original issues are closed. Additional high-severity defects require demonstrated sandbox or agent-serving impact. | Resolve [#447](https://github.com/ewe-studios/ewe_platform/issues/447) and verify any other in-scope defects. Keep the full master gate for Feature 11. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Accept the local clock and firmware repair checks. | GitHub closes #2641 and #2456 as completed. | [Feature 15](../../specifications/92-sandbox-and-agent-rpc-closure/features/15-open-high-issues/feature.md#current-sandbox-verification-records) retains #447 and the local release reviews. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Trace two earlier lint failures and the image disconnect test. | Master `7f0275cff` contains all three repairs. | [Release plan and repairs](RELEASE.md#confirmed-repairs-on-master) retain the full master gate. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify candidate archives and compile the [consumer](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-consumer-check-on-21-december-2026). | Five candidates pass after NetIO. The consumer reports 240 errors in 40 groups. | Verify [eight batches](RELEASE.md#generated-client-batches) and repeat all 40 calls. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Download and verify the first six releases. | [All six checksums and source revisions](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#first-six-public-archives-on-21-december-2026) match. | Verify the remaining clients before the final Deployment archive. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify the [first client batch](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-1). | All five public downloads match. The first 11 of 47 packages pass. | Continue with batch 2. |
 | [Host availability](../../.agentbench/sandbox-agent-closure/workers/host_availability.md) | Check access to Dark Tower and the existing offsite client. | Dark Tower times out on its management and container connections. | Physical Windows and an enrolled offsite client remain unavailable. |
 
 ### Independent platform checks
 
 [Pull request #2761](https://github.com/ewe-studios/ewe_platform/pull/2761) merges at `e13b25c6f`. All 88 files match the reviewed source.
-The [operator workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) now runs from master.
-The [acceptance record](../../specifications/92-sandbox-and-agent-rpc-closure/acceptance.md) verifies 15 of 18 original feature conditions.
-Feature 00 needs a manual hosted test of both cloud key services.
+[Hosted operator check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) passes on master. Both Linux graphs resolve before and after the registry update.
+The [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837/artifacts/17405344151) meets the approved review requirement for #2577. [Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) remains open.
+The [acceptance record](../../specifications/92-sandbox-and-agent-rpc-closure/acceptance.md) verifies 16 of 18 original feature conditions.
+The owner accepts the [four live local key service tests](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-04-result-2026-11-28) from 28 November for Feature 00.
+The [hosted key service check](tasks/06-release-and-safety/task.md#optional-hosted-key-service-check) is optional.
 Feature 11 needs a successful full master run. The previous full run ends before any job starts.
-Feature 15 needs the dependency checks and the remaining high-severity issue closures.
+Feature 15 includes all 17 original issues. Sixteen are closed. Issue #447 remains open.
+The owner limits additional high-severity issue closures to defects with demonstrated sandbox or agent-serving impact.
+Unrelated desktop and mobile work, including unrelated `foundation_ui` defects, stays outside Feature 15.
+The clarification does not change the full master requirement for Feature 11.
 
 ### Independent deployment checks
 
 The [owner identity review](../../specifications/100-sandbox-hosts-and-deployment/progress.md#owner-identity-acceptance-review-on-21-december-2026) verifies the four identity combinations locally.
 Two hosted projects verify owner isolation and deployment. Both use saved registrations.
 The local Worker verifies competing server claims. Two hosted commands verify the client write lock.
-Features 03 through 07 have verification independent of physical Windows and offsite access.
-Feature 08 stays deferred. Keep the physical Windows check and the offsite reconnect separate.
+The [Spec 100 closure record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#current-scope-closure-on-21-december-2026) closes Features 01 through 07 in the current scope. Feature 08 stays deferred.
+The owner transfers physical Windows installation and authenticated outside-network access to the [pending external verification workbench](../sandbox-external-verification/WORKBENCH.md).
+72 assignments are complete. The specification 92 acceptance assignment remains blocked on Features 11 and 15.
 
 ### Hosted recovery after publication
 
@@ -48,10 +60,27 @@ The local Worker test covers competing claims. A hosted check with independent c
 
 ### Cloudflare release packages
 
-Stable Cargo verifies the current network library, Workers and Deployment packages together in a private registry.
-The public network library lacks the redirect control that Deployment requires.
-The public registry also lacks Workers 0.3.0. Keep the release checks open until compatible versions are available.
-[Package results](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md) · [Network library issue](https://github.com/ewe-studios/ewe_platform/issues/2792)
+The owner approves the dependencies that the consumer build requires.
+The [NetIO 0.0.22 receipt](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-netio-0022-on-21-december-2026) confirms public availability.
+The next five packages pass archive checks and reach the public registry. The Mac runs 88 focused tests and verifies 24 lock files.
+A separate consumer fails at all 40 calls to older generated clients.
+The [consumer record](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-consumer-check-on-21-december-2026) separates the first Workers failure from this later result.
+The [release plan](RELEASE.md#generated-client-batches) lists each affected group and its publication order.
+Keep local archive reviews under #2586, #2792 and #2810. Track public releases under #2301.
+
+### Earlier matrix repair trace
+
+[Issue #2668](https://github.com/ewe-studios/ewe_platform/issues/2668) closes after the guest-services lint repair.
+[Pull request #2667](https://github.com/ewe-studios/ewe_platform/pull/2667) merges at `644b6e844`.
+The repair keeps caller metadata in control builds. The Linux guest check passes.
+The unused `Ctx` import in the native file-system shim has a feature condition on master.
+[Pull request #2673](https://github.com/ewe-studios/ewe_platform/pull/2673) merges that repair at `0297a5a86`.
+The same merge closes [#2683](https://github.com/ewe-studios/ewe_platform/issues/2683).
+The image disconnect test waits for publication after cleanup. Twenty Mac repetition checks pass.
+[Original guest lint](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812216916) · [Original native import lint](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812215484) · [Original image test](https://github.com/ewe-studios/ewe_platform/actions/runs/50591506715/job/156116522326)
+
+Current master `7f0275cff` contains the three fixes.
+The full master run still requires a successful result.
 
 ### Public Windows package
 

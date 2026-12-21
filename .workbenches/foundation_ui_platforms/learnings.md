@@ -1,9 +1,9 @@
 # Findings
 
-## Workspace recovery on 21 December 2026
+## Carousel driver review on 21 December 2026
 
-The twelve archived images show the opening views. A selection count alone cannot show whether the menu lists Notes once.
-Check the [missing observations](checks/workspace-recovery/plans/01-outcome.md) before using the recovered examples as acceptance evidence.
+An attempt to focus a control can change the result of a later check. Read its enabled state directly.
+Check focus before and after each observation. Read the active padding instead of estimating the width of text.
 
 ## Carousel desktop on 20 December 2026
 
@@ -38,6 +38,11 @@ A named scroll region can move horizontally without a visible scrollbar. Save it
 Native views use the host time zone. WebAssembly uses Coordinated Universal Time unless the host supplies CalendarToday.
 
 The 39 examples run in both modes. The 11 integration checks and two signed session checks cover separate outcomes.
+
+## Workspace recovery on 21 December 2026
+
+The twelve archived images show the opening views. A selection count alone cannot show whether the menu lists Notes once.
+Check the [missing observations](checks/workspace-recovery/plans/01-outcome.md) before using the recovered examples as acceptance evidence.
 
 ## Button desktop on 20 December 2026
 

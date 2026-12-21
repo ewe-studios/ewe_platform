@@ -9,7 +9,8 @@ Defence Industries Association of Europe (ASD), the owner of the STE standard AS
 
 Status on 21 December 2026: **acceptance remains open**.
 The [acceptance ledger](acceptance.md) records evidence for features 00 to 17.
-The full master audit, current credentialed tests, and remaining high-severity issues keep the spec open.
+Sixteen of the 18 features meet their acceptance conditions.
+The full master audit and the remaining Feature 15 issues keep the spec open.
 The workstreams of the completed features live in
 [`specifications/96-issue-workstreams/`](../96-issue-workstreams/README.md).
 
@@ -45,7 +46,7 @@ A feature of this spec is done when its issues are closed, not when its code com
 | 12 | [Test and runner hygiene](features/12-test-and-runner-hygiene/feature.md) | #1409, #1463 and #1478: one Worker per container test, a typed nested-build error, and no retained outcomes |
 | 13 | [Live AWS and GCP KMS tests](features/13-live-kms-tests/feature.md) | #984: emulator tests on every pull request and live tests nightly |
 | 14 | [A TLS HTTP/2 client for the agent RPC](features/14-tls-h2-client/feature.md) | #1223: the client reaches a TLS h2 endpoint, which unblocks feature 07 |
-| 15 | [The open high-severity issues](features/15-open-high-issues/feature.md) | The 17 open high issues outside the authentication lane |
+| 15 | [The open high-severity issues](features/15-open-high-issues/feature.md) | The 17 original issues and additional high-severity issues that directly affect sandbox or agent serving |
 
 Out of scope:
 
@@ -54,6 +55,8 @@ Out of scope:
 - The authentication issues (#1468, #1469) and the `foundation_auth` changes: another lane owns
   them.
 - Spec 69 work, which another person owns.
+- Unrelated user interface (UI) defects and other lanes, except the original Feature 15 issues.
+  The owner confirms that `foundation_ui` is unrelated to this spec on 21 December 2026.
 - The `deno_*` set and issue #139 (replace `deno_core` with the `v8` crate). The study is
   done: Deno is only the embedded test runtime in `foundation_testbed`, the move is 2,300 to
   3,000 new lines, and no `deno_*` alert is open. The recommendation is to bump the whole
@@ -94,8 +97,9 @@ happens when they are absent (the test prints the reason and returns).
 - The full `check.yaml` run with `packages=all` is green on `master`, including
   `sandbox-cloudflare` and `sandbox-e2e`.
 - The Cloudflare live test runs against the owner's account and records its date and result.
-- The AWS KMS and GCP KMS tests pass against the real services in a manual workflow, and the
-  Vault test passes in the normal run.
+- The AWS and GCP key service tests pass against the real services, and the Vault test passes in the normal run.
+  On 21 December 2026, the owner accepts the [four live tests from 28 November](progress.md#feature-04-result-2026-11-28).
+  A manual hosted repeat becomes an [optional check](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/task.md#optional-hosted-key-service-check).
 - The WebCrypto sealer has a runtime test in the browser job.
 - #908 part (b) lands: the DST `TestWorld` uses the real registry, and 32 seeds give the same
   trace twice.
@@ -111,10 +115,12 @@ happens when they are absent (the test prints the reason and returns).
   success, and #1283 is closed (feature 10).
 - The combined landing is green on every required check (feature 11).
 - #1409, #1463 and #1478 are closed (feature 12).
-- The AWS and GCP KMS backends have emulator tests on every pull request and live tests nightly
-  (feature 13).
+- The AWS and GCP KMS backends have emulator tests on every relevant pull request.
+  The nightly workflow runs live tests when the owner provides credentials (feature 13).
 - The client reaches a TLS h2 endpoint, and #1223 is closed (feature 14).
-- Every open high-severity issue outside the authentication lane is closed (feature 15).
+- All 17 original Feature 15 issues are closed, including the workspace dependency issue #447.
+- Additional high-severity issues that directly affect sandbox or agent serving are closed.
+  This includes defects in the shared dependencies that these services use (feature 15).
 
 Completed specs 78 and 82 stay as historical records and keep their original names. Features
 08 and 09 extend them; the addenda at the end of their `requirements.md` point here.
@@ -133,7 +139,7 @@ Completed specs 78 and 82 stay as historical records and keep their original nam
 8. Feature 10 after feature 00: the live create needs the host-boundary write.
 9. Feature 12 and feature 13 after feature 11, in either order.
 10. Feature 14 before feature 07: the client needs TLS h2 to reach Cloud Run.
-11. Feature 15 after feature 11: clear the open high issues, one commit per issue.
+11. Feature 15 after feature 11: close the original issues and the high-severity issues in scope.
 12. Feature 02 last: a list of independent, small corrections, in severity order.
 
 ## Approved follow-up features
