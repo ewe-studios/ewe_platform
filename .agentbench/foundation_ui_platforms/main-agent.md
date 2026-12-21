@@ -866,3 +866,23 @@ The three sections use the host date. The gallery keeps travel dates separate. V
 ## 203 · active
 
 All Calendar checks pass. Both desktop clients connect to the same server. The Mac lock prevents live comparison.
+
+## 204 · active
+
+The three plans include both Kit pages and the Vertical capture. Workers implement the six groups, input and acceptance tests.
+
+## 205 · active
+
+The native controls pass all motion checks. Continue the gallery checks in both modes.
+
+## 206 · active
+
+Both windows use the same server. Continue the acceptance checks.
+
+## 207 · active
+
+Check the live wheel fix and compare the selected page color.
+
+## 208 · active
+
+Attach the six desktop comparisons to the Carousel feature.

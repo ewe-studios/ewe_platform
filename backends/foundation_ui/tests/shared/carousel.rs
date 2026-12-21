@@ -165,3 +165,25 @@ fn carousel_page_preserves_signed_action_state() {
         [Part::state_marker(0)]
     );
 }
+
+#[test]
+fn named_track_keeps_all_cards_and_bounds_the_last_visible_group() {
+    let mut state = CarouselState::default();
+    assert!(state.select(4, 5));
+    let cards = (1..=5).map(|i| Html::text(format!("Card {i}"))).collect();
+    let viewport = Carousel::viewport(
+        "cards",
+        CarouselAxis::Horizontal,
+        state,
+        NonZeroUsize::new(3).unwrap(),
+        4,
+        false,
+        cards,
+    );
+    assert_eq!(attribute(&viewport, "id"), Some("cards"));
+    assert_eq!(viewport.children.len(), 5);
+    let classes = attribute(&viewport, "class").unwrap();
+    assert!(classes.contains("carousel-position-2"));
+    assert!(classes.contains("carousel-gap-4"));
+    assert!(!classes.contains("carousel-loop"));
+}

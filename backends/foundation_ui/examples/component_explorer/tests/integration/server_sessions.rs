@@ -33,6 +33,7 @@ mod breadcrumb;
 mod bubble;
 mod button;
 mod calendar;
+mod carousel;
 mod editors;
 mod live;
 

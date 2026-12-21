@@ -41,7 +41,7 @@ Keep the Controlled report synchronized with both arrow and command input.
 
 [Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../features/03-story.md#scenarios)
 
-Product work remains paused. The previous approval record does not cover these revisions.
+The owner approves implementation for all components after the Kit audit.
 
 ### Keep positions when the size changes
 
@@ -55,3 +55,18 @@ The current pages, disabled directions and Controlled report stay unchanged.
 Use the [Kit procedure](../checks/04-acceptance/check.md#check-vertical-in-kit) for issue 2623.
 Capture the arrow hit area and the focused viewport as separate observations.
 Compare the [archived bounds](../checks/04-acceptance/visuals.md#vertical-archive-geometry) at the archive scale.
+
+## Desktop audit for issue 2639
+
+Keep the three-image preview separate. Render Basic, Custom controls, Multiple items, Vertical, Looping and Controlled in order.
+Keep all six positions when Size changes. Use the application selection for Controlled.
+Compare Basic at (271, 243) with width 854 and height 466. Check the centered 384-point card.
+Run all 55 examples and the bounded navigation check in both desktop modes.
+
+[Gallery comparison](../checks/04-acceptance/visuals.md) · [Input issue](https://github.com/ewe-studios/ewe_platform/issues/2349)
+
+![Basic and custom controls](../../../design/explorer-review/reference/light/12-carousel.jpg)
+
+![Vertical, Looping and Controlled](../../../design/explorer-review/reference/light/12-carousel-page2.jpg)
+
+![Vertical clipping in Kit](../../../design/explorer-review/reference/states/kit-carousel-vertical.png)

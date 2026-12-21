@@ -38,4 +38,18 @@ Compare disabled controls, custom labels, selected pages and arrow directions wi
 
 [Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](../features/03-story.md#scenarios)
 
-Product work remains paused. The previous approval record does not cover these revisions.
+The owner approves implementation for all components after the Kit audit.
+
+## Desktop audit for issue 2639
+
+Check focus and disabled controls separately. Test direction keys, Home and End on the focused group.
+Check axis selection and release for mouse and wheel input. Verify reduced motion separately.
+Keep the Vertical control hit areas outside the clipped surface at the reference size.
+
+[Gallery comparison](../checks/04-acceptance/visuals.md) · [Input issue](https://github.com/ewe-studios/ewe_platform/issues/2349)
+
+![Basic and custom controls](../../../design/explorer-review/reference/light/12-carousel.jpg)
+
+![Vertical, Looping and Controlled](../../../design/explorer-review/reference/light/12-carousel-page2.jpg)
+
+![Vertical clipping in Kit](../../../design/explorer-review/reference/states/kit-carousel-vertical.png)

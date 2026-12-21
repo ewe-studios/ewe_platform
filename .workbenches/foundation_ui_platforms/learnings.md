@@ -1,5 +1,20 @@
 # Findings
 
+## Carousel desktop on 20 December 2026
+
+The three-image preview has different controls from the six gallery groups. Keep its workflow tests separate.
+The Controlled example starts at slide 2. Only Looping wraps.
+
+The slide keeps its release position while the server processes the action. Check its position before and after the response.
+
+The description wraps when it shares a line with Back. Give it the width of the heading to keep the first frame at 243 points.
+
+The headless checks use a different input path. The live wheel driver dispatched an event while it still held the surface.
+
+Read the wheel position first. Release the surface before event dispatch because a handler can update the same surface. Use the selected button color for the current page.
+
+The Kit captures cut off Multiple items and Controlled. Compare only the visible parts. Test the remaining behavior in both modes.
+
 ## Calendar desktop on 20 December 2026
 
 Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.

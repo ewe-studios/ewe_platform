@@ -45,6 +45,8 @@ mod button_variants_integration;
 mod calendar;
 #[path = "../integration/panels/calendar_simulated_desktop.rs"]
 mod calendar_integration;
+#[path = "../acceptance/controls/carousel/mod.rs"]
+mod carousel;
 #[path = "../acceptance/controls/chart/mod.rs"]
 mod chart;
 #[path = "../infra/chart_desktop.rs"]
@@ -163,6 +165,8 @@ mod simulated_button;
 mod simulated_button_variants;
 #[path = "../infra/simulated_calendar.rs"]
 mod simulated_calendar;
+#[path = "../infra/simulated_carousel.rs"]
+mod simulated_carousel;
 #[path = "../infra/simulated_chart.rs"]
 mod simulated_chart;
 #[path = "../infra/simulated_checkbox.rs"]

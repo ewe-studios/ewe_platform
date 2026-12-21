@@ -1,5 +1,20 @@
 # Progress
 
+## Carousel desktop on 20 December 2026
+
+The [Carousel audit](stories/101-carousel/plans/03-story.md#desktop-audit-for-issue-2639) covers all six groups.
+Three workers address the gallery, shared controls and checks for issues 2639 and 2349.
+
+On 21 December, all 87 native and 51 shared checks pass. The gallery and live comparison checks continue.
+
+The shared Explorer server on port 8191 serves six Carousel examples. Each example keeps its position when the size changes. The separate image gallery stays on hold.
+
+All 55 Carousel examples and the bounded navigation check pass in each desktop mode. The signed session and strict lint pass. Issue 2789 blocks the live scroll comparison.
+
+The wheel fix passes all 87 native checks and strict lint. Twelve local captures match the signed server captures in light and dark themes. Both desktop windows reconnect after the server restart.
+
+The [six comparisons](stories/101-carousel/features/03-story.md#desktop-comparison-on-21-december-2026) show the visible Kit frames within one point. All 129 checks pass before the final color change. The live captures include that change. Issue 2790 tracks the text weight review.
+
 ## Calendar desktop on 20 December 2026
 
 The [Calendar audit](stories/37-calendar/plans/03-story.md#desktop-audit-for-issue-2781) covers three examples.

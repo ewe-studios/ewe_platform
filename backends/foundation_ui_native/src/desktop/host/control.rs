@@ -258,7 +258,7 @@ impl DesktopControl {
     /// # Errors
     /// The control has no painted scroll viewport or the owned window closed.
     pub fn wheel(&mut self, name: &str, delta_y: f32) -> Result<(), DesktopError> {
-        self.with_surface(|surface, window, cx| {
+        let position = self.with_surface(|surface, _, _| {
             let handle = surface
                 .scroll_handles
                 .get(&named(surface, name)?.id())
@@ -267,16 +267,24 @@ impl DesktopControl {
             if bounds.size.height <= gpui::px(0.0) {
                 return Err(failure("The scroll viewport has no painted height"));
             }
-            window.dispatch_event(
-                PlatformInput::Scroll(gpui::ScrollEvent {
-                    position: bounds.center(),
-                    delta: gpui::ScrollDelta::Pixels(gpui::point(gpui::px(0.0), gpui::px(delta_y))),
-                    ..Default::default()
-                }),
-                cx,
-            );
-            Ok(())
-        })
+            Ok(bounds.center())
+        })?;
+        // Wheel handlers can update the same surface. Release its borrow before dispatch.
+        AnyWindowHandle::from(self.window)
+            .update(&mut self.cx, |_, window, cx| {
+                window.dispatch_event(
+                    PlatformInput::Scroll(gpui::ScrollEvent {
+                        position,
+                        delta: gpui::ScrollDelta::Pixels(gpui::point(
+                            gpui::px(0.0),
+                            gpui::px(delta_y),
+                        )),
+                        ..Default::default()
+                    }),
+                    cx,
+                );
+            })
+            .map_err(|error| failure(error.to_string()))
     }
 
     /// Read the current and maximum vertical travel of the named scroll viewport.

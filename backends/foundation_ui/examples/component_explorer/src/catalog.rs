@@ -796,6 +796,7 @@ fn desktop_panel_detail<const SERVER: bool>(
             | "Bubble"
             | "Button"
             | "Calendar"
+            | "Carousel"
     ) {
         (
             "explorer-detail-header kit-confirm-header",
@@ -818,7 +819,7 @@ fn desktop_panel_detail<const SERVER: bool>(
             </Stack>
         }
     } else {
-        let viewport = if matches!(panel.key, "Bubble" | "Button" | "Calendar") {
+        let viewport = if matches!(panel.key, "Bubble" | "Button" | "Calendar" | "Carousel") {
             "explorer-results explorer-detail-viewport reveal-tab-focus"
         } else {
             "explorer-results explorer-detail-viewport"
@@ -832,7 +833,8 @@ fn desktop_panel_detail<const SERVER: bool>(
             </Scroll>
         }
     };
-    let back_class = if panel.key == "Breadcrumb" {
+    let full_width_description = matches!(panel.key, "Breadcrumb" | "Carousel");
+    let back_class = if full_width_description {
         format!("{back_class} breadcrumb-back")
     } else {
         back_class
@@ -840,7 +842,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     let back_button = foundation_ui_runtime::html! {
         <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
     };
-    let heading = if panel.key == "Breadcrumb" {
+    let heading = if full_width_description {
         foundation_ui_runtime::html! {
             <Stack id="panel-detail-heading" class="kit-confirm-header breadcrumb-heading" spacing="3">
                 <Stack class="breadcrumb-title-row">
@@ -1017,6 +1019,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Bubble"
             | "Button"
             | "Calendar"
+            | "Carousel"
             | "Tag"
             | "Tooltip"
             | "Kbd"
