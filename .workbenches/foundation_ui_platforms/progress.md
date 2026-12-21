@@ -23,6 +23,8 @@ The control audit flags 786 of 1,621 working scenario bodies. The published sour
 
 ## Chart reference review on 21 December 2026
 
+The [Chart coverage table](stories/102-chart/checks/04-acceptance/coverage.tsv) maps all 99 examples. The draft lacks 57 gallery assertions. Two more contradict the 2025 tooltip.
+
 The [Chart review](stories/102-chart/plans/03-story.md) confirms all 38 positions. The current desktop lacks Replay and uses sample data. Issue 2804 tracks the corrections.
 
 ## Calendar desktop on 20 December 2026

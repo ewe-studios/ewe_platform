@@ -23,6 +23,8 @@ A multiline call can cross the step boundary. The Notification scenario reaches 
 
 ## Chart reference review on 21 December 2026
 
+A check that compares a tooltip with its earlier value can miss incorrect text. Compare the first observation with the approved value. Check pointer exit separately.
+
 Count the examples in each outline. Chart has 96 gallery examples per mode. The earlier summary lists 28. Registration counts alone cannot show which outcomes the tests cover.
 
 ## Calendar desktop on 20 December 2026

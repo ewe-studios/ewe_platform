@@ -40,3 +40,21 @@ Check all remaining visual details by direct comparison. A file digest cannot ve
 The driver assumes named card parts, one accessible row per datum, named plot marks and icon sources.
 These are proposed observation names. Kit specifies appearance and data. It does not prescribe these names or line breaks.
 Confirm the names and summary format against the approved component contract before treating a failure as a visual defect.
+
+## Coverage review on 21 December 2026
+
+The [coverage table](coverage.tsv) maps 96 gallery examples and three base or styling examples.
+The first two line columns refer to the named feature document.
+Test paths start in `tests/acceptance/controls/chart` under the Explorer example.
+The published column uses revision `896a9d570`. The working column describes the local test draft.
+This comparison checks source assertions. It does not record passing tests.
+
+| Working gallery mapping | Examples |
+| --- | ---: |
+| Direct assertion | 19 |
+| Partial assertion | 18 |
+| Missing assertion | 57 |
+| Conflicting assertion | 2 |
+
+Both conflicts concern the same 2025 tooltip. The 2025 value stays on one line. The 2024 value uses two lines.
+Keep the 38 pointer examples separate. Check the expected value for each card before testing pointer exit.
