@@ -555,3 +555,35 @@ January 2025 reached 61.44 percent of the comparison plot height.
 - Verify all 312 observed prices. Leave the rest of the 391-minute field empty.
 - Verify both annual revenue curves reach the plot edges. Check their one-point outlines and vertical color fades.
 - Keep the January and December comparison values, both guide dots and the two legend keys.
+
+The corrected build passed six checks in each delivery mode.
+The checks were `visitors_series`, `intraday_prices`, `monthly_year_change`, `bar_and_candle_grids`, `replay_visitors` and `replay_intraday`.
+The separate `chart_styles_change_the_painted_geometry` check passed with both delivery modes.
+All 13 registrations passed without skips. The strict lint and formatting checks passed.
+
+Open the [corrected Mac comparisons](native/area-review/). Each image shows Kit on the left and Explorer on the right.
+
+- `light-01.png` shows Visitors in the light theme.
+- `dark-01.png` shows Visitors in the dark theme.
+- `light-15.png` shows Active Subscriptions and Deploys.
+- `light-17.png` shows Revenue vs Last Year and Intraday Price.
+
+The local and signed card crops match after window shadow alignment.
+The light Visitors rule and baseline match the reference. The main peak differs by one point.
+The time labels and yearly fills follow the reference.
+The reference Visitors curves end earlier than the settled desktop curves.
+
+#### Check the source colors separately from the captures
+
+Both products specify `#3B82F6` for Desktop and `#1D4ED8` for Mobile.
+Kit uses `chart.2` and `chart.4` in `crates/component/src/theme/default-theme.json`.
+See `crates/story/src/stories/chart_story/chart_story.rs`, lines 516–532.
+Explorer uses `visitor-desktop` and `visitor-mobile` in [the native theme](../../../../../../backends/foundation_ui/examples/component_explorer/native-theme.json).
+
+The Kit image uses the XZ342CK display profile. The native capture uses Color LCD.
+Use standard red, green and blue (sRGB) values to compare the original images.
+Measure from the top left of each 1141-point view before cropping the cards.
+The light Desktop swatch at (986, 218) changes from `#466FED` to `#4180F2` after Kit profile conversion.
+The converted native value is `#3C82F6`. The remaining pixel difference does not establish a different source blue.
+The dark card at (500, 210) measures `#0A0A0A` in Kit and `#171717` in Explorer after conversion.
+Kit inherits the dark background. Explorer sets `#171717` on `explorer-chart-case`.

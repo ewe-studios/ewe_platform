@@ -1981,3 +1981,12 @@ The 2024 curve draws first. The legend keeps 2025 first.
 The three earlier projection checks failed in both modes.
 The first combined build passed all twelve checks for areas, Replay, and the bar and candle grids.
 The native image comparison remains separate from the desktop checks.
+
+### Verify the combined chart projection (#2880)
+
+The final run passed twelve desktop checks and one geometry check.
+The geometry check exercises both delivery modes. No checks were skipped.
+Strict lint and formatting passed. The story coverage and visual reference checks passed for Chart only.
+The native comparison of the opening, monthly lines and intraday area used source tree `8ca22bea9`.
+The light Visitors peak differs by one point. The dark card background and right edge still differ.
+Both sources specify the same Visitors blues. Compare captures after display profile conversion.
