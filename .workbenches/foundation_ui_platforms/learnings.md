@@ -1,5 +1,12 @@
 # Findings
 
+## DescriptionList on 21 December 2026
+
+A file preview can pass ordering checks while the detail shows the wrong content. Open the visible card and check both views.
+Use platform text metrics for the [measured layout](stories/50-description-list/checks/04-acceptance/visuals.md). The Repository label sits below the Category label.
+The theme can specify the correct color while the host still paints blue. Check the rendered underline and the destination separately.
+Measure geometry in the driver. Keep expected positions and tolerances in the outcome steps.
+
 ## Chart geometry review on 21 December 2026
 
 A visible node can lack a tracked scroll handle. Send wheel input and verify the target center before activation.

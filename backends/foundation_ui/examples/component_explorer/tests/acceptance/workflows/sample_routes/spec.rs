@@ -506,7 +506,7 @@ macro_rules! sample_examples {
                 _ => Action::Enter(Target::CatalogComponents), [],
                 _ => Action::Enter(Target::GalleryCategory), [],
                 _ => Action::Enter(Target::CategoryVisuals), [],
-                description_list_shows_the_file_details => Action::Enter(Target::DescriptionList), [
+                description_list_shows_the_file_details => Action::ScrollTo(Target::ComponentResultsScroll, Target::DescriptionListVertical), [
                     Observation::AccessibleText("Owner", true),
                     Observation::AccessibleText("Research group", true),
                     Observation::AccessibleText("3 MB", true),
@@ -524,6 +524,10 @@ macro_rules! sample_examples {
                     Observation::AccessibleText("Research group", true),
                     Observation::AccessibleText("3 MB", true),
                     Observation::Text(Target::DescriptionListSeparator, "File details"),
+                ],
+                _ => Action::Enter(Target::DescriptionList), [
+                    Observation::Text(Target::DescriptionListName, "GPUI Component"),
+                    Observation::Shown(Target::DescriptionListDetailReset, false),
                 ],
                 returning_from_description_list_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::DescriptionList),

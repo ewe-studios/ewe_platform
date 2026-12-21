@@ -431,6 +431,9 @@ impl Icon {
     }
 }
 
+mod descriptions;
+pub use descriptions::DescriptionItem;
+
 /// An entry in a description list.
 #[derive(Clone, Debug)]
 pub enum DescriptionEntry {

@@ -770,6 +770,30 @@ fn panel_list<const SERVER: bool>(state: &Document, render: &Context) -> Html {
     }
 }
 
+fn detail_header_classes(key: &str) -> (&'static str, &'static str) {
+    if matches!(
+        key,
+        "AlertDialog"
+            | "Attachment"
+            | "Avatar"
+            | "Badge"
+            | "Breadcrumb"
+            | "Bubble"
+            | "Button"
+            | "Calendar"
+            | "Carousel"
+            | "Combobox"
+            | "DescriptionList"
+    ) {
+        (
+            "explorer-detail-header kit-confirm-header",
+            "explorer-desktop-detail-title kit-confirm-page-title",
+        )
+    } else {
+        ("explorer-detail-header", "explorer-desktop-detail-title")
+    }
+}
+
 fn desktop_panel_detail<const SERVER: bool>(
     panel: &panels::Panel,
     state: &Document,
@@ -786,26 +810,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         "explorer-detail-back explorer-desktop-detail-back".to_owned()
     };
-    let (header_class, title_class) = if matches!(
-        panel.key,
-        "AlertDialog"
-            | "Attachment"
-            | "Avatar"
-            | "Badge"
-            | "Breadcrumb"
-            | "Bubble"
-            | "Button"
-            | "Calendar"
-            | "Carousel"
-            | "Combobox"
-    ) {
-        (
-            "explorer-detail-header kit-confirm-header",
-            "explorer-desktop-detail-title kit-confirm-page-title",
-        )
-    } else {
-        ("explorer-detail-header", "explorer-desktop-detail-title")
-    };
+    let (header_class, title_class) = detail_header_classes(panel.key);
     let description_class = if panel.key == "Alert" {
         "explorer-detail-description kit-alert-intro"
     } else {
@@ -822,7 +827,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         let viewport = if matches!(
             panel.key,
-            "Bubble" | "Button" | "Calendar" | "Carousel" | "Combobox"
+            "Bubble" | "Button" | "Calendar" | "Carousel" | "Combobox" | "DescriptionList"
         ) {
             "explorer-results explorer-detail-viewport reveal-tab-focus"
         } else {
@@ -837,7 +842,11 @@ fn desktop_panel_detail<const SERVER: bool>(
             </Scroll>
         }
     };
-    let full_width_description = matches!(panel.key, "Breadcrumb" | "Carousel" | "Combobox");
+    let status_title = title.clone();
+    let full_width_description = matches!(
+        panel.key,
+        "Breadcrumb" | "Carousel" | "Combobox" | "DescriptionList"
+    );
     let back_class = if full_width_description {
         format!("{back_class} breadcrumb-back")
     } else {
@@ -847,8 +856,13 @@ fn desktop_panel_detail<const SERVER: bool>(
         <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
     };
     let heading = if full_width_description {
+        let heading_class = if panel.key == "DescriptionList" {
+            "kit-confirm-header breadcrumb-heading description-heading"
+        } else {
+            "kit-confirm-header breadcrumb-heading"
+        };
         foundation_ui_runtime::html! {
-            <Stack id="panel-detail-heading" class="kit-confirm-header breadcrumb-heading" spacing="3">
+            <Stack id="panel-detail-heading" class={heading_class} spacing="3">
                 <Stack class="breadcrumb-title-row">
                     <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
                     {back_button}
@@ -871,6 +885,7 @@ fn desktop_panel_detail<const SERVER: bool>(
         <Stack id="panel-detail-main" class="explorer-detail-main">
             {heading}
             {body}
+            <Text id="panel-status-name" class="explorer-detail-status">{status_title}</Text>
         </Stack>
     }
 }
@@ -1025,6 +1040,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "DescriptionList"
             | "Tag"
             | "Tooltip"
             | "Kbd"

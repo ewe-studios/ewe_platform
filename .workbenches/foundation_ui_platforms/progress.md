@@ -1,5 +1,11 @@
 # Progress
 
+## DescriptionList on 21 December 2026
+
+The [desktop review](stories/50-description-list/checks/04-acceptance/check.md) records 53 passing checks on macOS.
+Local and signed Server each pass 20 gallery examples. The detail shows the eight pairs. The preview retains file controls and Reset.
+The session lock prevented the final window comparison. The visual check remains open.
+
 ## Chart geometry review on 21 December 2026
 
 All 59 [focused checks](stories/102-chart/checks/04-acceptance/visitors.md) pass across the driver revision and the wheel correction. Full gallery verification remains open.

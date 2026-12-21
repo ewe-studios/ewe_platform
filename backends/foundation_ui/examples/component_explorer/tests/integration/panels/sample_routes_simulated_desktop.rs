@@ -638,21 +638,8 @@ async fn welcome_scroll_moves_the_last_paragraph_after_reopening() {
 #[valtron_test]
 async fn description_list_orders_owner_separator_and_size_in_each_layout() {
     for server in [false, true] {
-        let mut desktop = open_component(server, "visuals", "DescriptionList").await;
-        assert_description_order(&desktop);
-        assert!(desktop.enter_named("description-list-vertical"));
-        assert!(desktop.enter_named("description-list-bordered"));
-        assert_description_order(&desktop);
-        assert!(desktop.enter_named("description-list-reset"));
-        assert_description_order(&desktop);
+        crate::description_list::file_order(server).await;
     }
-}
-
-fn assert_description_order(desktop: &HeadlessDesktop) {
-    let owner = desktop.named_bounds("description-list-owner").unwrap();
-    let separator = desktop.named_bounds("description-list-separator").unwrap();
-    let size = desktop.named_bounds("description-list-size").unwrap();
-    assert!(owner.origin.y < separator.origin.y && separator.origin.y < size.origin.y);
 }
 
 #[valtron_test]

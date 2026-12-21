@@ -114,6 +114,8 @@ pub(crate) enum Target {
     ConcurrentList,
     DescriptionList,
     DescriptionListBordered,
+    DescriptionListName,
+    DescriptionListDetailReset,
     DescriptionListReset,
     DescriptionListSeparator,
     DescriptionListVertical,

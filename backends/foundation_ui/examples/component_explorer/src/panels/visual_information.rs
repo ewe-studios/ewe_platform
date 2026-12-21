@@ -34,6 +34,7 @@ use super::{
 };
 
 mod carousel_gallery;
+mod description_gallery;
 
 #[path = "image.rs"]
 mod image;
@@ -88,6 +89,7 @@ pub(super) struct State {
     vertical_carousel: bool,
     multiple: bool,
     chart_increased: bool,
+    description: description_gallery::Gallery,
     description_vertical: bool,
     description_bordered: bool,
     icon_alternate: bool,
@@ -107,6 +109,9 @@ impl Family for Visuals {
         key: &str,
         command: &str,
     ) -> Result<Update, ErrorTrace<ActionError>> {
+        if key == "DescriptionList" && matches!(Site::for_panel(doc, key)?, Site::Detail) {
+            return doc.panel_state.visuals.description.change(command);
+        }
         let state = &mut doc.panel_state.visuals;
         match (key, command) {
             ("Image", "fail") => state.image_failed = state.image_position.current(3),
@@ -225,7 +230,8 @@ fn render<const SERVER: bool>(
         "Carousel" if detail => return state.examples.render::<SERVER>(ctx),
         "Carousel" => carousel_preview::<SERVER>(state, ctx),
         "Chart" => chart::<SERVER>(state, ctx, detail),
-        "DescriptionList" => descriptions::<SERVER>(state, ctx, detail),
+        "DescriptionList" if detail => return state.description.render::<SERVER>(ctx),
+        "DescriptionList" => descriptions::<SERVER>(state, ctx),
         "Icon" => icon::<SERVER>(state, ctx, detail),
         "Image" => picture::<SERVER>(state, ctx, detail),
         "Marker" => marker::<SERVER>(state, ctx, detail),
@@ -1305,7 +1311,7 @@ fn annual_charts() -> Html {
     chart_group("flows", cards)
 }
 
-fn descriptions<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+fn descriptions<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let sample = DescriptionList::new("description-list-sample", NonZeroUsize::new(3).unwrap())
         .with_appearance(state.description_vertical, state.description_bordered)
         .render(&[
@@ -1330,14 +1336,17 @@ fn descriptions<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> H
         "vertical",
         foundation_i18n::text!(ctx, "Vertical"),
     );
-    let bordered = detail.then(|| {
-        b::<SERVER>(
-            "DescriptionList",
-            "bordered",
-            foundation_i18n::text!(ctx, "Bordered"),
-        )
-    });
-    foundation_ui_runtime::html! { <Stack spacing="8">{sample}<Stack axis="horizontal" spacing="8">{vertical}{bordered}</Stack></Stack> }
+    let bordered = b::<SERVER>(
+        "DescriptionList",
+        "bordered",
+        foundation_i18n::text!(ctx, "Bordered"),
+    );
+    let reset = b::<SERVER>(
+        "DescriptionList",
+        "reset",
+        foundation_i18n::text!(ctx, "Reset"),
+    );
+    foundation_ui_runtime::html! {<Stack spacing="8">{sample}<Stack axis="horizontal" class="example-wrap" spacing="8">{vertical}{bordered}{reset}</Stack></Stack>}
 }
 
 fn pin_glyph() -> Html {
@@ -1491,12 +1500,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "DescriptionList",
         |ctx| foundation_i18n::text!(ctx, "DescriptionList"),
-        |ctx| {
-            foundation_i18n::text!(
-                ctx,
-                "Change the layout while the description pairs keep their order."
-            )
-        },
+        |ctx| foundation_i18n::text!(ctx, "Present labels and values in a structured summary."),
         "visual-description",
         Category::Visuals,
         [render::<false>, render::<true>],
