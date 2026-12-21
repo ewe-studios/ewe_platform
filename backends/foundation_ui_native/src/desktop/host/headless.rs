@@ -23,6 +23,15 @@ pub(super) type EditorLines = RefCell<BTreeMap<String, Vec<(usize, usize, gpui::
 pub(super) type FindButtons = Rc<RefCell<BTreeMap<&'static str, Bounds<Pixels>>>>;
 
 impl HeadlessDesktop {
+    /// Hold the next successful action reply until the caller releases it.
+    ///
+    /// # Errors
+    /// A previous reply hold still awaits an action.
+    pub fn hold_next_reply(&mut self) -> Result<super::DesktopReplyHold, super::DesktopError> {
+        self.0
+            .update(|surface, _, _| super::control::arm_reply_hold(surface))
+    }
+
     /// Read the position of a Find button in the current frame.
     #[must_use]
     pub fn find_button(&self, label: &str) -> Option<Bounds<Pixels>> {

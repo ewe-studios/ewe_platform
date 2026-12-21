@@ -44,6 +44,7 @@ mod push;
 mod rich_label;
 mod route_history;
 mod scrollbar;
+mod search;
 mod selectable_text;
 mod slider;
 mod tabs_focus;
@@ -824,6 +825,7 @@ struct Surface {
     #[cfg(feature = "desktop-test-control")]
     reply_gate: Option<control::ReplyGate>,
     pending: bool,
+    pending_search: Option<search::Request>,
     error: Option<String>,
     streams: Option<Rc<DesktopStreams>>,
     stream_tasks: BTreeMap<u32, MountedStream>,
@@ -916,6 +918,7 @@ impl Surface {
             #[cfg(feature = "desktop-test-control")]
             reply_gate: None,
             pending: false,
+            pending_search: None,
             error: None,
             streams: None,
             stream_tasks: BTreeMap::new(),
@@ -1032,6 +1035,23 @@ impl Surface {
             .map(str::to_owned)
     }
 
+    fn reload_requested(&mut self, event: &EventInput, cx: &mut Context<Self>) -> bool {
+        if let Some(handle) = &self.live {
+            if event.event_name == "tap"
+                && find_node_id(self.view.root(), event.node_id).and_then(DesktopNode::name)
+                    == Some(handle.button.as_str())
+            {
+                self.pending_search = None;
+                if let Err(error) = handle.reload() {
+                    self.error = Some(error.to_string());
+                    cx.notify();
+                }
+                return true;
+            }
+        }
+        false
+    }
+
     fn activate(
         &mut self,
         reference: String,
@@ -1042,17 +1062,8 @@ impl Surface {
         if !self.allows_event(&event) {
             return;
         }
-        if let Some(handle) = &self.live {
-            if event.event_name == "tap"
-                && find_node_id(self.view.root(), event.node_id).and_then(DesktopNode::name)
-                    == Some(handle.button.as_str())
-            {
-                if let Err(error) = handle.reload() {
-                    self.error = Some(error.to_string());
-                    cx.notify();
-                }
-                return;
-            }
+        if self.reload_requested(&event, cx) {
+            return;
         }
         if self.pending || !self.is_mounted() {
             return;
@@ -1067,6 +1078,7 @@ impl Surface {
         let return_focus = self.return_focus_target(&event, window);
         let link = self.link_address(&reference, &event);
         let clipboard_value = self.clipboard_value(&event);
+        self.pending_search = search::Request::start(self, &event, &reference);
         self.pending = true;
         self.error = None;
         #[cfg(feature = "desktop-test-control")]
@@ -1086,6 +1098,10 @@ impl Surface {
                     return;
                 }
                 surface.pending = false;
+                let edit = surface
+                    .pending_search
+                    .take()
+                    .and_then(|search| search.newer_edit(surface));
                 let placed =
                     response.and_then(|update| surface.apply_update(update, None, window, cx));
                 match placed {
@@ -1123,6 +1139,9 @@ impl Surface {
                         }
                         if let (Some(address), Some(open)) = (link, &surface.open_link) {
                             open(address, cx);
+                        }
+                        if let Some((search, value)) = edit {
+                            search.send_latest(surface, value, window, cx);
                         }
                         if let Some(value) = clipboard_value {
                             cx.write_to_clipboard(gpui::ClipboardItem::new_string(value));
@@ -1654,6 +1673,10 @@ impl Surface {
         cx: &Context<Self>,
     ) -> Result<(), DesktopError> {
         let replaces_surface = mount.is_none() && update.has_full_view();
+        if replaces_surface {
+            // A separate navigation or reload cancels any unfinished search.
+            self.pending_search = None;
+        }
         let focused = self.focused_node(window);
         self.route_history.observe_focus(self.view.root(), focused);
         let routes_before =

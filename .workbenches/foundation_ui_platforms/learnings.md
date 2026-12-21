@@ -1728,3 +1728,11 @@ A change in window shadow moved the crop by eleven points.
 The affected images measured 2506 by 2070 pixels instead of 2374 by 1938.
 Adjust the crop from the measured window edge before comparing the card layouts.
 After alignment, the local and signed crops matched for the dark opening and both themes of row 17.
+
+## Desktop catalog search, issue 2505
+
+The desktop writes each key to its draft before it checks for an outstanding action.
+The draft can show `chart` while the catalog still uses `c`.
+The Chart link alone does not prove that the catalog removed Checkbox and Switch.
+Check the accepted query and the matching cards. Use the current field state for the next action.
+The simulated window belongs to its creating thread. Its driver runs the asynchronous scenario on that thread.
