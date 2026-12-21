@@ -438,3 +438,19 @@ All three workers finish the available checks. The hosted Windows guest and plan
 ## 106 · active
 
 Pull request #2761 merges. Follow-up #2801 separates verified features from external checks. Specification 92 has three remaining original conditions. Specification 100 tracks Windows and offsite access separately.
+
+## 107 · active
+
+Run 50722186837 passes both linked Linux targets on master. Issue #2577 closes. The root dependency check in #447 remains open.
+
+## 108 · active
+
+The owner accepts the existing live key checks. Specification 100 closes its current scope. Two external checks move to the pending sandbox-external-verification workbench. Specification 92 retains Features 11 and 15.
+
+## 109 · active
+
+The owner excludes unrelated foundation_ui issues from Specification 92. Only direct sandbox or agent serving impact counts for additional high-severity defects. The full master check remains separate.
+
+## 110 · active
+
+The owner accepts local verification for #2641 and #2456. Both close. Check #2586 and #2792 locally. Track public publication in #2301. Keep independent workflow failures separate.

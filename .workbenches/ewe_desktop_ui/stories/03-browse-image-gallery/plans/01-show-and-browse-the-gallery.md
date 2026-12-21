@@ -336,3 +336,11 @@ The owner requests completion of the listed Gallery fixes on 14 December 2026.
 - Measure empty and populated reloads separately.
 
 CDP is the browser interface that sends test input and returns measurements.
+
+## Gallery test identities
+
+The owner requests the cache-based test identity change on 21 December 2026.
+Use the platform random source with one static generator. Give each scenario its own cache.
+Obtain both gallery names and the three image names from that cache.
+Verify that repeated roles keep their names and separate scenarios get different names.
+The change preserves the gallery layout and the existing design assets.

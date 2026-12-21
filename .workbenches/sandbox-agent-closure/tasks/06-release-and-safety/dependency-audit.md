@@ -244,3 +244,15 @@ They also reject a source preparation failure and record a successful empty upda
 The shell syntax check and workflow lint pass.
 The hosted check starts on schedule or by manual dispatch after the workflow reaches the default branch.
 [Operator issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) · [Manual dispatch rules](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+
+## Hosted operator update check on 21 December 2026
+
+The [Hosted operator check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) passes on master at `e13b25c6fcf0d00a2e4a280b6f542cf83d746a07`.
+The clean checkout prepares the pinned Firecracker source.
+Both locked Linux graphs (x86-64 and Arm64) resolve before and after the registry update.
+The check keeps the Git source revisions and limits the update to the operator lock.
+The [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837/artifacts/17405344151) contains the review patch.
+[Issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) meets the approved hosted check condition.
+[Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) still requires a successful workspace Dependabot run.
+The uploaded artifact has 28,057 bytes.
+The artifact SHA-256 digest is `29ac83e680e750baf561e4dcc20afbfbf20b65e1a75144aee14921355e893f86`.

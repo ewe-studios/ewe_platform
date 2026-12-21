@@ -43,3 +43,9 @@ The owner requests independent closure. Review the remaining requirements and se
 Features 03 through 07 pass independently. Local fixtures verify the account matrix and competing claims. Two hosted owners pass. Track physical Windows and offsite reconnection separately. Feature 08 stays deferred.
 
 Evidence: specifications/100-sandbox-hosts-and-deployment/progress.md
+
+## 8 · completed
+
+The owner moves physical Windows installation and authenticated offsite access to the pending sandbox-external-verification workbench. Features 01 through 07 meet the current scope. Feature 08 remains deferred.
+
+Evidence: specifications/100-sandbox-hosts-and-deployment/progress.md#current-scope-closure-on-21-december-2026

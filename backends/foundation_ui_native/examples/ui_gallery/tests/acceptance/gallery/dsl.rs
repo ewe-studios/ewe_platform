@@ -2,7 +2,8 @@
 
 use std::time::Duration;
 
-use ewe_specs::Alias;
+use ewe_specs::{Alias, AliasGenerator, CachedAlias};
+use foundation_compact::rng::SysRng;
 use ui_gallery::RefreshTrigger;
 
 use crate::protocol::{
@@ -14,18 +15,23 @@ use crate::protocol::{
     SourceFrame, SourceStep, UpdateObservation,
 };
 
+static GENERATOR: AliasGenerator<SysRng> = AliasGenerator::with_rng(SysRng);
+
 pub(crate) struct GalleryDsl<'a, D> {
     driver: &'a mut D,
     gallery: Alias,
+    aliases: CachedAlias<SysRng>,
     images: [Alias; 3],
 }
 
 impl<'a, D: GalleryProtocol> GalleryDsl<'a, D> {
     pub(crate) fn new(driver: &'a mut D) -> Self {
+        let aliases = CachedAlias::with_generator(GENERATOR.clone());
         Self {
             driver,
-            gallery: Alias::new("gallery"),
-            images: ["coast", "forest", "dunes"].map(Alias::new),
+            gallery: aliases.identity("gallery"),
+            images: ["coast", "forest", "dunes"].map(|role| aliases.identity(role)),
+            aliases,
         }
     }
 
@@ -200,7 +206,7 @@ impl<'a, D: GalleryProtocol> GalleryDsl<'a, D> {
         self.driver
             .reopen_each(SeparateGalleries {
                 first: self.gallery.name().to_owned(),
-                second: Alias::new("other-gallery").name().to_owned(),
+                second: self.aliases.identity("other-gallery").name().to_owned(),
                 server: vec!["Coast".into(), "Forest".into()],
                 first_selection: NamedImage::server("Forest"),
                 second_selection: NamedImage::local("Dunes"),
