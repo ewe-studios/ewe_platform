@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "revision": 3,
+  "workbench": "durable-promises-and-tasks",
+  "status": "active",
+  "agents": {},
+  "coordination": {
+    "schedule": {
+      "strategy": "repeating_backoff",
+      "intervals_minutes": [
+        5,
+        10,
+        15
+      ],
+      "reset_on_worker_start": true,
+      "reset_on_resume": true,
+      "cancel_when_complete": true
+    },
+    "sequence": 0,
+    "last_event": 0,
+    "reviewed_through": 0,
+    "remaining_work": "none",
+    "events": []
+  },
+  "main_agent": {
+    "name": "main-agent",
+    "record": "main-agent.md",
+    "parent": null,
+    "role": "main-agent",
+    "assignment": "Coordinate durable-promises-and-tasks.",
+    "status": "active",
+    "revision": 2,
+    "resume_required": true,
+    "pending": false,
+    "history": [],
+    "worktree": ".worktrees/durable-promises-and-tasks",
+    "worktree_owned": false,
+    "agent_id": null,
+    "resume_id": "01a298f0-55fc-74c1-ba84-80947043ebec",
+    "worktree_history": [],
+    "worktree_path": ".worktrees/durable-promises-and-tasks",
+    "worktree_name": "durable-promises-and-tasks",
+    "branch": "durable-promises-and-tasks",
+    "session_id": "01a298f0-55fc-74c1-ba84-80947043ebec",
+    "harness": "codex"
+  }
+}
