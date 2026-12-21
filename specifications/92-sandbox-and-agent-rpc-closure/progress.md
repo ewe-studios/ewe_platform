@@ -3815,3 +3815,19 @@ The two package checks do not change the acceptance count.
 
 GitHub reports [the full master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50857140823) at `5e2be4db` as canceled.
 Feature 11 remains open. It does not depend on external verification task 03.
+
+## Master audit queue repair
+
+[Issue 2891](https://github.com/ewe-studios/ewe_platform/issues/2891) records a second [cancellation](https://github.com/ewe-studios/ewe_platform/actions/runs/50868457745) before any job starts.
+The [workflow](../../.github/workflows/check.yaml) now permits up to 100 pending master checks and one active check.
+Pull requests retain cancellation. The release branch keeps its single pending slot.
+All job definitions and runner limits match master at `ddfefb6b`.
+
+On macOS, the GitHub Actions workflow parser 0.3.62 accepts the workflow.
+The language service reports the same diagnostics as the original file.
+Seven expression checks cover master, the release branch and pull requests.
+They include pushes, scheduled runs and manual dispatches.
+All 80 project tests for affected packages, shards, macOS, Windows and planning pass.
+Six planning tests use the existing local `foundation-ci` executable.
+The pinned [actionlint 1.7.12](https://github.com/rhysd/actionlint/issues/657) rejects the queue key.
+Feature 11 still requires a successful hosted full audit.
