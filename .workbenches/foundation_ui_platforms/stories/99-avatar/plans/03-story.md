@@ -49,3 +49,19 @@ Check the exact copy, section order, image bytes, fallback outlines, overlap ord
 Select each size and check every diameter. Reject unexpected controls, extra overflow and incorrect menu states.
 Use the [section measurements](../checks/04-acceptance/visuals.md) for the remaining capture checks.
 Product changes remain on hold.
+
+## Desktop audit for issue 2755
+
+The approved component review covers the [Avatar feature](../features/03-story.md) and the [group examples](../../119-avatar-group/features/03-story.md).
+The desktop theme limits the examples to 512 pixels at revision `f1a744278`.
+The Kit image shows five wider frames. The first frame starts on row 239.
+
+![Kit Avatar layout at 1141 pixels](../../../design/explorer-review/reference/light/06-avatar.jpg)
+
+1. Check the first loaded view, heading positions and right edge of the Size menu.
+2. Measure the 854-pixel frames at a window width of 1141 pixels. Check narrower windows for clipping.
+3. Check all four sizes, the initials and both fallback symbols in local and signed server modes.
+4. Check both portrait groups. Verify overlap order in both reading directions and the gap before the count.
+5. Verify the painted shadows on the custom portraits. Check the fixed shapes after a size change.
+6. Run the 40 desktop cases and eight integration cases. Add checks for uncovered results.
+7. Save Mac images beside this story. Compare the light appearance with Kit. Record dark mode separately.

@@ -27,55 +27,51 @@ impl<'a, D: ButtonVariantsPanel> ButtonVariantsSpec<'a, D> {
         .await;
     }
 
-    pub(super) async fn keyboard_action_records_variant_and_count(
-        &mut self,
-        previous: &[VariantExample],
-        example: &VariantExample,
-    ) {
-        self.given_previous_keyboard_actions(previous).await;
-        self.given_control_has_focus(Control::Variant(example.variant))
-            .await;
-
-        self.panel.press(example.key).await;
-
-        self.then_text_is(Text::LastAction, &format!("Activated: {}", example.label))
-            .await;
-        self.then_example_count_is(previous.len() + 1).await;
-        self.then_text_is(Text::SaveCount, "Accepted activations: 0")
-            .await;
+    pub(super) async fn variant_labels(&mut self) {
+        for example in &VARIANTS {
+            self.variant_shows_its_label(example).await;
+        }
     }
 
-    pub(super) async fn unavailable_variant_rejects_focus(
-        &mut self,
-        variant: Variant,
-        unavailable: Unavailable,
-    ) {
-        self.given_variants_are_unavailable(unavailable).await;
-
-        let result = self.panel.focus(Control::Variant(variant)).await;
-
-        assert_eq!(
-            result,
-            InputResult::Rejected,
-            "{variant:?}, {unavailable:?}"
-        );
+    pub(super) async fn keyboard_actions(&mut self) {
+        for example in &VARIANTS {
+            self.given_control_has_focus(Control::Variant(example.variant))
+                .await;
+            self.panel.press(example.key).await;
+            self.variant_shows_its_label(example).await;
+            self.then_no_receipt().await;
+        }
     }
 
-    pub(super) async fn unavailable_variant_rejects_invoke(
-        &mut self,
-        variant: Variant,
-        unavailable: Unavailable,
-    ) {
+    pub(super) async fn variant_focus_matches_availability(&mut self, unavailable: Unavailable) {
         self.given_variants_are_unavailable(unavailable).await;
+        for example in &VARIANTS {
+            let variant = example.variant;
+            let result = self.panel.focus(Control::Variant(variant)).await;
+            assert_eq!(
+                result,
+                if matches!(unavailable, Unavailable::LoadingWithOptions) {
+                    InputResult::Accepted
+                } else {
+                    InputResult::Rejected
+                },
+                "{variant:?}, {unavailable:?}"
+            );
+        }
+    }
 
-        let result = self.panel.invoke(Control::Variant(variant)).await;
-
-        assert_eq!(
-            result,
-            InputResult::Rejected,
-            "{variant:?}, {unavailable:?}"
-        );
-        self.then_example_count_is(0).await;
+    pub(super) async fn unavailable_variant_rejects_invoke(&mut self, unavailable: Unavailable) {
+        self.given_variants_are_unavailable(unavailable).await;
+        for example in &VARIANTS {
+            let variant = example.variant;
+            let result = self.panel.invoke(Control::Variant(variant)).await;
+            assert_eq!(
+                result,
+                InputResult::Rejected,
+                "{variant:?}, {unavailable:?}"
+            );
+            self.then_no_receipt().await;
+        }
     }
 
     pub(super) async fn primary_starts_unselected(&mut self) {
@@ -141,21 +137,7 @@ impl<'a, D: ButtonVariantsPanel> ButtonVariantsSpec<'a, D> {
         let result = self.panel.enter(Control::Variant(Variant::Primary)).await;
 
         assert_eq!(result, InputResult::Accepted);
-        self.then_example_count_is(1).await;
-    }
-
-    pub(super) async fn reset_clears_selection_and_count(&mut self) {
-        self.given_loading_has_cleared().await;
-        self.given_enter_was_accepted(Control::Variant(Variant::Primary))
-            .await;
-        self.then_example_count_is(1).await;
-
-        let result = self.panel.enter(Control::Reset).await;
-
-        assert_eq!(result, InputResult::Accepted);
-        self.then_selected_is(Control::Variant(Variant::Primary), false)
-            .await;
-        self.then_example_count_is(0).await;
+        self.then_no_receipt().await;
     }
 
     pub(super) async fn progress_shows_percentage(&mut self, progress: Progress, percent: &str) {
@@ -236,29 +218,30 @@ impl<'a, D: ButtonVariantsPanel> ButtonVariantsSpec<'a, D> {
         self.then_selected_is(shadow, false).await;
     }
 
-    pub(super) async fn reference_example_accepts_invoke(
-        &mut self,
-        previous: &[Example],
-        example: Example,
-    ) {
-        self.given_earlier_reference_actions(previous).await;
-
-        let result = self.panel.invoke(Control::Example(example)).await;
-
-        assert_eq!(result, InputResult::Accepted, "{example:?}");
-        self.then_example_count_is(previous.len() + 1).await;
+    pub(super) async fn reference_examples_accept_invoke(&mut self) {
+        self.given_enter_was_accepted(Control::Option(GalleryOption::Shadow))
+            .await;
+        for example in ADDITIONAL_ACTIONS {
+            let result = self.panel.invoke(Control::Example(example)).await;
+            assert_eq!(result, InputResult::Accepted, "{example:?}");
+            self.then_no_receipt().await;
+        }
     }
 
     pub(super) async fn pointer_activates_final_example_after_scrolling(&mut self) {
         self.given_earlier_reference_actions(&ADDITIONAL_ACTIONS)
             .await;
-        self.then_example_count_is(ADDITIONAL_ACTIONS.len()).await;
+        self.then_no_receipt().await;
         self.panel.reveal_final_example().await;
 
         self.panel.click_final_example().await;
+        self.then_text_is(
+            Text::Label(Control::Example(Example::CustomOutlineWithIcon)),
+            "Icon Button",
+        )
+        .await;
 
-        self.then_example_count_is(ADDITIONAL_ACTIONS.len() + 1)
-            .await;
+        self.then_no_receipt().await;
     }
 
     pub(super) async fn single_choice_selects_disabled(&mut self) {
@@ -325,25 +308,25 @@ impl<'a, D: ButtonVariantsPanel> ButtonVariantsSpec<'a, D> {
     pub(super) async fn size_choice_selects_only_its_size(
         &mut self,
         starting_size: Option<ButtonSize>,
-        previous: &[ButtonSize],
-        size: ButtonSize,
     ) {
         self.given_multiple_choices_keep_selected().await;
         self.given_enter_was_accepted(Control::Choice(GroupChoice::Compact))
             .await;
         self.given_enter_was_accepted(Control::Choice(GroupChoice::Compact))
             .await;
-        for earlier_size in starting_size.into_iter().chain(previous.iter().copied()) {
+        if let Some(earlier_size) = starting_size {
             self.given_enter_was_accepted(Control::Size(earlier_size))
                 .await;
         }
 
-        let result = self.panel.enter(Control::Size(size)).await;
+        for size in SIZES {
+            let result = self.panel.enter(Control::Size(size)).await;
 
-        assert_eq!(result, InputResult::Accepted, "{size:?}");
-        for choice in SIZES {
-            self.then_selected_is(Control::Size(choice), choice == size)
-                .await;
+            assert_eq!(result, InputResult::Accepted, "{size:?}");
+            for choice in SIZES {
+                self.then_selected_is(Control::Size(choice), choice == size)
+                    .await;
+            }
         }
     }
 
@@ -361,14 +344,6 @@ impl<'a, D: ButtonVariantsPanel> ButtonVariantsSpec<'a, D> {
             InputResult::Accepted,
             "{control:?}"
         );
-    }
-
-    async fn given_previous_keyboard_actions(&mut self, examples: &[VariantExample]) {
-        for example in examples {
-            self.given_control_has_focus(Control::Variant(example.variant))
-                .await;
-            self.panel.press(example.key).await;
-        }
     }
 
     async fn given_options_are_on(&mut self, enabled: &[GalleryOption]) {
@@ -423,9 +398,9 @@ impl<'a, D: ButtonVariantsPanel> ButtonVariantsSpec<'a, D> {
             .await;
     }
 
-    async fn then_example_count_is(&mut self, count: usize) {
-        self.then_text_is(Text::ExampleCount, &format!("Example activations: {count}"))
-            .await;
+    async fn then_no_receipt(&mut self) {
+        assert_eq!(self.panel.text(Text::LastAction).await, None);
+        assert_eq!(self.panel.text(Text::ExampleCount).await, None);
     }
 
     async fn then_selected_is(&mut self, control: Control, selected: bool) {

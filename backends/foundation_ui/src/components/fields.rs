@@ -1,5 +1,7 @@
 //! Named controls for dates, time, colors, verification codes, and questions.
 
+mod month;
+
 use alloc::{
     borrow::Cow,
     collections::{BTreeMap, BTreeSet},
@@ -149,11 +151,14 @@ impl fmt::Display for DateRange {
 struct AllowedDates {
     bounds: Option<DateRange>,
     disabled: BTreeSet<CalendarDate>,
+    weekdays: BTreeSet<u8>,
 }
 
 impl AllowedDates {
     fn accepts(&self, date: CalendarDate) -> bool {
-        self.bounds.is_none_or(|bounds| bounds.contains(date)) && !self.disabled.contains(&date)
+        self.bounds.is_none_or(|bounds| bounds.contains(date))
+            && !self.disabled.contains(&date)
+            && !self.weekdays.contains(&date.sunday_index())
     }
 }
 
@@ -162,6 +167,9 @@ pub const CALENDAR_CLASS: &str = "calendar-days";
 
 /// Marks an individual date that participates in calendar keyboard navigation.
 pub const CALENDAR_DAY_CLASS: &str = "calendar-day";
+
+/// Identifies the current date from the supplied clock.
+pub const CALENDAR_TODAY_CLASS: &str = "calendar-today";
 
 /// A named group of selectable dates with an application-owned visible range.
 #[derive(Clone, Debug)]
@@ -172,6 +180,9 @@ pub struct Calendar {
     allowed: AllowedDates,
     selected: Option<CalendarDate>,
     range: Option<PendingDate>,
+    today: Option<CalendarDate>,
+    focus_date: Option<CalendarDate>,
+    scoped_adjacent: bool,
 }
 
 impl Calendar {
@@ -189,6 +200,9 @@ impl Calendar {
             allowed: AllowedDates::default(),
             selected: None,
             range: None,
+            today: None,
+            focus_date: None,
+            scoped_adjacent: false,
         }
     }
 
@@ -245,6 +259,14 @@ impl Calendar {
         self.selected
     }
 
+    fn is_selected(&self, date: CalendarDate) -> bool {
+        self.allowed.accepts(date)
+            && (self.selected == Some(date)
+                || self
+                    .selected_range()
+                    .is_some_and(|range| range.contains(date)))
+    }
+
     /// Render the supplied dates in reading order and use the supplied display labels.
     #[must_use]
     pub fn render(
@@ -261,13 +283,7 @@ impl Calendar {
                 Button::new(format!("{}-{date}", self.name), label, self.action.clone())
                     .with_value(date.to_string())
                     .with_utility_classes(CALENDAR_DAY_CLASS)
-                    .with_selected(
-                        self.allowed.accepts(date)
-                            && (self.selected == Some(date)
-                                || self
-                                    .selected_range()
-                                    .is_some_and(|range| range.contains(date))),
-                    )
+                    .with_selected(self.is_selected(date))
                     .render(self.allowed.accepts(date))
             }));
         calendar
@@ -534,6 +550,9 @@ impl DatePicker {
                 action: self.action.clone(),
                 allowed: self.allowed.clone(),
                 range: self.range.then_some(self.pending),
+                today: None,
+                focus_date: None,
+                scoped_adjacent: false,
                 selected: match self.pending {
                     PendingDate::Empty => None,
                     PendingDate::First(date) => Some(date),

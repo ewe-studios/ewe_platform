@@ -734,6 +734,8 @@ struct Surface {
     rating_hover: Option<u32>,
     hovered_group: Option<u32>,
     #[cfg(feature = "desktop-headless-tests")]
+    menu_marks: headless::MenuMarks,
+    #[cfg(feature = "desktop-headless-tests")]
     measured_bounds: headless::MeasuredBounds,
     #[cfg(feature = "desktop-headless-tests")]
     checked_control_disabled: std::cell::RefCell<BTreeMap<String, bool>>,
@@ -773,6 +775,7 @@ struct Surface {
     active_layer: Option<u32>,
     tabs_were_narrow: bool,
     tab_scroll_positions: BTreeMap<u32, usize>,
+    reveal: tabs_focus::Reveal,
     scroll_handles: BTreeMap<u32, gpui::ScrollHandle>,
     requested_form_focus: Option<u32>,
     time_entry: form_input::TimeEntry,
@@ -816,6 +819,8 @@ impl Surface {
             rating_hover: None,
             hovered_group: None,
             #[cfg(feature = "desktop-headless-tests")]
+            menu_marks: Rc::default(),
+            #[cfg(feature = "desktop-headless-tests")]
             measured_bounds: Rc::default(),
             #[cfg(feature = "desktop-headless-tests")]
             checked_control_disabled: std::cell::RefCell::default(),
@@ -856,6 +861,7 @@ impl Surface {
             active_layer: None,
             tabs_were_narrow: false,
             tab_scroll_positions: BTreeMap::new(),
+            reveal: tabs_focus::Reveal::default(),
             scroll_handles: BTreeMap::new(),
             requested_form_focus: None,
             time_entry: form_input::TimeEntry::default(),
@@ -1204,12 +1210,12 @@ impl Surface {
         } else {
             window.focus_next(cx);
         }
-        if let Some((region, row)) = self
+        if let Some((id, (region, row))) = self
             .focused_node(window)
-            .and_then(|id| self.view.focus_reveal_target(id))
+            .and_then(|id| self.view.focus_reveal_target(id).map(|target| (id, target)))
         {
             if let Some(handle) = self.scroll_handles.get(&region.id()) {
-                handle.scroll_to_item(row);
+                self.reveal.show(handle, row, id);
                 cx.notify();
             }
         }
@@ -1258,19 +1264,14 @@ impl Surface {
             return true;
         }
         self.time_entry.clear_partial();
-        if !matches!(key, "up" | "down" | "left" | "right") {
-            return false;
-        }
-        if let Some(target) = form_input::calendar_key(self.view.root(), focused, key) {
-            self.focus_node(target, window, cx);
-            return true;
-        }
-        let Some(route) = form_input::time_key(self.view.root(), focused, key) else {
+        let Some(route) = form_input::calendar_key(self.view.root(), focused, key)
+            .or_else(|| form_input::time_key(self.view.root(), focused, key))
+        else {
             return false;
         };
         match route {
-            form_input::TimeRoute::Focus(id) => self.focus_node(id, window, cx),
-            form_input::TimeRoute::Step(action, event) => self.activate(action, event, window, cx),
+            form_input::FormRoute::Focus(id) => self.focus_node(id, window, cx),
+            form_input::FormRoute::Step(action, event) => self.activate(action, event, window, cx),
         }
         true
     }
@@ -1675,7 +1676,7 @@ impl Surface {
             self.regions.clear();
             let focused_control =
                 focused_control.and_then(|(old_id, name, kind, old_value, scope)| {
-                    let node = tabs_focus::find_control(self.view.root(), &name)?;
+                    let node = tabs_focus::retained_control(self.view.root(), &name)?;
                     if node.kind() != kind
                         || route_history::scope_for(self.view.root(), node.id()) != scope.as_deref()
                     {
@@ -1860,6 +1861,8 @@ impl Render for Surface {
         let focused = self.focused_node(window);
         self.route_history.observe_focus(self.view.root(), focused);
         #[cfg(feature = "desktop-headless-tests")]
+        self.menu_marks.borrow_mut().clear();
+        #[cfg(feature = "desktop-headless-tests")]
         self.measured_bounds.borrow_mut().clear();
         #[cfg(feature = "desktop-headless-tests")]
         self.checked_control_disabled.borrow_mut().clear();
@@ -1891,7 +1894,13 @@ impl Render for Surface {
         self.viewport_requests.retain(|id, _| scrolls.contains(id));
         self.tab_scroll_positions
             .retain(|id, _| scrolls.contains(id));
+        self.reveal = tabs_focus::Reveal::default();
         for id in scrolls {
+            if let Some(region) =
+                find_node_id(self.view.root(), id).filter(|node| node.tracks_focus_reveal())
+            {
+                self.reveal.collect(region);
+            }
             let handle = self.scroll_handles.entry(id).or_insert_with(|| {
                 let handle = gpui::ScrollHandle::new();
                 if let Some(row) = find_node_id(self.view.root(), id)
@@ -1935,7 +1944,15 @@ impl Render for Surface {
         let mut buttons = BTreeSet::new();
         collect_button_keys(self.view.root(), &mut buttons, false, self.hovered_group);
         self.comparison.sync(self.view.root());
-        self.button_focus.retain(|key, _| buttons.contains(key));
+        // A disabled control keeps existing focus until the next navigation step.
+        let retained = focused
+            .and_then(|id| find_node_id(self.view.root(), id))
+            .filter(|node| {
+                node.kind() == NodeKind::BUTTON && !node.is_enabled() && !node.is_hidden()
+            })
+            .map(ButtonFocusKey::from);
+        self.button_focus
+            .retain(|key, _| buttons.contains(key) || Some(key) == retained.as_ref());
         for key in buttons {
             self.button_focus
                 .entry(key)
@@ -2072,9 +2089,16 @@ impl Render for Surface {
                         cx.stop_propagation();
                         return;
                     }
-                    if !key.keystroke.modifiers.modified()
-                        && surface.route_form_key(&key.keystroke.key, window, cx)
-                    {
+                    let key_modifiers = key.keystroke.modifiers;
+                    let shift_only =
+                        key_modifiers.shift && key_modifiers.number_of_modifiers() == 1;
+                    let form_key = match key.keystroke.key.as_str() {
+                        key if !key_modifiers.modified() => Some(key),
+                        "pageup" if shift_only => Some("shift-pageup"),
+                        "pagedown" if shift_only => Some("shift-pagedown"),
+                        _ => None,
+                    };
+                    if form_key.is_some_and(|key| surface.route_form_key(key, window, cx)) {
                         cx.stop_propagation();
                         return;
                     }
@@ -2859,6 +2883,24 @@ fn element_content(
         } else {
             None
         };
+        let check = style::value(
+            node,
+            &surface.utilities,
+            "menu-checked-symbol",
+            viewport.dark,
+        )
+        .filter(|_| super::keyboard::has_class(node, "menu-item"));
+        let view = if let Some(symbol) = check {
+            let mark = (node.tab_selected() == Some(true)).then(|| symbol.to_owned());
+            #[cfg(feature = "desktop-headless-tests")]
+            let mark = mark.map(|value| headless::menu_mark(surface, node, value));
+            view.flex()
+                .items_center()
+                .gap_1()
+                .child(div().w_4().children(mark))
+        } else {
+            view
+        };
         let mut button = style::apply(
             view.px_3()
                 .py_2()
@@ -2876,7 +2918,7 @@ fn element_content(
         if let Some(expanded) = node.expanded_state() {
             button = button.aria_expanded(expanded);
         }
-        if let Some(selected) = node.tab_selected() {
+        if let Some(selected) = node.tab_selected().filter(|_| check.is_none()) {
             button = if let Some(style) =
                 foundation_ui::shared::tabs::TabStyle::from_classes(node.classes())
             {
@@ -2893,7 +2935,7 @@ fn element_content(
                 } else {
                     Toggled::False
                 });
-                if selected {
+                if selected && !super::keyboard::has_class(node, "selected-face") {
                     button.border_2().border_color(gpui::rgb(if viewport.dark {
                         0x009a_b6ff
                     } else {
@@ -2923,6 +2965,14 @@ fn element_content(
                 }));
         } else if super::keyboard::has_class(node, "breadcrumb-route") {
             button = button.role(Role::Link);
+            if super::keyboard::has_class(node, "breadcrumb-muted")
+                || super::keyboard::has_class(node, "breadcrumb-current")
+            {
+                button = breadcrumb_item(button, node)
+                    .p_0()
+                    .border(px(0.))
+                    .focus_visible(gpui::Styled::underline);
+            }
         } else if super::keyboard::has_class(node, "tabs-responsive-more") {
             button = button.aria_expanded(node.tab_selected().unwrap_or_default());
         } else if super::keyboard::has_class(node, "disclosure-trigger")
@@ -2932,7 +2982,19 @@ fn element_content(
                 .role(Role::Button)
                 .aria_expanded(node.tab_selected().unwrap_or(false));
         } else if super::keyboard::has_class(node, "menu-item") {
-            button = button.role(Role::MenuItem);
+            button = if check.is_some() {
+                let selected = node.tab_selected().unwrap_or(false);
+                button
+                    .role(Role::MenuItemRadio)
+                    .aria_selected(selected)
+                    .aria_toggled(if selected {
+                        Toggled::True
+                    } else {
+                        Toggled::False
+                    })
+            } else {
+                button.role(Role::MenuItem)
+            };
         } else if super::keyboard::has_class(node, "tree-item") {
             button = button
                 .role(Role::TreeItem)
@@ -3002,13 +3064,32 @@ fn element_content(
                 .border_color(gpui::rgb(border))
                 .text_color(gpui::rgb(text));
         }
+        button = style::joined_button(button, node);
+        if super::keyboard::has_class(node, "center-face") {
+            button = button.flex().justify_center().items_center();
+        }
         if node.is_enabled() {
-            if style::value(node, &surface.utilities, "press-shadow", viewport.dark) == Some("true")
-            {
-                button = button.shadow_sm().active(gpui::Styled::shadow_none);
+            let active = style::value(node, &surface.utilities, "active-background", viewport.dark)
+                .and_then(|color| gpui::Rgba::try_from(color).ok());
+            let shadow = style::value(node, &surface.utilities, "press-shadow", viewport.dark)
+                == Some("true");
+            if shadow {
+                button = button.shadow_sm();
+            }
+            let loading = super::keyboard::has_class(node, "loading-face");
+            if !loading && (shadow || active.is_some()) {
+                button = button.active(|style| {
+                    let style = if shadow { style.shadow_none() } else { style };
+                    if let Some(color) = active {
+                        style.bg(color)
+                    } else {
+                        style
+                    }
+                });
             }
             if let Some(color) =
                 style::value(node, &surface.utilities, "hover-background", viewport.dark)
+                    .filter(|_| !loading)
                     .and_then(|color| gpui::Rgba::try_from(color).ok())
             {
                 button = button.hover(|style| style.bg(color));
@@ -3037,14 +3118,26 @@ fn element_content(
             if time_tab_stop.is_some() {
                 button = button.role(Role::SpinButton).aria_value(text.to_owned());
             }
-            let tab_stop = time_tab_stop
-                .or_else(|| form_input::calendar_tab_stop(surface.view.root(), node))
-                .or(tab_group_stop)
-                .or_else(|| collection_input::tree_tab_stop(surface.view.root(), node))
-                .unwrap_or(true);
+            button = surface.reveal.track(node.id(), button);
+            let tab_stop = node.is_enabled()
+                && !super::keyboard::has_class(node, "skip-tab")
+                && time_tab_stop
+                    .or_else(|| form_input::calendar_tab_stop(surface.view.root(), node))
+                    .or(tab_group_stop)
+                    .or_else(|| collection_input::tree_tab_stop(surface.view.root(), node))
+                    .unwrap_or(true);
             button = button
                 .track_focus(&handle.clone().tab_stop(tab_stop))
                 .focus_visible(|style| style.border_color(gpui::rgb(0x0041_69E1)));
+        }
+        #[cfg(feature = "desktop-headless-tests")]
+        if let Some(name) = node.name().filter(|_| node.tab_selected().is_some()) {
+            let mut accessible = accesskit::Node::new(Role::Button);
+            gpui::Element::write_a11y_info(&button, &mut accessible);
+            surface
+                .checked_control_disabled
+                .borrow_mut()
+                .insert(name.to_owned(), accessible.is_disabled());
         }
         let field = if node.kind() == NodeKind::SUBMIT_BUTTON && node.is_enabled() {
             find_input_in_parent(surface.view.root(), node.parent())
@@ -3108,12 +3201,28 @@ fn element_content(
             let key_reference = reference.to_owned();
             let file_row = super::keyboard::has_class(node, "tree-file-row");
             let selected = node.tab_selected() == Some(true);
+            let on_press = super::keyboard::has_class(node, "activate-on-press");
+            if on_press {
+                let action = click_reference.clone();
+                let input = click_event.clone();
+                button = button.on_mouse_down(
+                    gpui::MouseButton::Left,
+                    cx.listener(move |view, _, window, cx| {
+                        view.focus_node(input.node_id, window, cx);
+                        view.activate(action.clone(), input.clone(), window, cx);
+                    }),
+                );
+            }
             button = button
                 .cursor_pointer()
                 .focusable()
-                .on_click(cx.listener(move |view, _, window, cx| {
-                    view.activate(click_reference.clone(), click_event.clone(), window, cx);
-                }))
+                .on_click(
+                    cx.listener(move |view, click: &gpui::ClickEvent, window, cx| {
+                        if !on_press || !matches!(click, gpui::ClickEvent::Mouse(_)) {
+                            view.activate(click_reference.clone(), click_event.clone(), window, cx);
+                        }
+                    }),
+                )
                 .on_key_down(
                     cx.listener(move |view, key: &gpui::KeyDownEvent, window, cx| {
                         if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
@@ -3242,6 +3351,12 @@ fn element_content(
             .role(Role::Label)
             .aria_label(node.label().unwrap_or(text).to_owned())
             .aria_value(text.to_owned());
+        if super::keyboard::has_class(node, "hover-tooltip") {
+            label = label.role(Role::Tooltip);
+        }
+        if super::keyboard::has_class(node, "breadcrumb-location") {
+            label = breadcrumb_item(label.role(Role::ListItem), node);
+        }
         if super::keyboard::has_class(node, "tree-file-secondary") {
             label = label.text_sm().text_color(gpui::rgb(if viewport.dark {
                 0x00c6_d0e4
@@ -3515,6 +3630,11 @@ fn element_content(
     } else {
         view
     };
+    let view = if super::keyboard::has_class(node, "breadcrumb") {
+        view.role(Role::Navigation)
+    } else {
+        view
+    };
     let mut view = carousel_input::attach(view, node, cx);
     if super::keyboard::has_class(node, "pressable") {
         view = interactive::pressable(view, node, surface, cx);
@@ -3579,6 +3699,19 @@ fn render_responsive_tabs(
         .child(bar.child(strip.children(choices)).children(more))
         .children(overflow)
         .into_any_element()
+}
+
+fn breadcrumb_item(view: Stateful<Div>, node: &DesktopNode) -> Stateful<Div> {
+    let view = view.whitespace_nowrap().flex_shrink_0();
+    if super::keyboard::has_class(node, "breadcrumb-current") {
+        view.a11y_synthetic_children(|builder| {
+            builder
+                .parent_node()
+                .set_aria_current(accesskit::AriaCurrent::Page);
+        })
+    } else {
+        view
+    }
 }
 
 fn content_button(node: &DesktopNode) -> Option<(&DesktopNode, &DesktopNode)> {

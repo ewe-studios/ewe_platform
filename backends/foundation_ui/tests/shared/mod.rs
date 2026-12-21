@@ -94,6 +94,8 @@ mod avatar_group;
 #[cfg(feature = "components")]
 mod button;
 #[cfg(feature = "components")]
+mod calendar;
+#[cfg(feature = "components")]
 mod carousel;
 #[cfg(feature = "components")]
 mod checkbox;

@@ -93,7 +93,19 @@ impl HeadlessDesktop {
                 .painted_plots
                 .borrow()
                 .get(&(plot.to_owned(), mark.to_owned()))
-                .cloned()
+                .map(|paint| paint.points.clone())
+        })
+    }
+
+    /// Read the red, green, blue and alpha bytes passed to the last path paint.
+    #[must_use]
+    pub fn plot_mark_color(&self, plot: &str, mark: &str) -> Option<u32> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), mark.to_owned()))
+                .and_then(|paint| paint.color)
         })
     }
 
@@ -270,7 +282,7 @@ impl HeadlessDesktop {
         self.checked_control_accessibility_disabled(name)
     }
 
-    /// Read the disabled flag from a rendered checkbox or switch accessibility node.
+    /// Read the disabled flag from a checkbox, switch or toggle button accessibility node.
     #[must_use]
     pub fn checked_control_accessibility_disabled(&self, name: &str) -> Option<bool> {
         self.0
@@ -327,14 +339,15 @@ impl HeadlessDesktop {
     /// Paint the current frame on the simulated platform and inspect its accessibility data.
     #[must_use]
     pub fn current_accessibility_tree(&self) -> Option<String> {
-        let (view, drafts, focus) = self.0.read(|surface, _| {
+        let (view, drafts, focus, utilities) = self.0.read(|surface, _| {
             (
                 surface.view.clone(),
                 surface.inputs.clone(),
                 surface.focused_draft,
+                surface.utilities.clone(),
             )
         });
-        Self::accessibility_frame(view, None, drafts, focus)
+        Self::accessibility_frame(view, None, drafts, focus, utilities)
     }
 
     /// Read text copied to the simulated platform clipboard.
@@ -484,6 +497,25 @@ impl HeadlessDesktop {
         self.0.update(|_, window, _| window.painted_quads())
     }
 
+    /// Read the symbol painted beside the named menu choice in the current frame.
+    #[must_use]
+    pub fn named_menu_mark(&self, name: &str) -> Option<String> {
+        self.0
+            .read(|surface, _| surface.menu_marks.borrow().get(name).cloned())
+    }
+
+    /// Return monochrome glyphs and icons in scaled pixels for the current frame.
+    pub fn painted_monochrome_sprites(&mut self) -> Vec<gpui::MonochromeSprite> {
+        self.0
+            .update(|_, window, _| window.rendered_scene().monochrome_sprites.clone())
+    }
+
+    /// Return the painted shadows of the last frame in scaled pixels.
+    pub fn painted_shadows(&mut self) -> Vec<gpui::Shadow> {
+        self.0
+            .update(|_, window, _| window.rendered_scene().shadows.clone())
+    }
+
     /// Return the device scale used by the simulated window.
     #[must_use]
     pub fn scale_factor(&mut self) -> f32 {
@@ -562,7 +594,7 @@ impl HeadlessDesktop {
         view: DesktopView,
         core: Option<Arc<NativeCore>>,
     ) -> Option<String> {
-        Self::accessibility_frame(view, core, BTreeMap::new(), None)
+        Self::accessibility_frame(view, core, BTreeMap::new(), None, Rc::default())
     }
 
     fn accessibility_frame(
@@ -570,13 +602,14 @@ impl HeadlessDesktop {
         core: Option<Arc<NativeCore>>,
         drafts: BTreeMap<u32, String>,
         focus: Option<u32>,
+        utilities: Rc<NativeStyleValues>,
     ) -> Option<String> {
         let mut cx = gpui::TestAppContext::single();
         let (_, window) = cx.add_window_view(move |_, _| {
             let mut surface = Surface::new(
                 view,
                 core,
-                Rc::default(),
+                utilities,
                 super::route_history::DEFAULT_CAPACITY,
             );
             surface.inputs = drafts;
@@ -694,7 +727,7 @@ pub(super) fn measure(surface: &Surface, node: &DesktopNode, element: AnyElement
     MeasureElement {
         name: name.to_owned(),
         child: element,
-        bounds: surface.measured_bounds.clone(),
+        record: Record::Bounds(surface.measured_bounds.clone()),
     }
     .into_any_element()
 }
@@ -702,7 +735,7 @@ pub(super) fn measure(surface: &Surface, node: &DesktopNode, element: AnyElement
 struct MeasureElement {
     name: String,
     child: AnyElement,
-    bounds: MeasuredBounds,
+    record: Record,
 }
 
 impl Element for MeasureElement {
@@ -736,7 +769,9 @@ impl Element for MeasureElement {
         window: &mut Window,
         cx: &mut App,
     ) {
-        self.bounds.borrow_mut().insert(self.name.clone(), bounds);
+        if let Record::Bounds(measured) = &self.record {
+            measured.borrow_mut().insert(self.name.clone(), bounds);
+        }
         self.child.prepaint(window, cx);
     }
 
@@ -744,12 +779,36 @@ impl Element for MeasureElement {
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
+        bounds: Bounds<Pixels>,
         (): &mut (),
         (): &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {
         self.child.paint(window, cx);
+        if let Record::Mark(marks, symbol) = &self.record {
+            if bounds.intersects(&window.content_mask().bounds) {
+                marks.borrow_mut().insert(self.name.clone(), symbol.clone());
+            }
+        }
     }
+}
+
+pub(super) type MenuMarks = Rc<RefCell<BTreeMap<String, String>>>;
+
+enum Record {
+    Bounds(MeasuredBounds),
+    Mark(MenuMarks, String),
+}
+
+pub(super) fn menu_mark(surface: &Surface, node: &DesktopNode, symbol: String) -> AnyElement {
+    let Some(name) = node.name() else {
+        return symbol.into_any_element();
+    };
+    MeasureElement {
+        name: name.to_owned(),
+        child: symbol.clone().into_any_element(),
+        record: Record::Mark(surface.menu_marks.clone(), symbol),
+    }
+    .into_any_element()
 }

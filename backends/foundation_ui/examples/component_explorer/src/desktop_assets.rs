@@ -43,6 +43,11 @@ pub fn launch_assets() -> LaunchAssets {
     )
     .with_image_paths(move |key| local_paths.get(key).cloned())
     .with_server_image_paths(paths)
+    .with_external_link(
+        "bubble-documentation-link",
+        "Bubble/documentation-link",
+        "https://gpui-kit.com/",
+    )
     .with_external_link("checkbox-terms-link", "terms", "https://github.com")
 }
 

@@ -786,7 +786,17 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         "explorer-detail-back explorer-desktop-detail-back".to_owned()
     };
-    let (header_class, title_class) = if matches!(panel.key, "AlertDialog" | "Attachment") {
+    let (header_class, title_class) = if matches!(
+        panel.key,
+        "AlertDialog"
+            | "Attachment"
+            | "Avatar"
+            | "Badge"
+            | "Breadcrumb"
+            | "Bubble"
+            | "Button"
+            | "Calendar"
+    ) {
         (
             "explorer-detail-header kit-confirm-header",
             "explorer-desktop-detail-title kit-confirm-page-title",
@@ -808,8 +818,13 @@ fn desktop_panel_detail<const SERVER: bool>(
             </Stack>
         }
     } else {
+        let viewport = if matches!(panel.key, "Bubble" | "Button" | "Calendar") {
+            "explorer-results explorer-detail-viewport reveal-tab-focus"
+        } else {
+            "explorer-results explorer-detail-viewport"
+        };
         foundation_ui_runtime::html! {
-            <Scroll id="panel-detail-scroll" class="explorer-results explorer-detail-viewport">
+            <Scroll id="panel-detail-scroll" class={viewport}>
                 <Stack class="explorer-detail-body">
                     {content}
                     {related}
@@ -817,15 +832,38 @@ fn desktop_panel_detail<const SERVER: bool>(
             </Scroll>
         }
     };
-    foundation_ui_runtime::html! {
-        <Stack id="panel-detail-main" class="explorer-detail-main">
+    let back_class = if panel.key == "Breadcrumb" {
+        format!("{back_class} breadcrumb-back")
+    } else {
+        back_class
+    };
+    let back_button = foundation_ui_runtime::html! {
+        <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
+    };
+    let heading = if panel.key == "Breadcrumb" {
+        foundation_ui_runtime::html! {
+            <Stack id="panel-detail-heading" class="kit-confirm-header breadcrumb-heading" spacing="3">
+                <Stack class="breadcrumb-title-row">
+                    <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
+                    {back_button}
+                </Stack>
+                <Text id="panel-description" class="breadcrumb-intro">{description}</Text>
+            </Stack>
+        }
+    } else {
+        foundation_ui_runtime::html! {
             <Stack id="panel-detail-heading" class={header_class}>
                 <Stack class="explorer-detail-header-copy">
                     <SheetTitle id="panel-title" class={title_class}>{title}</SheetTitle>
                     <Text id="panel-description" class={description_class}>{description}</Text>
                 </Stack>
-                <Button id="panel-back" class={back_class} value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>{back}</Button>
+                {back_button}
             </Stack>
+        }
+    };
+    foundation_ui_runtime::html! {
+        <Stack id="panel-detail-main" class="explorer-detail-main">
+            {heading}
             {body}
         </Stack>
     }
@@ -973,6 +1011,12 @@ fn gallery_controls(key: &str) -> bool {
             | "Alert"
             | "AlertDialog"
             | "Attachment"
+            | "Avatar"
+            | "Badge"
+            | "Breadcrumb"
+            | "Bubble"
+            | "Button"
+            | "Calendar"
             | "Tag"
             | "Tooltip"
             | "Kbd"
@@ -1118,6 +1162,7 @@ impl<const SERVER: bool> RenderPlatform for SelectPanel<SERVER> {
                 if !panel_supported::<SERVER>(panel, state, ctx, client_vocabulary(ctx)) {
                     return Err(input_error("Update this client to open the component"));
                 }
+                state.panel_state.prepare_calendar(panel.key, ctx.inner())?;
                 if !state.panel_open && ctx.surface() == MountSurface::Web {
                     state.mounted_view()?.save_web_scroll_named(
                         ctx,

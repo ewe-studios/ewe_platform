@@ -133,6 +133,22 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/info.svg"),
     ),
     (
+        "/explorer-media/bell.svg",
+        include_bytes!("../web/explorer-media/bell.svg"),
+    ),
+    (
+        "/explorer-media/check.svg",
+        include_bytes!("../web/explorer-media/check.svg"),
+    ),
+    (
+        "/explorer-media/sun.svg",
+        include_bytes!("../web/explorer-media/sun.svg"),
+    ),
+    (
+        "/explorer-media/asterisk.svg",
+        include_bytes!("../web/explorer-media/asterisk.svg"),
+    ),
+    (
         "/explorer-media/sdk.svg",
         include_bytes!("../web/explorer-media/sdk.svg"),
     ),
@@ -149,12 +165,40 @@ pub(super) const ASSETS: &[(&str, &[u8])] = &[
         include_bytes!("../web/explorer-media/ban.svg"),
     ),
     (
+        "/explorer-media/chevrons-up-down.svg",
+        include_bytes!("../web/explorer-media/chevrons-up-down.svg"),
+    ),
+    (
         "/explorer-media/circle-check.svg",
         include_bytes!("../web/explorer-media/circle-check.svg"),
     ),
     (
         "/explorer-media/play.svg",
         include_bytes!("../web/explorer-media/play.svg"),
+    ),
+    (
+        "/explorer-media/button-search.svg",
+        include_bytes!("../web/explorer-media/button-search.svg"),
+    ),
+    (
+        "/explorer-media/maximize.svg",
+        include_bytes!("../web/explorer-media/maximize.svg"),
+    ),
+    (
+        "/explorer-media/arrow-left.svg",
+        include_bytes!("../web/explorer-media/arrow-left.svg"),
+    ),
+    (
+        "/explorer-media/heart.svg",
+        include_bytes!("../web/explorer-media/heart.svg"),
+    ),
+    (
+        "/explorer-media/loader.svg",
+        include_bytes!("../web/explorer-media/loader.svg"),
+    ),
+    (
+        "/explorer-media/loader-circle.svg",
+        include_bytes!("../web/explorer-media/loader-circle.svg"),
     ),
     (
         "/explorer-media/spinner.svg",

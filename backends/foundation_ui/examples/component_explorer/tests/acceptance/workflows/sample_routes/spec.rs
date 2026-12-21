@@ -134,12 +134,14 @@ macro_rules! sample_examples {
                 _ => Action::Enter(Target::GalleryCategory), [],
                 _ => Action::Enter(Target::CategoryNavigation), [],
                 _ => Action::Enter(Target::Breadcrumb), [],
-                choosing_documents_updates_the_location => Action::Enter(Target::BreadcrumbDocuments), [
+                choosing_documents_reports_the_selection => Action::Enter(Target::BreadcrumbDocuments), [
                     Observation::Text(Target::BreadcrumbResult, "Selected: Documents"),
                 ],
-                current_breadcrumb_rejects_activation => Action::Reject(Target::BreadcrumbCurrent), [],
-                resetting_breadcrumb_restores_home => Action::Enter(Target::BreadcrumbReset), [
-                    Observation::Text(Target::BreadcrumbResult, "Selected: Home"),
+                choosing_projects_replaces_documents => Action::Enter(Target::BreadcrumbProjects), [
+                    Observation::Text(Target::BreadcrumbResult, "Selected: Projects"),
+                ],
+                choosing_current_replaces_the_report => Action::Enter(Target::BreadcrumbCurrent), [
+                    Observation::Text(Target::BreadcrumbResult, "Selected: Current"),
                 ],
                 returning_from_breadcrumb_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::Breadcrumb),
@@ -417,14 +419,28 @@ macro_rules! sample_examples {
             BADGE {
                 _ => Action::Enter(Target::CatalogComponents), [],
                 _ => Action::Enter(Target::GalleryCategory), [],
-                _ => Action::Enter(Target::CategoryVisuals), [],
-                _ => Action::Enter(Target::Badge), [Observation::Text(Target::BadgeUnread, "3")],
+                _ => Action::Enter(Target::CategoryVisuals), [Observation::Text(Target::BadgeUnread, "3")],
                 high_unread_count_caps_the_badge_and_keeps_other_indicators => Action::Enter(Target::BadgeCount), [
                     Observation::Text(Target::BadgeUnread, "99+"),
                     Observation::Text(Target::BadgeAvailable, "●"),
                     Observation::Shown(Target::BadgePinned, true),
                 ],
                 _ => Action::Enter(Target::BadgeReset), [Observation::Text(Target::BadgeUnread, "3")],
+                _ => Action::Enter(Target::Badge), [
+                    Observation::Shown(Target::BadgeCount, false),
+                    Observation::Text(Target::BadgeCurrentSize, "Size: Medium"),
+                    Observation::Text(Target::BadgeFirstCount, "3"),
+                    Observation::Text(Target::BadgeSecondCount, "99+"),
+                ],
+                _ => Action::Enter(Target::BadgeCurrentSize), [
+                    Observation::Shown(Target::BadgeSizeLarge, true),
+                ],
+                choosing_large_keeps_both_badge_counts => Action::Enter(Target::BadgeSizeLarge), [
+                    Observation::Text(Target::BadgeCurrentSize, "Size: Large"),
+                    Observation::Text(Target::BadgeFirstCount, "3"),
+                    Observation::Text(Target::BadgeSecondCount, "99+"),
+                    Observation::Shown(Target::BadgeSizeLarge, false),
+                ],
                 returning_from_badge_restores_its_component_card_focus => Action::Enter(Target::PanelBack), [
                     Observation::Focused(Target::Badge),
                 ],

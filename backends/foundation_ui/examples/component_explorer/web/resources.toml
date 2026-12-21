@@ -107,6 +107,22 @@ name = "explorer-media/info.svg"
 path = "explorer-media/info.svg"
 
 [[resource]]
+name = "explorer-media/bell.svg"
+path = "explorer-media/bell.svg"
+
+[[resource]]
+name = "explorer-media/check.svg"
+path = "explorer-media/check.svg"
+
+[[resource]]
+name = "explorer-media/sun.svg"
+path = "explorer-media/sun.svg"
+
+[[resource]]
+name = "explorer-media/asterisk.svg"
+path = "explorer-media/asterisk.svg"
+
+[[resource]]
 name = "explorer-media/sdk.svg"
 path = "explorer-media/sdk.svg"
 
@@ -149,3 +165,31 @@ path = "explorer-media/inbox.svg"
 [[resource]]
 name = "explorer-media/chevron-up.svg"
 path = "explorer-media/chevron-up.svg"
+
+[[resource]]
+name = "explorer-media/chevrons-up-down.svg"
+path = "explorer-media/chevrons-up-down.svg"
+
+[[resource]]
+name = "explorer-media/button-search.svg"
+path = "explorer-media/button-search.svg"
+
+[[resource]]
+name = "explorer-media/maximize.svg"
+path = "explorer-media/maximize.svg"
+
+[[resource]]
+name = "explorer-media/arrow-left.svg"
+path = "explorer-media/arrow-left.svg"
+
+[[resource]]
+name = "explorer-media/heart.svg"
+path = "explorer-media/heart.svg"
+
+[[resource]]
+name = "explorer-media/loader.svg"
+path = "explorer-media/loader.svg"
+
+[[resource]]
+name = "explorer-media/loader-circle.svg"
+path = "explorer-media/loader-circle.svg"

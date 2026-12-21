@@ -139,13 +139,13 @@ const VISUALS: &[ComponentRoute] = &[
         card: "Avatar",
         sequence: "AVATAR",
         panel: Target::Avatar,
-        control: "avatar-fail",
+        control: "avatar-current-size",
     },
     ComponentRoute {
         card: "Badge",
         sequence: "BADGE",
         panel: Target::Badge,
-        control: "badge-count",
+        control: "badge-current-size",
     },
     ComponentRoute {
         card: "Carousel",

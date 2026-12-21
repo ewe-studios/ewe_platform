@@ -42,3 +42,19 @@ Record input, observed result and comparison for each case. Report any mismatch 
 Kit registers `BadgeStory` for this panel. Compare icons and portraits with counts 3 and 103. Inspect the nested check, star, asterisk and sun.
 
 [Kit visual references](../research/01-source.md#reference-images)
+
+## Desktop audit for issue 2600
+
+The [gallery feature](../features/03-story.md) separates six fixed examples from the editable Inbox.
+The published panel shows four inline choices. Kit shows one Size menu with Medium selected.
+Use the [measured examples](../checks/04-acceptance/visuals.md). Kit supplies one light image at Medium.
+
+![Kit Badge examples](../../../design/explorer-review/reference/light/07-badge.jpg)
+
+1. Keep Inbox, Clear and the Document pin in the editable example.
+2. Check the five portraits and the four sizes in local and signed server modes.
+3. Center the six frames at column 698. Measure rows 220, 338, 488, 638, 788 and 938.
+4. Check all 17 indicator backgrounds per size. Verify the marker glyphs and one-pixel borders separately.
+5. Keep the second and fourth Nested portraits at 80 and 24 pixels. Check their markers after each size change.
+6. Compare Bell and Inbox at 12, 14, 16 and 24 pixels. Keep the dots at six pixels.
+7. Capture the menu, the six examples and narrow views. Check the remaining sizes against Kit source.

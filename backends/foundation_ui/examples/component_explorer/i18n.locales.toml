@@ -955,10 +955,10 @@ fr = "Activez ou désactivez une préférence."
 ja = "設定をオンまたはオフにします。"
 ar = "فعّل خياراً أو أوقفه."
 
-["Run a named action with a clear result."]
-fr = "Lancez une action et voyez son résultat."
-ja = "名前付きの操作を実行して結果を確認します。"
-ar = "نفّذ إجراءً بالاسم واعرض نتيجته."
+["Displays a button or a component that looks like a button."]
+fr = "Affiche un bouton ou un composant qui ressemble à un bouton."
+ja = "ボタン、またはボタンのように見えるコンポーネントを表示します。"
+ar = "يعرض زرًا أو مكوّنًا يشبه الزر."
 
 ["Enter a value and keep the draft in view."]
 fr = "Saisissez une valeur tout en gardant le brouillon visible."
@@ -1295,22 +1295,47 @@ fr = "Couleur personnalisée"
 ja = "カスタムカラー"
 ar = "لون مخصص"
 
-["Example activations: {count}"]
-fr = "Activations des exemples : {count}"
-ja = "例の実行回数: {count}"
-ar = "مرات تفعيل الأمثلة: {count}"
-
-["No example activated"]
-fr = "Aucun exemple activé"
-ja = "例はまだ実行されていません"
-ar = "لم يتم تفعيل أي مثال"
-
-["Activated: {label}"]
-fr = "Activé : {label}"
-ja = "実行: {label}"
-ar = "تم التفعيل: {label}"
-
 ["Options"]
 fr = "Options"
 ja = "オプション"
 ar = "خيارات"
+
+["A calendar to select a date or date range."]
+fr = "Un calendrier pour choisir une date ou une période."
+ja = "日付または期間を選択するカレンダーです。"
+ar = "تقويم لاختيار تاريخ أو نطاق زمني."
+
+["Su"]
+fr = "Di"
+ja = "日"
+ar = "أحد"
+
+["Mo"]
+fr = "Lu"
+ja = "月"
+ar = "اثن"
+
+["Tu"]
+fr = "Ma"
+ja = "火"
+ar = "ثلا"
+
+["We"]
+fr = "Me"
+ja = "水"
+ar = "أرب"
+
+["Th"]
+fr = "Je"
+ja = "木"
+ar = "خمي"
+
+["Fr"]
+fr = "Ve"
+ja = "金"
+ar = "جمع"
+
+["Sa"]
+fr = "Sa"
+ja = "土"
+ar = "سبت"

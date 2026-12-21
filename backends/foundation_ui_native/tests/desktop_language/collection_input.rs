@@ -316,3 +316,78 @@ async fn scrollbar_changes_sides_without_moving_wide_rows() {
         original.left()
     );
 }
+
+struct WideSelection;
+
+#[foundation_ui_runtime::view_defaults(name = "desktop_wide_selection")]
+impl RenderPlatform for WideSelection {
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        let button = Button::new("choose", "Choose", "host:desktop_wide_selection")
+            .with_value("choose")
+            .with_selected(event.input_value == "choose")
+            .render(true);
+        index_content(
+            ctx,
+            html! {
+                <Scroll id="page" class="vertical preserve-viewport">
+                    <Stack id="strip" height="100" width="300">
+                        <Scroll id="wide" class="horizontal preserve-viewport">
+                            <Stack id="cards" axis="horizontal" width="800" height="48">
+                                <Stack width="700" height="48"/>{button}
+                            </Stack>
+                        </Scroll>
+                    </Stack>
+                    <Stack id="below" height="440"/>
+                </Scroll>
+            },
+        )
+        .await
+    }
+}
+
+#[valtron_test]
+async fn nested_scroll_preserves_the_horizontal_offset_after_selection_without_a_scrollbar() {
+    let (core, view) = mounted(
+        foundation_core::env::host(),
+        WideSelection,
+        "host:desktop_wide_selection",
+    )
+    .await;
+    let theme = foundation_ui_native::desktop::GeneratedTheme::from_static("", &[])
+        .with_native_manifest(
+            r#"{
+            "vertical": {"scroll-axis-only":["true","true"]},
+            "horizontal": {"scroll-direction":["horizontal","horizontal"],"scroll-axis-only":["true","true"]}
+        }"#,
+        )
+        .unwrap();
+    let mut host =
+        HeadlessDesktop::open_with_theme(view, Some(core), size(px(320.), px(200.)), theme);
+    let origin = host.named_bounds("wide").unwrap().center();
+    let before = host.named_bounds("choose").unwrap();
+    let scroll = |host: &mut HeadlessDesktop, x, y| {
+        host.scroll_event(gpui::ScrollEvent {
+            position: origin,
+            delta: gpui::ScrollDelta::Pixels(gpui::point(px(x), px(y))),
+            ..Default::default()
+        });
+        host.redraw();
+    };
+    scroll(&mut host, 0., -10.);
+    let vertical = host.named_bounds("choose").unwrap();
+    assert_eq!(vertical.left(), before.left());
+    assert!(vertical.top() < before.top());
+    scroll(&mut host, -900., 0.);
+    let visible = host.named_bounds("choose").unwrap();
+    assert!(visible.left() < before.left());
+    assert_eq!(visible.top(), vertical.top());
+    assert!(host
+        .named_bounds("wide")
+        .unwrap()
+        .contains(&visible.center()));
+    host.pointer_press(visible.center());
+    host.pointer_release(visible.center());
+    host.redraw();
+    assert_eq!(host.selected_flag("choose"), Some(true));
+    assert_eq!(host.named_bounds("choose"), Some(visible));
+}

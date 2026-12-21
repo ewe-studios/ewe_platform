@@ -30,3 +30,19 @@ The owner pauses product changes. This correction covers tests and reference evi
 5. Record the Local and in-process Server results separately from visual evidence.
 
 [Measured Kit layout and rejection checks](../checks/04-acceptance/visuals.md)
+
+## Desktop audit for issue 2588
+
+The [feature](../features/03-story.md) requires two paths. Revision `ceaf21759` shows one path with Report and Reset.
+Compare the [measured examples](../checks/04-acceptance/visuals.md) with the light image below.
+
+![Kit Default and Interactive paths](../../../design/explorer-review/reference/light/08-breadcrumb.jpg)
+
+1. Center the paths in two 854 by 57 frames. Check column 271 and rows 203 and 359.
+2. Keep Home, Documents and Projects inactive in Default. Use foreground text for Projects.
+3. Keep Home inactive in Interactive. Expose Documents, Projects and Current as links.
+4. Start without a report. Show one foreground line 16 points below the path after the first active selection.
+5. Replace that line after each selection. Keep Current in the last position.
+6. Verify the chevrons, six-point gaps, keyboard input, focus and reversed reading direction.
+7. Preserve the Sidebar and editable preview behavior. Test both delivery modes and narrow layouts.
+8. Compare native captures when the screen permits capture. Record unresolved observations separately.

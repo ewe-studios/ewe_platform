@@ -1,45 +1,73 @@
-use super::super::super::protocol::{ButtonPanel, Control, SaveState};
-use crate::simulated_button::{click, open};
+use super::super::super::protocol::{ButtonPanel, PressState};
+use crate::simulated_button::open;
 use foundation_ui_native::desktop::HeadlessDesktop;
-use std::future::{ready, Future};
+
+const PRESS: &str = "custom-pressed-style";
 
 pub(crate) struct SimulatedButton(DesktopButton);
-
-pub(crate) struct DesktopButton(HeadlessDesktop);
+pub(crate) struct DesktopButton {
+    desktop: HeadlessDesktop,
+    held: Option<gpui::Point<gpui::Pixels>>,
+}
 
 impl SimulatedButton {
     pub(crate) async fn setup(server: bool, width: f32) -> Self {
-        Self(DesktopButton(open(server, width).await))
+        Self(DesktopButton {
+            desktop: open(server, width).await,
+            held: None,
+        })
     }
-
     pub(crate) fn driver(&mut self) -> &mut DesktopButton {
         &mut self.0
     }
 }
 
 impl ButtonPanel for DesktopButton {
-    fn press_enter(&mut self, control: Control) -> impl Future<Output = bool> {
-        let accepted = self.0.enter_named(name(control));
-        self.0.redraw();
-        ready(accepted)
+    fn focus_press_me(&mut self) -> impl Future<Output = bool> {
+        ready(self.desktop.focus_named(PRESS))
     }
 
-    async fn click(&mut self, control: Control) {
-        click(&mut self.0, name(control));
+    fn hold(&mut self) -> impl Future<Output = ()> {
+        let point = self.desktop.named_bounds(PRESS).unwrap().center();
+        assert!(self
+            .desktop
+            .named_bounds("panel-detail-scroll")
+            .unwrap()
+            .contains(&point));
+        self.desktop.pointer_press(point);
+        self.held = Some(point);
+        self.desktop.redraw();
+        ready(())
     }
 
-    fn save_state(&mut self) -> impl Future<Output = SaveState> {
-        ready(SaveState {
-            count_text: self.0.named_text("button-activation-count"),
-            status: self.0.named_text("button-status"),
+    fn release(&mut self) -> impl Future<Output = ()> {
+        self.desktop
+            .pointer_release(self.held.take().expect("Press first"));
+        self.desktop.redraw();
+        ready(())
+    }
+
+    fn state(&mut self) -> impl Future<Output = PressState> {
+        let bounds = self.desktop.named_bounds(PRESS).unwrap();
+        let center = bounds.center();
+        let unexpected = [
+            "button-demo-last-action",
+            "button-demo-activation-count",
+            "button-status",
+            "button-save",
+            "button-demo-reset",
+        ]
+        .into_iter()
+        .filter(|name| self.desktop.named_bounds(name).is_some())
+        .collect();
+        ready(PressState {
+            title: self.desktop.named_text("panel-title").unwrap(),
+            label: self.desktop.named_text(PRESS).unwrap(),
+            center: (center.x.into(), center.y.into()),
+            size: (bounds.size.width.into(), bounds.size.height.into()),
+            unexpected,
         })
     }
 }
 
-fn name(control: Control) -> &'static str {
-    match control {
-        Control::Locked => "button-locked",
-        Control::Save => "button-save",
-        Control::Finish => "button-finish",
-    }
-}
+use std::future::{ready, Future};

@@ -3,11 +3,24 @@
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 
 pub(crate) async fn open(server: bool) -> HeadlessDesktop {
-    let mut app = crate::explorer(server).await;
-    app.resize(size(px(1320.), px(1200.)));
-    assert!(app.enter_named("catalog-components"), "Open Components");
-    crate::type_into(&mut app, "component-search", "avatar");
-    assert!(app.enter_named("Avatar"), "Open the Avatar example");
-    app.redraw();
+    open_at_width(server, 1141.).await
+}
+
+pub(crate) async fn open_at_width(server: bool, width: f32) -> HeadlessDesktop {
+    // Open the registered route before the first paint, without a resize or theme change.
+    let mut catalog = crate::simulated_owned_outcomes::FrameCatalog::setup(server).await;
+    catalog.tap("gallery-category").await;
+    catalog.tap("category-visuals").await;
+    catalog.tap("Avatar").await;
+    let (view, core) = catalog.into_view();
+    let app = HeadlessDesktop::open_with_launch(
+        view,
+        Some(core),
+        size(px(width), px(1399.)),
+        crate::native_theme().expect("Load the Explorer theme"),
+        &crate::launch_assets(),
+        !server,
+    );
+    assert_eq!(app.surface_error(), None);
     app
 }
