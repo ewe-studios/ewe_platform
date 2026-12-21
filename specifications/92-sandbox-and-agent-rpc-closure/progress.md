@@ -3831,3 +3831,12 @@ All 80 project tests for affected packages, shards, macOS, Windows and planning 
 Six planning tests use the existing local `foundation-ci` executable.
 The pinned [actionlint 1.7.12](https://github.com/rhysd/actionlint/issues/657) rejects the queue key.
 Feature 11 still requires a successful hosted full audit.
+
+## Root Cargo security update on 21 December 2026
+
+The [security update](https://github.com/ewe-studios/ewe_platform/actions/runs/50902885784/job/157127604391) fails on master `9555e3626`.
+Dependabot cannot update `hickory-proto` or `hickory-resolver` within the current version constraints.
+It finds no compatible update for `libsql-sqlite3-parser` or `rustls-webpki`.
+The [dependency audit](../../.workbenches/sandbox-agent-closure/tasks/06-release-and-safety/dependency-audit.md#root-cargo-security-update-on-21-december-2026) records all four errors and their dependency paths.
+Feature 15 still requires a successful root Cargo security update for [issue 447](https://github.com/ewe-studios/ewe_platform/issues/447).
+Feature 11 still requires the full hosted audit. Sixteen of 18 conditions pass.
