@@ -1749,3 +1749,9 @@ All six annual caption checks pass in local and signed server mode on macOS.
 - All twelve bars share a zero line. January rises 9000. June and August fall 900 and 600.
 - Both readings preserve the summary, geometry and accessible names. The base and styled examples now have separate checks.
 - [Issue 2862](https://github.com/ewe-studios/ewe_platform/issues/2862) tracks sign colors and the legend separately.
+
+## Original desktop Chart run on 21 December 2026
+
+All 473 checks passed on macOS at `dd0eb7e7e`.
+The [run record](stories/102-chart/checks/04-acceptance/check.md#original-desktop-run-at-dd0eb7e7e) lists the counts by scope.
+The executable predates the annual captions. Later changes have separate checks.

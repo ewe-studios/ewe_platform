@@ -215,3 +215,26 @@ Run each case in local and signed server modes.
 
 The desktop records text, ink and positions after it shapes each line.
 Compare the final lettering and ribbon edges with the reference in a desktop window separately.
+
+## Original desktop run at dd0eb7e7e
+
+On 21 December 2026 the macOS desktop executable registered 4,535 tests.
+The Chart run selected 227 Chart cases per mode, seven preview routes per mode and five shared cases.
+The five shared cases exercise both delivery modes.
+Four processes ran the disjoint lists. Each process used one test thread.
+The final list has 473 distinct registrations. All passed. None failed or remained incomplete.
+
+| Scope | Passed |
+| --- | ---: |
+| Year comparison | 2 |
+| Geometry and shared detail | 11 |
+| Replay | 10 |
+| Other card examples | 68 |
+| Panel and sample previews | 26 |
+| Guide navigation and pointer readings | 304 |
+| Annual statement navigation | 52 |
+| Total | 473 |
+
+The run used `desktop_headless` with `desktop-headless-acceptance` and the `uat` profile.
+The result list has Secure Hash Algorithm 256 (SHA-256) digest `b94a7f5096ca8590f8fda25e3fd30bafaac1994304276dd175e27c61e360f2f7`.
+The test program predates the permanent annual captions and their ribbon corrections.

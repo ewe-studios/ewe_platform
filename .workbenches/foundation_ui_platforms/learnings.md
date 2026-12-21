@@ -1489,3 +1489,10 @@ Keep one image link and refer to it from the other steps.
 - The editable visits preview uses Monday and Adjustment. It cannot verify January, June or August in Net Cash Flow.
 - A test copy moved the deficit origin by two percent of the plot height. The summary stayed correct.
 - Both desktop modes detected a 5.28 pixel difference at width 607. Compare each origin before comparing lengths.
+
+## Keep the Chart runs separate
+
+The desktop checks continued while the annual diagrams changed.
+A copy of the test executable keeps each run on one revision.
+Compare the complete test names and results before adding the totals.
+The original navigation checks cannot establish whether the later captions fit.
