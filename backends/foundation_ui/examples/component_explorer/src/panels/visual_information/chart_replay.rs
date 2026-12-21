@@ -57,8 +57,10 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             "chart-line-plot"
             | "chart-line-linear-plot"
             | "chart-area-plot"
-            | "chart-area-linear-plot"
-            | "chart-area-gradient-plot" => " shared-x-guide series-guide",
+            | "chart-area-linear-plot" => " shared-x-guide series-guide",
+            "chart-area-gradient-plot" => {
+                " shared-x-guide series-guide area-fade month-line-grid area-outline"
+            }
             "chart-area-stacked-plot" | "chart-area-in-progress-plot" => {
                 " shared-x-guide area-fade visitor-grid"
             }

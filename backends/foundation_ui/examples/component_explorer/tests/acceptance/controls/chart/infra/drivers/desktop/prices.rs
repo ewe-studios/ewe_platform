@@ -88,6 +88,10 @@ impl SimulatedChart {
             .last()
             .map_or(f32::NAN, |(top, _)| f32::from(bounds.size.height) - top);
         Ok(Prices {
+            tick_gap: self
+                .host
+                .named_bounds(&format!("{root}-tick-0"))
+                .map(|tick| f32::from(tick.top() - bounds.bottom()) + grid_bottom),
             width: self
                 .host
                 .plot_stroke_width(&plot, &format!("{root}-series-stroke"))

@@ -1694,3 +1694,18 @@ The first minute now starts at the left plot edge. A pointer at one percent of w
 Use the first visible interval to reach 09:30. Keep the last available minute at 14:41.
 The headless font wraps long notes. Signups lost 11 points of January bar height when its footer wrapped.
 Let the space around the footer compress before the plot does.
+
+### Match the value scale and the time labels (#2880)
+
+The grid alone cannot prove that the curves use the correct scale.
+The old scale used 92 percent of a 240-point plot. That gave the Visitors samples 220.8 points.
+Kit reserves ten points above the samples. The values use 212 points of the 222-point grid.
+Both edges of each filled area need the same value scale.
+The old comparison used 16 flat bands. One continuous fade per year keeps each curve at full width.
+
+### Crop native chart captures from the window edge (#2880)
+
+A change in window shadow moved the crop by eleven points.
+The affected images measured 2506 by 2070 pixels instead of 2374 by 1938.
+Adjust the crop from the measured window edge before comparing the card layouts.
+After alignment, the local and signed crops matched for the dark opening and both themes of row 17.

@@ -18,7 +18,6 @@ enum Mark {
     June,
     Series,
     SeriesJanuary,
-    SeriesBand,
     FirstSession,
     Wick,
     FirstSolid,
@@ -43,7 +42,6 @@ fn mark_name(example: Example, mark: Mark) -> String {
         Mark::June => "jun",
         Mark::Series => "series",
         Mark::SeriesJanuary => "series-jan",
-        Mark::SeriesBand => "series-band-1",
         Mark::Wick => "0-wick",
         Mark::Alpha => "alpha",
         Mark::Beta => "beta",
@@ -386,7 +384,7 @@ impl ChartGeometry for SimulatedChart {
         let area = AreaStyle {
             curved_detail: inspect(Example::SmoothArea, Mark::Series)?.len(),
             linear_detail: linear.len(),
-            gradient_corners: inspect(Example::GradientArea, Mark::SeriesBand)?.len(),
+            gradient_corners: inspect(Example::GradientArea, Mark::Series)?.len(),
             partial_extent: extent(&inspect(Example::PartialArea, Mark::Series)?)?,
             linear_extent: extent(&linear)?,
         };

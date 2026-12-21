@@ -17,7 +17,7 @@ fn compare(curve: &MonthlyCurve, name: &str, values: [f32; 12], maximum: f32, in
         assert_eq!(reading, &format!("{name} · {month}: {amount}"));
         assert!(
             (height
-                - if matches!(name, "Subscriptions" | "Deploys") {
+                - if matches!(name, "Subscriptions" | "Deploys" | "2024" | "2025") {
                     (2. + 212. * amount / maximum) / 240.
                 } else {
                     0.04 + 0.92 * amount / maximum
@@ -292,7 +292,12 @@ impl<D: ChartPanel> GallerySteps<D> {
             0x93c5_fdff,
         );
         for (curve, ink) in card.curves.iter().zip([0x3b82_f600, 0x93c5_fd00]) {
-            check_area(curve, ink);
+            assert_eq!(curve.fill, Some(ink | 0x73));
+            assert!((curve.baseline.unwrap() - 2. / 240.).abs() < 0.004);
+            assert!((curve.stroke.unwrap() - 1.).abs() < 0.01);
+            assert!((curve.fade_angle.unwrap() - 180.).abs() < 0.01);
+            assert!((curve.span - 1.).abs() < 0.001);
+            check_grid(&curve.grid, [16., 71.5, 127., 182.5, 238.]);
             assert_eq!(curve.gradient.first(), Some(&(ink | 0x73)));
             assert_eq!(curve.gradient.last(), Some(&ink));
             assert!(curve.gradient.windows(2).all(|pair| pair[0] > pair[1]));

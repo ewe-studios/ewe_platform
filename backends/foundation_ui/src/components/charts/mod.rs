@@ -163,6 +163,7 @@ impl CartesianChart {
     }
 
     /// Place a line across the full plot. Supply vertical bounds as fractions of its height.
+    /// Full-width areas can use this frame for both the fill and the outline.
     /// The stroke width is a fraction of the shorter side.
     #[must_use]
     pub fn with_line_frame(mut self, top: f32, bottom: f32, stroke: f32) -> Option<Self> {
@@ -180,6 +181,15 @@ impl CartesianChart {
             stroke,
         });
         Some(self)
+    }
+
+    fn area_y(&self, scale: Option<LinearScale>, value: f64) -> f32 {
+        if let (true, Some(frame)) = (self.full_width_area, self.line_frame) {
+            let y = coordinate(scale.and_then(|s| s.fraction(value)).unwrap_or(0.5));
+            frame.top + (frame.bottom - frame.top) * y
+        } else {
+            position(scale, value)
+        }
     }
 
     fn area_x(&self, index: usize, count: usize) -> f32 {
@@ -325,7 +335,7 @@ impl CartesianChart {
                     .iter()
                     .enumerate()
                     .map(|(category, pair)| {
-                        [self.area_x(category, count), position(scale, pair[1])]
+                        [self.area_x(category, count), self.area_y(scale, pair[1])]
                     })
                     .collect();
                 let fill = self.area_palette.get(index).copied();
@@ -335,7 +345,7 @@ impl CartesianChart {
                     .iter()
                     .enumerate()
                     .map(|(category, pair)| {
-                        [self.area_x(category, count), position(scale, pair[0])]
+                        [self.area_x(category, count), self.area_y(scale, pair[0])]
                     })
                     .collect::<Vec<_>>();
                 let (tops, baseline) = if self.smooth && self.full_width_area {
@@ -369,7 +379,11 @@ impl CartesianChart {
                     samples.push(DrawingMark {
                         name: format!("{}-stroke", area.name),
                         color: ink,
-                        stroke_width: if self.full_width_area { 0.003 } else { 0.006 },
+                        stroke_width: if self.full_width_area {
+                            self.line_frame.map_or(0.003, |f| f.stroke)
+                        } else {
+                            0.006
+                        },
                         commands: tops
                             .into_iter()
                             .enumerate()
