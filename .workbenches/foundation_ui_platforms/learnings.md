@@ -550,6 +550,13 @@ Issue #2610 tracks the stale Inspector diagnostic after Reset. Touch measurement
 The empty color field adds its hexadecimal preview after a color becomes available. This changes the panel height.
 A blue preview can coexist with a red selection until the user accepts a new color.
 
+### Preserve partial color input
+
+Rebuilding the picker after the first digit drops keyboard focus. Keep incomplete input in the active editor.
+Round the measured color channels before comparison. Truncation can reduce a channel by one unit.
+Check the width and height of the caret separately from the size of the field.
+Start with the visible gallery. A registered action alone cannot show that a user can reach the control.
+
 ## Shared controls and exact Command searches
 
 The stock query “a” returns nine matches. The initial visible rows omit the final two until scrolling.

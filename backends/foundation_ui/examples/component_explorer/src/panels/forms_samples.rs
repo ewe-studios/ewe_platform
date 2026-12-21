@@ -1,6 +1,7 @@
 //! Demonstrate independent drafts and validated form controls.
 
 mod calendar_gallery;
+mod color_gallery;
 mod numbers;
 mod stars;
 
@@ -44,6 +45,7 @@ pub(super) struct State {
     calendar_focus: Option<(CalendarExample, CalendarView)>,
     calendar_day_focus: Option<(CalendarExample, CalendarDate)>,
     color: Option<ColorPicker>,
+    picker: color_gallery::Gallery,
     date: PickerGallery,
     email: String,
     bio: String,
@@ -76,6 +78,7 @@ impl Default for State {
             calendar_focus: None,
             calendar_day_focus: None,
             color: None,
+            picker: color_gallery::Gallery::default(),
             date: PickerGallery::default(),
             email: String::new(),
             bio: "Platform engineer".into(),
@@ -890,6 +893,10 @@ impl Family for Commands {
             ("Calendar", command) => change_calendar_navigation(state, command)
                 .ok_or_else(|| input_error("Choose an available calendar command"))?,
             ("ColorPicker", "reset") => state.color = None,
+            ("ColorPicker", command) => state
+                .picker
+                .command(command)
+                .ok_or_else(|| input_error("Choose an available picker action"))?,
             ("DatePicker", "reset") => state.date = PickerGallery::default(),
             ("Form", "reset") => {
                 state.email.clear();
@@ -1389,6 +1396,7 @@ fn render<const SERVER: bool>(
     };
     let content = match key {
         "Calendar" => calendar_control::<SERVER>(state, ctx, site, action),
+        "ColorPicker" if matches!(site, Site::Detail) => return state.picker.render::<SERVER>(),
         "ColorPicker" => state
             .color
             .clone()
@@ -1445,6 +1453,13 @@ fn render<const SERVER: bool>(
 fn fields(key: &str) -> &'static [&'static str] {
     match key {
         "ColorPicker" => &[
+            "color-picker-first",
+            "color-picker-second",
+            "color-picker-hex",
+            "color-picker-hue",
+            "color-picker-saturation",
+            "color-picker-lightness",
+            "color-picker-alpha",
             "color-picker-accent-value",
             "color-picker-accent-blue",
             "color-picker-accent-red",
@@ -1526,6 +1541,20 @@ fn locate<T>(
                     .iter()
                     .map(|example| example.name())
                     .find(|prefix| owns_day(*prefix)),
+                "ColorPicker"
+                    if matches!(site, Site::Detail)
+                        && color_gallery::swatch(&event.input_value).is_some()
+                        && site.owns(
+                            document,
+                            event
+                                .input_value
+                                .strip_suffix("/dark")
+                                .unwrap_or(&event.input_value),
+                            event,
+                        ) =>
+                {
+                    Some("swatch")
+                }
                 "DatePicker" => picker_field(site, document, event),
                 "Stepper" => STEP_GROUPS
                     .iter()
@@ -1698,7 +1727,7 @@ fn title_color(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_color(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Preview and apply an accent color.")
+    foundation_i18n::text!(ctx, "Choose and preview a color value.")
 }
 
 fn title_date(ctx: &Ctx) -> Cow<'static, str> {
@@ -1914,6 +1943,20 @@ fn month_classes(layout: MonthLayout) -> (&'static str, &'static str) {
     }
 }
 
+fn change_time<const SERVER: bool>(state: &mut State, value: &str) {
+    let time = state.time.get_or_insert_with(|| {
+        time_field(
+            "time-field-appointment",
+            "Appointment time",
+            action::<SERVER>(),
+            true,
+        )
+    });
+    if !time.set_segment_from_action(value) {
+        time.step_from_action(value);
+    }
+}
+
 fn change_form<const SERVER: bool, T>(
     ctx: &Context,
     token: &str,
@@ -1924,6 +1967,15 @@ fn change_form<const SERVER: bool, T>(
         let value = event.input_value.as_str();
         let state = &mut document.panel_state.forms_samples;
         match key {
+            "ColorPicker" if matches!(site, Site::Detail) => {
+                if !state
+                    .picker
+                    .interact(field, value, &event.event_name)
+                    .ok_or_else(|| input_error("Use the open color picker"))?
+                {
+                    return Ok(());
+                }
+            }
             "Calendar" | "ColorPicker" | "DatePicker" => {
                 change_date::<SERVER>(state, key, field, value, &event.event_name)?;
             }
@@ -1991,19 +2043,7 @@ fn change_form<const SERVER: bool, T>(
                     state.chat_count = state.chat_count.saturating_add(1);
                 }
             }
-            "TimeField" => {
-                let time = state.time.get_or_insert_with(|| {
-                    time_field(
-                        "time-field-appointment",
-                        "Appointment time",
-                        action::<SERVER>(),
-                        true,
-                    )
-                });
-                if !time.set_segment_from_action(value) {
-                    time.step_from_action(value);
-                }
-            }
+            "TimeField" => change_time::<SERVER>(state, value),
             _ => return Err(input_error("Use a named forms control")),
         }
         match key {

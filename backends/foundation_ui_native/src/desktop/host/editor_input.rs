@@ -229,6 +229,18 @@ impl Draft {
         false
     }
 
+    fn insert_input(&mut self, classes: &str, text: &str) -> bool {
+        let range = self.selection.bounds();
+        if classes
+            .split_ascii_whitespace()
+            .any(|class| class == "input-uppercase-ascii")
+        {
+            self.replace(range, &text.to_ascii_uppercase())
+        } else {
+            self.replace(range, text)
+        }
+    }
+
     pub(super) fn key(
         &mut self,
         current: &str,
@@ -283,7 +295,7 @@ impl Draft {
                 }
                 "v" if !modifiers.shift => {
                     let paste = cx.read_from_clipboard().and_then(|item| item.text());
-                    paste.is_some_and(|text| self.replace(self.selection.bounds(), &text))
+                    paste.is_some_and(|text| self.insert_input(classes, &text))
                 }
                 _ => return KeyResult::Unhandled,
             }
@@ -323,7 +335,7 @@ impl Draft {
                     let Some(text) = text else {
                         return KeyResult::Unhandled;
                     };
-                    self.replace(self.selection.bounds(), text)
+                    self.insert_input(classes, text)
                 }
             }
         };

@@ -33,7 +33,7 @@ macro_rules! examples {
                 Start::{Catalog, Panel as Detail, Preference as PreferenceStory, Quantity},
             },
             protocol::{
-                Action::{Click, Enter, Erase, EraseTyped, Focus, Hover, Press, SubmitText},
+                Action::{Click, Enter, Erase, EraseTyped, Focus, Press, SubmitText},
                 Key::{Character, Down, Enter as EnterKey, Escape, Left, Right, Up},
                 Panel,
                 Preference::{Editable, LockedOff, LockedOn},
@@ -204,15 +204,6 @@ macro_rules! examples {
                 _ => Enter(March3), [],
                 confirming_february_29_through_march_3_reports_the_range => Enter(ConfirmRange), [
                     Text(DateResult, "2028-02-29 – 2028-03-03"),
-                ],
-            }
-
-            ACCENT_COLOR(Detail(Panel::ColorPicker)) {
-                hovering_red_keeps_the_original_accent_color => Hover(RedAccent), [
-                    Value(AccentValue, Some("#2457c5")),
-                ],
-                clicking_red_after_hover_commits_the_red_accent_color => Click(RedAccent), [
-                    Value(AccentValue, Some("#a32439")),
                 ],
             }
 

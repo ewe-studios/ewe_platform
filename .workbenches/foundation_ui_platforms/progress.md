@@ -591,6 +591,13 @@ The shared stories also specify frame edges, navigation motion, editor history, 
 The Button Group feature starts with the image that shows all three groups.
 ColorPicker and Color Select record the preview and committed colors. Text, Link, Scroll and Popup identify their own examples.
 
+### ColorPicker and Color Select desktop detail
+
+The [gallery check](stories/40-color-picker/checks/04-acceptance/check.md) links the two stories to their executable examples.
+The page separates the accent from both form fields. All three controls keep their values across size changes.
+The old example fails the initial color check in both desktop modes.
+The corrected page keeps keyboard focus during hexadecimal entry.
+
 ## Shared controls and exact Command searches
 
 Issue #2608 covers the incomplete Search panel description. All three sample searches now have observed results.

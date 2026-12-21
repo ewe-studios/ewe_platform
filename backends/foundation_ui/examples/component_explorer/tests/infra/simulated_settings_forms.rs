@@ -25,13 +25,6 @@ impl SettingsForms for SimulatedSettingsForms {
             Action::Enter(target) => enter(&mut self.host, target_name(target)),
             Action::Click(target) => click(&mut self.host, target_name(target)),
             Action::Focus(target) => self.host.focus_named(target_name(target)),
-            Action::Hover(target) => {
-                let Some(bounds) = self.host.named_bounds(target_name(target)) else {
-                    return ready(false);
-                };
-                self.host.pointer_hover(bounds.center());
-                true
-            }
             Action::Press(key) => {
                 match key {
                     Key::Down => self.host.press_key("down"),
@@ -174,8 +167,6 @@ target_names! {
     Target::March3 => "date-picker-range-calendar-2028-03-03",
     Target::ConfirmRange => "date-picker-range-confirm",
     Target::DateResult => "date-picker-result",
-    Target::RedAccent => "color-picker-accent-red",
-    Target::AccentValue => "color-picker-accent-value",
     Target::Email => "form-email",
     Target::Bio => "form-bio",
     Target::Birthday => "form-birthday",
@@ -238,7 +229,6 @@ pub(crate) fn panel_name(panel: Panel) -> &'static str {
         Panel::NativeMenu => "NativeMenu",
         Panel::Kbd => "Kbd",
         Panel::DatePicker => "DatePicker",
-        Panel::ColorPicker => "ColorPicker",
         Panel::Form => "Form",
         Panel::Input => "Input",
         Panel::NumberInput => "NumberInput",

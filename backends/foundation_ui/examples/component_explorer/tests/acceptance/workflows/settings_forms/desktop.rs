@@ -18,6 +18,20 @@ macro_rules! register_one {
     };
 }
 
+macro_rules! accent_detail {
+    ($server:literal) => {
+        #[valtron_test]
+        async fn hovering_red_keeps_the_original_accent_color() {
+            crate::color_picker::hovering_red_keeps_the_original_accent_color($server).await;
+        }
+        #[valtron_test]
+        async fn clicking_red_after_hover_commits_the_red_accent_color() {
+            crate::color_picker::clicking_red_after_hover_commits_the_red_accent_color($server)
+                .await;
+        }
+    };
+}
+
 macro_rules! food_preview {
     ($server:literal) => {
         #[valtron_test]
@@ -51,6 +65,7 @@ macro_rules! register_delivery_modes {
             use super::*;
 
             $($(register_one!($steps, $name, $start, false);)*)+
+            accent_detail!(false);
             food_preview!(false);
         }
 
@@ -58,6 +73,7 @@ macro_rules! register_delivery_modes {
             use super::*;
 
             $($(register_one!($steps, $name, $start, true);)*)+
+            accent_detail!(true);
             food_preview!(true);
         }
     };
