@@ -127,6 +127,7 @@ impl SimulatedChart {
     }
 }
 
+mod devices;
 mod replay;
 use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
 mod monthly;
@@ -177,6 +178,18 @@ impl ChartPanel for SimulatedChart {
         self.point_inside_mark(chart, &format!("chart-{}-{month}", example_name(chart)))
     }
 
+    fn read_device_band(
+        &mut self,
+        date_strip: bool,
+    ) -> Result<crate::chart::protocol::DeviceReading, String> {
+        self.inspect_device_band(date_strip)
+    }
+    fn read_device_legend(
+        &mut self,
+        narrow: bool,
+    ) -> Result<crate::chart::protocol::DeviceLegend, String> {
+        self.inspect_device_legend(narrow)
+    }
     fn point_to_income(
         &mut self,
         report: AnnualReport,

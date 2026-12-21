@@ -14,6 +14,7 @@ mod bar_shading;
 mod entrance;
 mod guide;
 mod sector;
+mod stack;
 pub(super) use guide::prune;
 pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
 
@@ -39,8 +40,9 @@ pub(super) fn render(
 ) -> gpui::AnyElement {
     let is_icon = super::super::keyboard::has_class(node, "icon");
     view = icon_role(view, node, is_icon);
+    let limit = stack::limit(node, surface, dark);
     let guides = (!is_icon)
-        .then(|| guide::Guides::new(node, drawing, surface))
+        .then(|| guide::Guides::new(node, drawing, surface, limit))
         .flatten();
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
@@ -68,7 +70,9 @@ pub(super) fn render(
                     .map(|animation| animation.frame(bounds, window, cx));
                 let clip = frame.as_ref().and_then(|frame| frame.mask(bounds));
                 for original in &drawing.marks {
-                    let mark = sector::highlight(original, selected.as_ref(), bounds.size.width);
+                    let mut mark =
+                        sector::highlight(original, selected.as_ref(), bounds.size.width);
+                    stack::constrain(&mut mark, bounds.size.width, limit);
                     let mut path = mark_path(&mark, bounds);
                     #[cfg(feature = "desktop-headless-tests")]
                     let mut points = Vec::new();

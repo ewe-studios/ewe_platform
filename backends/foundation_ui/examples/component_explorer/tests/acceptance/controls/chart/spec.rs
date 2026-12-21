@@ -441,3 +441,36 @@ pub(super) fn monthly_year_change<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.when_i_compare_the_months(Example::GradientArea);
     gallery.then_i_read_year_change();
 }
+
+pub(super) fn device_tooltip<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_point_inside_april_first();
+    chart.then_i_read_all_devices_and_the_total();
+}
+
+pub(super) fn device_band<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_point_inside_april_first();
+    chart.then_the_guide_centers_on_april_first();
+    chart.then_i_read_all_devices_and_the_total();
+}
+
+pub(super) fn device_exit<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_point_inside_april_first();
+    chart.then_i_read_all_devices_and_the_total();
+    chart.when_i_move_to_the_date_strip();
+    chart.then_the_device_guide_and_box_clear();
+}
+
+pub(super) fn device_legend<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_view_the_wide_device_card();
+    chart.then_the_device_legend_keeps_its_order_and_colors();
+    chart.when_i_narrow_the_device_card();
+    chart.then_the_device_legend_keeps_its_order_and_colors();
+}

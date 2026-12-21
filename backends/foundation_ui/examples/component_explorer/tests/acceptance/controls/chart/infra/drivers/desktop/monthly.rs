@@ -60,7 +60,7 @@ impl SimulatedChart {
                 .map_or(0, |dots| dots.len()),
         })
     }
-    fn axis_labels(&mut self, id: &str, axis: &str) -> Vec<String> {
+    pub(super) fn axis_labels(&mut self, id: &str, axis: &str) -> Vec<String> {
         let prefix = format!("{id}-{axis}-");
         let mut labels: Vec<_> = self
             .host

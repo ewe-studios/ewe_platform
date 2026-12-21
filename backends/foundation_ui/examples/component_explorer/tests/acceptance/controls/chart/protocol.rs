@@ -288,6 +288,8 @@ pub(crate) struct PaintedTooltip {
 
 pub(crate) trait ChartPanel: ChartGallery {
     fn point_to_column(&mut self, reading: MonthlyReading) -> Result<PaintedTooltip, String>;
+    fn read_device_band(&mut self, date_strip: bool) -> Result<DeviceReading, String>;
+    fn read_device_legend(&mut self, narrow: bool) -> Result<DeviceLegend, String>;
     fn point_to_income(
         &mut self,
         report: AnnualReport,
@@ -558,4 +560,29 @@ pub(crate) struct MonthlyCurve {
     pub point_sizes: Vec<usize>,
     pub baseline: Option<f32>,
     pub vertices: usize,
+}
+
+#[derive(Debug)]
+pub(crate) struct DeviceReading {
+    pub tooltip: Option<String>,
+    pub guide_offsets: Vec<f32>,
+}
+#[derive(Debug)]
+pub(crate) struct DeviceKey {
+    pub spacing: f32,
+    pub text: String,
+    pub swatch: Option<u32>,
+    pub segment: Option<u32>,
+    pub row: f32,
+    pub left: f32,
+    pub gap: f32,
+    pub rise: f32,
+}
+#[derive(Debug)]
+pub(crate) struct DeviceLegend {
+    pub card_width: f32,
+    pub width: f32,
+    pub dates: Vec<String>,
+    pub heading: f32,
+    pub keys: Vec<DeviceKey>,
 }

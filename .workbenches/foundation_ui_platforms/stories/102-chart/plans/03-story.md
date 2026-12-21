@@ -278,3 +278,15 @@ and the [Kit series name](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64
 1. Open Chart. Point inside the rounded January column.
 2. Read Jan above Signups 437. Check the entire painted text in both desktop modes.
 3. Keep the keyboard summary and Replay behavior. Check the column radius separately.
+
+### Card 12 • Visitors by Device (#2804)
+
+Compare the [light reference](../../../design/explorer-review/reference/light/13-chart-page4.jpg) and [dark reference](../../../design/explorer-review/reference/dark/13-chart.jpg).
+Use the [daily samples](../checks/04-acceptance/values.md#daily-devices) and [pointer reference](../../109-plot/features/03-story.md).
+Keep April 1 through 8 in date order. Limit each stack to 30 pixels.
+Use four blue shades from dark to light. Match the legend swatches to the segments.
+Keep the heading width when the legend wraps. Keep each swatch with its name.
+Use the first band to show four counts and their total of 428. Center its guide.
+Move the pointer into the date strip. Check that the box and guide disappear.
+Check these four examples in both desktop modes through the visible gallery.
+Preserve the existing keyboard readings, replay behavior and editable preview.

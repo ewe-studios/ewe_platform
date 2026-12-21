@@ -34,12 +34,6 @@ fn caption<'a>(key: &str, title: &'a str) -> Caption<'a> {
             "Trending down by 15.5%",
             "5.3K new accounts this year, fully rounded bars",
         ),
-        "stacked" => (
-            title,
-            "First week of April",
-            "4.0K visitors in eight days",
-            "Stacked by device, a custom Plot",
-        ),
         _ => (title, "", "", ""),
     };
     Caption {
@@ -169,4 +163,37 @@ pub(super) fn daily(
     };
     sample.children = body.children;
     foundation_ui_runtime::html! {<Stack id="chart-area-stacked-card" class="explorer-chart-case">{sample}</Stack>}
+}
+
+pub(super) fn device_card(mut sample: Html, ticks: Vec<Html>, headline: String) -> Html {
+    let mut drawing = take_plot(&mut sample, "220");
+    drawing
+        .attributes
+        .push(("class".into(), "column-guide device-bands".into()));
+    let readings = std::mem::take(&mut sample.children);
+    let legend=["Desktop","Mobile","Tablet","Watch"].into_iter().map(|label|{
+        let key=label.to_lowercase();
+        foundation_ui_runtime::html!{
+        <Stack axis="horizontal" align="center" spacing="6" class="round-item">
+            <Stack id={format!("device-swatch-{key}")} class={format!("visitor-swatch device-{key}")}/>
+            <Text id={format!("device-label-{key}")} class="visitor-key device-key">{label.to_owned()}</Text>
+        </Stack>}
+    }).collect::<Vec<_>>();
+    let body = foundation_ui_runtime::html! {
+    <Stack>
+        <Stack axis="horizontal" class="visitor-header">
+            <Stack class="round-item">
+                <Text id="chart-stacked-heading" class="chart-card-title">"Visitors by Device"</Text>
+                <Text id="chart-stacked-period" class="chart-card-note">"First week of April"</Text>
+            </Stack>
+            <Stack axis="horizontal" class="solid-column visitor-legend" spacing="12">{legend}</Stack>
+        </Stack>
+        {drawing}
+        <Stack class="visitor-axis" axis="horizontal">{ticks}</Stack>
+        <Text id="chart-stacked-finding" class="chart-card-finding">{headline}</Text>
+        <Text id="chart-stacked-note" class="chart-card-note">"Stacked by device, a custom Plot"</Text>
+        <Stack class="chart-readings">{readings}</Stack>
+    </Stack>};
+    sample.children = body.children;
+    foundation_ui_runtime::html! {<Stack id="chart-stacked-card" class="explorer-chart-case">{sample}</Stack>}
 }

@@ -1681,3 +1681,11 @@ Local and signed desktop checks pass in the simulator.
 - The old tooltip read `Jan: 437`. Both desktop modes rejected that reading.
 - The new example compares the full pointer text and leaves the summary and Replay intact.
 - The gallery now has 70 covered, 20 partial and six missing examples. Visual inspection of the rounded ends remains open.
+
+## Visitors by Device • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers [four device examples](stories/102-chart/checks/04-acceptance/check.md#visitors-by-device).
+- Both desktop modes rejected the original single value and missing legend. All eight new checks failed on `dbfa1cd71`.
+- The device example keeps the eight dates and 32 segments. The four blue swatches follow the stack order.
+- Both modes pass the four examples. The gallery has 74 covered, 20 partial and two missing examples.
+- The checks measure guide position and painted values. Exact tooltip placement and dashed guides still need a visual comparison.

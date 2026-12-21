@@ -17,6 +17,7 @@ pub(super) struct Datum {
     pub(super) label: String,
     pub(super) location: [f32; 2],
     pub(super) sector: Option<Sector>,
+    band: Option<super::stack::Band>,
     radial_limit: Option<f32>,
     ink: u32,
     series: bool,
@@ -76,7 +77,12 @@ pub(super) struct Guides {
 }
 
 impl Guides {
-    pub(super) fn new(node: &DesktopNode, drawing: &Drawing, surface: &Surface) -> Option<Self> {
+    pub(super) fn new(
+        node: &DesktopNode,
+        drawing: &Drawing,
+        surface: &Surface,
+        limit: Option<f32>,
+    ) -> Option<Self> {
         let name = node.name()?.to_owned();
         let mut labels = BTreeMap::new();
         collect_text(surface.view.root(), &mut labels);
@@ -98,6 +104,7 @@ impl Guides {
                     location: sector
                         .map(Sector::middle)
                         .or_else(|| mark_center(&mark.commands))?,
+                    band: limit.and_then(|v| super::stack::Band::read(mark, v)),
                     radial_limit: None,
                     series,
                     ink: mark.color,
@@ -138,7 +145,18 @@ impl Guides {
             .iter()
             .find(|datum| datum.name == choice.name)
             .cloned()?;
-        if self.shared_x {
+        if selected.band.is_some() {
+            for datum in self
+                .candidates
+                .iter()
+                .filter(|d| (d.location[0] - selected.location[0]).abs() < f32::EPSILON)
+            {
+                if selected.dots.is_empty() {
+                    selected.label.clone_from(&datum.label);
+                }
+                selected.dots.push((datum.location, datum.ink));
+            }
+        } else if self.shared_x {
             let mut parts = Vec::new();
             for datum in self
                 .candidates
@@ -193,7 +211,9 @@ impl Guides {
                 .rounded_md()
                 .bg(gpui::rgb(background))
                 .text_color(gpui::rgb(foreground));
-            let panel = if datum.series {
+            let panel = if datum.band.is_some() {
+                super::stack::panel(panel, &datum.label, &datum.dots, datum.location[0])
+            } else if datum.series {
                 series_panel(panel, &datum, dark, surface, &self.name)
             } else {
                 panel.top_1().right_1().child(datum.label.clone())
@@ -373,6 +393,10 @@ pub(super) fn paint(
     dark: bool,
 ) -> Vec<Point<Pixels>> {
     let at = project(bounds, datum.location);
+    if let Some(band) = datum.band {
+        band.paint(window, bounds, dark);
+        return vec![at];
+    }
     if datum.sector.is_some() {
         return vec![at];
     }

@@ -191,10 +191,30 @@ pub(super) fn devices() -> Html {
             data,
         )
     });
-    chart_card(
-        "stacked",
-        CartesianChart::new("chart-stacked", "Visitors by Device", dates)
-            .stacked_bars(&series)
-            .expect("Draw all four device types"),
-    )
+    let mut sample = CartesianChart::new("chart-stacked", "Visitors by Device", dates)
+        .with_stack_palette(vec![0x1d4e_d8ff, 0x2563_ebff, 0x3b82_f6ff, 0x93c5_fdff])
+        .stacked_bars(&series)
+        .expect("Draw all four device types");
+    let mut ticks = Vec::new();
+    let mut visitors = 0;
+    for (index, day) in week.iter().enumerate() {
+        let Device {
+            date,
+            desktop,
+            mobile,
+            tablet,
+            watch,
+        } = day;
+        let total = desktop + mobile + tablet + watch;
+        visitors += total;
+        let reading=format!("{date}\ndesktop {desktop}\nmobile {mobile}\ntablet {tablet}\nwatch {watch}\ntotal {total}");
+        let name = format!("chart-stacked-desktop-{}-tooltip", date.replace(' ', "-"));
+        sample
+            .children
+            .push(foundation_ui_runtime::html! {<Text id={name}>{reading}</Text>});
+        ticks.push(foundation_ui_runtime::html!{
+        <Stack class="solid-column"><Text class="solid-category solid-center" id={format!("chart-stacked-tick-{index}")}>{day.date.clone()}</Text></Stack>});
+    }
+    let headline = format!("{:.1}K visitors in eight days", f64::from(visitors) / 1000.);
+    super::chart_card::device_card(sample, ticks, headline)
 }

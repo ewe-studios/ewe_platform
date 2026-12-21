@@ -89,6 +89,7 @@ pub struct CartesianChart {
     smooth: bool,
     samples: Samples,
     gradient: bool,
+    stack_palette: Vec<u32>,
     area_palette: Vec<u32>,
     line_scale: Option<LinearScale>,
     line_palette: Vec<u32>,
@@ -109,6 +110,7 @@ impl CartesianChart {
             smooth: false,
             samples: Samples::Diamond,
             gradient: false,
+            stack_palette: Vec::new(),
             area_palette: Vec::new(),
             line_scale: None,
             line_palette: Vec::new(),
@@ -335,6 +337,14 @@ impl CartesianChart {
             .render(DrawingFit::Stretch, marks, self.readings(series))
     }
 
+    /// Set the fill colors of stacked bars in series order.
+    /// Each color contains red, green, blue and alpha bytes. Extra series keep their default colors.
+    #[must_use]
+    pub fn with_stack_palette(mut self, fills: Vec<u32>) -> Self {
+        self.stack_palette = fills;
+        self
+    }
+
     /// Draw stacked bars with separate positive and negative baselines.
     #[must_use]
     pub fn stacked_bars(&self, series: &[ChartSeries]) -> Option<Html> {
@@ -352,7 +362,10 @@ impl CartesianChart {
                 let right = (drawing_index(column) + 0.82) / count;
                 marks.push(polygon(
                     format!("{}-{}", series.category.name, category.name),
-                    color(index),
+                    self.stack_palette
+                        .get(index)
+                        .copied()
+                        .unwrap_or_else(|| color(index)),
                     0.0,
                     &[[left, start], [right, start], [right, end], [left, end]],
                 ));

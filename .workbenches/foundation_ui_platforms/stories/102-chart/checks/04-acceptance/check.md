@@ -99,3 +99,20 @@ Check bar colors and the February scale separately.
 Open [Signups](../../../../design/explorer-review/reference/light/13-chart-page4.jpg) in both desktop modes.
 Run `january_signups` to point inside the rounded January column.
 The tooltip shows `Jan` above `Signups 437`. Check the corner radii separately.
+
+## Visitors by Device
+
+Use the [first device guide](../../../109-plot/features/03-story.md#read-the-first-device-guide) and the [card image](../../../../design/explorer-review/reference/light/13-chart-page4.jpg).
+Open the visible Chart gallery in both desktop modes. Run these examples in the desktop_headless target.
+
+| Example | Action | Expected result |
+|---|---|---|
+| `device_tooltip` | Point inside the April 1 band. | Read Apr 1, desktop 222, mobile 111, tablet 67, watch 28 and total 428 on separate lines. |
+| `device_band` | Point between the left edge and the center. | The guide stays at the center. All six lines remain visible. |
+| `device_exit` | Move from the band to the April 1 label. | The guide and the value box disappear. |
+| `device_legend` | Narrow the window from 600 to 430 pixels. | All four names wrap in order with their matching blue swatches. The heading keeps its width. |
+
+Both sizes show April 1 through 8. The first column reaches 30 pixels on the wider card.
+Check each swatch and label against the card edges, heading, period, plot and other entries.
+The original Replay example checks 32 settled segments and alignment with Signups.
+Compare the exact tooltip placement and the dashed guides separately with the Kit.

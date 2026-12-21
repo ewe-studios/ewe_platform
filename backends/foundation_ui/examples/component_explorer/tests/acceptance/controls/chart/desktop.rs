@@ -132,6 +132,10 @@ macro_rules! chart_examples {
         chart_guides!($server, radar_with_lines, Example::RadarWithLines);
         chart_guides!($server, bar, Example::Bar);
         chart_guides!($server, signed_bar, Example::RegionalBars);
+        register_case!($server, Kit, device_tooltip, device_tooltip);
+        register_case!($server, Kit, device_band, device_band);
+        register_case!($server, Kit, device_exit, device_exit);
+        register_case!($server, Kit, device_legend, device_legend);
         chart_guides!($server, stacked_bar, Example::StackedBar);
         chart_guides!($server, rounded_bar, Example::RoundedBar);
         chart_guides!($server, bar_from_bottom, Example::BarFromBottom);

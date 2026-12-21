@@ -289,6 +289,8 @@ pub(crate) struct GallerySteps<D> {
     grid_palettes: Option<[super::protocol::GridPalette; 2]>,
     radar: Option<super::protocol::RadarCard>,
     signed: Option<Signed>,
+    device: Option<super::protocol::DeviceReading>,
+    legends: Vec<super::protocol::DeviceLegend>,
     tip: Option<super::protocol::PaintedTooltip>,
     preview: Option<Preview>,
 }
@@ -315,6 +317,8 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             radar: None,
             grid_palettes: None,
             signed: None,
+            device: None,
+            legends: Vec::new(),
             tip: None,
             preview: None,
         }
@@ -461,6 +465,7 @@ mod geometry;
 
 mod replay;
 
+mod devices;
 mod monthly;
 mod prices;
 mod radar;

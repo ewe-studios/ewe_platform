@@ -1427,3 +1427,10 @@ Give each column a separate pointer reading. Keep the signed summary available f
 Signups can have the correct January count and still show the wrong format.
 The summary needs the count. The tooltip also needs the series name on the next line.
 Use the named bar to read the painted tooltip and keep the Replay check for the summary.
+
+## Visitors by Device • 21 December 2026
+
+- Individual segment readings lost the other counts. A shared column reading now supplies all four amounts and the daily total.
+- The plot ends before the date labels. A pointer over a label clears the previous reading.
+- In the simulated desktop, an 840-pixel window shows two cards per row. A 600-pixel window gives a single wider card.
+- The first legend used 51 pixels for two rows. Two 15-pixel lines and a 12-pixel gap fit the existing 42-pixel header.
