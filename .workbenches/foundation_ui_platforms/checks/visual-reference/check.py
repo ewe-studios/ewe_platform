@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import csv
+from io import StringIO
 from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
@@ -461,6 +462,14 @@ def evidence_self_test():
     errors = []
     owners = validate(ROOT, errors)
     assert not errors and owners[prompt] == {story.name}
+    assert len(assets.read_inventory(ROOT, errors)) == 131
+    assert len(assets.read_inventory(ROOT, errors, assets.DIALOG_INVENTORY)) == 11
+    rows = read(ROOT / assets.DIALOG_INVENTORY)
+    for invalid in (rows.replace("2000", "0"), rows.replace("\t76-alert-dialog", "\t75-alert")):
+        problems = []
+        with patch.object(Path, "open", return_value=StringIO(invalid)):
+            assert not assets.read_inventory(ROOT, problems, assets.DIALOG_INVENTORY)
+        assert problems
     secondary = {path for path, names in owners.items() if story.name in names}
     expected = catalog(errors)[1][story.name]
     content = read(gallery)

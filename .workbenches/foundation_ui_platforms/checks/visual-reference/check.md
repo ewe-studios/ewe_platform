@@ -89,7 +89,8 @@ The negative examples also cover missing assigned assets and links to external i
 
 The [Alert Dialog measurements](../../stories/76-alert-dialog/checks/04-acceptance/kit/README.md) describe ten prompts and one closed gallery.
 Compare each trigger with the [Kit story](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs).
-The [asset inventory](assets.tsv) records the owner, size and checksum of each capture.
+The [Alert Dialog inventory](alert-dialog.tsv) records the owner, size and checksum of each additional capture.
+Keep this inventory separate from the [original asset inventory](assets.tsv).
 All 11 images measure 2000 × 3500 device pixels. Only story 76 can use these images.
 Keep all 138 original gallery captures. Pair each open prompt with its desktop result under the matching trigger.
 
