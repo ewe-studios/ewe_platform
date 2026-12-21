@@ -2128,7 +2128,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_domains"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2142,7 +2142,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_email"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2156,7 +2156,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_entitlements"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2170,7 +2170,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_events"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2184,7 +2184,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_ips"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
