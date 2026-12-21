@@ -1066,3 +1066,11 @@ Verified all 22 resize files remotely at 0b80d7e4e on draft #2874. Both modes pa
 ## 253 · active
 
 The integrated build passes 14 of 16 cases. Annual caption positions fail in both modes under #2875. The Mac locked before native capture. All 1516 source and reference hashes match. Work continues on #2878 and #2875.
+
+## 254 · active
+
+Commit 607402027 matches the remote branch for #2874. All three workers remain active. Trials 4 and 5 keep all gallery widths readable. Both annual checks still report a center of 139.77274. The worker measures the resolved drawing style. Strict lint passes for #2878. The Mac remains locked. Photo Gallery stays on hold.
+
+## 255 · active
+
+Review confirms 51 focused step checks and 20 combined layout and Replay checks. Strict lint passes. The native worker builds the corrected version for visual review. Photo Gallery remains on hold.

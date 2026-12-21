@@ -1592,3 +1592,13 @@ The original Chart setup opened the detail and checked its title. Replay prepara
 Follow each call from a setup step. Store the observation before another action changes it.
 Compare the first guide before pressing Right. Compare the selected flow before advancing to the next one.
 The same rule keeps the preview checks at seven, nine and seven visible in their own steps.
+
+### Annual drawing height and class order (#2875 and #2879)
+
+The diagram uses a 264-point coordinate system. Shrinking the plot to 244 points changed the node centers and gaps.
+Flexible margins alone left a 246-point plot. The 2025 center was still 139.77 points.
+A temporary probe measured zero vertical padding, two 15-point margins and no gaps.
+It found no shrink setting on the drawing. Replay wrote a second class attribute and replaced the layout class.
+Use one class attribute for layout and animation. Let the two margins shrink while the plot stays fixed.
+A title and period use 42 points. Two wrapped footer lines per label use 80 points together.
+The 400-point card then has 12 points available for both margins after the plot and borders.

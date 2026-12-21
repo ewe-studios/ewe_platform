@@ -17,3 +17,9 @@ Both desktop modes show clipped text with system fonts. Issue #2875 tracks the n
 Combined tests pass 14 of 16. Annual narrow captions report a column center of 138.63635 in both modes. Fix and rerun under #2875.
 
 Evidence: .artefacts/2793/chart-device-stack-2804/combo/resize/combined-results.tsv
+
+## 3 · completed
+
+Issues #2875 and #2879. The corrected annual plot retains its height during Replay. All 20 focused checks pass.
+
+Evidence: .artefacts/2793/chart-device-stack-2804/combo/resize/combined-results.tsv

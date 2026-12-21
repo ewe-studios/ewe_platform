@@ -77,10 +77,8 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             _ if kind == "radial" => " spoke-guide",
             _ => "",
         };
-        tree.attributes.push((
-            "class".into(),
-            format!("draw-{kind} draw-cycle-{generation}{guide}").into(),
-        ));
+        let animation = format!("draw-{kind} draw-cycle-{generation}{guide}");
+        super::sample_actions::add_classes(tree, &animation);
     }
     if let Some((_, classes)) = tree
         .attributes

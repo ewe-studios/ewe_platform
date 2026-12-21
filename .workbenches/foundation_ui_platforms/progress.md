@@ -1868,3 +1868,12 @@ The corrected checks pass in both modes. Strict Clippy and formatting pass.
 - The headless executable registers 274 Chart cases per mode. The focused run passes 23 in each mode and five shared cases.
 - Strict Clippy, formatting, story coverage and the 18 visual reference checks pass.
 - The separate narrow annual caption review remains outside this run.
+
+### Annual layout and Replay (#2875 and #2879)
+
+The original narrow annual checks failed in both modes. The first column center moved from 150 to 138.64 points.
+Annual cards now use flexible vertical margins to fit long text around a fixed 264-point drawing.
+Replay keeps the drawing styles and adds the animation to the same class attribute.
+On the Mac, all 20 focused desktop checks pass with the seven Chart test changes from #2878.
+The two delivery modes check each narrow diagram before and after Replay.
+Strict Clippy and formatting pass.

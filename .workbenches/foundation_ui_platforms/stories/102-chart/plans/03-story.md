@@ -542,3 +542,15 @@ and [last statement](../../../design/explorer-review/reference/light/13-chart-pa
 3. Show each guide change, preview update, Replay preparation and candle reading in the scenario.
 4. Keep input and measurements in the desktop driver. Compare only recorded results in each outcome.
 5. Check the step order and helper calls. Repeat the affected cases in both modes.
+
+### Keep annual node spacing when text wraps (#2875)
+
+Compare [both annual statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Use [the flow values](../checks/04-acceptance/values.md#fy-2025-flows) and [the resize example](../features/03-story.md#scenarios).
+
+1. Keep the 264-point drawing and its 40-point gaps inside a 400-point card.
+2. Let the vertical padding shrink when a finding or note wraps. Keep both lines and all type sizes.
+3. Compare the column centers at 150 and 144 points. Check the complete labels against the card edges.
+4. Test Replay, both statement widths and the reference gallery in each desktop mode.
+5. Replay the narrow reports. Check the same column centers and row gaps before and after Replay.
+6. Retain drawing classes when adding Replay styles. Issue #2879 tracks this change.

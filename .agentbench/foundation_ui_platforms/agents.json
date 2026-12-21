@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1319,
+  "revision": 1323,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -2342,9 +2342,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac worker /root/attachment_tests owns story 102 row 836 after the regional comparison. Check legend, date and statement visibility when the panel narrows.",
-      "status": "active",
-      "revision": 2,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -2386,9 +2386,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Mac worker /root/accordion_motion reviews integrated Chart examples, driver boundaries and coverage for story 102.",
-      "status": "active",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/foundation_ui",
@@ -2410,7 +2410,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 253,
+    "revision": 255,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -2451,9 +2451,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 586,
-    "last_event": 290,
-    "reviewed_through": 290,
+    "sequence": 588,
+    "last_event": 292,
+    "reviewed_through": 292,
     "remaining_work": "ready",
     "events": []
   }

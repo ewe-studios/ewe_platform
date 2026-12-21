@@ -428,3 +428,14 @@ The revised steps pass the structure check for 89 gallery functions and five sha
 The focused run passes 23 cases in each mode and five shared cases. No selected case was skipped.
 The run includes the four guide actions, annual navigation, preview changes, Replay, candle captions and page resizing.
 It excludes the separate annual narrow caption check.
+
+### Fixed annual diagrams during Replay (#2875 and #2879)
+
+Run `annual_narrow_captions` at 953 points and at 608 points of content width.
+At the second width, each 280-point card contains a 246-point plot.
+Compare the 63 caption lines across both reports. Check the 40-point gaps and the 150-point and 144-point column centers.
+Click Replay. Check the same values and the 246 by 264 point diagrams after the drawings settle.
+Compare the recorded reports before and after Replay.
+Run `narrow_the_gallery` with platform fonts. Check all four page widths.
+Both modes pass ten checks each. These include the annual labels, replayed statements, final pair, card heights and narrow page.
+The other checks cover animated pie labels, bar amounts, candles and reduced motion.
