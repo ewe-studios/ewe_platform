@@ -2,6 +2,10 @@
 
 ## Checkbox desktop on 21 December 2026
 
+Issue #2849. Register `checkbox-minus.svg` in the browser resource list for the mixed Checkbox state.
+This branch stages 47 matching files. With the four shared entries, the packager stages 51 matching files.
+
+
 Issue #2843 corrects the order of setup, action and result steps in 18 examples.
 All 76 Checkbox examples now follow that order. The review retains all earlier comparisons.
 

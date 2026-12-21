@@ -2,6 +2,9 @@
 
 ## Checkbox desktop on 21 December 2026
 
+Issue #2849. The branch adds one icon. Its browser registration and the four shared entries have separate patches.
+
+
 Issue #2843 includes the signed example. Reading the first selection is a separate action after setup.
 Check every phase in order. A later setup step can hide a new action and its result.
 
