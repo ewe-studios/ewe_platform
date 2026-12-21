@@ -25,8 +25,8 @@ builds_on: "specifications/completed/84-context-injection"
 related_specs:
   - "specifications/completed/81-foundation-auth"
   - "specifications/completed/87-mutual-tls"
-  - "specifications/77-foundation-platform-sandbox"
-  - "specifications/83-agent-rpc-serving-system"
+  - "specifications/completed/77-foundation-platform-sandbox"
+  - "specifications/completed/83-agent-rpc-serving-system"
   - "specifications/completed/82-proxy-registration-and-registrar"
   - "specifications/48-foundation-auth-app"
 tasks:

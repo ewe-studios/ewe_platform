@@ -40,6 +40,6 @@ Press Ctrl-C on the Linux host when the disposable listener has no live sandboxe
 
 A fresh Mac registration started and stopped a named Docker sandbox on Dark Tower.
 The guest printed `dark-tower-explicit-bearer`. The final sandbox list was empty.
-The [Spec 100 progress record](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md) records this run.
+The [Spec 100 progress record](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md) records this run.
 
 See the [acceptance record](README.md#named-linux-hosts) for untrusted certificate and wrong-token checks.

@@ -1672,7 +1672,7 @@ Use this inventory for the successor pull request.
 | Spec 77 installer | The v0.0.8 archives pass on Linux AMD64, Linux Arm64, Apple Silicon, and Windows AMD64. The released executable boots the Linux sample. [Public installer and sample](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943) |
 | Spec 77 kernels | The AMD64 named Firecracker kernel boots two guests. The portable export builds both architectures and verifies the Docker copy. The libkrun checks verify its two export targets. [Named boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366) · [Portable export](https://github.com/ewe-studios/ewe_platform/actions/runs/47978377436) · [libkrun export](https://github.com/ewe-studios/ewe_platform/actions/runs/47978579776) |
 | Spec 83 keys | The native restart passes on Linux and macOS. The Linux rotation regression accepts the previous and active credentials after restart. [macOS restart](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) · [Linux rotation](https://github.com/ewe-studios/ewe_platform/actions/runs/47856684006) |
-| Specs 77 and 92 Cloudflare | The isolated Rust preview passes authorization, create, exec, stop, repeat deployment, and cleanup. This is evidence for the control path. The preview uses a separate Worker and container application. [Deploy checks](https://github.com/ewe-studios/ewe_platform/actions/runs/47974556376) · [Live record](../77-foundation-platform-sandbox/progress.md#december-8-2026-cloudflare-control-plane-deployment) |
+| Specs 77 and 92 Cloudflare | The isolated Rust preview passes authorization, create, exec, stop, repeat deployment, and cleanup. This is evidence for the control path. The preview uses a separate Worker and container application. [Deploy checks](https://github.com/ewe-studios/ewe_platform/actions/runs/47974556376) · [Live record](../completed/77-foundation-platform-sandbox/progress.md#december-8-2026-cloudflare-control-plane-deployment) |
 | Spec 92 key provider checks | The local Google Cloud and Amazon key management workflows pass at `a47d9c81`. [Google](https://github.com/ewe-studios/ewe_platform/actions/runs/47977168586) · [Amazon](https://github.com/ewe-studios/ewe_platform/actions/runs/47977168678) |
 
 ### Open implementation and acceptance gates
@@ -2977,11 +2977,11 @@ The change wraps one method chain and sorts imports. The original eight reported
 The [Windows diagnosis](https://github.com/ewe-studios/ewe_platform/actions/runs/49186095056/job/151314268462) matches 11 tests and passes the attempt for #2274.
 The [merged pool fix](https://github.com/ewe-studios/ewe_platform/commit/1b5ba1e85) passes strict Clippy with `address-reporter-service` on macOS for #2443.
 [Issue 1598](https://github.com/ewe-studios/ewe_platform/issues/1598) closes after the linked Firecracker release.
-The [host checks](../99-vendored-firecracker-host/progress.md) include both processor types, process cleanup, guest isolation and measured package sizes.
+The [host checks](../completed/99-vendored-firecracker-host/progress.md) include both processor types, process cleanup, guest isolation and measured package sizes.
 
 ## Published preset closure on 16 December 2026
 
-[Issue 2076](https://github.com/ewe-studios/ewe_platform/issues/2076) closes after [public installation and signature verification](../77-foundation-platform-sandbox/progress.md#published-version-0010-on-16-december-2026).
+[Issue 2076](https://github.com/ewe-studios/ewe_platform/issues/2076) closes after [public installation and signature verification](../completed/77-foundation-platform-sandbox/progress.md#published-version-0010-on-16-december-2026).
 The public catalog uses version 6. Both the installed Firecracker and libkrun guests answer the local capabilities request.
 
 [Issue 2138](https://github.com/ewe-studios/ewe_platform/issues/2138) closes on master `8c1d9cbe6`.
@@ -3283,14 +3283,14 @@ Both owners create the same name. Their model routes return distinct text, and e
 The repeated turn includes only the first owner's earlier prompt and reply. Both owner lists are empty after teardown.
 Keep existing personal project bindings intact. [Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) tracks agent owner authorization.
 
-[Named workload verification](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) · [Paired agent verification](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
+[Named workload verification](../completed/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) · [Paired agent verification](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
 
 ### Hosted agent sign-in attempt on 20 December 2026
 
 The hosted model fixtures return their separate replies. The first owner sign-in times out before registration.
 The second agent Worker stays unprovisioned. The hosted paired client test waits for two verified owner registrations.
 The operator removes the first-run resources and confirms their absence in the provider inventory.
-[Hosted sign-in evidence](../83-agent-rpc-serving-system/progress.md#hosted-owner-sign-in-attempt-on-20-december-2026)
+[Hosted sign-in evidence](../completed/83-agent-rpc-serving-system/progress.md#hosted-owner-sign-in-attempt-on-20-december-2026)
 
 ### Hosted positive agent check on retry
 
@@ -3301,7 +3301,7 @@ Each public origin returns its Access challenge on an unauthenticated HEAD reque
 The owner excludes cross-owner sign-ins from the hosted check. Local synthetic authorization checks caller rejection before dispatch.
 Provider readback confirms removal of the disposable Workers, Access applications, containers, namespaces, and image tags.
 The operator removes both temporary client registries and both model secret files.
-[Hosted positive proof](../83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)
+[Hosted positive proof](../completed/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)
 
 ## Linked operator dependency check on 20 December 2026
 

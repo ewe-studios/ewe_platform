@@ -25,7 +25,7 @@ related_specs:
   - "specifications/completed/86-auth-primitives"
   - "specifications/completed/87-mutual-tls"
   - "specifications/completed/80-platform-prerequisites"
-  - "specifications/83-agent-rpc-serving-system"
+  - "specifications/completed/83-agent-rpc-serving-system"
   - "specifications/completed/82-proxy-registration-and-registrar"
   - "specifications/48-foundation-auth-app"
 features:

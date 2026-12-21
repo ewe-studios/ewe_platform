@@ -25,7 +25,7 @@ builds_on: "specifications/completed/78-manifest-contract"
 related_specs:
   - "specifications/completed/78-manifest-contract"
   - "specifications/completed/82-proxy-registration-and-registrar"
-  - "specifications/83-agent-rpc-serving-system"
+  - "specifications/completed/83-agent-rpc-serving-system"
 features:
   completed: 1
   uncompleted: 0
