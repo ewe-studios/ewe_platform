@@ -874,3 +874,7 @@ The three plans include both Kit pages and the Vertical capture. Workers impleme
 ## 205 · active
 
 The native controls pass all motion checks. Continue the gallery checks in both modes.
+
+## 206 · active
+
+Both windows use the same server. Continue the acceptance checks.

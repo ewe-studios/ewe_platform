@@ -7,6 +7,8 @@ The Controlled example starts at slide 2. Only Looping wraps.
 
 The slide keeps its release position while the server processes the action. Check its position before and after the response.
 
+The description wraps when it shares a line with Back. Give it the width of the heading to keep the first frame at 243 points.
+
 ## Calendar desktop on 20 December 2026
 
 Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.

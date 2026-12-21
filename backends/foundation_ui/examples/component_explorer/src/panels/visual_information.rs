@@ -33,6 +33,8 @@ use super::{
     Category, Panel, Site,
 };
 
+mod carousel_gallery;
+
 #[path = "image.rs"]
 mod image;
 #[path = "tag_examples.rs"]
@@ -81,6 +83,7 @@ pub(super) struct State {
     badge_size: BadgeSize,
     badge_menu_open: bool,
     carousel: CarouselState,
+    examples: carousel_gallery::Gallery,
     looping: bool,
     vertical_carousel: bool,
     multiple: bool,
@@ -195,6 +198,7 @@ impl Family for Visuals {
 pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
+    carousel_gallery::register::<SERVER>(actions)?;
     sample_actions::register::<SERVER, Visuals>(actions)
 }
 
@@ -218,7 +222,8 @@ fn render<const SERVER: bool>(
     let sample = match key {
         "Avatar" => avatar::<SERVER>(state, ctx, detail, surface),
         "Badge" => badge::<SERVER>(state, ctx, detail),
-        "Carousel" => carousel::<SERVER>(state, ctx, detail),
+        "Carousel" if detail => return state.examples.render::<SERVER>(ctx),
+        "Carousel" => carousel_preview::<SERVER>(state, ctx),
         "Chart" => chart::<SERVER>(state, ctx, detail),
         "DescriptionList" => descriptions::<SERVER>(state, ctx, detail),
         "Icon" => icon::<SERVER>(state, ctx, detail),
@@ -874,13 +879,13 @@ fn badge_examples(size: BadgeSize) -> Html {
     }
 }
 
-fn carousel<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
+fn carousel_preview<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let direction = if state.vertical_carousel {
         CarouselAxis::Vertical
     } else {
         CarouselAxis::Horizontal
     };
-    let mut control = Carousel::new(
+    let control = Carousel::new(
         "carousel-items",
         foundation_i18n::text!(ctx, "Three charts"),
         sample_actions::button::<SERVER, Visuals>(
@@ -899,29 +904,23 @@ fn carousel<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html 
         direction,
         NonZeroUsize::new(if state.multiple { 2 } else { 1 }).unwrap(),
     );
-    if detail {
-        control = control.with_pagination(
-            [("page-one", "1"), ("page-two", "2"), ("page-three", "3")]
-                .into_iter()
-                .map(|(key, label)| {
-                    let mut tab = Tab::new(
-                        sample_actions::name("Carousel", key),
-                        label,
-                        sample_actions::action::<SERVER, Visuals>(),
-                    );
-                    if SERVER {
-                        tab = tab.with_action_state();
-                    }
-                    (tab, sample_actions::value("Carousel", key).into())
-                })
-                .collect(),
-        );
-    }
-    let image_class = if detail {
-        "explorer-carousel-image"
-    } else {
-        "explorer-carousel-preview-image"
-    };
+    let control = control.with_pagination(
+        [("page-one", "1"), ("page-two", "2"), ("page-three", "3")]
+            .into_iter()
+            .map(|(key, label)| {
+                let mut tab = Tab::new(
+                    sample_actions::name("Carousel", key),
+                    label,
+                    sample_actions::action::<SERVER, Visuals>(),
+                );
+                if SERVER {
+                    tab = tab.with_action_state();
+                }
+                (tab, sample_actions::value("Carousel", key).into())
+            })
+            .collect(),
+    );
+    let image_class = "explorer-carousel-preview-image";
     let items = [
         Picture::new("carousel-visits", "Daily visits")
             .with_utility_classes(image_class)
@@ -940,7 +939,7 @@ fn carousel<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html 
         &items,
         foundation_ui_runtime::html! { <Text id="carousel-position">{status}</Text> },
     );
-    let options = detail.then(|| {
+    let options = {
         let looping = b::<SERVER>(
             "Carousel",
             "loop",
@@ -956,8 +955,9 @@ fn carousel<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html 
             "multiple",
             foundation_i18n::text!(ctx, "Toggle multiple items"),
         );
-        foundation_ui_runtime::html! { <Stack axis="horizontal" spacing="8">{looping}{vertical}{multiple}</Stack> }
-    });
+        let reset = b::<SERVER>("Carousel", "reset", foundation_i18n::text!(ctx, "Reset"));
+        foundation_ui_runtime::html! { <Stack class="kit-carousel-options" axis="horizontal" spacing="8">{looping}{vertical}{multiple}{reset}</Stack> }
+    };
     foundation_ui_runtime::html! { <Stack spacing="8">{sample}{options}</Stack> }
 }
 
@@ -1441,7 +1441,7 @@ pub(super) const PANELS: &[Panel] = &[
         |ctx| {
             foundation_i18n::text!(
                 ctx,
-                "Move through three named charts with buttons and keyboard controls."
+                "A carousel for browsing a set of related items with keyboard and pointer navigation."
             )
         },
         "visual-next-image",
