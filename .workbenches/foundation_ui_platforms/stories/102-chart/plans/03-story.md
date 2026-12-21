@@ -775,3 +775,14 @@ Compare the Mac captures `leg.png` and `first01.png` for tree `7c656e5cd`.
 At the reference width, leave about 40 points from the heading to the first key.
 At 608 points, keep both rows below the title and period. Keep all five names above the plot.
 Use 16-point text lines in the regional key. Keep the two rows within 44 points.
+
+### Verify selection across bar and sector charts
+
+The owner approves both [shape examples](../features/03-story.md#follow-the-selected-shape) on 21 December 2026.
+Use the [sector plan](../../113-pie-chart/plans/03-story.md#animate-sector-selection) and the [bar plan](../../111-bar-chart/plans/03-story.md#highlight-the-selected-category).
+
+1. Check entry, travel between two targets, direction changes and exit.
+2. Measure the first frame, an intermediate frame and the settled result with the same clock.
+3. Check that reduced motion shows the final result immediately.
+4. Verify both desktop modes and both themes. Retain the existing pointer readings and Replay behavior.
+5. Keep frame control and measurements in the driver. Use named steps in the executable scenarios.

@@ -1466,3 +1466,10 @@ Use `line-area-hover.png` for the line and area points.
 Read each radar row from left to right. Compare the first score, the change of spoke and the second score.
 After exit, the temporary markers disappear. The fixed dots remain on Review Grades.
 The frame after input can still show the previous position. The timed checks measure intermediate positions.
+
+### Follow the selected shape
+
+The owner approves this extension on 21 December 2026.
+Use the [sector examples](../../113-pie-chart/features/03-story.md#move-between-sectors) for cards 2 through 5.
+Use the [category examples](../../111-bar-chart/features/03-story.md#follow-a-category) for cards 10 through 24.
+The pointer readings and the order of all 38 cards stay the same.
