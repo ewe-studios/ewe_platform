@@ -1,5 +1,11 @@
 # Findings
 
+## Collapsible desktop on 21 December 2026
+
+The old gallery count stopped at closing Profile. The next scenario also restores it with the child folder open.
+The preview and the detail use different controls. Address Workspace through the preview before opening the order example.
+A card can exist outside the viewport. Reveal the control and check its center before sending pointer input.
+
 ## DescriptionList action steps on 21 December 2026
 
 Finding a later action can conceal an earlier result with no action.

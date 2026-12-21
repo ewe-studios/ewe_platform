@@ -783,6 +783,7 @@ fn detail_header_classes(key: &str) -> (&'static str, &'static str) {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Collapsible"
             | "DescriptionList"
     ) {
         (
@@ -827,7 +828,13 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         let viewport = if matches!(
             panel.key,
-            "Bubble" | "Button" | "Calendar" | "Carousel" | "Combobox" | "DescriptionList"
+            "Bubble"
+                | "Button"
+                | "Calendar"
+                | "Carousel"
+                | "Combobox"
+                | "Collapsible"
+                | "DescriptionList"
         ) {
             "explorer-results explorer-detail-viewport reveal-tab-focus"
         } else {
@@ -845,7 +852,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     let status_title = title.clone();
     let full_width_description = matches!(
         panel.key,
-        "Breadcrumb" | "Carousel" | "Combobox" | "DescriptionList"
+        "Breadcrumb" | "Carousel" | "Combobox" | "Collapsible" | "DescriptionList"
     );
     let back_class = if full_width_description {
         format!("{back_class} breadcrumb-back")
@@ -1040,6 +1047,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Collapsible"
             | "DescriptionList"
             | "Tag"
             | "Tooltip"

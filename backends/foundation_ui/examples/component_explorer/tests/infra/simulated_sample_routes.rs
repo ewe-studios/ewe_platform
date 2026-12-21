@@ -280,10 +280,11 @@ target_names! {
     Target::ChartUpdate => "gallery-chart-update",
     Target::ChartVisitSummary => "gallery-chart-visit-summary",
     Target::Collapsible => "Collapsible",
-    Target::CollapsibleInner => "collapsible-inner",
-    Target::CollapsibleInnerContent => "collapsible-inner-content",
-    Target::CollapsibleOuter => "collapsible-outer",
-    Target::CollapsibleReset => "collapsible-reset",
+    Target::CollapsibleOrder => "collapsible-order",
+    Target::CollapsibleInner => "gallery-collapsible-inner",
+    Target::CollapsibleInnerContent => "gallery-collapsible-inner-content",
+    Target::CollapsibleOuter => "gallery-collapsible-outer",
+    Target::CollapsibleReset => "gallery-collapsible-reset",
     Target::ComponentResultsScroll => "component-results-scroll",
     Target::ComponentSearch => "component-search",
     Target::ConcurrentList => "concurrent-list",
@@ -490,7 +491,7 @@ target_names! {
 }
 
 use crate::sample_workflows::protocol::{Visual, VisualRoutes};
-pub(crate) async fn gallery_session(server: bool) -> impl VisualRoutes {
+pub(crate) async fn gallery_session(server: bool) -> impl NavigationRoutes {
     crate::explorer(server).await
 }
 impl VisualRoutes for HeadlessDesktop {
@@ -521,5 +522,52 @@ impl VisualRoutes for HeadlessDesktop {
             Visual::Tag => "tag-filled-danger",
         };
         reveal(self, "panel-detail-scroll", control)
+    }
+}
+
+use crate::sample_workflows::protocol::{NavigationExample, NavigationRoutes};
+impl NavigationRoutes for HeadlessDesktop {
+    fn find_navigation_card(&mut self, example: NavigationExample) -> Result<(), String> {
+        let card = match example {
+            NavigationExample::Accordion => "gallery-card-Accordion",
+            NavigationExample::Breadcrumb => "gallery-card-Breadcrumb",
+            NavigationExample::Collapsible => "gallery-card-Collapsible",
+            NavigationExample::Dock => "gallery-card-Dock",
+            NavigationExample::GridLayout => "gallery-card-GridLayout",
+            NavigationExample::GroupBox => "gallery-card-GroupBox",
+            NavigationExample::Resizable => "gallery-card-Resizable",
+            NavigationExample::Separator => "gallery-card-Separator",
+            NavigationExample::Shell => "gallery-card-Shell",
+            NavigationExample::Sidebar => "gallery-card-Sidebar",
+            NavigationExample::StatusBar => "gallery-card-StatusBar",
+            NavigationExample::Tabs => "gallery-card-Tabs",
+            NavigationExample::Welcome => "gallery-card-Welcome",
+            NavigationExample::RevealTabFocus => "gallery-card-RevealTabFocus",
+        };
+        reveal(self, "component-results-scroll", card)
+    }
+    fn show_navigation_example(&mut self, example: NavigationExample) -> Result<(), String> {
+        let target = match example {
+            NavigationExample::Accordion => "accordion-accessible",
+            NavigationExample::Breadcrumb => "breadcrumb-documents",
+            NavigationExample::Collapsible => "collapsible-order",
+            NavigationExample::Dock => "dock-bottom",
+            NavigationExample::GridLayout => "grid-layout-edit",
+            NavigationExample::GroupBox => "group-box-notices",
+            NavigationExample::Resizable => "resizable-divider",
+            NavigationExample::Separator => "separator-docs",
+            NavigationExample::Shell => "shell-events",
+            NavigationExample::Sidebar => "sidebar-notes",
+            NavigationExample::StatusBar => "status-bar-end",
+            NavigationExample::Tabs => "tabs-details",
+            NavigationExample::Welcome => "welcome-open",
+            NavigationExample::RevealTabFocus => "reveal-tab-focus-field-14",
+        };
+        reveal(self, "panel-detail-scroll", target)
+    }
+    fn finish_navigation_example(&mut self, example: NavigationExample) {
+        if matches!(example, NavigationExample::Accordion) {
+            self.set_reduce_motion(false);
+        }
     }
 }
