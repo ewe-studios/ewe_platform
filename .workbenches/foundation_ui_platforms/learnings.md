@@ -15,6 +15,8 @@ Read the wheel position first. Release the surface before event dispatch because
 
 The Kit captures cut off Multiple items and Controlled. Compare only the visible parts. Test the remaining behavior in both modes.
 
+A passing test can bypass a visible action. Inspect the scenario body for calls to the driver between named steps. Check each generated case.
+
 ## Calendar desktop on 20 December 2026
 
 Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.
