@@ -3,6 +3,7 @@ use super::protocol::{Inputs, Reading, Report};
 
 pub(super) struct ReportSteps<D> {
     report: D,
+    axes: Vec<Option<Vec<super::protocol::Column>>>,
     original: Option<Inputs>,
     before: Option<Reading>,
     readings: Option<[Reading; 2]>,
@@ -12,6 +13,7 @@ impl<D: Report> ReportSteps<D> {
     pub(super) fn new(report: D) -> Self {
         Self {
             report,
+            axes: Vec::new(),
             original: None,
             before: None,
             readings: None,
@@ -77,4 +79,48 @@ impl<D: Report> ReportSteps<D> {
 
 fn product_scores(alpha: u32) -> String {
     format!("Alpha. Performance: {alpha}. Reliability: 81. Security: 76. Usability: 92. Docs: 70. Support: 64. Beta. Performance: 72. Reliability: 90. Security: 84. Usability: 68. Docs: 79. Support: 86.")
+}
+
+impl<D: Report> ReportSteps<D> {
+    pub(super) fn when_i_compare_automatic_and_explicit_axes(&mut self) {
+        self.axes = [
+            None,
+            Some((-10000, 30000)),
+            Some((-1, 1)),
+            Some((0, 1)),
+            Some((-1, 0)),
+            Some((1, -1)),
+            Some((-3, -2)),
+            Some((1, 2)),
+        ]
+        .map(|axis| self.report.cash_columns(axis))
+        .into();
+    }
+
+    pub(super) fn then_the_axis_includes_zero_and_all_values(&self) {
+        let [Some(automatic), Some(expanded), Some(small), None, None, None, None, None] =
+            self.axes.as_slice()
+        else {
+            panic!("Unexpected limits: {:?}", self.axes)
+        };
+        assert_eq!(small, automatic);
+        assert_eq!(automatic.len(), 3);
+        assert!((automatic[0].start - 1. / 11.).abs() < 0.0001);
+        assert!((automatic[0].end - 1.).abs() < 0.0001);
+        assert!(automatic[1].end.abs() < 0.0001);
+        assert_eq!(expanded.len(), 3);
+        for (bar, end) in expanded.iter().zip([0.475, 0.2275, 0.235]) {
+            assert!((bar.start - 0.25).abs() < 0.0001);
+            assert!((bar.end - end).abs() < 0.0001);
+        }
+    }
+
+    pub(super) fn then_the_default_palette_does_not_change(&self) {
+        for bars in self.axes.iter().flatten() {
+            assert_eq!(
+                bars.iter().map(|bar| bar.ink).collect::<Vec<_>>(),
+                [0x3574_b9ff, 0xbc49_3aff, 0xbc49_3aff]
+            );
+        }
+    }
 }

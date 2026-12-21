@@ -233,6 +233,16 @@ pub(super) fn replay_at_the_bottom<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.then_the_last_card_keeps_its_position_and_values();
 }
 
+pub(super) fn cash_flow_colors<D: super::protocol::ChartGeometry>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_compare_the_legend_with_the_cash_flow_readings();
+    chart.then_each_amount_uses_its_sign_color();
+    chart.when_i_read_the_same_amounts_in_the_other_theme();
+    chart.then_each_amount_uses_its_sign_color();
+    chart.then_the_cash_flow_palette_survives_the_theme_change();
+}
+
 pub(super) fn cash_flow_at_both_widths<D: super::protocol::ChartGeometry>(
     mut chart: GallerySteps<D>,
 ) {

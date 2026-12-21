@@ -520,7 +520,23 @@ pub(crate) struct CashPlot {
     pub columns: Vec<CashColumn>,
 }
 
+#[derive(Debug, PartialEq)]
+pub(crate) struct CashAmount {
+    pub mark: Option<u32>,
+    pub label: Option<String>,
+    pub ink: Option<String>,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct CashColors {
+    pub dark: bool,
+    pub legend: Vec<(String, Option<u32>)>,
+    pub amounts: Vec<CashAmount>,
+    pub guides: Vec<(Option<String>, Option<u32>)>,
+}
+
 pub(crate) trait ChartGeometry: ChartPanel {
+    fn cash_colors(&mut self, toggle_theme: bool) -> Result<CashColors, String>;
     fn compare_cash_flow(
         &mut self,
         widths: [u16; 2],

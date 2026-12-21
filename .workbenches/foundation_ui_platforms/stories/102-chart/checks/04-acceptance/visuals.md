@@ -191,3 +191,10 @@ The desktop checks cannot establish those details. Only the opening view has a d
 Show “$88K net for the year” in the shared semibold style.
 Show “Revenue less expenses; the axis sits at zero” below it in muted text.
 Keep the numeric total available to assistive technology without adding a second visible total.
+
+### Sign colors on page 7
+
+[Net Cash Flow on page 7](../../../../design/explorer-review/reference/light/13-chart-page7.jpg) places Surplus before Deficit.
+The [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L950-L978) uses the same sign color for the bar, amount and pointer reading.
+The [default theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json) selects green 600 and red 600 in both modes.
+Use the [monthly values](values.md#monthly-metrics) for the twelve signs. Compare the value axis with the zero line.

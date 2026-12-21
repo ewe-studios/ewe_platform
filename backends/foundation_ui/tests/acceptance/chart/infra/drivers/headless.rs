@@ -11,7 +11,61 @@ pub(in crate::chart) struct HeadlessReport {
     months: [&'static str; 3],
 }
 
+impl HeadlessReport {
+    fn bars(&self, source: &Inputs) -> Vec<BarValue> {
+        self.months
+            .into_iter()
+            .zip(source.accounts)
+            .map(|(label, (revenue, expenses))| {
+                BarValue::new(label.to_ascii_lowercase(), label, revenue - expenses)
+            })
+            .collect::<Vec<_>>()
+    }
+}
+
 impl Report for HeadlessReport {
+    fn cash_columns(
+        &self,
+        axis: Option<(i64, i64)>,
+    ) -> Option<Vec<crate::chart::protocol::Column>> {
+        use foundation_ui_traits::drawing::{Drawing, DrawingCommand};
+        let chart = BarChart::new("cash", "cash-summary", "Net Cash Flow");
+        let chart = if let Some((lo, hi)) = axis {
+            chart.with_signed_axis(lo, hi)?
+        } else {
+            chart
+        };
+        let output = chart.render(&self.bars(self.report.as_ref().expect("Load the report")));
+        let drawing = output
+            .children
+            .iter()
+            .flat_map(|n| &n.attributes)
+            .find_map(|(key, data)| {
+                (key.name() == Some("drawing"))
+                    .then(|| Drawing::from_attribute(data))
+                    .flatten()
+            })
+            .expect("Read the bar drawing");
+        Some(
+            drawing
+                .marks
+                .iter()
+                .map(|mark| {
+                    let [DrawingCommand::Move([start, _]), DrawingCommand::Line([end, _]), ..] =
+                        mark.commands.as_slice()
+                    else {
+                        panic!("Incomplete signed column")
+                    };
+                    crate::chart::protocol::Column {
+                        start: *start,
+                        end: *end,
+                        ink: mark.color,
+                    }
+                })
+                .collect(),
+        )
+    }
+
     fn load_report(&mut self) -> Inputs {
         let mut rows = include_str!("../../../../infra/fixtures/chart_report.csv")
             .lines()
@@ -75,14 +129,7 @@ impl Report for HeadlessReport {
             RadarSeries::new("alpha", "Alpha", source.alpha.to_vec()),
             RadarSeries::new("beta", "Beta", source.beta.to_vec()),
         ]);
-        let bars = self
-            .months
-            .into_iter()
-            .zip(source.accounts)
-            .map(|(label, (revenue, expenses))| {
-                BarValue::new(label.to_ascii_lowercase(), label, revenue - expenses)
-            })
-            .collect::<Vec<_>>();
+        let bars = self.bars(source);
         let cash = BarChart::new("cash", "cash-summary", "Net Cash Flow").render(&bars);
         Reading {
             products: summary(&products, "products-summary"),

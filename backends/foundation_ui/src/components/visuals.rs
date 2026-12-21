@@ -711,6 +711,7 @@ pub struct BarChart {
     fill: BarFill,
     rounded: bool,
     shades: Vec<u32>,
+    axis_minimum: Option<i64>,
     axis_maximum: i64,
     tip_radii: Option<[f32; 2]>,
 }
@@ -731,6 +732,7 @@ impl BarChart {
             fill: BarFill::Solid,
             rounded: false,
             shades: Vec::new(),
+            axis_minimum: None,
             axis_maximum: 0,
             tip_radii: None,
         }
@@ -751,6 +753,18 @@ impl BarChart {
     pub fn with_bar_palette(mut self, shades: Vec<u32>) -> Self {
         self.shades = shades;
         self
+    }
+
+    /// Reserve a range on both sides of zero. Larger values still extend it.
+    /// Reject limits that do not place zero strictly inside the range.
+    #[must_use]
+    pub fn with_signed_axis(mut self, minimum: i64, maximum: i64) -> Option<Self> {
+        if minimum >= 0 || maximum <= 0 {
+            return None;
+        }
+        self.axis_minimum = Some(minimum);
+        self.axis_maximum = maximum;
+        Some(self)
     }
 
     /// Extend the positive axis to at least this value. Never clip larger values.
@@ -783,7 +797,12 @@ impl BarChart {
             false,
         );
         set_text(&mut summary, self.summary.clone());
-        let minimum = values.iter().map(|bar| bar.value).min().unwrap_or(0).min(0);
+        let minimum = values
+            .iter()
+            .map(|bar| bar.value)
+            .min()
+            .unwrap_or(0)
+            .min(self.axis_minimum.unwrap_or(0));
         let maximum = values
             .iter()
             .map(|bar| bar.value)

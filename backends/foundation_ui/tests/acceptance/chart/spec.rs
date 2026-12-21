@@ -14,3 +14,10 @@ pub(super) fn read_signed_cash_flow_without_a_pointer(mut report: ReportSteps<im
     report.then_the_summary_keeps_surpluses_and_deficits();
     report.then_reading_again_preserves_the_report();
 }
+
+pub(super) fn signed_axis_policy(mut report: ReportSteps<impl Report>) {
+    report.given_the_report_has_signed_cash_flow();
+    report.when_i_compare_automatic_and_explicit_axes();
+    report.then_the_axis_includes_zero_and_all_values();
+    report.then_the_default_palette_does_not_change();
+}

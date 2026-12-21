@@ -18,3 +18,10 @@ async fn read_signed_cash_flow_without_a_pointer() {
         infra::drivers::HeadlessReport::default(),
     ));
 }
+
+#[valtron_test]
+async fn signed_axis_policy() {
+    spec::signed_axis_policy(dsl::ReportSteps::new(
+        infra::drivers::HeadlessReport::default(),
+    ));
+}

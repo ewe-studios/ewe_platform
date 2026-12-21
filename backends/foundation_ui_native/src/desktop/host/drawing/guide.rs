@@ -22,6 +22,7 @@ pub(super) struct Datum {
     radial_limit: Option<f32>,
     ink: u32,
     series: bool,
+    color_value: bool,
     dots: Vec<([f32; 2], u32)>,
 }
 
@@ -115,6 +116,7 @@ impl Guides {
                     band: limit.and_then(|v| super::stack::Band::read(mark, v)),
                     radial_limit: None,
                     series,
+                    color_value: super::super::super::keyboard::has_class(node, "mark-color-value"),
                     ink: mark.color,
                     dots: Vec::new(),
                 })
@@ -347,7 +349,7 @@ fn series_panel(panel: Div, datum: &Datum, dark: bool, surface: &Surface, plot: 
             key = key.text_color(gpui::rgb(tint));
             #[cfg(feature = "desktop-headless-tests")]
             {
-                line = measure_change(line, surface, plot);
+                line = measure_ink(line, surface, plot, "$guide-change");
             }
         } else if datum.dots.len() == 1 {
             key = key.child(
@@ -357,17 +359,24 @@ fn series_panel(panel: Div, datum: &Datum, dark: bool, surface: &Surface, plot: 
                     .bg(gpui::rgba(datum.ink | 0xff)),
             );
         }
-        panel = panel.child(
-            line.child(key.child(label.to_owned()))
-                .child(value.to_owned()),
-        );
+        let line = line.child(key.child(label.to_owned()));
+        panel = panel.child(if datum.color_value {
+            let amount = div()
+                .text_color(gpui::rgba(datum.ink))
+                .child(value.to_owned());
+            #[cfg(feature = "desktop-headless-tests")]
+            let amount = measure_ink(amount, surface, plot, "$guide-value");
+            line.child(amount)
+        } else {
+            line.child(value.to_owned())
+        });
     }
     panel
 }
 
 // The test font can omit glyph sprites. Read the inherited foreground inside the actual row.
 #[cfg(feature = "desktop-headless-tests")]
-fn measure_change(line: Div, surface: &Surface, plot: &str) -> Div {
+fn measure_ink(line: Div, surface: &Surface, plot: &str, key: &'static str) -> Div {
     let plots = surface.painted_plots.clone();
     let name = plot.to_owned();
     line.relative().child(
@@ -383,7 +392,7 @@ fn measure_change(line: Div, surface: &Surface, plot: &str) -> Div {
                     a: channel(color.a),
                 };
                 plots.borrow_mut().insert(
-                    (name, "$guide-change".into()),
+                    (name, key.into()),
                     super::PaintedMark {
                         points: vec![bounds.center()],
                         color: Some(rounded.into()),

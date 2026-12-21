@@ -1516,3 +1516,10 @@ A transparent rule preserves the gap between groups. Check the paint in that gap
 The six caption checks passed even when the ribbon source missed the exact node edge.
 The corrected checks compare both source and destination accounts for each of twelve flows in each year.
 A repeated check of the same 38 test names separates the projection correction from later gallery changes.
+
+## Keep the sign color with the reading • 21 December 2026
+
+- A correct amount in a hidden text row does not prove the label is visible.
+- The public bar chart defaults to blue for positive values. Net Cash Flow supplies its own green and red palette.
+- The default Kit theme uses the same sign colors in both modes. Apply the mark color to the pointer amount only.
+- The signed axis includes zero and both requested limits. Expand the range when a value falls outside it.

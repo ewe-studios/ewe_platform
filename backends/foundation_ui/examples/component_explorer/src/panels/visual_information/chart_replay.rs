@@ -1,4 +1,5 @@
 //! Keep Replay separate from the scrolling gallery and the editable visits preview.
+pub(super) mod cash;
 use super::{
     chart_card, sample_actions, BarChart, BarFill, BarOrigin, BarValue, CartesianChart,
     ChartCategory, ChartSeries, Ctx, Html, Visuals,
@@ -48,6 +49,7 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             _ => "reveal",
         };
         let guide = match id {
+            "chart-bar-negative-plot" => " column-guide series-guide mark-color-value",
             "chart-flows-plot" | "chart-flows-2024-plot" => " flow-guide",
             "chart-line-plot"
             | "chart-line-linear-plot"
@@ -99,6 +101,7 @@ pub(super) fn monthly(key: &str) -> Html {
         _ => unreachable!("The three monthly cards have a registered series"),
     };
     let id = format!("chart-{key}");
+    let mut cash = cash::CashFlow::default();
     let mut tooltips = Vec::new();
     let values = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -125,7 +128,9 @@ pub(super) fn monthly(key: &str) -> Html {
                     u32::try_from(amount.unsigned_abs()).expect("Monthly net fits a 32-bit amount");
                 let magnitude = super::solid_bars::compact(absolute);
                 let sign = if amount < 0 { "-" } else { "" };
-                format!("{month} 2025\nNet {sign}${magnitude}")
+                let text = format!("{sign}${magnitude}");
+                cash.column(&name, month, amount, &text);
+                format!("{month} 2025\nNet {text}")
             }
             _ => unreachable!("Known monthly series"),
         };
@@ -136,9 +141,17 @@ pub(super) fn monthly(key: &str) -> Html {
         BarValue::new(name, caption, amount)
     })
     .collect::<Vec<_>>();
-    let mut sample = BarChart::new(id.clone(), format!("{id}-summary"), title)
-        .with_style(BarOrigin::Bottom, BarFill::Solid, key == "bar-rounded")
-        .render(&values);
+    let chart = BarChart::new(id.clone(), format!("{id}-summary"), title).with_style(
+        BarOrigin::Bottom,
+        BarFill::Solid,
+        key == "bar-rounded",
+    );
+    let chart = if key == "bar-negative" {
+        cash.apply(chart)
+    } else {
+        chart
+    };
+    let mut sample = chart.render(&values);
     sample.children.extend(tooltips);
     let annual_finding = if key == "bar-negative" {
         let net = values
@@ -155,7 +168,11 @@ pub(super) fn monthly(key: &str) -> Html {
     } else {
         None
     };
-    chart_card(key, sample, annual_finding.as_deref())
+    chart_card(
+        key,
+        sample,
+        annual_finding.as_deref().map(|finding| (finding, cash)),
+    )
 }
 
 fn money(value: i64) -> String {

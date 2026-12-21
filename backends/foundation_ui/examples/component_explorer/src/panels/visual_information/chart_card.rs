@@ -72,9 +72,13 @@ pub(super) fn take_plot(sample: &mut Html, pixels: &str) -> Html {
     height.1 = pixels.to_owned().into();
     drawing
 }
-pub(super) fn chart_card(key: &str, mut sample: Html, net: Option<&str>) -> Html {
+pub(super) fn chart_card(
+    key: &str,
+    mut sample: Html,
+    cash: Option<(&str, super::chart_replay::cash::CashFlow)>,
+) -> Html {
     let id = format!("chart-{key}-card");
-    let drawing = take_plot(&mut sample, "264");
+    let drawing = take_plot(&mut sample, if cash.is_some() { "212" } else { "264" });
     let title = sample
         .children
         .iter()
@@ -82,11 +86,19 @@ pub(super) fn chart_card(key: &str, mut sample: Html, net: Option<&str>) -> Html
         .and_then(|summary| summary.children.first())
         .and_then(|child| child.text.as_deref())
         .expect("A summary starts with the chart title");
-    let caption = caption(key, title, net);
+    let caption = caption(key, title, cash.as_ref().map(|(finding, _)| *finding));
+    let legend = cash.as_ref().map(|_| super::chart_replay::cash::legend());
+    let drawing = match cash {
+        Some((_, field)) => field.field(drawing),
+        None => drawing,
+    };
     // The shared charts include a complete text table for assistive technology.
     let body = foundation_ui_runtime::html! {
         <Stack>
-            <Text id={format!("chart-{key}-heading")} class="chart-card-title">{caption.title.to_owned()}</Text>
+            <Stack axis="horizontal" width="100%">
+                <Text id={format!("chart-{key}-heading")} class="chart-card-title">{caption.title.to_owned()}</Text>
+                {legend}
+            </Stack>
             <Text id={format!("chart-{key}-period")} class="chart-card-note">{caption.period.to_owned()}</Text>
             {drawing}
             <Text id={format!("chart-{key}-finding")} class="chart-card-finding">{caption.finding.to_owned()}</Text>

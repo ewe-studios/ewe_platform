@@ -83,3 +83,73 @@ fn check_cash_flow(plot: &CashPlot) {
         "{plot:?}"
     );
 }
+
+impl<D: ChartGeometry> GallerySteps<D> {
+    pub(in crate::chart) fn when_i_compare_the_legend_with_the_cash_flow_readings(&mut self) {
+        self.cash_colors.push(
+            self.gallery
+                .cash_colors(false)
+                .expect("Inspect the cash flow colors"),
+        );
+    }
+
+    pub(in crate::chart) fn when_i_read_the_same_amounts_in_the_other_theme(&mut self) {
+        self.cash_colors.push(
+            self.gallery
+                .cash_colors(true)
+                .expect("Switch theme and inspect cash flow"),
+        );
+    }
+
+    pub(in crate::chart) fn then_each_amount_uses_its_sign_color(&self) {
+        let card = self.cash_colors.last().expect("Read Net Cash Flow");
+        let surplus = 0x16a3_4aff;
+        let deficit = 0xdc26_26ff;
+        let labels = [
+            "$9.0K", "$4.4K", "$8.3K", "$4.1K", "$5.5K", "-$900", "$9.0K", "-$600", "$7.3K",
+            "$12K", "$14K", "$16K",
+        ];
+        assert_eq!(card.amounts.len(), labels.len(), "{card:?}");
+        for (bar, label) in card.amounts.iter().zip(labels) {
+            let ink = if label.starts_with('-') {
+                deficit
+            } else {
+                surplus
+            };
+            assert_eq!(bar.mark, Some(ink), "{card:?}");
+            assert_eq!(bar.label.as_deref(), Some(label), "{card:?}");
+            assert_eq!(
+                bar.ink.as_ref(),
+                Some(&format!("#{:06X}", ink >> 8)),
+                "{card:?}"
+            );
+        }
+        assert_eq!(
+            card.legend,
+            [
+                ("Surplus".to_owned(), Some(surplus)),
+                ("Deficit".to_owned(), Some(deficit))
+            ],
+            "{card:?}"
+        );
+        assert_eq!(
+            card.guides,
+            [
+                (Some("Jan 2025\nNet $9.0K".to_owned()), Some(surplus)),
+                (Some("Jun 2025\nNet -$900".to_owned()), Some(deficit)),
+                (Some("Aug 2025\nNet -$600".to_owned()), Some(deficit)),
+            ],
+            "{card:?}"
+        );
+    }
+
+    pub(in crate::chart) fn then_the_cash_flow_palette_survives_the_theme_change(&self) {
+        let [a, b] = self.cash_colors.as_slice() else {
+            panic!("Read both themes")
+        };
+        assert_ne!(a.dark, b.dark);
+        assert_eq!(a.legend, b.legend);
+        assert_eq!(a.amounts, b.amounts);
+        assert_eq!(a.guides, b.guides);
+    }
+}

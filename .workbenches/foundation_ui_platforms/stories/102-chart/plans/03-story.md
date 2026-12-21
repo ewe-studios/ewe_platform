@@ -389,3 +389,19 @@ and [the statements](../../../design/explorer-review/reference/light/13-chart-pa
 6. Compare the final bar titles and the painted rule before Monthly Recurring Revenue.
 7. Check that fiscal year 2025 precedes 2024. Repeat in both desktop modes.
 8. Suppress scrolling and remove the rule in isolated negative checks. Restore the source before final verification.
+
+## Match the sign on Net Cash Flow
+
+[Issue 2862](https://github.com/ewe-studios/ewe_platform/issues/2862) concerns [card 18](../features/03-story.md#read-all-38-chart-cards-in-order).
+Use the [account values](../checks/04-acceptance/values.md#monthly-metrics) and the [signed geometry check](02-styled-component.md#compare-net-cash-flow-through-a-resize).
+
+[![The surplus and deficit legend on page 7](../../../design/explorer-review/reference/light/13-chart-page7.jpg)](../checks/04-acceptance/visuals.md#4-bars)
+
+1. Open Chart through the visible gallery. Reveal Net Cash Flow in both desktop modes.
+2. Read Surplus before Deficit. Compare the markers, twelve bars and visible amount labels.
+3. Point inside January, June and August. Read each painted amount and compare its color with its bar.
+4. Change the theme. Repeat the comparison. Reject missing labels, reversed markers and unsigned deficits.
+5. Keep the signed axis and yearly finding. Repeat the zero line, Replay and keyboard checks.
+
+Kit uses green 600 (`#16A34A`) for a surplus and red 600 (`#DC2626`) for a deficit in both themes.
+Use those colors only when the caller requests them. Keep other charts and the editable preview unchanged.

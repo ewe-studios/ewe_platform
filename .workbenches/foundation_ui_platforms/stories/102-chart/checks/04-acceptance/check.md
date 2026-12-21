@@ -72,7 +72,7 @@ The driver reveals Net Cash Flow, reads it twice, changes the theme and repeats 
 Check the heading and the twelve amounts in the summary, labels and accessibility tree.
 Compare all twelve bars with the January scale. A surplus rises above zero. A deficit falls below zero.
 Reject a separate origin for June or August, even when the labels remain correct.
-Check the legend and sign colors separately.
+Use the [sign color check](#compare-the-monthly-sign-colors) for the legend, labels and pointer amounts.
 
 ### Read the base summaries
 
@@ -321,3 +321,20 @@ The two checks retain exact coordinate comparisons.
 The shared test for default Sankey rendering and cycle rejection passed separately.
 Strict Clippy, formatting and both story and visual reference checks passed.
 These checks measure rendering operations. Compare the final desktop window with the reference separately.
+
+## Compare the monthly sign colors
+
+Run `cash_flow_colors` in the Explorer `desktop_headless` target in both desktop modes.
+Open Chart from the visible gallery. Compare [page 7](visuals.md#sign-colors-on-page-7) and the [monthly amounts](values.md#monthly-metrics).
+Read Surplus before Deficit. Compare each marker, bar and visible amount with the sign color.
+The pointer amounts must match the visible labels.
+
+| Month | Bar and amount | Pointer amount | Color |
+|---|---|---|---|
+| January | $9.0K | Net $9.0K | Green `#16A34A` |
+| June | −$900 | Net -$900 | Red `#DC2626` |
+| August | −$600 | Net -$600 | Red `#DC2626` |
+
+Change the theme. Check all twelve bars and amounts again. The colors stay the same.
+Run `signed_axis_policy` in the shared acceptance target to check automatic and explicit ranges.
+Reject limits that put zero on or outside an edge. Never clip data beyond the requested limits.

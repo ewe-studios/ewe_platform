@@ -217,6 +217,12 @@ fn identify(name: &str, suffix: &str) -> Option<Example> {
     .find(|item| example_name(*item) == key)
 }
 impl ChartGeometry for SimulatedChart {
+    fn cash_colors(
+        &mut self,
+        toggle_theme: bool,
+    ) -> Result<crate::chart::protocol::CashColors, String> {
+        self.compare_sign_colors(toggle_theme)
+    }
     fn compare_cash_flow(
         &mut self,
         widths: [u16; 2],

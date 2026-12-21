@@ -1781,3 +1781,11 @@ With the Chart sources from `6ff89e05a`, 36 of 38 checks passed.
 The Automotive ribbon missed the exact source edge in both delivery modes.
 With the two corrected Rust files from `bd306edb3`, all 38 checks passed.
 Both runs included the same 16 statement checks. The original 473 checks at `dd0eb7e7e` remain a separate result.
+
+## Compare the Net Cash Flow colors • 21 December 2026
+
+- [Issue 2862](https://github.com/ewe-studios/ewe_platform/issues/2862) covers the [sign color check](stories/102-chart/checks/04-acceptance/check.md#compare-the-monthly-sign-colors).
+- Both desktop modes rejected the original blue surplus, missing labels and absent legend.
+- Both themes now show Surplus before Deficit. The visible amounts, bars and three pointer readings share the correct colors.
+- The public axis check rejects invalid ranges. Existing callers keep their original scale and palette.
+- The checks use simulated desktop input on the Mac. They do not measure font rasterization in a live window.
