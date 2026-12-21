@@ -1446,3 +1446,10 @@ A working keyboard guide cannot establish that pointer input selects only node r
 - Test each pointer position against the rendered node rectangle. Keep the complete list for keyboard guides.
 - The first keyboard target is a ribbon. Automotive is the first pointer target after the twelve links.
 - The ribbon endpoints identify the connected nodes. Changing only the alpha byte keeps the paths fixed.
+
+## Read the caller’s chart data before hover • 21 December 2026
+
+- The public radar and bar components already expose named summary text. The Tuesday preview checks a different action.
+- The radar chart places its summary after the product rows. The bar chart places its summary first.
+- Find each summary by name. Read both again to detect changes in the input or text.
+- An isolated test copy retained Alpha 88 and removed the deficit signs. Both checks rejected those changes.

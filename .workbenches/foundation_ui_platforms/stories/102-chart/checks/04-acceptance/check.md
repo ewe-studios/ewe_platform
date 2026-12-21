@@ -55,7 +55,28 @@ This comparison checks source assertions. It does not record passing tests.
 | Partial | 20 |
 | Missing | 6 |
 
-The base and styling examples add two partial checks and one missing check.
+Both [base checks](../../features/01-base.md#independent-input-examples) now cover their examples.
+Check the styled example separately.
+
+### Read the base summaries
+
+Run this command at the repository root. It needs no window or theme.
+
+```sh
+cargo test --locked -p foundation_ui --features components --test acceptance chart::
+```
+
+The [base plan](../../plans/01-base.md#read-summaries-before-hover) links both source tables and reference images.
+Use the two scenarios under `backends/foundation_ui/tests/acceptance/chart`.
+
+| Example | Input | Expected reading |
+|---|---|---|
+| B1 | Replace Alpha Performance 88 with 94. | Read 94 and Beta 72. Keep the other ten scores and the cash summary unchanged. |
+| B2 | Subtract expenses from revenue before hover. | Read January 9000, June −900 and August −600. |
+
+Read each summary twice. Compare both readings and the caller data.
+
+### Desktop checks
 See the [two annual tooltips and preview independence](annual-guides.md).
  The 2025 value stays on one line. The 2024 value uses two lines.
 Keep the 38 pointer examples separate. Check the expected value for each card before testing pointer exit.

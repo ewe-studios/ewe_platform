@@ -8277,6 +8277,7 @@ dependencies = [
  "blocking",
  "ewe_mobile_ios",
  "foundation_context",
+ "foundation_core",
  "foundation_inspect",
  "foundation_signals",
  "foundation_ui_traits",

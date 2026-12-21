@@ -1701,3 +1701,11 @@ Keep the separate visual checks open under issue 2804.
 - Both desktop modes rejected the original ribbon tooltip, missing swatch and initial opacity on `27ae47060`.
 - Both modes now pass the three examples. The reference checks for stories 102 and 116 report zero problems.
 - The Chart gallery has 76 covered, 20 partial and 0 missing examples. The permanent account captions still need comparison.
+
+## Chart base summaries • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes the [two base checks](stories/102-chart/checks/04-acceptance/check.md#read-the-base-summaries).
+- The application changes Alpha Performance from 88 to 94. Beta stays at 72. The cash summary stays unchanged.
+- Before hover, the summary reports January 9000, June −900 and August −600. A second read preserves both summaries and the inputs.
+- Two base examples and 51 existing shared checks pass on the Mac. Formatting and strict lint pass.
+- The gallery has no new actions. The styled example and the 96 gallery cases have separate evidence.
