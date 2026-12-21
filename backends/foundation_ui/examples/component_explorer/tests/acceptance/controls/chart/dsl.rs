@@ -286,6 +286,8 @@ pub(crate) struct GallerySteps<D> {
     focus: Option<Example>,
     reading: Option<Guide>,
     cards: Option<Layout>,
+    traffic: Option<super::protocol::TrafficTransition>,
+    walk: Option<super::protocol::RowWalk>,
     styles: Option<Styles>,
     report: Option<Report>,
     profiles: Vec<Profiles>,
@@ -320,6 +322,8 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             focus: None,
             reading: None,
             cards: None,
+            traffic: None,
+            walk: None,
             styles: None,
             report: None,
             profiles: Vec::new(),
@@ -485,6 +489,7 @@ mod monthly;
 mod prices;
 mod radar;
 mod round;
+mod scroll;
 mod solid;
 mod visitors;
 

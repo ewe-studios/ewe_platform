@@ -369,3 +369,23 @@ The annual caption check found a rounding difference at the Automotive source ed
 Keep the exact join check. Project each source and destination edge once.
 Use the same positions for the nodes, ribbons and pointer.
 Check all twelve joins in each year and both desktop modes.
+
+## Scroll through each Chart row
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers
+[the transition from Visitors](../features/03-story.md#L1019) and
+[all four widths](../features/03-story.md#kit-reference--chart-order-and-identity-survive-the-two-column-layout).
+Use the [opening view](../../../design/explorer-review/reference/light/13-chart.jpg)
+and [the round charts](../../../design/explorer-review/reference/light/13-chart-page2.jpg).
+Compare [the final bars](../../../design/explorer-review/reference/light/13-chart-page10.jpg),
+[the first line](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+and [the statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+
+1. Follow the [Kit width calculation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L30-L49).
+2. Verify the [eight groups](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1601-L1634).
+3. Start with Visitors. Scroll to Traffic Sources and check its five sectors.
+4. Measure the panel after each resize. Scroll to each card row and read the visible headings.
+5. Confirm 38, 20, 17 and 11 rows at 607, 608, 904 and 1200 pixels respectively.
+6. Compare the final bar titles and the painted rule before Monthly Recurring Revenue.
+7. Check that fiscal year 2025 precedes 2024. Repeat in both desktop modes.
+8. Suppress scrolling and remove the rule in isolated negative checks. Restore the source before final verification.

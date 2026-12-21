@@ -142,6 +142,7 @@ mod monthly;
 mod prices;
 mod radar;
 mod round;
+mod scroll;
 mod solid;
 mod visitors;
 impl SimulatedChart {

@@ -72,6 +72,11 @@ macro_rules! chart_examples {
         register_case!($server, Kit, annual_replayed_captions, annual_replayed_captions);
         register_case!($server, Default, cash_flow_at_both_widths, cash_flow_at_both_widths);
         register_case!($server, Default, chart_card_heights, chart_card_heights);
+        register_case!($server, Narrow, visitors_to_traffic, visitors_to_traffic);
+        register_case!($server, Default, chart_rows_607, scroll_chart_rows, 607, 38);
+        register_case!($server, Default, chart_rows_608, scroll_chart_rows, 608, 20);
+        register_case!($server, Default, chart_rows_904, scroll_chart_rows, 904, 17);
+        register_case!($server, Default, chart_rows_1200, scroll_chart_rows, 1200, 11);
         register_case!($server, Kit, january_signups, january_signups);
         register_case!($server, Kit, january_revenue, january_revenue);
         register_case!($server, Kit, january_cash_flow, january_cash_flow);

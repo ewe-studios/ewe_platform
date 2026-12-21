@@ -51,8 +51,8 @@ This comparison checks source assertions. It does not record passing tests.
 
 | Working gallery mapping | Examples |
 | --- | ---: |
-| Covered | 79 |
-| Partial | 17 |
+| Covered | 86 |
+| Partial | 10 |
 | Missing | 0 |
 
 Both [base checks](../../features/01-base.md#independent-input-examples) now cover their examples.
@@ -247,3 +247,55 @@ Check the source and destination accounts for all twelve ribbons in each year.
 Each ribbon must start on the exact right edge of its source and end on the exact left edge of its destination.
 The midpoint of each end must lie inside the account height.
 Check the two Other accounts independently. Only one sends income to Net Income.
+
+## Scroll from Visitors to the statements
+
+See the [opening](../../../../design/explorer-review/reference/light/13-chart.jpg)
+and [Traffic Sources](../../../../design/explorer-review/reference/light/13-chart-page2.jpg).
+Start in the gallery and open Chart. Repeat each case locally and with the signed server.
+
+1. Run `visitors_to_traffic`. Read Visitors before sending a wheel event.
+2. Confirm that the panel moves. Read Traffic Sources and its five solid sectors.
+3. Compare [the final bars](../../../../design/explorer-review/reference/light/13-chart-page10.jpg)
+   and [the lines](../../../../design/explorer-review/reference/light/13-chart-page11.jpg).
+4. Scroll through all 38 cards. Read every title inside the panel.
+5. Count rows by their measured positions. Exclude the horizontal rules.
+
+| Check | Panel width | Rows | Last bar titles from left to right |
+| --- | ---: | ---: | --- |
+| `chart_rows_607` | 607 | 38 | Orders |
+| `chart_rows_608` | 608 | 20 | Orders |
+| `chart_rows_904` | 904 | 17 | Top Products, Sessions, Orders |
+| `chart_rows_1200` | 1200 | 11 | Top Products, Sessions, Orders |
+
+A one-pixel rule spans the cards. Leave 16 pixels on each side and 16 pixels above and below it.
+Read Monthly Recurring Revenue below that rule.
+Finish with [the statements](../../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Read fiscal year 2025 before 2024, even when the statements occupy separate rows.
+
+### Verify that each check detects the missing behavior
+
+Run the checks in an isolated source copy.
+
+- Suppress the wheel movement for the Traffic Sources plot. Both modes must detect a stationary viewport.
+- Make the rule transparent without changing its height. Both modes must reject the missing paint at width 1200.
+- Restore the inputs. Run the five scrolling cases, `chart_card_heights` and `cash_flow_at_both_widths` in both modes.
+
+The driver checks each label center against the viewport and its card.
+The outcome steps check the saved observations. They do not move the pointer or change the viewport.
+
+### Scrolling results on macOS on 21 December 2026
+
+The isolated copy of `26fe5c21e` included the new checks and two deliberate faults.
+Both modes rejected the stationary view and missing paint. Restore both inputs before the normal checks.
+The restored build used `89501e6dd` with the scroll changes. It included the annual captions and the B3 check.
+This focused run is separate from the earlier full run at `dd0eb7e7e`.
+
+| Checks | Local desktop | Signed server desktop |
+| --- | ---: | ---: |
+| Visitors to Traffic Sources and four row counts | 5 passed | 5 passed |
+| Card heights | 1 passed | 1 passed |
+| B3 signed bars at both widths | 1 passed | 1 passed |
+
+All four measured widths matched the table. Both modes showed the rule and both periods in order.
+The checks read desktop layout and paint in the simulator. They do not compare live window images.

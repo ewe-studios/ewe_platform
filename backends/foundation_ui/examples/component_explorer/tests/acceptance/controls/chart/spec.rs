@@ -552,3 +552,22 @@ pub(super) fn annual_replayed_captions<D: ChartPanel>(mut chart: GallerySteps<D>
     chart.when_i_replay_the_statements();
     chart.then_the_same_captions_return();
 }
+
+pub(super) fn visitors_to_traffic<D: super::protocol::ChartScroll>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_scroll_from_visitors_to_traffic_sources();
+    chart.then_traffic_sources_follows_the_visitors_area();
+}
+
+pub(super) fn scroll_chart_rows<D: super::protocol::ChartScroll>(
+    mut chart: GallerySteps<D>,
+    width: u16,
+    count: usize,
+) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_scroll_through_the_panel_at(width);
+    chart.then_each_group_contains_its_cards_in_order();
+    chart.then_i_can_read_each_row(width, count);
+    chart.then_the_last_bars_precede_the_first_line(width);
+    chart.then_the_newer_statement_comes_first();
+}

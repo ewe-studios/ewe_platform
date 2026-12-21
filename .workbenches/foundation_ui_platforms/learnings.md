@@ -1504,3 +1504,9 @@ Subtracting the node width from a stored right edge changed the last bit of the 
 The first column started at `0x3e4ccccd`. Reversing the addition gave `0x3e4cccce`.
 The diagram now stores the projected position of each edge.
 The ribbon uses the same position as the node. This keeps the exact equality check.
+
+### Check what the reader can see when scrolling
+
+A card can have bounds outside the viewport. Its place in a list cannot prove that the reader reached it.
+Check the scroll offset and each visible heading after wheel input.
+A transparent rule preserves the gap between groups. Check the paint in that gap as well as the spacing.

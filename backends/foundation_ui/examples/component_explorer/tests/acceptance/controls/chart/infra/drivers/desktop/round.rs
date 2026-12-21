@@ -40,7 +40,12 @@ impl SimulatedChart {
         }
         self.host.named_text(id)
     }
-    fn round_wedge(&mut self, plot: &str, key: &str, center: Point<Pixels>) -> Option<Wedge> {
+    pub(super) fn round_wedge(
+        &mut self,
+        plot: &str,
+        key: &str,
+        center: Point<Pixels>,
+    ) -> Option<Wedge> {
         let path = self.host.plot_mark_points(plot, key)?;
         let (start, outer) = polar(center, *path.first()?);
         let inner = polar(center, *path.last()?).1;

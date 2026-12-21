@@ -1761,3 +1761,15 @@ The executable predates the annual captions. Later changes have separate checks.
 The later run at `6ff89e05a` found a different defect in the projected Automotive ribbon.
 Issue #2863 uses the same edge positions for the nodes and ribbons.
 The [exact join check](stories/102-chart/checks/04-acceptance/check.md#check-the-annual-ribbon-joins) covers each account pair in both years.
+
+### Chart row order on 21 December 2026
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes
+[scrolling through the chart rows](stories/102-chart/checks/04-acceptance/check.md#scroll-from-visitors-to-the-statements).
+Five new examples per desktop mode check Visitors, Traffic Sources and four measured panel widths.
+The static gallery mapping covers 86 examples. Ten examples have partial checks.
+
+Both desktop modes rejected the stationary viewport and transparent rule in the isolated copy.
+All ten scrolling checks passed on macOS after restoration.
+The two existing card height checks and both B3 checks also passed with the annual captions.
+Formatting and strict Clippy passed. The original full run remains a separate record.

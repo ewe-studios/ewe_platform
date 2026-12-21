@@ -185,14 +185,21 @@ impl ReplayFrame {
 }
 
 impl SimulatedChart {
-    fn card_bounds(&self, example: Example) -> Result<gpui::Bounds<gpui::Pixels>, String> {
+    pub(super) fn card_bounds(
+        &self,
+        example: Example,
+    ) -> Result<gpui::Bounds<gpui::Pixels>, String> {
         let name = format!("chart-{}-card", example_name(example));
         self.host
             .named_bounds(&name)
             .ok_or_else(|| format!("Missing {name}"))
     }
 
-    fn read_card_text(&mut self, example: Example, part: &str) -> Result<String, String> {
+    pub(super) fn read_card_text(
+        &mut self,
+        example: Example,
+        part: &str,
+    ) -> Result<String, String> {
         let key = format!("chart-{}-{part}", example_name(example));
         let viewport = self
             .host

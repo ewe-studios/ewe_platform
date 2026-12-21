@@ -697,3 +697,42 @@ pub(crate) struct CaptionStyle {
     pub ink: Option<String>,
     pub muted: Option<String>,
 }
+
+pub(crate) struct TrafficTransition {
+    pub first_title: String,
+    pub first_period: String,
+    pub travel: f32,
+    pub gap: f32,
+    pub pie_title: Option<String>,
+    pub pie_visible: bool,
+    pub wedges: Vec<Wedge>,
+}
+
+#[derive(Debug)]
+pub(crate) struct RowLabel {
+    pub example: Example,
+    pub title: String,
+    pub period: Option<String>,
+}
+
+#[derive(Debug)]
+pub(crate) struct PaintedRule {
+    pub width: f32,
+    pub height: f32,
+    pub above: f32,
+    pub below: f32,
+    pub ink: u32,
+}
+
+pub(crate) struct RowWalk {
+    pub width: f32,
+    pub rows: Vec<Vec<RowLabel>>,
+    pub positions: Vec<f32>,
+    pub rules: Vec<PaintedRule>,
+    pub dark: bool,
+}
+
+pub(crate) trait ChartScroll: ChartGeometry {
+    fn scroll_to_traffic(&mut self) -> Result<TrafficTransition, String>;
+    fn read_rows(&mut self, width: u16) -> Result<(Layout, RowWalk), String>;
+}
