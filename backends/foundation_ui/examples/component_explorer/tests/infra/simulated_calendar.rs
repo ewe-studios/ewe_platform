@@ -4,12 +4,25 @@ use foundation_ui_native::desktop::{px, HeadlessDesktop};
 use gpui::{point, size, Pixels, Point, ScrollDelta, ScrollEvent};
 
 pub(crate) async fn open(server: bool) -> HeadlessDesktop {
-    let mut desktop = crate::explorer(server).await;
-    assert!(desktop.enter_named("catalog-components"));
-    assert!(
-        desktop.enter_named("Calendar"),
-        "Open Calendar, server = {server}"
+    use foundation_ui::components::fields::CalendarDate;
+    let ctx = foundation_core::env::host();
+    ctx.store(component_explorer::CalendarToday(
+        CalendarDate::new(2026, 12, 16).unwrap(),
+    ));
+    let mut catalog =
+        crate::simulated_owned_outcomes::FrameCatalog::setup_with_context(server, ctx).await;
+    catalog.tap("catalog-components").await;
+    catalog.tap("Calendar").await;
+    let (view, core) = catalog.into_view();
+    let desktop = HeadlessDesktop::open_with_launch(
+        view,
+        Some(core),
+        size(px(1320.), px(1000.)),
+        crate::native_theme().unwrap(),
+        &crate::launch_assets(),
+        !server,
     );
+    assert_eq!(desktop.surface_error(), None);
     desktop
 }
 
@@ -22,6 +35,13 @@ pub(crate) fn center(desktop: &HeadlessDesktop, control: &str) -> Point<Pixels> 
 
 pub(crate) fn click(desktop: &mut HeadlessDesktop, control: &str) {
     let position = center(desktop, control);
+    let page = desktop
+        .named_bounds("panel-detail-scroll")
+        .expect("Measure Calendar viewport");
+    assert!(
+        page.contains(&position),
+        "Click inside the Calendar viewport at {control}"
+    );
     desktop.pointer_press(position);
     desktop.pointer_release(position);
     desktop.redraw();
@@ -31,8 +51,11 @@ pub(crate) fn scroll(desktop: &mut HeadlessDesktop, position: Point<Pixels>, x: 
     desktop.scroll_event(ScrollEvent {
         position,
         delta: ScrollDelta::Pixels(point(x, y)),
-        ..Default::default()
+        modifiers: gpui::Modifiers::default(),
+        touch_phase: gpui::TouchPhase::Moved,
+        source: gpui::ScrollSource::Pointer,
     });
+    desktop.redraw();
 }
 
 pub(crate) fn narrow(desktop: &mut HeadlessDesktop) {

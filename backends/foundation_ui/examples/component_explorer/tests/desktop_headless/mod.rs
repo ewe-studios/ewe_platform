@@ -27,6 +27,14 @@ mod avatar_integration;
 mod badge;
 #[path = "../integration/panels/badge_simulated_desktop.rs"]
 mod badge_integration;
+#[path = "../acceptance/controls/breadcrumb/mod.rs"]
+mod breadcrumb;
+#[path = "../integration/panels/breadcrumb_simulated_desktop.rs"]
+mod breadcrumb_integration;
+#[path = "../acceptance/controls/bubble/mod.rs"]
+mod bubble;
+#[path = "../integration/panels/bubble_simulated_desktop.rs"]
+mod bubble_integration;
 #[path = "../acceptance/controls/button/mod.rs"]
 mod button;
 #[path = "../integration/panels/button_simulated_desktop.rs"]
@@ -37,6 +45,8 @@ mod button_variants_integration;
 mod calendar;
 #[path = "../integration/panels/calendar_simulated_desktop.rs"]
 mod calendar_integration;
+#[path = "../acceptance/controls/carousel/mod.rs"]
+mod carousel;
 #[path = "../acceptance/controls/chart/mod.rs"]
 mod chart;
 #[path = "../infra/chart_desktop.rs"]
@@ -145,12 +155,18 @@ mod simulated_alert_dialog;
 mod simulated_avatar;
 #[path = "../infra/simulated_badge.rs"]
 mod simulated_badge;
+#[path = "../infra/simulated_breadcrumb.rs"]
+mod simulated_breadcrumb;
+#[path = "../infra/simulated_bubble.rs"]
+mod simulated_bubble;
 #[path = "../infra/simulated_button.rs"]
 mod simulated_button;
 #[path = "../infra/simulated_button_variants.rs"]
 mod simulated_button_variants;
 #[path = "../infra/simulated_calendar.rs"]
 mod simulated_calendar;
+#[path = "../infra/simulated_carousel.rs"]
+mod simulated_carousel;
 #[path = "../infra/simulated_chart.rs"]
 mod simulated_chart;
 #[path = "../infra/simulated_checkbox.rs"]

@@ -1,8 +1,8 @@
 //! Dispatch carousel keys through the mounted navigation buttons.
 
 use foundation_ui::shared::carousel::{
-    CAROUSEL_HORIZONTAL_CLASS, CAROUSEL_NAVIGATION_CLASS, CAROUSEL_NEXT_CLASS,
-    CAROUSEL_PREVIOUS_CLASS, CAROUSEL_VERTICAL_CLASS,
+    CAROUSEL_HORIZONTAL_CLASS, CAROUSEL_NEXT_CLASS, CAROUSEL_PREVIOUS_CLASS,
+    CAROUSEL_VERTICAL_CLASS,
 };
 use foundation_ui_wire::{Axis, NodeKind};
 
@@ -20,11 +20,17 @@ pub enum DesktopCarouselKey {
     Up,
     /// Down on a vertical carousel.
     Down,
+    /// Show the first position.
+    Home,
+    /// Show the final position.
+    End,
 }
 
 impl DesktopCarouselKey {
     pub(super) fn from_key(key: &str) -> Option<Self> {
         match key {
+            "home" => Some(Self::Home),
+            "end" => Some(Self::End),
             "left" => Some(Self::Left),
             "right" => Some(Self::Right),
             "up" => Some(Self::Up),
@@ -36,6 +42,8 @@ impl DesktopCarouselKey {
     fn command_class(self, axis: Axis, direction: DesktopDirection) -> Option<&'static str> {
         use DesktopDirection::{LeftToRight, RightToLeft};
         match (self, axis, direction) {
+            (Self::Home, _, _) => Some("carousel-first"),
+            (Self::End, _, _) => Some("carousel-last"),
             (Self::Left, Axis::Horizontal, LeftToRight)
             | (Self::Right, Axis::Horizontal, RightToLeft)
             | (Self::Up, Axis::Vertical, _) => Some(CAROUSEL_PREVIOUS_CLASS),
@@ -58,15 +66,39 @@ impl DesktopView {
         let (carousel, axis, direction) =
             find_carousel(self.root(), focused_id, DesktopDirection::default(), None)?;
         let command = key.command_class(axis, direction)?;
-        carousel
-            .children()
-            .iter()
-            .find(|node| has_class(node, CAROUSEL_NAVIGATION_CLASS))?
-            .children()
-            .iter()
-            .find(|node| !node.is_hidden() && has_class(node, command))?
-            .tap_action()
+        if let Some(button) = control(carousel, command) {
+            return button.tap_action();
+        }
+        let fallback = match key {
+            DesktopCarouselKey::Home => CAROUSEL_PREVIOUS_CLASS,
+            DesktopCarouselKey::End => CAROUSEL_NEXT_CLASS,
+            _ => return None,
+        };
+        control(carousel, "carousel-viewport")?;
+        let (action, mut event) = control(carousel, fallback)?.tap_action()?;
+        command.clone_into(&mut event.event_name);
+        Some((action, event))
     }
+}
+
+fn control<'a>(node: &'a DesktopNode, class: &str) -> Option<&'a DesktopNode> {
+    if node.is_hidden() {
+        return None;
+    }
+    if has_class(node, class) && (node.kind() == NodeKind::BUTTON || class == "carousel-viewport") {
+        return Some(node);
+    }
+    node.children()
+        .iter()
+        .filter(|child| {
+            !has_class(child, CAROUSEL_HORIZONTAL_CLASS)
+                && !has_class(child, CAROUSEL_VERTICAL_CLASS)
+        })
+        .find_map(|child| control(child, class))
+}
+
+pub(super) fn has_viewport(node: &DesktopNode) -> bool {
+    control(node, "carousel-viewport").is_some()
 }
 
 fn find_carousel<'a>(
@@ -87,7 +119,7 @@ fn find_carousel<'a>(
         owner
     };
     if node.id() == focused_id {
-        if !node.is_enabled()
+        if (!node.is_enabled() && node.kind() != NodeKind::BUTTON)
             || matches!(
                 node.kind(),
                 NodeKind::TEXT_INPUT

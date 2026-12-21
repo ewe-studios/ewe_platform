@@ -1,5 +1,6 @@
 //! Demonstrate independent drafts and validated form controls.
 
+mod calendar_gallery;
 mod numbers;
 mod stars;
 
@@ -38,8 +39,10 @@ use crate::document::{input_error, with_state, Document};
 #[derive(Debug)]
 pub(super) struct State {
     calendar: [Option<CalendarDate>; 4],
-    calendar_navigation: [CalendarNavigation; 4],
+    calendar_today: Option<CalendarDate>,
+    calendar_navigation: [Option<CalendarNavigation>; 4],
     calendar_focus: Option<(CalendarExample, CalendarView)>,
+    calendar_day_focus: Option<(CalendarExample, CalendarDate)>,
     color: Option<ColorPicker>,
     date: PickerGallery,
     email: String,
@@ -68,8 +71,10 @@ impl Default for State {
     fn default() -> Self {
         Self {
             calendar: [None; 4],
-            calendar_navigation: [CalendarNavigation::DEFAULT; 4],
+            calendar_today: None,
+            calendar_navigation: [None; 4],
             calendar_focus: None,
+            calendar_day_focus: None,
             color: None,
             date: PickerGallery::default(),
             email: String::new(),
@@ -202,7 +207,7 @@ impl CalendarExample {
     fn for_site(site: Site) -> &'static [Self] {
         match site {
             Site::Preview => &[Self::TwoMonths],
-            Site::Detail => &Self::ALL,
+            Site::Detail => &[Self::Single, Self::Multiple, Self::Disabled],
         }
     }
 
@@ -210,15 +215,6 @@ impl CalendarExample {
         match self {
             Self::TwoMonths => "calendar-travel",
             _ => self.name(),
-        }
-    }
-
-    const fn reset(self) -> &'static str {
-        match self {
-            Self::TwoMonths => "reset",
-            Self::Single => "reset-single",
-            Self::Multiple => "reset-multiple",
-            Self::Disabled => "reset-disabled",
         }
     }
 
@@ -263,8 +259,7 @@ impl CalendarExample {
         }
         let next = first.offset(distance)?;
         let end = next.offset(if matches!(self, Self::Multiple) { 2 } else { 0 })?;
-        (next.year >= CalendarNavigation::FIRST_YEAR && end.year <= CalendarNavigation::LAST_YEAR)
-            .then_some(next)
+        (next.year >= 1 && end.year <= 9999).then_some(next)
     }
 }
 
@@ -283,17 +278,19 @@ struct CalendarNavigation {
 }
 
 impl CalendarNavigation {
-    const FIRST_YEAR: u16 = 1978;
-    const LAST_YEAR: u16 = 2077;
     const YEARS_PER_PAGE: u16 = 20;
-    const DEFAULT: Self = Self {
-        first: MONTHS[0],
-        view: CalendarView::Days,
-        first_year: 2018,
-    };
+
+    fn new(today: CalendarDate) -> Self {
+        Self {
+            first: Month::new(today.year(), today.month()),
+            view: CalendarView::Days,
+            first_year: Self::page_start(today.year()),
+        }
+    }
 
     fn page_start(year: u16) -> u16 {
-        Self::FIRST_YEAR + ((year - Self::FIRST_YEAR) / Self::YEARS_PER_PAGE) * Self::YEARS_PER_PAGE
+        year.saturating_sub(Self::YEARS_PER_PAGE / 2)
+            .clamp(1, 10_000 - Self::YEARS_PER_PAGE)
     }
 
     fn last_year(self) -> u16 {
@@ -306,8 +303,8 @@ impl CalendarNavigation {
                 .step(self.first, if forward { 1 } else { -1 })
                 .is_some(),
             CalendarView::Months => false,
-            CalendarView::Years if forward => self.last_year() < Self::LAST_YEAR,
-            CalendarView::Years => self.first_year > Self::FIRST_YEAR,
+            CalendarView::Years if forward => self.last_year() < 9999,
+            CalendarView::Years => self.first_year > 1,
         }
     }
 
@@ -318,9 +315,10 @@ impl CalendarNavigation {
         if self.view == CalendarView::Days {
             self.first = example.step(self.first, if forward { 1 } else { -1 })?;
         } else if forward {
-            self.first_year += Self::YEARS_PER_PAGE;
+            self.first_year =
+                (self.first_year + Self::YEARS_PER_PAGE).min(10_000 - Self::YEARS_PER_PAGE);
         } else {
-            self.first_year -= Self::YEARS_PER_PAGE;
+            self.first_year = self.first_year.saturating_sub(Self::YEARS_PER_PAGE).max(1);
         }
         Some(())
     }
@@ -373,22 +371,13 @@ fn blocked_day() -> CalendarDate {
     date(2028, 3, 2)
 }
 
-fn calendar(
-    example: CalendarExample,
-    action: String,
-    selected: Option<CalendarDate>,
-    visible: Month,
-) -> Calendar {
+fn calendar(example: CalendarExample, action: String, selected: Option<CalendarDate>) -> Calendar {
     let mut calendar = Calendar::new(example.name(), "Travel days", action);
     calendar = match example {
         CalendarExample::TwoMonths => calendar
             .with_bounds(DateRange::new(date(2028, 2, 1), date(2028, 3, 31)))
             .with_disabled([blocked_day()]),
-        CalendarExample::Disabled => calendar.with_disabled(
-            month_dates(visible)
-                .map(|(day, _)| day)
-                .filter(|day| matches!((day.day_number() + 1) % 7, 0 | 3 | 6)),
-        ),
+        CalendarExample::Disabled => calendar.with_disabled_weekdays([0, 3, 6]),
         CalendarExample::Single | CalendarExample::Multiple => calendar,
     };
     if let Some(selected) = selected {
@@ -676,7 +665,6 @@ enum MonthLayout {
     Preview { first_day: u8 },
     Detail,
     Compact,
-    Horizontal,
 }
 
 fn month_layout(
@@ -943,20 +931,12 @@ impl Family for Commands {
 
 fn change_calendar_navigation(state: &mut State, command: &str) -> Option<()> {
     state.calendar_focus = None;
-    if let Some(example) = CalendarExample::ALL
-        .into_iter()
-        .find(|example| example.reset() == command)
-    {
-        let index = example as usize;
-        state.calendar[index] = None;
-        state.calendar_navigation[index] = CalendarNavigation::DEFAULT;
-        return Some(());
-    }
+    state.calendar_day_focus = None;
     let (section, command) = command.split_once('-')?;
     let example = CalendarExample::ALL
         .into_iter()
         .find(|example| example.section().strip_prefix("calendar-") == Some(section))?;
-    let navigation = &mut state.calendar_navigation[example as usize];
+    let navigation = state.calendar_navigation[example as usize].as_mut()?;
     match command {
         "previous" => navigation.step(example, false),
         "next" => navigation.step(example, true),
@@ -968,163 +948,6 @@ fn change_calendar_navigation(state: &mut State, command: &str) -> Option<()> {
             Some(())
         }
     }
-}
-
-fn calendar_arrow<const SERVER: bool>(
-    ctx: &Ctx,
-    example: CalendarExample,
-    navigation: CalendarNavigation,
-    forward: bool,
-) -> Html {
-    let section = example
-        .section()
-        .strip_prefix("calendar-")
-        .expect("Name the example");
-    let action = if forward { "next" } else { "previous" };
-    let label = match (navigation.view, forward) {
-        (CalendarView::Years, false) => foundation_i18n::text!(ctx, "Previous years"),
-        (CalendarView::Years, true) => foundation_i18n::text!(ctx, "Next years"),
-        (_, false) => foundation_i18n::text!(ctx, "Previous month"),
-        (_, true) => foundation_i18n::text!(ctx, "Next month"),
-    };
-    let rtl = ctx
-        .get::<foundation_i18n::RenderLanguage>()
-        .is_some_and(|locale| locale.language() == "ar");
-    let mut button = sample_actions::button::<SERVER, Commands>(
-        "Calendar",
-        &format!("{section}-{action}"),
-        label,
-    )
-    .with_utility_classes("explorer-calendar-arrow")
-    .render(navigation.can_step(example, forward));
-    if let Some(face) = button.children.first_mut() {
-        face.text = Some(if forward == rtl { "‹" } else { "›" }.into());
-    }
-    button
-}
-
-fn calendar_navigation_bar<const SERVER: bool>(
-    ctx: &Ctx,
-    example: CalendarExample,
-    navigation: CalendarNavigation,
-    requested_focus: Option<(CalendarExample, CalendarView)>,
-) -> Option<Html> {
-    if matches!(example, CalendarExample::TwoMonths) {
-        return None;
-    }
-    let previous = calendar_arrow::<SERVER>(ctx, example, navigation, false);
-    let next = calendar_arrow::<SERVER>(ctx, example, navigation, true);
-    let selectors = (!matches!(example, CalendarExample::Multiple))
-        .then(|| {
-            let section = example
-                .section()
-                .strip_prefix("calendar-")
-                .expect("Name the example");
-            let selector = |name, label: Cow<'static, str>, view| {
-                let focus = if requested_focus == Some((example, view)) {
-                    "explorer-calendar-selector focus-on-update"
-                } else {
-                    "explorer-calendar-selector"
-                };
-                sample_actions::button::<SERVER, Commands>(
-                    "Calendar",
-                    &format!("{section}-{name}"),
-                    label,
-                )
-                .with_selected(navigation.view == view)
-                .with_utility_classes(focus)
-                .render(true)
-            };
-            let month = selector("month", navigation.first.label(ctx), CalendarView::Months);
-            let year = selector(
-                "year",
-                navigation.first.year.to_string().into(),
-                CalendarView::Years,
-            );
-            let year_first = ctx
-                .get::<foundation_i18n::RenderLanguage>()
-                .is_some_and(|locale| locale.language() == "ja");
-            if year_first {
-                [year, month]
-            } else {
-                [month, year]
-            }
-        })
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>();
-    let class = if matches!(example, CalendarExample::Multiple) {
-        "explorer-calendar-navigation explorer-calendar-navigation-wide"
-    } else {
-        "explorer-calendar-navigation explorer-calendar-navigation-compact"
-    };
-    Some(foundation_ui_runtime::html! {
-        <Stack class={class} axis="horizontal" spacing="8">
-            {previous}{selectors}{next}
-        </Stack>
-    })
-}
-
-fn calendar_picker<const SERVER: bool>(
-    ctx: &Ctx,
-    example: CalendarExample,
-    navigation: CalendarNavigation,
-) -> Option<Html> {
-    let (class, heading, options) = match navigation.view {
-        CalendarView::Days => return None,
-        CalendarView::Months => (
-            "explorer-calendar-picker-months",
-            foundation_i18n::text!(ctx, "Choose a month"),
-            (1..=12)
-                .map(|value| {
-                    (
-                        value,
-                        Month::new(
-                            navigation.first.year,
-                            u8::try_from(value).expect("Use a month"),
-                        )
-                        .label(ctx),
-                    )
-                })
-                .collect::<Vec<_>>(),
-        ),
-        CalendarView::Years => (
-            "explorer-calendar-picker-years",
-            foundation_i18n::text!(ctx, "Choose a year"),
-            (navigation.first_year..=navigation.last_year())
-                .map(|value| (value, value.to_string().into()))
-                .collect::<Vec<_>>(),
-        ),
-    };
-    let section = example
-        .section()
-        .strip_prefix("calendar-")
-        .expect("Name the example");
-    let (target, selected) = if navigation.view == CalendarView::Months {
-        ("month", u16::from(navigation.first.number))
-    } else {
-        ("year", navigation.first.year)
-    };
-    let options = options
-        .into_iter()
-        .map(|(value, label)| {
-            sample_actions::button::<SERVER, Commands>(
-                "Calendar",
-                &format!("{section}-pick-{target}-{value}"),
-                label,
-            )
-            .with_selected(value == selected)
-            .with_utility_classes("explorer-calendar-selector")
-            .render(true)
-        })
-        .collect::<Vec<_>>();
-    let name = format!("{}-picker", example.section());
-    Some(foundation_ui_runtime::html! {
-        <Stack id={name} class="explorer-calendar-picker" a11y_label={heading.clone()}>
-            <Text>{heading}</Text>
-            <Stack class={class}>{options}</Stack>
-        </Stack>
-    })
 }
 
 fn calendar_control<const SERVER: bool>(
@@ -1144,7 +967,7 @@ fn calendar_control<const SERVER: bool>(
         let dates = month_dates(visible)
             .skip(usize::from(first_day - 1))
             .take(4);
-        let mut preview = calendar(example, action, selected, visible).render(dates);
+        let mut preview = calendar(example, action, selected).render(dates);
         month_layout(
             &mut preview,
             ctx,
@@ -1155,51 +978,7 @@ fn calendar_control<const SERVER: bool>(
         );
         return preview;
     }
-    let sections = CalendarExample::ALL.into_iter().map(|example| {
-        let title = example.title(ctx);
-        let description = example.description(ctx);
-        let navigation = state.calendar_navigation[example as usize];
-        let first = navigation.first;
-        let month_controls = calendar_navigation_bar::<SERVER>(ctx, example, navigation, state.calendar_focus);
-        let view = calendar_picker::<SERVER>(ctx, example, navigation).unwrap_or_else(|| {
-            let months = example.months(first);
-            let mut view = calendar(example, action.clone(), state.calendar[example as usize], first)
-                .render(months.iter().copied().flat_map(month_dates));
-            let layout = match example {
-                CalendarExample::Multiple => MonthLayout::Horizontal,
-                CalendarExample::TwoMonths => MonthLayout::Detail,
-                _ => MonthLayout::Compact,
-            };
-            month_layout(&mut view, ctx, example.name(), &months, layout, Some(&title));
-            if matches!(example, CalendarExample::Multiple) {
-                foundation_ui_runtime::html! {
-                    <Stack class="explorer-calendar-track">
-                        <Scroll id="calendar-multiple-viewport" class="scrollbar-horizontal preserve-viewport explorer-calendar-viewport">
-                            {view}
-                        </Scroll>
-                    </Stack>
-                }
-            } else {
-                view
-            }
-        });
-        let section = example.section();
-        let section_id = format!("{section}-section");
-        let heading = format!("{section}-heading");
-        let frame = format!("{section}-frame");
-        let reset = sample_actions::button::<SERVER, Commands>(
-            "Calendar", example.reset(), foundation_i18n::text!(ctx, "Reset example"),
-        ).render(true);
-        foundation_ui_runtime::html! {
-            <Stack id={section_id} class="explorer-calendar-section">
-                <Text id={heading} class="explorer-calendar-heading">{title}</Text>
-                <Text class="explorer-calendar-explanation">{description}</Text>
-                <Stack id={frame} class="explorer-calendar-frame">{month_controls}{view}</Stack>
-                {reset}
-            </Stack>
-        }
-    }).collect::<Vec<_>>();
-    foundation_ui_runtime::html! { <Stack class="explorer-calendar-sections">{sections}</Stack> }
+    calendar_gallery::render::<SERVER>(state, ctx, &action)
 }
 
 fn picker_field<T>(
@@ -1729,9 +1508,18 @@ fn locate<T>(
                 .copied()
                 .find(|name| site.owns(document, name, event));
             let owns_day = |prefix| {
-                event.event_name == "tap"
-                    && event.input_value.parse::<CalendarDate>().is_ok()
-                    && site.owns(document, &format!("{prefix}-{}", event.input_value), event)
+                let source = match event.event_name.as_str() {
+                    "tap" => event.input_value.as_str(),
+                    "calendar-focus" if matches!(site, Site::Detail) => {
+                        let Some((source, _)) = event.input_value.split_once('/') else {
+                            return false;
+                        };
+                        source
+                    }
+                    _ => return false,
+                };
+                source.parse::<CalendarDate>().is_ok()
+                    && site.owns(document, &format!("{prefix}-{source}"), event)
             };
             let calendar_field = match panel.key {
                 "Calendar" => CalendarExample::for_site(site)
@@ -1817,25 +1605,22 @@ fn change_date<const SERVER: bool>(
 ) -> ActionResult {
     match key {
         "Calendar" => {
-            let chosen: CalendarDate = value
-                .parse()
-                .map_err(|_| input_error("Choose a calendar day"))?;
             let example = CalendarExample::ALL
                 .into_iter()
                 .find(|example| example.name() == field)
                 .ok_or_else(|| input_error("Choose a named calendar day"))?;
-            if !calendar(
-                example,
-                action::<SERVER>(),
-                None,
-                state.calendar_navigation[example as usize].first,
-            )
-            .select(chosen)
-            {
+            if event == "calendar-focus" {
+                return calendar_gallery::move_focus(state, example, value);
+            }
+            let chosen: CalendarDate = value
+                .parse()
+                .map_err(|_| input_error("Choose a calendar day"))?;
+            if !calendar(example, action::<SERVER>(), None).select(chosen) {
                 return Err(input_error("Choose an available calendar day"));
             }
             state.calendar[example as usize] = Some(chosen);
             state.calendar_focus = None;
+            state.calendar_day_focus = None;
         }
         "ColorPicker" => {
             let picker = state
@@ -1905,7 +1690,7 @@ fn title_calendar(ctx: &Ctx) -> Cow<'static, str> {
 }
 
 fn description_calendar(ctx: &Ctx) -> Cow<'static, str> {
-    foundation_i18n::text!(ctx, "Choose an available travel day.")
+    foundation_i18n::text!(ctx, "A calendar to select a date or date range.")
 }
 
 fn title_color(ctx: &Ctx) -> Cow<'static, str> {
@@ -2124,10 +1909,6 @@ fn month_classes(layout: MonthLayout) -> (&'static str, &'static str) {
         MonthLayout::Detail => ("explorer-calendar-layout", "explorer-calendar-month"),
         MonthLayout::Compact => (
             "explorer-calendar-compact",
-            "explorer-calendar-example-month",
-        ),
-        MonthLayout::Horizontal => (
-            "explorer-calendar-horizontal",
             "explorer-calendar-example-month",
         ),
     }

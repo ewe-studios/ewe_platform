@@ -28,6 +28,12 @@ use foundation_ui_wire::{
 use super::named;
 
 mod attachment;
+mod badge;
+mod breadcrumb;
+mod bubble;
+mod button;
+mod calendar;
+mod carousel;
 mod editors;
 mod live;
 
@@ -40,7 +46,11 @@ struct Panel {
 
 impl Panel {
     async fn open(name: &str) -> Self {
-        let server = SessionServer::new(foundation_core::env::host(), SessionConfig::default());
+        Self::open_with_context(name, foundation_core::env::host()).await
+    }
+
+    async fn open_with_context(name: &str, ctx: Ctx) -> Self {
+        let server = SessionServer::new(ctx, SessionConfig::default());
         let connection = Connection::stateless(
             ClientCaps::native_current(Platform::Desktop),
             MountSurface::Native,

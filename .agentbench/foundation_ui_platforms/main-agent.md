@@ -766,3 +766,131 @@ The audit confirms one draft file and no published gallery tests. Separate worke
 ## 178 · active
 
 The Mac captures show the five sections. All 110 gallery tests pass. The combined preview build continues.
+
+## 179 · active
+
+The shared server serves Attachment. Issue 2755 covers the Avatar width and paint checks.
+
+## 180 · active
+
+The native suite passes 77 cases. The preview contains the new theme. The final Explorer checks continue.
+
+## 181 · active
+
+All frame positions match Kit. One narrow capture needs an unlocked Mac. Final tests run.
+
+## 182 · active
+
+All 51 Explorer checks pass. Both updated clients use port 8191. One screenshot needs an unlocked Mac.
+
+## 183 · active
+
+The Badge audit confirms the six groups and 17 indicators. Three workers check issue 2600.
+
+## 184 · active
+
+The native suite passes 79 checks. All 39 media files match. The gallery and test checks continue.
+
+## 185 · active
+
+The local gallery matches all six frames. Both clients use the updated server. Automated paint tests continue.
+
+## 186 · active
+
+All 69 Explorer checks pass. Both clients share port 8191. The Mac lock blocks final signed and narrow window captures.
+
+## 187 · active
+
+The Breadcrumb review confirms issue 2588. The Mac lock still prevents the final Badge screen checks.
+
+## 188 · active
+
+The updated preview contains the corrected header. The narrow Back focus check continues.
+
+## 189 · active
+
+The corrected header and narrow return focus pass in both modes. Sidebar checks continue.
+
+## 190 · active
+
+All 51 Explorer checks and both Sidebar integration cases pass. The Mac lock blocks Badge and Breadcrumb window comparisons.
+
+## 191 · active
+
+The audit confirms the missing Bubble examples. The owner approves the component sequence. Mac captures still require an unlocked display.
+
+## 192 · active
+
+The native checks cover both focus directions and single activation. The gallery and acceptance records follow.
+
+## 193 · active
+
+All ten groups render in both modes. The Mac lock prevents live comparison.
+
+## 194 · active
+
+All 76 Explorer checks pass. Both clients connect to port 8191. Live comparison needs the unlocked desktop. Review Button next.
+
+## 195 · active
+
+Button has twelve groups. Three workers check and correct the gallery, host and tests for issues 2776 and 2643.
+
+## 196 · active
+
+The native tests cover pending Save, color, joined buttons and the press shadow. Continue the Button gallery checks.
+
+## 197 · active
+
+All twelve Button frames match Kit in both modes. Continue the Save preview and independent Date Picker checks.
+
+## 198 · active
+
+All Button, Carousel and Date Picker checks pass across focused runs. Both clients connect. The Mac lock blocks live comparison for issue 2780.
+
+## 199 · active
+
+The three plans include the Kit references. Workers implement the Calendar gallery, shared controls and tests.
+
+## 200 · active
+
+The Calendar controls pass navigation and accessibility checks. Check the month strip after selection.
+
+## 201 · active
+
+The horizontal scroll fix passes the native checks and both Calendar delivery modes.
+
+## 202 · active
+
+The three sections use the host date. The gallery keeps travel dates separate. Verify the published files and live connections.
+
+## 203 · active
+
+All Calendar checks pass. Both desktop clients connect to the same server. The Mac lock prevents live comparison.
+
+## 204 · active
+
+The three plans include both Kit pages and the Vertical capture. Workers implement the six groups, input and acceptance tests.
+
+## 205 · active
+
+The native controls pass all motion checks. Continue the gallery checks in both modes.
+
+## 206 · active
+
+Both windows use the same server. Continue the acceptance checks.
+
+## 207 · active
+
+Check the live wheel fix and compare the selected page color.
+
+## 208 · active
+
+Attach the six desktop comparisons to the Carousel feature.
+
+## 209 · active
+
+The other Explorer tests and package tests have assigned rework. Check the control scenarios next.
+
+## 210 · active
+
+All three inventories have assigned rework. The owner requests an automatic check for each specification.

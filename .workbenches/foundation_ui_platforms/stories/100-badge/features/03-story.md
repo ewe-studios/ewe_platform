@@ -377,3 +377,13 @@ See the [proposed plan](../plans/03-story.md) for the test and production bounda
 ## Implementation
 
 Implementation requires owner approval. [Return to the story](../STORY.md).
+
+## Desktop observations on Mac
+
+Compare the [Kit image](../../../design/explorer-review/reference/light/07-badge.jpg) with the [measured results](../checks/04-acceptance/desktop/results.md).
+
+![Icon, Count, Badge icon, Dot and Color](../checks/04-acceptance/desktop/local/Light-Medium-Top.png)
+
+![Lower sections and Nested](../checks/04-acceptance/desktop/local/Light-Medium-Bottom.png)
+
+![Size menu at Medium](../checks/04-acceptance/desktop/local/Light-Medium-Menu.png)

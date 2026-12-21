@@ -1,4 +1,4 @@
-use alloc::{borrow::Cow, format, vec, vec::Vec};
+use alloc::{borrow::Cow, format, string::String, vec, vec::Vec};
 use core::num::NonZeroUsize;
 
 use foundation_ui_traits::{Html, HtmlText};
@@ -83,6 +83,45 @@ impl Carousel {
         direction: CarouselDirection,
     ) -> Option<usize> {
         state.destination(length, direction, self.looping)
+    }
+
+    /// Render a focusable viewport with one named item per child.
+    /// Put the viewport and its controls inside the same horizontal or vertical carousel.
+    #[must_use]
+    pub fn viewport(
+        name: impl Into<String>,
+        axis: CarouselAxis,
+        state: CarouselState,
+        visible: NonZeroUsize,
+        gap: u16,
+        looping: bool,
+        items: Vec<Html>,
+    ) -> Html {
+        let count = visible.get().min(items.len()).max(1);
+        let last = items.len().saturating_sub(count);
+        let current = state.current(items.len()).unwrap_or_default().min(last);
+        let orientation = match axis {
+            CarouselAxis::Horizontal => "horizontal",
+            CarouselAxis::Vertical => "vertical",
+        };
+        let wrap = if looping && last > 0 {
+            " carousel-loop"
+        } else {
+            ""
+        };
+        let classes = format!(
+            "carousel-viewport carousel-track-{orientation} carousel-position-{current} carousel-visible-{count} carousel-gap-{gap}{wrap}"
+        );
+        let mut view = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), name.into().into()),
+                ("class".into(), classes.into()),
+            ],
+            false,
+        );
+        view.children = items;
+        view
     }
 
     /// Render the visible items, their position label, and the available navigation controls.

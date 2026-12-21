@@ -955,10 +955,10 @@ fr = "Activez ou désactivez une préférence."
 ja = "設定をオンまたはオフにします。"
 ar = "فعّل خياراً أو أوقفه."
 
-["Run a named action with a clear result."]
-fr = "Lancez une action et voyez son résultat."
-ja = "名前付きの操作を実行して結果を確認します。"
-ar = "نفّذ إجراءً بالاسم واعرض نتيجته."
+["Displays a button or a component that looks like a button."]
+fr = "Affiche un bouton ou un composant qui ressemble à un bouton."
+ja = "ボタン、またはボタンのように見えるコンポーネントを表示します。"
+ar = "يعرض زرًا أو مكوّنًا يشبه الزر."
 
 ["Enter a value and keep the draft in view."]
 fr = "Saisissez une valeur tout en gardant le brouillon visible."
@@ -1295,22 +1295,177 @@ fr = "Couleur personnalisée"
 ja = "カスタムカラー"
 ar = "لون مخصص"
 
-["Example activations: {count}"]
-fr = "Activations des exemples : {count}"
-ja = "例の実行回数: {count}"
-ar = "مرات تفعيل الأمثلة: {count}"
-
-["No example activated"]
-fr = "Aucun exemple activé"
-ja = "例はまだ実行されていません"
-ar = "لم يتم تفعيل أي مثال"
-
-["Activated: {label}"]
-fr = "Activé : {label}"
-ja = "実行: {label}"
-ar = "تم التفعيل: {label}"
-
 ["Options"]
 fr = "Options"
 ja = "オプション"
 ar = "خيارات"
+
+["A calendar to select a date or date range."]
+fr = "Un calendrier pour choisir une date ou une période."
+ja = "日付または期間を選択するカレンダーです。"
+ar = "تقويم لاختيار تاريخ أو نطاق زمني."
+
+["Su"]
+fr = "Di"
+ja = "日"
+ar = "أحد"
+
+["Mo"]
+fr = "Lu"
+ja = "月"
+ar = "اثن"
+
+["Tu"]
+fr = "Ma"
+ja = "火"
+ar = "ثلا"
+
+["We"]
+fr = "Me"
+ja = "水"
+ar = "أرب"
+
+["Th"]
+fr = "Je"
+ja = "木"
+ar = "خمي"
+
+["Fr"]
+fr = "Ve"
+ja = "金"
+ar = "جمع"
+
+["Sa"]
+fr = "Sa"
+ja = "土"
+ar = "سبت"
+
+["Basic"]
+fr = "Base"
+ja = "基本"
+ar = "أساسي"
+
+["Custom controls"]
+fr = "Commandes personnalisées"
+ja = "カスタム操作"
+ar = "عناصر تحكم مخصصة"
+
+["Multiple items"]
+fr = "Plusieurs éléments"
+ja = "複数の項目"
+ar = "عناصر متعددة"
+
+["Vertical"]
+fr = "Vertical"
+ja = "縦方向"
+ar = "عمودي"
+
+["Looping"]
+fr = "En boucle"
+ja = "ループ"
+ar = "تكرار"
+
+["Controlled"]
+fr = "Contrôlé"
+ja = "アプリによる制御"
+ar = "تحكم برمجي"
+
+["Size: {size}"]
+fr = "Taille : {size}"
+ja = "サイズ：{size}"
+ar = "الحجم: {size}"
+
+["Go to first"]
+fr = "Aller au début"
+ja = "最初へ"
+ar = "الانتقال إلى البداية"
+
+["Go to last"]
+fr = "Aller à la fin"
+ja = "最後へ"
+ar = "الانتقال إلى النهاية"
+
+["Selected slide: {first}"]
+fr = "Diapositive sélectionnée : {first}"
+ja = "選択中のスライド：{first}"
+ar = "الشريحة المحددة: {first}"
+
+["Back"]
+fr = "Retour"
+ja = "戻る"
+ar = "رجوع"
+
+["Forward"]
+fr = "Avancer"
+ja = "進む"
+ar = "تقدم"
+
+["Previous project"]
+fr = "Projet précédent"
+ja = "前のプロジェクト"
+ar = "المشروع السابق"
+
+["Next project"]
+fr = "Projet suivant"
+ja = "次のプロジェクト"
+ar = "المشروع التالي"
+
+["Next"]
+fr = "Suivant"
+ja = "次へ"
+ar = "التالي"
+
+["Previous"]
+fr = "Précédent"
+ja = "前へ"
+ar = "السابق"
+
+["A carousel for browsing a set of related items with keyboard and pointer navigation."]
+fr = "Un carrousel pour parcourir des éléments liés au clavier ou avec le pointeur."
+ja = "キーボードやポインターで関連項目を閲覧できるカルーセルです。"
+ar = "استعرض مجموعة من العناصر ذات الصلة باستخدام لوحة المفاتيح أو المؤشر."
+
+["Browse one full-width item at a time with Left and Right."]
+fr = "Utilisez les flèches gauche et droite pour parcourir les éléments en pleine largeur."
+ja = "左右の矢印キーで全幅の項目を一つずつ表示します。"
+ar = "استخدم السهمين الأيسر والأيمن لاستعراض عنصر واحد بعرض كامل في كل مرة."
+
+["Replace control content and accessibility labels while retaining navigation behavior."]
+fr = "Modifiez le contenu et les libellés accessibles des commandes sans changer la navigation."
+ja = "移動方法を変えずに、操作ボタンの内容と読み上げ用ラベルを変更します。"
+ar = "غيّر محتوى عناصر التحكم وتسميات إمكانية الوصول مع الحفاظ على طريقة التنقل."
+
+["A fractional flex basis shows several items at once. Pair the content's negative margin with matching item padding to tune the gap between them."]
+fr = "Une largeur fractionnaire affiche plusieurs éléments à la fois. Ajustez leur espacement avec une marge négative et un remplissage de même taille."
+ja = "幅の比率を指定すると複数の項目を同時に表示できます。負のマージンと同じ幅の余白を各項目に設定して間隔を調整します。"
+ar = "يعرض العرض النسبي عدة عناصر في آن واحد. اضبط المسافة بين العناصر بهامش سالب للمحتوى وحشوة مساوية له لكل عنصر."
+
+["Use Up and Down to navigate a vertical carousel."]
+fr = "Parcourez le carrousel vertical avec les flèches haut et bas."
+ja = "上下の矢印キーで縦方向に移動します。"
+ar = "استخدم السهمين لأعلى ولأسفل للتنقل عموديًا."
+
+["Looping navigation wraps from the last slide to the first."]
+fr = "Après la dernière diapositive, la navigation reprend à la première."
+ja = "最後のスライドから最初のスライドに戻ります。"
+ar = "يعود التنقل من الشريحة الأخيرة إلى الأولى."
+
+["The selected index is owned by application state and can be changed programmatically."]
+fr = "L’application conserve l’index sélectionné et peut le modifier par programmation."
+ja = "アプリが選択中の位置を保持し、プログラムから変更できます。"
+ar = "يحفظ التطبيق موضع العنصر المحدد ويمكنه تغييره برمجيًا."
+
+["Previous slide"]
+fr = "Diapositive précédente"
+ja = "前のスライド"
+ar = "الشريحة السابقة"
+
+["Next slide"]
+fr = "Diapositive suivante"
+ja = "次のスライド"
+ar = "الشريحة التالية"
+
+["Go to slide {number}"]
+fr = "Aller à la diapositive {number}"
+ja = "スライド {number} へ移動"
+ar = "الانتقال إلى الشريحة {number}"

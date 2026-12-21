@@ -57,7 +57,6 @@ pub(super) fn group(
     let id = node.id();
     let active = surface.hovered_group == Some(id);
     let trigger = view
-        .relative()
         .on_hover(cx.listener(move |surface, entered: &bool, _, cx| {
             if *entered {
                 surface.hovered_group = Some(id);

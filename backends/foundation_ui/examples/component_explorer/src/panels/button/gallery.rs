@@ -1,22 +1,15 @@
 //! Present the named desktop Button comparisons.
 
-use std::borrow::Cow;
-
 use foundation_context::Ctx;
 use foundation_ui::components::{
-    language::{AnnouncementPriority, LiveRegion},
-    overlays::{Progress, ProgressFormat, Spinner},
     visuals::{DrawingCommand, DrawingMark, Icon},
     Button,
 };
 use foundation_ui_runtime::view::template_types::Html;
 
-use super::action_ref;
+use super::{action_ref, icons::Glyph};
 
 pub(super) const ROOT: &str = "button-demo-gallery";
-pub(super) const STATUS: &str = "button-demo-last-action";
-pub(super) const COUNT: &str = "button-demo-activation-count";
-const RESET: &str = "button-demo-reset";
 const MULTIPLE: &str = "button-option-multiple";
 const SHADOW: &str = "button-option-shadow";
 
@@ -55,120 +48,6 @@ impl Tone {
             (Self::Text, _) => "button-demo-text",
             (Self::Custom, false) => "button-demo-custom",
             (Self::Custom, true) => "button-demo-outline-custom",
-        }
-    }
-
-    const fn glyph_color(self, outline: bool) -> u32 {
-        match (self, outline) {
-            (Self::Primary, false) => 0xFFFF_FFFF,
-            (Self::Danger, _) => 0xCA57_60FF,
-            (Self::Custom, _) => 0xAC61_D0FF,
-            _ => 0x6685_B7FF,
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-enum Glyph {
-    Check,
-    Close,
-    Maximize,
-    Caret,
-    Search,
-    Info,
-    Back,
-    Heart,
-    Bell,
-    Eye,
-}
-
-impl Glyph {
-    const fn paths(self) -> &'static [&'static [[f32; 2]]] {
-        match self {
-            Self::Check => &[&[[0.18, 0.52], [0.41, 0.73], [0.82, 0.27]]],
-            Self::Close => &[&[[0.23, 0.23], [0.77, 0.77]], &[[0.77, 0.23], [0.23, 0.77]]],
-            Self::Maximize => &[
-                &[[0.17, 0.37], [0.17, 0.17], [0.37, 0.17]],
-                &[[0.63, 0.17], [0.83, 0.17], [0.83, 0.37]],
-                &[[0.83, 0.63], [0.83, 0.83], [0.63, 0.83]],
-                &[[0.37, 0.83], [0.17, 0.83], [0.17, 0.63]],
-            ],
-            Self::Caret => &[&[[0.24, 0.38], [0.5, 0.64], [0.76, 0.38]]],
-            Self::Search => &[
-                &[
-                    [0.42, 0.14],
-                    [0.63, 0.21],
-                    [0.72, 0.42],
-                    [0.63, 0.62],
-                    [0.42, 0.71],
-                    [0.21, 0.62],
-                    [0.13, 0.42],
-                    [0.21, 0.21],
-                    [0.42, 0.14],
-                ],
-                &[[0.64, 0.64], [0.87, 0.87]],
-            ],
-            Self::Info => &[
-                &[
-                    [0.5, 0.12],
-                    [0.77, 0.23],
-                    [0.88, 0.5],
-                    [0.77, 0.77],
-                    [0.5, 0.88],
-                    [0.23, 0.77],
-                    [0.12, 0.5],
-                    [0.23, 0.23],
-                    [0.5, 0.12],
-                ],
-                &[[0.5, 0.43], [0.5, 0.7]],
-                &[[0.5, 0.28], [0.5, 0.3]],
-            ],
-            Self::Back => &[
-                &[[0.83, 0.5], [0.17, 0.5]],
-                &[[0.45, 0.22], [0.17, 0.5], [0.45, 0.78]],
-            ],
-            Self::Heart => &[&[
-                [0.5, 0.82],
-                [0.17, 0.49],
-                [0.12, 0.32],
-                [0.23, 0.18],
-                [0.39, 0.18],
-                [0.5, 0.29],
-                [0.61, 0.18],
-                [0.77, 0.18],
-                [0.88, 0.32],
-                [0.83, 0.49],
-                [0.5, 0.82],
-            ]],
-            Self::Eye => &[
-                &[
-                    [0.12, 0.5],
-                    [0.28, 0.32],
-                    [0.5, 0.26],
-                    [0.72, 0.32],
-                    [0.88, 0.5],
-                    [0.72, 0.68],
-                    [0.5, 0.74],
-                    [0.28, 0.68],
-                    [0.12, 0.5],
-                ],
-                &[[0.5, 0.40], [0.6, 0.5], [0.5, 0.6], [0.4, 0.5], [0.5, 0.40]],
-            ],
-            Self::Bell => &[
-                &[
-                    [0.19, 0.68],
-                    [0.29, 0.58],
-                    [0.3, 0.36],
-                    [0.37, 0.22],
-                    [0.5, 0.15],
-                    [0.63, 0.22],
-                    [0.7, 0.36],
-                    [0.71, 0.58],
-                    [0.81, 0.68],
-                    [0.19, 0.68],
-                ],
-                &[[0.37, 0.8], [0.5, 0.87], [0.63, 0.8]],
-            ],
         }
     }
 }
@@ -247,7 +126,7 @@ const ICONS: &[Demo] = &[
     Demo::new("button-icon-3", "Maximize", Default)
         .outline()
         .face(Face::Leading(Glyph::Maximize)),
-    Demo::new("button-icon-4", "Custom child", Default).face(Face::Custom),
+    Demo::new("button-icon-4", "Custom Child", Default).face(Face::Custom),
     Demo::new("button-icon-5-ghost", "Confirm", Ghost).face(Face::Leading(Glyph::Check)),
     Demo::new("button-icon-6-link", "Link", Link).face(Face::Leading(Glyph::Check)),
     Demo::new("button-icon-6-text", "Text Button", Text).face(Face::Leading(Glyph::Check)),
@@ -288,7 +167,7 @@ const VERTICAL: &[Demo] = &[
 ];
 const ICON_ONLY: &[Demo] = &[
     Demo::new("icon-button-primary", "Search", Primary).face(Face::Glyph(Glyph::Search)),
-    Demo::new("icon-button-secondary", "Info", Secondary)
+    Demo::new("icon-button-secondary", "Info", Default)
         .passive()
         .face(Face::Glyph(Glyph::Info)),
     Demo::new("icon-button-danger", "Close", Danger).face(Face::Glyph(Glyph::Close)),
@@ -360,7 +239,7 @@ const LOADING: u8 = 2;
 const SELECTED: u8 = 4;
 const COMPACT: u8 = 8;
 const SIZES: [(&str, &str, &str); 4] = [
-    ("button-size-xs", "Extra small", "button-demo-xs"),
+    ("button-size-xs", "XSmall", "button-demo-xs"),
     ("button-size-small", "Small", "button-demo-small"),
     ("button-size-medium", "Medium", "button-demo-medium"),
     ("button-size-large", "Large", "button-demo-large"),
@@ -372,8 +251,7 @@ pub(super) struct State {
     size: usize,
     multiple: bool,
     shadow: bool,
-    count: usize,
-    last: Option<&'static str>,
+    menu: Option<&'static str>,
 }
 
 impl std::default::Default for State {
@@ -383,15 +261,14 @@ impl std::default::Default for State {
             size: 2,
             multiple: false,
             shadow: true,
-            count: 0,
-            last: None,
+            menu: None,
         }
     }
 }
 
 pub(super) enum Change {
     Replace,
-    Receipt,
+    NoUpdate,
 }
 
 impl State {
@@ -399,11 +276,18 @@ impl State {
         self.options & mask != 0
     }
 
-    fn available(&self) -> bool {
-        self.options & (DISABLED | LOADING) == 0
+    fn loading(&self, id: &str) -> bool {
+        self.selected(LOADING) && !HORIZONTAL.iter().chain(VERTICAL).any(|item| item.id == id)
     }
 
     pub(super) fn activate(&mut self, name: &str) -> Option<Change> {
+        if let Some(id) = ["story-size", "button-options"]
+            .into_iter()
+            .find(|id| *id == name)
+        {
+            self.menu = (self.menu != Some(id)).then_some(id);
+            return Some(Change::Replace);
+        }
         if let Some(option) = OPTIONS
             .iter()
             .find(|option| option.id == name || option.selection == name)
@@ -421,7 +305,6 @@ impl State {
             self.size = size;
         } else {
             match name {
-                RESET => *self = Self::default(),
                 MULTIPLE => self.multiple = !self.multiple,
                 SHADOW => self.shadow = !self.shadow,
                 _ => {
@@ -429,15 +312,18 @@ impl State {
                         .iter()
                         .flat_map(|section| section.iter())
                         .find(|demo| demo.id == name)?;
-                    if !self.available() || demo.passive {
+                    if self.selected(DISABLED)
+                        || self.loading(name)
+                        || demo.passive
+                        || matches!(demo.face, Face::Glyph(_))
+                    {
                         return None;
                     }
-                    self.count = self.count.saturating_add(1);
-                    self.last = Some(demo.label);
-                    return Some(Change::Receipt);
+                    return Some(Change::NoUpdate);
                 }
             }
         }
+        self.menu = None;
         Some(Change::Replace)
     }
 }
@@ -454,138 +340,188 @@ fn button<const SERVER: bool>(
     }
 }
 
-fn glyph(id: String, shape: Glyph, color: u32) -> Html {
-    let commands = shape
-        .paths()
-        .iter()
-        .flat_map(|path| {
-            path.iter().enumerate().map(|(i, point)| {
-                if i == 0 {
-                    DrawingCommand::Move(*point)
-                } else {
-                    DrawingCommand::Line(*point)
-                }
-            })
-        })
-        .collect();
-    Icon::new(id, "")
-        .with_utility_classes("button-demo-glyph")
-        .render_inline(vec![DrawingMark {
-            name: "symbol".into(),
-            color,
-            stroke_width: 0.075,
-            commands,
-        }])
-        .expect("Use validated normalized glyph geometry")
+fn face_style(state: &State, demo: Demo, joined: &str) -> String {
+    let mut classes = format!(
+        "button-demo center-face selected-face {} {} {joined}",
+        demo.tone.class(demo.outline),
+        SIZES[state.size].2
+    );
+    if demo.id == "icon-button-danger" {
+        classes.push_str(" button-icon-danger");
+    }
+    if state.selected(COMPACT) && demo.id != "custom-pressed-style" {
+        classes.push_str(
+            [
+                "",
+                " button-compact-small",
+                " button-compact",
+                " button-compact",
+            ][state.size],
+        );
+    }
+    if matches!(demo.tone, Tone::Link | Tone::Text) {
+        classes.push_str(
+            [
+                " button-inline-xs",
+                " button-inline-small",
+                " button-inline-medium",
+                " button-inline-large",
+            ][state.size],
+        );
+        if demo.outline {
+            classes.push_str(" button-inline-outline");
+        }
+    }
+    if state.selected(SELECTED) {
+        classes.push_str(" button-demo-selected");
+    }
+    if state.loading(demo.id) && !state.selected(DISABLED) {
+        classes.push_str(" loading-face");
+    }
+    if state.selected(DISABLED) {
+        classes.push_str(match (demo.tone, demo.outline) {
+            (Tone::Custom, true) => " button-disabled-outline-custom",
+            (Tone::Custom, false) => " button-disabled-custom",
+            _ => " button-demo-disabled",
+        });
+    }
+    if matches!(demo.face, Face::Glyph(_)) {
+        classes.push_str(if demo.id == "icon-button-9" {
+            " button-demo-fixed-icon"
+        } else {
+            [
+                " button-square-xs",
+                " button-square-small",
+                " button-square",
+                " button-square",
+            ][state.size]
+        });
+    }
+    if state.size == 2 && !state.selected(COMPACT) && !state.loading(demo.id) {
+        classes.push_str(match demo.id {
+            "button-6-custom" => " button-custom-width",
+            "button-outline-6-custom" => " button-custom-outline-width",
+            "button-outline-6-custom-1" => " button-custom-bell-width",
+            _ => "",
+        });
+    }
+    if demo.id == "custom-pressed-style" && state.shadow && !state.selected(DISABLED) {
+        classes.push_str(" button-demo-shadow");
+    }
+    classes
 }
 
-fn demo_button<const SERVER: bool>(state: &State, demo: Demo, extra: &str) -> Html {
-    let size = match demo.id {
-        "icon-button-9" => "button-demo-fixed-icon",
-        "icon-button-small-primary" | "button-dropdown-caret-small" => "button-demo-small",
-        _ if state.selected(COMPACT) => "button-demo-compact",
-        _ => SIZES[state.size].2,
-    };
-    let tone = demo.tone.class(demo.outline);
-    let shadow = if demo.id == "custom-pressed-style" && state.shadow {
-        " button-demo-shadow"
-    } else {
-        ""
-    };
-    let button = if demo.passive {
+fn demo_button<const SERVER: bool>(state: &State, demo: Demo, joined: &str) -> Html {
+    let loading = state.loading(demo.id);
+    let available = !state.selected(DISABLED);
+    let icon_only = matches!(demo.face, Face::Glyph(_));
+    let button = if demo.passive || icon_only || loading {
         Button::passive(demo.id, demo.label)
     } else {
         button::<SERVER>(demo.id, demo.label)
     }
-    .with_utility_classes(format!("button-demo {tone} {size}{shadow} {extra}"))
+    .with_utility_classes(face_style(state, demo, joined))
     .with_selected(state.selected(SELECTED));
-    let available = !state.selected(DISABLED) && (demo.passive || !state.selected(LOADING));
-    if state.selected(LOADING) {
-        let spinner = Spinner::new(format!("{}-busy", demo.id), "Loading")
-            .compact()
-            .render();
-        let label = (!matches!(demo.face, Face::Glyph(_))).then_some(demo.label);
-        let face = foundation_ui_runtime::html! {
-            <Stack class="button-demo-face" axis="horizontal" spacing="5">{spinner}<Text>{label.unwrap_or_default()}</Text></Stack>
+    let size = [12, 14, 16, 24][state.size];
+    let tint = match demo.tone {
+        Tone::Primary if !demo.outline => "button-inverse-icon",
+        Tone::Danger if icon_only || demo.outline => "button-danger-icon",
+        Tone::Danger => "button-light-icon",
+        Tone::Ghost => "button-ghost-icon",
+        Tone::Custom => "button-custom-icon",
+        _ => "button-neutral-icon",
+    };
+    let label = demo.label;
+    let glyph = |shape: Glyph| shape.render(format!("{}-glyph", demo.id), size, tint);
+    let spinner = || {
+        let shape = if matches!(demo.id, "icon-button-primary" | "icon-button-ghost") {
+            Glyph::LoaderCircle
+        } else {
+            Glyph::Loader
         };
-        return button.render_with_content(face, available);
+        shape.render(format!("{}-busy", demo.id), size, tint)
+    };
+    if let Face::Glyph(shape) = demo.face {
+        let image = if loading { spinner() } else { glyph(shape) };
+        return button.render_with_content(image, available);
     }
-    let (shape, leading, label) = match demo.face {
+    let left = match demo.face {
+        _ if loading => Some(spinner()),
         Face::Text => return button.render(available),
-        Face::Leading(shape) => (shape, true, Some(demo.label)),
-        Face::Trailing(shape) => (shape, false, Some(demo.label)),
-        Face::Glyph(shape) => (shape, true, None),
-        Face::Custom => {
-            let color = demo.tone.glyph_color(demo.outline);
-            let caret = glyph(format!("{}-caret", demo.id), Glyph::Caret, color);
-            let eye = glyph(format!("{}-eye", demo.id), Glyph::Eye, color);
-            let caption = demo.label;
-            let face = foundation_ui_runtime::html! {
-                <Stack class="button-demo-face" axis="horizontal" spacing="5"><Text>{caption}</Text>{caret}{eye}</Stack>
-            };
-            return button.render_with_content(face, available);
-        }
+        Face::Leading(shape) => Some(glyph(shape)),
+        _ => None,
     };
-    let mark = glyph(
-        format!("{}-glyph", demo.id),
-        shape,
-        demo.tone.glyph_color(demo.outline),
-    );
-    let (left, right) = if leading {
-        (Some(mark), None)
-    } else {
-        (None, Some(mark))
+    let right = match demo.face {
+        Face::Trailing(shape) => Some(shape.render(
+            format!("{}-glyph", demo.id),
+            size,
+            &format!("{tint} button-caret"),
+        )),
+        Face::Custom => Some(Glyph::Caret.render(format!("{}-caret", demo.id), size, tint)),
+        _ => None,
     };
+    let eye = matches!(demo.face, Face::Custom)
+        .then(|| Glyph::Eye.render(format!("{}-eye", demo.id), size, tint));
     let face = foundation_ui_runtime::html! {
-        <Stack class="button-demo-face" axis="horizontal" spacing="5">{left}<Text>{label.unwrap_or_default()}</Text>{right}</Stack>
+        <Stack class="button-demo-face" axis="horizontal" spacing="4">
+            {left}<Text>{label}</Text>{right}{eye}
+        </Stack>
     };
     button.render_with_content(face, available)
 }
 
-fn controls<const SERVER: bool>(state: &State) -> Html {
-    let options = OPTIONS
-        .iter()
-        .map(|option| {
-            button::<SERVER>(option.id, option.label)
-                .with_selected(state.selected(option.mask))
-                .render(true)
-        })
-        .collect::<Vec<_>>();
-    let choices = SIZES
-        .iter()
-        .enumerate()
-        .map(|(i, (name, label, _))| {
-            button::<SERVER>(name, *label)
-                .with_selected(state.size == i)
-                .render(true)
-        })
-        .collect::<Vec<_>>();
-    let shadow = button::<SERVER>(SHADOW, "Shadow")
-        .with_selected(state.shadow)
+fn menu<const SERVER: bool>(state: &State, key: &'static str, caption: String) -> Html {
+    let expanded = state.menu == Some(key);
+    let trigger = button::<SERVER>(key, caption)
+        .with_utility_classes("accordion-tool button-tool center-face menu-trigger selected-face")
+        .with_selected(expanded)
         .render(true);
-    let multiple = button::<SERVER>(MULTIPLE, "Multiple selection")
-        .with_selected(state.multiple)
-        .render(true);
-    let reset = button::<SERVER>(RESET, "Reset examples").render(true);
-    foundation_ui_runtime::html! {
-        <Stack spacing="8">
-            <Stack axis="horizontal" class="explorer-wrapping-row" spacing="6">{choices}</Stack>
-            <Stack axis="horizontal" class="explorer-wrapping-row" spacing="6">{options}{shadow}{multiple}{reset}</Stack>
-        </Stack>
+    let choices = expanded.then(|| menu_entries::<SERVER>(state, key));
+    let id = format!("{key}-menu");
+    foundation_ui_runtime::html! {<Stack id={id} class="menu" spacing="0">{trigger}{choices}</Stack>}
+}
+
+fn menu_entries<const SERVER: bool>(state: &State, key: &'static str) -> Html {
+    let item = |id, label: &'static str, checked| {
+        button::<SERVER>(id, label)
+            .with_selected(checked)
+            .with_utility_classes("menu-item accordion-option avatar-choice selected-face")
+            .render(true)
+    };
+    let mut items = Vec::new();
+    if key == "story-size" {
+        for (i, (id, label, _)) in SIZES.into_iter().enumerate() {
+            items.push(item(id, label, state.size == i));
+        }
+    } else {
+        for option in OPTIONS {
+            items.push(item(option.id, option.label, state.selected(option.mask)));
+        }
+        items.push(item(SHADOW, "Shadow", state.shadow));
+        let divider = foundation_ui_runtime::html! {<Stack id="button-option-divider" class="accordion-divider"/>};
+        items.push(divider);
+        items.push(item(MULTIPLE, "Multiple selection", state.multiple));
     }
+    let id = format!("{key}-choices");
+    let class = format!("menu-entries button-demo-menu popup-anchor-{key} popup-top-right");
+    foundation_ui_runtime::html! {<Stack id={id} class={class}>{items}</Stack>}
 }
 
 fn section(
-    name: &'static str,
-    title: Cow<'static, str>,
-    description: Cow<'static, str>,
+    key: &str,
+    title: std::borrow::Cow<'static, str>,
+    description: &'static str,
     content: Html,
 ) -> Html {
+    let name = format!("button-section-{key}");
+    let frame = format!("{name}-frame");
+    let caption = (!description.is_empty()).then(|| {
+        foundation_ui_runtime::html! {<Text class="button-demo-description">{description}</Text>}
+    });
     foundation_ui_runtime::html! {
-        <Stack id={name} class="button-demo-section" spacing="6">
-            <Text class="button-demo-heading">{title}</Text>
-            <Text class="button-demo-description">{description}</Text>
-            <Stack class="button-demo-card">{content}</Stack>
+        <Stack id={name} class="button-demo-section" spacing="0">
+            <Text class="button-demo-heading">{title}</Text>{caption}
+            <Stack id={frame} class="button-demo-card" align="center">{content}</Stack>
         </Stack>
     }
 }
@@ -595,57 +531,85 @@ fn row<const SERVER: bool>(state: &State, demos: &[Demo]) -> Html {
         .iter()
         .map(|demo| demo_button::<SERVER>(state, *demo, ""))
         .collect::<Vec<_>>();
-    foundation_ui_runtime::html! {
-        <Stack class="button-demo-row explorer-wrapping-row" axis="horizontal" spacing="8">{choices}</Stack>
-    }
+    foundation_ui_runtime::html! {<Stack class="button-demo-row" axis="horizontal" spacing="16">{choices}</Stack>}
 }
 
-fn group<const SERVER: bool>(state: &State, demos: &[Demo], axis: &'static str) -> Html {
-    let choices = demos
+fn rows<const SERVER: bool>(state: &State, lines: &[&[Demo]]) -> Html {
+    let children = lines
         .iter()
-        .map(|demo| demo_button::<SERVER>(state, *demo, "button-demo-segment"))
+        .map(|line| row::<SERVER>(state, line))
         .collect::<Vec<_>>();
-    foundation_ui_runtime::html! {
-        <Stack class="button-demo-row" axis="horizontal">
-            <Stack class="button-demo-joined" axis={axis} spacing="0">{choices}</Stack>
-        </Stack>
-    }
+    foundation_ui_runtime::html! {<Stack class="example-block" spacing="16">{children}</Stack>}
+}
+
+fn group<const SERVER: bool>(state: &State, vertical: bool) -> Html {
+    let (axis, items, classes) = if vertical {
+        (
+            "vertical",
+            VERTICAL,
+            ["joined-top", "joined-middle", "joined-bottom"],
+        )
+    } else {
+        (
+            "horizontal",
+            HORIZONTAL,
+            ["joined-left", "joined-center", "joined-right"],
+        )
+    };
+    let choices = items
+        .iter()
+        .zip(classes)
+        .map(|(item, class)| demo_button::<SERVER>(state, *item, class))
+        .collect::<Vec<_>>();
+    foundation_ui_runtime::html! {<Stack class="button-demo-joined" axis={axis} spacing="0">{choices}</Stack>}
 }
 
 fn selection<const SERVER: bool>(state: &State) -> Html {
     let toggles = OPTIONS
         .iter()
-        .map(|option| {
+        .zip([
+            "joined-left",
+            "joined-center",
+            "joined-center",
+            "joined-right",
+        ])
+        .map(|(option, edge)| {
+            let selected = state.selected(option.mask);
+            let fill = if selected {
+                "button-demo-selected"
+            } else {
+                "button-demo-default"
+            };
+            let padding = [
+                "",
+                "button-compact-small",
+                "button-compact",
+                "button-compact",
+            ][state.size];
             button::<SERVER>(option.selection, option.label)
-                .with_utility_classes("button-demo-segment")
-                .with_selected(state.selected(option.mask))
+                .with_selected(selected)
+                .with_utility_classes(format!(
+                    "button-demo center-face selected-face {} {edge} {fill} {padding}",
+                    SIZES[state.size].2
+                ))
                 .render(true)
         })
         .collect::<Vec<_>>();
-    foundation_ui_runtime::html! {
-        <Stack class="button-demo-row button-demo-joined explorer-wrapping-row" axis="horizontal" spacing="0">{toggles}</Stack>
-    }
+    foundation_ui_runtime::html! {<Stack class="button-demo-joined" axis="horizontal" spacing="0">{toggles}</Stack>}
 }
-
-fn progress() -> Html {
+fn progress(state: &State) -> Html {
     let rows = [25_u8, 35, 68, 85]
         .into_iter()
         .enumerate()
         .map(|(index, percent)| {
             let id = index + 1;
-            let value = Progress::new(
-                format!("circle-progress-{id}"),
-                format!("Installing {percent}%"),
-            )
-            .with_value(u64::from(percent), 100)
-            .render(ProgressFormat::Radial);
             let ring = |value: u8| {
                 (0_u8..=32)
                     .map(|step| {
                         let angle = std::f32::consts::TAU * f32::from(step) * f32::from(value)
                             / 3200.
                             - std::f32::consts::FRAC_PI_2;
-                        let point = [0.5 + 0.36 * angle.cos(), 0.5 + 0.36 * angle.sin()];
+                        let point = [0.5 + 0.425 * angle.cos(), 0.5 + 0.425 * angle.sin()];
                         if step == 0 {
                             DrawingCommand::Move(point)
                         } else {
@@ -655,132 +619,136 @@ fn progress() -> Html {
                     .collect()
             };
             let arc = Icon::new(format!("progress-button-{id}-ring"), "")
-                .with_utility_classes("button-demo-glyph")
+                .with_utility_classes(if index == 0 {
+                    "button-demo-glyph button-primary-ring"
+                } else {
+                    "button-demo-glyph button-default-ring"
+                })
                 .render_inline(vec![
                     DrawingMark {
                         name: "track".into(),
-                        color: 0xA5B3_C4FF,
-                        stroke_width: 0.12,
+                        color: if index == 0 { 0xFAFA_FA33 } else { 0x1717_1733 },
+                        stroke_width: 0.15,
                         commands: ring(100),
                     },
                     DrawingMark {
                         name: "fill".into(),
-                        color: if index == 0 { 0xFFFF_FFFF } else { 0x426E_CEFF },
-                        stroke_width: 0.12,
+                        color: if index == 0 { 0xFAFA_FAFF } else { 0x1717_17FF },
+                        stroke_width: 0.15,
                         commands: ring(percent),
                     },
                 ])
                 .expect("Use finite progress geometry");
             let name = format!("progress-button-{id}");
-            let label = "Installing…";
+            let label = "Installing...";
             let style = if index == 0 {
-                "button-demo-progress button-demo-primary"
+                "button-demo-primary"
             } else {
-                "button-demo-progress"
+                "button-demo-default"
             };
+            let style = format!(
+                "button-demo button-demo-progress {style} {}",
+                SIZES[state.size].2
+            );
             foundation_ui_runtime::html! {
                 <Stack id={name} class={style} axis="horizontal" align="center" spacing="5">
-                    {arc}<Text>{label}</Text>{value}
+                    {arc}<Text>{label}</Text>
                 </Stack>
             }
         })
         .collect::<Vec<_>>();
     foundation_ui_runtime::html! {
-        <Stack class="button-demo-row explorer-wrapping-row" axis="horizontal" spacing="8">{rows}</Stack>
+        <Stack class="button-demo-row" axis="horizontal" spacing="16">{rows}</Stack>
     }
 }
 
 pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let section_controls = controls::<SERVER>(state);
+    let size = menu::<SERVER>(
+        state,
+        "story-size",
+        format!("Size: {}", SIZES[state.size].1),
+    );
+    let options = menu::<SERVER>(state, "button-options", "Options".to_owned());
     let entries = [
         section(
-            "button-section-pressed",
+            "pressed",
             foundation_i18n::text!(ctx, "Pressed style"),
-            "Press the button to compare its shadow.".into(),
+            "",
             row::<SERVER>(state, PRESSED),
         ),
         section(
-            "button-section-variants",
+            "variants",
             foundation_i18n::text!(ctx, "Variants"),
-            "Compare action priorities.".into(),
-            row::<SERVER>(state, VARIANTS),
+            "Visual treatments communicate action priority.",
+            rows::<SERVER>(state, &[&VARIANTS[..5], &VARIANTS[5..]]),
         ),
         section(
-            "button-section-icons",
+            "icons",
             foundation_i18n::text!(ctx, "Icons"),
-            "Compare icons before and after labels.".into(),
+            "Icons can lead labels or appear in custom content.",
             row::<SERVER>(state, ICONS),
         ),
         section(
-            "button-section-progress",
+            "progress",
             foundation_i18n::text!(ctx, "Progress"),
-            "Compare four measured values.".into(),
-            progress(),
+            "Buttons can show determinate progress.",
+            progress(state),
         ),
         section(
-            "button-section-outline",
+            "outline",
             foundation_i18n::text!(ctx, "Outline"),
-            "Compare outlined and quiet controls.".into(),
-            row::<SERVER>(state, OUTLINES),
+            "Outlined treatments keep actions visually quiet.",
+            rows::<SERVER>(state, &[&OUTLINES[..3], &OUTLINES[3..7], &OUTLINES[7..]]),
         ),
         section(
-            "button-section-dropdown",
+            "dropdown",
             foundation_i18n::text!(ctx, "Dropdown"),
-            "Compare caret treatments.".into(),
-            row::<SERVER>(state, DROPDOWN),
+            "A caret indicates an attached menu.",
+            rows::<SERVER>(state, &[&DROPDOWN[..3], &DROPDOWN[3..]]),
         ),
         section(
-            "button-section-horizontal",
+            "horizontal",
             foundation_i18n::text!(ctx, "Horizontal group"),
-            "Run one command in a horizontal group.".into(),
-            group::<SERVER>(state, HORIZONTAL, "horizontal"),
+            "",
+            group::<SERVER>(state, false),
         ),
         section(
-            "button-section-vertical",
+            "vertical",
             foundation_i18n::text!(ctx, "Vertical group"),
-            "Run one command in a vertical group.".into(),
-            group::<SERVER>(state, VERTICAL, "vertical"),
+            "",
+            group::<SERVER>(state, true),
         ),
         section(
-            "button-section-selection",
+            "selection",
             foundation_i18n::text!(ctx, "Selection group"),
-            "Select options in single or multiple mode.".into(),
+            "Groups support single or multiple selection.",
             selection::<SERVER>(state),
         ),
         section(
-            "button-section-icon-only",
+            "icon-only",
             foundation_i18n::text!(ctx, "Icon-only"),
-            "Activate compact controls with accessible names.".into(),
+            "Compact actions can omit visible labels.",
             row::<SERVER>(state, ICON_ONLY),
         ),
         section(
-            "button-section-custom-size",
+            "custom-size",
             foundation_i18n::text!(ctx, "Custom size"),
-            "Use one 24-point icon control.".into(),
+            "A fixed pixel size is available for compact icon actions.",
             row::<SERVER>(state, CUSTOM_SIZE),
         ),
         section(
-            "button-section-custom-color",
+            "custom-color",
             foundation_i18n::text!(ctx, "Custom color"),
-            "Compare three custom color treatments.".into(),
+            "",
             row::<SERVER>(state, CUSTOM_COLOR),
         ),
     ]
     .into_iter()
     .collect::<Vec<_>>();
-    let count = foundation_i18n::text!(ctx, "Example activations: {count}", count = state.count);
-    let last = state.last.map_or_else(
-        || foundation_i18n::text!(ctx, "No example activated"),
-        |label| foundation_i18n::text!(ctx, "Activated: {label}", label = label),
-    );
-    let mut receipt = LiveRegion::new(STATUS, AnnouncementPriority::Polite);
-    receipt.update(last);
-    let receipt = receipt.render();
     foundation_ui_runtime::html! {
-        <Stack id={ROOT} class="button-demo-gallery" spacing="16">
-            {section_controls}
-            <Stack spacing="3">{receipt}<Text id={COUNT}>{count}</Text></Stack>
-            {entries}
+        <Stack id={ROOT} class="button-demo-gallery" spacing="24">
+            <Stack class="accordion-end" axis="horizontal" spacing="0">{size}{options}</Stack>
+            <Stack class="example-block" spacing="48">{entries}</Stack>
         </Stack>
     }
 }

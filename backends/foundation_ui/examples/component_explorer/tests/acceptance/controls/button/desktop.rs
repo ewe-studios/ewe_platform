@@ -31,12 +31,6 @@ macro_rules! register_desktops {
 }
 
 register_desktops!(
-    locked_rejects_enter,
-    locked_rejects_click,
-    finish_rejects_enter_before_save,
-    finish_rejects_click_before_save,
-    save_accepts_enter_once,
-    busy_save_rejects_a_second_enter,
-    finish_completes_pending_save,
-    finish_rejects_enter_after_completion,
+    holding_preserves_the_label_and_target,
+    release_keeps_the_story_without_a_receipt,
 );

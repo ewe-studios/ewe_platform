@@ -15,9 +15,14 @@ pub(super) use guide::prune;
 pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
 
 #[cfg(feature = "desktop-headless-tests")]
-pub(super) type PaintedPlots = std::rc::Rc<
-    std::cell::RefCell<std::collections::BTreeMap<(String, String), Vec<Point<Pixels>>>>,
->;
+pub(super) struct PaintedMark {
+    pub(super) points: Vec<Point<Pixels>>,
+    pub(super) color: Option<u32>,
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+pub(super) type PaintedPlots =
+    std::rc::Rc<std::cell::RefCell<std::collections::BTreeMap<(String, String), PaintedMark>>>;
 
 pub(super) fn render(
     mut view: Stateful<Div>,
@@ -41,6 +46,9 @@ pub(super) fn render(
         .flatten();
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
+    let tint = super::style::value(node, &surface.utilities, "drawing-color", dark)
+        .and_then(|color| gpui::Rgba::try_from(color).ok())
+        .map(u32::from);
     let drawing = Arc::clone(drawing);
     #[cfg(feature = "desktop-headless-tests")]
     let name = node.name().map(str::to_owned);
@@ -75,12 +83,19 @@ pub(super) fn render(
                     }
                     match path.build() {
                         Ok(path) => {
-                            window.paint_path(path, rgba(mark.color));
+                            let color = tint.map_or(mark.color, |rgb| {
+                                (rgb & 0xFFFF_FF00) | (mark.color & 0xFF)
+                            });
+                            window.paint_path(path, rgba(color));
                             #[cfg(feature = "desktop-headless-tests")]
                             if let Some(name) = name.as_ref() {
-                                measured
-                                    .borrow_mut()
-                                    .insert((name.clone(), mark.name.clone()), points);
+                                measured.borrow_mut().insert(
+                                    (name.clone(), mark.name.clone()),
+                                    PaintedMark {
+                                        points,
+                                        color: Some(color),
+                                    },
+                                );
                             }
                         }
                         Err(error) => {
@@ -93,9 +108,13 @@ pub(super) fn render(
                     guide::paint(window, bounds, position, dark);
                     #[cfg(feature = "desktop-headless-tests")]
                     if let Some(name) = name.as_ref() {
-                        measured
-                            .borrow_mut()
-                            .insert((name.clone(), "$guide".into()), vec![position]);
+                        measured.borrow_mut().insert(
+                            (name.clone(), "$guide".into()),
+                            PaintedMark {
+                                points: vec![position],
+                                color: None,
+                            },
+                        );
                     }
                 }
             },

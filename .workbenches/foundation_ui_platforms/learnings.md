@@ -1,5 +1,99 @@
 # Findings
 
+## Carousel desktop on 20 December 2026
+
+The three-image preview has different controls from the six gallery groups. Keep its workflow tests separate.
+The Controlled example starts at slide 2. Only Looping wraps.
+
+The slide keeps its release position while the server processes the action. Check its position before and after the response.
+
+The description wraps when it shares a line with Back. Give it the width of the heading to keep the first frame at 243 points.
+
+The headless checks use a different input path. The live wheel driver dispatched an event while it still held the surface.
+
+Read the wheel position first. Release the surface before event dispatch because a handler can update the same surface. Use the selected button color for the current page.
+
+The Kit captures cut off Multiple items and Controlled. Compare only the visible parts. Test the remaining behavior in both modes.
+
+A passing test can bypass a visible action. Inspect the scenario body for calls to the driver between named steps. Check each generated case.
+
+In the browser language case, a direct capture sits between two named checks. A module name cannot show this defect. Inspect each action inside the scenario.
+
+A multiline call can cross the step boundary. The Notification scenario reaches the driver through the notices field. Inspect the receiver before classifying a call.
+
+## Calendar desktop on 20 December 2026
+
+Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.
+
+The accessibility report omits the disabled flag. Inspect the rendered day control to check the actual state.
+When February 28 is unavailable, move focus back to the last available day of February.
+
+A named scroll region can move horizontally without a visible scrollbar. Save its horizontal offset before replacing its contents.
+
+Native views use the host time zone. WebAssembly uses Coordinated Universal Time unless the host supplies CalendarToday.
+
+The 39 examples run in both modes. The 11 integration checks and two signed session checks cover separate outcomes.
+
+## Button desktop on 20 December 2026
+
+The section count alone misses layout and behavior differences. Check the menus, joined borders and loading symbols separately.
+The local icon tests differ from the published tests. Verify the compiled test list before closing issue 2643.
+
+The renderer paints three edges separately on the middle button. Inspect the visible strips to check each joined border.
+The progress track uses the theme color with 20 percent opacity.
+
+Padding on Link and Text adds one 48-point row in Icons and 13 points in Outline. Keep both controls at their natural size.
+A 20 percent fill at 80 percent opacity gives a visible 16 percent fill.
+
+The draft loads artwork before it opens the simulated desktop. Its original compilation error did not recur.
+The simulated font puts the first Icons control at x288. Kit shows x307. Check both themes on the live Mac.
+
+## Bubble desktop on 20 December 2026
+
+The editable preview changes its reaction count. Kit keeps both gallery counts fixed.
+Check the disclosure after closing the failure details. Both controls must keep separate state.
+
+A whole scroll row can exceed the window. Measure the focused button and include both borders when the host scrolls.
+A hover group must preserve the absolute position of its indicator. Check press and release separately to catch duplicate actions.
+
+The file tile measures 190 by 60 points. Limit the filename to its 112-point column to keep the text inside the tile.
+
+The guide check observes one browser request. It cannot confirm a visible browser window.
+
+## Breadcrumb desktop on 20 December 2026
+
+The description wraps when it shares a row with Back. The extra line moves both frames down 21 points.
+Give the description its own row. Allow wrapping when the window narrows.
+Open the detail from the actual card to check return focus. Direct mounting omits the previous focus target.
+
+The published test rejects Current and requires Reset. Kit permits Current in Interactive.
+The native host marks the current page. The debug tree omits that attribute. The tests check the roles and labels.
+Default has no links. Interactive starts without a report. A selection changes the report and keeps the path.
+
+## Badge desktop on 20 December 2026
+
+Kit draws an outer marker after the lower symbol. Four combinations hide part of the lower symbol.
+Move the upper marker only when its bottom edge crosses the top of the lower symbol.
+The first count moves up ten points at XSmall and two at Small.
+The third count moves up four points at XSmall. The last dot moves up six at Large.
+All Medium offsets stay unchanged.
+
+The renderer splits a rounded marker into strips. Check their combined coverage and reject gaps.
+At Large, the sun and portrait share the same bounds. Check the front outline.
+The Avatar detail exposes Size. The editable preview owns the failed portrait action.
+
+The editable Inbox changes the unread count. The six fixed examples use one Size menu.
+Kit supplies only one light Medium image. The other sizes require the source measurements.
+
+## Avatar desktop on 20 December 2026
+
+The full catalogue places Remove outside the viewport. Select Visuals before the pointer test.
+The invalid portrait fixture triggers a decoder error by design. The test checks the initials and restores the portrait.
+
+The Avatar gallery limits each section to 512 pixels. The Kit reference shows 854 pixels at a window width of 1141 pixels.
+The existing checks cover borders and corners. The headless test reads both shadow layers from the rendered scene.
+The menu has eight pixels of padding and a one-pixel border. Its items start nine pixels from the edge.
+
 ## Attachment behavior on 20 December 2026
 
 The Gallery keeps eight fixed Composer examples. Retry shows one notification. Remove shows none.

@@ -1,13 +1,33 @@
-//! Open the Badge route and read desktop tree names for either suite.
+//! Open the shared Badge panel on the simulated desktop.
 
-use foundation_ui_native::desktop::HeadlessDesktop;
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 
 pub(crate) async fn open(server: bool) -> HeadlessDesktop {
-    let mut app = crate::explorer(server).await;
-    assert!(app.enter_named("catalog-components"), "Open Components");
-    crate::type_into(&mut app, "component-search", "badge");
-    assert!(app.enter_named("Badge"), "Open the Badge example");
-    app.redraw();
+    gallery(server, true).await
+}
+
+pub(crate) async fn preview(server: bool) -> HeadlessDesktop {
+    gallery(server, false).await
+}
+
+async fn gallery(server: bool, detail: bool) -> HeadlessDesktop {
+    // Open the registered route before the first paint, without a resize or theme change.
+    let mut catalog = crate::simulated_owned_outcomes::FrameCatalog::setup(server).await;
+    catalog.tap("gallery-category").await;
+    catalog.tap("category-visuals").await;
+    if detail {
+        catalog.tap("Badge").await;
+    }
+    let (view, core) = catalog.into_view();
+    let app = HeadlessDesktop::open_with_launch(
+        view,
+        Some(core),
+        size(px(1141.), px(1399.)),
+        crate::native_theme().expect("Load the Explorer theme"),
+        &crate::launch_assets(),
+        !server,
+    );
+    assert_eq!(app.surface_error(), None);
     app
 }
 

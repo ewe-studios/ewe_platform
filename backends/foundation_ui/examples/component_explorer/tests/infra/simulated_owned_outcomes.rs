@@ -28,7 +28,11 @@ fn find<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {
 
 impl FrameCatalog {
     pub(crate) async fn setup(server: bool) -> Self {
-        let (view, core) = crate::catalog(server).await;
+        Self::setup_with_context(server, foundation_core::env::host()).await
+    }
+
+    pub(crate) async fn setup_with_context(server: bool, ctx: foundation_context::Ctx) -> Self {
+        let (view, core) = crate::catalog_with_context(server, ctx).await;
         Self {
             core,
             view,
@@ -228,9 +232,9 @@ target_names! {
     Target::AttachmentPhotoRetry => "attachment-composer-image-failed-retry",
     Target::AttachmentStatementRetry => "attachment-composer-file-failed-retry-link",
     Target::AttachmentNotification => "attachment-notification",
-    Target::BubbleReact => "bubble-react",
-    Target::BubbleReset => "bubble-reset",
-    Target::BubbleMessage => "bubble-message",
+    Target::BubbleDisclosure => "bubble-toggle-details",
+    Target::BubbleAdvice => "bubble-menu-advice",
+    Target::BubbleReview => "bubble-review",
     Target::ClipboardCopy => "clipboard-copy",
     Target::ClipboardConfirmation => "clipboard-confirmation",
     Target::ClipboardReset => "clipboard-reset",

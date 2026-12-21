@@ -9,10 +9,19 @@ pub(crate) async fn open(server: bool, width: f32) -> HeadlessDesktop {
 }
 
 pub(crate) async fn open_gallery(server: bool) -> HeadlessDesktop {
-    let mut desktop = crate::explorer(server).await;
-    assert!(desktop.enter_named("catalog-components"), "Open Components");
-    assert!(desktop.enter_named("Button"), "Open Button");
-    desktop.redraw();
+    let mut catalog = crate::simulated_owned_outcomes::FrameCatalog::setup(server).await;
+    catalog.tap("catalog-components").await;
+    catalog.tap("Button").await;
+    let (view, core) = catalog.into_view();
+    let desktop = HeadlessDesktop::open_with_launch(
+        view,
+        Some(core),
+        size(px(1320.), px(900.)),
+        crate::native_theme().unwrap(),
+        &crate::launch_assets(),
+        !server,
+    );
+    assert_eq!(desktop.surface_error(), None);
     desktop
 }
 

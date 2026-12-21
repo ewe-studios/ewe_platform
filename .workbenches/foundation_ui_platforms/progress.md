@@ -1,5 +1,97 @@
 # Progress
 
+## Carousel desktop on 20 December 2026
+
+The [Carousel audit](stories/101-carousel/plans/03-story.md#desktop-audit-for-issue-2639) covers all six groups.
+Three workers address the gallery, shared controls and checks for issues 2639 and 2349.
+
+On 21 December, all 87 native and 51 shared checks pass. The gallery and live comparison checks continue.
+
+The shared Explorer server on port 8191 serves six Carousel examples. Each example keeps its position when the size changes. The separate image gallery stays on hold.
+
+All 55 Carousel examples and the bounded navigation check pass in each desktop mode. The signed session and strict lint pass. Issue 2789 blocks the live scroll comparison.
+
+The wheel fix passes all 87 native checks and strict lint. Twelve local captures match the signed server captures in light and dark themes. Both desktop windows reconnect after the server restart.
+
+The [six comparisons](stories/101-carousel/features/03-story.md#desktop-comparison-on-21-december-2026) show the visible Kit frames within one point. All 129 checks pass before the final color change. The live captures include that change. Issue 2790 tracks the text weight review.
+
+The [acceptance review](checks/acceptance-rework/check.md) assigns 373 working items to three workers. Issues 2795, 2796 and 2797 track their work. All three workers acknowledge the owner instructions.
+
+The Explorer review identifies 13 scenario bodies with host calls around named steps. The other packages have 38 affected bodies among 66 annotated scenarios. The review separates lower-level image tests from acceptance.
+
+The control audit flags 786 of 1,621 working scenario bodies. The published source has 172 flags among 628 bodies. Each written macro counts once.
+
+## Calendar desktop on 20 December 2026
+
+The [Calendar audit](stories/37-calendar/plans/03-story.md#desktop-audit-for-issue-2781) covers three examples.
+Three workers address the gallery, shared controls and checks for issue 2781.
+
+All 89 native and 50 shared checks pass. The 39 gallery examples pass in both modes.
+The keyboard checks pass for week, month and year navigation. Check horizontal position after selection for issue 2786.
+
+All 90 native checks pass with the scroll regression. Selection keeps 6 February on screen at 640 points.
+
+All three Calendar frames match the reference dimensions in both simulated themes. The WebAssembly build check passes.
+
+All 91 Calendar Explorer checks pass. Both desktop windows connect to the rebuilt server on port 8191.
+The Mac is locked. Compare both themes in the live windows when the Mac is available.
+
+## Button desktop on 20 December 2026
+
+The [Button audit](stories/02-button/plans/03-story.md#desktop-audit-for-issue-2776) covers all twelve sections.
+Three workers address the gallery, native support and checks for issues 2776 and 2643.
+
+The Mac passes 84 native and 45 shared checks. The resource list matches all 46 media files.
+Save keeps focus while busy and rejects a repeat request. Tab moves to Finish.
+
+All twelve frames match the Kit measurements at 1141 by 1399 in both headless modes.
+The first frame starts at (271, 232). Icon-only starts at (271, 1922). The live comparison still needs the unlocked Mac.
+
+All 277 Button desktop cases pass across focused runs, including 132 icon cases. Two integration checks pass.
+All 127 Date Picker and 16 Carousel checks pass. Strict Clippy, formatting and story coverage pass.
+Both windows use the same rebuilt server on port 8191. [Issue 2780](https://github.com/ewe-studios/ewe_platform/issues/2780) needs the unlocked Mac.
+
+## Bubble desktop on 20 December 2026
+
+The [Bubble audit](stories/78-bubble/plans/03-story.md#desktop-audit-for-issue-2592) confirms one reply in the published panel.
+Three workers implement the ten gallery sections, shared controls and acceptance checks for [issue 2592](https://github.com/ewe-studios/ewe_platform/issues/2592).
+
+All 87 native checks and five shared checks pass. Tab and Shift-Tab show the focused button in long rows.
+
+The desktop gallery has all ten Bubble sections. The editable preview keeps its own reaction count and Reset action.
+
+All 76 Explorer checks pass. The story check reports no problems. Both desktop windows connect to the same server on port 8191.
+The Mac session is locked. Compare the live images, browser launch and accessible tooltip before closing the review.
+
+## Breadcrumb desktop on 20 December 2026
+
+All 80 native tests and four shared checks pass. The simulated frames start at rows 203 and 359. All 30 path checks pass.
+The narrow return focus check passes. All five integration cases and eight selection workflows pass.
+The signed session, shared navigation route and four Sidebar link checks pass.
+The [desktop checks](stories/53-breadcrumb/checks/04-acceptance/check.md) list the observations.
+All 51 Explorer checks pass, including both full Sidebar cases. The Mac lock blocks window captures.
+The gallery follows the [Breadcrumb plan](stories/53-breadcrumb/plans/03-story.md#desktop-audit-for-issue-2588).
+[Issue 2588](https://github.com/ewe-studios/ewe_platform/issues/2588) covers both paths and the selection report.
+
+## Badge desktop on 20 December 2026
+
+[Pull request 2756](https://github.com/ewe-studios/ewe_platform/pull/2756) includes all 48 matching Avatar pairs in the comparison results.
+All 79 native checks pass. [Issue 2768](https://github.com/ewe-studios/ewe_platform/issues/2768) tracks four overlapping markers.
+The [Badge comparison](stories/100-badge/checks/04-acceptance/desktop/results.md) shows all six local sections. The Mac lock blocks the signed and narrow captures.
+All 69 Explorer checks pass. Both clients connect to the same server on port 8191.
+[Issue 2771](https://github.com/ewe-studios/ewe_platform/issues/2771) covers the corrected Avatar control in the shared Visuals test.
+[Issue 2769](https://github.com/ewe-studios/ewe_platform/issues/2769) tracks two unrelated missing server icons.
+
+## Avatar desktop on 20 December 2026
+
+[Pull request 2754](https://github.com/ewe-studios/ewe_platform/pull/2754) merges the Attachment gallery. Both desktop clients use port 8191.
+All 77 native visual checks pass. The host shows the selected size and reports the selection to screen readers.
+The [menu issue](https://github.com/ewe-studios/ewe_platform/issues/2757) covers the visible check.
+The [narrow group issue](https://github.com/ewe-studios/ewe_platform/issues/2762) covers the first and last portraits.
+The [Avatar comparison](stories/99-avatar/checks/04-acceptance/desktop/results.md) records 48 matching pairs across two widths.
+All 40 desktop checks and 11 integration checks pass.
+Both clients connect to the updated server on port 8191.
+
 ## Attachment desktop on 20 December 2026
 
 The [Attachment plan](stories/77-attachment/plans/03-story.md#desktop-audit-for-issue-2750) covers five sections.
