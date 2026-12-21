@@ -34,6 +34,7 @@ use super::{
 };
 
 mod carousel_gallery;
+mod chart_card;
 mod chart_replay;
 pub(crate) use chart_replay::chart_toolbar;
 
@@ -228,7 +229,8 @@ fn render<const SERVER: bool>(
         "Badge" => badge::<SERVER>(state, ctx, detail),
         "Carousel" if detail => return state.examples.render::<SERVER>(ctx),
         "Carousel" => carousel_preview::<SERVER>(state, ctx),
-        "Chart" => chart::<SERVER>(state, ctx, detail),
+        "Chart" if detail => return chart::<SERVER>(state, ctx, true),
+        "Chart" => chart::<SERVER>(state, ctx, false),
         "DescriptionList" => descriptions::<SERVER>(state, ctx, detail),
         "Icon" => icon::<SERVER>(state, ctx, detail),
         "Image" => picture::<SERVER>(state, ctx, detail),
@@ -990,19 +992,11 @@ fn chart<const SERVER: bool>(state: &State, ctx: &Ctx, detail: bool) -> Html {
     foundation_ui_runtime::html! { <Stack spacing="8">{signed}{update}{reset}</Stack> }
 }
 
-fn chart_card(key: &str, sample: Html) -> Html {
-    let id = format!("chart-{key}-card");
-    foundation_ui_runtime::html! { <Stack id={id} class="explorer-chart-case" spacing="8">{sample}</Stack> }
-}
+use chart_card::chart_card;
 
 fn chart_group(first: &str, cards: Vec<Html>) -> Html {
     let id = format!("chart-{first}-group");
-    let class = if cards.len() == 1 {
-        "explorer-story-group"
-    } else {
-        "explorer-chart-cases"
-    };
-    foundation_ui_runtime::html! { <Stack id={id} class={class}>{cards}</Stack> }
+    foundation_ui_runtime::html! { <Stack id={id} class="explorer-chart-cases" axis="horizontal">{cards}</Stack> }
 }
 
 fn chart_families(tuesday: u32, signed: Html) -> Html {
@@ -1065,8 +1059,14 @@ fn chart_families(tuesday: u32, signed: Html) -> Html {
     );
     let flows = annual_charts();
     foundation_ui_runtime::html! {
-        <Stack class="explorer-story-group" spacing="16">
-            {stacked}{pies}{radars}{bars}{lines}{areas}{candles}{flows}
+        <Stack class="chart-families" spacing="16">
+            {stacked}{pies}
+            <Stack class="chart-rule"/>{radars}
+            <Stack class="chart-rule"/>{bars}
+            <Stack class="chart-rule"/>{lines}
+            <Stack class="chart-rule"/>{areas}
+            <Stack class="chart-rule"/>{candles}
+            <Stack class="chart-rule"/>{flows}
         </Stack>
     }
 }

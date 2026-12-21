@@ -1340,3 +1340,9 @@ The desktop binary contains its native theme. Restart the desktop when that them
 A named scroll view can still lack a retained handle. Six motion checks first fail with `Missing offset`.
 Keep the Replay button outside the view and retain the scroll position when the panel content changes.
 The lower scroll limit can put a plot above the viewport. Check visibility before using a drawing measurement.
+
+## Chart card heights on 21 December 2026
+
+The chart data table previously increased the Visitors card height to 6246 points.
+Keep a complete accessible alternative outside the visible drawing layout.
+A 15-point inset lets a second card fit at 607 points. Measure both insets at each column change.

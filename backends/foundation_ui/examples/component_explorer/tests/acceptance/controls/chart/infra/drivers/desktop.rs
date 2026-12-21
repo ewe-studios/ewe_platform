@@ -15,6 +15,7 @@ pub(crate) enum Viewport {
     Default,
     Narrow,
     Tall,
+    Kit,
 }
 
 pub(crate) struct SimulatedChart {
@@ -317,6 +318,8 @@ impl crate::chart::protocol::ChartGallery for SimulatedChart {
             self.host.resize(size(px(640.), px(760.)));
         } else if matches!(self.viewport, Viewport::Tall) {
             self.host.resize(size(px(1320.), px(1399.)));
+        } else if matches!(self.viewport, Viewport::Kit) {
+            self.host.resize(size(px(1141.), px(1399.)));
         }
         let plot = plot_name(Example::StackedArea);
         let ordinates = |series| -> Vec<f32> {

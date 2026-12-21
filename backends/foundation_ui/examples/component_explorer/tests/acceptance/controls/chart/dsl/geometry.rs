@@ -94,6 +94,47 @@ impl<D: ChartGeometry> GallerySteps<D> {
             assert_eq!(card.place, place, "Two cards at one location {card:?}");
         }
     }
+    pub(in crate::chart) fn then_cards_fit_the_reference(&self) {
+        let cards = &self.cards.as_ref().expect("Open the Kit layout").cards;
+        for (i, left, top, width) in [
+            (0, 271., 192., 854.),
+            (1, 271., 608., 419.),
+            (2, 706., 608., 419.),
+            (3, 271., 1024., 419.),
+        ] {
+            let card = &cards[i];
+            assert!(
+                (card.left - left).abs() <= 2.
+                    && (card.top - top).abs() <= 2.
+                    && (card.width - width).abs() <= 2.,
+                "{card:?}"
+            );
+        }
+    }
+    pub(in crate::chart) fn then_every_card_fits_its_row(&self, columns: usize) {
+        self.then_each_group_contains_its_cards_in_order();
+        let cards = &self.cards.as_ref().expect("Measure rows").cards;
+        for (card, row_size) in cards.iter().zip(
+            GROUPS
+                .iter()
+                .flat_map(|group| group.chunks(columns))
+                .flat_map(|row| std::iter::repeat_n(row.len(), row.len())),
+        ) {
+            assert!(
+                (card.height - 400.).abs() < 1. && card.plot_inside,
+                "{card:?}"
+            );
+            assert_eq!(card.row_size, row_size, "{card:?}");
+            assert!(card.width_delta <= 1., "{card:?}");
+            assert!(
+                (card.insets.0 - 16.).abs() <= 0.1 && (card.insets.1 - 16.).abs() <= 0.1,
+                "{card:?}"
+            );
+            if let Some(gap) = card.horizontal_gap {
+                assert!((gap - 16.).abs() <= 1., "{card:?}");
+            }
+        }
+    }
     pub(in crate::chart) fn then_signed_bars_share_zero(&self) {
         let signed = self.signed.as_ref().expect("View signed bars");
         assert!(signed.visible && signed.common_origin);
