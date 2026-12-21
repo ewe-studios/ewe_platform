@@ -3571,3 +3571,76 @@ The public registry and verified temporary registry archive report the same SHA-
 
 The first package in the approved release sequence is available.
 The remaining six packages and any additional required dependencies still need verification before publication.
+
+## Cloudflare consumer check on 21 December 2026
+
+Stable Cargo on the Mac uses public NetIO 0.0.22.
+The candidate builds replace the earlier shared request types.
+Workers 0.3.0 now compiles without the 232 original type errors.
+
+| Check | Result |
+| --- | --- |
+| Authenticated redirect controls | 28 of 28 pass. |
+| Stream handling and shared client exports | 14 of 14 pass. |
+| Cloudflare provider cases, including reservation and name conflicts | 46 of 46 pass. |
+| Locked dependency metadata | All 24 lock files resolve. |
+| Candidate archives | Stable Cargo verifies `foundation_api_common` 0.0.4 and `foundation_deployment` 0.0.10. Access, Workers and Zones 0.3.0 also pass. |
+
+All 88 source tests pass. The candidate dependency checksums match their archives.
+The consumer uses the six local candidate archives, including Cloudflare Deployment 0.5.0.
+The consumer uses the registry for NetIO and 40 older generated clients.
+Each call supplies the shared `ApiClient` and a typed `PreparedRequestBuilder` callback.
+For example, the Accounts request expects the earlier shared client and builder.
+The compiler rejects all 40 calls before any network request.
+
+| Diagnostic | Count | Cause |
+| --- | --- | --- |
+| `E0277` | 120 | The old client cannot accept the new shared client type. |
+| `E0631` | 120 | The old callback expects the NetIO 0.0.21 request builder. |
+
+These 240 diagnostics affect 40 call sites.
+The failed consumer check stops the final Cloudflare Deployment archive review.
+The Mac keeps the fixture in `.tmp/downstream-cloudflare-reexports/src/lib.rs` and diagnostics in `check-locked-base.log` beside the source directory.
+The release worker records the 40 registry versions and checksums in `.tmp/cloudflare-package-proof-wjuh5axf/default-client-versions.json`.
+
+The [release plan](../../.workbenches/sandbox-agent-closure/RELEASE.md#generated-client-batches) lists eight batches of five clients.
+Check all 40 calls with the new candidates and verify the final Deployment archive.
+Keep public release verification under [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301).
+The local acceptance review covers #2586, #2792 and #2810.
+
+## First six public archives on 21 December 2026
+
+The Mac verifies each public download against its registry checksum and source revision.
+The archive lock files match the released dependency checksums.
+NetIO uses [`d9acf3869`](https://github.com/ewe-studios/ewe_platform/commit/d9acf3869bb9ae7c33c8a48d056e3a0f3a39c659).
+The next five use [`752e8e7de`](https://github.com/ewe-studios/ewe_platform/commit/752e8e7dece38c4401ff54b4b588d633580bab26).
+Times use Coordinated Universal Time (UTC).
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_netio 0.0.22](https://crates.io/crates/foundation_netio/0.0.22) | 05:14:12 | `5dd81b5ac4f45edcc76c618d069d37d24aa8b466e4726540500186b7e2498dc7` |
+| [foundation_api_common 0.0.4](https://crates.io/crates/foundation_api_common/0.0.4) | 05:32:32 | `da6551220651512dc80c656ff473909e7ced1f7cb857b5ca7058fd23dfb560f3` |
+| [foundation_deployment 0.0.10](https://crates.io/crates/foundation_deployment/0.0.10) | 05:33:19 | `9df7dd3a3893b7bae4f28ad16f6f7a1b7be05f7e870f7f5f6896acf9a2f52bb3` |
+| [foundation_cloudflare_access 0.3.0](https://crates.io/crates/foundation_cloudflare_access/0.3.0) | 05:35:13 | `fa7f18003fe023b417214059ace2f256c1f21a39de73cb3562ddd7e9649ff5bc` |
+| [foundation_cloudflare_workers 0.3.0](https://crates.io/crates/foundation_cloudflare_workers/0.3.0) | 05:36:18 | `cc954bd064fbd3991140fa7ceb8660aad3425c089ee2c1c016de7b9d4c08222f` |
+| [foundation_cloudflare_zones 0.3.0](https://crates.io/crates/foundation_cloudflare_zones/0.3.0) | 05:37:14 | `05bdae1b8224dcbdaddac24081de299fff97434870a57efbe2747b98ed0b79ac` |
+
+Workers 0.3.0 now provides the corrected request. The provider tests include reservation and name conflicts.
+Issue #2586 still requires the default Cloudflare Deployment archive to pass stable Cargo verification.
+Issue #2792 still requires the compatible registry dependency chain for that archive.
+Issue #2810 requires compatible generated clients and a clean consumer using the public registry.
+The [40 additional clients](../../.workbenches/sandbox-agent-closure/RELEASE.md#generated-client-batches) precede the final Deployment package.
+Issue #2301 tracks publication separately from the local archive checks.
+
+### Public client batch 1
+
+The first five additional clients use [`e7ada993d`](https://github.com/ewe-studios/ewe_platform/commit/e7ada993d534e1637fc39bf015bf666ee73dec26).
+All five downloads match the public checksums, source revision and shared dependency checksums.
+
+| Public package | Time (UTC) | Public archive checksum (SHA-256) |
+| --- | --- | --- |
+| [foundation_cloudflare_accounts 0.3.0](https://crates.io/crates/foundation_cloudflare_accounts/0.3.0) | 05:40:39 | `5e3ea804445a409b80743469c3727c31310d30586a0fefe4589d66315d09d719` |
+| [foundation_cloudflare_ai 0.3.0](https://crates.io/crates/foundation_cloudflare_ai/0.3.0) | 05:40:56 | `fd10b1d9a44f008acfd61b0e7afc0efc04e3fae43984d86bc727dfbfd1902905` |
+| [foundation_cloudflare_analytics 0.3.0](https://crates.io/crates/foundation_cloudflare_analytics/0.3.0) | 05:41:14 | `baa79a841da45658099be06bb1d9ad1b0cf22eb807416a1837bd8a04fd43eaf2` |
+| [foundation_cloudflare_apps 0.3.0](https://crates.io/crates/foundation_cloudflare_apps/0.3.0) | 05:41:26 | `7d120e985677ddef402cae61227ad632966372048488d0c368846233d485065d` |
+| [foundation_cloudflare_billing 0.3.0](https://crates.io/crates/foundation_cloudflare_billing/0.3.0) | 05:41:40 | `eec91992aadb35d1a23c8aa1a903505165e349bb6baa80690c22cc7e9a11ef53` |

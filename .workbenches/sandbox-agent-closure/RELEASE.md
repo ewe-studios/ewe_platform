@@ -3,34 +3,49 @@
 ## Targeted public package release on 21 December 2026
 
 The owner directs the required package releases from the Mac.
-Start with the seven packages below in dependency order.
-Publish additional packages only when the verified public dependency graph requires them.
-Confirm the current public registry versions before the version changes.
+The [consumer check](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-consumer-check-on-21-december-2026) identifies 40 additional required clients.
+The release covers 47 packages. Verify the public version before each upload.
+The [first six public archives](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#first-six-public-archives-on-21-december-2026) match their registry checksums and source revisions.
 
-| Order | Package | Candidate or required change |
-| --- | --- | --- |
-| 1 | `foundation_netio` | [0.0.22](https://crates.io/crates/foundation_netio/0.0.22) is public, with redirect control. [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) |
-| 2 | `foundation_api_common` | 0.0.4, with the same NetIO request type. [#2810](https://github.com/ewe-studios/ewe_platform/issues/2810) |
-| 3 | `foundation_deployment` | 0.0.10, with the compatible API common re-export. |
-| 4 | `foundation_cloudflare_access` | Compatible generated request types. Confirm the unused release version. |
-| 5 | `foundation_cloudflare_zones` | Compatible generated request types. Confirm the unused release version. |
-| 6 | `foundation_cloudflare_workers` | 0.3.0, with the corrected creation request. [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586) |
-| 7 | `foundation_deployment_cloudflare` | 0.5.0, with the compatible public dependency graph. [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301) |
+| Order | Package | Version | Evidence before the next step |
+| --- | --- | --- | --- |
+| 1 | `foundation_netio` | 0.0.22 | [Public checksum and source](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-netio-0022-on-21-december-2026) match. |
+| 2 | `foundation_api_common` | 0.0.4 | Verify the NetIO request type. |
+| 3 | `foundation_deployment` | 0.0.10 | Verify the shared client and request builder. |
+| 4 | `foundation_cloudflare_access` | 0.3.0 | Verify protected Worker reservations. |
+| 5 | `foundation_cloudflare_workers` | 0.3.0 | Verify the corrected creation request. |
+| 6 | `foundation_cloudflare_zones` | 0.3.0 | Verify the zone request types. |
+| 7–46 | The 40 groups below | 0.3.0 | Verify each group with the shared client. |
+| 47 | `foundation_deployment_cloudflare` | 0.5.0 | Check the complete consumer against all updated clients before publication. |
 
-The earlier [private archive verification](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-package-compatibility-on-21-december-2026) passes with the earlier candidate versions.
-The new NetIO 0.0.22 archive and 28 redirect tests pass.
-The public registry checksum matches the verified temporary registry archive.
-[Publication receipt](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-netio-0022-on-21-december-2026)
-Workers 0.3.0 fails with 232 type mismatches in the new grouped check.
-The public API common 0.0.3 archive still uses the NetIO 0.0.21 request type.
-[Issue #2810](https://github.com/ewe-studios/ewe_platform/issues/2810) tracks this boundary failure.
+### Generated client batches
 
-Verify each final archive with stable Cargo and the configured shared storage.
-Inspect normalized dependency versions, archive contents and checksum.
-Verify body streams, the common re-export, reservation and name-conflict tests, and authenticated redirects.
-After publication, confirm each version and checksum in the public registry before publishing its dependent package.
-Repeat the locked package verification against the published dependency graph.
-Verify #2586, #2792, and #2810 with the local archives. Track public publication separately under #2301.
+[Batch 1 receipts](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-1) confirm all five public downloads.
+
+Add the prefix `foundation_cloudflare_` to each group name.
+The registry lists version 0.2.0 for all 40 groups at the first check.
+Process at most five per batch. Honor each registry retry time.
+
+| Batch | Groups in order |
+| --- | --- |
+| 1 | `accounts`, `ai`, `analytics`, `apps`, `billing` |
+| 2 | `cache`, `certificates`, `data`, `devices`, `dns` |
+| 3 | `domains`, `email`, `entitlements`, `events`, `ips` |
+| 4 | `load_balancers`, `logs`, `magic_wan`, `media`, `migration` |
+| 5 | `network`, `profile`, `queues`, `radar`, `reports` |
+| 6 | `resources`, `routes`, `rules`, `secrets`, `security` |
+| 7 | `security_center`, `shares`, `storage`, `stream`, `targets` |
+| 8 | `tasks`, `tenants`, `tokens`, `tracer`, `waiting_rooms` |
+
+Check the generated source against the pinned inputs.
+Use stable Cargo to verify each archive with its locked registry dependencies.
+Inspect the normalized manifest and compare each dependency checksum with its verified archive.
+Confirm the public download, checksum and source revision before the next dependent upload.
+Resume at the first missing package after a retry. Do not repeat successful uploads.
+Repeat the consumer check with the final public packages and no local overrides.
+
+Review [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586), [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) and [#2810](https://github.com/ewe-studios/ewe_platform/issues/2810) against local archive results.
+Track public publication separately under [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301).
 
 ## Confirmed repairs on master
 

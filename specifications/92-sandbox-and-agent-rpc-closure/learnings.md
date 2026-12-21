@@ -2317,3 +2317,17 @@ The [seven-package plan](progress.md#targeted-seven-package-release-on-21-decemb
 [Issue #2810](https://github.com/ewe-studios/ewe_platform/issues/2810)
 The public NetIO 0.0.22 checksum matches the verified temporary registry archive.
 [Publication receipt](progress.md#public-netio-0022-on-21-december-2026)
+
+## Test the public client types from a separate application
+
+A generated package can compile while its public functions reject the shared client.
+The Cloudflare Deployment package exports 40 older clients beyond the three clients that its own code uses directly.
+The [consumer check](progress.md#cloudflare-consumer-check-on-21-december-2026) passes the same client and request builder to each group.
+All 40 older groups reject those types. Check each public group before releasing the combined package.
+
+## Match the archive to the issue
+
+The [first six public releases](progress.md#first-six-public-archives-on-21-december-2026) include the corrected Workers creation request.
+Issue #2586 concerns the package that calls this request.
+A passing Workers archive cannot prove that the default Cloudflare Deployment archive builds.
+Record the consuming package check separately from the provider tests and the registry receipt.

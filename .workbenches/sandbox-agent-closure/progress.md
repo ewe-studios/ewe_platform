@@ -10,6 +10,9 @@
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Confirm Feature 15 scope with the owner. | Sixteen of the 17 original issues are closed. Additional high-severity defects require demonstrated sandbox or agent-serving impact. | Resolve [#447](https://github.com/ewe-studios/ewe_platform/issues/447) and verify any other in-scope defects. Keep the full master gate for Feature 11. |
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Accept the local clock and firmware repair checks. | GitHub closes #2641 and #2456 as completed. | [Feature 15](../../specifications/92-sandbox-and-agent-rpc-closure/features/15-open-high-issues/feature.md#current-sandbox-verification-records) retains #447 and the local release reviews. |
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Trace two earlier lint failures and the image disconnect test. | Master `7f0275cff` contains all three repairs. | [Release plan and repairs](RELEASE.md#confirmed-repairs-on-master) retain the full master gate. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify candidate archives and compile the [consumer](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-consumer-check-on-21-december-2026). | Five candidates pass after NetIO. The consumer reports 240 errors in 40 groups. | Verify [eight batches](RELEASE.md#generated-client-batches) and repeat all 40 calls. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Download and verify the first six releases. | [All six checksums and source revisions](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#first-six-public-archives-on-21-december-2026) match. | Verify the remaining clients before the final Deployment archive. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Verify the [first client batch](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-1). | All five public downloads match. The first 11 of 47 packages pass. | Continue with batch 2. |
 | [Host availability](../../.agentbench/sandbox-agent-closure/workers/host_availability.md) | Check access to Dark Tower and the existing offsite client. | Dark Tower times out on its management and container connections. | Physical Windows and an enrolled offsite client remain unavailable. |
 
 ### Independent platform checks
@@ -57,21 +60,13 @@ The local Worker test covers competing claims. A hosted check with independent c
 
 ### Cloudflare release packages
 
-Stable Cargo verifies the current network library, Workers and Deployment packages together in a private registry.
-The public network library lacks the redirect control that Deployment requires.
-The public registry also lacks Workers 0.3.0.
-[Package results](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md) · [Network library issue](https://github.com/ewe-studios/ewe_platform/issues/2792)
-
-The owner expands the Mac release plan to include required dependencies.
-Start with NetIO, API common, shared Deployment, Access, Zones, Workers and Cloudflare Deployment in dependency order.
-The new NetIO 0.0.22 archive and 28 redirect tests pass.
-The public release has the same checksum as the verified temporary registry archive.
-[NetIO publication receipt](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-netio-0022-on-21-december-2026)
-Workers verification fails with 232 type mismatches against public API common 0.0.3.
-That archive uses NetIO 0.0.21. New generated clients use NetIO 0.0.22.
-[Issue #2810](https://github.com/ewe-studios/ewe_platform/issues/2810) tracks the recurrence of [#2307](https://github.com/ewe-studios/ewe_platform/issues/2307).
-The [targeted seven-package release plan](RELEASE.md#targeted-public-package-release-on-21-december-2026) records the order and archive gates.
-Verify #2586, #2792, and #2810 locally. Track public publication separately under #2301.
+The owner approves the dependencies that the consumer build requires.
+The [NetIO 0.0.22 receipt](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-netio-0022-on-21-december-2026) confirms public availability.
+The next five packages pass archive checks and reach the public registry. The Mac runs 88 focused tests and verifies 24 lock files.
+A separate consumer fails at all 40 calls to older generated clients.
+The [consumer record](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-consumer-check-on-21-december-2026) separates the first Workers failure from this later result.
+The [release plan](RELEASE.md#generated-client-batches) lists each affected group and its publication order.
+Keep local archive reviews under #2586, #2792 and #2810. Track public releases under #2301.
 
 ### Earlier matrix repair trace
 
