@@ -167,6 +167,14 @@ pub(crate) struct Weeks {
     pub unchanged: Option<bool>,
 }
 pub(crate) trait ChartPanel: ChartGallery {
+    fn replay_control(&mut self) -> Option<ReplayControl>;
+    fn settle(&mut self, chart: Example, motion: Motion) -> Result<ReplayFrame, String>;
+    fn replay(&mut self, chart: Example) -> Result<ReplayFrame, String>;
+    fn advance(
+        &mut self,
+        chart: Example,
+        elapsed: std::time::Duration,
+    ) -> Result<ReplayFrame, String>;
     fn prepare_guide(&mut self, example: Example) -> Result<bool, String>;
     fn navigate(&mut self, example: Example, key: GuideKey) -> Guide;
     fn read_flow(
@@ -219,6 +227,8 @@ pub(crate) struct FirstMark {
 pub(crate) enum GalleryWidth {
     Reference,
     Compact,
+    Panel(u16),
+    Kit,
 }
 #[derive(Debug)]
 pub(crate) struct Card {
@@ -227,6 +237,15 @@ pub(crate) struct Card {
     pub visible_area: bool,
     pub within_group: bool,
     pub place: usize,
+    pub height: f32,
+    pub width: f32,
+    pub left: f32,
+    pub top: f32,
+    pub plot_inside: bool,
+    pub row_size: usize,
+    pub horizontal_gap: Option<f32>,
+    pub insets: (f32, f32),
+    pub width_delta: f32,
 }
 pub(crate) struct Layout {
     pub groups: Vec<Option<Example>>,
@@ -300,4 +319,44 @@ pub(crate) trait ChartGeometry: ChartPanel {
     fn arrange_cards(&mut self, width: GalleryWidth) -> Result<Layout, String>;
     fn view_report(&mut self, year: AnnualReport) -> Result<Report, String>;
     fn browse_styles(&mut self) -> Result<Styles, String>;
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Motion {
+    Normal,
+    Reduced,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct ReplayControl {
+    pub label: Option<String>,
+    pub icon: Option<String>,
+    pub icon_leads: bool,
+    pub center: (f32, f32),
+}
+#[derive(Debug)]
+pub(crate) struct ReplayFrame {
+    pub control: ReplayControl,
+    pub offset: f32,
+    pub location: (f32, f32),
+    pub summary: String,
+    pub columns: Vec<f32>,
+    pub reports: Vec<Statement>,
+    pub stack: Vec<f32>,
+    pub device_row_offset: Option<f32>,
+    pub total: Option<String>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Statement {
+    pub summary: String,
+    pub location: (f32, f32),
+    pub width: f32,
+    pub revealed: f32,
+    pub heading: String,
+    pub period: String,
+    pub finding: String,
+    pub card_height: f32,
+    pub card_visible: bool,
+    pub bottom: f32,
 }
