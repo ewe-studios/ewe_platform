@@ -148,6 +148,8 @@ macro_rules! chart_examples {
         chart_guides!($server, radar_with_lines, Example::RadarWithLines);
         chart_guides!($server, bar, Example::Bar);
         chart_guides!($server, signed_bar, Example::RegionalBars);
+        register_case!($server, Kit, device_week, device_week);
+        register_case!($server, Kit, device_last_stack, device_last_stack);
         register_case!($server, Kit, device_tooltip, device_tooltip);
         register_case!($server, Kit, device_band, device_band);
         register_case!($server, Kit, device_exit, device_exit);

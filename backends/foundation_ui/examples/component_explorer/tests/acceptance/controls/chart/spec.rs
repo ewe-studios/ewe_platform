@@ -492,6 +492,20 @@ pub(super) fn monthly_year_change<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.then_i_read_year_change();
 }
 
+pub(super) fn device_week<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_inspect_the_eight_daily_stacks();
+    chart.then_each_stack_matches_the_device_table();
+}
+
+pub(super) fn device_last_stack<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_point_inside_april_first();
+    chart.then_i_read_all_devices_and_the_total();
+    chart.when_i_point_to_the_last_stack();
+    chart.then_i_read_the_four_counts_for_april_eighth();
+}
+
 pub(super) fn device_tooltip<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.given_i_find_chart_in_the_component_gallery();
     chart.when_i_open_chart();

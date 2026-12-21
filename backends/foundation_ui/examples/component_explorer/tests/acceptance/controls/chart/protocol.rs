@@ -334,6 +334,8 @@ pub(crate) trait ChartPanel: ChartGallery {
     fn view_statements(&mut self) -> Result<FlowReading, String>;
     fn inspect_automotive(&mut self, report: AnnualReport) -> Result<FlowReading, String>;
     fn follow_automotive_link(&mut self) -> Result<FlowReading, String>;
+    fn inspect_daily_devices(&mut self) -> Result<Vec<DeviceStack>, String>;
+    fn point_to_last_device_stack(&mut self) -> Result<DeviceReading, String>;
     fn read_device_band(&mut self, date_strip: bool) -> Result<DeviceReading, String>;
     fn read_device_legend(&mut self, narrow: bool) -> Result<DeviceLegend, String>;
     fn point_to_income(
@@ -649,6 +651,22 @@ pub(crate) struct MonthlyCurve {
     pub point_sizes: Vec<usize>,
     pub baseline: Option<f32>,
     pub vertices: usize,
+}
+
+#[derive(Debug)]
+pub(crate) struct DeviceSegment {
+    pub height_fraction: f32,
+    pub color: Option<u32>,
+    pub base_gap: f32,
+    pub center_offset: f32,
+}
+
+#[derive(Debug)]
+pub(crate) struct DeviceStack {
+    pub date: String,
+    pub advance: Option<f32>,
+    pub parts: Vec<DeviceSegment>,
+    pub reading: DeviceReading,
 }
 
 #[derive(Debug)]

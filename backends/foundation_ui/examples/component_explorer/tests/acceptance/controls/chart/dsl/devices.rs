@@ -88,3 +88,69 @@ impl<D: ChartPanel> GallerySteps<D> {
         }
     }
 }
+
+impl<D: ChartPanel> GallerySteps<D> {
+    pub(in crate::chart) fn when_i_point_to_the_last_stack(&mut self) {
+        self.device = Some(
+            self.gallery
+                .point_to_last_device_stack()
+                .expect("Inspect the final device band"),
+        );
+    }
+    pub(in crate::chart) fn then_i_read_the_four_counts_for_april_eighth(&self) {
+        let last = self.device.as_ref().expect("Read April 8");
+        assert_eq!(
+            last.tooltip.as_deref(),
+            Some("Apr 8\ndesktop 409\nmobile 205\ntablet 123\nwatch 51\ntotal 788")
+        );
+        assert!(
+            !last.guide_offsets.is_empty() && last.guide_offsets.iter().all(|v| v.abs() < 1.),
+            "{last:?}"
+        );
+    }
+    pub(in crate::chart) fn when_i_inspect_the_eight_daily_stacks(&mut self) {
+        self.daily_devices = self
+            .gallery
+            .inspect_daily_devices()
+            .expect("Read all eight device stacks");
+    }
+    pub(in crate::chart) fn then_each_stack_matches_the_device_table(&self) {
+        // The daily table in story 102 supplies these values independently of the chart data.
+        let days: [(&str, [u16; 4]); 8] = [
+            ("Apr 1", [222, 111, 67, 28]),
+            ("Apr 2", [97, 48, 29, 12]),
+            ("Apr 3", [167, 84, 50, 21]),
+            ("Apr 4", [242, 121, 73, 30]),
+            ("Apr 5", [373, 187, 112, 47]),
+            ("Apr 6", [301, 151, 91, 38]),
+            ("Apr 7", [245, 123, 74, 31]),
+            ("Apr 8", [409, 205, 123, 51]),
+        ];
+        let shades = [0x1d4e_d8ff, 0x2563_ebff, 0x3b82_f6ff, 0x93c5_fdff];
+        assert_eq!(self.daily_devices.len(), days.len());
+        for (i, (record, (date, counts))) in self.daily_devices.iter().zip(days).enumerate() {
+            assert_eq!(record.date, date);
+            if i > 0 {
+                assert!(record.advance.is_some_and(|step| step > 0.), "{record:?}");
+            }
+            let [desktop, mobile, tablet, watch] = counts;
+            let total = counts.iter().sum::<u16>();
+            let reading = format!(
+                "{date}\ndesktop {desktop}\nmobile {mobile}\ntablet {tablet}\nwatch {watch}\ntotal {total}"
+            );
+            assert_eq!(record.reading.tooltip.as_deref(), Some(reading.as_str()));
+            assert_eq!(record.parts.len(), 4);
+            for (part, (value, color)) in record.parts.iter().zip(counts.into_iter().zip(shades)) {
+                assert_eq!(part.color, Some(color), "{date}");
+                assert!(
+                    part.base_gap.abs() < 0.01 && part.center_offset.abs() < 0.01,
+                    "{date} {part:?}"
+                );
+                assert!(
+                    (part.height_fraction - f32::from(value) / 788.).abs() < 0.0001,
+                    "{date} {value} {part:?}"
+                );
+            }
+        }
+    }
+}

@@ -211,6 +211,16 @@ impl ChartPanel for SimulatedChart {
     fn follow_automotive_link(&mut self) -> Result<crate::chart::protocol::FlowReading, String> {
         self.inspect_band(AnnualReport::Year2025, Some(Flow::AutomotiveRevenue))
     }
+    fn inspect_daily_devices(
+        &mut self,
+    ) -> Result<Vec<crate::chart::protocol::DeviceStack>, String> {
+        self.device_week()
+    }
+    fn point_to_last_device_stack(
+        &mut self,
+    ) -> Result<crate::chart::protocol::DeviceReading, String> {
+        self.inspect_last_stack()
+    }
     fn read_device_band(
         &mut self,
         date_strip: bool,

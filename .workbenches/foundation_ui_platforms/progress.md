@@ -1803,3 +1803,15 @@ Both modes pass all three examples, including the six-point upper corners on Rev
 Replay, reduced motion and the existing Downloads checks also pass in both modes.
 The regression checks cover cash flow at two widths, solid monthly orders and shaded sessions.
 Strict Clippy passes for the shared controls, desktop renderer and Explorer acceptance tests.
+
+## Read all eight device stacks on 21 December 2026
+
+The [device checks](stories/102-chart/checks/04-acceptance/check.md#visitors-by-device) cover each day from April 1 through April 8.
+Issue #2804 adds two examples in each desktop mode.
+The examples check all 32 values, the segment colors and heights, and the eight pointer readings.
+April 8 shows Desktop 409, Mobile 205, Tablet 123, Watch 51 and total 788.
+The first run on `7303d229c` passed 22 checks after the input was restored.
+Clippy found a field order problem. The driver now follows the declared order.
+The separate run with the device changes on `cc35bea76` passed 11 local and 11 signed server checks on macOS.
+Strict Clippy and formatting passed on this source.
+The combined comparison with the regional and rounded charts remains separate.

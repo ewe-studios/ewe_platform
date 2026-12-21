@@ -1535,3 +1535,13 @@ Read all resting gradients before the first pointer move.
 Reading each gradient after the first move mixes resting and dimmed colors.
 The renderer snaps the four edges to device pixels and splits a rounded rectangle across paint masks.
 Match the edges and combine those masks to read each corner once.
+
+## Read all eight device stacks on 21 December 2026
+
+Counting 32 segments cannot detect a wrong segment value.
+The checks compare heights with the daily table and read the tooltip for each date.
+The isolated negative check used the device tests on `7303d229c`.
+Changing only the final Watch count to 52 gave a total of 789.
+Both modes rejected that reading. The first Desktop segment also revealed the changed scale.
+Its height was 222 divided by 789 instead of 222 divided by 788.
+Restoring the original input gave 51 and total 788.

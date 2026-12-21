@@ -428,3 +428,18 @@ Use the [individual chart options](https://github.com/longbridge/gpui-kit/blob/1
 6. Use optional desktop styles for plot insets, rounded fills and emphasis. Keep the shared defaults and Replay.
 7. Use the same bounds for paint and pointer input. Keep all measurements in the driver.
 8. Prove the failures before the corrections. Repeat the examples, guide checks and Replay in both desktop modes.
+
+## Read the eight device stacks on 21 December 2026
+
+Issue #2804 continues the approved review of card 12.
+Use the [stack reference](../../../design/explorer-review/reference/light/13-chart-page4.jpg),
+the [daily device table](../checks/04-acceptance/values.md#daily-devices) and
+the [Kit stack reading](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/stacked_bar_chart.rs#L198-L218).
+This check covers the device portion of [the regional comparison and the last day](../features/03-story.md).
+
+1. Keep the first eight dates in order. Compare all four segment heights, colors and readings for each date.
+2. Point to April 1. Read the four counts and the total of 428.
+3. Move to the last stack. Check Desktop 409, Mobile 205, Tablet 123, Watch 51 and total 788.
+4. Change the final Watch count in an isolated copy. Confirm that the checks detect the wrong amount.
+5. Restore the input. Check both desktop modes, the legend, pointer exit, keyboard navigation and Replay.
+6. Keep the regional and rounded bar comparisons separate.

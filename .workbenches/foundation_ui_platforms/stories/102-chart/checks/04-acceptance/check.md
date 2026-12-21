@@ -144,6 +144,8 @@ Open the visible Chart gallery in both desktop modes. Run these examples in the 
 
 | Example | Action | Expected result |
 |---|---|---|
+| `device_week` | Point to the eight bands from April 1 through April 8. | All 32 colored segments match the [daily counts](values.md#daily-devices). Each reading gives the date, four amounts and total. |
+| `device_last_stack` | Move from the first band to the last band. | The guide centers on April 8. Read Desktop 409, Mobile 205, Tablet 123, Watch 51 and total 788. |
 | `device_tooltip` | Point inside the April 1 band. | Read Apr 1, desktop 222, mobile 111, tablet 67, watch 28 and total 428 on separate lines. |
 | `device_band` | Point between the left edge and the center. | The guide stays at the center. All six lines remain visible. |
 | `device_exit` | Move from the band to the April 1 label. | The guide and the value box disappear. |
@@ -152,6 +154,10 @@ Open the visible Chart gallery in both desktop modes. Run these examples in the 
 Both sizes show April 1 through 8. The first column reaches 30 pixels on the wider card.
 Check each swatch and label against the card edges, heading, period, plot and other entries.
 The original Replay example checks 32 settled segments and alignment with Signups.
+Measure each colored segment as a fraction of the tallest stack.
+April 8 has the largest total of 788. Compare each fraction with its table count divided by 788.
+Check that segments touch and use the same horizontal center.
+Compare each column with the next one to check the date order.
 Compare the exact tooltip placement and the dashed guides separately with the Kit.
 
 ## Automotive pointer and keyboard checks

@@ -1,6 +1,6 @@
 //! Read the visible device stacks, pointer feedback and legend.
 use super::{plot_name, px, size, Example, SimulatedChart};
-use crate::chart::protocol::{DeviceKey, DeviceLegend, DeviceReading};
+use crate::chart::protocol::{DeviceKey, DeviceLegend, DeviceReading, DeviceSegment, DeviceStack};
 
 use gpui::{Bounds, Pixels};
 
@@ -20,14 +20,20 @@ impl SimulatedChart {
         &mut self,
         date_strip: bool,
     ) -> Result<DeviceReading, String> {
-        let plot = plot_name(Example::StackedBar);
         if !date_strip && !self.reveal_plot(Example::StackedBar)? {
             return Err("Device plot is outside the pane".into());
         }
+        self.point_inside_band("Apr-1", date_strip)
+    }
+    pub(super) fn inspect_last_stack(&mut self) -> Result<DeviceReading, String> {
+        self.point_inside_band("Apr-8", false)
+    }
+    fn point_inside_band(&mut self, date: &str, date_strip: bool) -> Result<DeviceReading, String> {
+        let plot = plot_name(Example::StackedBar);
         let points = self
             .host
-            .plot_mark_points(&plot, "chart-stacked-desktop-Apr-1")
-            .ok_or("No April 1 desktop segment")?;
+            .plot_mark_points(&plot, &format!("chart-stacked-desktop-{date}"))
+            .ok_or_else(|| format!("Missing desktop segment for {date}"))?;
         let a = points.first().ok_or("No desktop corner")?;
         let b = points.get(points.len() / 2).ok_or("No opposite corner")?;
         let center = (a.x + b.x) / 2.;
@@ -58,6 +64,63 @@ impl SimulatedChart {
                 .map(|p| f32::from(p.x - center))
                 .collect(),
         })
+    }
+    pub(super) fn device_week(&mut self) -> Result<Vec<DeviceStack>, String> {
+        if !self.reveal_plot(Example::StackedBar)? {
+            return Err("Device plot is outside the pane".into());
+        }
+        let plot = plot_name(Example::StackedBar);
+        let dates = self.axis_labels("chart-stacked", "tick");
+        let mut records = Vec::new();
+        let mut tallest = 0_f32;
+        let mut left = None;
+        for date in dates {
+            let key = date.replace(' ', "-");
+            let reading = self.point_inside_band(&key, false)?;
+            let mut parts = Vec::new();
+            let mut base = None;
+            let mut column = None;
+            let mut height = 0.;
+            for label in ["desktop", "mobile", "tablet", "watch"] {
+                let name = format!("chart-stacked-{label}-{key}");
+                let pts = self
+                    .host
+                    .plot_mark_points(&plot, &name)
+                    .ok_or_else(|| format!("No mark for {name}"))?;
+                let [start, _, end, _] = pts.as_slice() else {
+                    return Err(format!("Incomplete stack part {name}"));
+                };
+                let center = f32::from((start.x + end.x) / 2.);
+                let top = f32::from(end.y);
+                let bottom = f32::from(start.y);
+                let offset = center - *column.get_or_insert(center);
+                let gap = bottom - *base.get_or_insert(bottom);
+                base = Some(top);
+                height += bottom - top;
+                parts.push(DeviceSegment {
+                    height_fraction: bottom - top,
+                    color: self.host.plot_mark_color(&plot, &name),
+                    base_gap: gap,
+                    center_offset: offset,
+                });
+            }
+            tallest = tallest.max(height);
+            let x = column.ok_or("Missing band")?;
+            let advance = left.map(|prior: f32| x - prior);
+            left = Some(x);
+            records.push(DeviceStack {
+                date,
+                advance,
+                parts,
+                reading,
+            });
+        }
+        for record in &mut records {
+            for part in &mut record.parts {
+                part.height_fraction /= tallest;
+            }
+        }
+        Ok(records)
     }
     pub(super) fn inspect_device_legend(&mut self, narrow: bool) -> Result<DeviceLegend, String> {
         self.host
