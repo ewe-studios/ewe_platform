@@ -501,7 +501,31 @@ pub(crate) struct Styles {
     pub wide: std::cmp::Ordering,
     pub wick_centers: [f32; 2],
 }
+#[derive(Debug, PartialEq)]
+pub(crate) struct CashColumn {
+    pub reading: Option<String>,
+    pub accessible: bool,
+    pub origin: f32,
+    pub rise: f32,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct CashPlot {
+    pub width: f32,
+    pub dark: bool,
+    pub heading: Option<String>,
+    pub summary: Option<String>,
+    pub accessible: bool,
+    pub visible: bool,
+    pub columns: Vec<CashColumn>,
+}
+
 pub(crate) trait ChartGeometry: ChartPanel {
+    fn compare_cash_flow(
+        &mut self,
+        widths: [u16; 2],
+        toggle_theme: bool,
+    ) -> Result<Vec<[CashPlot; 2]>, String>;
     fn arrange_cards(&mut self, width: GalleryWidth) -> Result<Layout, String>;
     fn view_report(&mut self, year: AnnualReport) -> Result<Report, String>;
     fn browse_styles(&mut self) -> Result<Styles, String>;

@@ -217,6 +217,14 @@ fn identify(name: &str, suffix: &str) -> Option<Example> {
     .find(|item| example_name(*item) == key)
 }
 impl ChartGeometry for SimulatedChart {
+    fn compare_cash_flow(
+        &mut self,
+        widths: [u16; 2],
+        toggle_theme: bool,
+    ) -> Result<Vec<[crate::chart::protocol::CashPlot; 2]>, String> {
+        self.cash_flow(widths, toggle_theme)
+    }
+
     fn arrange_cards(&mut self, width: GalleryWidth) -> Result<Layout, String> {
         match width {
             GalleryWidth::Reference => self.change_width(1320.),

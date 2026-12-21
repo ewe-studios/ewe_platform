@@ -1741,3 +1741,11 @@ Both story checks and both visual reference checks pass.
 A window comparison of the final lettering remains open under #2804.
 
 All six annual caption checks pass in local and signed server mode on macOS.
+
+## Compare signed bars at the column break • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes [B3](stories/102-chart/checks/04-acceptance/check.md#check-the-shared-zero-line).
+- Local and signed server checks pass on the Mac at measured detail widths 607 and 608 in both themes.
+- All twelve bars share a zero line. January rises 9000. June and August fall 900 and 600.
+- Both readings preserve the summary, geometry and accessible names. The base and styled examples now have separate checks.
+- [Issue 2862](https://github.com/ewe-studios/ewe_platform/issues/2862) tracks sign colors and the legend separately.

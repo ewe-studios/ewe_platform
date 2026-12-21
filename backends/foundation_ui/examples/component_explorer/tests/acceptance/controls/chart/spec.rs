@@ -233,6 +233,18 @@ pub(super) fn replay_at_the_bottom<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.then_the_last_card_keeps_its_position_and_values();
 }
 
+pub(super) fn cash_flow_at_both_widths<D: super::protocol::ChartGeometry>(
+    mut chart: GallerySteps<D>,
+) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.when_i_compare_cash_flow_across_the_column_break();
+    chart.then_surpluses_and_deficits_share_one_zero_line();
+    chart.when_i_change_theme_and_repeat_the_comparison();
+    chart.then_surpluses_and_deficits_share_one_zero_line();
+    chart.then_both_themes_preserve_cash_flow();
+}
+
 pub(super) fn chart_card_heights<D: super::protocol::ChartGeometry>(mut chart: GallerySteps<D>) {
     chart.given_i_open_the_chart_detail();
     chart.when_i_resize_the_gallery(super::protocol::GalleryWidth::Kit);

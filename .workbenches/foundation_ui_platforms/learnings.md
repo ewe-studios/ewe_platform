@@ -1483,3 +1483,9 @@ Use the 953-point reference window and measure the main panel before setting its
 
 The shared Sankey check linked page 17 twice. The verifier counts each image link.
 Keep one image link and refer to it from the other steps.
+
+## One zero line for Net Cash Flow • 21 December 2026
+
+- The editable visits preview uses Monday and Adjustment. It cannot verify January, June or August in Net Cash Flow.
+- A test copy moved the deficit origin by two percent of the plot height. The summary stayed correct.
+- Both desktop modes detected a 5.28 pixel difference at width 607. Compare each origin before comparing lengths.

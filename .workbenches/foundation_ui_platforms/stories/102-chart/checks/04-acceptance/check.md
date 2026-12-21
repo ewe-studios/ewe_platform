@@ -56,7 +56,23 @@ This comparison checks source assertions. It does not record passing tests.
 | Missing | 0 |
 
 Both [base checks](../../features/01-base.md#independent-input-examples) now cover their examples.
-Check the styled example separately.
+The [styled check](../../plans/02-styled-component.md#compare-net-cash-flow-through-a-resize) covers the sign and placement of Net Cash Flow.
+
+### Check the shared zero line
+
+Run this command in the repository root.
+
+```sh
+cargo test --locked -p component_explorer --features desktop-headless-acceptance --test desktop_headless cash_flow_at_both_widths
+```
+
+Use the [monthly values](values.md#monthly-metrics) and [page 7](../../../../design/explorer-review/reference/light/13-chart-page7.jpg).
+Both desktop modes measure the detail pane at 607 and 608 pixels.
+The driver reveals Net Cash Flow, reads it twice, changes the theme and repeats both widths.
+Check the heading and the twelve amounts in the summary, labels and accessibility tree.
+Compare all twelve bars with the January scale. A surplus rises above zero. A deficit falls below zero.
+Reject a separate origin for June or August, even when the labels remain correct.
+Check the legend and sign colors separately.
 
 ### Read the base summaries
 

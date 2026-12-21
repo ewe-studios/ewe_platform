@@ -505,4 +505,5 @@ impl crate::chart::protocol::ChartGallery for SimulatedChart {
     }
 }
 
+mod cash_flow;
 mod geometry;

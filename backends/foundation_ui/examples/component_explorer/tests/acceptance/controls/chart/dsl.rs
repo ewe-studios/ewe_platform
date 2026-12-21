@@ -7,6 +7,7 @@ use super::protocol::{
 use super::protocol::{Guide, Layout, Preview, Profiles, Report, Signed, Styles};
 
 mod captions;
+mod cash_flow;
 mod ribbons;
 impl<D: ChartPanel> GallerySteps<D> {
     fn point_to_column(&mut self, reading: MonthlyReading) {
@@ -290,6 +291,7 @@ pub(crate) struct GallerySteps<D> {
     profiles: Vec<Profiles>,
     grid_palettes: Option<[super::protocol::GridPalette; 2]>,
     radar: Option<super::protocol::RadarCard>,
+    cash_flow: Vec<Vec<[super::protocol::CashPlot; 2]>>,
     signed: Option<Signed>,
     statements: Vec<super::protocol::IncomePage>,
     original_flows: Option<super::protocol::FlowReading>,
@@ -323,6 +325,7 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             profiles: Vec::new(),
             radar: None,
             grid_palettes: None,
+            cash_flow: Vec::new(),
             signed: None,
             statements: Vec::new(),
             original_flows: None,
