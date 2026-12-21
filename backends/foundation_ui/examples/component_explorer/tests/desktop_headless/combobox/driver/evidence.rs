@@ -98,17 +98,13 @@ impl Page {
             .as_ref()
             .expect("Page description observation")
     }
-    pub fn insets(&self, picker: Picker, sidebar_end: f32) -> (f32, f32) {
+    pub fn viewport_origin(&self) -> f32 {
+        self.viewport.as_ref().expect("Page viewport").bounds().x
+    }
+    pub fn insets(&self, picker: Picker) -> (f32, f32) {
         let frame = self.sections[&picker].frame.bounds();
-        (
-            frame.x - sidebar_end,
-            self.viewport
-                .as_ref()
-                .expect("Page viewport")
-                .bounds()
-                .right()
-                - frame.right(),
-        )
+        let viewport = self.viewport.as_ref().expect("Page viewport").bounds();
+        (frame.x - viewport.x, viewport.right() - frame.right())
     }
 }
 impl Gallery {

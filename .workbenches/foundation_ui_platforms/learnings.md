@@ -84,6 +84,10 @@ A 20 percent fill at 80 percent opacity gives a visible 16 percent fill.
 The draft loads artwork before it opens the simulated desktop. Its original compilation error did not recur.
 The simulated font puts the first Icons control at x288. Kit shows x307. Check both themes on the live Mac.
 
+## Shared sidebar on 21 December 2026
+
+Subtracting a fixed 255 from the frame position hides a one-point error. Measure the viewport origin and frame separately.
+
 ## Bubble desktop on 20 December 2026
 
 The editable preview changes its reaction count. Kit keeps both gallery counts fixed.
