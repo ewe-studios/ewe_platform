@@ -178,7 +178,7 @@ ewe_sandbox stop --host baremetal --name alpine-demo
 
 The guest reports kernel `6.1.155`. This example uses the verified preview catalog.
 Guest file uploads write into an already running sandbox.
-[Project deployment](../../../../specifications/100-sandbox-hosts-and-deployment/features/04-project-deployment/feature.md)
+[Project deployment](../../../../specifications/completed/100-sandbox-hosts-and-deployment/features/04-project-deployment/feature.md)
 plans one transfer of a client-local kernel and matching guest disk.
 The planned path supports any authenticated client, including another control plane through the public library.
 The client streams the files. The execution host verifies and stores them before it boots the guest.

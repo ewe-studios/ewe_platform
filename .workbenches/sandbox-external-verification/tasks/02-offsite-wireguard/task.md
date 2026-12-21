@@ -14,9 +14,9 @@ Confirm inbound traffic and authenticated sandbox management using saved credent
 
 ## Source
 
-- [Specification 100 Feature 02](../../../../specifications/100-sandbox-hosts-and-deployment/features/02-host-registration/feature.md)
-- [Cross-feature requirements](../../../../specifications/100-sandbox-hosts-and-deployment/requirements.md#acceptance-across-features)
-- [Offsite acceptance record](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#offsite-wireguard-acceptance-status)
+- [Specification 100 Feature 02](../../../../specifications/completed/100-sandbox-hosts-and-deployment/features/02-host-registration/feature.md)
+- [Cross-feature requirements](../../../../specifications/completed/100-sandbox-hosts-and-deployment/requirements.md#acceptance-across-features)
+- [Offsite acceptance record](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#offsite-wireguard-acceptance-status)
 - [Source workbench](../../../sandbox-agent-closure/WORKBENCH.md)
 - [WireGuard operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md)
 - [Intermittent reconnect issue #1794](https://github.com/ewe-studios/ewe_platform/issues/1794)

@@ -3,7 +3,7 @@
 ## 21 December 2026
 
 The owner transfers the two pending external proofs from the [sandbox closure workbench](../sandbox-agent-closure/progress.md).
-The current [Specification 100 acceptance record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#specification-100-acceptance-on-20-december-2026) documents earlier checks.
+The current [Specification 100 acceptance record](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#specification-100-acceptance-on-20-december-2026) documents earlier checks.
 
 | Task | State | Next action |
 | --- | --- | --- |

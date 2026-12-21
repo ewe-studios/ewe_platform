@@ -63,7 +63,7 @@ ssh -T operator@linux-host.example 'ewe_sandbox invite --endpoint https://192.0.
 Keep the invitation in the pipe. The registered client stores the verified host identity and its private credential.
 The command prints `windows client connected`. The final List omits `windows-check`.
 For a remote installation check, use the execution account's approved authenticated transport.
-[Native Windows verification](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification)
+[Native Windows verification](../../../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#native-windows-package-and-client-verification)
 
 ## Verify two hosts that use the same sandbox name
 

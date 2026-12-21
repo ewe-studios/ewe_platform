@@ -40,7 +40,7 @@ pub const NO_KEK_MESSAGE: &str = "no key encryption key (KEK) is available. Conf
     (2) a secret file at /run/secrets/agent-rpc-kek (Docker or Kubernetes secrets); \
     (3) a passphrase at a terminal; or (4) an explicit EnvironmentVariableKek with \
     allow_environment_variable = true. See \
-    specifications/83-agent-rpc-serving-system/features/08-key-protection-at-rest/key-protection.md";
+    specifications/completed/83-agent-rpc-serving-system/features/08-key-protection-at-rest/key-protection.md";
 
 /// One KEK source, as the native host configuration names it.
 #[derive(Debug, Clone)]

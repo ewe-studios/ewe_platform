@@ -160,7 +160,7 @@ bash scripts/sandbox/install-release.sh --tag RELEASE_TAG
 | `--verify-seconds N` | 120 | Maximum time for one OpenSSL check. |
 
 The owner selected the defaults in decision 2 of
-[specification 99](../specifications/99-vendored-firecracker-host/requirements.md).
+[specification 99](../specifications/completed/99-vendored-firecracker-host/requirements.md).
 
 ### Install a local signed archive
 
@@ -649,4 +649,4 @@ The installer limits are in the [options and limits](#options-and-limits) table.
 ## Related documents
 
 - [Releasing crates](releasing.md)
-- [Specification 99](../specifications/99-vendored-firecracker-host/requirements.md)
+- [Specification 99](../specifications/completed/99-vendored-firecracker-host/requirements.md)
