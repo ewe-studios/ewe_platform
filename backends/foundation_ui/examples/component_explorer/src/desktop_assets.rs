@@ -48,6 +48,11 @@ pub fn launch_assets() -> LaunchAssets {
         "Bubble/documentation-link",
         "https://gpui-kit.com/",
     )
+    .with_external_link(
+        "description-list-repository-value",
+        "DescriptionList/repository-value",
+        "https://github.com/longbridge/gpui-kit",
+    )
     .with_external_link("checkbox-terms-link", "terms", "https://github.com")
 }
 

@@ -371,6 +371,8 @@ fn apply_points<E: Styled>(
         "gap" => element.gap(size),
         "border-width" => element.border(size),
         "border-bottom-width" => element.border_b(size),
+        "border-right-width" => element.border_r(size),
+        "border-left-width" => element.border_l(size),
         "top-rule-width" => element.border_t(size),
         "border-radius" => element.rounded(size),
         "font-size" | "font-size-narrow" => element.text_size(size),

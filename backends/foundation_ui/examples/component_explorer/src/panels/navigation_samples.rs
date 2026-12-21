@@ -1,6 +1,7 @@
 //! Demonstrate desktop workspace controls with independent named state.
 
 mod accordion;
+mod disclosure;
 
 use std::num::NonZeroUsize;
 
@@ -43,6 +44,7 @@ use crate::document::{input_error, with_state, Document};
 )]
 pub(super) struct State {
     accordion: accordion::Gallery,
+    disclosures: disclosure::Gallery,
     preview_documents: bool,
     breadcrumb_selection: Option<Selection>,
     outer_open: bool,
@@ -70,6 +72,7 @@ impl Default for State {
     fn default() -> Self {
         Self {
             accordion: accordion::Gallery::default(),
+            disclosures: disclosure::Gallery::default(),
             preview_documents: false,
             breadcrumb_selection: None,
             outer_open: false,
@@ -158,6 +161,7 @@ impl Family for Navigation {
                 state.outer_open = false;
                 state.inner_open = false;
             }
+            ("Collapsible", command) => state.disclosures.toggle(command)?,
             ("Dock", "bottom") => {
                 let open = state.dock.group("bottom").is_some_and(DockGroup::is_open);
                 state.dock.set_open("bottom", !open);
@@ -255,6 +259,9 @@ fn render<const SERVER: bool>(
             return breadcrumb_gallery::<SERVER>(state, ctx, doc.locale().direction() == "rtl")
         }
         "Breadcrumb" => breadcrumb_preview::<SERVER>(state, ctx, doc.locale().direction() == "rtl"),
+        "Collapsible" if detail && surface == MountSurface::Native => {
+            return state.disclosures.render::<SERVER>()
+        }
         "Collapsible" => collapsible::<SERVER>(state, ctx),
         "Dock" => dock::<SERVER>(state, ctx, detail),
         "GridLayout" => grid::<SERVER>(state, ctx, detail),
@@ -268,7 +275,8 @@ fn render<const SERVER: bool>(
         "RevealTabFocus" => reveal::<SERVER>(state, detail),
         _ => unreachable!("An active navigation panel has a registered renderer"),
     };
-    let reset = detail.then(|| b::<SERVER>(key, "reset", foundation_i18n::text!(ctx, "Reset")));
+    let reset = (detail || key == "Collapsible")
+        .then(|| b::<SERVER>(key, "reset", foundation_i18n::text!(ctx, "Reset")));
     let id = sample_actions::name(key, "demo");
     foundation_ui_runtime::html! { <Stack id={id} spacing="8">{demo}{reset}</Stack> }
 }
@@ -1301,12 +1309,7 @@ pub(super) const PANELS: &[Panel] = &[
     Panel::new(
         "Collapsible",
         |ctx| foundation_i18n::text!(ctx, "Collapsible"),
-        |ctx| {
-            foundation_i18n::text!(
-                ctx,
-                "Open nested details and hide them when the workspace closes."
-            )
-        },
+        |ctx| foundation_i18n::text!(ctx, "An interactive element that expands/collapses."),
         "workspace-return",
         Category::Navigation,
         [render::<false>, render::<true>],
@@ -1425,6 +1428,9 @@ fn apply_navigation_field<const SERVER: bool, S>(
         ("Sidebar", "sidebar-settings-notifications"),
         ("Accordion", "accordion-switch"),
         ("Accordion", "accordion-checkbox"),
+        ("Collapsible", "collapsible-push"),
+        ("Collapsible", "collapsible-email"),
+        ("Collapsible", "collapsible-sms"),
         ("Dock", "dock-split-target"),
         ("Dock", "dock-explorer"),
         ("GridLayout", "grid-layout-target"),
@@ -1453,6 +1459,9 @@ fn apply_navigation_field<const SERVER: bool, S>(
             ("accordion-switch" | "accordion-checkbox", "change") => {
                 checked_input(&event.input_value)?;
             }
+            ("collapsible-push" | "collapsible-email" | "collapsible-sms", "change") => state
+                .disclosures
+                .set(source, checked_input(&event.input_value)?)?,
             ("dock-split-target", "tap") => {
                 state
                     .dock

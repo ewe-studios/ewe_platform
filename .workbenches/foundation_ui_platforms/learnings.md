@@ -13,6 +13,25 @@ The new script path separates this program from the previous one.
 Read the list when the build program runs. Track the list and the shell working directory.
 Compare every source path and byte after switching directories. A successful build alone cannot prove the match.
 
+## Collapsible desktop on 21 December 2026
+
+The old gallery count stopped at closing Profile. The next scenario also restores it with the child folder open.
+The preview and the detail use different controls. Address Workspace through the preview before opening the order example.
+A card can exist outside the viewport. Reveal the control and check its center before sending pointer input.
+
+## DescriptionList action steps on 21 December 2026
+
+Finding a later action can conceal an earlier result with no action.
+Check each scenario from start to finish. Require an action after setup and before each group of results.
+Read the file preview in a separate action. Opening the detail replaces the preview.
+
+## DescriptionList on 21 December 2026
+
+A file preview can pass ordering checks while the detail shows the wrong content. Open the visible card and check both views.
+Use platform text metrics for the [measured layout](stories/50-description-list/checks/04-acceptance/visuals.md). The Repository label sits below the Category label.
+The theme can specify the correct color while the host still paints blue. Check the rendered underline and the destination separately.
+Measure geometry in the driver. Keep expected positions and tolerances in the outcome steps.
+
 ## Checkbox desktop on 21 December 2026
 
 Issue #2849. The branch adds one icon. Its browser registration and the four shared entries have separate patches.

@@ -59,6 +59,7 @@ mod checkbox;
 mod checkbox_integration;
 #[path = "../acceptance/controls/clipboard/mod.rs"]
 mod clipboard;
+mod collapsible;
 #[path = "../integration/panels/collection_viewports_simulated_desktop.rs"]
 mod collection_viewports_integration;
 #[path = "../acceptance/workflows/collection_viewports/mod.rs"]
@@ -72,6 +73,7 @@ mod datatable_integration;
 mod date_picker;
 #[path = "../integration/panels/date_picker_simulated_desktop.rs"]
 mod date_picker_integration;
+mod description_list;
 mod detail_sidebar;
 #[path = "../acceptance/controls/dialog/mod.rs"]
 mod dialog;

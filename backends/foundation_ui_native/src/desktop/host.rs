@@ -2988,16 +2988,22 @@ fn element_content(
             };
         }
         if super::keyboard::has_class(node, "external-link") {
-            button = button
-                .role(Role::Link)
-                .p_0()
-                .border(px(0.))
-                .underline()
-                .text_color(gpui::rgb(if viewport.dark {
+            button = button.role(Role::Link).p_0().border(px(0.)).underline();
+            let keep = style::value(
+                node,
+                &surface.utilities,
+                "keep-button-palette",
+                viewport.dark,
+            ) == Some("true");
+            let explicit = style::value(node, &surface.utilities, "color", viewport.dark)
+                .and_then(|value| gpui::Rgba::try_from(value).ok());
+            if !keep || explicit.is_none() {
+                button = button.text_color(gpui::rgb(if viewport.dark {
                     0x009A_B6FF
                 } else {
                     0x0024_57C5
                 }));
+            }
         } else if super::keyboard::has_class(node, "breadcrumb-route") {
             button = button.role(Role::Link);
             if super::keyboard::has_class(node, "breadcrumb-muted")
