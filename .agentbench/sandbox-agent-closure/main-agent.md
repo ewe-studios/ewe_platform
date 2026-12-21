@@ -534,3 +534,7 @@ Root Cargo security run 50902885784 fails on four packages. Worker doctor_scope 
 ## 130 · active
 
 Worker doctor_scope checks 47 Cargo lock files at 9555e3626. Only the workspace lock lists Hickory. Sandbox release features exclude the optional embedded Deno runtime. This check covers manifests and locks only. Pull request 2910 includes all three records. Issue 447 stays open. Worker fix_doctor confirms that audit 50887156858 remains fourth. Earlier Windows job 157080642503 repeats the browser timeout from issue 2905. Dark Tower remains unavailable. Keep external checks pending.
+
+## 131 · active
+
+Worker doctor_scope checks six offline Cargo dependency trees at 5088e2ce4. Two Linux guest targets and four operator targets exclude all four affected versions. Operators select rustls-webpki 0.103.16. The separate linked Linux check covers its manifest and lock only. Master 9555e3626 differs in workspace dependencies. No binary inspection. Issue 447 remains open. Pull request 2910 has no failed checks. Worker fix_doctor confirms that audit 50887156858 remains fourth. Issues 2912 through 2916 track earlier macOS failures. Dark Tower remains unavailable. Keep external checks pending.
