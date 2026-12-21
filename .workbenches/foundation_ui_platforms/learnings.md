@@ -1736,3 +1736,20 @@ The draft can show `chart` while the catalog still uses `c`.
 The Chart link alone does not prove that the catalog removed Checkbox and Switch.
 Check the accepted query and the matching cards. Use the current field state for the next action.
 The simulated window belongs to its creating thread. Its driver runs the asynchronous scenario on that thread.
+
+### Separate annual account readings (#2885)
+
+The reference reserves caption space at the plot edges. It does not compare neighboring captions.
+Moving a whole label block preserves line order and spacing.
+A short account name can still collide with an amount in another column.
+Measure each line and keep the full account available on hover.
+A six-point side gap leaves 43.2 points on the narrowest plot. Even a zero gap cannot fit a 54-point reading.
+The proportional estimate fits most readings. Measure the adjacent size to account for rounded glyph widths.
+Use a bounded search to the nearest fitting hundredth of a point when the estimate needs correction.
+
+#### Measure the sign position after shaping (#2885)
+
+The 8-point Mac font needs 44.293 points for the largest change. The column has 43.2 points.
+Measure the start of the sign and the end of the arrow in the painted line.
+Only the excess advance comes from the space between them. Keep the 6-point distance from the node.
+Recheck the next larger size to catch unnecessary reductions on other lines.

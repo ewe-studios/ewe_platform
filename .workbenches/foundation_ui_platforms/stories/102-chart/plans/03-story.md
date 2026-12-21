@@ -590,9 +590,12 @@ The compact 2025 cost caption intersects the operating expense amount.
 1. Check both periods at the reference width, at 953 points and with 608 points of content.
 2. For #2883, keep both footer lines in view. Use the extra vertical space only when available.
 3. For #2884, interpolate each band horizontally between its node colors. Retain the hover opacity at both ends.
-4. For #2885, measure all label intersections. Abbreviate crowded names before shortening any number.
+4. For #2885, measure all label intersections. Abbreviate crowded names. Preserve every number, sign and decimal place.
 5. Keep every line, the original category and amount, and the node geometry. Retain the complete account name on hover.
 6. Repeat the compact checks after Replay. Compare both desktop modes and the captured images.
+   Compare [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg) and the 608-point panel in `chart-labels-2881/proof/panel608-local/light/components/Chart-05.png`.
+   Measure every pair of caption lines at all five plot widths. Keep every amount and every signed change complete.
+   Inspect all 26 accounts after Replay. Check their full names and amounts against the [annual tables](../checks/04-acceptance/values.md#fy-2025-flows).
 7. Measure each column against [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg) in both annual statements.
    Use the wide local and signed images under `chart-labels-2881/proof`.
    If each column sits at least four points too high, adjust the spaces before and after the plot.
@@ -669,3 +672,16 @@ Both sets of time labels start five to six points too low.
 4. Use `crates/story/src/stories/chart_story/chart_story.rs` lines 1205–1219 for Revenue vs Last Year.
 5. Draw 2024 before 2025. Keep the 2025 key first. Check both smooth curves and the full-width fades.
 6. Verify all three cards in both modes. Check the annual change guide, Replay and the native image separately.
+
+### Fit annual figures at the approved text sizes (#2885)
+
+Use [both statements on page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg) for the default size and node positions.
+The owner approves a smaller numeric line only when its complete text exceeds the available space.
+
+1. Measure each amount and signed change at 10 points in the active font.
+2. Keep 10 points when the line fits. Otherwise find the largest fitting size down to 8 points.
+3. Keep account names at 10 points. Keep the 12-point line spacing and six-point side gap.
+4. Check all five widths with the same typeface. Compare full text, paint size and available width.
+5. Repeat both periods with the platform font. Inspect every node after Replay.
+6. Keep the six-point gap beside the node. At the eight-point floor, reduce only the space after the arrow when necessary.
+   Measure that space from the painted glyphs. Preserve the arrow, sign, digits and percent symbol.

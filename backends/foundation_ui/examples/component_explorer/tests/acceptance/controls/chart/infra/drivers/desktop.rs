@@ -247,6 +247,15 @@ impl ChartPanel for SimulatedChart {
         Ok(readings)
     }
 
+    fn inspect_statement_accounts(&mut self) -> Result<Vec<PaintedTooltip>, String> {
+        let mut readings = Vec::new();
+        for report in [AnnualReport::Year2025, AnnualReport::Year2024] {
+            for item in IncomeItem::ALL {
+                readings.push(self.point_to_income(report, item)?);
+            }
+        }
+        Ok(readings)
+    }
     fn read_statements(&mut self) -> Result<Vec<crate::chart::protocol::IncomePage>, String> {
         self.appearances()
     }

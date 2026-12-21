@@ -69,6 +69,8 @@ macro_rules! chart_examples {
     ($server:literal) => {
         register_case!($server, Kit, annual_captions, annual_captions);
         register_case!($server, Kit, annual_narrow_captions, annual_narrow_captions);
+        register_case!($server, Kit, annual_numeric_fit, annual_numeric_fit);
+        register_case!($server, PlatformText, annual_platform_captions, annual_narrow_captions);
         register_case!($server, Kit, annual_replayed_captions, annual_replayed_captions);
         register_case!($server, Kit, cash_flow_colors, cash_flow_colors);
         register_case!($server, Default, cash_flow_at_both_widths, cash_flow_at_both_widths);

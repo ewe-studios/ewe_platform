@@ -2015,3 +2015,21 @@ Before the fix, the catalog accepted only `c` in all six rapid entry examples.
 The host now sends the latest draft after a successful reply to the same search field.
 Both desktop modes pass rapid typing, Tab, clear, the Calendar filter and return from Button on the Mac.
 Strict Clippy passes for the desktop libraries and the simulated desktop tests.
+
+### Compare annual account names and figures (#2885)
+
+All eight initial checks detect collisions across both delivery modes.
+The layout now compares neighboring figures before painting the account names.
+Check each name and amount on hover after Replay.
+The owner approves sizes from 8 through 10 points for overflowing numbers on 21 December.
+The first and last columns retain the six-point gap and 12-point line spacing.
+Check the active font before reducing a numeric line. Preserve every signed change.
+
+#### Annual figure checks on 21 December (#2885)
+
+The Mac passes 18 annual checks on the candidate based on `f15451c01`.
+Both delivery modes preserve the complete amounts, change signs and percentage precision.
+Both use the measured space after the arrow only when the 8-point figure exceeds its column.
+Strict lint and format checks pass.
+The separate gallery resize check reaches a two-point overrun in the Stepped Line note in both modes.
+The monthly chart correction tracks that result separately.

@@ -1231,6 +1231,24 @@ Repeat the checks at panel widths of 607 and 608 points. Check the last card in 
 Record clipped numbers, label collisions and any differences from the reference separately.
 A matching amount or tooltip alone cannot establish a visual match.
 
+#### Read the complete annual figures when the panel narrows
+
+For both statements on [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg), keep numbers, signs and precision.
+The owner approves this adjustment to the reference when a numeric line does not fit.
+Keep 10 points for every account name and every figure that fits.
+For an overflowing figure, use the largest fitting size from 8 through 10 points.
+Keep every node in place. Keep the full name and amount on hover.
+If the complete change still overflows at eight points, remove just the excess space after the arrow.
+Keep the arrow and all other characters. Retain the six-point gap beside the node.
+
+| Given | When | Then |
+| --- | --- | --- |
+| The 2025 Automotive amount fits at 10 points | I narrow the panel | I still read $82.06B at 10 points. |
+| The 2025 energy change needs 54 points at the default size | I give it 43.2 points of space | I read ▲ +26.62% at 8 points. |
+| A change fits between 8 and 10 points | I resize the panel | The complete change uses the largest size that fits. |
+| The eight-point change needs 44.293 points | I give it 43.2 points | The space after the arrow decreases by 1.093 points. |
+| The two 2024 accounts are close | I read the narrow statement after Replay | I can distinguish $17.45B from $1.27B. |
+
 ## Verbs (actions)
 
 | Behaviour | Trigger | Effect |

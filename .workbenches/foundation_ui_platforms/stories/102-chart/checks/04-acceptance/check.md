@@ -587,3 +587,70 @@ The light Desktop swatch at (986, 218) changes from `#466FED` to `#4180F2` after
 The converted native value is `#3C82F6`. The remaining pixel difference does not establish a different source blue.
 The dark card at (500, 210) measures `#0A0A0A` in Kit and `#171717` in Explorer after conversion.
 Kit inherits the dark background. Explorer sets `#171717` on `explorer-chart-case`.
+
+### Compare neighboring annual captions (#2885)
+
+Check [page 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg) at a window width of 1141 points.
+Compare the 953-point window and a 608-point panel. Replay both statements.
+Run `annual_narrow_captions` with the test font and `annual_platform_captions` with the platform font.
+Run `annual_numeric_fit` to check the three boundary examples at 10, 9.81 and 8 points.
+Use the desktop test font and the platform font. Inspect each account in the compact statements.
+The driver reads the painted boxes and reports every intersection. It records the tooltip for each account.
+Compare the 13 names and amounts per year, including both Other accounts.
+
+The original 385-point test plot had three overlapping pairs in 2025.
+The 291-point test plot had five pairs. The platform font had four.
+The reference also crowds Operating Income beside $77.73B and Cost Of Revenues beside $12.74B.
+Account names can end in an ellipsis. Keep each amount and every signed percentage complete.
+The 246-point plot has 43.2 points beside the outer nodes. The longest test percentage needs 54 points.
+Compare the same readings at plot widths of 300, 295 and 246 points.
+These plots offer 54, 53 and 43.2 points on each side, after the gap.
+Only an overflowing numeric line may use less than 10 points. It must use at least 8.
+Compare the actual size and advance width with the same text at full width.
+Keep all 63 lines across the two years. Check all 26 tooltips after Replay.
+
+#### Retain the Mac readings
+
+The tables use points [pt]. The test and platform fonts can have different glyph widths.
+A glyph is a visible character shape. An advance is the horizontal space a glyph takes.
+
+- [Column offsets](annual-measurements/final-compare.tsv) compare [page 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg) with the 11-point and four-point spacing at `8ca22bea9`.
+  Each offset is the median of the reference node centers minus the displayed centers in one column.
+  Negative values put the native node below the reference.
+  The image identifier uses the first 15 hexadecimal digits of the color crop digest.
+  Local and signed images agree. No column differs by more than 0.875 points.
+  These images precede the label adjustment.
+- [Numeric advances](annual-measurements/spacing.tsv) show 30 distinct measurements from both modes after the label adjustment.
+  The platform test uses the Mac system font. Each row includes the available width and the painted type size.
+  The last two columns give the original space and advance at that size before any space adjustment.
+  The independent Core Text measurement uses the same font, size and complete string.
+  The two modes agree within 0.002 points. The measured advances agree with Core Text within 0.006 points.
+
+The 8-point space normally takes 2.453125 points. Three readings exceed the available 43.2 points at that size.
+The owner approves reducing only the post-arrow space for these readings.
+
+| Visible change | Original width | Final space | Final width |
+| --- | ---: | ---: | ---: |
+| ▲ +26.62% | 44.293 | 1.360 | 43.2 |
+| ▼ -46.50% | 43.469 | 2.184 | 43.2 |
+| ▲ +13.28% | 43.270 | 2.384 | 43.2 |
+
+The driver reads the painted arrow and sign positions.
+It shapes the original text at the painted size. It also measures the next larger hundredth of a point.
+The checks compare the removed space with the overflow. A fitting line retains its original space.
+
+### Annual regression results on 21 December (#2885)
+
+The initial eight cases reproduce the label collisions on `5e7903112`.
+The first adjustment passes 16 of 18 annual checks. Both platform font checks expose excess width at 8 points.
+After the space adjustment, all 18 annual checks pass on the candidate based on `ed2c8b8cc`.
+The final candidate based on `f15451c01` adds permanent measurements and removes temporary output.
+It passes the following nine examples in both local and signed desktop modes.
+
+- `annual_platform_captions`, `annual_numeric_fit`, `annual_narrow_captions`
+- `annual_captions`, `annual_replayed_captions`, `replay_at_the_final_pair`
+- `trace_automotive`, `leave_for_ribbon`, `switch_automotive`
+
+The separate `narrow_the_gallery` checks fail outside the annual examples.
+The updated area checks expose a two-point overrun on the Stepped Line note in both modes.
+The counts above exclude these two checks.

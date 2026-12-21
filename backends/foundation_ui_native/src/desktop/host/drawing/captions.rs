@@ -1,4 +1,6 @@
 //! Fit side columns to the measured text and keep each ribbon on its node.
+mod placement;
+
 use super::{
     drawing_tint, flow::Node, guide::Guides, project, DesktopNode, DrawingCommand, DrawingMark,
     Surface,
@@ -116,44 +118,36 @@ impl Labels {
         cx: &mut App,
     ) {
         let opacity = f32::from(paint_width) / f32::from(bounds.size.width).max(f32::EPSILON);
-        for item in &self.items {
-            let Some(rect) = item.node.painted.get() else {
-                continue;
-            };
-            let center = rect.center();
-            let gap = px(6.);
-            let side = item.node.side();
-            let available = match side {
-                Side::Left => rect.left() - bounds.left() - gap,
-                Side::Right => bounds.right() - rect.right() - gap,
-                Side::Above => (center.x - bounds.left()).min(bounds.right() - center.x) * 2.,
-            };
-            let height = item.lines.iter().fold(px(0.), |sum, _| sum + px(12.));
-            let mut y = match side {
-                Side::Above => rect.top() - height - px(2.),
-                _ => (center.y - height / 2.)
-                    .min(bounds.bottom() - height)
-                    .max(bounds.top()),
-            };
+        for block in placement::arrange(&self.items, bounds, window) {
+            let item = block.caption;
+            let mut y = block.top;
             for (kind, text, ink) in &item.lines {
+                let available = if *kind == "name" {
+                    block.name_width
+                } else {
+                    block.available
+                };
                 let color = if opacity >= 1. {
                     *ink
                 } else {
                     u32::from(rgba(*ink).opacity(opacity))
                 };
-                let Some((actual, line)) = fitted(text, color, available, window) else {
-                    continue;
+                let (actual, line) = if *kind == "name" {
+                    let Some(label) = fitted(text, color, available, window) else {
+                        continue;
+                    };
+                    label
+                } else {
+                    (text.clone(), figure(text, color, available, window))
                 };
                 #[cfg(not(feature = "desktop-headless-tests"))]
-                let _ = (kind, actual);
-                let x = match side {
-                    Side::Left => rect.left() - gap - line.width(),
-                    Side::Right => rect.right() + gap,
-                    Side::Above => center.x - line.width() / 2.,
-                };
+                let _ = actual;
+                let x = block.left(line.width());
                 let origin = point(x, y);
                 y += px(12.);
-                if let Err(error) = line.paint(origin, px(10.), TextAlign::Left, None, window, cx) {
+                if let Err(error) =
+                    line.paint(origin, line.font_size, TextAlign::Left, None, window, cx)
+                {
                     tracing::warn!(stage=%item.id,%error,"Cannot paint flow label");
                     continue;
                 }
@@ -163,11 +157,7 @@ impl Labels {
                     super::PaintedMark {
                         stroke: gpui::Pixels::default(),
                         gradient: None,
-                        points: vec![
-                            origin,
-                            point(x + line.width(), origin.y),
-                            point(x + line.width(), origin.y + px(10.)),
-                        ],
+                        points: caption_points(origin, &line, *kind == "change"),
                         color: Some(color),
                         tooltip: Some(actual),
                         paint_width,
@@ -176,6 +166,25 @@ impl Labels {
             }
         }
     }
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+fn caption_points(
+    origin: gpui::Point<Pixels>,
+    line: &ShapedLine,
+    change: bool,
+) -> Vec<gpui::Point<Pixels>> {
+    let end = origin.x + line.width();
+    let mut points = vec![
+        origin,
+        point(end, origin.y),
+        point(end, origin.y + line.font_size),
+    ];
+    if let (true, Some(space)) = (change, line.text.find(' ')) {
+        points.push(point(origin.x + line.x_for_index(space), origin.y));
+        points.push(point(origin.x + line.x_for_index(space + 1), origin.y));
+    }
+    points
 }
 
 pub(super) enum Side {
@@ -205,7 +214,81 @@ fn fitted(
         prefix = &prefix[..last];
     }
 }
+// Only a numeric line may change size. Keep the same row pitch and all digits.
+fn figure(text: &str, ink: u32, available: Pixels, window: &mut Window) -> ShapedLine {
+    let natural = shape(text, ink, window);
+    if natural.width() <= available + px(0.001) {
+        return natural;
+    }
+    // Start with the proportional estimate in hundredths of a point. Test the
+    // adjacent size first. Only rounded advances need a wider search.
+    let mut low = 800_f32;
+    let mut high = 999_f32;
+    let mut probe = (1000. * f32::from(available) / f32::from(natural.width()))
+        .floor()
+        .clamp(low, high);
+    let mut best = None;
+    let mut first = true;
+    while low <= high {
+        let line = shape_at(text, ink, px(probe / 100.), window);
+        let fits = line.width() <= available + px(0.001);
+        if fits {
+            best = Some(line);
+            low = probe + 1.;
+        } else {
+            high = probe - 1.;
+        }
+        probe = match (first, fits) {
+            (true, true) => low,
+            (true, false) => high,
+            _ => low.midpoint(high).floor(),
+        };
+        first = false;
+    }
+    best.unwrap_or_else(|| fit_separator(shape_at(text, ink, px(8.), window), available))
+}
+
+// Keep the cached layout unchanged. Move the signed value as a unit, preserving
+// glyph identities and every advance except the space following the arrow.
+fn fit_separator(mut line: ShapedLine, available: Pixels) -> ShapedLine {
+    let Some(space) = line.text.find(' ') else {
+        return line;
+    };
+    let gap = line.x_for_index(space + 1) - line.x_for_index(space);
+    let excess = line.width() - available;
+    let shift = excess.min(gap.max(px(0.)));
+    if shift < excess {
+        tracing::warn!(
+            ?available,
+            "The column cannot fit the numeric glyphs at eight points"
+        );
+    }
+    let mut runs = line.runs.clone();
+    for run in &mut runs {
+        let mut glyphs = std::mem::take(&mut run.glyphs).into_vec();
+        for glyph in &mut glyphs {
+            if glyph.index > space {
+                glyph.position.x -= shift;
+            }
+        }
+        run.glyphs = gpui::ShapedGlyphs::from_vec(glyphs);
+    }
+    *line = std::sync::Arc::new(gpui::LineLayout {
+        font_size: line.font_size,
+        width: line.width() - shift,
+        ascent: line.ascent,
+        descent: line.descent,
+        runs,
+        len: line.len(),
+    });
+    line
+}
+
 fn shape(text: &str, ink: u32, window: &mut Window) -> ShapedLine {
+    shape_at(text, ink, px(10.), window)
+}
+
+fn shape_at(text: &str, ink: u32, font_size: Pixels, window: &mut Window) -> ShapedLine {
     let run = TextRun {
         len: text.len(),
         font: window.text_style().font(),
@@ -216,7 +299,7 @@ fn shape(text: &str, ink: u32, window: &mut Window) -> ShapedLine {
     };
     window
         .text_system()
-        .shape_line(text.to_owned().into(), px(10.), &[run], None)
+        .shape_line(text.to_owned().into(), font_size, &[run], None)
 }
 
 #[derive(Default)]

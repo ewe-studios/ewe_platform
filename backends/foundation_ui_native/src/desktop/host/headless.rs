@@ -169,6 +169,23 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Shape a label at its requested size before clipping or spacing adjustments.
+    pub fn shape_plot_text(&mut self, text: &str, point_size: Pixels) -> gpui::ShapedLine {
+        self.0.update(|_, window, _| {
+            let run = gpui::TextRun {
+                len: text.len(),
+                font: window.text_style().font(),
+                color: gpui::black(),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            window
+                .text_system()
+                .shape_line(text.to_owned().into(), point_size, &[run], None)
+        })
+    }
+
     /// Read the text painted at a named chart label after width fitting.
     #[must_use]
     pub fn painted_plot_label(&self, plot: &str, label: &str) -> Option<String> {

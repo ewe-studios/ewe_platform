@@ -346,6 +346,13 @@ pub(crate) struct FlowReading {
 
 #[derive(Debug, PartialEq)]
 pub(crate) struct AccountLabel {
+    pub arrow_gap: Option<f32>,
+    pub removed_space: Option<f32>,
+    pub overflow: f32,
+    pub next_width: f32,
+    pub point_size: f32,
+    pub width: f32,
+    pub available: f32,
     pub text: String,
     pub ink: u32,
     pub rect: [f32; 4],
@@ -357,6 +364,7 @@ pub(crate) struct AccountLines {
 }
 #[derive(Debug, PartialEq)]
 pub(crate) struct IncomePage {
+    pub intersections: Vec<(String, String)>,
     pub column_centers: Vec<f32>,
     pub visual_order: Vec<IncomeItem>,
     pub row_gaps: Vec<f32>,
@@ -368,6 +376,7 @@ pub(crate) struct IncomePage {
 
 pub(crate) trait ChartPanel: ChartGallery {
     fn grid_readings(&mut self) -> Result<Vec<GridReading>, String>;
+    fn inspect_statement_accounts(&mut self) -> Result<Vec<PaintedTooltip>, String>;
     fn read_statements(&mut self) -> Result<Vec<IncomePage>, String>;
     fn read_compact_statements(&mut self) -> Result<Vec<IncomePage>, String>;
     fn replay_statements(&mut self) -> Result<Vec<IncomePage>, String>;

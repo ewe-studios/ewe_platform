@@ -786,6 +786,16 @@ pub(super) fn annual_narrow_captions<D: ChartPanel>(mut chart: GallerySteps<D>) 
     chart.then_the_captions_stay_inside_each_plot();
     chart.when_i_replay_the_statements();
     chart.then_the_same_compact_captions_return();
+    chart.when_i_point_to_every_compact_account();
+    chart.then_the_readings_identify_each_account_and_amount();
+}
+
+pub(super) fn annual_numeric_fit<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.then_chart_opens();
+    chart.when_i_reduce_the_statement_width();
+    chart.then_the_energy_change_uses_the_largest_fitting_size();
 }
 
 pub(super) fn annual_replayed_captions<D: ChartPanel>(mut chart: GallerySteps<D>) {
