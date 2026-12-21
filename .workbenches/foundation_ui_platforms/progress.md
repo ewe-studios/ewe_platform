@@ -66,6 +66,10 @@ All three Calendar frames match the reference dimensions in both simulated theme
 All 91 Calendar Explorer checks pass. Both desktop windows connect to the rebuilt server on port 8191.
 The Mac is locked. Compare both themes in the live windows when the Mac is available.
 
+## Button icons on 21 December 2026
+
+The [Button checks](stories/02-button/checks/04-acceptance/icons-desktop.md) pass all 275 registrations on the Mac. The reference check uses platform fonts.
+
 ## Workspace recovery on 21 December 2026
 
 The [Workspace proposal](checks/workspace-recovery/STORY.md) maps 22 desktop registrations to three historical scenarios. It preserves the Dropdown Button story.

@@ -143,6 +143,7 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
     ) -> Self {
         Self::open_fixture(
+            TestApp::new(),
             view,
             core,
             viewport,
@@ -161,6 +162,7 @@ impl HeadlessDesktop {
         lookup: impl Fn(&str) -> Option<Arc<std::path::Path>> + 'static,
     ) -> Self {
         Self::open_fixture(
+            TestApp::new(),
             view,
             core,
             viewport,
@@ -179,6 +181,7 @@ impl HeadlessDesktop {
         launch: &LaunchAssets,
     ) -> Self {
         Self::open_fixture(
+            TestApp::new(),
             view,
             core,
             viewport,
@@ -199,6 +202,7 @@ impl HeadlessDesktop {
         let utilities = Rc::new(theme.native_style_values());
         drop(theme);
         Self::open_fixture(
+            TestApp::new(),
             view,
             core,
             viewport,
@@ -218,9 +222,37 @@ impl HeadlessDesktop {
         launch: &LaunchAssets,
         local: bool,
     ) -> Self {
+        Self::open_launch_in(TestApp::new(), view, core, viewport, theme, launch, local)
+    }
+
+    /// Mount a simulated window that measures text with the operating system's fonts.
+    /// Use this for reference layouts that depend on the actual width of each glyph.
+    #[must_use]
+    pub fn open_with_launch_and_platform_text(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        theme: GeneratedTheme,
+        launch: &LaunchAssets,
+        local: bool,
+    ) -> Self {
+        let app = TestApp::with_text_system(gpui_platform::current_text_system());
+        Self::open_launch_in(app, view, core, viewport, theme, launch, local)
+    }
+
+    fn open_launch_in(
+        app: TestApp,
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        theme: GeneratedTheme,
+        launch: &LaunchAssets,
+        local: bool,
+    ) -> Self {
         let utilities = Rc::new(theme.native_style_values());
         drop(theme);
         let mut host = Self::open_fixture(
+            app,
             view,
             core,
             viewport,
@@ -247,10 +279,19 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
         capacity: NonZeroUsize,
     ) -> Self {
-        Self::open_fixture(view, core, viewport, None, capacity, Rc::default())
+        Self::open_fixture(
+            TestApp::new(),
+            view,
+            core,
+            viewport,
+            None,
+            capacity,
+            Rc::default(),
+        )
     }
 
     fn open_fixture(
+        mut app: TestApp,
         view: DesktopView,
         core: Option<Arc<NativeCore>>,
         viewport: Size<Pixels>,
@@ -260,7 +301,6 @@ impl HeadlessDesktop {
     ) -> Self {
         let requests = Rc::new(RefCell::new(Vec::new()));
         let recorded = Rc::clone(&requests);
-        let mut app = TestApp::new();
         app.update(bind_focus_keys);
         let bounds = Bounds::new(point(px(0.0), px(0.0)), viewport);
         let mut window = app.open_window_with_options(
