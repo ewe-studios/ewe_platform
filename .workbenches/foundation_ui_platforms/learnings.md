@@ -1,5 +1,17 @@
 # Findings
 
+## Clipboard desktop on 21 December 2026
+
+Issue #2843 exposed twelve out-of-order examples. Checking only the names of the steps missed seven absent phases and five misplaced steps.
+
+A property refresh cannot add a notification child. Mount the notice first, then refresh its visibility and text.
+The clipboard reader combined an empty text entry and a missing entry. Read the typed string to distinguish these results.
+Count copy requests separately from writes. The rejecting fixture sends one request and writes nothing.
+Issue 2841 separates empty text from a missing clipboard entry.
+Issue 2842 concerns accessibility snapshots. Each snapshot uses a new clock.
+Transfer the remaining notification time to that clock. Never restart the timer on the active display.
+The application preview and gallery use separate value providers. Preserve spaces and accents in both.
+
 ## Carousel driver review on 21 December 2026
 
 An attempt to focus a control can change the result of a later check. Read its enabled state directly.

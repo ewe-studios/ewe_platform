@@ -798,6 +798,7 @@ fn desktop_panel_detail<const SERVER: bool>(
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Clipboard"
     ) {
         (
             "explorer-detail-header kit-confirm-header",
@@ -822,7 +823,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         let viewport = if matches!(
             panel.key,
-            "Bubble" | "Button" | "Calendar" | "Carousel" | "Combobox"
+            "Bubble" | "Button" | "Calendar" | "Carousel" | "Combobox" | "Clipboard"
         ) {
             "explorer-results explorer-detail-viewport reveal-tab-focus"
         } else {
@@ -837,7 +838,10 @@ fn desktop_panel_detail<const SERVER: bool>(
             </Scroll>
         }
     };
-    let full_width_description = matches!(panel.key, "Breadcrumb" | "Carousel" | "Combobox");
+    let full_width_description = matches!(
+        panel.key,
+        "Breadcrumb" | "Carousel" | "Combobox" | "Clipboard"
+    );
     let back_class = if full_width_description {
         format!("{back_class} breadcrumb-back")
     } else {
@@ -1025,6 +1029,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Clipboard"
             | "Tag"
             | "Tooltip"
             | "Kbd"

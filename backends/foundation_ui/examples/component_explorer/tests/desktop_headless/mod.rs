@@ -59,7 +59,6 @@ mod chart_simulated_desktop;
 mod checkbox;
 #[path = "../integration/panels/checkbox_simulated_desktop.rs"]
 mod checkbox_integration;
-#[path = "../acceptance/controls/clipboard/mod.rs"]
 mod clipboard;
 #[path = "../integration/panels/collection_viewports_simulated_desktop.rs"]
 mod collection_viewports_integration;

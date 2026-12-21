@@ -14,6 +14,7 @@ pub const MEDIA_FILES: &[&str] = &[
     "info.svg",
     "bell.svg",
     "check.svg",
+    "copy.svg",
     "sun.svg",
     "asterisk.svg",
     "sdk.svg",

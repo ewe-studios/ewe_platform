@@ -1,5 +1,17 @@
 # Progress
 
+## Clipboard desktop on 21 December 2026
+
+Issue #2843 adds explicit setup and action steps. All 28 Clipboard examples now follow Given, When and Then in order.
+
+The [Clipboard examples](stories/46-clipboard/checks/04-acceptance/check.md) now include Copy value and the editable address.
+The preview keeps the project file and Reset. Each copy button has its own two-second check.
+The server and local tests use an isolated clipboard and a simulated clock.
+The desktop suite passed 27 cases in each mode and one rejected-action case. It skipped no cases.
+Exactly one announcement remained at 4999 milliseconds. It disappeared at 5000 milliseconds without an extra write.
+The [verification record](stories/46-clipboard/checks/04-acceptance/check.md) covers issues 2838, 2839, 2841 and 2842.
+Live capture and a dark reference comparison remain open.
+
 ## Carousel driver review on 21 December 2026
 
 All 112 Carousel checks pass in the simulated desktop. The [step map](stories/101-carousel/checks/04-acceptance/steps.tsv) covers all 56 scenarios.
