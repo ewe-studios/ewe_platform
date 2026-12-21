@@ -68,6 +68,9 @@ macro_rules! annual_reports {
 macro_rules! chart_examples {
     ($server:literal) => {
         register_case!($server, Default, chart_card_heights, chart_card_heights);
+        register_case!($server, Kit, visitors_series, visitors_series);
+        register_case!($server, Kit, visitors_guide, visitors_guide);
+        register_case!($server, Kit, visitors_guide_april_first, visitors_guide_april_first);
         register_case!($server, Kit, replay, replay);
         register_case!($server, Tall, replay_at_the_final_pair, replay_at_the_final_pair);
         register_case!($server, Default, replay_at_the_bottom, replay_at_the_bottom);

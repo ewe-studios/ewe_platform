@@ -1599,3 +1599,10 @@ Issue 2804 remains open for the remaining chart data, layout and interactions.
 The chart gallery uses 400-point cards and 16-point insets.
 The [row and Replay checks](stories/102-chart/checks/04-acceptance/replay.md) measure all 38 cards.
 Both statement plots now fit the 900-point window. Issue 2804 remains open for other chart differences.
+
+## Visitors data review on 21 December 2026
+
+The [38-card review](stories/102-chart/checks/04-acceptance/data-review.md) finds seven matching inputs and 31 data differences.
+Both desktop modes reproduce the missing legend and single-point guide before the correction.
+The revised checks compare both series on all 91 dates. Issue 2804 stays open.
+All six Visitors checks pass on the simulated Mac desktop, including both April 1 and May 16 in both modes.

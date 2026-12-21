@@ -103,3 +103,18 @@ The earlier 1320 × 900 check sees only the last card's lower edge.
 3. Give each plot its own space. Retain complete readings for assistive technology and keep titles and captions visible.
 4. Verify the final plots, toolbar and scroll position across Replay at heights 900 and 1399 in both delivery modes.
 5. Check the 1141-point reference and the column changes at list widths 608, 904 and 1200.
+
+## Visitors series and data review on 21 December 2026
+
+[Light opening](../../../design/explorer-review/reference/light/13-chart.jpg) · [Dark opening](../../../design/explorer-review/reference/dark/13-chart.jpg) · [Approved table](../checks/04-acceptance/values.md#daily-devices) · [Kit source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L520-L549)
+
+The [gallery order](../features/03-story.md#read-all-38-chart-cards-in-order) identifies each of the 38 cards.
+The [opening example](../features/03-story.md#scenario-reference-1) uses 91 days. Compare each curve with the independent daily table.
+On May 16 Desktop reads 338 and Mobile reads 169. [Point at that date](../features/03-story.md#scenario-reference-2) to compare both values.
+
+1. Audit each card against its linked data and identify remaining differences.
+2. Retain the original daily fixture. Read its desktop and mobile sequences from the same zero baseline.
+3. Compare all dates, curve heights, two legend colors, the date interval and the change between the last two weeks.
+4. Add optional area strokes and fill opacity. Keep existing charts unchanged unless they request those styles.
+5. Add an optional shared date guide. Show both dots and both readings without summing them.
+6. Check local and signed desktop behavior. Keep the editable visits preview independent.

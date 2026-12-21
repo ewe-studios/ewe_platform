@@ -166,7 +166,33 @@ pub(crate) struct Weeks {
     pub distinct: bool,
     pub unchanged: Option<bool>,
 }
+pub(crate) struct Curve {
+    pub label: Option<String>,
+    pub swatch: Option<u32>,
+    pub stroke: Option<u32>,
+    pub fill: Option<u32>,
+    pub fade: Option<u32>,
+    pub relative_heights: Vec<f32>,
+}
+pub(crate) struct DailyVisits {
+    pub desktop: Curve,
+    pub mobile: Curve,
+    pub ticks: Vec<String>,
+    pub title: Option<String>,
+    pub period: Option<String>,
+    pub trend: Option<String>,
+    pub icon: Option<String>,
+    pub note: Option<String>,
+    pub follows: bool,
+}
+pub(crate) struct VisitorGuide {
+    pub heights: Vec<f32>,
+    pub horizontal_spread: f32,
+    pub tooltip: String,
+}
 pub(crate) trait ChartPanel: ChartGallery {
+    fn daily_visits(&mut self) -> Result<DailyVisits, String>;
+    fn inspect_visits(&mut self, date: &str) -> Result<VisitorGuide, String>;
     fn replay_control(&mut self) -> Option<ReplayControl>;
     fn settle(&mut self, chart: Example, motion: Motion) -> Result<ReplayFrame, String>;
     fn replay(&mut self, chart: Example) -> Result<ReplayFrame, String>;

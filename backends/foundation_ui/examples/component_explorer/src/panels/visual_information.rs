@@ -1101,9 +1101,28 @@ fn visitors_card() -> Html {
     let visitors = CartesianChart::new("chart-area-stacked", "Visitors", dates)
         .with_smoothing()
         .with_gradient()
+        .with_area_palette(vec![0x3b82_f673, 0x1d4e_d873])
         .area(&[desktop, mobile], false)
         .expect("Draw daily visits for both devices");
-    chart_card("area-stacked", visitors)
+    let week = |slice: &[Day]| {
+        slice
+            .iter()
+            .map(|day| day.desktop + day.mobile)
+            .sum::<u32>()
+    };
+    let latest = days.len() - 7;
+    let previous = week(&days[latest - 7..latest]);
+    let drop = 100. * (1. - f64::from(week(&days[latest..])) / f64::from(previous));
+    let ticks = days.iter().skip(7).step_by(8).map(|day| day.date.clone());
+    chart_card::daily(
+        visitors,
+        ticks,
+        format!("Trending down by {drop:.1}% this week"),
+        format!(
+            "{}K visitors over the last three months",
+            (week(&days) + 500) / 1000
+        ),
+    )
 }
 
 fn traffic_card(key: &str, title: &str, tuesday: u32) -> Html {

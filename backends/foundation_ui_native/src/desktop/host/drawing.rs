@@ -19,6 +19,7 @@ pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
 pub(super) struct PaintedMark {
     pub(super) points: Vec<Point<Pixels>>,
     pub(super) color: Option<u32>,
+    pub(super) tooltip: Option<String>,
     pub(super) paint_width: Pixels,
 }
 
@@ -97,6 +98,7 @@ pub(super) fn render(
                                     PaintedMark {
                                         points,
                                         color: Some(color),
+                                        tooltip: None,
                                         paint_width: mask
                                             .map_or(bounds.size.width, |m| m.bounds.size.width),
                                     },
@@ -109,18 +111,12 @@ pub(super) fn render(
                     }
                 }
                 if let Some(datum) = selected.as_ref() {
-                    let position = project(bounds, datum.location);
-                    guide::paint(window, bounds, position, dark);
+                    let positions = guide::paint(window, bounds, datum, dark);
+                    #[cfg(not(feature = "desktop-headless-tests"))]
+                    drop(positions);
                     #[cfg(feature = "desktop-headless-tests")]
                     if let Some(name) = name.as_ref() {
-                        measured.borrow_mut().insert(
-                            (name.clone(), "$guide".into()),
-                            PaintedMark {
-                                points: vec![position],
-                                color: None,
-                                paint_width: bounds.size.width,
-                            },
-                        );
+                        record_guide(&measured, name, positions, datum, bounds.size.width);
                     }
                 }
             },
@@ -134,6 +130,25 @@ pub(super) fn render(
     } else {
         view.into_any_element()
     }
+}
+
+#[cfg(feature = "desktop-headless-tests")]
+fn record_guide(
+    measured: &PaintedPlots,
+    name: &str,
+    points: Vec<Point<Pixels>>,
+    datum: &guide::Datum,
+    paint_width: Pixels,
+) {
+    measured.borrow_mut().insert(
+        (name.to_owned(), "$guide".into()),
+        PaintedMark {
+            points,
+            color: None,
+            tooltip: Some(datum.label.clone()),
+            paint_width,
+        },
+    );
 }
 
 fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<u32> {

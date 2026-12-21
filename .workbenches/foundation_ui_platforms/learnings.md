@@ -1346,3 +1346,12 @@ The lower scroll limit can put a plot above the viewport. Check visibility befor
 The chart data table previously increased the Visitors card height to 6246 points.
 Keep a complete accessible alternative outside the visible drawing layout.
 A 15-point inset lets a second card fit at 607 points. Measure both insets at each column change.
+
+## Visitors guide on 21 December 2026
+
+A correct table does not prove that the user sees both curves or both values on a date.
+The earlier pointer guide picked one value by distance. A shared date guide needs both marks at the selected horizontal position.
+The desktop accessibility snapshot reconstructs the view without transient pointer state.
+Read the tooltip and both points from the same painted frame. Keep the table check independent.
+If archives share a target, refresh the build script and media list after the previous archive finishes its build.
+An earlier refresh can leave stale input paths in a queued build.

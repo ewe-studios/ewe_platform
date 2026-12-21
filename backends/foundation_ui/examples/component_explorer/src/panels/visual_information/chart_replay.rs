@@ -46,9 +46,14 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             "bar-right" | "bar-gradient-right" => "right",
             _ => "reveal",
         };
+        let guide = if id == "chart-area-stacked-plot" {
+            " shared-x-guide"
+        } else {
+            ""
+        };
         tree.attributes.push((
             "class".into(),
-            format!("draw-{kind} draw-cycle-{generation}").into(),
+            format!("draw-{kind} draw-cycle-{generation}{guide}").into(),
         ));
     }
     for child in &mut tree.children {

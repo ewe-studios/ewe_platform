@@ -22,12 +22,6 @@ fn caption<'a>(key: &str, title: &'a str) -> Caption<'a> {
             "$87604.0M of revenue, down 3.5% year over year",
             "How revenue flows into profit and expenses",
         ),
-        "area-stacked" => (
-            "Visitors",
-            "April – June 2025",
-            "Trending down by 19.4% this week",
-            "37K visitors over the last three months",
-        ),
         "pie" => (
             title,
             "June 2025",
@@ -87,8 +81,7 @@ fn name(node: &Html) -> Option<&str> {
         .map(|(_, value)| value.as_ref())
 }
 
-pub(super) fn chart_card(key: &str, mut sample: Html) -> Html {
-    let id = format!("chart-{key}-card");
+fn take_plot(sample: &mut Html, pixels: &str) -> Html {
     let plot = sample
         .children
         .iter()
@@ -100,7 +93,12 @@ pub(super) fn chart_card(key: &str, mut sample: Html) -> Html {
         .iter_mut()
         .find(|(key, _)| key.name() == Some("height"))
         .expect("The drawing has a height");
-    height.1 = "264".into();
+    height.1 = pixels.to_owned().into();
+    drawing
+}
+pub(super) fn chart_card(key: &str, mut sample: Html) -> Html {
+    let id = format!("chart-{key}-card");
+    let drawing = take_plot(&mut sample, "264");
     let summary = sample
         .children
         .iter()
@@ -151,4 +149,48 @@ pub(super) fn chart_card(key: &str, mut sample: Html) -> Html {
     };
     sample.children = body.children;
     foundation_ui_runtime::html! {<Stack id={id} class="explorer-chart-case">{sample}</Stack>}
+}
+
+pub(super) fn daily(
+    mut sample: Html,
+    dates: impl Iterator<Item = String>,
+    trend: String,
+    note: String,
+) -> Html {
+    let drawing = take_plot(&mut sample, "240");
+    let readings = std::mem::take(&mut sample.children);
+    let ticks = dates
+        .map(|date| {
+            let id = format!("visitor-tick-{}", date.replace(' ', "-"));
+            foundation_ui_runtime::html! {<Text id={id} class="visitor-tick">{date}</Text>}
+        })
+        .collect::<Vec<_>>();
+    let body = foundation_ui_runtime::html! {
+    <Stack>
+    <Stack axis="horizontal" align="center" class="visitor-header">
+    <Text id="chart-area-stacked-heading" class="chart-card-title">"Visitors"</Text>
+    <Stack axis="horizontal" class="visitor-legend" spacing="12">
+    <Stack axis="horizontal" align="center" spacing="6">
+    <Stack id="visitor-swatch-series" class="visitor-swatch visitor-desktop"/>
+    <Text id="visitor-label-series" class="visitor-key">"Desktop"</Text>
+    </Stack>
+    <Stack axis="horizontal" align="center" spacing="6">
+    <Stack id="visitor-swatch-mobile" class="visitor-swatch visitor-mobile"/>
+    <Text id="visitor-label-mobile" class="visitor-key">"Mobile"</Text>
+    </Stack>
+    </Stack>
+    </Stack>
+    <Text id="chart-area-stacked-period" class="chart-card-note">"April – June 2025"</Text>
+    {drawing}
+    <Stack axis="horizontal" class="visitor-axis"><Stack class="visitor-offset"/>{ticks}<Stack class="visitor-tail"/></Stack>
+    <Stack axis="horizontal" spacing="6" align="center">
+    <Text id="chart-area-stacked-finding" class="chart-card-finding">{trend}</Text>
+    <Image id="visitor-trend-icon" class="decorative-icon icon-tint visitor-danger" source="/explorer-media/trending-down.svg" width="16" height="16"/>
+    </Stack>
+    <Text id="chart-area-stacked-note" class="chart-card-note">{note}</Text>
+    <Stack class="chart-readings">{readings}</Stack>
+    </Stack>
+    };
+    sample.children = body.children;
+    foundation_ui_runtime::html! {<Stack id="chart-area-stacked-card" class="explorer-chart-case">{sample}</Stack>}
 }

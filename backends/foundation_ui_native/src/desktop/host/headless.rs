@@ -129,6 +129,18 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Read the tooltip that accompanies the guide in the last painted plot.
+    #[must_use]
+    pub fn painted_plot_tooltip(&self, plot: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), "$guide".into()))
+                .and_then(|mark| mark.tooltip.clone())
+        })
+    }
+
     /// Mount a verified view in the simulated platform.
     #[must_use]
     pub fn open(view: DesktopView, viewport: Size<Pixels>) -> Self {

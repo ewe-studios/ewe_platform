@@ -71,6 +71,7 @@ pub(super) fn area_gradient(
     mark: &DrawingMark,
     top: &[[f32; 2]],
     bottom: &[[f32; 2]],
+    opacity: Option<u32>,
 ) -> Vec<DrawingMark> {
     let interpolate = |i: usize, t: f32| {
         let [x, y] = top[i];
@@ -88,7 +89,10 @@ pub(super) fn area_gradient(
                 .collect::<Vec<_>>();
             polygon(
                 format!("{}-band-{index}", mark.name),
-                (mark.color & 0xffff_ff00) | (192 - 11 * u32::from(index)),
+                (mark.color & 0xffff_ff00)
+                    | opacity.map_or(192 - 11 * u32::from(index), |alpha| {
+                        alpha * u32::from(15 - index) / 15
+                    }),
                 0.,
                 &points,
             )

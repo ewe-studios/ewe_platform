@@ -82,6 +82,7 @@ pub struct CartesianChart {
     smooth: bool,
     dots: bool,
     gradient: bool,
+    area_palette: Vec<u32>,
     extent: f32,
 }
 
@@ -99,6 +100,7 @@ impl CartesianChart {
             smooth: false,
             dots: false,
             gradient: false,
+            area_palette: Vec::new(),
             extent: 1.,
         }
     }
@@ -121,6 +123,15 @@ impl CartesianChart {
     #[must_use]
     pub fn with_gradient(mut self) -> Self {
         self.gradient = true;
+        self
+    }
+
+    /// Use an opaque outline and the supplied fill for each area.
+    /// Each value stores red, green, blue and alpha bytes in this order.
+    /// A gradient fades from this alpha to zero at the baseline.
+    #[must_use]
+    pub fn with_area_palette(mut self, fills: Vec<u32>) -> Self {
+        self.area_palette = fills;
         self
     }
 
@@ -216,7 +227,9 @@ impl CartesianChart {
                         ]
                     })
                     .collect();
-                samples.extend(self.datum_marks(series, &tops, color(index)));
+                let fill = self.area_palette.get(index).copied();
+                let ink = fill.map_or_else(|| color(index), |c| c | 0xff);
+                samples.extend(self.datum_marks(series, &tops, ink));
                 let baseline = band
                     .iter()
                     .enumerate()
@@ -239,13 +252,36 @@ impl CartesianChart {
                     .collect::<Vec<_>>();
                 let mut area = polygon(
                     series.category.name.to_string(),
-                    color(index) & 0xffff_ffb0,
+                    fill.unwrap_or(ink & 0xffff_ffb0),
                     0.,
                     &points,
                 );
                 if self.gradient {
-                    samples.extend(variants::area_gradient(&area, &tops, &baseline));
+                    samples.extend(variants::area_gradient(
+                        &area,
+                        &tops,
+                        &baseline,
+                        fill.map(|c| c & 255),
+                    ));
                     area.color &= 0xffff_ff00;
+                }
+                if fill.is_some() {
+                    samples.push(DrawingMark {
+                        name: format!("{}-stroke", area.name),
+                        color: ink,
+                        stroke_width: 0.006,
+                        commands: tops
+                            .into_iter()
+                            .enumerate()
+                            .map(|(i, p)| {
+                                if i == 0 {
+                                    DrawingCommand::Move(p)
+                                } else {
+                                    DrawingCommand::Line(p)
+                                }
+                            })
+                            .collect(),
+                    });
                 }
                 area
             })

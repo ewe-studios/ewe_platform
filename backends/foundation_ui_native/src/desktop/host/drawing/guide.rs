@@ -16,6 +16,8 @@ pub(super) struct Datum {
     pub(super) name: String,
     pub(super) label: String,
     pub(super) location: [f32; 2],
+    ink: u32,
+    dots: Vec<([f32; 2], u32)>,
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -59,6 +61,7 @@ pub(super) struct Guides {
     candidates: Rc<Vec<Datum>>,
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     fit: DrawingFit,
+    shared_x: bool,
 }
 
 impl Guides {
@@ -74,6 +77,8 @@ impl Guides {
                     name: mark.name.clone(),
                     label: (*labels.get(mark.name.as_str())?).to_owned(),
                     location: mark_center(&mark.commands)?,
+                    ink: mark.color,
+                    dots: Vec::new(),
                 })
             })
             .collect::<Vec<_>>();
@@ -82,6 +87,7 @@ impl Guides {
             candidates: Rc::new(candidates),
             bounds: Rc::default(),
             fit: drawing.fit,
+            shared_x: super::super::super::keyboard::has_class(node, "shared-x-guide"),
         })
     }
 
@@ -91,10 +97,33 @@ impl Guides {
 
     pub(super) fn selected(&self, surface: &Surface) -> Option<Datum> {
         let choice = surface.plot_guides.get(&self.name)?;
-        self.candidates
+        let mut selected = self
+            .candidates
             .iter()
             .find(|datum| datum.name == choice.name)
-            .cloned()
+            .cloned()?;
+        if self.shared_x {
+            let mut parts = Vec::new();
+            for datum in self
+                .candidates
+                .iter()
+                .filter(|d| (d.location[0] - selected.location[0]).abs() < f32::EPSILON)
+            {
+                selected.dots.push((datum.location, datum.ink));
+                if let Some((series, detail)) = datum.label.split_once(" · ") {
+                    if let Some((date, value)) = detail.rsplit_once(": ") {
+                        if parts.is_empty() {
+                            parts.push(date.to_owned());
+                        }
+                        parts.push(format!("{series} {value}"));
+                        continue;
+                    }
+                }
+                parts.push(datum.label.clone());
+            }
+            selected.label = parts.join("\n");
+        }
+        Some(selected)
     }
 
     pub(super) fn attach(
@@ -142,10 +171,13 @@ impl Guides {
                     if !bounds.contains(&event.position) {
                         return;
                     }
-                    if let Some(nearest) = mouse_candidates.iter().min_by(|left, right| {
-                        distance(project(bounds, left.location), event.position)
-                            .total_cmp(&distance(project(bounds, right.location), event.position))
-                    }) {
+                    let separation = |d: &Datum| {
+                        distance(project(bounds, d.location), event.position, self.shared_x)
+                    };
+                    if let Some(nearest) = mouse_candidates
+                        .iter()
+                        .min_by(|left, right| separation(left).total_cmp(&separation(right)))
+                    {
                         if set_selection(surface, &mouse_name, nearest, Source::Pointer) {
                             cx.notify();
                         }
@@ -205,9 +237,10 @@ impl Guides {
 pub(super) fn paint(
     window: &mut gpui::Window,
     bounds: Bounds<Pixels>,
-    at: Point<Pixels>,
+    datum: &Datum,
     dark: bool,
-) {
+) -> Vec<Point<Pixels>> {
+    let at = project(bounds, datum.location);
     let color = if dark {
         gpui::rgba(0xE4EA_F4AA)
     } else {
@@ -216,7 +249,23 @@ pub(super) fn paint(
     let vertical = Bounds::new(point(at.x, bounds.top()), size(px(1.0), bounds.size.height));
     let horizontal = Bounds::new(point(bounds.left(), at.y), size(bounds.size.width, px(1.0)));
     window.paint_quad(gpui::fill(vertical, color));
-    window.paint_quad(gpui::fill(horizontal, color));
+    if datum.dots.is_empty() {
+        window.paint_quad(gpui::fill(horizontal, color));
+        return vec![at];
+    }
+    datum
+        .dots
+        .iter()
+        .map(|(location, ink)| {
+            let center = project(bounds, *location);
+            let dot = Bounds::new(
+                point(center.x - px(3.), center.y - px(3.)),
+                size(px(6.), px(6.)),
+            );
+            window.paint_quad(gpui::fill(dot, gpui::rgba(*ink)).corner_radii(px(3.)));
+            center
+        })
+        .collect()
 }
 
 fn set_selection(surface: &mut Surface, plot: &str, datum: &Datum, source: Source) -> bool {
@@ -231,10 +280,14 @@ fn set_selection(surface: &mut Surface, plot: &str, datum: &Datum, source: Sourc
     true
 }
 
-fn distance(point: Point<Pixels>, target: Point<Pixels>) -> f32 {
+fn distance(point: Point<Pixels>, target: Point<Pixels>, shared_x: bool) -> f32 {
     let dx: f32 = (point.x - target.x).into();
     let dy: f32 = (point.y - target.y).into();
-    dx * dx + dy * dy
+    if shared_x {
+        dx.abs()
+    } else {
+        dx * dx + dy * dy
+    }
 }
 
 fn collect_text<'a>(node: &'a DesktopNode, labels: &mut BTreeMap<&'a str, &'a str>) {

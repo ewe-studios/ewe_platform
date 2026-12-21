@@ -62,3 +62,5 @@ Keep the 38 pointer examples separate. Check the expected value for each card be
 ## Chart Replay
 
 [Review the Replay checks and their limits](replay.md). The coverage table above describes the earlier draft.
+
+See the [38-card data comparison and Visitors results](data-review.md).

@@ -214,6 +214,8 @@ impl<D: ChartPanel> GallerySteps<D> {
 
 pub(crate) struct GallerySteps<D> {
     gallery: D,
+    daily: Option<super::protocol::DailyVisits>,
+    visitor_guide: Option<super::protocol::VisitorGuide>,
     playback: Option<replay::Playback>,
     opening: Option<super::protocol::Opening>,
     first: Option<String>,
@@ -231,6 +233,8 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
     pub(crate) fn new(gallery: D) -> Self {
         Self {
             gallery,
+            daily: None,
+            visitor_guide: None,
             playback: None,
             opening: None,
             first: None,
@@ -385,3 +389,5 @@ fn expected_flow(report: AnnualReport, flow: Flow) -> &'static str {
 mod geometry;
 
 mod replay;
+
+mod visitors;

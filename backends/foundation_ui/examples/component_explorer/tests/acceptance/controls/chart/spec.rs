@@ -193,3 +193,22 @@ pub(super) fn chart_card_heights<D: super::protocol::ChartGeometry>(mut chart: G
     chart.when_i_resize_the_gallery(super::protocol::GalleryWidth::Panel(1200));
     chart.then_every_card_fits_its_row(4);
 }
+
+pub(super) fn visitors_series<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_read_visitors();
+    gallery.then_each_day_has_two_independent_values();
+    gallery.then_the_legend_identifies_both_curves();
+    gallery.then_i_see_the_period_and_weekly_change();
+}
+pub(super) fn visitors_guide<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_point_to_may_16();
+    gallery.then_i_read_both_values_for_may_16();
+}
+
+pub(super) fn visitors_guide_april_first<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_point_to_april_first();
+    gallery.then_i_read_both_values_for_april_first();
+}

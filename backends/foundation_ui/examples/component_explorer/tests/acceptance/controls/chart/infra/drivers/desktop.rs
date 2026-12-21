@@ -128,7 +128,17 @@ impl SimulatedChart {
 
 mod replay;
 use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
+mod visitors;
 impl ChartPanel for SimulatedChart {
+    fn daily_visits(&mut self) -> Result<crate::chart::protocol::DailyVisits, String> {
+        self.observe_days()
+    }
+    fn inspect_visits(
+        &mut self,
+        date: &str,
+    ) -> Result<crate::chart::protocol::VisitorGuide, String> {
+        self.point_to_day(date)
+    }
     fn replay_control(&mut self) -> Option<ReplayControl> {
         self.toolbar()
     }
