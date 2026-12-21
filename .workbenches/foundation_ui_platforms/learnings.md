@@ -2,6 +2,9 @@
 
 ## Explorer media inputs on 21 December 2026, issue #2818
 
+Issue #2849. The desktop list alone does not publish browser resources. Compare the staged bytes against the active source list.
+
+
 Cargo can reuse a build program that contains the media names from a different source directory.
 The older export then requested `trending-down.svg` from Chart. Its list did not include this image.
 A compiled directory name hid the fault. Cargo succeeded but read the previous export.

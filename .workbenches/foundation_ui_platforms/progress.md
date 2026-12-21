@@ -2,6 +2,10 @@
 
 ## Explorer media inputs on 21 December 2026, issue #2818
 
+Issue #2849. Add the book, processor, globe and palette icons to the browser resource list.
+The resource packager staged 50 matching files after this change.
+
+
 Cargo uses `build_assets.rs` to separate the new build from old cached programs.
 The Explorer build now reads the media names from `src/media_files.txt` in the active source directory.
 Desktop and browser code share one generated list. The desktop build reports the path if a copy fails.
