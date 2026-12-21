@@ -47,7 +47,11 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             "bar-right" | "bar-gradient-right" => "right",
             _ => "reveal",
         };
-        let guide = if id == "chart-area-stacked-plot" {
+        let guide = if matches!(
+            id,
+            "chart-area-stacked-plot" | "chart-area-in-progress-plot"
+        ) || id.starts_with("chart-candles")
+        {
             " shared-x-guide"
         } else {
             ""

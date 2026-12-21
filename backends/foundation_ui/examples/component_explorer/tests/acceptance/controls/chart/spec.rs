@@ -266,3 +266,33 @@ pub(super) fn solid_page_views<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.when_i_read_solid_bars(Example::BarFromRight);
     gallery.then_i_read_page_views();
 }
+
+pub(super) fn intraday_prices<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_read_the_intraday_prices();
+    gallery.then_the_intraday_prices_match();
+}
+
+pub(super) fn daily_prices<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_read_the_daily_prices();
+    gallery.then_the_daily_prices_match();
+}
+
+pub(super) fn narrow_daily_prices<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_read_the_narrow_prices();
+    gallery.then_the_narrow_prices_match();
+}
+
+pub(super) fn wide_daily_prices<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_read_the_wide_prices();
+    gallery.then_the_wide_prices_match();
+}
+
+pub(super) fn sparse_daily_prices<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_open_the_chart_detail();
+    gallery.when_i_read_the_sparse_prices();
+    gallery.then_the_sparse_prices_match();
+}

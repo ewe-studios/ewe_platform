@@ -23,6 +23,7 @@ enum Mark {
     Series,
     SeriesMonday,
     SeriesBand,
+    FirstSession,
     Wick,
     FirstSolid,
     ThisWeek,
@@ -37,7 +38,7 @@ pub(super) struct Position {
 }
 fn mark_name(example: Example, mark: Mark) -> String {
     let suffix = match mark {
-        Mark::Slice | Mark::FirstSolid => "0",
+        Mark::Slice | Mark::FirstSolid | Mark::FirstSession => "0",
         Mark::Leader => "0-leader",
         Mark::Fill => "current-fill",
         Mark::CurrentMonday => "current-mon",
@@ -50,7 +51,7 @@ fn mark_name(example: Example, mark: Mark) -> String {
         Mark::Series => "series",
         Mark::SeriesMonday => "series-mon",
         Mark::SeriesBand => "series-band-1",
-        Mark::Wick => "mon-wick",
+        Mark::Wick => "0-wick",
         Mark::ThisWeek => return "chart-week".into(),
         Mark::LastWeek => return "chart-prior".into(),
 
@@ -391,7 +392,7 @@ impl ChartGeometry for SimulatedChart {
             partial_extent: extent(&inspect(Example::PartialArea, Mark::Series)?)?,
             linear_extent: extent(&linear)?,
         };
-        let mut candle = |case| match inspect(case, Mark::Monday)?.as_slice() {
+        let mut candle = |case| match inspect(case, Mark::FirstSession)?.as_slice() {
             [a, b, ..] => Ok::<_, String>(b.x - a.x),
             _ => Err("Incomplete candle".into()),
         };
@@ -404,7 +405,18 @@ impl ChartGeometry for SimulatedChart {
                 .map(|p| p.x)
                 .ok_or_else(|| String::from("Missing wick"))
         };
-        let wick_shift = wick(Example::InsetCandles)?.total_cmp(&wick(Example::Candles)?);
+        let normal_wick = wick(Example::Candles)?;
+        let sparse_wick = wick(Example::InsetCandles)?;
+        let width = |example| {
+            self.host
+                .named_bounds(&plot_name(example))
+                .map(|b| f32::from(b.size.width))
+                .ok_or("Missing candle plot")
+        };
+        let wick_centers = [
+            normal_wick / width(Example::Candles)?,
+            sparse_wick / width(Example::InsetCandles)?,
+        ];
         radar.line_filled = self.shape(Example::RadarWithLines, Mark::Fill).is_some();
         Ok(Styles {
             clipped,
@@ -419,7 +431,7 @@ impl ChartGeometry for SimulatedChart {
             area,
             narrow,
             wide,
-            wick_shift,
+            wick_centers,
         })
     }
 }

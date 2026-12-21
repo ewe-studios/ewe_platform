@@ -15,6 +15,23 @@ Each scenario calls only named Given, When and Then steps.
 The domain-specific language (DSL) owns expected results. The driver owns setup, visible input and observations.
 Show a failing example before correcting the implementation.
 
+## Prices on cards 32 to 36
+
+The owner approved the work after the Kit audit on 20 December. Issue #2804 covers the missing price data.
+Read the [source differences](../checks/04-acceptance/data-review.md) and [pointer examples](../features/03-story.md#read-values-with-the-pointer).
+Compare [Intraday Price](../../../design/explorer-review/reference/light/13-chart-page14.jpg) with [all minute values](../checks/04-acceptance/values.md#intraday-prices).
+Compare the [first two daily cards](../../../design/explorer-review/reference/light/13-chart-page15.jpg) and [both pairs](../../../design/explorer-review/reference/light/13-chart-page16.jpg) with [all 40 sessions](../checks/04-acceptance/values.md#stock-prices).
+Use the [Kit price definitions](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1255-L1299)
+and [candle calculations](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1374-L1416).
+
+1. Show the current weekday data and the incorrect candle counts before changing the gallery.
+2. Read 312 of 391 minute records. Reserve the future slots and keep their pointer guide at 14:41.
+3. Use straight segments. Extend the lower bound by one quarter of the observed range.
+4. Show all 40 daily sessions in each variant. Keep the same dates and wick centers.
+5. Use widths of 80, 50, 100 and 80 percent. Label every fifth session, then every tenth on the last card.
+6. Check headings, notes, values, spacing and pointer results in both delivery modes.
+7. Keep the editable three-day preview separate.
+
 ## Chart reference and scope
 
 Use the [38 cards and their original images](../features/03-story.md#read-all-38-chart-cards-in-order).

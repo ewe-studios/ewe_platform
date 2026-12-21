@@ -1,5 +1,14 @@
 # Findings
 
+## Chart prices on 21 December 2026, issue #2804
+
+The price chart needs 312 observed points but 391 positions. Use 311 intervals from the 390 available intervals.
+Move the area baseline to 146.725. Keep the guide values in their original units.
+The last daily chart changes the label interval. Changing the plot margin also moves the wicks.
+Issue #2850 prevents a rectangle from entering the pie check when the path has no sweep.
+The first tooltip showed no price before this fix.
+Compare wick centers as fractions of the plot width. The raw distances depend on panel width.
+
 ## Chart pointer correction on 21 December 2026
 
 A tooltip does not imply a circular sector. Require a nonzero arc before using a sector for pointer input.

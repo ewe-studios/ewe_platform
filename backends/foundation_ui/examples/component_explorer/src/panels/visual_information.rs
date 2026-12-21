@@ -36,6 +36,7 @@ use super::{
 mod carousel_gallery;
 mod chart_card;
 mod chart_replay;
+mod price_charts;
 mod round_charts;
 mod solid_bars;
 pub(crate) use chart_replay::chart_toolbar;
@@ -1029,36 +1030,10 @@ fn chart_families(tuesday: u32) -> Html {
             traffic_card("area", "Smooth area", tuesday),
             traffic_card("area-linear", "Linear area", tuesday),
             traffic_card("area-gradient", "Area gradient", tuesday),
-            traffic_card("area-in-progress", "Week in progress", tuesday),
+            price_charts::intraday(),
         ],
     );
-    let candles = chart_group(
-        "candles",
-        [
-            ("candles", "Prices", 0.56, 0.),
-            ("candles-narrow", "Narrow candles", 0.25, 0.),
-            ("candles-wide", "Wide candles", 0.85, 0.),
-            ("candles-tick-margin", "Inset ticks", 0.56, 0.12),
-        ]
-        .into_iter()
-        .map(|(key, title, width, margin)| {
-            let id = format!("chart-{key}");
-            let sample = CandlestickChart::new(id.clone(), title)
-                .with_spacing(width, margin)
-                .expect("Valid candle dimensions")
-                .render(&[
-                    Candle::new(format!("{id}-mon"), "Monday", 3., 9., 1., 7.)
-                        .expect("Valid Monday prices"),
-                    Candle::new(format!("{id}-tue"), "Tuesday", 7., 8., 2., 4.)
-                        .expect("Valid Tuesday prices"),
-                    Candle::new(format!("{id}-wed"), "Wednesday", 4., 7., 3., 6.)
-                        .expect("Valid Wednesday prices"),
-                ])
-                .expect("Valid prices");
-            chart_card(key, sample)
-        })
-        .collect(),
-    );
+    let candles = chart_group("candles", price_charts::daily());
     let flows = annual_charts();
     foundation_ui_runtime::html! {
         <Stack class="chart-families" spacing="16">
@@ -1154,7 +1129,6 @@ fn traffic_card(key: &str, title: &str, tuesday: u32) -> Html {
             chart = match key {
                 "area" => chart.with_smoothing(),
                 "area-gradient" => chart.with_gradient(),
-                "area-in-progress" => chart.with_extent(0.6).expect("Partial week"),
                 "area-linear" => chart,
                 _ => unreachable!("Known traffic chart"),
             };

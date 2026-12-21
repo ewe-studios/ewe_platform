@@ -1,5 +1,14 @@
 # Progress
 
+## Chart prices on 21 December 2026, issue #2804
+
+The [price readings](stories/102-chart/checks/04-acceptance/prices.md) use the original 391 minutes and 40 sessions.
+The visible series stops at 14:41. The four daily examples keep every session and use two tick intervals.
+Both baseline modes failed on the old weekday titles. The review keeps the editable preview separate.
+The daily tooltips depend on the shared fix in issue #2850.
+All five price checks passed in both modes with this fix.
+The combined bar and price checks also verify the first wick at the center of its trading slot.
+
 ## Chart pointer correction on 21 December 2026
 
 The [sector checks](stories/102-chart/checks/04-acceptance/sector-guides.md) distinguish a pie segment, a ring hole and a rectangle.

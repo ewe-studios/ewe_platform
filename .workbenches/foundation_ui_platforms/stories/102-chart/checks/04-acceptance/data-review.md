@@ -8,7 +8,7 @@ supply the input values. A data match does not confirm the appearance of a card.
 
 ## Data sources
 
-The original comparison used Explorer revision `5ab5a331e`. This table includes the [four circular chart corrections](round.md).
+The original comparison used Explorer revision `5ab5a331e`. This table includes the [four circular chart corrections](round.md), the [five solid bars](solid-bars.md) and the [five price charts](prices.md).
 The main example file is `src/panels/visual_information.rs` in `component_explorer`.
 The monthly and device examples use `src/panels/visual_information/chart_replay.rs`.
 
@@ -32,11 +32,11 @@ The monthly and device examples use `src/panels/visual_information/chart_replay.
 | 23–24 | Sessions and orders | Open. `bar_cards` has three weekdays instead of 12 months. |
 | 25–28 | Recurring revenue, conversion, subscriptions and deploys | Open. `traffic_card` uses three weekday values instead of monthly metrics. |
 | 29–31 | Active users, sessions and revenue comparison | Open. `traffic_card` uses weekday values instead of the monthly series. |
-| 32 | Intraday prices | Open. `traffic_card` uses three weekdays. The price fixture has 391 rows. |
-| 33–36 | Daily stock prices | Open. `chart_families` supplies three candles. Kit supplies 40 trading days. |
+| 32 | Intraday prices | The first 312 minutes use 391 time slots. The guide stops at 14:41. |
+| 33–36 | Daily stock prices | All four cards use 40 sessions. Only the body width and label spacing change. |
 | 37–38 | Annual reports | `annual_charts` reads both years from a byte-identical copy of the Kit income statement. |
 
-Sixteen cards use the corresponding data. The other 22 cards need source corrections under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
+Twenty-one cards use the corresponding data. The other 17 cards need source corrections under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
 Keep the three weekday records for the editable preview.
 
 ## Visitors

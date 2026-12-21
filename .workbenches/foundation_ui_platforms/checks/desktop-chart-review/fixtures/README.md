@@ -28,3 +28,8 @@ The solid bars use the same regions and three additional unmodified Kit files un
 - [monthly-metrics.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/monthly-metrics.json) has checksum `570b43473957d8c9f7d93a4134ed638fa306678f648a56d57f6232751e3edad8`.
 - [pages.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/pages.json) has checksum `beed4130b59072e40b3ad8c55ef2454975cbe405054e71d30ed37f22069313ef`.
 - [products.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/products.json) has checksum `8345a518a9aa9afdd33de8a545758a1622ec7447b69e4d134735e3b95b1dbb27`.
+
+These price files use the same Kit license. The desktop gallery displays the first 312 minutes and all 40 trading days.
+
+- [intraday-prices.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/intraday-prices.json) has checksum `5d484294988be56c3dcb5aa422f46e8a1848290f2ef8f3846bffd85f67fe76b1`.
+- [stock-prices.json](https://raw.githubusercontent.com/longbridge/gpui-kit/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/stock-prices.json) has checksum `9f18cbad5943026827779f07627d98ff411928b88cbc8e468ed20d050b68a624`.

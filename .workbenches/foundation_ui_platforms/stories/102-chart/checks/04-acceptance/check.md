@@ -68,3 +68,5 @@ See the [38-card data comparison and Visitors results](data-review.md).
 See the [19 sector values and four pointer checks](round.md).
 
 See the [five solid bar examples and their source totals](solid-bars.md).
+
+The [price checks](prices.md) cover the intraday trace and all four daily candle cards.

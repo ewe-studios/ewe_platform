@@ -90,7 +90,9 @@ impl<D: ChartPanel> GallerySteps<D> {
                 | Example::WideCandles
                 | Example::InsetCandles
         ) {
-            assert!(summary.contains("Monday: Open 3, High 9, Low 1, Close 7"));
+            assert!(
+                summary.contains("Jun 2: Open $181.36, High $185.18, Low $180.87, Close $184.10")
+            );
         }
     }
 
@@ -215,6 +217,7 @@ impl<D: ChartPanel> GallerySteps<D> {
 pub(crate) struct GallerySteps<D> {
     gallery: D,
     solid: Option<super::protocol::SolidCard>,
+    prices: Option<super::protocol::Prices>,
     round: Option<super::protocol::RoundCard>,
     daily: Option<super::protocol::DailyVisits>,
     visitor_guide: Option<super::protocol::VisitorGuide>,
@@ -237,6 +240,7 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             gallery,
             solid: None,
             round: None,
+            prices: None,
             daily: None,
             visitor_guide: None,
             playback: None,
@@ -394,6 +398,7 @@ mod geometry;
 
 mod replay;
 
+mod prices;
 mod round;
 mod solid;
 mod visitors;

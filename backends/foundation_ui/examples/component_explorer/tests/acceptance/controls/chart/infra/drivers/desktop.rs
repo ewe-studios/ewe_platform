@@ -128,6 +128,7 @@ impl SimulatedChart {
 
 mod replay;
 use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
+mod prices;
 mod round;
 mod solid;
 mod visitors;
@@ -138,6 +139,13 @@ impl ChartPanel for SimulatedChart {
     ) -> Result<crate::chart::protocol::SolidCard, String> {
         self.solid_card(example)
     }
+    fn inspect_prices(
+        &mut self,
+        example: Example,
+    ) -> Result<crate::chart::protocol::Prices, String> {
+        self.observe_prices(example)
+    }
+
     fn inspect_round_card(
         &mut self,
         example: Example,

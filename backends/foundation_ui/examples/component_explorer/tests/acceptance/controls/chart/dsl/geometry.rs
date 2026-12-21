@@ -208,6 +208,16 @@ impl<D: ChartGeometry> GallerySteps<D> {
         assert_eq!(styles.negative, Direction::Down);
         assert_eq!(styles.narrow, Ordering::Less);
         assert_eq!(styles.wide, Ordering::Greater);
-        assert_eq!(styles.wick_shift, Ordering::Greater);
+        let [daily, sparse] = styles.wick_centers;
+        for center in [daily, sparse] {
+            assert!(
+                (center - 0.5 / 40.).abs() < 0.0001,
+                "First wick at {center}"
+            );
+        }
+        assert!(
+            (daily - sparse).abs() < 0.0001,
+            "Wick positions {daily} and {sparse}"
+        );
     }
 }

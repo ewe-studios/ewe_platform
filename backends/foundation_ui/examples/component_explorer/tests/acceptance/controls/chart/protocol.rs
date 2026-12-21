@@ -215,8 +215,31 @@ pub(crate) struct RoundCard {
     pub neighbor: Option<u32>,
 }
 
+pub(crate) struct Session {
+    pub center: f32,
+    pub width: f32,
+    pub open: f32,
+    pub high: f32,
+    pub low: f32,
+    pub close: f32,
+    pub color: Option<u32>,
+}
+pub(crate) struct Prices {
+    pub heading: Option<String>,
+    pub period: Option<String>,
+    pub finding: Option<String>,
+    pub note: Option<String>,
+    pub ticks: Vec<String>,
+    pub line: Vec<(f32, f32)>,
+    pub sessions: Vec<Session>,
+    pub first: Option<String>,
+    pub last: Option<String>,
+    pub between: Option<String>,
+    pub final_guide_x: Option<f32>,
+}
 pub(crate) trait ChartPanel: ChartGallery {
     fn inspect_solid_card(&mut self, example: Example) -> Result<SolidCard, String>;
+    fn inspect_prices(&mut self, example: Example) -> Result<Prices, String>;
     fn inspect_round_card(&mut self, example: Example) -> Result<RoundCard, String>;
 
     fn daily_visits(&mut self) -> Result<DailyVisits, String>;
@@ -367,7 +390,7 @@ pub(crate) struct Styles {
     pub area: AreaStyle,
     pub narrow: std::cmp::Ordering,
     pub wide: std::cmp::Ordering,
-    pub wick_shift: std::cmp::Ordering,
+    pub wick_centers: [f32; 2],
 }
 pub(crate) trait ChartGeometry: ChartPanel {
     fn arrange_cards(&mut self, width: GalleryWidth) -> Result<Layout, String>;
