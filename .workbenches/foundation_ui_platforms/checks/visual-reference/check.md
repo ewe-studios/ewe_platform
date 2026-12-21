@@ -84,3 +84,20 @@ The controls cover direct and reference links, a later control size, and assigne
 The negative examples cover the wrong page, missing or incorrect links, missing captures and unrelated images.
 They also cover incorrect dimensions, absent measurements, missing headings and a section name that appears only in a link destination.
 The negative examples also cover missing assigned assets and links to external images.
+
+## Compare desktop results with Kit
+
+The [Alert Dialog measurements](../../stories/76-alert-dialog/checks/04-acceptance/kit/README.md) describe ten prompts and one closed gallery.
+Compare each trigger with the [Kit story](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/alert_dialog_story.rs).
+The [asset inventory](assets.tsv) records the owner, size and checksum of each capture.
+All 11 images measure 2000 × 3500 device pixels. Only story 76 can use these images.
+Keep all 138 original gallery captures. Pair each open prompt with its desktop result under the matching trigger.
+
+A gallery feature can show desktop results outside the Kit sections and images.
+A desktop report can also link these results.
+Use local `.png` or `.jpg` files under that story’s `checks/04-acceptance/desktop/` directory.
+The check reads the image header and requires positive dimensions.
+It rejects missing files, symbolic links, remote images and results from another story.
+Desktop results cannot replace a Kit section, prompt, preview or measured reference.
+
+Run `python3 -B checks/visual-reference/check.py --self-test` to test valid comparisons and invalid substitutions.

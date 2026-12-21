@@ -1,5 +1,11 @@
 # Progress
 
+## Separate desktop evidence from Kit images
+
+The [visual check](checks/visual-reference/check.md) distinguishes observed desktop images from required Kit references.
+The previous run reports 172 problems. The corrected check passes 118 stories and all 138 dedicated captures.
+Nine golden set tests pass. All 3,095 examples compile. The results describe the records and images only.
+
 ## Explorer media inputs on 21 December 2026, issue #2818
 
 Issue #2849. Add the book, processor, globe and palette icons to the browser resource list.
