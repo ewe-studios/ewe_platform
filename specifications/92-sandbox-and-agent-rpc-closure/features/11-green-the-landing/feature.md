@@ -1,6 +1,6 @@
 ---
 feature: "Green the combined landing check set"
-status: "in progress; the strict lint pull request closes #1933 and #1953"
+status: "original issues closed; current full audit pending"
 priority: "high"
 model: "sonnet"
 phase: "1"

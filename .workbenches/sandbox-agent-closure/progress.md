@@ -1,5 +1,62 @@
 # Closure progress
 
+## Acceptance operations on 21 December 2026
+
+| Assignment | Operation | Result | Next check |
+| --- | --- | --- | --- |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Check the Windows guest at `018ff716b`. | The [hosted Windows guest](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496/job/156387638608) passes. | Keep physical client verification separate. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Check nested lock files at `ebcc2d45f`. | The [planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/50678769709/job/156394466991) stops at the Cloudflare sandbox example. | All 46 local checks and the [hosted planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/50716375098/job/156498371042) pass at `dacd8047d`. |
+| [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | List both hosted projects with their saved registrations. | Both lists succeed without another sign-in. | [Both protected updates](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-alias-only-project-update-on-21-december-2026) pass. Both projects retain the previous version. |
+| [Host availability](../../.agentbench/sandbox-agent-closure/workers/host_availability.md) | Check access to Dark Tower and the existing offsite client. | Dark Tower times out on its management and container connections. | Physical Windows and an enrolled offsite client remain unavailable. |
+
+### Hosted recovery after publication
+
+The first disposable deployment confirms publication. Resume then fails because the control plane lacks a verified workload name.
+The worker removes that candidate after its receipt expires. The fixed Worker verifies the pending receipt before it returns the name.
+The second task resumes from the confirmed publication. The client records nine events. The control plane records five events.
+One selection completes the task. The service returns the expected text. A second read preserves both event lists.
+The provider confirms removal of both temporary workloads.
+[Hosted task recovery](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-task-recovery-on-21-december-2026) · [Issue #2791](https://github.com/ewe-studios/ewe_platform/issues/2791)
+
+### Hosted cancellation and simultaneous recovery
+
+| Check | Client events | Control plane events | Result |
+| --- | ---: | ---: | --- |
+| Cancel after confirmed publication | 11 | 5 | Both histories show cancellation. The control plane never selects the workload. |
+| Resume from two processes on one client | 9 | 5 | One process holds the write lock. One recovery claim and one selection complete the task. |
+
+Both checks use separate temporary workloads. The service returns the expected reply after recovery.
+The local Worker test covers competing claims. A hosted check with independent clients needs a second registration for the same owner.
+[Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)
+
+### Cloudflare release packages
+
+Stable Cargo verifies the current network library, Workers and Deployment packages together in a private registry.
+The public network library lacks the redirect control that Deployment requires.
+The public registry also lacks Workers 0.3.0. Keep the release checks open until compatible versions are available.
+[Package results](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md) · [Network library issue](https://github.com/ewe-studios/ewe_platform/issues/2792)
+
+### Public Windows package
+
+On the Mac, OpenSSL 4.1.1 verifies the [published 0.0.10 release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) with the repository release key.
+The archive contains one `ewe_sandbox.exe` file. The executable has 87,920,128 bytes.
+The 25,625,088-byte archive matches the signed checksum.
+The checksum value is `b7104f77a5de84d8a0557f3838babe11fcbfe12e98f2a19eeefb659b63d04349`.
+This check covers package integrity. The physical Windows execution check remains open.
+The worker removes the temporary download.
+
+## Acceptance operations on 20 December 2026
+
+Pull requests [#2722](https://github.com/ewe-studios/ewe_platform/pull/2722) and [#2753](https://github.com/ewe-studios/ewe_platform/pull/2753) merge into master.
+The review starts with the master tree at `f1a744278`. Each assignment keeps its own history.
+
+| Assignment | Worker | Operation | Result and next check |
+| --- | --- | --- | --- |
+| [77](../../.agentbench/sandbox-agent-closure/workers/acceptance_77.md) | local_deployer | Verify installation and container isolation. | [All 23 active features pass](../../specifications/77-foundation-platform-sandbox/acceptance.md). The signed Mac candidate and both local containers pass. |
+| [83](../../.agentbench/sandbox-agent-closure/workers/acceptance_83.md) | local_deployer | Compare the service requirements with native and hosted results. | [All nine features pass](../../specifications/83-agent-rpc-serving-system/acceptance.md). Hosted checks cover both owners. Local tests cover denial. |
+| [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | provider | Check the release dependencies and run all packages on master. | [Run 50673423818](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818) and the [Windows guest run](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496) await execution. Local checks pass. The [acceptance record](../../specifications/92-sandbox-and-agent-rpc-closure/acceptance.md) lists each remaining check. |
+| [100](../../.agentbench/sandbox-agent-closure/workers/acceptance_100.md) | named_workloads | Check deployment, identity and route readiness. | Four hosted formats pass. Local Workerd verifies routing and cleanup. [Remaining checks](../../specifications/100-sandbox-hosts-and-deployment/progress.md#specification-100-acceptance-on-20-december-2026) require hosted projects, Windows and offsite access. |
+
 ## Delivery on 16 December 2026 at revision e24ee841d
 
 The active branch tracks `origin/fix/sandbox-release-verification` for [pull request #2544](https://github.com/ewe-studios/ewe_platform/pull/2544).

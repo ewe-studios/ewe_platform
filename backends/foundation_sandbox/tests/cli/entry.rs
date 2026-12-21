@@ -505,6 +505,89 @@ fn personal_cloudflare_recovery_requires_access_and_an_application_name() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("provisioning needs --email"));
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn personal_creation_account_override_applies_to_one_command() {
+    let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+    let directory = root.path().join("deploy/cf");
+    std::fs::create_dir_all(&directory).unwrap();
+    let manifest = directory.join("personal.toml");
+    let default_account = "a".repeat(32);
+    let second_account = "b".repeat(32);
+
+    for (manifest_account, override_account, expected) in [
+        (
+            default_account.as_str(),
+            None,
+            "CLOUDFLARE_API_TOKEN is required",
+        ),
+        (
+            second_account.as_str(),
+            None,
+            "project plan selects another Cloudflare account",
+        ),
+        (
+            second_account.as_str(),
+            Some(second_account.as_str()),
+            "CLOUDFLARE_API_TOKEN is required",
+        ),
+        (
+            default_account.as_str(),
+            Some(second_account.as_str()),
+            "project plan selects another Cloudflare account",
+        ),
+        (
+            default_account.as_str(),
+            None,
+            "CLOUDFLARE_API_TOKEN is required",
+        ),
+    ] {
+        let text = format!(
+            r#"
+project = "fixture"
+account_id = "{manifest_account}"
+access_team = "fixture"
+worker_upload = "unused.bin"
+[plan]
+bindings = []
+migrations = []
+containers = []
+routes = []
+secrets = []
+[plan.worker]
+name = "fixture"
+main = "index.js"
+compatibility_date = "2026-05-12"
+"#
+        );
+        std::fs::write(&manifest, text).unwrap();
+        let mut command = Command::new(UNIFIED);
+        command
+            .args([
+                "create",
+                "cloudflare",
+                "--name",
+                "dev",
+                "--email",
+                "owner@example.test",
+                "--project-root",
+            ])
+            .arg(root.path())
+            .env("EWE_SANDBOX_CONFIG_DIR", root.path())
+            .env("EWE_SANDBOX_REGISTRY_DIR", root.path())
+            .env("CLOUDFLARE_ACCOUNT_ID", &default_account)
+            .env_remove("CLOUDFLARE_API_TOKEN");
+        if let Some(account) = override_account {
+            command.args(["--account-id", account]);
+        }
+        let result = command.output().unwrap();
+        assert_eq!(result.status.code(), Some(125));
+        let error = String::from_utf8(result.stderr).unwrap();
+        assert!(error.contains(expected), "{error}");
+        assert!(!root.path().join("personal-deployments").exists());
+    }
+}
+
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 #[test]
 fn personal_creation_rejects_a_different_alias_before_provider_access() {
@@ -583,8 +666,46 @@ compatibility_date = "2026-05-12"
         error.contains("already has a different saved host alias"),
         "{error}"
     );
+
+    check_saved_project_alias_before_provider_access(root.path());
 }
 
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+fn check_saved_project_alias_before_provider_access(root: &std::path::Path) {
+    for (alias, constraints, expected) in [
+        ("unsaved", Vec::new(), "host unsaved is not registered"),
+        (
+            "saved-dev",
+            vec!["--name", "wrong-plane"],
+            "the requested identity differs from the saved host",
+        ),
+        (
+            "saved-dev",
+            vec!["--account-id", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
+            "the requested identity differs from the saved host",
+        ),
+        (
+            "saved-dev",
+            Vec::new(),
+            "the host credential could not be read",
+        ),
+    ] {
+        let output = Command::new(UNIFIED)
+            .args(["create", "cloudflare", "--host", alias, "--project-root"])
+            .arg(root)
+            .args(constraints)
+            .env("EWE_SANDBOX_CONFIG_DIR", root)
+            .env("EWE_SANDBOX_REGISTRY_DIR", root)
+            .env_remove("CLOUDFLARE_ACCOUNT_ID")
+            .env_remove("CLOUDFLARE_API_TOKEN")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(125));
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(error.contains(expected), "{error}");
+        assert!(!root.join("personal-deployments").exists());
+    }
+}
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 #[test]
 fn cloudflare_access_is_opt_in_for_create_and_registration() {

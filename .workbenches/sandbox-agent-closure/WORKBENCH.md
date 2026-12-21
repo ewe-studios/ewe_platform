@@ -1,5 +1,12 @@
 # Sandbox and agent service closure
 
+## Current scope on 20 December 2026
+
+[Acceptance checks](closure-checklist.md#current-acceptance-on-20-december-2026) cover specifications 77, 83, 92 and 100.
+The [operation table](progress.md#acceptance-operations-on-20-december-2026) links each check to its assignment and evidence.
+The first 68 assignments have results. Four separate reviews check the full requirements.
+Earlier delivery notes below describe their original checkpoints.
+
 This workbench continues the closure work from specifications 77, 83, and 92.
 
 All sandbox workers share `.worktrees/sandbox-agent-closure` on branch `sandbox-agent-closure`.

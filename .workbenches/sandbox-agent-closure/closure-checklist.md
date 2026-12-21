@@ -1,5 +1,16 @@
 # Closure checklist for specifications 77, 83, 92 and 100
 
+## Current acceptance on 20 December 2026
+
+| Specification | Verified result | Result or remaining check |
+| --- | --- | --- |
+| [77 Platform](../../specifications/77-foundation-platform-sandbox/progress.md) | A signed local 0.0.11 candidate passes the Mac installation checks. | [All 23 active features pass](../../specifications/77-foundation-platform-sandbox/acceptance.md). Kiri verifies file isolation, both stops and cleanup. |
+| [83 Agent serving](../../specifications/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026) | Two owners receive separate replies and histories. Cleanup passes. | [All nine features pass](../../specifications/83-agent-rpc-serving-system/acceptance.md). The owner excludes further cross-owner sign-ins. |
+| [92 Closure](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md) | Both live owner checks pass. | Verify hosted tests, nightly key services and high-severity fixes. Resolve [#447](https://github.com/ewe-studios/ewe_platform/issues/447) and [#2577](https://github.com/ewe-studios/ewe_platform/issues/2577). |
+| [100 Deployment](../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) | Python, JavaScript, WebAssembly and Rust pass for both owners. Cleanup passes. | Local route readiness and central client checks pass. Hosted updates, recovery and cancellation pass. Verify the remaining account cases, independent clients, physical Windows and offsite access. |
+
+## Earlier reviews
+
 The consolidated change [#1617](https://github.com/ewe-studios/ewe_platform/pull/1617) is merged at `50b9fc479`.
 The older #1567 and #1617 inventory tables contain checks that later evidence supersedes.
 

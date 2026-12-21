@@ -1,6 +1,6 @@
 ---
 feature: "The ai_agentrpc rename and the model runtime out of the sandbox"
-status: "in progress"
+status: "merged layering verified; current full audit pending"
 priority: "high"
 model: "sonnet"
 phase: "1"

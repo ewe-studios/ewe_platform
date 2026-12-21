@@ -1,6 +1,6 @@
 # Report a changing public address
 
-**Status:** Approved for implementation. Acceptance is pending.
+**Status:** Verified for change reporting, retry, destination replacement, and Linux router address discovery. [Current acceptance record](../../progress.md#specification-100-acceptance-on-20-december-2026).
 
 Run the reporter as a supervised host service. Select its discovery method, reporting destination, interval, and credential reference through TOML.
 Keep the resolver, clock, secret source, state store, and reporting destination behind injected interfaces.

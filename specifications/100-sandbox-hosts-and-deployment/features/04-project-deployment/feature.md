@@ -1,6 +1,6 @@
 # Deploy a directory, program bundle, or guest disk
 
-**Status:** Approved for implementation. Acceptance is pending.
+**Status:** Verified for the native directory, built bundle, and explicit guest paths, and for four hosted formats. The [local Workerd readiness check](../../progress.md#local-owner-and-readiness-checks) passes. [Current acceptance record](../../progress.md#specification-100-acceptance-on-20-december-2026).
 
 Project files and deployment records use the shared [deployment storage plan](../../deployment-storage.md).
 The client and control plane each open their own repository and virtual filesystem for the verified identity.

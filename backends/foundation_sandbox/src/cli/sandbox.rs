@@ -310,7 +310,7 @@ pub enum CreateTarget {
         /// Name of a new personal control plane.
         #[arg(long)]
         name: Option<String>,
-        /// Save the verified plane under this local host alias. Defaults to the plane name.
+        /// Save a new plane under this alias, or select its existing verified registration.
         #[arg(long)]
         host: Option<crate::host_client::HostName>,
         /// Exact owner email for the new control plane.

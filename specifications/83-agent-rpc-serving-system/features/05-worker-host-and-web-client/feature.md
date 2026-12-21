@@ -1,19 +1,19 @@
 ---
 feature: "Worker Host and Web Client"
 description: "agent-rpc on Cloudflare Workers (the host entry over foundation_http's CfHttpApp and the ConnectService adapter, DoSqlStore, one Durable Object per instance, the cf-agent-rpc example), the browser client over H1Transport::default(), and the history archive to R2 on DestroyInstance."
-status: "pending"
+status: "completed"
 priority: "medium"
 depends_on: ["specifications/completed/85-wasm-fetch-transport", "specifications/completed/80-platform-prerequisites", "03-agent-rpc-core"]
 part_of: "agent-rpc-architecture.md"
 estimated_effort: "large"
 created: 2026-10-27
-last_updated: 2026-11-15
+last_updated: 2026-12-20
 author: "Main Agent"
 tasks:
-  completed: 0
-  uncompleted: 4
+  completed: 4
+  uncompleted: 0
   total: 4
-  completion_percentage: 0
+  completion_percentage: 100
 ---
 
 # Worker Host and Web Client

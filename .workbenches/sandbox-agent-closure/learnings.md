@@ -1,5 +1,33 @@
 # Verification findings
 
+## Recovery checks on 21 December 2026
+
+A pending receipt must supply its verified workload name before the control plane can authorize activation.
+Two commands on one client share a write lock. Separate clients require independent registrations to test the server claim.
+[Recovery results](progress.md#hosted-cancellation-and-simultaneous-recovery)
+
+## Nested lock files on 21 December 2026
+
+The linked operator and Cloudflare example use separate lock files.
+A direct dependency change requires each affected lock file to record the new dependency.
+The hosted Windows guest verifies the startup command. The physical Windows client requires a separate check.
+
+## Local product and database checks on 20 December 2026
+
+A missing file produces a typed error when the client reads the stream.
+Opening the stream alone cannot verify isolation.
+The [product guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-isolation-in-a-cloudflare-sandbox-product-image) verifies distinct files and cleanup.
+Workerd counts index writes when it reports storage writes.
+The [central client test](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-the-central-worker-client-contract-locally) verifies changed rows and routing.
+
+## Evidence boundaries on 20 December 2026
+
+The signed Mac candidate verifies the repaired installer on Apple Silicon.
+It gives no installation result for Windows or Linux.
+Both hosted owners run separate workloads and preserve separate histories.
+The [task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) describes the hosted read check.
+A repeated read preserves both event lists. Interrupted uploads have separate local tests.
+
 ## Closure evidence on 15 December 2026
 
 GitHub confirms that 14 issue rows changed from open to closed. No tracked row changed to open.

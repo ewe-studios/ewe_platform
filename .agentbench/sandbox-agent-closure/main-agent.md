@@ -398,3 +398,39 @@ Verified the Mac and Linux results, cleanup, and guide. Windows remains unverifi
 ## 96 · active
 
 All 68 assignments have results. Both hosted list checks pass. Windows is unavailable. Local fixtures cover interrupted upload, claims and cancellation. Hosted interruption scenarios remain unverified. The owner requests completion of available checks.
+
+## 97 · active
+
+The owner requests completion of each specification. All 68 earlier assignments stay closed. Review requirements and receipts for 77, 83, 92 and 100. Pull request #2753 is merged. The full master audit is pending at run 50673423818.
+
+## 98 · active
+
+Four new specification acceptance assignments follow the owner request. Three workers review source and results. The full master test run is pending.
+
+## 99 · active
+
+Review continues in pull request #2761. Commit 645958201 fixes the prepared operator lock for both Linux targets. Commit 1889b354c verifies route propagation and rollback. The owner decision on the proposed operator job remains pending. The full master check waits in the queue. Three workers cover four assignments.
+
+## 100 · active
+
+Specification 83 passes all nine features. Specification 100 passes its available local checks. The remaining hosted and physical checks need additional environments. Two workers finish the product and Windows regression checks.
+
+## 101 · active
+
+Both Linux operator dependency checks pass. The Windows simulation and strict lint pass. GitHub still queues the hosted checks. The last local product suite runs on Kiri.
+
+## 102 · active
+
+Specifications 77 and 83 pass all active features. Specification 92 awaits hosted checks, key services and dependency fixes. Specification 100 awaits hosted accounts, recovery, physical Windows and offsite access. The branch contains the reviewed fixes in pull request #2761. Keep the existing worktree and its separate local fixture edit.
+
+## 103 · active
+
+Windows guest readiness passes. The provider worker repairs nested locks. The deployment worker checks existing sessions. The host worker checks Dark Tower.
+
+## 104 · active
+
+The hosted planning job passes at dacd8047d. Both protected updates pass without another sign-in. Dark Tower remains unavailable. Check the local package group and hosted recovery.
+
+## 105 · active
+
+All three workers finish the available checks. The hosted Windows guest and planning pass. The operator job needs master. Both owner projects retain their resources. The four temporary workloads are absent. Two assignments await external checks.

@@ -12,7 +12,7 @@ use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
 use serde::{Deserialize, Serialize};
 
-use crate::host_client::{HostEndpoint, HostName};
+use crate::host_client::{HostEndpoint, HostName, RegisteredHost};
 use crate::native::deploy::CloudflareAccount;
 use crate::project_deploy::{DeploymentKey, FileRegistry, PersonalWorkerRequest, RegistryFiles};
 use crate::shared::{limits::SandboxLimits, personal_host::PersonalHostKey, Secret};
@@ -162,30 +162,44 @@ pub(super) async fn create(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) ->
         login_timeout,
         project_root,
     } = args;
-    let Some(name) = name else {
-        eprintln!("Personal Cloudflare provisioning needs --name.");
-        return 2;
-    };
-    let Some(email) = email else {
-        eprintln!("Personal Cloudflare provisioning needs --email.");
-        return 2;
-    };
-    let Some(account_id) = account_id.or_else(|| std::env::var("CLOUDFLARE_ACCOUNT_ID").ok())
-    else {
-        eprintln!("Select a Cloudflare account with CLOUDFLARE_ACCOUNT_ID or --account-id.");
-        return 2;
-    };
-    let host = match PersonalHostKey::new(&account_id, &email, &name) {
-        Ok(host) => host,
-        Err(error) => {
-            eprintln!("{error}");
-            return 2;
+    let (host, existing) = if let (None, Some(alias)) = (&email, &alias) {
+        match existing_project_host(&ctx, alias, name.as_deref(), account_id.as_deref(), &limits)
+            .await
+        {
+            Ok(found) => (found.0, Some(found.1)),
+            Err(error) => {
+                eprintln!("{error}");
+                return 125;
+            }
         }
+    } else {
+        let Some(name) = name else {
+            eprintln!("Personal Cloudflare provisioning needs --name.");
+            return 2;
+        };
+        let Some(email) = email else {
+            eprintln!("Personal Cloudflare provisioning needs --email.");
+            return 2;
+        };
+        let Some(account_id) = account_id.or_else(|| std::env::var("CLOUDFLARE_ACCOUNT_ID").ok())
+        else {
+            eprintln!("Select a Cloudflare account with CLOUDFLARE_ACCOUNT_ID or --account-id.");
+            return 2;
+        };
+        let host = match PersonalHostKey::new(&account_id, &email, &name) {
+            Ok(host) => host,
+            Err(error) => {
+                eprintln!("{error}");
+                return 2;
+            }
+        };
+        (host, None)
     };
     match provision(
         &ctx,
         host,
         alias,
+        existing,
         with_cf_access,
         confirm_container_prewrite_failure.as_deref(),
         login_timeout,
@@ -205,6 +219,30 @@ pub(super) async fn create(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) ->
     }
 }
 
+async fn existing_project_host(
+    ctx: &Ctx,
+    alias: &HostName,
+    name: Option<&str>,
+    account: Option<&str>,
+    limits: &SandboxLimits,
+) -> Result<(PersonalHostKey, RegisteredHost), Box<dyn std::error::Error + Send + Sync>> {
+    let client = super::hosts::client(ctx, limits).await?;
+    let record = client.registration(alias).await?;
+    let Some((host, _)) = record.registration.endpoint.personal_plane() else {
+        return Err(
+            std::io::Error::other("this alias has no verified personal control plane").into(),
+        );
+    };
+    if name.is_some_and(|name| name != host.name())
+        || account.is_some_and(|account| !account.eq_ignore_ascii_case(host.account()))
+    {
+        return Err(
+            std::io::Error::other("the requested identity differs from the saved host").into(),
+        );
+    }
+    Ok((host.clone(), record))
+}
+
 #[allow(
     clippy::too_many_lines,
     clippy::too_many_arguments,
@@ -214,6 +252,7 @@ async fn provision(
     ctx: &Ctx,
     host: PersonalHostKey,
     alias: Option<HostName>,
+    existing: Option<RegisteredHost>,
     with_cf_access: bool,
     confirm_container_prewrite_failure: Option<&str>,
     login_timeout: u64,
@@ -262,6 +301,14 @@ async fn provision(
             _ => false,
         });
     let known = matching.next();
+    if existing
+        .as_ref()
+        .is_some_and(|saved| known.as_ref() != Some(saved))
+    {
+        return Err(
+            std::io::Error::other("the saved owner registration is no longer available").into(),
+        );
+    }
     if matching.next().is_some() {
         return Err(crate::host_client::NamedHostError::AmbiguousHost { name }.into());
     }
@@ -295,6 +342,9 @@ async fn provision(
         }
         Err(crate::host_client::NamedHostError::UnknownHost { .. }) => {}
         Err(error) => return Err(error.into()),
+    }
+    if let Some(known) = &known {
+        client.inspect_registration(known).await?;
     }
     let provider_token = std::env::var("CLOUDFLARE_API_TOKEN")
         .ok()

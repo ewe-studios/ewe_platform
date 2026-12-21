@@ -225,3 +225,28 @@ The [installation guide](../../../../backends/foundation_sandbox/docs/guides/how
 The [offline tests](../../../../backends/foundation_deployment_gcp/tests/kms/live.rs) cover failed reservation, failed confirmation and recovery after cleanup fails.
 They also cover an uncertain second creation and previous records without pending requests.
 See [recovery behaviour](../../../../specifications/92-sandbox-and-agent-rpc-closure/features/13-live-kms-tests/feature.md#google-cloud-cleanup-after-an-interrupted-create).
+
+## Approved operator dependency automation for issue 2577
+
+The owner approves implementation on 20 December 2026. This plan extends decision 26 for the linked Linux operator only.
+The [feature plan](../../../../specifications/92-sandbox-and-agent-rpc-closure/features/15-open-high-issues/feature.md) keeps the separate workspace check.
+
+A scheduled or manual GitHub Actions job prepares the release source before Cargo checks the lock.
+
+```mermaid
+flowchart LR
+    A[Clean checkout] --> B[Verify pinned Firecracker and apply release patches]
+    B --> C[Check both Linux targets with the committed lock]
+    C --> D[Prepare a bounded operator dependency update]
+    D --> E[Check both targets again]
+    E --> F[Save the lock patch for review]
+```
+
+Use a free hosted Linux runner and the repository queue rules.
+Use read-only repository access. Stop on missing source, changed pins, patch errors or failed resolution.
+Accept only the operator lock file in the update. Record a successful empty update when Cargo finds no changes.
+Check both processor families before publishing any patch. Never commit, merge or publish a release from this job.
+Keep the existing build checks and workspace Dependabot configuration.
+Require a successful clean hosted run for [#2577](https://github.com/ewe-studios/ewe_platform/issues/2577).
+[Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) still requires a successful workspace Dependabot run.
+This job has no user interface or screenshot changes.

@@ -1,18 +1,18 @@
 ---
 feature: "WASM & Cloudflare Workers Readiness"
 description: "Make foundation_ai and the crates it pulls in compile and run on wasm32-unknown-unknown — the foundation the agent-rpc Cloudflare target stands on — validated by deploying foundation_ai on Cloudflare and calling OpenRouter (the OpenAI-compatible external AI gateway) plus Workers AI, tested with miniflare locally and on Cloudflare, building on the completed 28-cloudflare-workers-readiness spec. No new client type: reuse the existing DynNetClient/HttpClient cross-platform seam."
-status: "in-progress"
+status: "completed"
 priority: "high"
 depends_on: []
 estimated_effort: "large"
 created: 2026-10-19
-last_updated: 2026-10-20
+last_updated: 2026-12-20
 author: "Main Agent"
 tasks:
-  completed: 6
-  uncompleted: 1
+  completed: 7
+  uncompleted: 0
   total: 7
-  completion_percentage: 86
+  completion_percentage: 100
 ---
 
 # WASM & Cloudflare Workers Readiness (Foundation)

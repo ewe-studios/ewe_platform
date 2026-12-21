@@ -1,0 +1,45 @@
+# acceptance_92
+
+Worktree: .worktrees/sandbox-agent-closure
+
+Workbench: sandbox-agent-closure
+
+## Assignment
+
+Complete specification 92 against its agreed requirements and verify each feature against the merged source. Record checks and unresolved dependencies.
+
+## 1 · active
+
+The worker reviews specification 92 against master f1a744278. The earlier assignments stay closed.
+
+## 2 · active
+
+The owner approves the separate operator dependency job in Task 06. The provider worker implements and checks the approved plan. Workspace Dependabot stays active.
+
+Evidence: .workbenches/sandbox-agent-closure/tasks/06-release-and-safety/task.md
+
+## 3 · blocked
+
+The release lock, Wasmtime, MiniJinja, registrar, operator workflow and Windows readiness checks pass locally. The hosted runs, credentialed checks and outstanding high-severity issues keep acceptance open.
+
+Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md
+
+## 4 · active
+
+The owner requests continued verification. Check the current hosted results and resume available work for specification 92.
+
+## 5 · blocked
+
+The Windows guest passes at 018ff716b. The Cloudflare example lock repair passes all 46 local checks. The full master and hosted dependency checks remain open.
+
+Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md
+
+## 6 · active
+
+Check the public dependency versions for #2586 and the release archive after the dependency changes. Do not publish.
+
+## 7 · blocked
+
+All 46 nested locks and hosted planning pass. Three private packages pass stable Cargo verification. The public registry lacks compatible Workers and NetIO releases. The full master run and hosted operator check remain open.
+
+Evidence: specifications/92-sandbox-and-agent-rpc-closure/progress.md

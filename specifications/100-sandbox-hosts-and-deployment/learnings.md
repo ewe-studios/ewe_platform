@@ -2100,3 +2100,81 @@ On both projects it advances from 10 to 11. Both event sequences, the remote rev
 Keep timing separate for each writer. A writer reports the times that it observes.
 The hosted list check creates no workload and needs no recovery claim.
 [Hosted list history guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
+
+
+## Acceptance boundaries for the current release
+
+A paired workload proof checks aliases, workload formats, and isolation inside two existing planes.
+It does not replace the separate personal plane creation matrix in [#2462](https://github.com/ewe-studios/ewe_platform/issues/2462).
+The local storage matrix reopens four full identity keys with the same guest name and file path.
+It complements hosted provisioning recovery and the local signed authorization and token rejection checks.
+
+A provider read can establish access to one account resource.
+It does not establish permission for a later write.
+The plan allows an operation to proceed when Cloudflare provides no advance permission check.
+The local denial fixture retains the protected bootstrap if Access application creation fails.
+An update reads the saved Access application and verifies its policy before it stages a version.
+The hosted Task 08 proof uses the prior command, which passes the owner email from its verified receipt.
+The new local path resolves the alias and checks the current owner registration before it requests a provider change.
+Ordinary workload commands already use the saved alias. Reopening an obsolete identity is outside the approved contract.
+[Permission checks](features/05-cloud-hosts/plan.md#permission-checks-on-16-december-2026) · [Saved-alias update issue](https://github.com/ewe-studios/ewe_platform/issues/2763)
+
+Use the route receipt that matches the requirement.
+A local WireGuard restart confirms saved credentials. A router address reply confirms only address reporting.
+An offsite check needs a matching inbound packet and an authenticated command.
+Windows virtual-machine evidence and physical Windows client evidence describe different checks.
+Feature 08 defers mobile, browser relay, and private Cloudflare transport.
+
+The named Worker readiness check retries provider markers 1022 and 1042 before selection.
+An application can return status 404 from a ready route. The service fetch preserves that response and body.
+A replacement that reaches its readiness deadline leaves the prior service selected.
+A new protected control plane can return status 404 before Access sends its verified challenge.
+These are separate checks with separate deadlines and evidence.
+[Named Worker readiness](https://github.com/ewe-studios/ewe_platform/issues/1881) · [Access readiness](https://github.com/ewe-studios/ewe_platform/issues/2751)
+
+
+## Central client contract and runtime coverage
+
+Separate host and credential stores keep the client independent of its execution platform.
+The recording transport can confirm which registered plane receives a command.
+The native fixture uses two SQL databases. The Workerd fixture uses two stores in one Durable Object database.
+Both fixtures supply a transport that checks the complete identity and the matching synthetic credential.
+A credential insert fails when the adapter counts index entries as changed table rows.
+Workerd reports two writes for one row in an indexed table.
+The SQLite change count excludes index entries. The adapter samples it before and after the synchronous statement.
+[Central Worker runtime issue](https://github.com/ewe-studios/ewe_platform/issues/2766) · [Affected-row issue](https://github.com/ewe-studios/ewe_platform/issues/2770)
+
+
+## Hosted saved-alias update
+
+The saved alias resolves the full verified account, owner, and plane for an existing project.
+Both protected projects accept a new Worker version with their existing sessions.
+The provider readback checks the exact previous active version and all existing resource identities.
+The alias-only command needs neither the owner email nor a new browser sign-in.
+A new plane still requires the owner email.
+[Protected update guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md)
+
+
+## Reconcile a confirmed provider publication
+
+The hosted task records the published Worker before the client starts selection.
+A client interruption can leave the client Running and the control plane Waiting.
+The control plane requires the verified workload name when it authorizes task-bound activation.
+The receipt status supplies its name when the owner and receipt identifier are verified.
+An expired receipt and an unbound upload cannot authorize the task.
+The 600-second receipt admission period also limits how long recovery can wait for a new Worker build.
+An expired candidate needs confirmed provider settlement and explicit cleanup of its exact receipt.
+A fresh disposable task verifies the corrected path. Both writers retain their prior events and complete once.
+[Receipt authorization fix](https://github.com/ewe-studios/ewe_platform/issues/2791) · [Typed error follow-up](https://github.com/ewe-studios/ewe_platform/issues/2794)
+
+
+## Hosted task cancellation and contention
+
+Cancel reconciles the confirmed publication for the interrupted task before it removes the exact inactive candidate.
+Both history writers record cancellation and retain the earlier events. The control plane records no selection.
+Two simultaneous resume commands on the same client contend for the durable local task write lock.
+One command succeeds. The other cannot open the task for a concurrent operation.
+The control plane records one recovery claim and one completed selection.
+Independent client registries use separate local locks. The Workerd test verifies their shared control plane claim.
+A hosted independent-client test needs another verified registration for the same owner.
+[Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-cancellation-and-contention)

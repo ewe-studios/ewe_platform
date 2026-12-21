@@ -133,7 +133,94 @@ On 20 December 2026, both approved Cloudflare projects pass this check with oper
 Both use their saved owner registrations. Each task retains four client events and two control plane events.
 The repeat read advances the client revision from 10 to 11. Both event sequences and the remote revision stay the same.
 This hosted check covers list synchronization and repeated reads.
-The local recovery checks below cover interrupted publication, cancellation, and claim contention.
+The hosted interruption check below covers recovery after a confirmed provider publication.
+The local recovery checks cover cancellation and claim contention.
+
+## Check hosted recovery after a confirmed publication
+
+On an Apple silicon Mac, use the existing verified owner registration, preview operator, and a Worker with the receipt fix.
+Select a disposable workload name and a prepared JavaScript project. The project returns a known synthetic response.
+
+```sh
+ewe_sandbox deploy --host edge --name "$WORKLOAD" "$PROJECT"
+```
+
+For the interruption check, stop only this disposable client after its task records a confirmed provider publication.
+Find the saved task identifier and read both writers' state. Resume it while its receipt remains valid.
+
+```sh
+ewe_sandbox tasks list --host edge --workload "$WORKLOAD"
+ewe_sandbox tasks show "$TASK_ID" --host edge
+ewe_sandbox tasks resume "$TASK_ID" --host edge
+ewe_sandbox tasks show "$TASK_ID" --host edge
+ewe_sandbox deploy fetch --host edge --name "$WORKLOAD" /
+ewe_sandbox stop --host edge --name "$WORKLOAD"
+ewe_sandbox deploy cleanup --host edge --name "$WORKLOAD"
+ewe_sandbox list --host edge
+```
+
+Check the service returns the expected response and the workload disappears after stop.
+The task retains both histories after cleanup.
+If a receipt expires, verify that the provider write settles before explicit abandonment.
+Use only the exact disposable receipt shown by the cleanup command.
+
+```sh
+ewe_sandbox deploy cleanup --host edge --name "$WORKLOAD"
+ewe_sandbox deploy cleanup --host edge --name "$WORKLOAD" --abandon-receipt "$RECEIPT"
+ewe_sandbox deploy cleanup --host edge --name "$WORKLOAD"
+```
+
+On 21 December 2026, the Mac operator interrupts a disposable deployment after its confirmed publication on an approved hosted plane.
+The corrected Worker recovers from five client events and two control plane events.
+Both writers complete with nine and five events, respectively.
+The saved provider publication is the same. One control plane Select event confirms selection.
+The repeated Show keeps both streams and remote revision 16. The client revision advances from 26 to 27.
+Stop and Cleanup succeed. List is empty and the exact provider script is absent.
+The first attempt exposes the missing verified workload name in the pending receipt status.
+Its exact temporary candidate is also removed after the receipt expires.
+The tested Worker fix is active on both approved protected projects. Both saved aliases pass List.
+The next check records hosted cancellation and contention on the registered client.
+[Receipt fix](https://github.com/ewe-studios/ewe_platform/issues/2791)
+
+
+## Check hosted cancellation and contention
+
+On the same Mac, repeat the disposable interruption check with a new workload name for each operation.
+Use the saved owner registration and the durable task identifier. For cancellation, use the exact inactive candidate.
+
+```sh
+ewe_sandbox tasks cancel "$TASK_ID" --host edge
+ewe_sandbox tasks show "$TASK_ID" --host edge
+ewe_sandbox deploy cleanup --host edge --name "$WORKLOAD"
+ewe_sandbox list --host edge
+```
+
+Both writers report Canceled and retain their earlier events. The task records no selection.
+The inactive candidate is absent after cleanup.
+
+For contention, interrupt a different disposable deployment after its confirmed publication.
+Start two commands for the same task from the same operator registry.
+
+```sh
+ewe_sandbox tasks resume "$TASK_ID" --host edge &
+ewe_sandbox tasks resume "$TASK_ID" --host edge &
+wait
+ewe_sandbox tasks show "$TASK_ID" --host edge
+ewe_sandbox deploy fetch --host edge --name "$WORKLOAD" /
+ewe_sandbox stop --host edge --name "$WORKLOAD"
+ewe_sandbox deploy cleanup --host edge --name "$WORKLOAD"
+ewe_sandbox list --host edge
+```
+
+One resume succeeds. The other reports that another process holds the task write lock.
+Both history writers report Completed. One recovery claim and one completed selection appear in the control plane history.
+The expected response remains available until Stop.
+
+On 21 December 2026, both checks pass on Apple silicon macOS against the corrected hosted Worker.
+Cancellation keeps eleven client events and five control plane events. Same-client contention keeps nine and five.
+All four exact disposable provider scripts from the hosted checks are absent.
+The approved original projects and registrations remain available with empty workload lists.
+The local Workerd fixture also checks competing claims from independent clients. The hosted check uses one client registry.
 
 ## Verification
 
@@ -159,4 +246,4 @@ a mismatched operation or sandbox. The
 [Worker runtime check](../../../../infrastructure/sandbox_worker/test/task-history.mjs)
 uses prepared modules and a pinned Wrangler binary on macOS. It checks a restart,
 caller scope, list results, cleanup acknowledgments, and exact candidate
-cancellation. Hosted interruption and recovery checks remain pending.
+cancellation. The hosted interruption, resume, cancellation, and same-client contention checks pass. Independent-client hosted claim contention remains separate.

@@ -1,18 +1,18 @@
 ---
 feature: "Cloudflare Host"
 description: "The agent-rpc Cloudflare target as two artifacts: a thin wasm agent orchestrator on Workers, and the full native model-server `ai_agentrpc` in a Cloudflare container. Container control and deployment come from spec 77; this feature builds the agent-rpc Worker on top of them."
-status: "implemented and verified; named preset activation remains #1939"
+status: "completed"
 priority: "high"
 depends_on: ["77-foundation-platform-sandbox", "05-worker-host-and-web-client", "07-pluggable-agent-rpc", "00-foundation", "01-agent-rpc"]
 estimated_effort: "large"
 created: 2026-10-19
-last_updated: 2026-11-15
+last_updated: 2026-12-20
 author: "Main Agent"
 tasks:
-  completed: 0
-  uncompleted: 4
+  completed: 4
+  uncompleted: 0
   total: 4
-  completion_percentage: 0
+  completion_percentage: 100
 ---
 
 # Cloudflare Host
@@ -453,13 +453,13 @@ This feature adds no file to `foundation_deployment_cloudflare`. Spec 77 owns th
 - [x] **T4: end to end, thin orchestrator on Workers.** Stream a Workers AI answer over
       Connect and gRPC-Web (miniflare locally, then Cloudflare). This task is built on feature
       05 T21. The red test is the whole chain.
-- [ ] **T5: end to end, remote `ai_agentrpc` over F24.** The thin orchestrator calls a remote
+- [x] **T5: end to end, remote `ai_agentrpc` over F24.** The thin orchestrator calls a remote
       native `ai_agentrpc` as a Connect client. This task is built on spec 85's transport. The red test
       is the full round-trip.
-- [ ] **T6: end to end, native `ai_agentrpc` in a Cloudflare container.** Deploy the agent-rpc
+- [x] **T6: end to end, native `ai_agentrpc` in a Cloudflare container.** Deploy the agent-rpc
       Worker with the spec 77 deployer. Start the native server with the spec 77 handle. The
       containerized model server round-trips its model path.
-- [ ] **T7: `ai_agentrpc serve` and the container service entry.** Start `NativeHost` from a
+- [x] **T7: `ai_agentrpc serve` and the container service entry.** Start `NativeHost` from a
       manifest entry, with a `Gguf` file or an API provider, and with the two endpoints. The
       registrar starts and probes it (spec 92 feature 09). The red test asks `GetCapabilities`
       through the container port. This task builds on spec 92 feature 08 T4.
@@ -592,3 +592,10 @@ The Cloudflare container example selects the option.
 Test valid, missing, and incorrect credentials on both protocols.
 Verify a real model stream through the deployed Worker using the product build.
 Verify one completion, agent removal, and container shutdown.
+
+### Verification on 20 December 2026
+
+The [hosted owner check](../../progress.md#hosted-positive-agent-check-on-20-december-2026) verifies the two separate routes and cleanup.
+The [local owner check](../../progress.md#personal-agent-owner-authorization-on-20-december-2026) verifies the cross-owner denial.
+The hosted check excludes cross-owner sign-ins under the owner's approved test scope.
+[Authenticated native ingress](../../progress.md#verify-native-authenticated-container-ingress) and [both private listeners](../../progress.md#exact-master-native-host-and-worker-archive-checks) have separate receipts.

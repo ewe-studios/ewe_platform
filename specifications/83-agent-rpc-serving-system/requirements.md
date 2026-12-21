@@ -1,12 +1,12 @@
 ---
 description: "The agent RPC model server: one long-lived server per machine loads a model once and serves many named agent instances over Connect, gRPC and gRPC-Web, with its own client auth, on a native host or a Cloudflare Worker. The installer, manifest, registrar and shared auth live in their own specifications."
-status: "in-progress"
+status: "completed"
 priority: "high"
 created: 2026-10-19
 author: "Main Agent"
 metadata:
   version: "2.0"
-  last_updated: 2026-11-14
+  last_updated: 2026-12-20
   estimated_effort: "large"
   tags:
     - agent-rpc
@@ -39,10 +39,10 @@ related_specs:
   - "specifications/completed/41-connectrpc"
   - "specifications/completed/71-durable-streams-in-valtron"
 features:
-  completed: 3
-  uncompleted: 6
+  completed: 9
+  uncompleted: 0
   total: 9
-  completion_percentage: 33
+  completion_percentage: 100
 ---
 
 # Agent RPC
@@ -157,17 +157,17 @@ The old spec 83 bundled the operator path with the server. The features moved as
 
 | # | Feature | Description | Dependencies | Status |
 |---|---|---|---|---|
-| 00 | [WASM and CF-Workers Readiness](./features/00-foundation/feature.md) | Make `foundation_ai` and its dependencies compile and run on `wasm32-unknown-unknown`; verify with miniflare and Cloudflare | None (extends completed spec 28) | 🔧 6/7 (T7 needs credentials) |
-| 01 | [Agent RPC Model Server](./features/01-agent-rpc/feature.md) | Load-once, threaded-inference RPC server with named instances and client-facing secret → mTLS auth | None | ✅ Complete |
-| 02 | [WASM Lazy Streaming](./features/02-wasm-async-streaming/feature.md) | Parking `into_future_stream`, lazy wasm `send_sse`, `SseProgress::Failed`; remove the wasm-unsafe blocking path | 00 | ✅ Complete |
-| 03 | [Agent RPC Core](./features/03-agent-rpc-core/feature.md) | `agent.proto`, model catalog, `InstanceRegistry` trait, transport-agnostic service and enrollment handlers | 80, 81, 84, 86, 87 | ⬜ Pending |
-| 04 | [Native Host and DST](./features/04-native-host-and-dst/feature.md) | Native host (TCP/TLS, local models, Turso) and the deterministic simulation harness; the proof of concept works | 80, 81, 03 | ⬜ Pending |
-| 05 | [Worker Host and Web Client](./features/05-worker-host-and-web-client/feature.md) | Workers, one Durable Object per instance, browser client, R2 history archive | 80, 85, 03 | ⬜ Pending |
-| 06 | [Cloudflare Host](./features/06-cloudflare/feature.md) | The agent-rpc Worker: end-to-end tests on Workers, the Workers AI path, and the native server in a Cloudflare container. Container control, deployment and the `CloudflarePlatform` wrapper come from spec 77 | 00, 01, 05, 77, 87 | ⬜ Pending |
-| 07 | [Pluggable Agent RPC: landing](./features/07-pluggable-agent-rpc/feature.md) | Task T0 only: bring PR #126 onto master. The design is in `agent-rpc-architecture.md` | 01 | ✅ Landed (#126 on master) |
-| 08 | [Key Protection at Rest](./features/08-key-protection-at-rest/feature.md) | Key store over `foundation_db`; private keys encrypted at rest (KEK sources, WebCrypto, remote KMS); passphrase key files; rotation by `kid` | 81, 04 | 📝 Todo (last) |
+| 00 | [WASM and CF-Workers Readiness](./features/00-foundation/feature.md) | Make `foundation_ai` and its dependencies compile and run on `wasm32-unknown-unknown`; verify with miniflare and Cloudflare | None (extends completed spec 28) | Complete |
+| 01 | [Agent RPC Model Server](./features/01-agent-rpc/feature.md) | Load-once, threaded-inference RPC server with named instances and client-facing secret → mTLS auth | None | Complete |
+| 02 | [WASM Lazy Streaming](./features/02-wasm-async-streaming/feature.md) | Parking `into_future_stream`, lazy wasm `send_sse`, `SseProgress::Failed`; remove the wasm-unsafe blocking path | 00 | Complete |
+| 03 | [Agent RPC Core](./features/03-agent-rpc-core/feature.md) | `agent.proto`, model catalog, `InstanceRegistry` trait, transport-agnostic service and enrollment handlers | 80, 81, 84, 86, 87 | Complete |
+| 04 | [Native Host and DST](./features/04-native-host-and-dst/feature.md) | Native host (TCP/TLS, local models, Turso) and the deterministic simulation harness; the proof of concept works | 80, 81, 03 | Complete |
+| 05 | [Worker Host and Web Client](./features/05-worker-host-and-web-client/feature.md) | Workers, one Durable Object per instance, browser client, R2 history archive | 80, 85, 03 | Complete |
+| 06 | [Cloudflare Host](./features/06-cloudflare/feature.md) | The agent-rpc Worker: end-to-end tests on Workers, the Workers AI path, and the native server in a Cloudflare container. Container control, deployment and the `CloudflarePlatform` wrapper come from spec 77 | 00, 01, 05, 77, 87 | Complete |
+| 07 | [Pluggable Agent RPC: landing](./features/07-pluggable-agent-rpc/feature.md) | Task T0 only: bring PR #126 onto master. The design is in `agent-rpc-architecture.md` | 01 | Complete |
+| 08 | [Key Protection at Rest](./features/08-key-protection-at-rest/feature.md) | Key store over `foundation_db`; private keys encrypted at rest (KEK sources, WebCrypto, remote KMS); passphrase key files; rotation by `kid` | 81, 04 | Complete |
 
-Status key: ⬜ Pending | 🔧 In progress | ✅ Complete or landed | 📝 Todo
+See the [acceptance ledger](acceptance.md) for each feature and its verification.
 
 ## 5. Architecture
 

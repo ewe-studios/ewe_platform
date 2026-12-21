@@ -26,16 +26,18 @@ const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 20
 const jwk = { ...publicKey.export({ format: "jwk" }), kid: "fixture", alg: "RS256" };
 const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
-function assertion(subject) {
+function assertion(subject, claims = {}) {
   const now = Math.floor(Date.now() / 1000);
   const message = [
     b64({ alg: "RS256", kid: jwk.kid, typ: "JWT" }),
-    b64({ aud: [audience], exp: now + 60, iat: now, iss: issuer, sub: subject, email, type: "app" }),
+    b64({ aud: [audience], exp: now + 60, iat: now, iss: issuer, sub: subject, email, type: "app", ...claims }),
   ].join(".");
   return message + "." + sign("RSA-SHA256", Buffer.from(message), privateKey).toString("base64url");
 }
 
 const allowedRoutes = new Set();
+const routeResponses = new Map();
+const pendingRoutes = new Map();
 const worker = new Miniflare(convertV4MiniflareOptions({
   name: audience,
   compatibilityDate: "2026-05-12",
@@ -66,6 +68,12 @@ const worker = new Miniflare(convertV4MiniflareOptions({
     }
     assert.ok(allowedRoutes.has(request.url), "Only a reserved route can be probed");
     assert.equal(request.headers.has("authorization"), false);
+    const responses = routeResponses.get(request.url);
+    if (responses?.length) return responses.shift();
+    if (pendingRoutes.has(request.url)) {
+      pendingRoutes.set(request.url, pendingRoutes.get(request.url) + 1);
+      return new Response("error code: 1042", { status: 404, headers: { "cf-ray": "fixture" } });
+    }
     return new Response("ready");
   },
 }));
@@ -81,15 +89,17 @@ function frame(value) {
   return Buffer.concat([header, bytes]);
 }
 
-async function call(rpc, value, subject = "owner", stream = false) {
+async function call(rpc, value, subject = "owner", stream = false, options = {}) {
   return worker.dispatchFetch(service + rpc, {
     method: "POST",
     headers: {
       "Content-Type": stream ? "application/connect+json" : "application/json",
       "Connect-Protocol-Version": "1",
-      "CF-Access-JWT-Assertion": assertion(subject),
+      "CF-Access-JWT-Assertion": assertion(subject, options.claims),
+      ...options.headers,
     },
     body: stream ? value : JSON.stringify(value),
+    signal: options.signal,
   });
 }
 
@@ -145,6 +155,11 @@ async function success(rpc, value) {
 }
 
 try {
+  for (const claims of [{ aud: ["foreign"] }, { iss: "https://foreign.cloudflareaccess.com" }]) {
+    const denied = await call("WorkloadPreflight", { name: workload, kind: { Worker: { tool } } }, "owner", false, { claims });
+    assert.equal(denied.status, 401, await denied.clone().text());
+    assert.equal((await denied.json()).code, "unauthenticated");
+  }
   await success("WorkloadPreflight", { name: workload, kind: { Worker: { tool } } });
   const first = await reserve("export default {}");
   const request = (abandon) => ({ name: workload, abandon });
@@ -154,9 +169,25 @@ try {
   await failure(await call("WorkloadActivate", activation(first, "https://foreign.invalid"), "owner", true));
   assert.deepEqual((await success("WorkerCleanupClaim", request(null))).candidates, []);
 
-  allowedRoutes.add(first.worker_destination.address + "/");
+  const firstRoute = first.worker_destination.address + "/";
+  allowedRoutes.add(firstRoute);
+  const initialResponses = [
+    new Response("provider route is pending", { status: 404, headers: { "cf-error-type": "1022" } }),
+    new Response("error code: 1042\n", { status: 404, headers: { "cf-ray": "fixture" } }),
+    new Response("application route is missing", { status: 404, headers: { "cf-ray": "fixture" } }),
+  ];
+  routeResponses.set(firstRoute, initialResponses);
   const selected = await frames(await call("WorkloadActivate", activation(first), "owner", true));
   assert.equal(selected[1]?.ready?.service_address, first.worker_destination.address, JSON.stringify(selected));
+  assert.equal(initialResponses.length, 0, "Probe retries stop at the application's own response");
+  routeResponses.set(firstRoute, [
+    new Response("application route is missing", { status: 404, headers: { "cf-ray": "fixture" } }),
+  ]);
+  const fetchRequest = frame({ sandbox_id: first.id, method: "GET", path: "/", headers: [], body: "" });
+  const fetched = await frames(await call("WorkloadFetch", fetchRequest, "owner", true));
+  assert.equal(fetched[0]?.Head?.status, 404, JSON.stringify(fetched));
+  const content = Buffer.concat(fetched.flatMap(({ Chunk }) => Chunk ? [Buffer.from(Chunk.data, "base64")] : []));
+  assert.equal(content.toString(), "application route is missing");
   await failure(await call("WorkloadActivate", activation(first), "owner", true));
   const status = await success("WorkloadStatus", { id: first.id });
   assert.deepEqual(status.ready, selected[1].ready);
@@ -185,6 +216,23 @@ try {
   await failure(await call("WorkerCleanupAck", ack(interrupted.id), "other-subject"));
   await success("WorkerCleanupAck", ack(interrupted.id));
   await failure(await call("WorkloadActivate", activation(interrupted), "owner", true));
+
+  const unavailable = await reserve("export default { fetch() { return null } }", first.id);
+  const unavailableRoute = unavailable.worker_destination.address + "/";
+  allowedRoutes.add(unavailableRoute);
+  pendingRoutes.set(unavailableRoute, 0);
+  await failure(await call("WorkloadActivate", activation(unavailable), "owner", true, {
+    headers: { "Connect-Timeout-Ms": "900" },
+    signal: AbortSignal.timeout(5000),
+  }));
+  assert.ok(pendingRoutes.get(unavailableRoute) > 0, "The exact candidate route is probed before the deadline");
+  assert.equal((await success("WorkloadPreflight", { name: workload, kind: { Worker: { tool } } })).existing_id, first.id);
+  const survivor = await frames(await call("WorkloadFetch", fetchRequest, "owner", true));
+  assert.equal(survivor[0]?.Head?.status, 200, JSON.stringify(survivor));
+  const inactive = { receipt: unavailable.id, destination: unavailable.worker_destination };
+  assert.deepEqual((await success("WorkerCleanupClaim", request(unavailable.id))).candidates, [inactive]);
+  await success("WorkerCleanupAck", ack(unavailable.id));
+  pendingRoutes.delete(unavailableRoute);
 
   const replacement = await reserve("export default { fetch() {} }", first.id);
   allowedRoutes.add(replacement.worker_destination.address + "/");

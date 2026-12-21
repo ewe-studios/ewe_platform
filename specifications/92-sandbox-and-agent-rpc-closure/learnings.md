@@ -2188,3 +2188,67 @@ The native paired runner uses each disposable Worker's saved owner profile and v
 Distinct model replies check routing. The exact prompt and answer history check upstream state isolation.
 The local paired proof sends a second turn through one owner and checks that both sessions can be removed.
 [Paired personal agent guide](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
+
+## The linked operator has a separate lock file
+
+A direct dependency can already exist in the workspace lock and still change the linked operator graph.
+Regenerate the operator lock when a dependency changes in a crate it uses.
+Check the pinned source first. Then check the locked graph for both Linux targets.
+A clean checkout fails earlier because it lacks the generated monitor and event library sources.
+[Prepared lock issue #2759](https://github.com/ewe-studios/ewe_platform/issues/2759) · [Clean checkout issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577)
+
+## Managed update jobs and prepared product graphs
+
+A sibling updater job can succeed while the Cargo update job fails.
+Read the failed Cargo job before drawing a conclusion about the workspace resolver.
+Its MiniJinja attempt selects a major version that removes a named Cargo feature.
+The checked-in 2.21.0 lock still resolves.
+[Failed Cargo updater](https://github.com/ewe-studios/ewe_platform/actions/runs/50123020067/job/154549930105)
+
+The Firecracker preparation command uses a pinned upstream revision and a verified event library archive.
+A clean Actions checkout can run this command before it resolves the linked operator.
+This preserves the release dependency graph.
+A managed updater cannot use that job result as its own successful run.
+[Clean graph issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577)
+
+## The Windows shell changes during provisioning
+
+OpenSSH starts before the guest selects PowerShell 7.
+Start Windows PowerShell explicitly for the readiness command.
+PowerShell 7 can reduce a child process exit status to 0 or 1.
+Read a checked status byte for the three provisioning states. Preserve connection failures as errors.
+The local fixture verifies the host task. The hosted guest then passes readiness, package checks, and shutdown.
+[Passing guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496/job/156387638608)
+[Issue #2747](https://github.com/ewe-studios/ewe_platform/issues/2747)
+
+## MiniJinja uses owned templates without the loader flag
+
+MiniJinja 2.21 defines the loader flag as an empty feature.
+The owned-template method works with the default features and retains the template data after the function returns.
+MiniJinja 3.1 keeps that method and changes the argument type for rendering.
+The packager still uses the 2.21 rendering interface.
+[MiniJinja issue #2764](https://github.com/ewe-studios/ewe_platform/issues/2764)
+
+## Registrar supervision uses the default feature set
+
+The current registrar has no Cargo feature named `testing`.
+Use the default feature set. The nine focused supervision tests pass with it.
+[Verification command issue #2765](https://github.com/ewe-studios/ewe_platform/issues/2765)
+
+## Check every nested lock after a shared dependency change
+
+The Plan task stops at the first stale nested lock.
+After repairing one edge, check all the tracked locks with the same full metadata command.
+The Cloudflare demo and linked Linux operator use different lock files.
+Both must record the direct dependency of the Cloudflare deployment library.
+[Demo lock issue #2788](https://github.com/ewe-studios/ewe_platform/issues/2788)
+
+## Generated client packages and transport releases must match
+
+The source workspace can use a new transport method from a path dependency.
+The normalized Deployment archive uses the public version of that transport package.
+The published NetIO version lacks the redirect control for authenticated provider requests.
+The private grouped archive check must include all changed producer packages.
+Compare the locked candidate checksums with the actual archives to confirm the dependency selection.
+The three-package check passes. Public registry acceptance still needs compatible published versions.
+[NetIO issue #2792](https://github.com/ewe-studios/ewe_platform/issues/2792) · [Workers issue #2586](https://github.com/ewe-studios/ewe_platform/issues/2586)

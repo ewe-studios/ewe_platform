@@ -3157,5 +3157,173 @@ A repeat read advances only the client revision, from 10 to 11 on each project.
 Both event sequences, the remote revision, and the single server list result stay the same.
 No temporary Worker, container, or workload is created. The task records remain available.
 
-This verifies hosted list synchronization. Hosted interrupted publication, recovery claims, and cancellation remain separate checks.
+This verifies hosted list synchronization. The 21 December checks verify interrupted publication, recovery, cancellation, and same-client recovery contention. Independent-client hosted claim contention remains separate.
 [Hosted list history guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
+
+
+## Specification 100 acceptance on 20 December 2026
+
+This review supersedes the 15 December acceptance table. It uses master `f1a744278` and the recorded proof revisions.
+The [requirements](requirements.md) and [owner story](../../.workbenches/sandbox-agent-closure/stories/04-deploy-to-a-named-host/STORY.md) define the current scope.
+
+| Feature | Verified evidence | Remaining evidence |
+| --- | --- | --- |
+| [01 Operator and target](features/01-operator-and-target/feature.md) | A clean Mac and staged Linux operator select Docker and Firecracker on Dark Tower. Both guests answer and stop. The Windows Server virtual machine verifies packaged remote Docker management. [Driver checks](#driver-selection-and-staged-release-images) · [Windows client proof](#native-windows-package-and-client-verification) | The latest signed Mac package has a local proof. Current public Windows installation and a physical Windows client remain open. [Release gate](../77-foundation-platform-sandbox/progress.md#local-version-0011-package-verification-on-20-december-2026) |
+| [02 Host registration](features/02-host-registration/feature.md) | A signed Mac client enrolls on Dark Tower and reconnects from a fresh process after invitation expiry. Revocation denies one device and preserves the other. [Native proof](#native-macos-wireguard-connection) · [Enrollment guide](../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md) | The outside-network attempt has no matching Tower ingress. A verified gateway route and authenticated offsite request are still needed. [Offsite record](#offsite-wireguard-acceptance-status) · [Intermittent timeout](https://github.com/ewe-studios/ewe_platform/issues/1794) |
+| [03 Named routing](features/03-named-routing/feature.md) | Two Dark Tower listeners verify unique routing, ambiguous names, qualified replies and duplicate rejection. Native tests verify saved routes and complete owner keys. Both hosted owners use their own saved aliases. [Native review](#acceptance-review-on-15-december-2026) · [Linux rerun](#saved-host-routing-for-issue-2720) · [Hosted proof](#hosted-publication-check-on-20-december-2026) | Physical Windows client coverage remains with Feature 01. |
+| [04 Project deployment](features/04-project-deployment/feature.md) | A separate Mac client sends Python and boots an explicit disk and kernel on Dark Tower. Receiver tests cover paired staging, rejected input, interrupted transfer, and replacement. [Transfer checks](#remote-workload-transfer) · [Paired staging](#paired-native-transfer-verification-on-16-december-2026) · [Local first-route readiness and response preservation](#local-owner-and-readiness-checks) | — |
+| [05 Cloud hosts](features/05-cloud-hosts/feature.md) | Two approved Access owners provision independent planes and use saved aliases. Each deploys the same workload name in four formats. Replies differ, one service survives the other's stop, and exact candidates are absent after cleanup. Format advertisement passes locally. Workerd verifies central client routing with simulated planes. [Central client check](#central-worker-client-contract) · [Recovery](#live-recovery-and-python-verification-on-19-december-2026) · [Four formats](#hosted-publication-check-on-20-december-2026) · [Capability advertisement](#named-workload-capability-advertisement-on-20-december-2026) | The full hosted owner matrix remains open. [Saved-alias update](#hosted-alias-only-project-update-on-21-december-2026) · [Identity issue](https://github.com/ewe-studios/ewe_platform/issues/2462) |
+| [06 Presets](features/06-presets/feature.md) | Dark Tower runs the native named agent preset and the ordinary Cloudflare Worker preset. The version 6 publisher verifies the complete signed input set. A separate hosted agent proof verifies two isolated model histories and teardown. [Cloudflare preset](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12) · [Version 6 publication](../77-foundation-platform-sandbox/progress.md#linux-version-6-installation-on-16-december-2026) · [Paired agents](../83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026) | The release catalog issue is closed. [Catalog issue](https://github.com/ewe-studios/ewe_platform/issues/2076) |
+| [07 Address reporter](features/07-address-reporter/feature.md) | Dark Tower verifies changes, retry, restart, destination replacement and the Linux router address query. The address-only gateway exchange has a real receipt. [Router source](#linux-router-address-discovery) · [Reporter checks](#acceptance-review-on-15-december-2026) | Public address reporting does not establish offsite management reachability. |
+| [08 Cross-platform WireGuard](features/08-cross-platform-wireguard/feature.md) | The feature plan defers implementation. Feature 02 supplies the native enrollment proof. | Physical Android and iOS routing, browser relay, and private Cloudflare transport remain deferred. |
+
+### Cross-feature gates
+
+Dark Tower proves the Linux guest paths and the Mac client proves local enrollment and saved routing.
+The outside-network sequence in the requirements still needs a successful packet and authenticated request receipt.
+The saved Mac credential survives a local restart. That result does not establish router forwarding.
+[Cross-feature requirements](requirements.md#acceptance-across-features) · [Offsite record](#offsite-wireguard-acceptance-status)
+
+The personal Cloudflare checks use the account-first owner and plane key.
+Local storage tests use four keys and reopen separate state for the same guest name and file.
+They cover one owner with two plane names, two owners with one name, and one owner and name in two accounts.
+Local token and Access fixtures reject obsolete or foreign identity data. Keep obsolete evidence unavailable and unchanged.
+Local container checks exercise both image classes. The provider fixture verifies generated configuration for the product image.
+The sandbox-only Worker has local build and runtime checks. The paired hosted proof uses the standard protected project Worker.
+The hosted checks cover two owners in one account, saved-alias workload commands, protected update, and successful provisioning recovery.
+They do not cover the full creation matrix, a second live account, or live replay in token mode.
+The owner excludes signed cross-owner checks from hosted acceptance. The local authorization tests cover rejection.
+The recorded hosted Task 08 revision supplies the creation command's email from the verified receipt.
+The new local revision path verifies the saved alias and requires a current owner registration before provider writes.
+The protected update with only the alias passes on both existing projects on 21 December. [Readback](#hosted-alias-only-project-update-on-21-december-2026).
+Ordinary workload commands already use the saved alias.
+[Saved-alias update issue](https://github.com/ewe-studios/ewe_platform/issues/2763) · [Storage checks](#worker-storage-verification) · [Local token checks](#local-token-isolation-on-16-december-2026) · [Hosted Access policy check](#access-email-delivery-check-on-20-december-2026)
+
+On both existing Workers, `b701efb0d` verifies ordinary List history on a matching Mac operator.
+The repeat read advances only the client revision. Both event sequences and the remote revision stay the same.
+The list test preserves both projects and creates no temporary resources. The hosted recovery check on 21 December verifies an interrupted publication and recovery claim.
+[Hosted history record](#hosted-list-task-history-on-20-december-2026) · [Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-list-history)
+
+
+### Local owner and readiness checks
+
+On Apple silicon macOS, 31 focused native checks pass. The committed Access fixture also passes against the matching Worker build.
+The fixtures check the complete identity, wrong credentials, old keys, and storage reopen.
+Three additional native checks verify account overrides, mixed old and current records, and rejected owner registrations.
+The local alias revision check rejects an unknown alias, a conflicting account or plane, and an unreadable credential before provider changes.
+The separate local Worker check rejects a foreign issuer and audience.
+The protected provisioning fixture retries an initial status 404, checks the verified challenge, and stops at the existing deadline.
+The ordinary route fixture retries the observed provider errors and returns the application's own status 404.
+A route that does not become ready reaches its deadline. The prior service remains selected.
+The fixture verifies cleanup of the inactive candidate. No live provider resource is created.
+[Publication fixture](../../infrastructure/sandbox_worker/test/local-worker-publication.mjs) · [Named workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-worker-publication-authorization-locally)
+
+
+### Central Worker client contract
+
+The local client fixture supplies separate SQL databases for host records and credentials.
+A recording transport verifies both registrations and dispatches creation only to the selected alias.
+The fixture checks the saved route and removes it with Stop.
+The injected client fixture and database storage contract both pass on Apple silicon macOS.
+The test-only WebAssembly client also runs in Workerd on Apple silicon macOS.
+Its host and credential stores use separate tables in one Durable Object SQLite database.
+It registers both aliases, launches only on the selected plane, and removes the exact saved route.
+An indexed insert reports two changes before the fix. The corrected adapter reports one.
+The row-count fixture also checks a zero-row update and multiple-row inserts and updates.
+This run completes the local central Worker runtime check in Feature 05.
+The transport and guest are simulated. The test makes no hosted request.
+Strict lint passes for the native database test profile and the WebAssembly Worker host storage profile.
+[Workerd fixture](../../infrastructure/sandbox_worker/test/central-client-worker.mjs) · [Affected-row fix](https://github.com/ewe-studios/ewe_platform/issues/2770) · [Central client guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-the-central-worker-client-contract-locally) · [Runtime issue](https://github.com/ewe-studios/ewe_platform/issues/2766)
+
+
+### Hosted alias-only project update on 21 December 2026
+
+Both approved owner projects accept their existing saved sessions on an Apple silicon Mac.
+Build the operator and Worker from `ebcc2d45f`. Both prepared Worker bundles pass a network-disabled Wrangler dry run.
+Before each update, the provider confirms the full version 2 identity and the currently active deployment.
+The previous version remains available for rollback. Kiri confirms the configured Docker socket.
+Use the original project root and the saved host alias.
+
+```sh
+ewe_sandbox create cloudflare --host edge --with-cf-access --project-root "$PROJECT"
+ewe_sandbox list --host edge
+```
+
+Both protected updates return success. The command supplies neither the plane name nor the owner email.
+Both projects report a new active version and deployment. The previous active version remains readable.
+The Worker tag, namespace bindings, exposure, container, image, Access application, and exact owner policy stay the same.
+The saved registrations still work. Both authenticated lists are empty.
+No new browser sign-in, project, or temporary workload is needed for this update.
+[Protected update guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) · [Saved-alias issue](https://github.com/ewe-studios/ewe_platform/issues/2763)
+
+
+### Hosted task recovery on 21 December 2026
+
+The Mac operator uses preview revision `ebcc2d45f`. The project uses its saved owner registration.
+The two temporary workloads use different names and a synthetic JavaScript response.
+A controlled client interruption follows the durable event that confirms provider publication.
+The first attempt records five client events and two control plane events. The remote state is Waiting.
+Resume initially returns Unauthorized after it obtains a recovery claim.
+The control plane requires the workload name to authorize the Select step.
+Its pending receipt status omits that name even when the saved receipt identifier and owner agree.
+The corrected Worker returns the name only for an active receipt with its exact verified identifier.
+A foreign or unbound receipt cannot supply task authority.
+The local Workerd check fails before the fix and passes after it. All 16 native workload tests pass.
+[Workload receipt issue](https://github.com/ewe-studios/ewe_platform/issues/2791) · [Worker runtime fixture](../../infrastructure/sandbox_worker/test/task-history.mjs)
+
+The first receipt approaches its admission deadline while the corrected Worker builds.
+The operator waits for the provider write to settle and uses the exact saved receipt for explicit cleanup.
+A repeat cleanup finds no candidate. The exact provider script settings request returns status 404.
+The first project's authenticated list is empty.
+
+The corrected Worker uses the same project, owner registration, and existing bindings.
+The second disposable task is interrupted after its first confirmed provider publication.
+The client is Running and the control plane is Waiting, with five and two events.
+Run the original supported recovery commands using that task identifier.
+
+```sh
+ewe_sandbox tasks show "$TASK_ID" --host edge
+ewe_sandbox tasks resume "$TASK_ID" --host edge
+ewe_sandbox tasks show "$TASK_ID" --host edge
+ewe_sandbox deploy fetch --host edge --name "$WORKLOAD" /
+ewe_sandbox stop --host edge --name "$WORKLOAD"
+ewe_sandbox deploy cleanup --host edge --name "$WORKLOAD"
+ewe_sandbox list --host edge
+```
+
+Both writers reach Completed. The client retains nine events and the control plane retains five events.
+Two client observations identify the same verified publication. One control plane Select event confirms selection.
+The recovery claim is released. The service returns the exact synthetic text.
+A repeat read preserves both event streams and the remote revision 16. The client revision advances from 26 to 27.
+Stop and Cleanup remove the exact selected workload. The authenticated list is empty.
+The exact provider script settings request returns status 404.
+The earlier interrupted task remains in history. The second task also remains in history.
+The hosted check covers recovery after a confirmed upload. Additional disposable tasks below verify cancellation and same-client contention.
+The local fixture rejects the wrong claim without changing the remote recovery state.
+Both approved control planes receive the tested Worker fix through their saved aliases.
+Both keep their previous Worker versions, exact resource identities, and owner policies. Both authenticated lists are empty.
+Strict lint passes for the full native operator with Cloudflare and the locked WebAssembly Worker.
+The separate minimal native Cloudflare lint warning is tracked under [#2798](https://github.com/ewe-studios/ewe_platform/issues/2798).
+[Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) · [Typed error follow-up](https://github.com/ewe-studios/ewe_platform/issues/2794)
+
+
+### Hosted cancellation and same-client task contention
+
+A third disposable workload has one confirmed provider publication when the client stops.
+The client is Running and the control plane is Waiting, with five and two events.
+Run `ewe_sandbox tasks cancel "$TASK_ID" --host edge` against the verified saved registration.
+Both writers reach Canceled, with eleven client events and five control plane events.
+Earlier events remain unchanged. The claim is released. No Select event occurs.
+The exact script returns provider status 404. The named cleanup finds no candidate.
+
+A fourth disposable workload verifies two competing resume commands on the same Mac and saved client registry.
+Run the two supported resume commands at the same time for its interrupted task.
+One command returns success. The other reports that another process holds the task write lock.
+Both writers complete with nine client events and five control plane events.
+The control plane records one accepted recovery claim and one completed selection.
+Fetch returns the expected synthetic response. Stop and Cleanup remove the selected workload.
+The authenticated lists for both original protected projects are empty.
+All four exact temporary provider scripts return status 404. The owner projects remain available.
+The local Workerd regression separately verifies competing control plane claims.
+A hosted race from independent client registries needs a second authorized registration for the same owner.
+[Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md#check-hosted-cancellation-and-contention)

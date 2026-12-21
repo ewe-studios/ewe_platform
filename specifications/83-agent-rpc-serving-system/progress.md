@@ -1,6 +1,6 @@
 # Spec 83 Progress: Agent RPC
 
-**Current status, 15 December 2026.** See [feature acceptance and open gates](#feature-acceptance-on-15-december-2026).
+**Current status, 20 December 2026.** All nine features have accepted evidence. See the [feature ledger](acceptance.md).
 
 ## Model secret references for feature 05 (2026-12-14)
 
@@ -47,7 +47,7 @@ deployment stay in spec 77; feature 06 takes spec 77's `CloudflarePlatform` wrap
 `foundation_context` gets no change). Read this
 first, then `LEARNINGS.md` (the handoff guide at the top) before touching code._
 
-## Status at a glance
+## Status before the original integration
 
 | Feature | State | Where |
 |---|---|---|
@@ -217,7 +217,7 @@ Tests: `model_selection_tests`, `proto_compat_tests`, `model_catalog_tests`,
 `registry_contract_tests`, `handler_tests`, `enroll_tests`. The legacy certificate service
 keeps its typed refusal of `RefreshAccess`; feature 04 replaces that host.
 
-## Current work and next steps
+## Work planned at the original integration
 
 1. **Feature 04 (native host and DST)** is next. It builds `host::native` (including
    `LocalCatalog`) on this core. When it is done, the proof of concept works.
@@ -855,3 +855,11 @@ Token mode accepts the valid bearer and rejects an invalid bearer.
 The committed Access workload fixture also passes.
 [Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) records this check.
 The [local agent guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#check-personal-agent-owner-authorization-locally) gives the command.
+
+## Acceptance review on 20 December 2026
+
+The [acceptance ledger](acceptance.md) links all nine feature records to their verification.
+The hosted personal agent run verifies two separate owner routes, one agent name, different model replies and cleanup.
+The local fixture verifies denial of a synthetic grantee before agent dispatch.
+The hosted run verifies requests without credentials return an Access challenge.
+The approved hosted check excludes cross-owner sign-ins.

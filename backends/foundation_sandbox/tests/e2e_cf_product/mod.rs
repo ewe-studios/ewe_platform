@@ -34,7 +34,7 @@ use foundation_sandbox::shared::command::{Command as SandboxCommand, ExecEvent, 
 use foundation_sandbox::shared::control::{
     SandboxHandle, SandboxProvider, SandboxRpcClient, SandboxState,
 };
-use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
+use foundation_sandbox::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
 use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::rpc::messages::{ContainerGetRequest, CreateRequest};
@@ -158,20 +158,6 @@ fn or_skip<T>(what: &str, result: Result<T, ErrorTrace<SandboxError>>) -> Option
         Err(error) if skip_cross_durable_object(what, &error) => None,
         Err(error) => panic!("{what}: {}", error.current_context()),
     }
-}
-
-/// Prints the reason for the local container handle binding limit and returns
-/// `true`.
-///
-/// The local runtime binds the container input/output handle to the wrong
-/// Durable Object, so a later container object reads the first object's files
-/// and ports. Issue #1526 tracks this local-only limit. The path works on a
-/// deployed Worker, where each object has its own isolate.
-fn skip_local_container_binding(what: &str) -> bool {
-    println!(
-        "{what}: skip: the local runtime binds container input/output to the wrong Durable Object;          issue #1526 tracks this local-only limit; the path works on a deployed Worker; this test returns"
-    );
-    true
 }
 
 /// Whether an error is the named variant.
@@ -418,53 +404,35 @@ fn raw_exec_stream(id: &str) -> (u16, Vec<WireFrame>) {
 /// The first scenario: a command runs in the product image, and the shared
 /// acceptance scenarios give the same result as feature 08.
 #[test]
-#[allow(
-    clippy::too_many_lines,
-    reason = "the product receipt uses one guest and cleans it after the checks"
-)]
 fn e2e_cf_product_acceptance() {
     if skip("e2e_cf_product_acceptance") {
         return;
     }
     run(async {
         let control = client(Some(&token()));
-        let Some(sandbox) = create(&control, "the create").await else {
-            return;
-        };
+        let sandbox = create(&control, "the first product sandbox")
+            .await
+            .expect("the first product sandbox starts");
 
         // Run a command.
-        let hello = or_skip(
-            "e2e_cf_product_acceptance",
-            sandbox.run(SandboxCommand::new(["echo", "hello"])).await,
-        );
-        let Some(hello) = hello else {
-            let _ = sandbox.stop().await;
-            return;
-        };
+        let hello = sandbox
+            .run(SandboxCommand::new(["echo", "hello"]))
+            .await
+            .expect("run a command in the first sandbox");
         assert_eq!(hello.stdout, b"hello\n");
         assert_eq!(hello.status.exit_code(), Some(0));
 
         // The exit code arrives.
-        let failed = or_skip(
-            "e2e_cf_product_acceptance",
-            sandbox
-                .run(SandboxCommand::new(["sh", "-c", "exit 7"]))
-                .await,
-        );
-        let Some(failed) = failed else {
-            let _ = sandbox.stop().await;
-            return;
-        };
+        let failed = sandbox
+            .run(SandboxCommand::new(["sh", "-c", "exit 7"]))
+            .await
+            .expect("run a command with a nonzero exit code");
         assert_eq!(failed.status.exit_code(), Some(7));
 
         // Input reaches the program.
         let mut command = SandboxCommand::new(["cat"]);
         command.stdin = StdinMode::Piped;
-        let exec = or_skip("e2e_cf_product_acceptance", sandbox.exec(command).await);
-        let Some(mut exec) = exec else {
-            let _ = sandbox.stop().await;
-            return;
-        };
+        let mut exec = sandbox.exec(command).await.expect("start piped execution");
         let mut stdin = exec.stdin().expect("the piped input");
         stdin.write(b"hello").await.expect("the input write");
         stdin.close().await.expect("the input close");
@@ -483,16 +451,10 @@ fn e2e_cf_product_acceptance() {
         assert_eq!(input_stdout, b"hello");
 
         // Files stay and read back.
-        let mkdir = or_skip(
-            "e2e_cf_product_acceptance",
-            sandbox
-                .run(SandboxCommand::new(["mkdir", "-p", "notes"]))
-                .await,
-        );
-        let Some(mkdir) = mkdir else {
-            let _ = sandbox.stop().await;
-            return;
-        };
+        let mkdir = sandbox
+            .run(SandboxCommand::new(["mkdir", "-p", "notes"]))
+            .await
+            .expect("create a directory in the first sandbox");
         assert_eq!(mkdir.status.exit_code(), Some(0));
         write_file(&sandbox, "notes/a.txt", b"kept").await;
         assert_eq!(
@@ -502,41 +464,51 @@ fn e2e_cf_product_acceptance() {
             b"kept"
         );
 
-        // A second sandbox does not see the file.
-        if skip_local_container_binding("e2e_cf_product_acceptance") {
-            let _ = sandbox.stop().await;
-            return;
-        }
-        let Some(second) = create(&control, "the second create").await else {
-            if let Err(error) = sandbox.stop().await {
-                eprintln!("the first stop after the skip: {error}");
-            }
-            return;
-        };
-        let result = second.read_file("notes/a.txt").await;
-        assert!(
-            result
-                .err()
-                .is_some_and(|error| is(&error, |error| matches!(
-                    error,
-                    SandboxError::NotFound { .. }
-                ))),
-            "the second sandbox does not see the file"
-        );
-        second.stop().await.expect("the second stop");
+        assert_product_isolation(&control, &sandbox).await;
+    });
+}
 
-        // Stop ends the sandbox.
-        let id = sandbox.id().clone();
-        sandbox.stop().await.expect("the stop");
-        let result = SandboxProvider::get(&control, id).await;
+async fn assert_product_isolation(control: &SandboxRpcClient, first: &SandboxHandle) {
+    let Some(second) = create(control, "the second product sandbox").await else {
+        first.stop().await.expect("clean up the first sandbox");
+        panic!("the second product sandbox must start to verify isolation");
+    };
+    let first_id = first.id().clone();
+    let second_id = second.id().clone();
+    let foreign_file = read_all(&second, "notes/a.txt").await;
+    let retained_file = read_all(first, "notes/a.txt").await;
+    let second_stop = second.stop().await;
+    let first_stop = first.stop().await;
+
+    second_stop.expect("stop the second sandbox");
+    first_stop.expect("stop the first sandbox");
+    assert_ne!(first_id, second_id);
+    let foreign_error = foreign_file.expect_err("the second sandbox cannot read the file");
+    assert!(
+        is(&foreign_error, |error| matches!(
+            error,
+            SandboxError::SlaveError {
+                code: SlaveErrorCode::NotFound,
+                ..
+            }
+        )),
+        "the second guest must report a missing file: {foreign_error}"
+    );
+    assert_eq!(
+        retained_file.expect("read the first sandbox's file"),
+        b"kept"
+    );
+    for id in [first_id, second_id] {
+        let result = SandboxProvider::get(control, id).await;
         assert!(
             result.is_err_and(|error| is(&error, |error| matches!(
                 error,
                 SandboxError::NotFound { .. }
             ))),
-            "Get after a stop is NotFound"
+            "Get after a stop returns NotFound"
         );
-    });
+    }
+    println!("Verified separate product sandbox files and stopped both sandboxes.");
 }
 
 /// The shim is still there, with the same content as in Cloudflare's image.
@@ -600,15 +572,19 @@ fn e2e_cf_product_pid1_is_slave() {
             let _ = sandbox.stop().await;
             return;
         };
+        sandbox.stop().await.expect("the stop");
+        let guest = b"/usr/local/bin/agent_sandbox".as_slice();
+        let arguments = cmdline.split(|byte| *byte == 0);
+        let native = arguments.clone().take(2).eq([guest, b"slave"]);
+        let rosetta = cfg!(all(target_os = "macos", target_arch = "aarch64"))
+            && arguments
+                .take(4)
+                .eq([b"/run/rosetta/rosetta".as_slice(), guest, guest, b"slave"]);
         assert!(
-            cmdline
-                .split(|byte| *byte == 0)
-                .take(2)
-                .eq([b"/usr/local/bin/agent_sandbox".as_slice(), b"slave"]),
+            native || rosetta,
             "unexpected process identifier 1 command line {:?}",
             String::from_utf8_lossy(&cmdline)
         );
-        sandbox.stop().await.expect("the stop");
     });
 }
 

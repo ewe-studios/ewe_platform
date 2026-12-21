@@ -1,5 +1,12 @@
 # LEARNINGS — Agent RPC
 
+## Personal agent proof boundaries
+
+The two hosted Workers prove real routing, model stream state and provider cleanup.
+The local Worker checks the server decision for a synthetic grantee with a verified identity.
+An HTTP 401 challenge to an unauthenticated request measures public authentication, before any owner lookup.
+The [acceptance ledger](acceptance.md#personal-deployment-boundary) records the environment for each result.
+
 ## Local Worker cleanup
 
 A process number can select a proxy from an earlier run.

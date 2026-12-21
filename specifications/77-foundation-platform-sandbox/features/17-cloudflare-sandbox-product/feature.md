@@ -1,6 +1,6 @@
 ---
 feature: "Cloudflare Sandbox product support"
-status: "implemented; verification pending"
+status: "implemented and verified"
 priority: "medium"
 model: "sonnet"
 phase: "2"
@@ -298,7 +298,7 @@ See the [Cloudflare container guide](../../../../backends/foundation_sandbox/doc
    `EWE_SHIM_SHA256`.
 4. Start `wrangler dev --local -c wrangler.product.toml` and save its PID. Stop it by
    that PID at the end.
-5. Run `cargo test -p foundation_sandbox --features testing --profile uat e2e_cf`
+5. Run `cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat e2e_cf`
    with `EWE_SANDBOX_URL` and the token.
 
 Faults:
@@ -319,15 +319,19 @@ Faults:
 | I6, the two JSON scenarios | `e2e_cf_json_unary`, `e2e_cf_json_stream`, `e2e_cf_json_no_token` (they use the HTTP client of `foundation_netio` with hand-made bodies, not `SandboxRpcClient`; the stream is read as a stream) | `tests/e2e_cf_product/` | identity with the `SandboxRpcClient` answer |
 | the fault row "no slave" | `e2e_cf_product_no_slave` | the same | fault |
 | I4, I5 | `no_shim_reference` (a search of the crate sources for `sandbox-shim` and `@cloudflare/sandbox` finds only documents) | `product.sh`, with `grep` | expected outcome |
-| Product deploy plan | `product_deploy_plan` (the plan names `./Dockerfile.product`, the same Worker and bindings; both adapters accept it) | `foundation_deployment_cloudflare/tests/deploy_product.rs` | identity |
+| Product deploy plan | `product_deploy_plan` (the plan names `./Dockerfile.product`, the same Worker and bindings; both adapters accept it) | [Deployment plan tests](../../../../backends/cloudflare/deployment/tests/deploy_product.rs) | identity |
 
 The script runs in the CI workflow of feature 08, as one more step after its own script.
 
 ## 8. Verify
 
+Use the [product isolation guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-isolation-in-a-cloudflare-sandbox-product-image).
+The test must create both sandboxes and check each stop.
+
 ```bash
 cargo fmt --all --check
 cargo clippy -p foundation_sandbox --features testing --all-targets --profile uat --no-deps -- -D warnings
+cargo test --locked -p foundation_deployment_cloudflare --test deploy_product
 infrastructure/sandbox_worker/test/product.sh
 ```
 
@@ -339,3 +343,8 @@ infrastructure/sandbox_worker/test/product.sh
 - `ci/sandbox.toml` has the two pinned images with digests.
 - No TS file and no new driver was added.
 - `requirements.md` and `progress.md` are current.
+
+## 10. Verification receipt
+
+The [registered Kiri run](../../progress.md#registered-product-suite-in-kiri) passes all eight live product cases in two phases.
+The [operator check](../../progress.md#operator-product-isolation-on-apple-silicon) runs the guide commands with the signed Mac preview.

@@ -442,6 +442,21 @@ impl WorkerDoSql {
         Self { sql }
     }
 
+    fn total_changes(&self) -> StorageResult<u64> {
+        #[derive(serde::Deserialize)]
+        struct ChangeCount {
+            count: u64,
+        }
+
+        self.sql
+            .exec("SELECT total_changes() AS count", None)
+            .and_then(|cursor| cursor.one::<ChangeCount>())
+            .map(|row| row.count)
+            .map_err(|error| {
+                StorageError::Backend(format!("Durable Object SQL changes failed: {error}"))
+            })
+    }
+
     fn bindings(params: &[DataValue]) -> Vec<worker::SqlStorageValue> {
         params
             .iter()
@@ -496,6 +511,8 @@ impl DoSql for WorkerDoSql {
     }
 
     async fn execute(&self, sql: &str, params: &[DataValue]) -> StorageResult<u64> {
+        // Workerd counts index entries in rows_written. SQLite counts changed rows.
+        let before = self.total_changes()?;
         let cursor = self
             .sql
             .exec(sql, Self::bindings(params))
@@ -508,7 +525,9 @@ impl DoSql for WorkerDoSql {
                 StorageError::Backend(format!("Durable Object SQL row failed: {error}"))
             })?;
         }
-        Ok(u64::try_from(cursor.rows_written()).unwrap_or(u64::MAX))
+        self.total_changes()?.checked_sub(before).ok_or_else(|| {
+            StorageError::Backend("Durable Object SQL change count decreased".to_owned())
+        })
     }
 }
 

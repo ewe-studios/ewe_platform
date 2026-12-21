@@ -1,6 +1,6 @@
 # Spec 92 Progress: closing specs 77 and 83
 
-**Current status, 15 December 2026.** See [feature acceptance and open gates](#feature-acceptance-on-15-december-2026).
+**Current status, 21 December 2026.** See the [acceptance review and open gates](acceptance.md).
 
 _Historical checkpoint: 29 November 2026._
 
@@ -3301,3 +3301,138 @@ The owner excludes cross-owner sign-ins from the hosted check. Local synthetic a
 Provider readback confirms removal of the disposable Workers, Access applications, containers, namespaces, and image tags.
 The operator removes both temporary client registries and both model secret files.
 [Hosted positive proof](../83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)
+
+## Linked operator dependency check on 20 December 2026
+
+The prepared operator lock at master `f1a744278` lacks the direct SHA-2 dependency of `foundation_deployment_cloudflare`.
+Cargo stops with status 101 when it checks that lock with `--locked`.
+Regenerate the linked operator lock in a separate source copy.
+The changed lock adds the dependency edge and keeps all package versions.
+Both Linux target checks pass with the prepared source and the corrected lock.
+
+```sh
+cargo run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
+cargo tree --locked --offline --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml --target x86_64-unknown-linux-gnu
+cargo tree --locked --offline --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml --target aarch64-unknown-linux-gnu
+```
+
+The clean checkout still lacks the generated Firecracker sources.
+[Prepared lock issue #2759](https://github.com/ewe-studios/ewe_platform/issues/2759) · [Clean checkout issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577)
+
+## Spec 92 acceptance review on 20 December 2026
+
+The [acceptance ledger](acceptance.md) covers all original requirements and features 00 to 17.
+The approved full master audit uses `packages=all` and remains pending.
+The recent Sandbox E2E workflow passes the sandbox and Cloudflare jobs. It skips the two-agent Linux job.
+The recent key service workflow skips credential setup and live execution when credentials are absent.
+[Full audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818) · [Sandbox E2E](https://github.com/ewe-studios/ewe_platform/actions/runs/50656167262) · [Nightly KMS](https://github.com/ewe-studios/ewe_platform/actions/runs/50607782218)
+
+On Apple Silicon, all 20 ConnectRPC HTTP/2 streaming tests pass.
+The locked ConnectRPC transport tree has no authentication dependency.
+The locked sandbox operator tree has no model service dependency.
+The isolated AgentRPC simulation lock selects Notify 9.0.1 and resolves offline.
+
+### Wasmtime lock repair
+
+The workspace lock moves 31 related packages to Wasmtime 36.0.25 and its compatible compiler family.
+The workspace audit drops from 28 reports to 26. The two Wasmtime reports clear.
+The locked package test passes 18 tests on Apple Silicon. It skips one existing documentation example.
+Keep the workspace audit and the Cargo updater open under #447.
+[Wasmtime issue #2760](https://github.com/ewe-studios/ewe_platform/issues/2760) · [Workspace dependency issue #447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+### First check of prepared dependency automation
+
+The existing preparation command recreates the Firecracker monitor and event library in a clean source archive with the pinned submodule initialized.
+Both Linux targets resolve the repaired lock.
+An automated job can run this same setup before it checks or updates the operator lock.
+Use the product lock for the check. Keep the managed Cargo updater and the prepared job results separate.
+[Clean graph issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) · [Dependabot options](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)
+
+### Windows guest readiness repair
+
+The first readiness command fails in the early Windows command shell with exit status 1.
+The new probe runs Windows PowerShell explicitly and returns one status byte.
+The host checks that byte before it accepts a provisioning result.
+The focused integration test passes on Apple Silicon. It checks both shell modes and the connection error.
+Strict lint also passes for the integration fixture.
+Read-only manifest checks verify that both Windows image layers exist.
+The repair run on commit `018ff716b` passes on 20 December 2026.
+The guest reaches readiness and accepts the source checkout.
+The configured native version check, JSON Schema package checks, and Vulkan example build pass.
+Across 48 result groups, the tests report 1,672 passes, zero failures and eight ignored tests.
+The workflow collects logs and shuts down the guest.
+The full Windows sandbox matrix remains a separate gate.
+[Passing guest job](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496/job/156387638608)
+[Windows repair run](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496) · [Issue #2747](https://github.com/ewe-studios/ewe_platform/issues/2747) · [Windows guest workflow](../../.github/workflows/platform-vms.yaml)
+
+### MiniJinja update compatibility
+
+The failed Cargo updater requests the removed MiniJinja 3.1 loader flag.
+The package generator owns the template names and bodies that it returns.
+MiniJinja 2.21 supports this operation with its default features.
+The workspace now declares one version for the agent library, installer and packager.
+The workspace lock stays unchanged. The isolated login example keeps its own declaration.
+
+The locked workspace check passes 12 packager tests and 50 installer tests on Apple Silicon.
+The offline Candle chat template smoke test passes a two-turn request with the local model fixture.
+The AgentRPC simulation and sandbox Worker lock files also resolve with the shared version.
+The 3.1 candidate fails to compile the packager's generic render call.
+The wider Cargo updater and audit remain open under #447.
+[MiniJinja issue #2764](https://github.com/ewe-studios/ewe_platform/issues/2764) · [Workspace issue #447](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+## Complete nested lock check on 21 December 2026
+
+The Plan job on pull request #2761 passes package selection and Firecracker source preparation.
+The nested lock gate fails on the Cloudflare sandbox demo with Cargo status 101.
+Commit `2eae6e0ed` adds a direct SHA-2 dependency to `foundation_deployment_cloudflare`.
+The demo lock lacks this dependency edge.
+
+The corrected lock adds `sha2 0.11.3` to the package's dependency list. All package versions stay the same.
+On Apple Silicon, all 46 tracked nested Cargo metadata checks pass with `--locked` and offline resolution.
+The existing `foundation-ci sandbox-prepare-firecracker` and `foundation-ci check-lockfiles` tasks pass with the shared Cargo cache.
+The root workspace lock stays unchanged.
+The full master audit remains pending.
+[Failed Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/50678769709/job/156394466991) · [Issue #2788](https://github.com/ewe-studios/ewe_platform/issues/2788) · [Full master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818)
+
+### Hosted Plan after the lock repair
+
+The next Plan job at `dacd8047d` passes every step.
+It checks the toolchain, selects packages, prepares Firecracker, and resolves the nested locks.
+The full package matrix remains separate.
+[Passing Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/50716375098/job/156498371042) · [Issue #2788](https://github.com/ewe-studios/ewe_platform/issues/2788)
+
+## Cloudflare package compatibility on 21 December 2026
+
+The public registry still offers Workers 0.2.0 as its latest release.
+The published Deployment 0.4.0 archive requests Workers 0.2.0.
+The current source requires Workers 0.3.0 for the corrected creation request.
+
+Stable Cargo 1.98.1 verifies the candidate Workers 0.3.0 archive.
+The candidate Deployment then fails to compile against published NetIO 0.0.21.
+That release lacks the redirect control added in `b07da7d50`.
+[Issue #2792](https://github.com/ewe-studios/ewe_platform/issues/2792) tracks the missing published dependency.
+
+The three-package check passes on Apple Silicon with Cargo's private temporary registry.
+Use the repository Cargo cache. Remove the nightly compiler backend setting from this command.
+
+```sh
+env -u CARGO_PROFILE_DEV_CODEGEN_BACKEND CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 \
+  cargo +stable package --locked -p foundation_netio \
+    -p foundation_cloudflare_workers -p foundation_deployment_cloudflare
+```
+
+| Candidate archive | File count |
+| --- | ---: |
+| NetIO 0.0.21 | 362 |
+| Workers 0.3.0 | 7 |
+| Deployment 0.4.0 | 41 |
+
+The normalized Deployment manifest names all 44 Cloudflare dependencies.
+Its lock selects Types 0.1.5 and the private Workers and NetIO candidates.
+Its locked candidate checksums match the verified archives.
+The normalized dependency entries contain no path, Git, or alternate registry declarations.
+The root lock stays unchanged.
+
+The public release gate remains open. Publish compatible NetIO and Workers releases before the next Deployment release.
+The local candidate checks do not change published versions.
+[Workers issue #2586](https://github.com/ewe-studios/ewe_platform/issues/2586) · [Deployment issue #2301](https://github.com/ewe-studios/ewe_platform/issues/2301) · [NetIO issue #2792](https://github.com/ewe-studios/ewe_platform/issues/2792)

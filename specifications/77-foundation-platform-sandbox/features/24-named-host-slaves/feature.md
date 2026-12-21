@@ -97,4 +97,4 @@ commands on Linux.
 
 The release workflow adds both guides to `sandbox-named-host-slave-examples.tar.gz`.
 It verifies the archive members and enters the archive and checksum in the signed inventory.
-Public delivery waits for the owner's release tag.
+The [signed 0.0.10 release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) lists the archive and its checksum.

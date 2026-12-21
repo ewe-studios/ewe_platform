@@ -600,6 +600,12 @@ pub(super) async fn register_cloudflare(
         let files = host_files(&ctx).await?;
         let registry = FileHostRegistry::new(&ctx, files.clone());
         let client = access_client(&limits);
+        // Provisioning supplies the identity only after the provider checks pass.
+        let client = if expected_host.is_some() {
+            client.with_protected_provisioning(&limits)
+        } else {
+            client
+        };
         let login = BrowserLogin::from_limits(&limits, login_timeout);
         let grant = login
             .start(&ctx, &client, &endpoint)

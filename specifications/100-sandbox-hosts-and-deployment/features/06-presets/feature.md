@@ -1,6 +1,6 @@
 # Deploy agent_rpc with the ordinary deployment path
 
-**Status:** Approved for implementation. Acceptance is pending.
+**Status:** Native and Cloudflare agent preset checks pass. The signed version 6 catalog is published. [Current acceptance record](../../progress.md#specification-100-acceptance-on-20-december-2026).
 
 ## Contract
 

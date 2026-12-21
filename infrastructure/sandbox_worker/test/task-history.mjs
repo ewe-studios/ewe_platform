@@ -35,6 +35,7 @@ function assertion(subject) {
   return message + "." + sign("RSA-SHA256", Buffer.from(message), privateKey).toString("base64url");
 }
 
+const allowedRoutes = new Set();
 const options = convertV4MiniflareOptions({
   name: audience,
   compatibilityDate: "2026-05-12",
@@ -60,9 +61,12 @@ const options = convertV4MiniflareOptions({
     AGENT_RPC_PUBLIC_URL: `https://${workerName}.fixture.workers.dev`,
   },
   outboundService(request) {
-    assert.equal(request.url, issuer + "/cdn-cgi/access/certs");
     assert.equal(request.headers.has("authorization"), false);
-    return Response.json({ keys: [jwk] });
+    if (request.url === issuer + "/cdn-cgi/access/certs") {
+      return Response.json({ keys: [jwk] });
+    }
+    assert.ok(allowedRoutes.has(request.url), "Only the reserved synthetic route is eligible");
+    return new Response("ready");
   },
 });
 const persistence = await mkdtemp(resolve(process.env.EWE_TASK08_PERSIST_ROOT, "task-history-"));
@@ -175,6 +179,41 @@ async function operation(task, operation, target) {
   return { query, headers: { "x-ewe-sandbox-task-id": task } };
 }
 
+async function verifyRecoveredActivation() {
+  const deploy = await operation("8000000000000030", "deploy", { host: name, workload });
+  const receipt = await reserve("export default { fetch() {} }", deploy.query.id);
+  const waiting = await success("TaskHistorySync", deploy.query);
+  const claim = "8000000000000031";
+  await success("TaskHistoryRecover", {
+    id: deploy.query.id, action: "resume", expected_revision: waiting.snapshot.revision, claim,
+  });
+  const activation = frame({
+    ...receipt,
+    worker_publication: { deployment: receipt.id, address: receipt.worker_destination.address },
+  });
+  allowedRoutes.add(receipt.worker_destination.address + "/");
+  const metadata = { ...deploy.headers, "x-ewe-sandbox-task-claim": claim };
+  const wrongClaim = { ...deploy.headers, "x-ewe-sandbox-task-claim": "8000000000000032" };
+  const denied = await frames(await call("WorkloadActivate", activation, "owner", true, wrongClaim));
+  assert.ok(denied.some((entry) => entry.error), JSON.stringify(denied));
+  assert.equal((await success("TaskHistorySync", deploy.query)).snapshot.state, "recovering");
+  const selected = await frames(await call("WorkloadActivate", activation, "owner", true, metadata));
+  assert.equal(selected[1]?.ready?.service_address, receipt.worker_destination.address, JSON.stringify(selected));
+  const completed = await success("TaskHistorySync", deploy.query);
+  assert.equal(completed.snapshot.state, "completed");
+  assert.equal(completed.events.at(-1).step, "select");
+  assert.deepEqual(completed.events.at(-1).evidence.selected, {
+    id: receipt.id, address: receipt.worker_destination.address,
+  });
+  await success("TaskHistoryRelease", { id: deploy.query.id, expected_revision: completed.snapshot.revision, claim });
+  const stop = await call("Stop", { sandbox_id: receipt.id }, "owner");
+  assert.equal(stop.status, 200, await stop.clone().text());
+  const cleanup = await success("WorkerCleanupClaim", { name: workload, abandon: null });
+  assert.deepEqual(cleanup.candidates.map((entry) => entry.receipt), [receipt.id]);
+  await success("WorkerCleanupAck", { name: workload, receipt: receipt.id });
+  assert.deepEqual((await success("List", {})).sandboxes, []);
+}
+
 async function verifyOrdinaryOperations() {
   const list = await operation("8000000000000020", "list", { host: name });
   const wrongCaller = await call("List", {}, "different-verified-subject", false, list.headers);
@@ -250,6 +289,7 @@ try {
   assert.equal(accepted.status, 200, await accepted.clone().text());
   assert.equal((await success("TaskHistorySync", read)).snapshot.state, "canceled");
   await verifyOrdinaryOperations();
+  await verifyRecoveredActivation();
   console.log("Worker task history preserves ordered receipts, caller scope, list results and cleanup acknowledgments.");
 } finally {
   await worker?.dispose();

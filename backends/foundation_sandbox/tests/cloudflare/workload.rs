@@ -12,6 +12,7 @@ use foundation_sandbox::shared::cloudflare::testing::{FakeAlarm, MemoryDoStorage
 use foundation_sandbox::shared::cloudflare::workload::{
     ClaimedWorkload, CloudflareWorkloadLimits, WorkloadOwner, WorkloadSlot,
 };
+use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::guest_deploy::{
     ProgramRuntimeRequirements, WorkloadBegin, WorkloadKind, WorkloadManifest,
     WorkloadRequirements, WorkloadResult, WorkloadUpload,
@@ -911,17 +912,26 @@ fn receipt_history_retains_the_owner_and_result_after_cleanup_and_reopen() {
         );
         let (reopened, _) = paired_workload_slot(&h, policy.clone()).await;
         assert_eq!(
-            reopened
-                .receipt_status(&h.ctx, &id, &caller)
-                .await
-                .unwrap()
-                .0,
-            WorkloadStatus::Pending
+            reopened.receipt_status(&h.ctx, &id, &caller).await.unwrap(),
+            (WorkloadStatus::Pending, Some("web".parse().unwrap()))
         );
+        assert!(matches!(
+            reopened.receipt_status(&h.ctx, &id, &owner(2, "foreign")).await,
+            Err(error) if matches!(error.current_context(), SandboxError::Unauthorized)
+        ));
+        let wrong_id = "0123456789ac".parse().unwrap();
+        assert!(matches!(
+            reopened.receipt_status(&h.ctx, &wrong_id, &caller).await,
+            Err(error) if matches!(error.current_context(), SandboxError::Io { op, .. } if op == "read workload receipt history")
+        ));
         assert!(matches!(
             reopened.claim(&h.ctx, &caller).await.unwrap(),
             ClaimedWorkload::Activate { .. }
         ));
+        assert_eq!(
+            reopened.receipt_status(&h.ctx, &id, &caller).await.unwrap(),
+            (WorkloadStatus::Activating, Some("web".parse().unwrap()))
+        );
         assert!(issue(&first).await.is_err());
         reopened
             .complete_receipt(&h.ctx, &id, &caller, result.clone())
@@ -961,6 +971,36 @@ fn receipt_history_retains_the_owner_and_result_after_cleanup_and_reopen() {
                 .count(),
             1
         );
+    });
+}
+
+// The old upload entry has no verified receipt identifier for a task.
+#[test]
+fn task_status_rejects_unbound_and_foreign_receipt_names() {
+    use foundation_sandbox::shared::guest_deploy::WorkloadStatus;
+
+    let h = Harness::new_simulated(2791);
+    let limits = SandboxLimits::default();
+    let id = "0123456789ab".parse().unwrap();
+    block_on(async {
+        let (slot, caller) = paired_workload_slot(&h, CloudflareWorkloadLimits::default()).await;
+        slot.stage(
+            &h.ctx,
+            caller.clone(),
+            begin(b"archive"),
+            futures::stream::iter([Ok(WorkloadUpload::Chunk(b"archive".to_vec()))]),
+            &limits,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            slot.receipt_status(&h.ctx, &id, &caller).await.unwrap(),
+            (WorkloadStatus::Pending, None)
+        );
+        assert!(matches!(
+            slot.receipt_status(&h.ctx, &id, &owner(2, "foreign")).await,
+            Err(error) if matches!(error.current_context(), SandboxError::Unauthorized)
+        ));
     });
 }
 

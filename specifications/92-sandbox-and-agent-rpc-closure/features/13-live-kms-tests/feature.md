@@ -1,6 +1,6 @@
 ---
 feature: "Live AWS and GCP KMS tests"
-status: "emulator and live test paths implemented; latest nightly skipped live execution"
+status: "emulators pass; latest nightly skips credentialed runs"
 priority: "medium"
 model: "sonnet"
 phase: "2"

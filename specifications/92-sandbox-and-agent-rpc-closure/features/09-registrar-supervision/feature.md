@@ -1,6 +1,6 @@
 ---
 feature: "Registrar supervision: manifest services, endpoints and probes"
-status: "verified on the integration branch"
+status: "merged; supervision verified"
 priority: "high"
 model: "sonnet"
 phase: "2"

@@ -158,7 +158,7 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use foundation_context::Ctx;
 use foundation_netio::shared::client::http_client::HttpClient;
 use foundation_netio::{
-    shared::http::{SimpleHeader, SimpleMethod},
+    shared::http::{SendSafeBody, SimpleHeader, SimpleMethod, SimpleResponse, Status},
     PreparedRequestBuilder,
 };
 use futures::StreamExt as _;
@@ -455,6 +455,7 @@ pub struct AccessClient {
     http: Arc<dyn HttpClient>,
     response_limit: usize,
     diagnostic_limit: usize,
+    provisioning_readiness: Option<(std::time::Duration, std::time::Duration)>,
 }
 
 impl AccessClient {
@@ -467,6 +468,7 @@ impl AccessClient {
             http,
             response_limit,
             diagnostic_limit: DEFAULT_DIAGNOSTIC_LIMIT,
+            provisioning_readiness: None,
         }
     }
 
@@ -543,10 +545,18 @@ impl AccessClient {
         Ok(())
     }
 
-    async fn discover(&self, endpoint: &str) -> Result<AccessResource, AccessOAuthError> {
-        let origin = secure_url(endpoint)?;
-        let challenge = self
-            .http
+    /// Wait for Access to answer after the provider confirms a fresh protected deployment.
+    #[must_use]
+    pub fn with_protected_provisioning(mut self, limits: &super::limits::SandboxLimits) -> Self {
+        self.provisioning_readiness = Some((limits.create_deadline(), limits.start_retry_backoff));
+        self
+    }
+
+    async fn discovery_head(
+        &self,
+        endpoint: &str,
+    ) -> Result<SimpleResponse<SendSafeBody>, AccessOAuthError> {
+        self.http
             .send_async(
                 PreparedRequestBuilder::new(SimpleMethod::HEAD, endpoint)
                     .map_err(|_| AccessOAuthError::Metadata)?
@@ -555,7 +565,48 @@ impl AccessClient {
             .await
             .map_err(|error| AccessOAuthError::ExchangeTransport {
                 reason: bounded_message(&error.to_string(), self.diagnostic_limit),
-            })?;
+            })
+    }
+
+    async fn discovery_challenge(
+        &self,
+        ctx: &Ctx,
+        endpoint: &str,
+    ) -> Result<SimpleResponse<SendSafeBody>, AccessOAuthError> {
+        use futures::future::{select, Either};
+
+        let Some((timeout, backoff)) = self.provisioning_readiness else {
+            return self.discovery_head(endpoint).await;
+        };
+
+        let clock = ctx.try_clock().ok_or(AccessOAuthError::Environment)?;
+        let timer = ctx.try_timer().map_err(|_| AccessOAuthError::Environment)?;
+        let deadline = clock.now() + timeout;
+        let mut expired = timer.sleep_until(ctx.clone(), deadline);
+        loop {
+            if clock.now() >= deadline {
+                return Err(AccessOAuthError::MissingChallenge);
+            }
+            let head = self.discovery_head(endpoint);
+            let challenge = match select(Box::pin(head), expired.as_mut()).await {
+                Either::Left((response, _)) => response?,
+                Either::Right(_) => return Err(AccessOAuthError::MissingChallenge),
+            };
+            if challenge.get_status() != Status::NotFound || backoff.is_zero() {
+                return Ok(challenge);
+            }
+            let retry = (clock.now() + backoff).min(deadline);
+            timer.sleep_until(ctx.clone(), retry).await;
+        }
+    }
+
+    async fn discover(
+        &self,
+        ctx: &Ctx,
+        endpoint: &str,
+    ) -> Result<AccessResource, AccessOAuthError> {
+        let origin = secure_url(endpoint)?;
+        let challenge = self.discovery_challenge(ctx, endpoint).await?;
         if challenge.get_status().into_usize() != 401 {
             return Err(AccessOAuthError::MissingChallenge);
         }
@@ -586,7 +637,7 @@ impl AccessClient {
         redirect: Url,
     ) -> Result<AuthorizationRequest, AccessOAuthError> {
         validate_redirect(&redirect)?;
-        let resource = self.discover(endpoint).await?;
+        let resource = self.discover(ctx, endpoint).await?;
         let bytes = self
             .get_bytes(&resource.authorization_metadata_url())
             .await?;

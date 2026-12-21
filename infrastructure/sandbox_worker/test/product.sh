@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Runs the Cloudflare Sandbox product end-to-end tests (spec 77 feature 17).
+# See ../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-isolation-in-a-cloudflare-sandbox-product-image
 #
 # The script:
 #   1. builds the donor image and writes the product Dockerfile;

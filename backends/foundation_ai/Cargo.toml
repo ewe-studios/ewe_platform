@@ -93,7 +93,7 @@ optional = true
 # Chat-template rendering for the candle backend (spec-60/S5). Same version as
 # foundation_packager, which already uses it.
 [dependencies.minijinja]
-version = "2.0"
+workspace = true
 optional = true
 
 # Candle with Metal — Apple only. Optional so it is only pulled in with the

@@ -1,6 +1,6 @@
 ---
 feature: "The open high-severity issues"
-status: "merged fixes verified; dependency constraint open"
+status: "16 of 17 original issues close; dependency and repository-wide gates open"
 priority: "high"
 model: "sonnet"
 phase: "2"
