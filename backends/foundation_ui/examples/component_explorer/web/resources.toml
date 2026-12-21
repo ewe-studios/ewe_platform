@@ -115,6 +115,10 @@ name = "explorer-media/check.svg"
 path = "explorer-media/check.svg"
 
 [[resource]]
+name = "explorer-media/copy.svg"
+path = "explorer-media/copy.svg"
+
+[[resource]]
 name = "explorer-media/sun.svg"
 path = "explorer-media/sun.svg"
 

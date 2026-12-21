@@ -2,6 +2,10 @@
 
 ## Clipboard desktop on 21 December 2026
 
+Issue #2849. Register `copy.svg` in the browser resource list for Clipboard.
+This branch stages 47 matching files. With the four shared entries, the packager stages 51 matching files.
+
+
 Issue #2843 adds explicit setup and action steps. All 28 Clipboard examples now follow Given, When and Then in order.
 
 The [Clipboard examples](stories/46-clipboard/checks/04-acceptance/check.md) now include Copy value and the editable address.

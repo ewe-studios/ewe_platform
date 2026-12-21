@@ -2,6 +2,9 @@
 
 ## Clipboard desktop on 21 December 2026
 
+Issue #2849. The branch adds one icon. Its browser registration and the four shared entries have separate patches.
+
+
 Issue #2843 exposed twelve out-of-order examples. Checking only the names of the steps missed seven absent phases and five misplaced steps.
 
 A property refresh cannot add a notification child. Mount the notice first, then refresh its visibility and text.
