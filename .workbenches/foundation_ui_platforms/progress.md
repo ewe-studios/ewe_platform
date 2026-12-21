@@ -13,6 +13,8 @@ All 55 Carousel examples and the bounded navigation check pass in each desktop m
 
 The wheel fix passes all 87 native checks and strict lint. Twelve local captures match the signed server captures in light and dark themes. Both desktop windows reconnect after the server restart.
 
+The [six comparisons](stories/101-carousel/features/03-story.md#desktop-comparison-on-21-december-2026) show the visible Kit frames within one point. All 129 checks pass before the final color change. The live captures include that change. Issue 2790 tracks the text weight review.
+
 ## Calendar desktop on 20 December 2026
 
 The [Calendar audit](stories/37-calendar/plans/03-story.md#desktop-audit-for-issue-2781) covers three examples.

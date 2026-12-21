@@ -645,6 +645,26 @@ Keep the Controlled report synchronized with both arrow and command input.
 
 [Visual checks and local images](../checks/04-acceptance/visuals.md) · [Gallery scenarios](#scenarios)
 
+### Desktop comparison on 21 December 2026
+
+Each image shows Kit on the left and the signed desktop Explorer on the right.
+The Mac window measured 1141 by 923 points. We scrolled to compare the lower groups.
+All 12 pairs of local and server captures matched inside the content area across both themes.
+The Basic and Custom controls frames align. The other visible frames differ by at most one point.
+Kit text appears slightly heavier. The original Kit images show only part of Multiple items and Controlled.
+
+![Basic in Kit and Explorer](../checks/04-acceptance/desktop/01-basic.png)
+
+![Custom controls in Kit and Explorer](../checks/04-acceptance/desktop/02-custom-controls.png)
+
+![Multiple items in Kit and Explorer](../checks/04-acceptance/desktop/03-multiple-items.png)
+
+![Vertical in Kit and Explorer](../checks/04-acceptance/desktop/04-vertical.png)
+
+![Looping in Kit and Explorer](../checks/04-acceptance/desktop/05-looping.png)
+
+![Controlled in Kit and Explorer](../checks/04-acceptance/desktop/06-controlled.png)
+
 ### Keep positions when the size changes
 
 I move each group away from its starting position. I choose XSmall, Small, Large and Medium.

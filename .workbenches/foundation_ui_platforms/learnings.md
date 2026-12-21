@@ -13,6 +13,8 @@ The headless checks use a different input path. The live wheel driver dispatched
 
 Read the wheel position first. Release the surface before event dispatch because a handler can update the same surface. Use the selected button color for the current page.
 
+The Kit captures cut off Multiple items and Controlled. Compare only the visible parts. Test the remaining behavior in both modes.
+
 ## Calendar desktop on 20 December 2026
 
 Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.
