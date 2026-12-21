@@ -558,6 +558,12 @@ Chart now records the December comparison before and after rounding.
 The Mac preview reconnected. Field 11 returns to Field 10 without moving the outer form.
 The Diff and Button stories now include their full options. Shimmer lists its ten groups and exact text.
 
+### Prepare six desktop comparisons
+
+The [Kit audit](checks/explorer-coverage/kit-audit.md) identifies gaps in both menus, Settings, Table, Toolbar and Tree.
+Each updated plan links the original image and section measurements.
+The plans cover the existing examples. The implementation and desktop checks remain open.
+
 ## Nested layout and time boundaries
 
 Issue #2611 corrects the Resizable height statement. The Mac divider moves past the printed limit.

@@ -515,6 +515,11 @@ Chart uses the unrounded monthly values to calculate the percentage.
 Menu entries, chart series and portrait names can differ from visible headings.
 Read nested menus and distinguish the visible sender from the avatar name.
 
+### Compare shared menu state at the correct entry points
+
+The Native Menu builder and Open Menu share the Word Wrap setting. The Menu Items example has no Word Wrap command.
+For the long Menu example, scroll before opening More 99. Verify the duplicate Item 99 action.
+
 ## Nested layout and time boundaries
 
 Read the displayed label and measure the drag separately. Bottom grows to about 199 pixels in the recorded window.

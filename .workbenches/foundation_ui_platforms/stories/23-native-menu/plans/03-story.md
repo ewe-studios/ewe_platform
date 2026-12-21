@@ -1,6 +1,6 @@
 # Plan for Native Menu gallery example
 
-The previous plan records approval on 15 December 2026. This revision awaits review. Product work stays paused.
+The [owner decision](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026) covers this audited component.
 
 ## Implementation
 
@@ -21,3 +21,17 @@ The previous plan records approval on 15 December 2026. This revision awaits rev
 ## Reference
 
 Use the [source evidence](../research/01-source.md).
+
+## Desktop comparison
+
+The existing command wrapper omits the distinct native examples.
+Compare the [Kit page](../../../design/explorer-review/reference/light/47-nativemenu.jpg) and [section measurements](../checks/04-acceptance/visuals.md).
+Use the [audit](../../../checks/explorer-coverage/kit-audit.md) and [gallery examples](../features/03-story.md#scenarios).
+
+1. Render the builder, menu items and dropdown examples with the correct mouse buttons.
+2. Toggle Word Wrap in the builder and Open Menu. Check both full menus after each choice.
+3. Exercise Open Recent and dismissal. Reject the disabled item from both keyboard and pointer.
+4. Capture the external link request once through the host driver without opening a browser.
+5. Start each case with a visible gallery. Use named targets and check local and signed server views.
+6. Keep setup, input and measurements in the driver. Compare observations only in explicit Then steps.
+7. Record the result of each example. Keep missing platform evidence open.
