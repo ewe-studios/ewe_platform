@@ -2221,7 +2221,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_resources"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2235,7 +2235,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_routes"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2249,7 +2249,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_rules"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2263,7 +2263,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_secrets"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2277,7 +2277,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_security"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
