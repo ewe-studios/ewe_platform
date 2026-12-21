@@ -2077,4 +2077,11 @@ The following differences remain against the reference or at the 608-point pane 
 - [#2875](https://github.com/ewe-studios/ewe_platform/issues/2875) — Row 6 splits Mar, May, Aug and Dec. Row 14 splits May.
   In rows 14–17, Jan touches Feb and Nov touches Dec on the twelve-label axes.
 - [#2883](https://github.com/ewe-studios/ewe_platform/issues/2883) — The comparison arrow extends beyond the right border. The regional legend overlaps the plot.
-- [#2885](https://github.com/ewe-studios/ewe_platform/issues/2885) — Both TSLA income statements still shorten category names at 608 points.
+
+### Story 102 — Annual captions at 608 points (#2885)
+
+The 608-point capture on `54c529f80` meets the [annual plan](stories/102-chart/plans/03-story.md).
+The plan allows an ellipsis on crowded account names. The [examples](stories/102-chart/features/03-story.md) require complete figures.
+Both statements show all 13 amounts. The 2025 statement also shows all 11 signed changes.
+The [18 annual checks](stories/102-chart/checks/04-acceptance/check.md) pass across local and signed delivery.
+After Replay, hovering over each node shows its full account name and amount for both years.

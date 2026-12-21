@@ -1789,3 +1789,12 @@ Sharing the 18-point spacing with Intraday Price leaves the full wording visible
 A 608-point pane gives the two cards 576 points after side margins. Exclude the window shadow when comparing modes.
 Matching horizontal bounds can hide a vertical error. The recurring revenue line spans points 100–155 from the top.
 The reference spans points 92–148. Check the value scale separately from the rounded monetary labels.
+
+### Story 102 — Check full readings on hover (#2885)
+
+The [Kit chart](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/sankey_chart.rs#L687-L720) limits the space for labels on each side.
+At 246 points, each side gets at most 20 percent of the plot width.
+The six-point node gap leaves 43.2 points for the label.
+An ellipsis on a name such as Automotive is expected when the name exceeds that space.
+The [numeric measurements](stories/102-chart/checks/04-acceptance/annual-measurements/spacing.tsv) show how the complete figures fit.
+Use `annual_narrow_captions` and `annual_platform_captions` to compare all 26 hover readings with the source names and amounts.
