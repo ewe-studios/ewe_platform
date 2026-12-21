@@ -142,6 +142,7 @@ mod bar_details;
 mod monthly;
 mod prices;
 mod radar;
+mod reading;
 mod round;
 mod scroll;
 mod solid;

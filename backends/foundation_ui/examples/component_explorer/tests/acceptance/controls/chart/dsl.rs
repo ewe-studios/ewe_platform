@@ -288,6 +288,8 @@ pub(crate) struct GallerySteps<D> {
     reading: Option<Guide>,
     cards: Option<Layout>,
     traffic: Option<super::protocol::TrafficTransition>,
+    introduction: Option<super::protocol::Introduction>,
+    columns: Option<super::protocol::Columns>,
     walk: Option<super::protocol::RowWalk>,
     measured_columns: Vec<super::protocol::ColumnReading>,
     downloads: Option<super::protocol::DownloadMoves>,
@@ -329,6 +331,8 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             reading: None,
             cards: None,
             traffic: None,
+            introduction: None,
+            columns: None,
             walk: None,
             measured_columns: Vec::new(),
             downloads: None,
@@ -499,6 +503,7 @@ mod devices;
 mod monthly;
 mod prices;
 mod radar;
+mod reading;
 mod round;
 mod scroll;
 mod solid;

@@ -464,3 +464,21 @@ Use the [regional bars](../../../design/explorer-review/reference/light/13-chart
 3. Read each stack from April 1 through April 8. Compare all 32 amounts.
 4. Check both ends of each Signups column in the same session.
 5. Change the regional note in an isolated build. Check that both modes detect the difference. Restore the text and verify both modes.
+
+## Read the Chart page and its two-column footers
+
+Compare [the English header](../features/03-story.md#L843) with the [opening image](../../../design/explorer-review/reference/light/13-chart.jpg).
+Use the [Kit title and description](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1639-L1646).
+[Issue 2866](https://github.com/ewe-studios/ewe_platform/issues/2866) covers the old preview instruction in the Chart description.
+Check the translated text in both desktop modes. Keep editing in the separate visits preview.
+
+1. Open Chart in English. Read the title above its description.
+2. Check the displayed actions and editors. Exclude the score editor, Tuesday update, Reset and zoom controls.
+3. Set the panel width to 608 points. Scroll through [all eight groups](../features/03-story.md#L875).
+4. Compare [Visitors](../../../design/explorer-review/reference/light/13-chart.jpg) and [diagonal Orders](../../../design/explorer-review/reference/light/13-chart-page10.jpg) with their full rows.
+5. Use [the numbered notes](../features/03-story.md#L597), [circular charts](../../113-pie-chart/features/03-story.md#L24), [radars](../../114-radar-chart/features/03-story.md#L34) and [statements](../checks/04-acceptance/visuals.md#L160).
+6. Check each note directly under its own headline. The [final pair](../../../design/explorer-review/reference/light/13-chart-page17.jpg) completes the 38 cards.
+7. Read the painted rules between groups. Compare their positions with the [Kit group order](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1601-L1636).
+8. Prove the old description and a missing rule fail. Restore the rule before checking the final source.
+9. Compare the [monthly trends and Signups punctuation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L803-L888) with cards 10 and 13.
+10. Read every displayed control under the detail, including controls without names. Preserve the preview actions on the catalog.

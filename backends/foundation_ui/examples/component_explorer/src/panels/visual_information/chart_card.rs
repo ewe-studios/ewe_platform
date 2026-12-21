@@ -25,14 +25,14 @@ fn caption<'a>(key: &str, title: &'a str, net: Option<&'a str>) -> Caption<'a> {
         "bar" => (
             title,
             "2025",
-            "Trending up by 6.6%",
+            "Trending up by 6.6% this month",
             "$582K recognized this year",
         ),
         "bar-rounded" => (
             title,
             "2025",
-            "Trending down by 15.5%",
-            "5.3K new accounts this year, fully rounded bars",
+            "Trending down by 15.5% this month",
+            "5.3K new accounts this year; fully rounded bars",
         ),
         "bar-negative" => (
             title,

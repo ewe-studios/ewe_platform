@@ -712,6 +712,50 @@ impl HeadlessDesktop {
             .read(|surface, _| surface.measured_bounds.borrow().get(name).copied())
     }
 
+    /// Read buttons and editors in document order. Include controls without names.
+    /// Each pair contains the editor flag and the control label.
+    #[must_use]
+    pub fn displayed_controls(&self, root: &str) -> Vec<(bool, String)> {
+        fn visit(node: &DesktopNode, hovered: Option<u32>, controls: &mut Vec<(bool, String)>) {
+            use super::NodeKind;
+            for child in node.children() {
+                if child.is_hidden() || !super::interactive::shown(node, child, hovered) {
+                    continue;
+                }
+                let editor = child.is_text_field()
+                    || matches!(child.kind(), NodeKind::SLIDER | NodeKind::RANGE_SLIDER);
+                let button = matches!(
+                    child.kind(),
+                    NodeKind::BUTTON
+                        | NodeKind::TOOLBAR_BUTTON
+                        | NodeKind::CHECKMARK_BUTTON
+                        | NodeKind::DESTRUCTIVE_BUTTON
+                        | NodeKind::SUBMIT_BUTTON
+                        | NodeKind::CANCEL_BUTTON
+                        | NodeKind::TOGGLE_BUTTON
+                );
+                if editor || button || child.tap_action().is_some() {
+                    controls.push((
+                        editor,
+                        child
+                            .label()
+                            .or_else(|| child.text())
+                            .unwrap_or_default()
+                            .to_owned(),
+                    ));
+                }
+                visit(child, hovered, controls);
+            }
+        }
+        self.0.read(|surface, _| {
+            let mut result = Vec::new();
+            if let Some(node) = visible(surface, root) {
+                visit(node, surface.hovered_group, &mut result);
+            }
+            result
+        })
+    }
+
     /// List each displayed descendant and its nearest named ancestor in document order.
     #[must_use]
     pub fn displayed_descendants(&self, name: &str) -> Vec<(String, String)> {

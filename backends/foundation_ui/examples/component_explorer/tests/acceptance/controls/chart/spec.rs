@@ -631,3 +631,19 @@ pub(super) fn downloads_emphasis<D: super::protocol::BarDetails>(mut chart: Gall
     chart.when_i_move_to_february_downloads();
     chart.then_only_february_keeps_its_original_strength();
 }
+
+pub(super) fn chart_introduction<D: super::protocol::ReadGallery>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_read_the_introduction_and_controls();
+    chart.then_i_read_the_chart_description_below_its_title();
+    chart.then_the_gallery_excludes_editing_and_zoom();
+}
+
+pub(super) fn chart_two_columns<D: super::protocol::ReadGallery>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.given_i_set_the_panel_width(608);
+    chart.when_i_scroll_through_the_card_footers();
+    chart.then_visitors_and_diagonal_orders_span_both_columns();
+    chart.then_each_note_follows_its_own_headline();
+    chart.then_six_rules_separate_the_later_groups();
+}

@@ -377,3 +377,16 @@ Keep one panel open and leave its scroll position unchanged.
 
 To check failure detection, retain pointer selection when the pointer leaves the first plot.
 The May 16 box must cause a failure in each mode. Restore exit handling and repeat both checks.
+
+### Compare the English header and card footers
+
+1. Open Chart in English and run `chart_introduction` in both desktop modes.
+2. Compare [the opening](../../../../design/explorer-review/reference/light/13-chart.jpg). Read “Beautiful Charts & Graphs.” directly below “Chart”.
+3. Check Back to components, Replay and Open related story. Reject extra controls, including controls without names.
+4. Run `chart_two_columns` at a measured panel width of 608 points.
+5. Compare the 576-point Visitors and [diagonal Orders](../../../../design/explorer-review/reference/light/13-chart-page10.jpg) rows with the adjacent two-card rows.
+6. Read [all 38 pairs](../../features/03-story.md#L596) in order. Check the full text and the vertical gap.
+7. Check the ordinary gap before Traffic Sources and the six one-point rules before the later groups.
+8. Allow 16 points above and below each rule. Check the last pair against [view 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+
+The desktop driver reads text and layout bounds. Check the actual letters and wrapping in the window.

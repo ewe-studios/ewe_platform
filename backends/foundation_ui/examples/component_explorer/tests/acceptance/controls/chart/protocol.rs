@@ -815,3 +815,32 @@ pub(crate) trait BarDetails: ChartPanel {
     fn start_downloads(&mut self) -> Result<DownloadMoves, String>;
     fn move_to_february(&mut self) -> Result<DownloadPaint, String>;
 }
+
+#[derive(Debug)]
+pub(crate) enum PageControl {
+    Editor(String),
+    Action(String),
+}
+pub(crate) struct Introduction {
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub gap: f32,
+    pub controls: Vec<PageControl>,
+}
+#[derive(Debug)]
+pub(crate) struct Footer {
+    pub example: Example,
+    pub finding: String,
+    pub note: String,
+    pub gap: f32,
+}
+pub(crate) struct Columns {
+    pub width: f32,
+    pub dark: bool,
+    pub footers: Vec<Footer>,
+    pub breaks: Vec<(Example, Vec<PaintedRule>)>,
+}
+pub(crate) trait ReadGallery: ChartGeometry {
+    fn read_intro(&mut self) -> Result<Introduction, String>;
+    fn read_columns(&mut self, layout: &Layout) -> Result<Columns, String>;
+}

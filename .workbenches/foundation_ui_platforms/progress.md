@@ -1829,3 +1829,17 @@ The combined comparison with the regional and rounded charts remains separate.
 Issue #2804 adds the [three-card comparison](stories/102-chart/features/03-story.md#L744) on `f51cb2aa5`.
 Both desktop modes checked the regional legend, note alignment, eight device stacks and 48 Signups corners during one visit.
 The 32 focused checks passed on macOS. Strict Clippy and formatting passed.
+
+### Story 102 • Read the introduction and two-column captions
+
+Both desktop modes exposed the old Chart description, two incomplete trends and the wrong Signups punctuation.
+The negative fixture also removed the rule before Radar. Both modes found the missing rule.
+Restore all six rules for the final check.
+Issue #2866 replaces the detail hint with the translated Chart introduction. The editable preview keeps its own hint.
+Issue #2867 restores “this month” in Monthly Revenue and Signups. It also restores the semicolon in the Signups note.
+
+[Rows 843 and 875](stories/102-chart/checks/04-acceptance/coverage.tsv) now check the English introduction and 38 caption pairs.
+The measured panel is 608 points wide. Visitors and the last Orders card each fill a 576-point row.
+The local and signed desktop checks pass. The separate preview still updates Tuesday and returns to seven visits.
+The checks read mounted text and layout bounds. Narrow text clipping remains a separate check.
+All eight desktop checks and strict Clippy pass on the Mac.

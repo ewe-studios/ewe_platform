@@ -74,6 +74,8 @@ macro_rules! chart_examples {
         register_case!($server, Default, cash_flow_at_both_widths, cash_flow_at_both_widths);
         register_case!($server, Default, chart_card_heights, chart_card_heights);
         register_case!($server, Narrow, visitors_to_traffic, visitors_to_traffic);
+        register_case!($server, Kit, chart_introduction, chart_introduction);
+        register_case!($server, Default, chart_two_columns, chart_two_columns);
         register_case!($server, Default, chart_rows_607, scroll_chart_rows, 607, 38);
         register_case!($server, Default, chart_rows_608, scroll_chart_rows, 608, 20);
         register_case!($server, Default, chart_rows_904, scroll_chart_rows, 904, 17);

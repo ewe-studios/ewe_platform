@@ -1557,3 +1557,14 @@ Restoring the original input gave 51 and total 788.
 Checking the cards separately did not prove that readers could compare them during one visit.
 Changing the regional note to “One shade for all” made both comparisons fail.
 Restoring “One shade per region” kept the stored finding and its note available after scrolling to Signups.
+
+### Read the rendered Chart page (#2866, #2867)
+
+The catalog and the desktop page shared one description. That description told readers to update a series.
+Keep the editing hint in the catalog so the search terms and preview stay available.
+Read the translated gallery introduction separately.
+
+The review found two incomplete trend sentences. It also found different punctuation in the Signups note.
+Compare each complete headline with its own note. Read both below the plot while the row is visible.
+A missing separator can leave every card in order. Measure the paint between groups to detect it.
+A layout box cannot show whether a long caption ends in an ellipsis. Check the rendered letters separately.
