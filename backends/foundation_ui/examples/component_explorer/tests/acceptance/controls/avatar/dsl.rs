@@ -1,6 +1,6 @@
 use super::protocol::{
-    Appearance, AvatarPanel, Content, Groups, Menu, Portrait, PortraitChange, Preview, Sample,
-    Sections, Size, Source,
+    Appearance, AvatarPanel, Content, Groups, Menu, Part, Portrait, PortraitChange, Preview,
+    Sample, Sections, Size, Source,
 };
 // File fingerprints for Kit portraits 5518, 28998859, 20092316, 22312482 and 150917089.
 const KIT: [u64; 5] = [
@@ -24,6 +24,7 @@ struct Observations {
     menu: Option<Menu>,
     caption: Option<String>,
     page: Option<Sections>,
+    visible: Vec<Part>,
 }
 pub(super) struct AvatarDsl<'a, D> {
     driver: &'a mut D,
@@ -103,11 +104,27 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
     pub(super) fn when_i_go_back_to_the_gallery(&mut self) {
         self.read.preview = Some(self.driver.revisit_preview());
     }
+    fn read_group_parts(&mut self) {
+        self.read.visible = [
+            Part::GroupFrame,
+            Part::InitialsRow,
+            Part::Ana,
+            Part::OverflowToggle,
+            Part::UpperEllipsis,
+            Part::OverflowCount,
+            Part::LowerEllipsis,
+        ]
+        .into_iter()
+        .filter(|part| self.driver.shown(*part))
+        .collect();
+    }
     pub(super) fn when_i_read_the_groups(&mut self) {
         self.read.groups = Some(self.driver.read_groups());
+        self.read_group_parts();
     }
     pub(super) fn when_i_read_right_to_left(&mut self) {
         self.read.groups = Some(self.driver.read_right_to_left());
+        self.read_group_parts();
     }
     pub(super) fn when_i_select_size(&mut self, size: Size) {
         self.read.caption = Some(self.driver.select_size(size));
@@ -117,6 +134,7 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
     }
     pub(super) fn when_i_compare_rows(&mut self) {
         self.read.appearance = Some(self.driver.appearance());
+        self.read_group_parts();
     }
     pub(super) fn when_i_compare_sizes(&mut self) {
         self.read.menu = Some(self.driver.compare_sizes());
@@ -124,6 +142,19 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
     }
     pub(super) fn when_i_read_the_sections(&mut self) {
         self.read.page = Some(self.driver.inspect_sections());
+        self.read.visible = [
+            Part::SizeMenu,
+            Part::Remove,
+            Part::Fail,
+            Part::Reset,
+            Part::OverflowToggle,
+            Part::PreviewRemove,
+            Part::PreviewReset,
+            Part::PreviewFail,
+        ]
+        .into_iter()
+        .filter(|part| self.driver.shown(*part))
+        .collect();
     }
     fn portrait(&self) -> &Portrait {
         self.read
@@ -233,11 +264,7 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
         let groups = self.groups();
         assert_eq!(groups.default_ellipsis, None);
         assert_eq!(groups.initials_count, None);
-        assert!(
-            groups.unexpected_examples.is_empty(),
-            "{:?}",
-            groups.unexpected_examples
-        );
+        assert_eq!(self.read.visible, [Part::GroupFrame, Part::LowerEllipsis]);
         Self::check_limited_ellipsis(groups);
     }
 
@@ -301,7 +328,7 @@ impl<'a, D: AvatarPanel> AvatarDsl<'a, D> {
                 "Add borders and shadows to the image."
             ]
         );
-        assert!(page.extra_controls.is_empty(), "{:?}", page.extra_controls);
+        assert_eq!(self.read.visible, [Part::SizeMenu]);
         assert!(page.trigger_right_of_heading);
         for pair in page.vertical_ranges.windows(2) {
             assert!(

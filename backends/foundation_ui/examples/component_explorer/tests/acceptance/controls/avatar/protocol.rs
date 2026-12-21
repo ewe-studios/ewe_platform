@@ -40,7 +40,6 @@ pub(super) struct Preview {
 pub(super) struct Groups {
     pub default_members: Vec<u64>,
     pub limited_members: Vec<u64>,
-    pub unexpected_examples: Vec<String>,
     pub horizontal_steps: Vec<f32>,
     pub row_centers: [f32; 2],
     pub row_step: f32,
@@ -52,7 +51,26 @@ pub(super) struct Groups {
     pub first_to_second: [f32; 2],
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Part {
+    GroupFrame,
+    InitialsRow,
+    Ana,
+    OverflowToggle,
+    UpperEllipsis,
+    OverflowCount,
+    LowerEllipsis,
+    SizeMenu,
+    Remove,
+    Fail,
+    Reset,
+    PreviewRemove,
+    PreviewFail,
+    PreviewReset,
+}
+
 pub(super) trait AvatarPanel {
+    fn shown(&self, part: Part) -> bool;
     fn in_gallery(&self) -> bool;
     fn open_avatar(&mut self) -> Option<String>;
     fn visit_preview(&mut self) -> Portrait;
@@ -103,7 +121,6 @@ pub(super) struct Menu {
 pub(super) struct Sections {
     pub copy: Vec<String>,
     pub vertical_ranges: Vec<(f32, f32)>,
-    pub extra_controls: Vec<String>,
     pub trigger_right_of_heading: bool,
 }
 

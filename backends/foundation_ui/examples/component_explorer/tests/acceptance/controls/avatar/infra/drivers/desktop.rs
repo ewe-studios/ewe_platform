@@ -240,6 +240,26 @@ impl DesktopAvatar {
 }
 
 impl AvatarPanel for DesktopAvatar {
+    fn shown(&self, part: Part) -> bool {
+        let name = match part {
+            Part::GroupFrame => "avatar-group-frame",
+            Part::InitialsRow => "avatar-group",
+            Part::Ana => "avatar-ana",
+            Part::OverflowToggle => "avatar-overflow",
+            Part::UpperEllipsis => "avatar-default-ellipsis",
+            Part::OverflowCount => "avatar-overflow-count",
+            Part::LowerEllipsis => "avatar-ellipsis",
+            Part::SizeMenu => "avatar-current-size",
+            Part::Remove => "avatar-remove",
+            Part::Fail => "avatar-fail",
+            Part::Reset => "avatar-reset",
+            Part::PreviewRemove => "gallery-avatar-remove",
+            Part::PreviewFail => "gallery-avatar-fail",
+            Part::PreviewReset => "gallery-avatar-reset",
+        };
+        self.0.named_bounds(name).is_some()
+    }
+
     fn in_gallery(&self) -> bool {
         self.0.named_bounds("component-results-scroll").is_some()
             && self.0.named_bounds("panel-detail-scroll").is_none()
@@ -453,17 +473,6 @@ impl AvatarPanel for DesktopAvatar {
                 f32::from(bounds("avatar-default-2").center().x - upper.center().x),
                 f32::from(bounds("avatar-limited-2").center().x - lower.center().x),
             ],
-            unexpected_examples: [
-                "avatar-group",
-                "avatar-ana",
-                "avatar-overflow",
-                "avatar-default-ellipsis",
-                "avatar-overflow-count",
-            ]
-            .into_iter()
-            .filter(|name| self.0.named_bounds(name).is_some())
-            .map(str::to_owned)
-            .collect(),
             horizontal_steps: first
                 .windows(2)
                 .chain(second.windows(2))
@@ -559,19 +568,6 @@ impl AvatarPanel for DesktopAvatar {
             vertical_ranges,
             trigger_right_of_heading: app.named_bounds("avatar-current-size").unwrap().left()
                 > app.named_bounds("avatar-image-heading").unwrap().center().x,
-            extra_controls: [
-                "avatar-remove",
-                "avatar-fail",
-                "avatar-reset",
-                "avatar-overflow",
-                "gallery-avatar-remove",
-                "gallery-avatar-reset",
-                "gallery-avatar-fail",
-            ]
-            .into_iter()
-            .filter(|id| app.named_bounds(id).is_some())
-            .map(str::to_owned)
-            .collect(),
         }
     }
 }

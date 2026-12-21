@@ -17,3 +17,9 @@ Run both sets of checks from the repository root.
 ```sh
 cargo test --offline --locked --profile uat -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- avatar:: avatar_integration::
 ```
+
+## Control inventory review
+
+The steps specify which controls must appear and which must stay absent.
+The driver reports the visibility of each named part. The result checks read the saved observations.
+The repeat run passes all 24 affected acceptance cases and six renderer cases. Strict Clippy and formatting pass.
