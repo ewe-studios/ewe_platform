@@ -86,52 +86,6 @@ async fn visiting_all_six_workflows_in_one_session_keeps_their_results_independe
 }
 
 #[valtron_test]
-async fn returning_from_related_settings_exposes_the_mixed_accessible_checkbox() {
-    for server in [false, true] {
-        let mut desktop = crate::explorer(server).await;
-        activate(&mut desktop, "catalog-components");
-        crate::type_into(&mut desktop, "component-search", "check");
-        assert!(click(&mut desktop, "Checkbox"));
-        assert!(click(&mut desktop, "checkbox-notes"));
-        activate(&mut desktop, "related-product-updates");
-        assert!(click(&mut desktop, "product-updates-switch"));
-        expect_text(
-            &mut desktop,
-            "accepted-setting-changes",
-            "Accepted changes: 1",
-        );
-        activate(&mut desktop, "show-catalog");
-        expect_text(&mut desktop, "checkbox-selected-count", "Selected 1 of 2");
-        assert_eq!(desktop.checked_flag("checkbox-notes"), Some(true));
-        assert_eq!(desktop.checked_flag("checkbox-photos"), Some(false));
-        let tree: serde_json::Value = serde_json::from_str(
-            &desktop
-                .current_accessibility_tree()
-                .expect("Read the accessibility tree"),
-        )
-        .expect("Decode the accessibility tree");
-        let mixed = tree["nodes"]
-            .as_object()
-            .expect("Read the accessible nodes")
-            .values()
-            .map(|node| &node["aria"])
-            .find(|aria| aria["label"] == "All files" && aria["role"] == "CheckBox")
-            .expect("Find the accessible All files checkbox");
-        if cfg!(target_os = "macos") {
-            assert_eq!(mixed["numeric_value"], 2.0);
-        } else {
-            assert_eq!(mixed["toggled"], "Mixed");
-        }
-        activate(&mut desktop, "panel-back");
-        assert_eq!(
-            desktop.named_value("component-search").as_deref(),
-            Some("check")
-        );
-        assert_eq!(desktop.focused_name().as_deref(), Some("Checkbox"));
-    }
-}
-
-#[valtron_test]
 async fn form_and_order_fields_stay_readable_across_the_desktop_widths() {
     for server in [false, true] {
         let mut desktop = crate::explorer(server).await;

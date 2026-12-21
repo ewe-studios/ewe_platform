@@ -2359,3 +2359,12 @@ Windows needs a remote host. The package check must verify the operator name and
 The [hosted package checks](../../.workbenches/sandbox-external-verification/tasks/03-hosted-package-checks/task.md) require the repaired binaries.
 A manual run skips public release publication but can upload two private Docker images.
 This distinguishes package verification from physical Windows and offsite access checks.
+
+## Master audit queue
+
+The default [GitHub queue](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) permits one pending run.
+A new push replaces that run even when the active run continues.
+Use `max` on master to preserve pending audits within the queue limit.
+Use `single` for pull requests because GitHub rejects `max` with active cancellation.
+Check both the template and the evaluated event values.
+The [GitHub schema](https://github.com/actions/languageservices/blob/8e5973b4c9a14ebd526a44799823ac168dbcd291/workflow-parser/src/workflow-v1.0.json) supports the queue key before the pinned local validator does.
