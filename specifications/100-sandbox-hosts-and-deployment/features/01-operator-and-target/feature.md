@@ -1,6 +1,6 @@
 # Install the operator and select a target
 
-**Status:** Native driver selection and remote guest checks pass. The current public Windows package and physical Windows client checks remain open. [Current acceptance record](../../progress.md#specification-100-acceptance-on-20-december-2026).
+**Status:** Current scope closes on 21 December 2026. Native driver selection and remote guest checks pass. The owner transfers current public Windows installation and physical client verification to the [external verification workbench](../../../../.workbenches/sandbox-external-verification/WORKBENCH.md). [Current acceptance record](../../progress.md#current-scope-closure-on-21-december-2026).
 
 ## Contract
 

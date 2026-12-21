@@ -5905,7 +5905,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_api_common"
-version = "0.0.3"
+version = "0.0.4"
 dependencies = [
  "base85rs",
  "bytes",
@@ -6117,7 +6117,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_access"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6131,7 +6131,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_accounts"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6145,7 +6145,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_ai"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6159,7 +6159,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_analytics"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6173,7 +6173,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_apps"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6187,7 +6187,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_billing"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6201,7 +6201,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_cache"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6215,7 +6215,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_certificates"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6229,7 +6229,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_data"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6243,7 +6243,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_devices"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6257,7 +6257,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_dns"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6271,7 +6271,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_domains"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6285,7 +6285,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_email"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6299,7 +6299,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_entitlements"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6313,7 +6313,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_events"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6327,7 +6327,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_ips"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6341,7 +6341,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_load_balancers"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6355,7 +6355,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_logs"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6369,7 +6369,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_magic_wan"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6383,7 +6383,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_media"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6397,7 +6397,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_migration"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6411,7 +6411,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_network"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6425,7 +6425,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_profile"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6439,7 +6439,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_queues"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6453,7 +6453,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_radar"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6467,7 +6467,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_reports"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -6716,7 +6716,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_zones"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -7032,7 +7032,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_deployment"
-version = "0.0.9"
+version = "0.0.10"
 dependencies = [
  "base85rs",
  "bytes",
@@ -7717,7 +7717,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_netio"
-version = "0.0.21"
+version = "0.0.22"
 dependencies = [
  "async-trait",
  "aws-lc-rs",

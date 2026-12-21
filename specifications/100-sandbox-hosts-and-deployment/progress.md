@@ -3355,3 +3355,29 @@ No extra provider resources are necessary to accept the local identity matrix.
 The earlier live invitation and the current paired owner workflows supply the hosted checks.
 The owner excludes live cross-owner requests. Local fixtures check authorization failures.
 [Approved identity plan](features/05-cloud-hosts/plan.md#personal-host-identity-on-the-client-and-cloudflare) · [Permission plan](features/05-cloud-hosts/plan.md#permission-checks-on-16-december-2026) · [Hosted update](#hosted-alias-only-project-update-on-21-december-2026) · [Issue #2462](https://github.com/ewe-studios/ewe_platform/issues/2462)
+
+
+## Current scope closure on 21 December 2026
+
+The owner closes the current scope for Features 01 through 07.
+The owner transfers two external acceptance checks to the [External verification workbench](../../.workbenches/sandbox-external-verification/WORKBENCH.md).
+The [20 December review](#specification-100-acceptance-on-20-december-2026) retains the original acceptance criteria and evidence.
+
+| Feature | Current scope result |
+| --- | --- |
+| 01 Operator and target | Native driver selection and remote guest execution pass. The published Windows 0.0.10 package signature and checksum pass on the Mac. Physical Windows installation and operation remain pending in the external workbench. |
+| 02 Host registration | Native enrollment, restart, and selective revocation pass. The authenticated outside-network reconnect remains pending in the external workbench. |
+| 03 Named routing | Native routing and paired hosted aliases pass. The transferred Windows check covers physical client execution. |
+| 04 Project deployment | Native directory, bundle, explicit guest, transfer, and route readiness checks pass. |
+| 05 Cloud hosts | Four hosted deployment formats, two owner projects, saved-alias updates, recovery, cancellation, and local owner matrix pass. |
+| 06 Presets | Native and Cloudflare presets pass. The signed version 6 catalog is published. |
+| 07 Address reporter | Address reporting, retry, restart, destination replacement, and router discovery pass. The transferred reconnect check covers external reachability. |
+| 08 Cross-platform WireGuard | Implementation and verification remain deferred. |
+
+The local control plane test verifies competing recovery claims.
+The hosted test verifies simultaneous recovery on one client registry.
+A further hosted test with independent registries requires a second authorized registration for the same owner.
+That additional test is optional for this scope.
+
+The external workbench retains the original physical Windows and outside-network acceptance conditions.
+No physical Windows execution or authenticated outside-network reconnect is claimed in this closure.
