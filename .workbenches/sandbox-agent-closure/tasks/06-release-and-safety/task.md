@@ -250,3 +250,13 @@ Keep the existing build checks and workspace Dependabot configuration.
 Require a successful clean hosted run for [#2577](https://github.com/ewe-studios/ewe_platform/issues/2577).
 [Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) still requires a successful workspace Dependabot run.
 This job has no user interface or screenshot changes.
+
+## Hosted operator dependency result on 21 December 2026
+
+The [Hosted operator check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) passes on master at `e13b25c6fcf0d00a2e4a280b6f542cf83d746a07`.
+The clean checkout prepares the pinned Firecracker source.
+Both locked Linux graphs (x86-64 and Arm64) resolve before and after the registry update.
+The check keeps the Git source revisions and limits the update to the operator lock.
+The [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837/artifacts/17405344151) contains the review patch.
+[Issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) meets the approved hosted check condition.
+[Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) still requires a successful workspace Dependabot run.

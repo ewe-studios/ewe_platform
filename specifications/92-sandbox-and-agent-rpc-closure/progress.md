@@ -3474,3 +3474,14 @@ The public Deployment archive selects Workers 0.2.0.
 The merged source keeps the tested private three-package graph.
 The newly merged read-only operator dependency workflow has its first manual dispatch on master.
 [Prepared dependency check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) · [#2577](https://github.com/ewe-studios/ewe_platform/issues/2577)
+
+## Hosted operator dependency result on 21 December 2026
+
+The [Hosted operator check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) passes on master at `e13b25c6fcf0d00a2e4a280b6f542cf83d746a07`.
+The clean checkout prepares the pinned Firecracker source.
+Both locked Linux graphs (x86-64 and Arm64) resolve before and after the registry update.
+The check keeps the Git source revisions and limits the update to the operator lock.
+The [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837/artifacts/17405344151) contains the review patch.
+[Issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) meets the approved hosted check condition.
+[Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) still requires a successful workspace Dependabot run.
+Feature 15 still needs the workspace dependency check and all remaining high-severity issue fixes.

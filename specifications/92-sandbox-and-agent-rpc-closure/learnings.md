@@ -2267,3 +2267,11 @@ Keep both later verification records open until they have results.
 A green credential gate can report a skipped live test.
 The historical real service proof runs locally. The required manual hosted run has no receipt.
 Keep the original acceptance status open until the manual hosted result exists.
+
+## Prepare the pinned source before the operator dependency update
+
+The clean hosted check prepares the linked Firecracker source before Cargo resolves the operator lock.
+Both Linux target graphs pass before and after the registry update.
+The check preserves Git source revisions and limits tracked changes to the operator lock.
+The separate workspace Dependabot requirement still needs its own successful update.
+[Hosted operator check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) · [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837/artifacts/17405344151) · [Issue #2577](https://github.com/ewe-studios/ewe_platform/issues/2577) · [Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447)

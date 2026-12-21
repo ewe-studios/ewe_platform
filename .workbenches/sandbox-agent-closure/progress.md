@@ -12,7 +12,8 @@
 ### Independent platform checks
 
 [Pull request #2761](https://github.com/ewe-studios/ewe_platform/pull/2761) merges at `e13b25c6f`. All 88 files match the reviewed source.
-The [operator workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) now runs from master.
+[Hosted operator check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) passes on master. Both Linux graphs resolve before and after the registry update.
+The [Operator lock patch](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837/artifacts/17405344151) meets the approved review requirement for #2577. [Issue #447](https://github.com/ewe-studios/ewe_platform/issues/447) remains open.
 The [acceptance record](../../specifications/92-sandbox-and-agent-rpc-closure/acceptance.md) verifies 15 of 18 original feature conditions.
 Feature 00 needs a manual hosted test of both cloud key services.
 Feature 11 needs a successful full master run. The previous full run ends before any job starts.

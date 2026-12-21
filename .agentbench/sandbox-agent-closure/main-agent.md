@@ -438,3 +438,7 @@ All three workers finish the available checks. The hosted Windows guest and plan
 ## 106 · active
 
 Pull request #2761 merges. Follow-up #2801 separates verified features from external checks. Specification 92 has three remaining original conditions. Specification 100 tracks Windows and offsite access separately.
+
+## 107 · active
+
+Run 50722186837 passes both linked Linux targets on master. Issue #2577 closes. The root dependency check in #447 remains open.
