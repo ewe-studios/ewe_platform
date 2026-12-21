@@ -271,7 +271,9 @@ impl Guides {
 }
 
 // A series guide has a heading and one label and value per row.
-fn series_panel(panel: Div, datum: &Datum, dark: bool, _surface: &Surface, _name: &str) -> Div {
+fn series_panel(panel: Div, datum: &Datum, dark: bool, surface: &Surface, plot: &str) -> Div {
+    #[cfg(not(feature = "desktop-headless-tests"))]
+    let _ = (surface, plot);
     let mut lines = datum.label.lines();
     let heading = lines.next().unwrap_or_default().to_owned();
     let muted = if dark { 0x00a3_a3a3 } else { 0x0073_7373 };
@@ -313,7 +315,7 @@ fn series_panel(panel: Div, datum: &Datum, dark: bool, _surface: &Surface, _name
             key = key.text_color(gpui::rgb(tint));
             #[cfg(feature = "desktop-headless-tests")]
             {
-                line = measure_change(line, _surface, _name);
+                line = measure_change(line, surface, plot);
             }
         } else if datum.dots.len() == 1 {
             key = key.child(
