@@ -152,3 +152,5 @@ When I leave Review Grades, the temporary ring disappears and all six grade dots
 Open the [desktop captures](../../102-chart/checks/04-acceptance/native/narrow-review/). Compare `radar-light.png` and `radar-dark.png`.
 
 Compare Performance and Reliability. Check the two marker colors on Alpha vs Beta. Check all six fixed dots after exit.
+
+For the signed session, compare `radar-signed-light.png` and `radar-signed-dark.png` in the same folder.

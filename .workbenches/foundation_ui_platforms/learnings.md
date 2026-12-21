@@ -1862,3 +1862,8 @@ A negative result means the panel covers part of the ring.
 A desktop screenshot can show the previous position just after a pointer event.
 Use the controlled clock to check travel and reversal. Use native images to check ring visibility and tooltip placement.
 Keep the selected point active during capture. The original review driver cleared it before each image.
+
+### Check the selected score and its neighbors
+
+The signed radar review confirms that a tooltip can clear every marker and still hide a nearby grade.
+Check the badge and the full dimension name separately from the active ring.

@@ -2166,3 +2166,10 @@ The [local captures](stories/102-chart/features/03-story.md#compare-the-desktop-
 The signed light capture covers Product Score and Alpha vs Beta. Screen lock interrupts the remaining signed captures.
 Both automated clearance checks cover all four cards in both modes and themes.
 Issue #2907 tracks a tooltip that can hide an axis label in Review Grades.
+
+### Complete the signed radar review
+
+The repeat run on the Mac covers all four radar cards in both themes.
+The signed view selects the correct point 16 times and clears all eight selections on exit.
+Compare `radar-signed-light.png` and `radar-signed-dark.png` in the [desktop captures](stories/102-chart/checks/04-acceptance/native/narrow-review/).
+The Performance tooltip still covers part of Reliability in Review Grades. Issue #2907 tracks this overlap.
