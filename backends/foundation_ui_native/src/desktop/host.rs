@@ -22,6 +22,7 @@ pub use headless::HeadlessDesktop;
 
 mod carousel_input;
 mod carousel_track;
+mod checkbox;
 mod code_editor;
 mod collection_input;
 mod color_input;
@@ -3880,26 +3881,35 @@ fn render_checkbox(
         CheckState::Checked => ("✓", Toggled::True),
         CheckState::Indeterminate => ("−", Toggled::Mixed),
     };
-    let box_view = checkbox_indicator(node, state, mark, viewport.dark);
+    let themed = super::keyboard::has_class(node, "kit-checkbox");
+    let box_view = if themed {
+        checkbox::row(node, state, surface, viewport.dark, cx.reduce_motion())
+    } else {
+        checkbox_indicator(node, state, mark, viewport.dark)
+    };
     let focus_border = gpui::rgb(if viewport.dark {
         0x008E_ABFF
     } else {
         0x0041_69E1
     });
-    let control = control
-        .flex()
-        .items_center()
-        .gap_2()
-        .px_2()
-        .py_1()
-        .rounded_md()
-        .border_2()
-        .border_color(gpui::transparent_black())
-        .role(Role::CheckBox)
-        .aria_label(label.to_owned())
-        .aria_disabled(!node.is_enabled())
-        .child(box_view)
-        .children(surface.display_text(node).map(str::to_owned));
+    let control = if themed {
+        control.flex().min_w_0().max_w_full().child(box_view)
+    } else {
+        control
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .py_1()
+            .rounded_md()
+            .border_2()
+            .border_color(gpui::transparent_black())
+            .child(box_view)
+            .children(surface.display_text(node).map(str::to_owned))
+    }
+    .role(Role::CheckBox)
+    .aria_label(label.to_owned())
+    .aria_disabled(!node.is_enabled());
     // The macOS adapter turns its toggled value into a Boolean.
     // The native mixed value is 2 and requires the numeric value path.
     let control = if cfg!(target_os = "macos") && state == CheckState::Indeterminate {
@@ -3911,9 +3921,21 @@ fn render_checkbox(
         control
             .focusable()
             .tab_stop(true)
-            .focus_visible(move |style| style.border_color(focus_border))
+            .focus_visible(move |style| {
+                if themed {
+                    style.shadow(vec![gpui::BoxShadow {
+                        color: focus_border.into(),
+                        offset: gpui::point(px(0.), px(0.)),
+                        blur_radius: px(0.),
+                        spread_radius: px(2.),
+                        inset: false,
+                    }])
+                } else {
+                    style.border_color(focus_border)
+                }
+            })
     } else {
-        control.opacity(0.6)
+        control.opacity(if themed { 0.5 } else { 0.6 })
     };
     let control = style::apply(control, node, &surface.utilities, viewport);
     let mut control = overlay_input::trigger(control, node, surface, cx);

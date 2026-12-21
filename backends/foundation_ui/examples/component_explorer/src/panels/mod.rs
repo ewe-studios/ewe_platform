@@ -295,9 +295,8 @@ pub(super) fn preview<const SERVER: bool>(
     };
     match panel.sample {
         Sample::Checkbox => {
-            view.children.truncate(3);
             if surface == MountSurface::Native {
-                for row in &mut view.children {
+                for row in view.children.iter_mut().take(3) {
                     row.children.reverse();
                     row.attributes
                         .push(("class".into(), "explorer-preview-checkbox-row".into()));

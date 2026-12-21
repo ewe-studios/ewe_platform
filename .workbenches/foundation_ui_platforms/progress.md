@@ -1,5 +1,13 @@
 # Progress
 
+## Checkbox desktop on 21 December 2026
+
+The [Checkbox examples](stories/07-checkbox/checks/04-acceptance/check.md) now use five sections and one All files control for three project files.
+The preview keeps Notes, Photos, the locked value and Reset.
+All 147 headless desktop checks and both integration checks passed on the Mac.
+The signed session and catalog examples now separate registration, scenario steps, observations and host actions.
+Live comparison with the two reference images remains open.
+
 ## Carousel driver review on 21 December 2026
 
 All 112 Carousel checks pass in the simulated desktop. The [step map](stories/101-carousel/checks/04-acceptance/steps.tsv) covers all 56 scenarios.

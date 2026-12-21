@@ -770,6 +770,13 @@ fn panel_list<const SERVER: bool>(state: &Document, render: &Context) -> Html {
     }
 }
 
+fn desktop_description(panel: &panels::Panel, render: &Context) -> std::borrow::Cow<'static, str> {
+    if panel.key == "Checkbox" {
+        foundation_i18n::text!(render.inner(), "Select one or more independent options.")
+    } else {
+        panel.description(render.inner())
+    }
+}
 fn desktop_panel_detail<const SERVER: bool>(
     panel: &panels::Panel,
     state: &Document,
@@ -777,7 +784,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     focus_back: bool,
 ) -> Html {
     let title = (panel.title)(render.inner());
-    let description = panel.description(render.inner());
+    let description = desktop_description(panel, render);
     let content = panel_content::<SERVER>(panel, state, render);
     let related = related_story::<SERVER>(state, panel.related_story);
     let back = foundation_i18n::text!(render.inner(), "Back to components");
@@ -798,6 +805,7 @@ fn desktop_panel_detail<const SERVER: bool>(
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Checkbox"
     ) {
         (
             "explorer-detail-header kit-confirm-header",
@@ -822,7 +830,7 @@ fn desktop_panel_detail<const SERVER: bool>(
     } else {
         let viewport = if matches!(
             panel.key,
-            "Bubble" | "Button" | "Calendar" | "Carousel" | "Combobox"
+            "Bubble" | "Button" | "Calendar" | "Carousel" | "Combobox" | "Checkbox"
         ) {
             "explorer-results explorer-detail-viewport reveal-tab-focus"
         } else {
@@ -837,7 +845,10 @@ fn desktop_panel_detail<const SERVER: bool>(
             </Scroll>
         }
     };
-    let full_width_description = matches!(panel.key, "Breadcrumb" | "Carousel" | "Combobox");
+    let full_width_description = matches!(
+        panel.key,
+        "Breadcrumb" | "Carousel" | "Combobox" | "Checkbox"
+    );
     let back_class = if full_width_description {
         format!("{back_class} breadcrumb-back")
     } else {
@@ -1025,6 +1036,7 @@ fn gallery_controls(key: &str) -> bool {
             | "Calendar"
             | "Carousel"
             | "Combobox"
+            | "Checkbox"
             | "Tag"
             | "Tooltip"
             | "Kbd"

@@ -1,5 +1,12 @@
 # Findings
 
+## Checkbox desktop on 21 December 2026
+
+The mock font wrapped the help text and added 15 points to the final frame.
+The platform text system reproduced the expected 180 points.
+Check the Settings return in the preview because the gallery uses a different file group.
+Keep signed actions and catalog selectors in drivers. Compare the saved values in separate steps.
+
 ## Carousel driver review on 21 December 2026
 
 An attempt to focus a control can change the result of a later check. Read its enabled state directly.
