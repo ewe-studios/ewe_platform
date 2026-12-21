@@ -214,8 +214,17 @@ impl Series {
         });
         let finding = self.finding;
         let note = self.note.to_owned();
+        let (frame, header, caption) = if regional {
+            (
+                "explorer-chart-case chart-point-frame",
+                "regional-header",
+                "chart-card-finding chart-point-note",
+            )
+        } else {
+            ("explorer-chart-case", "solid-header", "chart-card-finding")
+        };
         let body = foundation_ui_runtime::html! {<Stack>
-            <Stack axis="horizontal" width="100%" height="48">
+            <Stack axis="horizontal" width="100%" class={header.to_owned()}>
             <Stack>
             <Text id={format!("{id}-heading")} class="chart-card-title">{title}</Text>
             <Text id={format!("{id}-period")} class="chart-card-note">{period}</Text>
@@ -223,13 +232,13 @@ impl Series {
             {legend}
             </Stack>
             <Stack class="solid-field">{field}</Stack>
-            <Text id={format!("{id}-finding")} class="chart-card-finding">{finding}</Text>
+            <Text id={format!("{id}-finding")} class={caption.to_owned()}>{finding}</Text>
             <Text id={format!("{id}-note")} class="chart-card-note">{note}</Text>
             <Stack class="chart-readings">{readings}</Stack>
         </Stack>};
         sample.children = body.children;
         let sample = super::sample_actions::with_class(sample, "chart-body");
-        foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class="explorer-chart-case">{sample}</Stack>}
+        foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class={frame.to_owned()}>{sample}</Stack>}
     }
 
     fn field(&self, id: &str, drawing: Html, height: &str) -> Html {

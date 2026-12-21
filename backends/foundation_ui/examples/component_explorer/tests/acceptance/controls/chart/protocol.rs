@@ -495,6 +495,7 @@ pub(crate) struct Card {
     pub width_delta: f32,
 }
 pub(crate) struct Layout {
+    pub panel_width: f32,
     pub groups: Vec<Option<Example>>,
     pub cards: Vec<Card>,
 }
@@ -739,6 +740,7 @@ pub(crate) struct MonthlyCard {
 }
 
 pub(crate) struct MonthlyCurve {
+    pub stroke_offsets: Vec<f32>,
     pub point_centers: Vec<f32>,
     pub last_tick_height: Option<f32>,
     pub span: f32,
@@ -958,6 +960,7 @@ pub(crate) enum Detail {
 }
 #[derive(Debug)]
 pub(crate) struct Typeset {
+    pub line_count: usize,
     pub rendered: String,
     pub font: Option<(String, f32)>,
     pub font_size: f32,
@@ -967,6 +970,7 @@ pub(crate) struct Typeset {
 }
 #[derive(Debug)]
 pub(crate) struct ChartLabel {
+    pub tick_gap: Option<f32>,
     pub fit: Option<Typeset>,
     pub kind: Detail,
     pub text: Option<String>,
@@ -975,7 +979,16 @@ pub(crate) struct ChartLabel {
     pub clearance: f32,
 }
 #[derive(Debug)]
+pub(crate) struct ComparisonArrow {
+    pub left_inset: f32,
+    pub size: [f32; 2],
+    pub gap: f32,
+    pub right_inset: f32,
+}
+#[derive(Debug)]
 pub(crate) struct LabelSet {
+    pub comparison_arrow: Option<ComparisonArrow>,
+    pub regional_key_gap: Option<f32>,
     pub plot_top: f32,
     pub footer_tops: [f32; 2],
     pub plot_height: f32,
@@ -983,9 +996,11 @@ pub(crate) struct LabelSet {
     pub example: Option<Example>,
     pub labels: Vec<ChartLabel>,
 }
+#[derive(Clone, Copy)]
 pub(crate) enum PageSize {
     Reference,
     Wide,
+    AbovePair,
     Paired,
     Single,
 }

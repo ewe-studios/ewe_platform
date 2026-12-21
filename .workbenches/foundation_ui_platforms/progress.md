@@ -2071,7 +2071,7 @@ Thirty of 32 card comparisons matched pixel for pixel between modes.
 Both light row 6 comparisons differed by one channel unit at seven pixels each.
 The monthly notes and Intraday Price note fit. The two dark time charts use `#0A0A0A`.
 
-The following differences remain against the reference or at the 608-point pane width.
+The baseline captures show these differences against the reference or at the 608-point pane width.
 
 - [#2896](https://github.com/ewe-studios/ewe_platform/issues/2896) — Monthly Recurring Revenue runs 7–8 points too low in the wide card.
 - [#2875](https://github.com/ewe-studios/ewe_platform/issues/2875) — Row 6 splits Mar, May, Aug and Dec. Row 14 splits May.
@@ -2085,3 +2085,34 @@ The plan allows an ellipsis on crowded account names. The [examples](stories/102
 Both statements show all 13 amounts. The 2025 statement also shows all 11 signed changes.
 The [18 annual checks](stories/102-chart/checks/04-acceptance/check.md) pass across local and signed delivery.
 After Replay, hovering over each node shows its full account name and amount for both years.
+
+### Story 102 — Monthly values, dates and legend clearance (#2896, #2875, #2883)
+
+The [monthly series](stories/102-chart/features/03-story.md#L779) start with 39,206 for Monthly Recurring Revenue.
+Both desktop modes reported a January height of 0.6267614 of the plot before the scale correction.
+The check compares all twelve readings with the original values and their projected positions.
+
+The [narrow page](stories/102-chart/features/03-story.md#L851) keeps dates on one line.
+The [regional bars](stories/102-chart/features/03-story.md#L744) keep all five keys above the plot.
+The [annual comparison](stories/102-chart/features/03-story.md#L1162) retains the 37.2% finding and its 16-point arrow.
+The [plan](stories/102-chart/plans/03-story.md) links the reference images.
+In the original 280-point card, the arrow reached column 283. The last column inside the card is 279.
+
+On tree `2c6efe9b9a20`, `monthly_recurring`, `monthly_year_change` and `solid_regional_bars` passed in both delivery modes.
+Both `narrow_the_gallery` checks passed at pane widths of 1200, 886, 608 and 607 points.
+The paired cards at 608 points become a single column at 607 points.
+Both `separate_months` checks passed at 608, 609, 607 and 886 points.
+
+### Explorer desktop viewport selection ([#2898](https://github.com/ewe-studios/ewe_platform/issues/2898))
+
+The first strict Clippy run rejected the 104-line desktop detail function.
+The renderer now uses `desktop_viewport_class` for the same seven focus targets.
+The next check found an unnecessary value argument in the width check. The page size now implements `Copy`.
+Strict Clippy then passed for the desktop libraries and the headless Explorer tests.
+
+### Story 102 — Repeat the checks after the viewport change
+
+Tree `7c656e5cd9fa` includes the viewport change and the comparison inset checks.
+All five previous cases and `revenue_scale` passed in local and signed delivery. All twelve checks ran.
+The arrow keeps a six-point gap. The left inset measures 17 points where both full side insets fit.
+Strict Clippy passed again. Cargo reported the unused workspace dependency `foundation_deployment_aws`.

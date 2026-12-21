@@ -46,6 +46,28 @@ fn check_labels(card: &LabelSet) {
             .filter_map(|entry| entry.text.as_deref())
             .collect::<Vec<_>>()
     };
+    if card.example == Some(Example::GradientArea) {
+        let arrow = card
+            .comparison_arrow
+            .as_ref()
+            .expect("Read the comparison arrow");
+        assert!(
+            arrow.right_inset >= 0.
+                && (arrow.gap - 6.).abs() <= 0.5
+                && (arrow.left_inset + arrow.right_inset < 34.
+                    || (arrow.left_inset - 17.).abs() <= 0.5)
+                && arrow.size.iter().all(|n| (*n - 16.).abs() <= 0.5),
+            "{arrow:?}"
+        );
+    }
+    if card.example == Some(Example::RegionalBars) {
+        let gap = card.regional_key_gap.expect("Read the regional keys");
+        assert!(
+            gap >= 0.,
+            "Regional legend crosses the plot by {} points",
+            -gap
+        );
+    }
     if card.example == Some(Example::StackedBar) {
         assert_eq!(
             labels(Detail::Tick),
@@ -238,5 +260,74 @@ impl<D: Reflow> GallerySteps<D> {
     }
     pub(in crate::chart) fn then_the_final_income_statement_is_complete(&self) {
         self.then_each_income_node_and_flow_has_area(AnnualReport::Year2024);
+    }
+}
+
+impl<D: Reflow> GallerySteps<D> {
+    pub(in crate::chart) fn when_i_resize_just_above_the_pair_threshold(&mut self) {
+        self.narrow_page(PageSize::AbovePair);
+    }
+
+    pub(in crate::chart) fn then_the_gallery_has_the_requested_width(&self, size: PageSize) {
+        let actual = self
+            .cards
+            .as_ref()
+            .expect("Read the gallery size")
+            .panel_width;
+        let expected = match size {
+            PageSize::Single => 607.,
+            PageSize::Paired => 608.,
+            PageSize::AbovePair => 609.,
+            PageSize::Reference => 886.,
+            PageSize::Wide => 1200.,
+        };
+        assert!(
+            (actual - expected).abs() < 0.5,
+            "Panel width {actual}, expected {expected}"
+        );
+    }
+    pub(in crate::chart) fn then_the_months_are_separate_and_unbroken(&self) {
+        let mut defects = Vec::new();
+        let mut rows = 0;
+        for card in &self.narrow_labels {
+            let expected: &[&str] = match card.example {
+                Some(Example::Bar) => &["Jan", "Mar", "May", "Aug", "Oct", "Dec"],
+                Some(Example::SmoothLine) => &["Jan", "May", "Aug", "Dec"],
+                Some(
+                    Example::StraightLine
+                    | Example::SteppedLine
+                    | Example::LineWithDots
+                    | Example::SmoothArea
+                    | Example::LinearArea
+                    | Example::GradientArea,
+                ) => &[
+                    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
+                    "Dec",
+                ],
+                _ => continue,
+            };
+            rows += 1;
+            let ticks: Vec<_> = card
+                .labels
+                .iter()
+                .filter(|label| label.kind == Detail::Tick)
+                .collect();
+            assert_eq!(ticks.len(), expected.len(), "{:?}", card.example);
+            for (i, (tick, month)) in ticks.iter().zip(expected).enumerate() {
+                let text = tick.fit.as_ref().expect("Read each month label");
+                assert_eq!(text.rendered, *month);
+                if text.line_count != 1
+                    || !all_text_fits(tick)
+                    || (i > 0 && tick.tick_gap.is_none_or(|gap| gap < 1.))
+                {
+                    defects.push(format!(
+                        "{:?} {month} lines {} gap {:?} width {} available {}",
+                        card.example, text.line_count, tick.tick_gap, text.painted, text.available
+                    ));
+                }
+            }
+        }
+        assert_eq!(rows, 8);
+        assert!(defects.is_empty(), "{defects:?}");
     }
 }

@@ -1,7 +1,7 @@
 //! Describe each action without desktop input or result handling.
 use super::{
     dsl::GallerySteps,
-    protocol::{AnnualReport, ChartPanel, Example, Flow, Input},
+    protocol::{AnnualReport, ChartPanel, Example, Flow, Input, PageSize},
 };
 
 pub(super) fn trace_automotive<D: ChartPanel>(mut chart: GallerySteps<D>) {
@@ -904,4 +904,22 @@ pub(super) fn bar_and_candle_grids<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.when_i_read_the_bar_and_candle_grids();
     chart.then_the_grid_marks_each_quarter_with_dashes();
     chart.then_each_axis_meets_the_origin();
+}
+
+pub(super) fn separate_months<D: super::protocol::Reflow>(mut chart: GallerySteps<D>) {
+    chart.given_i_find_chart_in_the_component_gallery();
+    chart.when_i_open_chart();
+    chart.then_chart_opens();
+    chart.when_i_narrow_the_page_to_pairs();
+    chart.then_the_gallery_has_the_requested_width(PageSize::Paired);
+    chart.then_the_months_are_separate_and_unbroken();
+    chart.when_i_resize_just_above_the_pair_threshold();
+    chart.then_the_gallery_has_the_requested_width(PageSize::AbovePair);
+    chart.then_the_months_are_separate_and_unbroken();
+    chart.when_i_narrow_to_a_single_column();
+    chart.then_the_gallery_has_the_requested_width(PageSize::Single);
+    chart.then_the_months_are_separate_and_unbroken();
+    chart.when_i_resize_to_the_reference();
+    chart.then_every_card_fits_its_row(2);
+    chart.then_the_months_are_separate_and_unbroken();
 }

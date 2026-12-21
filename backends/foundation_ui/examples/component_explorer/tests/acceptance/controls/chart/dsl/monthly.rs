@@ -131,9 +131,19 @@ impl<D: ChartPanel> GallerySteps<D> {
                 39206., 40124., 41932., 43389., 44912., 46249., 47094., 48372., 49234., 50233.,
                 51547., 53464.,
             ],
-            56000.,
+            53464.,
             0x3b82_f6ff,
         );
+        assert_eq!(line.stroke_offsets.len(), MONTHS.len());
+        for (month, (offset, expected)) in MONTHS.iter().zip(line.stroke_offsets.iter().zip([
+            82.537, 78.897, 71.728, 65.950, 59.911, 54.610, 51.259, 46.191, 42.773, 38.812, 33.601,
+            26.000,
+        ])) {
+            assert!(
+                (offset - expected).abs() < 0.1,
+                "{month} stroke at {offset}, expected {expected}"
+            );
+        }
         check_stroke(line, 2.);
         assert!(line.vertices > 12);
     }

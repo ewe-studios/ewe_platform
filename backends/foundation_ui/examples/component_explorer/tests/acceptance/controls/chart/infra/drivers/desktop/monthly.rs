@@ -166,7 +166,18 @@ impl SimulatedChart {
             .fold((bounds.right(), bounds.left()), |(left, right), p| {
                 (left.min(p.x), right.max(p.x))
             });
+        let stroke_offsets = point_centers
+            .iter()
+            .filter_map(|x| {
+                let sample = bounds.left() + bounds.size.width * *x;
+                points
+                    .iter()
+                    .find(|point| f32::from(point.x - sample).abs() < 0.01)
+                    .map(|point| f32::from(point.y - bounds.top()))
+            })
+            .collect();
         Ok(MonthlyCurve {
+            stroke_offsets,
             span: f32::from(right - left) / f32::from(bounds.size.width),
             point_centers,
             last_tick_height,

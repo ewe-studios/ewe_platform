@@ -1,7 +1,8 @@
 //! Collect the text and edges inside each gallery card as its row changes.
 use super::{example_name, SimulatedChart};
 use crate::chart::protocol::{
-    ChartGeometry, ChartLabel, Detail, GalleryWidth, LabelSet, Layout, PageSize, Reflow, Typeset,
+    ChartGeometry, ChartLabel, ComparisonArrow, Detail, Example, GalleryWidth, LabelSet, Layout,
+    PageSize, Reflow, Typeset,
 };
 
 fn detail(name: &str) -> Option<Detail> {
@@ -13,7 +14,11 @@ fn detail(name: &str) -> Option<Detail> {
         Some(Detail::Heading)
     } else if name.ends_with("-period") {
         Some(Detail::Period)
-    } else if name.contains("-tick-") || name.ends_with("-category") || name.starts_with("-axis-") {
+    } else if name.contains("-tick-")
+        || name.contains("-month-")
+        || name.ends_with("-category")
+        || name.starts_with("-axis-")
+    {
         Some(Detail::Tick)
     } else if name.contains("-swatch-") || name.ends_with("-swatch") || name.ends_with("-ink") {
         Some(Detail::Swatch)
@@ -52,6 +57,10 @@ impl SimulatedChart {
             height += f32::from(dimensions.height);
         }
         Some(Typeset {
+            line_count: lines
+                .iter()
+                .map(|line| 1 + line.wrap_boundaries.len())
+                .sum(),
             rendered: layout.text(),
             font,
             font_size: first.unwrapped_layout.font_size.into(),
@@ -67,6 +76,7 @@ impl SimulatedChart {
             .named_bounds(&card)
             .ok_or_else(|| format!("Missing {card}"))?;
         let mut labels = Vec::new();
+        let mut last_right = None;
         for (name, _) in self.host.displayed_descendants(&card) {
             let Some(kind) = detail(name.strip_prefix(root).unwrap_or(&name)) else {
                 continue;
@@ -79,8 +89,26 @@ impl SimulatedChart {
                 .min(frame.right() - bounds.right())
                 .min(bounds.top() - frame.top())
                 .min(frame.bottom() - bounds.bottom());
+            let fit = self.typeset(&name);
+            let mut tick_gap = None;
+            if kind == Detail::Tick {
+                if let Some(text) = &fit {
+                    let unused = f32::from(bounds.size.width) - text.painted;
+                    let inset = if name.ends_with("-tick-0") {
+                        0.
+                    } else if name.ends_with("-tick-11") {
+                        unused
+                    } else {
+                        unused * 0.5
+                    };
+                    let left = f32::from(bounds.left()) + inset;
+                    tick_gap = last_right.map(|right| left - right);
+                    last_right = Some(left + text.painted);
+                }
+            }
             labels.push(ChartLabel {
-                fit: self.typeset(&name),
+                tick_gap,
+                fit,
                 kind,
                 text: self.host.named_text(&name),
                 width: bounds.size.width.into(),
@@ -96,6 +124,7 @@ impl Reflow for SimulatedChart {
         let width = match size {
             PageSize::Reference => GalleryWidth::Kit,
             PageSize::Wide => GalleryWidth::Panel(1200),
+            PageSize::AbovePair => GalleryWidth::Panel(609),
             PageSize::Paired => GalleryWidth::Panel(608),
             PageSize::Single => GalleryWidth::Panel(607),
         };
@@ -127,7 +156,38 @@ impl Reflow for SimulatedChart {
                 .host
                 .named_bounds(&format!("{root}-card"))
                 .ok_or("Missing chart card")?;
+            let regional_key_gap = if example == Example::RegionalBars {
+                let mut gap = f32::INFINITY;
+                for index in 0..5 {
+                    for suffix in ["swatch", "label"] {
+                        let key = self
+                            .host
+                            .named_bounds(&format!("{root}-{index}-{suffix}"))
+                            .ok_or("Missing regional legend item")?;
+                        gap = gap.min(f32::from(plot.top() - key.bottom()));
+                    }
+                }
+                Some(gap)
+            } else {
+                None
+            };
+            let comparison_arrow = if example == Example::GradientArea {
+                let arrow = self
+                    .host
+                    .named_bounds(&format!("{root}-trend"))
+                    .ok_or("Missing comparison arrow")?;
+                Some(ComparisonArrow {
+                    left_inset: (finding.left() - frame.left()).into(),
+                    size: [arrow.size.width.into(), arrow.size.height.into()],
+                    gap: (arrow.left() - finding.right()).into(),
+                    right_inset: (frame.right() - arrow.right()).into(),
+                })
+            } else {
+                None
+            };
             readings.push(LabelSet {
+                regional_key_gap,
+                comparison_arrow,
                 plot_top: (plot.top() - frame.top()).into(),
                 footer_tops: [
                     (finding.top() - frame.top()).into(),

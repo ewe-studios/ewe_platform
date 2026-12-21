@@ -739,3 +739,14 @@ Compare the wide [Kit plot](../../../design/explorer-review/reference/light/13-c
 The earlier 608-point image is `panel608-comparison/light-server-Chart-06.png` in the native review of tree `8ca22bea9`.
 Keep the 14-point font. Use 18-point line spacing and let the second line occupy the bottom inset.
 Keep the time plot, label row and footer positions unchanged. Leave the daily price cards unchanged.
+
+### Keep the comparison arrow and regional keys inside the card (#2883)
+
+Use the [regional chart](../../../design/explorer-review/reference/light/13-chart-page3.jpg) and [comparison chart](../../../design/explorer-review/reference/light/13-chart-page14.jpg).
+The earlier Mac captures are `row6.png` and `cmp06.png` from the native review of `54c529f80`.
+Check each layout in the [narrow gallery scenario](../features/03-story.md#L851).
+Read all five regional swatches and names. Check that each ends before the first grid line.
+Keep the complete comparison finding. Check the gap, arrow size and distance from the card edge.
+Use the available space for wrapped regional keys. Keep the reference plot height and both comparison footer positions.
+Measure the six-point gap after the finding. Keep the 16-point side padding when both insets fit.
+Measure the left inset from the outer edge. Include the one-point border.

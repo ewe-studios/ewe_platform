@@ -166,6 +166,7 @@ macro_rules! chart_examples {
         chart_guides!($server, bar, Example::Bar);
         chart_guides!($server, signed_bar, Example::RegionalBars);
         register_case!($server, PlatformText, narrow_the_gallery, narrow_the_gallery);
+        register_case!($server, PlatformText, separate_months, separate_months);
         register_case!($server, Kit, compare_bar_cards, compare_bar_cards);
         register_case!($server, Kit, device_week, device_week);
         register_case!($server, Kit, device_last_stack, device_last_stack);

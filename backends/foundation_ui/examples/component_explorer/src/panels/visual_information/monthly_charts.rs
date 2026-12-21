@@ -116,11 +116,7 @@ impl Metric {
             .collect();
         let chart = CartesianChart::new(id.to_owned(), title, categories);
         let values: Vec<_> = months.iter().map(|m| self.value(m)).collect();
-        let max = if self == Self::Recurring {
-            56000.
-        } else {
-            values.iter().copied().fold(0., f64::max)
-        };
+        let max = values.iter().copied().fold(0., f64::max);
         let area = matches!(self, Self::Users | Self::Sessions | Self::Comparison);
         let chart = if area {
             chart.with_full_width_area()
@@ -217,23 +213,49 @@ impl Metric {
             )
         };
         let note = self.note(months);
-        let body = foundation_ui_runtime::html! {<Stack>
-        <Stack axis="horizontal" width="100%" height="48">
+        let comparison = self == Self::Comparison;
+        let inset = if comparison { "comparison-inset" } else { "" };
+        let field = if comparison {
+            super::sample_actions::with_class(field, inset)
+        } else {
+            field
+        };
+        let header = foundation_ui_runtime::html! {
+        <Stack axis="horizontal" width="100%" height="48" class={inset.to_owned()}>
         <Stack class="month-title month-line-title">
         <Text id={format!("{id}-heading")} class="chart-card-title">{title.to_owned()}</Text>
         <Text id={format!("{id}-period")} class="chart-card-note">{period.to_owned()}</Text>
         </Stack>{legend}
-        </Stack>
-        {field}
+        </Stack>};
+        let footer = foundation_ui_runtime::html! {<Stack>
         <Stack axis="horizontal" spacing="6" align="center">
         <Text id={format!("{id}-finding")} class="chart-card-finding">{finding}</Text>
         <Image id={format!("{id}-trend")} class={class.to_owned()} source={icon.to_owned()} width="16" height="16"/>
         </Stack>
         <Text id={format!("{id}-note")} class="chart-card-note visitor-note chart-point-note">{note}</Text>
+        </Stack>};
+        let copy = footer.children;
+        let (frame, footer) = if comparison {
+            // Let the side insets shrink before the finding or its arrow.
+            let row = foundation_ui_runtime::html! {
+            <Stack axis="horizontal" width="100%">
+                <Stack class="comparison-side"/>
+                <Stack class="comparison-copy">{copy}</Stack>
+                <Stack class="comparison-side"/>
+            </Stack>};
+            (
+                "explorer-chart-case chart-point-frame comparison-frame",
+                vec![row],
+            )
+        } else {
+            ("explorer-chart-case chart-point-frame", copy)
+        };
+        let body = foundation_ui_runtime::html! {<Stack>
+        {header}{field}{footer}
         <Stack class="chart-readings">{readings}</Stack>
         </Stack>};
         sample.children = body.children;
-        foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class="explorer-chart-case chart-point-frame">{sample}</Stack>}
+        foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class={frame.to_owned()}>{sample}</Stack>}
     }
 }
 
@@ -261,20 +283,20 @@ fn point_field(id: &str, drawing: Html, months: &[Observation; 12], money_axis: 
             match i {
                 0 => foundation_ui_runtime::html! {
                     <Stack class="month-edge" align="start">
-                        <Text id={tick} class="month-edge-label">{month}</Text>
+                        <Text id={tick} class="month-label">{month}</Text>
                     </Stack>
                 },
                 11 => foundation_ui_runtime::html! {
                     <Stack class="month-edge" align="end">
-                        <Text id={tick} class="month-edge-label solid-end">{month}</Text>
+                        <Text id={tick} class="month-label solid-end">{month}</Text>
                     </Stack>
                 },
                 _ if money_axis && !matches!(i, 4 | 7) => foundation_ui_runtime::html! {
                     <Stack class="solid-column"/>
                 },
                 _ => foundation_ui_runtime::html! {
-                    <Stack class="solid-column">
-                        <Text id={tick} class="solid-category solid-center">{month}</Text>
+                    <Stack class="solid-column" align="center">
+                        <Text id={tick} class="month-label solid-center">{month}</Text>
                     </Stack>
                 },
             }

@@ -52,7 +52,7 @@ fn mark_name(example: Example, mark: Mark) -> String {
     format!("chart-{}-{suffix}", example_name(example))
 }
 impl SimulatedChart {
-    fn measure_rows(&mut self, cards: &mut [Card]) -> Result<(), String> {
+    fn measure_rows(&mut self, cards: &mut [Card]) -> Result<f32, String> {
         let main = self
             .host
             .named_bounds("panel-detail-main")
@@ -75,7 +75,7 @@ impl SimulatedChart {
                 right = Some(card.left + card.width);
             }
         }
-        Ok(())
+        Ok(main.size.width.into())
     }
     fn change_width(&mut self, width: f32) {
         self.host.resize(size(px(width), px(760.)));
@@ -304,8 +304,12 @@ impl ChartGeometry for SimulatedChart {
             cards.push(card);
             previous = Some((top, left));
         }
-        self.measure_rows(&mut cards)?;
-        Ok(Layout { groups, cards })
+        let panel_width = self.measure_rows(&mut cards)?;
+        Ok(Layout {
+            panel_width,
+            groups,
+            cards,
+        })
     }
     fn view_report(&mut self, year: AnnualReport) -> Result<Report, String> {
         let chart = Example::Annual(year);

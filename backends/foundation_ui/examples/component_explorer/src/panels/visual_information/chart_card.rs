@@ -267,9 +267,9 @@ fn bar_labels(id: &str, months: [&str; 12], signups: Option<&[i64; 12]>) -> Html
     });
     let ticks=months.into_iter().enumerate().map(|(i,month)|{
         let label=(signups.is_some() || matches!(i,0|2|4|7|9|11)).then(||{
-            foundation_ui_runtime::html!{<Text id={format!("{id}-month-{i}")} class="solid-category solid-center">{month.to_owned()}</Text>}
+            foundation_ui_runtime::html!{<Text id={format!("{id}-month-{i}")} class="month-label solid-center">{month.to_owned()}</Text>}
         });
-        foundation_ui_runtime::html!{<Stack class="solid-column">{label}</Stack>}
+        foundation_ui_runtime::html!{<Stack class="solid-column" align="center">{label}</Stack>}
     }).collect::<Vec<_>>();
     let counts=signups.map(|values|{
         let cells=values.iter().enumerate().map(|(i,amount)|{

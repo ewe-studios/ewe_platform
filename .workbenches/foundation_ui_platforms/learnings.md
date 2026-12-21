@@ -1798,3 +1798,22 @@ The six-point node gap leaves 43.2 points for the label.
 An ellipsis on a name such as Automotive is expected when the name exceeds that space.
 The [numeric measurements](stories/102-chart/checks/04-acceptance/annual-measurements/spacing.tsv) show how the complete figures fit.
 Use `annual_narrow_captions` and `annual_platform_captions` to compare all 26 hover readings with the source names and amounts.
+
+### Story 102 — Chart scales and narrow cards (#2896, #2875, #2883)
+
+The [Kit line](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1104-L1124) requests four date labels.
+The [scale calculation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/mod.rs#L194-L222) uses the data range.
+The former upper bound of 56,000 lowered every sample. The largest monthly value is 53,464.
+Read the twelve positions separately from the rounded dollar labels.
+
+A 608-point pane gives each card 246 points for text after borders and padding.
+Both desktop modes split four Monthly Revenue dates and one Monthly Recurring Revenue date.
+Six axes overlapped January and February by 3.80 points. November and December overlapped by 6.13 points.
+Measure the painted letters and the gaps between labels.
+
+The fixed header pushed the regional legend 63.5 points into the plot in both modes.
+Allow the complete legend to move below the title. Check each name and swatch against the plot.
+The comparison text fits alone. Include the gap and the arrow before calculating the side insets.
+
+The desktop detail renderer reached 104 lines. Seven components use the same keyboard focus style.
+Select that style in `desktop_viewport_class` and keep focus and scroll behavior in the renderer.
