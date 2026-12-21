@@ -129,6 +129,18 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Read the text painted at a named chart label after width fitting.
+    #[must_use]
+    pub fn painted_plot_label(&self, plot: &str, label: &str) -> Option<String> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), label.to_owned()))
+                .and_then(|mark| mark.tooltip.clone())
+        })
+    }
+
     /// Read the tooltip that accompanies the guide in the last painted plot.
     #[must_use]
     pub fn painted_plot_tooltip(&self, plot: &str) -> Option<String> {
@@ -419,6 +431,22 @@ impl HeadlessDesktop {
     pub fn scroll_event(&mut self, event: ScrollEvent) {
         self.0.simulate_event(event);
         self.0.draw();
+    }
+
+    /// Read the explicit font weight for a named element in the current appearance.
+    #[must_use]
+    pub fn named_font_weight(&mut self, name: &str) -> Option<u16> {
+        self.0.update(|surface, window, _| {
+            let node = visible(surface, name)?;
+            super::super::style::value(
+                node,
+                &surface.utilities,
+                "font-weight",
+                surface.is_dark(window),
+            )?
+            .parse()
+            .ok()
+        })
     }
 
     /// Read the horizontal padding utility for the named element and current appearance.

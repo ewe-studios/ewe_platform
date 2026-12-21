@@ -1,5 +1,21 @@
 # Progress
 
+## Monthly lines and areas on 21 December 2026
+
+The [seven monthly examples](stories/102-chart/checks/04-acceptance/monthly-lines.md) use 96 original readings.
+The comparison shows the current year first and retains the annual footer after a monthly reading.
+All 82 focused registrations have passing results across the two builds. These include all 56 keyboard and pointer checks.
+The combined build repeats both exact foreground color checks. Keep the remaining visual comparisons open under issue 2804.
+
+## Chart prices on 21 December 2026, issue #2804
+
+The [price readings](stories/102-chart/checks/04-acceptance/prices.md) use the original 391 minutes and 40 sessions.
+The visible series stops at 14:41. The four daily examples keep every session and use two tick intervals.
+Both baseline modes failed on the old weekday titles. The review keeps the editable preview separate.
+The daily tooltips depend on the shared fix in issue #2850.
+All five price checks passed in both modes with this fix.
+The combined bar and price checks also verify the first wick at the center of its trading slot.
+
 ## Chart pointer correction on 21 December 2026
 
 The [sector checks](stories/102-chart/checks/04-acceptance/sector-guides.md) distinguish a pie segment, a ring hole and a rectangle.
@@ -1624,3 +1640,192 @@ The [four circular charts](stories/102-chart/checks/04-acceptance/round.md) use 
 The comparison leaves 27 data differences under issue 2804. The editable preview keeps its own input.
 The two simulated desktop modes pass all eight circular chart checks across two runs.
 Five regression checks also pass. No live capture comparison took place.
+
+## Shaded charts on 21 December 2026
+
+The [six shaded charts](stories/102-chart/checks/04-acceptance/gradients.md) use 59 source values under issue 2804.
+The desktop checks cover all six pointer examples and both February readings.
+The editable preview keeps its three weekdays.
+
+
+## Radar chart inputs on 21 December 2026
+
+The [four radar charts](stories/102-chart/checks/04-acceptance/radar.md) use the twelve Kit product scores.
+Eight desktop cases expose the obsolete weekly charts on the original build.
+The replacement uses six dimensions and one common scale. Issue 2804 still tracks seven remaining data differences.
+All eight new radar checks and sixteen regression checks pass.
+The final driver rerun covers twelve of these checks in both desktop modes.
+The [radar grid checks](stories/102-chart/checks/04-acceptance/radar.md#grid-colors) cover both appearances.
+Local and signed desktop checks pass in the simulator.
+
+### Chart report amounts and preview independence on 21 December 2026
+
+- [Issue 2856](https://github.com/ewe-studios/ewe_platform/issues/2856) checks [annual guide text and Tuesday visits](stories/102-chart/checks/04-acceptance/annual-guides.md).
+- Both local and signed server modes rejected the missing amounts. Both modes now pass all four pointer checks.
+- The preview check rejected a disabled update. The normal sequence reads seven, nine and seven visits.
+- [Coverage](stories/102-chart/checks/04-acceptance/coverage.tsv) maps 66 covered, 21 partial and nine missing gallery examples. The other three examples remain open.
+- Check the remaining painted node labels and ribbon changes separately.
+
+### Monthly chart amounts on 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) adds [three monthly pointer examples](stories/102-chart/checks/04-acceptance/check.md#monthly-revenue-and-net-cash-flow).
+- Both desktop modes rejected all three original readings. Revenue now uses the exact count. Cash flow keeps the sign and compact amount.
+- Verify February on the same revenue scale and compare the sign colors separately.
+- Ten monthly checks pass on macOS. Six check pointer text. Four recheck Replay and both annual guide formats.
+- The regular desktop and headless builds pass strict native Clippy with the guide correction in `d1228acbf`.
+- Strict Clippy also passes for the shared interface and Explorer. Keep the 25 annual regression checks separate.
+
+### January Signups on 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) checks the [rounded January column](stories/102-chart/checks/04-acceptance/check.md#january-signups).
+- The old tooltip read `Jan: 437`. Both desktop modes rejected that reading.
+- The new example compares the full pointer text and leaves the summary and Replay intact.
+- The gallery now has 70 covered, 20 partial and six missing examples. Visual inspection of the rounded ends remains open.
+
+### Chart annual regression checks on 21 December 2026
+
+All [25 additional checks](stories/102-chart/checks/04-acceptance/annual-guides.md#additional-annual-regression-checks) pass on the monthly pointer build.
+Keep the separate visual checks open under issue 2804.
+
+## Visitors by Device • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers [four device examples](stories/102-chart/checks/04-acceptance/check.md#visitors-by-device).
+- Both desktop modes rejected the original single value and missing legend. All eight new checks failed on `dbfa1cd71`.
+- The device example keeps the eight dates and 32 segments. The four blue swatches follow the stack order.
+- Both modes pass the four examples. The gallery has 74 covered, 20 partial and two missing examples.
+- The checks measure guide position and painted values. Exact tooltip placement and dashed guides still need a visual comparison.
+
+## Trace Automotive • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers the [three flow examples](stories/102-chart/checks/04-acceptance/check.md#automotive-pointer-and-keyboard-checks).
+- Both desktop modes rejected the original ribbon tooltip, missing swatch and initial opacity on `27ae47060`.
+- Both modes now pass the three examples. The reference checks for stories 102 and 116 report zero problems.
+- The Chart gallery has 76 covered, 20 partial and 0 missing examples. The permanent account captions still need comparison.
+
+## Chart base summaries • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes the [two base checks](stories/102-chart/checks/04-acceptance/check.md#read-the-base-summaries).
+- The application changes Alpha Performance from 88 to 94. Beta stays at 72. The cash summary stays unchanged.
+- Before hover, the summary reports January 9000, June −900 and August −600. A second read preserves both summaries and the inputs.
+- Two base examples and 51 existing shared checks pass on the Mac. Formatting and strict lint pass.
+- The gallery has no new actions. The styled example and the 96 gallery cases have separate evidence.
+
+### Chart findings and annual periods on 21 December 2026
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) adds the
+[transition and comparison](stories/102-chart/checks/04-acceptance/check.md#follow-the-candles-to-both-annual-statements).
+The check scrolls past four candle variants, then reads fiscal years 2025 and 2024.
+Each report has its own twelve flow readings, complete headline and note.
+[Issue 2858](https://github.com/ewe-studios/ewe_platform/issues/2858) changes the shared finding weight from 500 to 600.
+Both desktop modes detected the old weight. Check actual lettering separately from resolved style.
+
+[Issue 2859](https://github.com/ewe-studios/ewe_platform/issues/2859) restores the Net Cash Flow period, yearly finding and note.
+The gallery uses the same calculated total for the headline and accessible reading.
+
+All sixteen focused Chart checks passed on macOS in the local and signed desktop modes.
+They cover both appearances, the candle transition, the annual pair, two monthly pointers and three Replay positions.
+Strict Clippy and formatting passed. The style checks measured the resolved weight and color.
+Compare rendered lettering separately.
+
+## Annual diagram captions on 21 December 2026
+
+Issue #2860 adds captions to cards 37 and 38. Both desktop modes previously showed zero of 37 required lines for 2025.
+The annual layout uses five centered columns and square roots for the flow weights.
+The desktop measures the side labels and shares each node rectangle with the pointer.
+The general Sankey layout remains the default.
+
+The [annual check](stories/102-chart/checks/04-acceptance/check.md#annual-node-captions) covers 37 current lines and 26 prior lines.
+Strict Clippy passes for all three affected packages.
+Issue #2861 removes the duplicate image link from the [shared check](stories/116-sankey-chart/checks/02-visual-reference/check.md).
+Both story checks and both visual reference checks pass.
+A window comparison of the final lettering remains open under #2804.
+
+All six annual caption checks pass in local and signed server mode on macOS.
+
+## Compare signed bars at the column break • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes [B3](stories/102-chart/checks/04-acceptance/check.md#check-the-shared-zero-line).
+- Local and signed server checks pass on the Mac at measured detail widths 607 and 608 in both themes.
+- All twelve bars share a zero line. January rises 9000. June and August fall 900 and 600.
+- Both readings preserve the summary, geometry and accessible names. The base and styled examples now have separate checks.
+- [Issue 2862](https://github.com/ewe-studios/ewe_platform/issues/2862) tracks sign colors and the legend separately.
+
+## Original desktop Chart run on 21 December 2026
+
+All 473 checks passed on macOS at `dd0eb7e7e`.
+The [run record](stories/102-chart/checks/04-acceptance/check.md#original-desktop-run-at-dd0eb7e7e) lists the counts by scope.
+The executable predates the annual captions. Later changes have separate checks.
+
+## Chart regression checks on 21 December 2026
+
+The later run at `6ff89e05a` found a different defect in the projected Automotive ribbon.
+Issue #2863 uses the same edge positions for the nodes and ribbons.
+The [exact join check](stories/102-chart/checks/04-acceptance/check.md#check-the-annual-ribbon-joins) covers each account pair in both years.
+
+### Chart row order on 21 December 2026
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes
+[scrolling through the chart rows](stories/102-chart/checks/04-acceptance/check.md#scroll-from-visitors-to-the-statements).
+Five new examples per desktop mode check Visitors, Traffic Sources and four measured panel widths.
+The static gallery mapping covers 86 examples. Ten examples have partial checks.
+
+Both desktop modes rejected the stationary viewport and transparent rule in the isolated copy.
+All ten scrolling checks passed on macOS after restoration.
+The two existing card height checks and both B3 checks also passed with the annual captions.
+Formatting and strict Clippy passed. The original full run remains a separate record.
+
+## Annual ribbon verification on 21 December 2026
+
+The [annual regression checks](stories/102-chart/checks/04-acceptance/check.md#annual-caption-regression-results) used two desktop builds.
+With the Chart sources from `6ff89e05a`, 36 of 38 checks passed.
+The Automotive ribbon missed the exact source edge in both delivery modes.
+With the two corrected Rust files from `bd306edb3`, all 38 checks passed.
+Both runs included the same 16 statement checks. The original 473 checks at `dd0eb7e7e` remain a separate result.
+
+## Compare the Net Cash Flow colors • 21 December 2026
+
+- [Issue 2862](https://github.com/ewe-studios/ewe_platform/issues/2862) covers the [sign color check](stories/102-chart/checks/04-acceptance/check.md#compare-the-monthly-sign-colors).
+- Both desktop modes rejected the original blue surplus, missing labels and absent legend.
+- Both themes now show Surplus before Deficit. The visible amounts, bars and three pointer readings share the correct colors.
+- The public axis check rejects invalid ranges. Existing callers keep their original scale and palette.
+- The checks use simulated desktop input on the Mac. They do not measure font rasterization in a live window.
+
+### Story 102 • Compare the bar scales and move the highlight (#2804, #2864, #2865)
+
+The original local and signed desktops failed all three new examples.
+The monthly plots used all available space. The Downloads guide left the other columns at full opacity.
+Monthly Revenue now uses 100000 as its upper limit. Signups uses 800.
+Optional desktop styles reserve the label space and round the painted corners.
+Only Downloads dims the other eleven bars as the pointer moves.
+
+Check [rows 737, 860 and 1165](stories/102-chart/checks/04-acceptance/coverage.tsv).
+Both modes pass all three examples, including the six-point upper corners on Revenue and eight-point corners on Signups.
+Replay, reduced motion and the existing Downloads checks also pass in both modes.
+The regression checks cover cash flow at two widths, solid monthly orders and shaded sessions.
+Strict Clippy passes for the shared controls, desktop renderer and Explorer acceptance tests.
+
+## Read all eight device stacks on 21 December 2026
+
+The [device checks](stories/102-chart/checks/04-acceptance/check.md#visitors-by-device) cover each day from April 1 through April 8.
+Issue #2804 adds two examples in each desktop mode.
+The examples check all 32 values, the segment colors and heights, and the eight pointer readings.
+April 8 shows Desktop 409, Mobile 205, Tablet 123, Watch 51 and total 788.
+The first run on `7303d229c` passed 22 checks after the input was restored.
+Clippy found a field order problem. The driver now follows the declared order.
+The separate run with the device changes on `cc35bea76` passed 11 local and 11 signed server checks on macOS.
+Strict Clippy and formatting passed on this source.
+The combined comparison with the regional and rounded charts remains separate.
+
+## Move between two plots in Chart • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes the [pointer check](stories/102-chart/checks/04-acceptance/check.md#move-from-may-16-to-organic-search).
+- Both desktop modes detected the retained May 16 box when the exit handler was inactive.
+- With normal exit handling, Organic Search grows, the four other sectors fade and only the new amount remains.
+- All 16 simulated desktop checks pass on macOS. These include pointer, scrolling and keyboard checks. Strict Clippy passes.
+- The check uses painted marks and guide text. It does not compare live window screenshots.
+
+## Compare three bar cards on 21 December 2026
+
+Issue #2804 adds the [three-card comparison](stories/102-chart/features/03-story.md#L744) on `f51cb2aa5`.
+Both desktop modes checked the regional legend, note alignment, eight device stacks and 48 Signups corners during one visit.
+The 32 focused checks passed on macOS. Strict Clippy and formatting passed.

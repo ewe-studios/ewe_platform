@@ -15,6 +15,23 @@ Each scenario calls only named Given, When and Then steps.
 The domain-specific language (DSL) owns expected results. The driver owns setup, visible input and observations.
 Show a failing example before correcting the implementation.
 
+## Prices on cards 32 to 36
+
+The owner approved the work after the Kit audit on 20 December. Issue #2804 covers the missing price data.
+Read the [source differences](../checks/04-acceptance/data-review.md) and [pointer examples](../features/03-story.md#read-values-with-the-pointer).
+Compare [Intraday Price](../../../design/explorer-review/reference/light/13-chart-page14.jpg) with [all minute values](../checks/04-acceptance/values.md#intraday-prices).
+Compare the [first two daily cards](../../../design/explorer-review/reference/light/13-chart-page15.jpg) and [both pairs](../../../design/explorer-review/reference/light/13-chart-page16.jpg) with [all 40 sessions](../checks/04-acceptance/values.md#stock-prices).
+Use the [Kit price definitions](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1255-L1299)
+and [candle calculations](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1374-L1416).
+
+1. Show the current weekday data and the incorrect candle counts before changing the gallery.
+2. Read 312 of 391 minute records. Reserve the future slots and keep their pointer guide at 14:41.
+3. Use straight segments. Extend the lower bound by one quarter of the observed range.
+4. Show all 40 daily sessions in each variant. Keep the same dates and wick centers.
+5. Use widths of 80, 50, 100 and 80 percent. Label every fifth session, then every tenth on the last card.
+6. Check headings, notes, values, spacing and pointer results in both delivery modes.
+7. Keep the editable three-day preview separate.
+
 ## Chart reference and scope
 
 Use the [38 cards and their original images](../features/03-story.md#read-all-38-chart-cards-in-order).
@@ -149,3 +166,301 @@ and [exact input tables](../checks/04-acceptance/values.md#regions).
 3. Match the region ring shades. Show the correct periods, findings and notes.
 4. Keep signed visits and their existing checks with the editable preview.
 5. Retain keyboard and pointer inspection. Report any gaps in label paint and layout.
+
+## Shaded bars on 21 December 2026
+
+Compare [Downloads](../../../design/explorer-review/reference/light/13-chart-page7.jpg),
+[Refunds and Page Views](../../../design/explorer-review/reference/light/13-chart-page8.jpg),
+[Top Products and Sessions](../../../design/explorer-review/reference/light/13-chart-page9.jpg)
+and [Orders](../../../design/explorer-review/reference/light/13-chart-page10.jpg).
+Read the [monthly values](../checks/04-acceptance/values.md#monthly-metrics),
+[pages](../checks/04-acceptance/values.md#pages) and [products](../checks/04-acceptance/values.md#products).
+Keep the [pointer examples](../../111-bar-chart/features/03-story.md#compare-the-bar-label-with-the-pointer-value).
+Use the Kit [shading helper](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L493-L501)
+and [six examples](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L982-L1102).
+
+1. Check the current three weekday values against the 59 source amounts.
+2. Share the data and alignment rules with the solid bars. Leave the editable visits preview alone.
+3. Show four month ticks under Downloads. Display each amount in compact form.
+4. Fade across the width of each vertical bar and across the height of each horizontal bar.
+5. Use the Kit range from full opacity to 70 percent. Give Sessions four rounded corners of six points each.
+6. Project the Orders bar corners on the plot diagonal. Use one 45-degree transition across the plot.
+7. Opt these plots into native gradient painting. Keep the normal drawing path for other controls.
+8. Read the painted colors and bounds. Compare category order, labels, directions, scales and tooltips in both desktop modes.
+
+
+## Radar charts on 21 December 2026
+
+Compare the [four cards](../../../design/explorer-review/reference/light/13-chart-page2.jpg)
+and [second view](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+with the [twelve scores](../checks/04-acceptance/values.md#product-scores)
+and [spoke examples](../../114-radar-chart/features/03-story.md#read-each-spoke-and-grade).
+Use the [Kit cards](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L686-L802),
+[original scores](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/fixtures/product-scores.json)
+and [drawing and inspection rules](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/radar_chart.rs).
+
+1. Check the current plots against the six clockwise dimensions and both products.
+2. Keep the supplied values independent of the editable preview. Use 100 as the maximum.
+3. Show four grid rings, except for the five rings behind the Beta outline.
+4. Use a 64-point radius for Review Grades. Place each grade four points below its name.
+5. Support the Kit colors, fills and labels through optional radar drawing settings. Keep existing defaults.
+6. Select the nearest spoke by angle. Show both product readings together on Alpha vs Beta.
+7. Verify captions, score positions, keyboard inspection, pointer readings and preview independence in both desktop modes.
+
+## Radar grid colors on 21 December 2026
+
+Use [the radar reference](../../../design/explorer-review/reference/light/13-chart-page2.jpg).
+The [light grid](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json#L28)
+uses [neutral 200](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json#L346).
+The [dark grid](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json#L236)
+uses [neutral 800](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-colors.json#L400).
+Both use 60 percent opacity.
+
+1. Read the actual stroke colors for every ring and spoke in all four cards.
+2. Use the Explorer theme control to change appearance. Repeat the readings in the new appearance.
+3. Apply the appearance color only to the grid. Keep each product stroke and fill unchanged.
+4. Check the same observations in local and signed desktop modes.
+
+## Monthly lines and areas on 21 December 2026
+
+Compare the [monthly source](../checks/04-acceptance/values.md#monthly-metrics) with cards 25 through 31 for [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
+Use the approved [examples](../features/03-story.md#read-the-two-year-comparison) and these original Kit images.
+
+[![Revenue and conversion](../../../design/explorer-review/reference/light/13-chart-page11.jpg)](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+[![Subscriptions and deploys](../../../design/explorer-review/reference/light/13-chart-page12.jpg)](../../../design/explorer-review/reference/light/13-chart-page12.jpg)
+[![Users and sessions](../../../design/explorer-review/reference/light/13-chart-page13.jpg)](../../../design/explorer-review/reference/light/13-chart-page13.jpg)
+[![Comparison with last year](../../../design/explorer-review/reference/light/13-chart-page14.jpg)](../../../design/explorer-review/reference/light/13-chart-page14.jpg)
+
+1. Reproduce the weekday examples in both desktop modes through the visible gallery.
+2. Keep the editable preview separate. Use the twelve original months and the existing named plot targets.
+3. Draw the four line shapes, two flat areas and the two fading areas. Check monthly points and baseline positions.
+4. Read the pointer at January and December. Compare both years before rounding the displayed change.
+5. Keep measurements and input in the driver. Compare saved observations in immutable outcome steps.
+6. Run guide, order and geometry regressions. Record which comparisons still need real window captures.
+
+## Annual pointer readings and preview independence on 21 December 2026
+
+Follow [issue 2856](https://github.com/ewe-studios/ewe_platform/issues/2856) and the approved
+[annual statement examples](../features/03-story.md#scenarios).
+Compare [both diagrams](../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+and [the two radar profiles](../../../design/explorer-review/reference/light/13-chart-page2.jpg).
+Use the [annual amounts](../checks/04-acceptance/values.md#2025-annual-in-united-states-dollars),
+[reference tooltip rules](../../116-sankey-chart/features/03-story.md#read-the-same-node-in-both-years)
+and [Kit formatting](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1300-L1352).
+
+1. Read Tuesday before the first comparison. Update visits with the keyboard and verify nine visits.
+2. Check seven visits after Reset. Compare the two profiles at all three stages.
+3. Point to the painted Automotive rectangle on each statement. Read the visible tooltip for that statement.
+4. Check one line for 2025 and two for 2024. Keep the growth percentage outside both tooltips.
+5. Use node amounts from the original statements. Keep keyboard flow labels and summaries intact.
+6. Verify both desktop modes. Reconcile the coverage table with current checks and identify remaining gaps.
+
+## Read monthly bar amounts on 21 December 2026
+
+Continue [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
+Use the [pointer examples](../features/03-story.md#scenarios) and [monthly amounts](../checks/04-acceptance/values.md#monthly-metrics).
+Compare [Monthly Revenue](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+and [Net Cash Flow](../../../design/explorer-review/reference/light/13-chart-page7.jpg).
+Use the Kit [revenue definition](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L803-L820)
+and [net amount format](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L954-L977).
+
+1. Point inside the January revenue bar. Check both lines with the unrounded amount.
+2. In a separate example, point inside the January surplus and then the June deficit.
+3. Check each month, year, sign and formatted amount. Keep keyboard readings and the annual total intact.
+4. Repeat on both desktop delivery paths. Recheck Replay and record the remaining visual differences.
+
+## Read January Signups on 21 December 2026
+
+Continue [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) with the [January pointer example](../features/03-story.md#scenarios).
+Use [the monthly metrics](../checks/04-acceptance/values.md#monthly-metrics), [the rounded chart](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+and the [Kit series name](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L870-L883).
+
+1. Open Chart. Point inside the rounded January column.
+2. Read Jan above Signups 437. Check the entire painted text in both desktop modes.
+3. Keep the keyboard summary and Replay behavior. Check the column radius separately.
+
+### Card 12 • Visitors by Device (#2804)
+
+Compare the [light reference](../../../design/explorer-review/reference/light/13-chart-page4.jpg) and [dark reference](../../../design/explorer-review/reference/dark/13-chart.jpg).
+Use the [daily samples](../checks/04-acceptance/values.md#daily-devices) and [pointer reference](../../109-plot/features/03-story.md).
+Keep April 1 through 8 in date order. Limit each stack to 30 pixels.
+Use four blue shades from dark to light. Match the legend swatches to the segments.
+Keep the heading width when the legend wraps. Keep each swatch with its name.
+Use the first band to show four counts and their total of 428. Center its guide.
+Move the pointer into the date strip. Check that the box and guide disappear.
+Check these four examples in both desktop modes through the visible gallery.
+Preserve the existing keyboard readings, replay behavior and editable preview.
+
+## Trace Automotive in the final pair
+
+Compare the [annual statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg) with the [shared flow example](../../116-sankey-chart/features/03-story.md).
+Use [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) and the existing Chart desktop review.
+
+1. Open Chart from the gallery. Show both fiscal years and record all node positions and band colors.
+2. Point inside Automotive. Check the complete reading for the selected year.
+3. Keep its link to Total Revenue at 30 percent opacity. Fade the other links to 9 percent.
+4. Move to the middle of that ribbon. Clear both guide and tooltip. Restore every band and compare all node positions.
+5. Move from the 2025 node to the 2024 node. Keep only the second reading visible.
+6. Check both desktop modes. Keep keyboard access to each flow even though the pointer selects nodes only.
+
+Leave the headline and footer reviews separate.
+
+## Follow the last candles to both statements
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers the
+[transition from the fourth candle](../features/03-story.md#scenarios).
+Compare [the last candle row and both complete reports](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Use [both sets of flow amounts](../checks/04-acceptance/values.md#fy-2025-flows)
+and [the period and footer examples](../../116-sankey-chart/features/03-story.md#scenario-reference-2).
+Kit uses [semibold headlines](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L378-L392).
+
+1. Read all four candle variants in their displayed order. Scroll down to the last pair.
+2. Compare the card positions and the fiscal years from left to right.
+3. Match every named flow to its own year. Check the complete headline and note below each diagram.
+4. Check the semibold headline and the absence of a trend icon. Keep other cards unchanged.
+5. Use both desktop modes. Repeat Replay at the bottom and on the complete pair.
+
+## Keep each chart headline stronger than its note
+
+[Issue 2858](https://github.com/ewe-studios/ewe_platform/issues/2858) applies the
+[shared caption rule](../checks/04-acceptance/visuals.md) to all chart findings.
+Compare [Monthly Revenue](../../../design/explorer-review/reference/light/13-chart-page3.jpg),
+[Monthly Recurring Revenue](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+and [both statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Use [the Kit headline and note](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L375-L392).
+
+1. Check the resolved headline weight and the note color before and after Toggle theme.
+2. Use the shared finding style. Set semibold weight 600 for light and dark appearances.
+3. Keep the notes muted. Repeat in both desktop delivery modes.
+4. Record the resolved style separately from the visual comparison of rendered lettering.
+
+### Restore the Net Cash Flow caption
+
+[Issue 2859](https://github.com/ewe-studios/ewe_platform/issues/2859) covers the missing period, finding and note.
+
+Compare [page 7](../../../design/explorer-review/reference/light/13-chart-page7.jpg) with
+[card 18](../features/03-story.md#L607) and the
+[Kit calculation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L954-L980).
+The first check found only 37 findings across 38 cards.
+Show 2025, the calculated yearly net and the note about the zero axis.
+Keep the numeric total in the accessible readings. Check the full caption in both appearances.
+Verify that Replay keeps the same total and monthly values.
+
+## Read annual node captions on 21 December 2026
+
+[Issue 2860](https://github.com/ewe-studios/ewe_platform/issues/2860) follows the approved review of cards 37 and 38.
+Use [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg), [both statements](../checks/04-acceptance/values.md#tsla-income-statement)
+and [the flow rules](../../116-sankey-chart/features/03-story.md).
+The [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1300-L1367)
+specifies the line order and the tooltip text.
+
+1. Record the missing permanent labels on both statements. Keep the pointer away from the plots.
+2. Show each dollar amount in billions above the muted account name. Keep two digits after the decimal point.
+3. Insert eleven signed changes in 2025 only. Show green upward or red downward triangles. Exclude both Other accounts.
+4. Check all 37 current lines and 26 prior lines. Compare light and dark colors.
+5. Keep amounts and captions inside their plots at narrow widths. Shorten long names with an ellipsis.
+6. Point to Automotive in each statement. Check the full name and amount without the change line.
+7. Use Replay. Compare settled labels, node and ribbon positions, and both original footers in both delivery modes.
+
+### Check every annual ribbon endpoint
+
+Use [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg) and the [flow tables](../checks/04-acceptance/values.md#fy-2025-flows).
+The annual caption check found a rounding difference at the Automotive source edge.
+Keep the exact join check. Project each source and destination edge once.
+Use the same positions for the nodes, ribbons and pointer.
+Check all twelve joins in each year and both desktop modes.
+
+## Scroll through each Chart row
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers
+[the transition from Visitors](../features/03-story.md#L1019) and
+[all four widths](../features/03-story.md#kit-reference--chart-order-and-identity-survive-the-two-column-layout).
+Use the [opening view](../../../design/explorer-review/reference/light/13-chart.jpg)
+and [the round charts](../../../design/explorer-review/reference/light/13-chart-page2.jpg).
+Compare [the final bars](../../../design/explorer-review/reference/light/13-chart-page10.jpg),
+[the first line](../../../design/explorer-review/reference/light/13-chart-page11.jpg)
+and [the statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+
+1. Follow the [Kit width calculation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L30-L49).
+2. Verify the [eight groups](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1601-L1634).
+3. Start with Visitors. Scroll to Traffic Sources and check its five sectors.
+4. Measure the panel after each resize. Scroll to each card row and read the visible headings.
+5. Confirm 38, 20, 17 and 11 rows at 607, 608, 904 and 1200 pixels respectively.
+6. Compare the final bar titles and the painted rule before Monthly Recurring Revenue.
+7. Check that fiscal year 2025 precedes 2024. Repeat in both desktop modes.
+8. Suppress scrolling and remove the rule in isolated negative checks. Restore the source before final verification.
+
+## Match the sign on Net Cash Flow
+
+[Issue 2862](https://github.com/ewe-studios/ewe_platform/issues/2862) concerns [card 18](../features/03-story.md#read-all-38-chart-cards-in-order).
+Use the [account values](../checks/04-acceptance/values.md#monthly-metrics) and the [signed geometry check](02-styled-component.md#compare-net-cash-flow-through-a-resize).
+
+[![The surplus and deficit legend on page 7](../../../design/explorer-review/reference/light/13-chart-page7.jpg)](../checks/04-acceptance/visuals.md#4-bars)
+
+1. Open Chart through the visible gallery. Reveal Net Cash Flow in both desktop modes.
+2. Read Surplus before Deficit. Compare the markers, twelve bars and visible amount labels.
+3. Point inside January, June and August. Read each painted amount and compare its color with its bar.
+4. Change the theme. Repeat the comparison. Reject missing labels, reversed markers and unsigned deficits.
+5. Keep the signed axis and yearly finding. Repeat the zero line, Replay and keyboard checks.
+
+Kit uses green 600 (`#16A34A`) for a surplus and red 600 (`#DC2626`) for a deficit in both themes.
+Use those colors only when the caller requests them. Keep other charts and the editable preview unchanged.
+
+## Compare January bars and move the Downloads guide
+
+[Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) covers the
+[January examples](../features/03-story.md#L737), [rounded ends](../features/03-story.md#L860)
+and [moving emphasis](../features/03-story.md#L1165).
+Use the [monthly inputs](../checks/04-acceptance/values.md#monthly-metrics).
+Compare [the first view](../../../design/explorer-review/reference/light/13-chart-page3.jpg),
+[the settled revenue and Signups bars](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+and [Downloads](../../../design/explorer-review/reference/light/13-chart-page7.jpg).
+Use the [individual chart options](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L803-L999).
+
+1. Measure the January and February revenue columns. Use 38400 and 40100 on the same 100000 scale.
+   The [two upper corners](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L505-L512) have a radius of six points. Keep the lower corners square.
+2. Check the January Signups column against 437 on the 800 scale. All four radii measure eight pixels.
+3. Use the [Kit plot limits](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/bar_chart.rs#L531-L576)
+   and [rounded scale](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/bar_chart.rs#L1350-L1373).
+4. Read both gradient stops on all twelve Downloads columns before and after moving from January to February.
+5. Check the [settled emphasis](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/bar_chart.rs#L1005-L1024).
+   The selected bar retains both original stops. Every other bar retains 55 percent of each original opacity.
+6. Use optional desktop styles for plot insets, rounded fills and emphasis. Keep the shared defaults and Replay.
+7. Use the same bounds for paint and pointer input. Keep all measurements in the driver.
+8. Prove the failures before the corrections. Repeat the examples, guide checks and Replay in both desktop modes.
+
+## Read the eight device stacks on 21 December 2026
+
+Issue #2804 continues the approved review of card 12.
+Use the [stack reference](../../../design/explorer-review/reference/light/13-chart-page4.jpg),
+the [daily device table](../checks/04-acceptance/values.md#daily-devices) and
+the [Kit stack reading](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/stacked_bar_chart.rs#L198-L218).
+This check covers the device portion of [the regional comparison and the last day](../features/03-story.md).
+
+1. Keep the first eight dates in order. Compare all four segment heights, colors and readings for each date.
+2. Point to April 1. Read the four counts and the total of 428.
+3. Move to the last stack. Check Desktop 409, Mobile 205, Tablet 123, Watch 51 and total 788.
+4. Change the final Watch count in an isolated copy. Confirm that the checks detect the wrong amount.
+5. Restore the input. Check both desktop modes, the legend, pointer exit, keyboard navigation and Replay.
+6. Keep the regional and rounded bar comparisons separate.
+
+### Follow the pointer from Visitors to Traffic Sources (#2804)
+
+Use the [opening image](../../../design/explorer-review/reference/light/13-chart.jpg) and [pointer references](../checks/04-acceptance/visuals.md#pointer-between-plots).
+Open Chart once. Keep both plots visible. Read May 16 and move directly into Organic Search.
+Check the previous box disappears. Compare each sector with its earlier radius and opacity.
+Read the new count and percentage. Repeat with local and signed desktop rendering.
+Temporarily retain the old pointer selection to verify that the check detects two boxes.
+
+## Compare the three bar cards in one visit on 21 December 2026
+
+Issue #2804 covers the [comparison](../features/03-story.md#L744).
+Use the [regional bars](../../../design/explorer-review/reference/light/13-chart-page3.jpg),
+[device stacks and Signups](../../../design/explorer-review/reference/light/13-chart-page4.jpg),
+[regional amounts](../checks/04-acceptance/values.md#regions) and [device counts](../checks/04-acceptance/values.md#daily-devices).
+
+1. Open Chart once. Count one bar per region and compare all five fills with the legend.
+2. Check that “One shade per region” starts below “N. America ahead of Europe by $32K” at the same left edge.
+3. Read each stack from April 1 through April 8. Compare all 32 amounts.
+4. Check both ends of each Signups column in the same session.
+5. Change the regional note in an isolated build. Check that both modes detect the difference. Restore the text and verify both modes.

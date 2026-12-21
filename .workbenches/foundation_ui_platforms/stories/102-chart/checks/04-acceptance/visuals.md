@@ -172,7 +172,10 @@ Both notes read “How revenue flows into profit and expenses”.
 9. Return to the opening position. Compare dark Browser Share with the [dark capture](../../../../design/explorer-review/reference/dark/13-chart.jpg).
 10. Repeat in signed Server mode. Record the mode, card, capture, text and any mismatch.
 
-The desktop tests compare each named note and its layout box. They cannot measure letter shapes, ink bounds or font weight.
+The desktop tests compare the named notes and their layout boxes.
+They check the resolved headline weight and note color for each card in both themes.
+For both annual statements they also check the resolved title weight.
+Compare the actual lettering, line breaks and ink bounds in the window.
 
 ## Reject differences
 
@@ -181,3 +184,25 @@ Reject wrong sizes, reversed alignment, clipped labels, horizontal overflow, dis
 Check the screenshots for type weight, text wrapping, border radius, theme colors, gradients, swatch fills and icon artwork.
 Also compare leader placement, grid dashes, hover dimming, tooltip clipping, band opacity and animation timing by direct observation.
 The desktop checks cannot establish those details. Only the opening view has a dark reference.
+
+### Net Cash Flow caption
+
+[Page 7](../../../../design/explorer-review/reference/light/13-chart-page7.jpg) shows 2025 below Net Cash Flow.
+Show “$88K net for the year” in the shared semibold style.
+Show “Revenue less expenses; the axis sits at zero” below it in muted text.
+Keep the numeric total available to assistive technology without adding a second visible total.
+
+### Sign colors on page 7
+
+[Net Cash Flow on page 7](../../../../design/explorer-review/reference/light/13-chart-page7.jpg) places Surplus before Deficit.
+The [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L950-L978) uses the same sign color for the bar, amount and pointer reading.
+The [default theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json) selects green 600 and red 600 in both modes.
+Use the [monthly values](values.md#monthly-metrics) for the twelve signs. Compare the value axis with the zero line.
+
+### Pointer between plots
+
+[Page one](../../../../design/explorer-review/reference/light/13-chart.jpg) shows Visitors above Traffic Sources.
+Use the [daily counts](values.md#daily-devices) and [five channels](values.md#traffic-sources).
+The [pointer example](../../features/03-story.md#L1056) supplies the change between frames.
+Move from May 16 to Organic Search without scrolling. Check only the new box remains.
+Compare all five sectors before and after the move. Organic Search grows and the other four fade.

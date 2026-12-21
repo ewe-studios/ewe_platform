@@ -32,39 +32,348 @@ Use the [measured positions and source rules](visuals.md) in Local and signed Se
 Check all 96 gallery examples in each mode. Count 48 individual scenarios and 48 outline rows.
 The three outlines cover six widths, 38 pointer examples and four row counts.
 Check the two base scenarios and one styled scenario separately.
-The 25 draft tests per mode do not establish full coverage.
+Count each feature example once, even when several tests contribute evidence.
 Use the Chart module under `backends/foundation_ui/examples/component_explorer/tests/acceptance/controls/chart`.
 Record each failure with the card, expected result, actual result, mode and capture.
 Check all remaining visual details by direct comparison. A file digest cannot verify rendering.
 
-The driver assumes named card parts, one accessible row per datum, named plot marks and icon sources.
-These are proposed observation names. Kit specifies appearance and data. It does not prescribe these names or line breaks.
-Confirm the names and summary format against the approved component contract before treating a failure as a visual defect.
+The driver locates named card parts and reads plot marks and icon sources.
+Compare the actual tooltip text with each feature example. Keep every required line break.
+Use the keyboard summary as a separate reading.
 
 ## Coverage review on 21 December 2026
 
 The [coverage table](coverage.tsv) maps 96 gallery examples and three base or styling examples.
 The first two line columns refer to the named feature document.
 Test paths start in `tests/acceptance/controls/chart` under the Explorer example.
-The published column uses revision `896a9d570`. The working column describes the local test draft.
+The published column uses revision `896a9d570`. The working column includes [annual guides](annual-guides.md) and monthly pointer readings.
 This comparison checks source assertions. It does not record passing tests.
 
 | Working gallery mapping | Examples |
 | --- | ---: |
-| Direct assertion | 19 |
-| Partial assertion | 18 |
-| Missing assertion | 57 |
-| Conflicting assertion | 2 |
+| Covered | 91 |
+| Partial | 5 |
+| Missing | 0 |
 
-Both conflicts concern the same 2025 tooltip. The 2025 value stays on one line. The 2024 value uses two lines.
+Both [base checks](../../features/01-base.md#independent-input-examples) now cover their examples.
+The [styled check](../../plans/02-styled-component.md#compare-net-cash-flow-through-a-resize) covers the sign and placement of Net Cash Flow.
+
+### Check the shared zero line
+
+Run this command in the repository root.
+
+```sh
+cargo test --locked -p component_explorer --features desktop-headless-acceptance --test desktop_headless cash_flow_at_both_widths
+```
+
+Use the [monthly values](values.md#monthly-metrics) and [page 7](../../../../design/explorer-review/reference/light/13-chart-page7.jpg).
+Both desktop modes measure the detail pane at 607 and 608 pixels.
+The driver reveals Net Cash Flow, reads it twice, changes the theme and repeats both widths.
+Check the heading and the twelve amounts in the summary, labels and accessibility tree.
+Compare all twelve bars with the January scale. A surplus rises above zero. A deficit falls below zero.
+Reject a separate origin for June or August, even when the labels remain correct.
+Use the [sign color check](#compare-the-monthly-sign-colors) for the legend, labels and pointer amounts.
+
+### Read the base summaries
+
+Run this command at the repository root. It needs no window or theme.
+
+```sh
+cargo test --locked -p foundation_ui --features components --test acceptance chart::
+```
+
+The [base plan](../../plans/01-base.md#read-summaries-before-hover) links both source tables and reference images.
+Use the two scenarios under `backends/foundation_ui/tests/acceptance/chart`.
+
+| Example | Input | Expected reading |
+|---|---|---|
+| B1 | Replace Alpha Performance 88 with 94. | Read 94 and Beta 72. Keep the other ten scores and the cash summary unchanged. |
+| B2 | Subtract expenses from revenue before hover. | Read January 9000, June −900 and August −600. |
+
+Read each summary twice. Compare both readings and the caller data.
+
+### Desktop checks
+See the [two annual tooltips and preview independence](annual-guides.md).
+ The 2025 value stays on one line. The 2024 value uses two lines.
 Keep the 38 pointer examples separate. Check the expected value for each card before testing pointer exit.
 
 ## Chart Replay
 
-[Review the Replay checks and their limits](replay.md). The coverage table above describes the earlier draft.
+[Review the Replay checks and their limits](replay.md).
 
 See the [38-card data comparison and Visitors results](data-review.md).
 
 See the [19 sector values and four pointer checks](round.md).
 
 See the [five solid bar examples and their source totals](solid-bars.md).
+
+See the [six shaded charts and pointer readings](gradients.md).
+
+The [price checks](prices.md) cover the intraday trace and all four daily candle cards.
+
+
+See the [six dimensions and 24 radar tooltips](radar.md).
+
+See the [seven monthly examples and the two revenue comparisons](monthly-lines.md).
+
+## Monthly Revenue and Net Cash Flow
+
+See the [monthly amounts](values.md#monthly-metrics) and [pointer examples](../../features/03-story.md#scenarios).
+Run each case in both desktop modes.
+Point inside the indicated column. Compare the two painted lines exactly.
+The signed summary retains the full amounts. The pointer uses the compact amount.
+
+| Scenario | Column | First line | Second line |
+| --- | --- | --- | --- |
+| `january_revenue` | Monthly Revenue, January | Jan | Revenue 38400 |
+| `january_cash_flow` | Net Cash Flow, January | Jan 2025 | Net $9.0K |
+| `june_cash_flow` | Net Cash Flow, June | Jun 2025 | Net -$900 |
+
+Check bar colors and the February scale separately.
+
+## January Signups
+
+Open [Signups](../../../../design/explorer-review/reference/light/13-chart-page4.jpg) in both desktop modes.
+Run `january_signups` to point inside the rounded January column.
+The tooltip shows `Jan` above `Signups 437`. Check the corner radii separately.
+
+## Visitors by Device
+
+Use the [first device guide](../../../109-plot/features/03-story.md#read-the-first-device-guide) and the [card image](../../../../design/explorer-review/reference/light/13-chart-page4.jpg).
+Open the visible Chart gallery in both desktop modes. Run these examples in the desktop_headless target.
+
+| Example | Action | Expected result |
+|---|---|---|
+| `compare_bar_cards` | In one visit, compare Revenue by Region, Visitors by Device and Signups. | Check five bars against the [regional legend](values.md#regions). The note starts below the finding at the same left edge. Check all 32 [device amounts](values.md#daily-devices) in date order. Each of the 12 Signups columns has four rounded corners with an eight-point radius. |
+| `device_week` | Point to the eight bands from April 1 through April 8. | All 32 colored segments match the [daily counts](values.md#daily-devices). Each reading gives the date, four amounts and total. |
+| `device_last_stack` | Move from the first band to the last band. | The guide centers on April 8. Read Desktop 409, Mobile 205, Tablet 123, Watch 51 and total 788. |
+| `device_tooltip` | Point inside the April 1 band. | Read Apr 1, desktop 222, mobile 111, tablet 67, watch 28 and total 428 on separate lines. |
+| `device_band` | Point between the left edge and the center. | The guide stays at the center. All six lines remain visible. |
+| `device_exit` | Move from the band to the April 1 label. | The guide and the value box disappear. |
+| `device_legend` | Narrow the window from 600 to 430 pixels. | All four names wrap in order with their matching blue swatches. The heading keeps its width. |
+
+Both sizes show April 1 through 8. The first column reaches 30 pixels on the wider card.
+Check each swatch and label against the card edges, heading, period, plot and other entries.
+The original Replay example checks 32 settled segments and alignment with Signups.
+Measure each colored segment as a fraction of the tallest stack.
+April 8 has the largest total of 788. Compare each fraction with its table count divided by 788.
+Check that segments touch and use the same horizontal center.
+Compare each column with the next one to check the date order.
+Compare the exact tooltip placement and the dashed guides separately with the Kit.
+
+## Automotive pointer and keyboard checks
+
+Open the [final two statements](../../../../design/explorer-review/reference/light/13-chart-page17.jpg) in the local and signed server desktop modes.
+Compare the [account values](values.md#fy-2025-flows) with [the shared flow reference](../../../116-sankey-chart/features/03-story.md).
+Use the `desktop_headless` test target.
+
+| Example | Action | Expected result |
+|---|---|---|
+| `trace_automotive` | Point inside the 2025 Automotive node. | One ribbon reaches Total Revenue. Its opacity stays at 30 percent. The other eleven reach 9 percent. All thirteen node positions stay fixed. |
+| `leave_for_ribbon` | Move from that node to the middle of its ribbon. | The guide and tooltip disappear. All ribbons return to their original opacity. The nodes stay fixed. |
+| `switch_automotive` | Move from Automotive in 2025 to Automotive in 2024. | The first box closes. Read Automotive above $87.60B in the second box. The swatch matches the source blue. |
+
+Home selects the first link. Right traverses the links before it reaches Automotive.
+Escape dismisses the guide. Move to the first node to restore its reading.
+Compare the permanent node captions and the precise tooltip typography separately.
+
+## Follow the candles to both annual statements
+
+Use [page 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg)
+and the [paired statements](../../../116-sankey-chart/features/03-story.md#scenario-reference-2).
+Run the three cases in local and signed server modes at 1141 × 1399 points.
+
+1. Run `candles_to_statements`. Read Daily, Narrow bodies, Wide bodies and Every tenth label in order.
+2. Scroll down from the final candle pair. Check the gap and the left and right periods.
+3. Run `annual_headlines`. Compare each account pair and amount with the [flow tables](values.md#fy-2025-flows).
+4. Read each complete semibold headline below its diagram. Check the period, note and absence of a trend icon.
+5. Run `chart_headline_styles`. Activate Toggle theme. Compare the resolved style of all 38 mounted findings and notes.
+
+The title and headline both use weight 600. The original headline used 500.
+In light mode the finding uses `#171717` and the note uses `#737373`.
+In dark mode the finding uses `#FAFAFA` and the note uses `#A3A3A3`.
+These checks verify the resolved style. Compare actual lettering in the window separately.
+Both notes read “How revenue flows into profit and expenses”.
+Verify the connecting bands and node labels separately.
+
+### Check the Net Cash Flow caption
+
+1. Compare Net Cash Flow with [page 7](../../../../design/explorer-review/reference/light/13-chart-page7.jpg).
+2. Run `chart_headline_styles` in both desktop modes.
+3. Confirm 2025, the complete yearly finding and the zero-axis note in both appearances.
+4. Run `replay_cash_flow`. Check the retained $88K total and the loss months.
+5. Repeat `january_cash_flow` and `june_cash_flow` to check both sides of zero.
+
+The original all-card check found 37 findings. Net Cash Flow only showed the numeric total.
+
+## Annual node captions
+
+Compare the final pair with [page 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Use the [flow tables](values.md#fy-2025-flows) and the [Sankey check](../../../116-sankey-chart/checks/02-visual-reference/check.md).
+Run each case in local and signed server modes.
+
+1. Run `annual_captions`. Read the amount, optional change and name in both appearances.
+2. Count 37 lines in 2025 and 26 lines in 2024. Only 2025 shows the eleven changes.
+3. Measure ten-point nodes, five centered columns and eight forty-point gaps in each plot.
+4. Run `annual_narrow_captions` at 953 × 1038 points and with a 608-point detail panel.
+5. Check that long labels end in an ellipsis and each line stays inside its plot.
+6. Run `annual_replayed_captions`. Compare the settled reports before and after Replay.
+7. Run `trace_automotive`, `switch_automotive` and `leave_for_ribbon`. Keep growth out of the tooltip.
+
+The desktop records text, ink and positions after it shapes each line.
+Compare the final lettering and ribbon edges with the reference in a desktop window separately.
+
+## Original desktop run at dd0eb7e7e
+
+On 21 December 2026 the macOS desktop executable registered 4,535 tests.
+The Chart run selected 227 Chart cases per mode, seven preview routes per mode and five shared cases.
+The five shared cases exercise both delivery modes.
+Four processes ran the disjoint lists. Each process used one test thread.
+The final list has 473 distinct registrations. All passed. None failed or remained incomplete.
+
+| Scope | Passed |
+| --- | ---: |
+| Year comparison | 2 |
+| Geometry and shared detail | 11 |
+| Replay | 10 |
+| Other card examples | 68 |
+| Panel and sample previews | 26 |
+| Guide navigation and pointer readings | 304 |
+| Annual statement navigation | 52 |
+| Total | 473 |
+
+The run used `desktop_headless` with `desktop-headless-acceptance` and the `uat` profile.
+The result list has Secure Hash Algorithm 256 (SHA-256) digest `b94a7f5096ca8590f8fda25e3fd30bafaac1994304276dd175e27c61e360f2f7`.
+The test program predates the permanent annual captions and their ribbon corrections.
+
+## Check the annual ribbon joins
+
+For [issue 2863](https://github.com/ewe-studios/ewe_platform/issues/2863), use the [annual flow tables](values.md#fy-2025-flows).
+Run `trace_automotive` and `switch_automotive` in both desktop modes.
+Check the source and destination accounts for all twelve ribbons in each year.
+Each ribbon must start on the exact right edge of its source and end on the exact left edge of its destination.
+The midpoint of each end must lie inside the account height.
+Check the two Other accounts independently. Only one sends income to Net Income.
+
+## Scroll from Visitors to the statements
+
+See the [opening](../../../../design/explorer-review/reference/light/13-chart.jpg)
+and [Traffic Sources](../../../../design/explorer-review/reference/light/13-chart-page2.jpg).
+Start in the gallery and open Chart. Repeat each case locally and with the signed server.
+
+1. Run `visitors_to_traffic`. Read Visitors before sending a wheel event.
+2. Confirm that the panel moves. Read Traffic Sources and its five solid sectors.
+3. Compare [the final bars](../../../../design/explorer-review/reference/light/13-chart-page10.jpg)
+   and [the lines](../../../../design/explorer-review/reference/light/13-chart-page11.jpg).
+4. Scroll through all 38 cards. Read every title inside the panel.
+5. Count rows by their measured positions. Exclude the horizontal rules.
+
+| Check | Panel width | Rows | Last bar titles from left to right |
+| --- | ---: | ---: | --- |
+| `chart_rows_607` | 607 | 38 | Orders |
+| `chart_rows_608` | 608 | 20 | Orders |
+| `chart_rows_904` | 904 | 17 | Top Products, Sessions, Orders |
+| `chart_rows_1200` | 1200 | 11 | Top Products, Sessions, Orders |
+
+A one-pixel rule spans the cards. Leave 16 pixels on each side and 16 pixels above and below it.
+Read Monthly Recurring Revenue below that rule.
+Finish with [the statements](../../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Read fiscal year 2025 before 2024, even when the statements occupy separate rows.
+
+### Verify that each check detects the missing behavior
+
+Run the checks in an isolated source copy.
+
+- Suppress the wheel movement for the Traffic Sources plot. Both modes must detect a stationary viewport.
+- Make the rule transparent without changing its height. Both modes must reject the missing paint at width 1200.
+- Restore the inputs. Run the five scrolling cases, `chart_card_heights` and `cash_flow_at_both_widths` in both modes.
+
+The driver checks each label center against the viewport and its card.
+The outcome steps check the saved observations. They do not move the pointer or change the viewport.
+
+### Scrolling results on macOS on 21 December 2026
+
+The isolated copy of `26fe5c21e` included the new checks and two deliberate faults.
+Both modes rejected the stationary view and missing paint. Restore both inputs before the normal checks.
+The restored build used `89501e6dd` with the scroll changes. It included the annual captions and the B3 check.
+This focused run is separate from the earlier full run at `dd0eb7e7e`.
+
+| Checks | Local desktop | Signed server desktop |
+| --- | ---: | ---: |
+| Visitors to Traffic Sources and four row counts | 5 passed | 5 passed |
+| Card heights | 1 passed | 1 passed |
+| B3 signed bars at both widths | 1 passed | 1 passed |
+
+All four measured widths matched the table. Both modes showed the rule and both periods in order.
+The checks read desktop layout and paint in the simulator. They do not compare live window images.
+
+## Annual caption regression results
+
+Both macOS executables listed 4,573 desktop tests. The runs selected the same 38 names.
+The first build used the Chart sources at `6ff89e05a`.
+The second build added only the two Rust changes from `bd306edb3`.
+The corrected source files were the desktop drawing module `captions.rs` and the Chart comparison module `dsl/ribbons.rs`.
+Neither run includes the later checks for signed bar geometry or scrolling.
+
+| Scope | Before correction | After correction |
+| --- | ---: | ---: |
+| Captions, narrow plots and Replay | 6 of 6 | 6 of 6 |
+| Statement headings, order, cash flow and Replay | 16 of 16 | 16 of 16 |
+| Other pointer, keyboard and geometry checks | 14 of 16 | 16 of 16 |
+| Total | 36 of 38 | 38 of 38 |
+
+Only `trace_automotive` failed in the first build. It failed locally and through the signed server.
+The corrected `trace_automotive` case checks the 2025 joins. The corrected `switch_automotive` case checks the 2024 joins.
+The two checks retain exact coordinate comparisons.
+The shared test for default Sankey rendering and cycle rejection passed separately.
+Strict Clippy, formatting and both story and visual reference checks passed.
+These checks measure rendering operations. Compare the final desktop window with the reference separately.
+
+## Compare the monthly sign colors
+
+Run `cash_flow_colors` in the Explorer `desktop_headless` target in both desktop modes.
+Open Chart from the visible gallery. Compare [page 7](visuals.md#sign-colors-on-page-7) and the [monthly amounts](values.md#monthly-metrics).
+Read Surplus before Deficit. Compare each marker, bar and visible amount with the sign color.
+The pointer amounts must match the visible labels.
+
+| Month | Bar and amount | Pointer amount | Color |
+|---|---|---|---|
+| January | $9.0K | Net $9.0K | Green `#16A34A` |
+| June | −$900 | Net -$900 | Red `#DC2626` |
+| August | −$600 | Net -$600 | Red `#DC2626` |
+
+Change the theme. Check all twelve bars and amounts again. The colors stay the same.
+Run `signed_axis_policy` in the shared acceptance target to check automatic and explicit ranges.
+Reject limits that put zero on or outside an edge. Never clip data beyond the requested limits.
+
+### Compare the first two months and move the Downloads guide
+
+Run each case on the local desktop and the desktop with the signed service.
+Use [view 4](../../../../design/explorer-review/reference/light/13-chart-page4.jpg) after the entrance ends.
+Use [view 7](../../../../design/explorer-review/reference/light/13-chart-page7.jpg) for Downloads.
+
+| Case | Action | Required observation |
+|---|---|---|
+| `revenue_scale` | Point to January and February in Monthly Revenue. | The amounts are 38400 and 40100. The bars share a baseline and use 210 points for 100000. Only the upper corners have a six-point radius. |
+| `signup_corners` | Point to January in Signups. | The amount is 437. The scale uses 208 points for 800. Each corner has a radius of eight points. |
+| `downloads_emphasis` | Move from January to February without leaving Downloads. | The guide changes from 2051 to 1819. Only the selected bar keeps both original color stops. |
+
+Allow one point for each measured height and one tenth of a point for each radius.
+Check both ends of every gradient before the move and after each selection.
+The other eleven bars keep their colors and 55 percent of each original opacity.
+Allow one unit for rounding an eight-bit opacity.
+
+## Move from May 16 to Organic Search
+
+Run `visitors_to_organic_search` in both desktop modes.
+Use the [opening view and source values](visuals.md#pointer-between-plots).
+Keep one panel open and leave its scroll position unchanged.
+
+1. Read May 16, Desktop 338 and Mobile 169. Check the two dots share one date.
+2. Record each sector radius and opacity. Move directly inside Organic Search.
+3. Check the May 16 box disappears. Read `Visitors 6930 (42.2%)` in Traffic Sources.
+4. Check Organic Search grows by six points and extends beyond all four neighbors.
+5. Verify that each neighbor remains visible at a lower opacity.
+
+To check failure detection, retain pointer selection when the pointer leaves the first plot.
+The May 16 box must cause a failure in each mode. Restore exit handling and repeat both checks.

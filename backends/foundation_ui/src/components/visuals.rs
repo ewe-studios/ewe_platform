@@ -711,6 +711,7 @@ pub struct BarChart {
     fill: BarFill,
     rounded: bool,
     shades: Vec<u32>,
+    axis_minimum: Option<i64>,
     axis_maximum: i64,
     tip_radii: Option<[f32; 2]>,
 }
@@ -731,6 +732,7 @@ impl BarChart {
             fill: BarFill::Solid,
             rounded: false,
             shades: Vec::new(),
+            axis_minimum: None,
             axis_maximum: 0,
             tip_radii: None,
         }
@@ -751,6 +753,18 @@ impl BarChart {
     pub fn with_bar_palette(mut self, shades: Vec<u32>) -> Self {
         self.shades = shades;
         self
+    }
+
+    /// Reserve a range on both sides of zero. Larger values still extend it.
+    /// Reject limits that do not place zero strictly inside the range.
+    #[must_use]
+    pub fn with_signed_axis(mut self, minimum: i64, maximum: i64) -> Option<Self> {
+        if minimum >= 0 || maximum <= 0 {
+            return None;
+        }
+        self.axis_minimum = Some(minimum);
+        self.axis_maximum = maximum;
+        Some(self)
     }
 
     /// Extend the positive axis to at least this value. Never clip larger values.
@@ -783,7 +797,12 @@ impl BarChart {
             false,
         );
         set_text(&mut summary, self.summary.clone());
-        let minimum = values.iter().map(|bar| bar.value).min().unwrap_or(0).min(0);
+        let minimum = values
+            .iter()
+            .map(|bar| bar.value)
+            .min()
+            .unwrap_or(0)
+            .min(self.axis_minimum.unwrap_or(0));
         let maximum = values
             .iter()
             .map(|bar| bar.value)
@@ -986,6 +1005,7 @@ pub struct RadarSeries {
     name: Cow<'static, str>,
     label: HtmlText,
     values: Vec<u32>,
+    ink: Option<(u32, Option<u32>)>,
 }
 
 impl RadarSeries {
@@ -1000,6 +1020,55 @@ impl RadarSeries {
             name: name.into(),
             label: label.into(),
             values,
+            ink: None,
+        }
+    }
+
+    /// Choose the outline and optional fill as red, green, blue and alpha bytes.
+    #[must_use]
+    pub fn with_colors(mut self, stroke: u32, fill: Option<u32>) -> Self {
+        self.ink = Some((stroke, fill));
+        self
+    }
+}
+
+#[derive(Clone, Debug)]
+struct RadarGrid {
+    radius: f64,
+    pixel: f32,
+    levels: u8,
+    color: u32,
+}
+
+impl RadarGrid {
+    fn draw(&self, name: &str, axes: &[RadarAxis], marks: &mut Vec<DrawingMark>) {
+        let scaled = |axis: &RadarAxis, fraction: f64| {
+            axis.direction
+                .map(|v| coordinate(0.5 + v * self.radius * fraction))
+        };
+        for level in 0..self.levels {
+            let fraction = f64::from(level + 1) / f64::from(self.levels);
+            let ring = axes
+                .iter()
+                .map(|axis| scaled(axis, fraction))
+                .collect::<Vec<_>>();
+            marks.push(polygon(
+                format!("{name}-ring-{level}"),
+                self.color,
+                self.pixel,
+                &ring,
+            ));
+        }
+        for (index, axis) in axes.iter().enumerate() {
+            marks.push(DrawingMark {
+                name: format!("{name}-axis-{index}"),
+                color: self.color,
+                stroke_width: self.pixel,
+                commands: vec![
+                    DrawingCommand::Move([0.5, 0.5]),
+                    DrawingCommand::Line(scaled(axis, 1.)),
+                ],
+            });
         }
     }
 }
@@ -1010,6 +1079,7 @@ pub struct RadarChart {
     name: Cow<'static, str>,
     axes: Vec<RadarAxis>,
     style: RadarStyle,
+    grid: Option<RadarGrid>,
 }
 
 impl RadarChart {
@@ -1020,7 +1090,24 @@ impl RadarChart {
             name: name.into(),
             axes,
             style: RadarStyle::Outline,
+            grid: None,
         }
+    }
+
+    /// Size a concentric polygon grid for a square field in logical pixels.
+    /// Return no chart if the grid does not fit or has fewer than three axes.
+    #[must_use]
+    pub fn with_grid(mut self, side: u16, radius: f64, levels: u8, color: u32) -> Option<Self> {
+        if self.axes.len() < 3 || levels == 0 || !(radius > 0. && radius <= f64::from(side) / 2.) {
+            return None;
+        }
+        self.grid = Some(RadarGrid {
+            radius: radius / f64::from(side),
+            pixel: 1. / f32::from(side),
+            levels,
+            color,
+        });
+        Some(self)
     }
 
     /// Choose the fill and point style of each series.
@@ -1056,38 +1143,11 @@ impl RadarChart {
             false,
         );
         let mut marks = Vec::new();
-        for (index, series) in series.iter().enumerate() {
-            let points = self
-                .vertices(series)
-                .into_iter()
-                .map(|[x, y]| {
-                    [
-                        coordinate((x + 1.0) * 0.46 + 0.04),
-                        coordinate((y + 1.0) * 0.46 + 0.04),
-                    ]
-                })
-                .collect::<Vec<_>>();
-            let colors = [0x3574_B9FF, 0xBC49_3AFF, 0x2C79_56FF, 0x8A58_A9FF];
-            let color = colors[index % colors.len()];
-            if points.len() >= 3 {
-                if self.style == RadarStyle::Filled {
-                    marks.push(polygon(
-                        format!("{}-fill", series.name),
-                        color & 0xffff_ff50,
-                        0.,
-                        &points,
-                    ));
-                }
-                marks.push(polygon(series.name.to_string(), color, 0.015, &points));
-            }
-            marks.extend(points.into_iter().zip(&self.axes).map(|(point, axis)| {
-                let name = format!("{}-{}", series.name, axis.name);
-                match self.style {
-                    RadarStyle::Dots => variants::dot(name, color, point),
-                    RadarStyle::LinesOnly => datum_mark(name, 0, point),
-                    _ => datum_mark(name, color, point),
-                }
-            }));
+        if let Some(grid) = &self.grid {
+            grid.draw(&self.name, &self.axes, &mut marks);
+        }
+        for (index, row) in series.iter().enumerate() {
+            self.draw_series(index, row, &mut marks);
         }
         root.children
             .push(drawing_surface(&self.name, DrawingFit::Contain, marks));
@@ -1121,5 +1181,40 @@ impl RadarChart {
         }
         root.children.push(summary);
         root
+    }
+    fn draw_series(&self, index: usize, series: &RadarSeries, marks: &mut Vec<DrawingMark>) {
+        let radius = self.grid.as_ref().map_or(0.46, |grid| grid.radius);
+        let width = self.grid.as_ref().map_or(0.015, |grid| grid.pixel * 2.);
+        let points = self
+            .vertices(series)
+            .into_iter()
+            .map(|[x, y]| [coordinate(0.5 + x * radius), coordinate(0.5 + y * radius)])
+            .collect::<Vec<_>>();
+        let colors = [0x3574_B9FF, 0xBC49_3AFF, 0x2C79_56FF, 0x8A58_A9FF];
+        let default = colors[index % colors.len()];
+        let (color, fill) = series.ink.unwrap_or_else(|| {
+            (
+                default,
+                (self.style == RadarStyle::Filled).then_some(default & 0xffff_ff50),
+            )
+        });
+        if points.len() >= 3 {
+            if let Some(fill) = fill {
+                marks.push(polygon(format!("{}-fill", series.name), fill, 0., &points));
+            }
+            marks.push(polygon(series.name.to_string(), color, width, &points));
+        }
+        marks.extend(points.into_iter().zip(&self.axes).map(|(point, axis)| {
+            let name = format!("{}-{}", series.name, axis.name);
+            match self.style {
+                RadarStyle::Dots => match &self.grid {
+                    Some(grid) => variants::sized_dot(name, color, point, grid.pixel * 4.),
+                    None => variants::dot(name, color, point),
+                },
+                _ if self.grid.is_some() => datum_mark(name, color & 0xffff_ff00, point),
+                RadarStyle::LinesOnly => datum_mark(name, 0, point),
+                _ => datum_mark(name, color, point),
+            }
+        }));
     }
 }

@@ -1,4 +1,4 @@
-//! Show the five solid bar examples in their original category order.
+//! Show solid and shaded bar examples in their original category order.
 use super::{
     chart_card::take_plot, round_charts::legend_item, BarChart, BarFill, BarOrigin, BarValue, Html,
 };
@@ -15,6 +15,8 @@ struct MonthlyMetrics {
     month: String,
     orders: u32,
     refunds: u32,
+    downloads: u32,
+    sessions: u32,
 }
 
 struct Series {
@@ -59,23 +61,29 @@ pub(super) fn regions() -> Html {
     }
     .render()
 }
-pub(super) fn monthly(refunds: bool) -> Html {
+fn months(read: fn(&MonthlyMetrics) -> u32) -> Vec<Category> {
     let source=include_str!("../../../../../../../.workbenches/foundation_ui_platforms/checks/desktop-chart-review/fixtures/monthly-metrics.json");
     let months: Vec<MonthlyMetrics> =
         serde_json::from_str(source).expect("Read the monthly metrics");
-    let rows: Vec<_> = months
+    months
         .into_iter()
         .map(|m| Category {
+            amount: read(&m),
             name: m.month,
-            amount: if refunds { m.refunds } else { m.orders },
         })
-        .collect();
-    let [.., previous, current] = rows.as_slice() else {
+        .collect()
+}
+fn trend(rows: &[Category]) -> String {
+    let [.., previous, current] = rows else {
         unreachable!("The 2025 fixture has twelve months")
     };
     let change = (f64::from(current.amount) / f64::from(previous.amount) - 1.) * 100.;
     let direction = if change < 0. { "down" } else { "up" };
-    let finding = format!("Trending {direction} by {:.1}% this month", change.abs());
+    format!("Trending {direction} by {:.1}% this month", change.abs())
+}
+pub(super) fn monthly(refunds: bool) -> Html {
+    let rows = months(if refunds { |m| m.refunds } else { |m| m.orders });
+    let finding = trend(&rows);
     let (key, title, origin, color, limit, note) = if refunds {
         (
             "bar-top",
@@ -110,6 +118,9 @@ pub(super) fn monthly(refunds: bool) -> Html {
     .render()
 }
 pub(super) fn products() -> Html {
+    products_series().render()
+}
+fn products_series() -> Series {
     let source=include_str!("../../../../../../../.workbenches/foundation_ui_platforms/checks/desktop-chart-review/fixtures/products.json");
     let rows: Vec<Category> = serde_json::from_str(source).expect("Read product sales");
     let finding = format!(
@@ -129,9 +140,11 @@ pub(super) fn products() -> Html {
         finding,
         note: "Left aligned: labels beside horizontal bars",
     }
-    .render()
 }
 pub(super) fn pages() -> Html {
+    pages_series().render()
+}
+fn pages_series() -> Series {
     let source=include_str!("../../../../../../../.workbenches/foundation_ui_platforms/checks/desktop-chart-review/fixtures/pages.json");
     let rows: Vec<Category> = serde_json::from_str(source).expect("Read page views");
     let finding = format!("{} is the most visited page", rows[0].name);
@@ -147,9 +160,8 @@ pub(super) fn pages() -> Html {
         finding,
         note: "Right aligned: bars grow leftward",
     }
-    .render()
 }
-fn compact(value: u32) -> String {
+pub(super) fn compact(value: u32) -> String {
     let thousands = f64::from(value) / 1000.;
     match value {
         10_000.. => format!("{thousands:.0}K"),
@@ -234,11 +246,15 @@ impl Series {
                 _ => "solid-category solid-center",
             };
             let category = foundation_ui_runtime::html! {<Text id={format!("{key}-category")} class={category_class}>{category}</Text>};
-            categories.push(if horizontal {
-                foundation_ui_runtime::html! {<Stack class="solid-row">{category}</Stack>}
-            } else {
-                foundation_ui_runtime::html! {<Stack class="solid-column">{category}</Stack>}
-            });
+            categories.push(
+                if self.key == "bar-gradient-bottom" && !matches!(index, 0 | 4 | 7 | 11) {
+                    foundation_ui_runtime::html! {<Stack class="solid-column"/>}
+                } else if horizontal {
+                    foundation_ui_runtime::html! {<Stack class="solid-row">{category}</Stack>}
+                } else {
+                    foundation_ui_runtime::html! {<Stack class="solid-column">{category}</Stack>}
+                },
+            );
             let price = if regional { "$" } else { "" };
             let text = format!("{price}{}", compact(row.amount));
             let label = foundation_ui_runtime::html! {<Text id={format!("{key}-value")} class="solid-value">{text}</Text>};
@@ -273,4 +289,90 @@ impl Series {
         };
         foundation_ui_runtime::html! {<Stack width="100%">{parts}</Stack>}
     }
+}
+
+pub(super) fn shaded_products() -> Html {
+    let mut series = products_series();
+    let total = series.rows.iter().map(|row| row.amount).sum();
+    series.key = "bar-gradient-right";
+    series.origin = BarOrigin::Right;
+    series.shades = vec![0x1d4e_d8ff];
+    series.finding = format!("{} units across the catalogue", compact(total));
+    series.note = "The same shading on right-aligned bars";
+    series.render()
+}
+
+pub(super) fn shaded_pages() -> Html {
+    let mut series = pages_series();
+    let total = series.rows.iter().map(|row| row.amount).sum();
+    series.key = "bar-gradient-left";
+    series.origin = BarOrigin::Left;
+    series.shades = vec![0x3b82_f6ff];
+    series.finding = format!("{} views across the top five pages", compact(total));
+    series.note = "Horizontal bars shade top to bottom";
+    series.render()
+}
+pub(super) fn downloads() -> Html {
+    let rows = months(|m| m.downloads);
+    Series {
+        key: "bar-gradient-bottom",
+        title: "Downloads",
+        quantity: "Downloads",
+        period: "2025",
+        origin: BarOrigin::Bottom,
+        shades: vec![0x3b82_f6ff],
+        limit: 4000,
+        finding: trend(&rows),
+        rows,
+        note: "Shaded across the width, not along the length",
+    }
+    .render()
+}
+pub(super) fn refunds() -> Html {
+    let rows = months(|m| m.refunds);
+    Series {
+        key: "bar-gradient-top",
+        title: "Refunds",
+        quantity: "Refunds",
+        period: "2025",
+        origin: BarOrigin::Top,
+        shades: vec![0x1d4e_d8ff],
+        limit: 80,
+        finding: trend(&rows),
+        rows,
+        note: "The shading stays with the bar as it hangs",
+    }
+    .render()
+}
+pub(super) fn sessions() -> Html {
+    let rows = months(|m| m.sessions);
+    Series {
+        key: "bar-gradient-per-bar",
+        title: "Sessions",
+        quantity: "Sessions",
+        period: "2025",
+        origin: BarOrigin::Bottom,
+        shades: vec![0x2563_ebff],
+        limit: 80_000,
+        finding: trend(&rows),
+        rows,
+        note: "Fully rounded bars keep their shading",
+    }
+    .render()
+}
+pub(super) fn orders() -> Html {
+    let rows = months(|m| m.orders);
+    Series {
+        key: "bar-gradient-diagonal",
+        title: "Orders",
+        quantity: "Orders",
+        period: "2025",
+        origin: BarOrigin::Bottom,
+        shades: vec![0x93c5_fdff],
+        limit: 4000,
+        finding: trend(&rows),
+        rows,
+        note: "One diagonal gradient across all bars",
+    }
+    .render()
 }
