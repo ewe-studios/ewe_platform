@@ -3780,3 +3780,14 @@ This check verifies compilation. It sends no live requests.
 GitHub marks [#2810](https://github.com/ewe-studios/ewe_platform/issues/2810) and [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301) complete on 21 December 2026.
 Feature 15 still requires the root dependency check for #447.
 Feature 11 still requires a successful full master run.
+
+## Feature 17 public guide review
+
+On 21 December 2026, [pull request 3](https://github.com/ewe-studios/ewe-sandbox/pull/3) separates local setup from optional remote settings.
+The merged guide identifies the driver checks and links to the [task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md).
+Task recovery requires a preview operator.
+All 106 local references across seven pages pass.
+Browser checks cover direct links and the old task redirect at widths of 375 and 1280 pixels.
+These checks cover the source pages. They do not repeat the release tests.
+[Commit 76df5003](https://github.com/ewe-studios/ewe-sandbox/commit/76df5003ca6f1cfc6891dfe81b479aa48e568265) contains the merged guide.
+Verify the live pages after the [deployment run](https://github.com/ewe-studios/ewe-sandbox/actions/runs/50750201352) succeeds.

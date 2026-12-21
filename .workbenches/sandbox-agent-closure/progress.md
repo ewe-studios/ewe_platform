@@ -4,6 +4,7 @@
 
 | Assignment | Operation | Result | Next check |
 | --- | --- | --- | --- |
+| [92, Feature 17](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-17-public-guide-review) | Review the [merged setup and recovery guide](https://github.com/ewe-studios/ewe-sandbox/pull/3). | All 106 local references across seven pages pass. Browser checks pass at widths of 375 and 1280 pixels. | Verify the live pages after [deployment](https://github.com/ewe-studios/ewe-sandbox/actions/runs/50750201352). |
 | [Archive review](closure-checklist.md#current-acceptance-on-21-december-2026) | Compare the acceptance records with the signed release and owner decisions. | Move specifications 77, 83, 99 and 100 to the completed directory. Feature 08 of specification 100 stays deferred. | Keep specification 92 open for Features 11 and 15. |
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Check the Windows guest at `018ff716b`. | The [hosted Windows guest](https://github.com/ewe-studios/ewe_platform/actions/runs/50675851496/job/156387638608) passes. | Keep physical client verification separate. |
 | [92](../../.agentbench/sandbox-agent-closure/workers/acceptance_92.md) | Check nested lock files at `ebcc2d45f`. | The [planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/50678769709/job/156394466991) stops at the Cloudflare sandbox example. | All 46 local checks and the [hosted planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/50716375098/job/156498371042) pass at `dacd8047d`. |
