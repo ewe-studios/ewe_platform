@@ -882,3 +882,7 @@ Both windows use the same server. Continue the acceptance checks.
 ## 207 · active
 
 Check the live wheel fix and compare the selected page color.
+
+## 208 · active
+
+Attach the six desktop comparisons to the Carousel feature.

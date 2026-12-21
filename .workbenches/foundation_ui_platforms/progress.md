@@ -11,6 +11,8 @@ The shared Explorer server on port 8191 serves six Carousel examples. Each examp
 
 All 55 Carousel examples and the bounded navigation check pass in each desktop mode. The signed session and strict lint pass. Issue 2789 blocks the live scroll comparison.
 
+The wheel fix passes all 87 native checks and strict lint. Twelve local captures match the signed server captures in light and dark themes. Both desktop windows reconnect after the server restart.
+
 ## Calendar desktop on 20 December 2026
 
 The [Calendar audit](stories/37-calendar/plans/03-story.md#desktop-audit-for-issue-2781) covers three examples.

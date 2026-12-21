@@ -11,6 +11,8 @@ The description wraps when it shares a line with Back. Give it the width of the 
 
 The headless checks use a different input path. The live wheel driver dispatched an event while it still held the surface.
 
+Read the wheel position first. Release the surface before event dispatch because a handler can update the same surface. Use the selected button color for the current page.
+
 ## Calendar desktop on 20 December 2026
 
 Kit uses the host date. Supply 16 December 2026 for the reference checks. The travel preview uses a separate date.
