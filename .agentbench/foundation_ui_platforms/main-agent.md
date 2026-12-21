@@ -894,3 +894,7 @@ The other Explorer tests and package tests have assigned rework. Check the contr
 ## 210 · active
 
 All three inventories have assigned rework. The owner requests an automatic check for each specification.
+
+## 211 · active
+
+The hidden Carousel card has no bounds or focus in either mode. Both old tests pass incorrectly. Preserve the 56 cases in each mode. The Carousel driver correction, Chart audit and Button comparison continue.

@@ -1,5 +1,9 @@
 # Progress
 
+## Carousel opening on 21 December 2026
+
+The [hidden card check](stories/101-carousel/checks/04-acceptance/hidden-card.md) reproduces issue 2793 in both modes. The driver correction continues. Chart and Button have separate comparison assignments.
+
 ## Carousel desktop on 20 December 2026
 
 The [Carousel audit](stories/101-carousel/plans/03-story.md#desktop-audit-for-issue-2639) covers all six groups.

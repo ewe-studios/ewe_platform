@@ -1,5 +1,9 @@
 # Findings
 
+## Carousel opening on 21 December 2026
+
+A registered action can survive a hidden card. Measure the visible card before sending pointer input. Keep the same desktop session for the resulting checks.
+
 ## Carousel desktop on 20 December 2026
 
 The three-image preview has different controls from the six gallery groups. Keep its workflow tests separate.
