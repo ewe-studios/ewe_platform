@@ -1665,3 +1665,12 @@ Local and signed desktop checks pass in the simulator.
 - The preview check rejected a disabled update. The normal sequence reads seven, nine and seven visits.
 - [Coverage](stories/102-chart/checks/04-acceptance/coverage.tsv) maps 66 covered, 21 partial and nine missing gallery examples. The other three examples remain open.
 - Check the remaining painted node labels and ribbon changes separately.
+
+### Monthly chart amounts on 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) adds [three monthly pointer examples](stories/102-chart/checks/04-acceptance/check.md#monthly-revenue-and-net-cash-flow).
+- Both desktop modes rejected all three original readings. Revenue now uses the exact count. Cash flow keeps the sign and compact amount.
+- Verify February on the same revenue scale and compare the sign colors separately.
+- Ten monthly checks pass on macOS. Six check pointer text. Four recheck Replay and both annual guide formats.
+- The regular desktop and headless builds pass strict native Clippy with the guide correction in `d1228acbf`.
+- Strict Clippy also passes for the shared interface and Explorer. Keep the 25 annual regression checks separate.

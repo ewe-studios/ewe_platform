@@ -1415,3 +1415,9 @@ A keyboard guide identifies a node by name. Its name alone cannot verify the poi
 The painted guide originally returned only Automotive for both years. The mapped value now comes from each node.
 An unchanged radar plot also passes if Update does nothing.
 Check Tuesday before each comparison. Then compare both independent product profiles.
+
+### Monthly chart amounts on 21 December 2026
+
+The original bars reused their keyboard summaries as pointer text.
+This repeated each signed cash amount. It also omitted the year and the line break.
+Give each column a separate pointer reading. Keep the signed summary available for keyboard users.

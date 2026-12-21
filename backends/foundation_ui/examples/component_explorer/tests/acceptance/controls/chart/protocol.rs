@@ -275,16 +275,23 @@ pub(crate) struct GridInks {
     pub fills: Vec<u32>,
 }
 
-pub(crate) struct NodeTooltip {
+#[derive(Clone, Copy)]
+pub(crate) enum MonthlyReading {
+    JanuaryRevenue,
+    JanuaryNet,
+    JuneNet,
+}
+pub(crate) struct PaintedTooltip {
     pub text: Option<String>,
 }
 
 pub(crate) trait ChartPanel: ChartGallery {
+    fn point_to_column(&mut self, reading: MonthlyReading) -> Result<PaintedTooltip, String>;
     fn point_to_income(
         &mut self,
         report: AnnualReport,
         item: IncomeItem,
-    ) -> Result<NodeTooltip, String>;
+    ) -> Result<PaintedTooltip, String>;
     fn inspect_month(&mut self, example: Example) -> Result<MonthlyCard, String>;
     fn inspect_solid_card(&mut self, example: Example) -> Result<SolidCard, String>;
     fn inspect_prices(&mut self, example: Example) -> Result<Prices, String>;

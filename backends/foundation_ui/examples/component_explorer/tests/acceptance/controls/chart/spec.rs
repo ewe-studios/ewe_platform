@@ -52,6 +52,24 @@ pub(super) fn radar_summary_names_both_profiles<D: ChartPanel>(mut chart: Galler
     chart.then_the_radar_summary_names_both_profiles();
 }
 
+pub(super) fn january_revenue<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_point_to_january_revenue();
+    chart.then_i_read_january_revenue();
+}
+
+pub(super) fn january_cash_flow<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_point_to_january_net();
+    chart.then_i_read_january_surplus();
+}
+
+pub(super) fn june_cash_flow<D: ChartPanel>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_point_to_june_net();
+    chart.then_i_read_june_deficit();
+}
+
 pub(super) fn automotive_tooltip<D: ChartPanel>(mut chart: GallerySteps<D>, report: AnnualReport) {
     chart.given_i_open_the_chart_detail();
     chart.when_i_point_to_automotive(report);

@@ -1,12 +1,45 @@
 //! Read chart guides, compare values and restore the visits example.
 
-use super::protocol::{AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeItem, Input};
+use super::protocol::{
+    AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeItem, Input, MonthlyReading,
+};
 
 use super::protocol::{Guide, Layout, Preview, Profiles, Report, Signed, Styles};
 
 impl<D: ChartPanel> GallerySteps<D> {
+    fn point_to_column(&mut self, reading: MonthlyReading) {
+        self.tip = Some(
+            self.gallery
+                .point_to_column(reading)
+                .expect("Point inside the monthly column"),
+        );
+    }
+    pub(super) fn when_i_point_to_january_revenue(&mut self) {
+        self.point_to_column(MonthlyReading::JanuaryRevenue);
+    }
+    pub(super) fn when_i_point_to_january_net(&mut self) {
+        self.point_to_column(MonthlyReading::JanuaryNet);
+    }
+    pub(super) fn when_i_point_to_june_net(&mut self) {
+        self.point_to_column(MonthlyReading::JuneNet);
+    }
+
+    fn check_tooltip(&self, expected: &str) {
+        let observed = self.tip.as_ref().expect("Read the tooltip");
+        assert_eq!(observed.text.as_deref(), Some(expected));
+    }
+    pub(super) fn then_i_read_january_revenue(&self) {
+        self.check_tooltip("Jan\nRevenue 38400");
+    }
+    pub(super) fn then_i_read_january_surplus(&self) {
+        self.check_tooltip("Jan 2025\nNet $9.0K");
+    }
+    pub(super) fn then_i_read_june_deficit(&self) {
+        self.check_tooltip("Jun 2025\nNet -$900");
+    }
+
     pub(super) fn when_i_point_to_automotive(&mut self, report: AnnualReport) {
-        self.income = Some(
+        self.tip = Some(
             self.gallery
                 .point_to_income(report, IncomeItem::Automotive)
                 .expect("Point to the Automotive node"),
@@ -14,12 +47,11 @@ impl<D: ChartPanel> GallerySteps<D> {
     }
 
     pub(super) fn then_i_read_the_automotive_amount(&self, report: AnnualReport) {
-        let observed = self.income.as_ref().expect("Read the income tooltip");
         let expected = match report {
             AnnualReport::Year2025 => "Automotive $82.06B",
             AnnualReport::Year2024 => "Automotive\n$87.60B",
         };
-        assert_eq!(observed.text.as_deref(), Some(expected));
+        self.check_tooltip(expected);
     }
 
     pub(super) fn given_i_open_the_chart_detail(&mut self) {
@@ -251,7 +283,7 @@ pub(crate) struct GallerySteps<D> {
     grid_palettes: Option<[super::protocol::GridPalette; 2]>,
     radar: Option<super::protocol::RadarCard>,
     signed: Option<Signed>,
-    income: Option<super::protocol::NodeTooltip>,
+    tip: Option<super::protocol::PaintedTooltip>,
     preview: Option<Preview>,
 }
 
@@ -277,7 +309,7 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             radar: None,
             grid_palettes: None,
             signed: None,
-            income: None,
+            tip: None,
             preview: None,
         }
     }

@@ -46,14 +46,14 @@ Use the keyboard summary as a separate reading.
 The [coverage table](coverage.tsv) maps 96 gallery examples and three base or styling examples.
 The first two line columns refer to the named feature document.
 Test paths start in `tests/acceptance/controls/chart` under the Explorer example.
-The published column uses revision `896a9d570`. The working column names scenarios after [issue 2856](https://github.com/ewe-studios/ewe_platform/issues/2856).
+The published column uses revision `896a9d570`. The working column includes [annual guides](annual-guides.md) and monthly pointer readings.
 This comparison checks source assertions. It does not record passing tests.
 
 | Working gallery mapping | Examples |
 | --- | ---: |
-| Covered | 66 |
-| Partial | 21 |
-| Missing | 9 |
+| Covered | 69 |
+| Partial | 20 |
+| Missing | 7 |
 
 The base and styling examples add two partial checks and one missing check.
 See the [two annual tooltips and preview independence](annual-guides.md).
@@ -78,3 +78,18 @@ The [price checks](prices.md) cover the intraday trace and all four daily candle
 See the [six dimensions and 24 radar tooltips](radar.md).
 
 See the [seven monthly examples and the two revenue comparisons](monthly-lines.md).
+
+## Monthly Revenue and Net Cash Flow
+
+See the [monthly amounts](values.md#monthly-metrics) and [pointer examples](../../features/03-story.md#scenarios).
+Run each case in both desktop modes.
+Point inside the indicated column. Compare the two painted lines exactly.
+The signed summary retains the full amounts. The pointer uses the compact amount.
+
+| Scenario | Column | First line | Second line |
+| --- | --- | --- | --- |
+| `january_revenue` | Monthly Revenue, January | Jan | Revenue 38400 |
+| `january_cash_flow` | Net Cash Flow, January | Jan 2025 | Net $9.0K |
+| `june_cash_flow` | Net Cash Flow, June | Jun 2025 | Net -$900 |
+
+Check bar colors and the February scale separately.

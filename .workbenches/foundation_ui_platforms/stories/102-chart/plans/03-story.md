@@ -254,3 +254,17 @@ and [Kit formatting](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc
 4. Check one line for 2025 and two for 2024. Keep the growth percentage outside both tooltips.
 5. Use node amounts from the original statements. Keep keyboard flow labels and summaries intact.
 6. Verify both desktop modes. Reconcile the coverage table with current checks and identify remaining gaps.
+
+## Read monthly bar amounts on 21 December 2026
+
+Continue [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
+Use the [pointer examples](../features/03-story.md#scenarios) and [monthly amounts](../checks/04-acceptance/values.md#monthly-metrics).
+Compare [Monthly Revenue](../../../design/explorer-review/reference/light/13-chart-page3.jpg)
+and [Net Cash Flow](../../../design/explorer-review/reference/light/13-chart-page7.jpg).
+Use the Kit [revenue definition](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L803-L820)
+and [net amount format](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L954-L977).
+
+1. Point inside the January revenue bar. Check both lines with the unrounded amount.
+2. In a separate example, point inside the January surplus and then the June deficit.
+3. Check each month, year, sign and formatted amount. Keep keyboard readings and the annual total intact.
+4. Repeat on both desktop delivery paths. Recheck Replay and record the remaining visual differences.

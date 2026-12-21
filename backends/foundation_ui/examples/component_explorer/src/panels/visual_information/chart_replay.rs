@@ -98,6 +98,7 @@ pub(super) fn monthly(key: &str) -> Html {
         _ => unreachable!("The three monthly cards have a registered series"),
     };
     let id = format!("chart-{key}");
+    let mut tooltips = Vec::new();
     let values = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ]
@@ -114,16 +115,31 @@ pub(super) fn monthly(key: &str) -> Html {
         } else {
             month.to_owned()
         };
-        BarValue::new(
-            format!("{id}-{}", month.to_ascii_lowercase()),
-            caption,
-            amount,
-        )
+        let name = format!("{id}-{}", month.to_ascii_lowercase());
+        let reading = match key {
+            "bar" => Some(format!("{month}\nRevenue {amount}")),
+            "bar-negative" => {
+                let absolute =
+                    u32::try_from(amount.unsigned_abs()).expect("Monthly net fits a 32-bit amount");
+                let magnitude = super::solid_bars::compact(absolute);
+                let sign = if amount < 0 { "-" } else { "" };
+                Some(format!("{month} 2025\nNet {sign}${magnitude}"))
+            }
+            _ => None,
+        };
+        if let Some(text) = reading {
+            let tooltip = foundation_ui_runtime::html! {
+                <Text id={format!("{name}-tooltip")}>{text}</Text>
+            };
+            tooltips.push(tooltip);
+        }
+        BarValue::new(name, caption, amount)
     })
     .collect::<Vec<_>>();
     let mut sample = BarChart::new(id.clone(), format!("{id}-summary"), title)
         .with_style(BarOrigin::Bottom, BarFill::Solid, key == "bar-rounded")
         .render(&values);
+    sample.children.extend(tooltips);
     if key == "bar-negative" {
         let net = values
             .iter()

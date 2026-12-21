@@ -4,11 +4,12 @@ use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use gpui::{Pixels, Point};
 
 use crate::chart::protocol::{
-    AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeItem, Input, Margins, Preview,
+    AnnualReport, ChartPanel, Example, Flow, GuideKey, IncomeItem, Input, Margins, MonthlyReading,
+    PaintedTooltip, Preview,
 };
 use crate::chart::protocol::{Baseline, Guide, Profiles, Signed};
 use crate::chart_desktop::reveal;
-use crate::simulated_chart::{flow_name, node_name, plot_name, summary_name};
+use crate::simulated_chart::{example_name, flow_name, node_name, plot_name, summary_name};
 
 #[derive(Clone, Copy)]
 pub(crate) enum Viewport {
@@ -134,30 +135,53 @@ mod radar;
 mod round;
 mod solid;
 mod visitors;
-impl ChartPanel for SimulatedChart {
-    fn point_to_income(
+impl SimulatedChart {
+    fn point_inside_mark(
         &mut self,
-        report: AnnualReport,
-        item: IncomeItem,
-    ) -> Result<crate::chart::protocol::NodeTooltip, String> {
-        let example = Example::Annual(report);
+        example: Example,
+        mark: &str,
+    ) -> Result<PaintedTooltip, String> {
         if !self.reveal_plot(example)? {
-            return Err(format!("Cannot expose the {report:?} plot"));
+            return Err(format!("Cannot expose {example:?}"));
         }
         let plot = plot_name(example);
         let points = self
             .host
-            .plot_mark_points(&plot, &node_name(report, item))
-            .ok_or("Missing income rectangle")?;
-        let [a, _, b, ..] = points.as_slice() else {
-            return Err("Incomplete income rectangle".into());
-        };
+            .plot_mark_points(&plot, mark)
+            .ok_or_else(|| format!("Missing mark {mark}"))?;
+        let start = points.first().ok_or("Empty mark")?;
+        let (mut left, mut right, mut top, mut bottom) = (start.x, start.x, start.y, start.y);
+        for p in &points {
+            left = left.min(p.x);
+            right = right.max(p.x);
+            top = top.min(p.y);
+            bottom = bottom.max(p.y);
+        }
         self.host
-            .pointer_hover(gpui::point((a.x + b.x) / 2., (a.y + b.y) / 2.));
+            .pointer_hover(gpui::point((left + right) / 2., (top + bottom) / 2.));
         self.host.surface_error().map_or(Ok(()), Err)?;
-        Ok(crate::chart::protocol::NodeTooltip {
+        Ok(PaintedTooltip {
             text: self.host.painted_plot_tooltip(&plot),
         })
+    }
+}
+
+impl ChartPanel for SimulatedChart {
+    fn point_to_column(&mut self, reading: MonthlyReading) -> Result<PaintedTooltip, String> {
+        let (chart, month) = match reading {
+            MonthlyReading::JanuaryRevenue => (Example::Bar, "jan"),
+            MonthlyReading::JanuaryNet => (Example::NegativeBar, "jan"),
+            MonthlyReading::JuneNet => (Example::NegativeBar, "jun"),
+        };
+        self.point_inside_mark(chart, &format!("chart-{}-{month}", example_name(chart)))
+    }
+
+    fn point_to_income(
+        &mut self,
+        report: AnnualReport,
+        item: IncomeItem,
+    ) -> Result<PaintedTooltip, String> {
+        self.point_inside_mark(Example::Annual(report), &node_name(report, item))
     }
 
     fn inspect_month(
