@@ -59,11 +59,12 @@ on:
         required: false
         default: "all"
 
-# A new push to a pull request cancels the old run of that pull request. Runs on
-# master, the nightly schedule and manual runs queue and never cancel each other.
+# Keep one active master run and up to 100 pending runs.
+# A later push must preserve pending full audits. Pull requests replace superseded runs.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  queue: ${{ github.ref == 'refs/heads/master' && github.event_name != 'pull_request' && 'max' || 'single' }}
 
 permissions:
   contents: read
