@@ -2116,3 +2116,15 @@ Tree `7c656e5cd9fa` includes the viewport change and the comparison inset checks
 All five previous cases and `revenue_scale` passed in local and signed delivery. All twelve checks ran.
 The arrow keeps a six-point gap. The left inset measures 17 points where both full side insets fit.
 Strict Clippy passed again. Cargo reported the unused workspace dependency `foundation_deployment_aws`.
+
+### Story 102 — Align the regional legend (#2883)
+
+The [regional example](stories/102-chart/features/03-story.md#L744) needs the same key order after [resize](stories/102-chart/features/03-story.md#L851).
+At the reference width, both earlier desktop checks reported four keys above one.
+The first swatch started one point after the heading. The bottom key still cleared the plot by 21.5 points.
+The [plan](stories/102-chart/plans/03-story.md) gives the source spacing and the expected rows.
+
+Tree `dbae9ce52` passed `narrow_the_gallery` and `solid_regional_bars` in local and signed delivery.
+At both widths the first row has three keys. The second row has two keys.
+The reference gap is within three points of 40. At 608 points, the first row clears the period.
+All names and swatches clear the plot. The reference plot keeps its 210-point height.

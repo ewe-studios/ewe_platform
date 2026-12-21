@@ -986,9 +986,16 @@ pub(crate) struct ComparisonArrow {
     pub right_inset: f32,
 }
 #[derive(Debug)]
+pub(crate) struct RegionalKeys {
+    pub rows: Vec<usize>,
+    pub plot_gap: f32,
+    pub heading_gap: f32,
+    pub period_gap: f32,
+}
+#[derive(Debug)]
 pub(crate) struct LabelSet {
     pub comparison_arrow: Option<ComparisonArrow>,
-    pub regional_key_gap: Option<f32>,
+    pub regional_keys: Option<RegionalKeys>,
     pub plot_top: f32,
     pub footer_tops: [f32; 2],
     pub plot_height: f32,

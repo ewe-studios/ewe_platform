@@ -2,7 +2,7 @@
 use super::{example_name, SimulatedChart};
 use crate::chart::protocol::{
     ChartGeometry, ChartLabel, ComparisonArrow, Detail, Example, GalleryWidth, LabelSet, Layout,
-    PageSize, Reflow, Typeset,
+    PageSize, Reflow, RegionalKeys, Typeset,
 };
 
 fn detail(name: &str) -> Option<Detail> {
@@ -34,6 +34,35 @@ fn detail(name: &str) -> Option<Detail> {
 }
 
 impl SimulatedChart {
+    fn regional_keys(&self, root: &str) -> Result<RegionalKeys, String> {
+        let bounds = |suffix: &str| {
+            self.host
+                .named_bounds(&format!("{root}-{suffix}"))
+                .ok_or_else(|| format!("Missing regional {suffix}"))
+        };
+        let first = bounds("0-swatch")?;
+        let plot = bounds("plot")?;
+        let mut plot_gap = f32::INFINITY;
+        let mut rows = Vec::<usize>::new();
+        let mut row_top = None;
+        for index in 0..5 {
+            let swatch = bounds(&format!("{index}-swatch"))?;
+            let label = bounds(&format!("{index}-label"))?;
+            plot_gap = plot_gap.min(f32::from(plot.top() - swatch.bottom().max(label.bottom())));
+            if row_top != Some(swatch.top()) {
+                rows.push(1);
+                row_top = Some(swatch.top());
+            } else if let Some(count) = rows.last_mut() {
+                *count += 1;
+            }
+        }
+        Ok(RegionalKeys {
+            rows,
+            plot_gap,
+            heading_gap: (first.left() - bounds("heading")?.right()).into(),
+            period_gap: (bounds("0-label")?.top() - bounds("period")?.bottom()).into(),
+        })
+    }
     fn typeset(&self, name: &str) -> Option<Typeset> {
         let layout = self.host.named_label_layout(name)?;
         let lines = layout.line_layouts();
@@ -156,18 +185,8 @@ impl Reflow for SimulatedChart {
                 .host
                 .named_bounds(&format!("{root}-card"))
                 .ok_or("Missing chart card")?;
-            let regional_key_gap = if example == Example::RegionalBars {
-                let mut gap = f32::INFINITY;
-                for index in 0..5 {
-                    for suffix in ["swatch", "label"] {
-                        let key = self
-                            .host
-                            .named_bounds(&format!("{root}-{index}-{suffix}"))
-                            .ok_or("Missing regional legend item")?;
-                        gap = gap.min(f32::from(plot.top() - key.bottom()));
-                    }
-                }
-                Some(gap)
+            let regional_keys = if example == Example::RegionalBars {
+                Some(self.regional_keys(&root)?)
             } else {
                 None
             };
@@ -186,7 +205,7 @@ impl Reflow for SimulatedChart {
                 None
             };
             readings.push(LabelSet {
-                regional_key_gap,
+                regional_keys,
                 comparison_arrow,
                 plot_top: (plot.top() - frame.top()).into(),
                 footer_tops: [

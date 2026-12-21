@@ -1817,3 +1817,12 @@ The comparison text fits alone. Include the gap and the arrow before calculating
 
 The desktop detail renderer reached 104 lines. Seven components use the same keyboard focus style.
 Select that style in `desktop_viewport_class` and keep focus and scroll behavior in the renderer.
+
+### Story 102 — Measure the regional key rows (#2883)
+
+Checking the bottom of the legend detects a collision with the plot. It misses crowding beside the heading.
+At the reference width, four keys fitted beside the heading with only one point to spare.
+The [Kit source](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L403-L419) sets separate gaps inside a key and between keys.
+Use six points between a swatch and its name. Use twelve points between keys.
+Two 16-point lines and one 12-point gap fit the 44-point space below the period on narrow cards.
+The regional text style leaves pie legends unchanged.

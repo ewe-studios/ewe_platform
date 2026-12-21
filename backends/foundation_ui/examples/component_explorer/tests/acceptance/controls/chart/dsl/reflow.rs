@@ -61,7 +61,11 @@ fn check_labels(card: &LabelSet) {
         );
     }
     if card.example == Some(Example::RegionalBars) {
-        let gap = card.regional_key_gap.expect("Read the regional keys");
+        let gap = card
+            .regional_keys
+            .as_ref()
+            .expect("Read the regional keys")
+            .plot_gap;
         assert!(
             gap >= 0.,
             "Regional legend crosses the plot by {} points",
@@ -156,6 +160,10 @@ impl<D: Reflow> GallerySteps<D> {
     }
     pub(in crate::chart) fn then_the_plots_retain_the_reference_heights(&self) {
         for set in &self.narrow_labels {
+            if let Some(keys) = &set.regional_keys {
+                assert_eq!(keys.rows, [3, 2], "{keys:?}");
+                assert!((keys.heading_gap - 40.).abs() <= 3., "{keys:?}");
+            }
             if matches!(set.example, Some(Example::Annual(_))) {
                 assert!(
                     (set.plot_top - 70.).abs() <= 0.5,
@@ -222,6 +230,14 @@ impl<D: Reflow> GallerySteps<D> {
     pub(in crate::chart) fn then_the_legends_and_dates_remain_inside_their_cards(&self) {
         let (wide, before) = self.wide_page.as_ref().expect("Read the wide page");
         let after = &self.narrow_labels;
+        if (self.cards.as_ref().expect("Read the page").panel_width - 608.).abs() < 0.5 {
+            let keys = after
+                .iter()
+                .find_map(|card| card.regional_keys.as_ref())
+                .expect("Read the regional keys");
+            assert_eq!(keys.rows, [3, 2], "{keys:?}");
+            assert!(keys.period_gap >= 0., "{keys:?}");
+        }
         assert_eq!(wide.cards.iter().map(|card| card.row_size).max(), Some(4));
         assert_eq!(before.len(), 38);
         assert_eq!(after.len(), before.len());

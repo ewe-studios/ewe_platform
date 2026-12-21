@@ -766,3 +766,12 @@ See the [radar travel example](../../114-radar-chart/plans/03-story.md#follow-ea
 7. Measure painted dots, borders and rings before, during and after each move. Check both themes and reduced motion.
 8. Keep time, pointer input, frame capture and drawing measurements in the driver. Use only named steps in the scenarios.
 9. Confirm that the previous build fails the marker checks. Capture the corrected examples in a separate window.
+
+### Match the regional key rows (#2883)
+
+The [Kit legend](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L403-L419) uses 12 points between keys and six within each key.
+The [reference](../../../design/explorer-review/reference/light/13-chart-page3.jpg) places three keys above two.
+Compare the Mac captures `leg.png` and `first01.png` for tree `7c656e5cd`.
+At the reference width, leave about 40 points from the heading to the first key.
+At 608 points, keep both rows below the title and period. Keep all five names above the plot.
+Use 16-point text lines in the regional key. Keep the two rows within 44 points.

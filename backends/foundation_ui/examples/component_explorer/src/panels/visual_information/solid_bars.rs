@@ -208,7 +208,7 @@ impl Series {
         let period = self.period.to_owned();
         let legend = regional.then(|| {
             let items = self.rows.iter().enumerate()
-                .map(|(index,row)|legend_item(&id,index,&row.name))
+                .map(|(index,row)|legend_item(&id,index,&row.name,"round-key regional-key"))
                 .collect::<Vec<_>>();
             foundation_ui_runtime::html! {<Stack axis="horizontal" class="solid-legend">{items}</Stack>}
         });

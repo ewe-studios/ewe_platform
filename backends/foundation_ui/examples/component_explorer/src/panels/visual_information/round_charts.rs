@@ -76,11 +76,11 @@ fn chart(key: &str, id: &str, title: &'static str) -> PieChart {
     .expect("Valid ring dimensions")
 }
 
-pub(super) fn legend_item(id: &str, index: usize, label: &str) -> Html {
+pub(super) fn legend_item(id: &str, index: usize, label: &str, label_class: &str) -> Html {
     foundation_ui_runtime::html! {
     <Stack axis="horizontal" align="center" spacing="6" class="round-item">
     <Stack id={format!("{id}-{index}-swatch")} class={format!("visitor-swatch round-ink-{index}")}/>
-    <Text id={format!("{id}-{index}-label")} class="round-key">{label.to_owned()}</Text>
+    <Text id={format!("{id}-{index}-label")} class={label_class.to_owned()}>{label.to_owned()}</Text>
     </Stack>}
 }
 
@@ -133,7 +133,7 @@ fn round(
             };
             foundation_ui_runtime::html! {<Stack axis="horizontal" class={position}>{contents}</Stack>}
         } else {
-            legend_item(&id, index, &row.name)
+            legend_item(&id, index, &row.name, "round-key")
         };
         labels.push(label);
     }
