@@ -151,8 +151,6 @@ mod sidebar;
 mod sidebar_integration;
 #[path = "../infra/simulated_alert_dialog.rs"]
 mod simulated_alert_dialog;
-#[path = "../infra/simulated_avatar.rs"]
-mod simulated_avatar;
 #[path = "../infra/simulated_badge.rs"]
 mod simulated_badge;
 #[path = "../infra/simulated_breadcrumb.rs"]

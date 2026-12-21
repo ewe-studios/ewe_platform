@@ -95,6 +95,10 @@ The Avatar detail exposes Size. The editable preview owns the failed portrait ac
 The editable Inbox changes the unread count. The six fixed examples use one Size menu.
 Kit supplies only one light Medium image. The other sizes require the source measurements.
 
+## Avatar acceptance on 21 December 2026
+
+A registered action can open Avatar while the card stays hidden. Select Visuals and click the visible gallery link. Check the destination title.
+
 ## Avatar desktop on 20 December 2026
 
 The full catalogue places Remove outside the viewport. Select Visuals before the pointer test.
