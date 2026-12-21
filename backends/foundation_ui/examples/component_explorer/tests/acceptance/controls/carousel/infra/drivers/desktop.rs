@@ -1,10 +1,57 @@
 //! Mount a fresh catalog, send desktop input, and report rendered values.
-use crate::carousel::protocol::{Gallery, Icon, Item, Rect, Section};
+use self::Item::*;
+use crate::carousel::protocol::*;
 use foundation_ui_native::desktop::{px, HeadlessDesktop};
 use gpui::{point, Bounds, Pixels, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
 use std::time::Duration;
 
 pub(in crate::carousel) struct Desktop(HeadlessDesktop);
+
+#[derive(Clone, Copy, Debug)]
+enum Item {
+    Catalog,
+    Carousel,
+    CardTitle,
+    Title,
+    Intro,
+    Size,
+    SizeChoice(&'static str),
+    SectionTitle(Section),
+    Caption(Section),
+    Frame(Section),
+    Details,
+    Track(Section),
+    Slide(Section, u8),
+    Numeral(Section, u8),
+    Arrow(Section, bool),
+    Page(Section, u8),
+    ProjectTip,
+    First,
+    Last,
+    SelectionReport,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+impl Rect {
+    pub fn right(self) -> f32 {
+        self.x + self.width
+    }
+    pub fn bottom(self) -> f32 {
+        self.y + self.height
+    }
+    pub fn center_x(self) -> f32 {
+        self.x + self.width / 2.
+    }
+    pub fn center_y(self) -> f32 {
+        self.y + self.height / 2.
+    }
+}
 
 impl Section {
     fn id(self) -> &'static str {
@@ -27,10 +74,10 @@ impl Item {
             Self::Title => "panel-title".into(),
             Self::Intro => "panel-description".into(),
             Self::Size => "story-size".into(),
-            Self::Option(size) => format!("carousel-size-{}", size.to_lowercase()),
+            Self::SizeChoice(size) => format!("carousel-size-{}", size.to_lowercase()),
             Self::Details => "panel-detail-scroll".into(),
             Self::Frame(s) => format!("{}-frame", s.id()),
-            Self::Heading(s) => format!("{}-title", s.id()),
+            Self::SectionTitle(s) => format!("{}-title", s.id()),
             Self::Caption(s) => format!("{}-description", s.id()),
             Self::Track(s) => s.id().into(),
             Self::Slide(s, i) => format!("{}-slide-{i}", s.id()),
@@ -40,7 +87,7 @@ impl Item {
             Self::ProjectTip => "carousel-custom-controls-next-tooltip".into(),
             Self::First => "controlled-first".into(),
             Self::Last => "controlled-last".into(),
-            Self::Report => "carousel-controlled-report".into(),
+            Self::SelectionReport => "carousel-controlled-report".into(),
         }
     }
 }
@@ -73,7 +120,7 @@ impl Desktop {
         [from, point(from.x - frame.size.width * fraction, from.y)]
     }
 }
-impl Gallery for Desktop {
+impl Desktop {
     fn bounds(&self, item: Item) -> Option<Rect> {
         self.0.named_bounds(&item.name()).map(|r| Rect {
             x: r.left().into(),
@@ -223,5 +270,351 @@ impl Gallery for Desktop {
             }
         }
         positions
+    }
+}
+impl Desktop {
+    fn area(&self, item: Item) -> Rect {
+        self.bounds(item)
+            .filter(|r| r.width > 0. && r.height > 0.)
+            .unwrap_or_else(|| panic!("Cannot measure {item:?}"))
+    }
+
+    fn in_view(&mut self, item: Item, area: Item) -> bool {
+        if self.bounds(item).is_none() {
+            return false;
+        }
+        self.reveal(item, area);
+        self.measure(area).contains(&self.measure(item).center())
+    }
+
+    fn visit(&mut self, item: Item) {
+        self.in_view(item, Details)
+            .then_some(())
+            .expect("Cannot reach the named control");
+    }
+
+    fn choose(&mut self, item: Item) {
+        self.visit(item);
+        self.tap(item);
+    }
+
+    fn keyboard(&mut self, item: Item, key: &str) {
+        self.visit(item);
+        self.focus(item)
+            .then_some(())
+            .expect("Cannot direct keyboard input to the named control");
+        self.key(key);
+    }
+
+    fn introduction(&mut self) -> Introduction {
+        let mut bottom = self.area(Size).bottom();
+        let examples = SECTIONS
+            .into_iter()
+            .map(|s| {
+                let title = self.area(SectionTitle(s));
+                let caption = self.area(Caption(s));
+                let frame = self.area(Frame(s));
+                let track = self.area(Track(s));
+                let title_gap = title.y - bottom;
+                bottom = frame.bottom();
+                crate::carousel::protocol::Heading {
+                    title: self.text(SectionTitle(s)),
+                    description: self.text(Caption(s)),
+                    title_gap,
+                    description_gap: caption.y - title.bottom(),
+                    example_gap: frame.y - caption.bottom(),
+                    indent: caption.x - title.x,
+                    left: frame.x,
+                    top: frame.y,
+                    width: frame.width,
+                    height: frame.height,
+                    slides_start: (track.x, track.y),
+                }
+            })
+            .collect();
+        Introduction {
+            title: self.text(Title),
+            description: self.text(Intro),
+            size: self.text(Size),
+            examples,
+        }
+    }
+
+    fn cards(&mut self, s: Section) -> Vec<Card> {
+        let view = self.area(Track(s));
+        (1..=u8::MAX)
+            .map_while(|i| self.bounds(Slide(s, i)).map(|r| (i, r)))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .filter(|(_, r)| {
+                r.right() > view.x
+                    && r.x < view.right()
+                    && r.bottom() > view.y
+                    && r.y < view.bottom()
+            })
+            .map(|(i, r)| {
+                let caption = self.area(Numeral(s, i));
+                Card {
+                    number: i,
+                    caption: self.text(Numeral(s, i)),
+                    across: r.x - view.x,
+                    down: r.y - view.y,
+                    width: r.width,
+                    height: r.height,
+                    caption_offset: (
+                        caption.center_x() - r.center_x(),
+                        caption.center_y() - r.center_y(),
+                    ),
+                }
+            })
+            .collect()
+    }
+
+    fn direction(&mut self, s: Section, next: bool, view: Rect) -> Direction {
+        let item = Arrow(s, next);
+        let r = self.area(item);
+        let (offset, separation) = if s == Section::Vertical {
+            (
+                r.center_x() - view.center_x(),
+                if next {
+                    r.y - view.bottom()
+                } else {
+                    view.y - r.bottom()
+                },
+            )
+        } else {
+            (
+                r.center_y() - view.center_y(),
+                if next {
+                    r.x - view.right()
+                } else {
+                    view.x - r.right()
+                },
+            )
+        };
+        Direction {
+            available: self.0.named_enabled(&item.name()),
+            icon: self.icon(s, next),
+            caption: self.0.named_text(&item.name()),
+            inset: self.0.named_horizontal_padding(&item.name()).map(f32::from),
+            width: r.width,
+            height: r.height,
+            separation,
+            offset,
+        }
+    }
+
+    fn pages(&mut self, s: Section, view: Rect) -> Vec<PageChoice> {
+        (1..=u8::MAX)
+            .map_while(|i| {
+                let item = Page(s, i);
+                let r = self.bounds(item)?;
+                Some(PageChoice {
+                    label: Label {
+                        text: self.text(item),
+                        height: r.height,
+                    },
+                    width: r.width,
+                    selected: self.selected(item),
+                    separation: r.y - view.bottom(),
+                    offset: r.center_x() - view.center_x(),
+                })
+            })
+            .collect()
+    }
+
+    fn report(&mut self, view: Rect) -> Option<crate::carousel::protocol::Report> {
+        let report = self.bounds(SelectionReport)?;
+        let mut edge = report.right();
+        let commands = [First, Last]
+            .into_iter()
+            .map(|item| {
+                let r = self.area(item);
+                let gap = r.x - edge;
+                edge = r.right();
+                (
+                    Label {
+                        text: self.text(item),
+                        height: r.height,
+                    },
+                    gap,
+                    r.center_y() - report.center_y(),
+                )
+            })
+            .collect();
+        Some(crate::carousel::protocol::Report {
+            text: self.text(SelectionReport),
+            gap: report.y - view.bottom(),
+            commands,
+        })
+    }
+
+    fn drag(&mut self, s: Section, fraction: f32) -> Effect {
+        let view = self.area(Track(s));
+        let current = self
+            .cards(s)
+            .first()
+            .expect("Find slide under pointer")
+            .number;
+        self.start_drag(s, fraction);
+        let offset = self.area(Slide(s, current)).x - view.x;
+        self.release_drag(s, fraction);
+        Effect::Travel {
+            direction: if offset < 0. {
+                TravelDirection::Left
+            } else {
+                TravelDirection::Right
+            },
+            distance: offset.abs(),
+        }
+    }
+
+    fn perform(&mut self, s: Section, action: Navigation) -> Effect {
+        use Navigation as N;
+        self.visit(Track(s));
+        match action {
+            N::Page(i) => self.choose(Page(s, i)),
+            N::Next | N::Previous => self.choose(Arrow(s, matches!(action, N::Next))),
+            N::TryPrevious | N::TryNext => {
+                let arrow = Arrow(s, matches!(action, N::TryNext));
+                self.choose(arrow);
+                return Effect::Attempt {
+                    keyboard_accepted: self.enter(arrow),
+                };
+            }
+            N::First => self.choose(First),
+            N::Last => self.choose(Last),
+            N::Left => self.keyboard(Track(s), "left"),
+            N::Right => self.keyboard(Track(s), "right"),
+            N::Down => self.keyboard(Track(s), "down"),
+            N::Up => self.keyboard(Track(s), "up"),
+            N::Home => self.keyboard(Track(s), "home"),
+            N::End => self.keyboard(Track(s), "end"),
+            N::NextThenLeft => {
+                self.focus(Size)
+                    .then_some(())
+                    .expect("Cannot start outside the group");
+                self.choose(Arrow(s, true));
+                let cards = self.cards(s);
+                self.key("left");
+                return Effect::PointerSelection(cards);
+            }
+            N::NextWithSpace => {
+                let item = Arrow(s, true);
+                self.keyboard(item, "space");
+                return Effect::FocusRetained(self.focused(item));
+            }
+            N::InspectForward => {
+                let item = Arrow(s, true);
+                self.hover(item);
+                return Effect::Hint(self.text(ProjectTip), self.text(item));
+            }
+            N::DragLeft(percent) => return self.drag(s, f32::from(percent) / 100.),
+            N::DragRight(percent) => return self.drag(s, -f32::from(percent) / 100.),
+            N::DiagonalDrag => self.drag_diagonally(s),
+            N::WheelPair => self.wheel_pair(s),
+            N::SwipeDown => {
+                let top = self.area(Track(s)).y;
+                let mut offsets = self.swipe(s, false);
+                offsets.push(self.area(Track(s)).y);
+                return Effect::PageMovement(offsets.into_iter().map(|y| top - y).collect());
+            }
+            N::CancelSwipe => {
+                let view = self.area(Track(s));
+                let progress = self
+                    .swipe(s, true)
+                    .into_iter()
+                    .map(|x| view.center_x() - x)
+                    .collect();
+                return Effect::Cancellation {
+                    progress,
+                    page_movement: view.y - self.area(Track(s)).y,
+                };
+            }
+        }
+        Effect::Navigation
+    }
+    fn selection(&mut self) -> Selection {
+        Selection {
+            caption: self.text(Size),
+            menu_visible: self.0.named_bounds("carousel-size-menu").is_some(),
+        }
+    }
+}
+impl Gallery for Desktop {
+    fn in_gallery(&self) -> bool {
+        self.bounds(Catalog)
+            .is_some_and(|r| r.width > 0. && r.height > 0.)
+            && self.bounds(Details).is_none()
+    }
+    fn open_carousel(&mut self) -> Option<(String, Introduction)> {
+        if !self.in_view(Carousel, Catalog) {
+            return None;
+        }
+        let name = self.text(CardTitle);
+        self.tap(Carousel);
+        self.bounds(Details)?;
+        Some((name, self.introduction()))
+    }
+    fn example(&mut self, section: Section) -> Example {
+        let focus_before = self.0.focused_name();
+        self.visit(Track(section));
+        let view = self.area(Track(section));
+        Example {
+            section,
+            centered_by: view.center_x() - self.area(Details).center_x(),
+            width: view.width,
+            height: view.height,
+            cards: self.cards(section),
+            directions: [false, true].map(|next| self.direction(section, next, view)),
+            accessible_names: if section == Section::Custom {
+                self.accessible_buttons()
+            } else {
+                Vec::new()
+            },
+            choices: self.pages(section, view),
+            report: if section == Section::Controlled {
+                self.report(view)
+            } else {
+                None
+            },
+            focus_unchanged: focus_before == self.0.focused_name(),
+        }
+    }
+    fn navigate(&mut self, section: Section, action: Navigation) -> Visit {
+        let effect = self.perform(section, action);
+        Visit {
+            effect,
+            example: self.example(section),
+        }
+    }
+    fn size_options(&mut self) -> SizeMenu {
+        let current = self.text(Size);
+        self.choose(Size);
+        let mut prior = None;
+        let options = ["XSmall", "Small", "Medium", "Large"]
+            .into_iter()
+            .map(|name| {
+                let item = SizeChoice(name);
+                let r = self.area(item);
+                let gap = prior.map(|y: f32| r.y - y);
+                prior = Some(r.bottom());
+                Choice {
+                    name: self.text(item),
+                    selected: self.selected(item),
+                    mark: self.mark(item),
+                    gap,
+                }
+            })
+            .collect();
+        SizeMenu { current, options }
+    }
+    fn choose_size(&mut self, size: &'static str) -> Selection {
+        self.tap(SizeChoice(size));
+        self.selection()
+    }
+    fn leave_size_options(&mut self) -> Selection {
+        self.key("escape");
+        self.selection()
     }
 }

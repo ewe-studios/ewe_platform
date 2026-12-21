@@ -37,8 +37,22 @@ cargo test --locked --offline --profile uat -p component_explorer --features des
 
 ## Verification on 21 December 2026
 
-Both revised opening tests fail with `Missing Carousel` when the card is hidden.
-Both pass after the worker restores the card.
-The 56 scenarios use only named steps. The driver opens the gallery before the step selects the visible card.
-All 112 original registrations pass across the local and in-process server modes.
-Formatting and strict Clippy checks pass. The production files stay unchanged.
+Both opening cases reject the hidden card with the message `Missing visible Carousel card or detail`.
+The restored catalogue matches revision `ff505331b`.
+All 112 original test names pass on the simulated Mac desktop. Each mode runs 56 cases.
+The [step map](steps.tsv) links 242 calls to 31 named steps.
+
+The desktop driver owns setup, scrolling, focus, input and measurements.
+The step definitions compare typed observations with the expected results.
+The host reads the active horizontal padding and enabled state without moving focus.
+The steps verify that focus stays unchanged while the driver reads an example.
+The drag checks compare direction and distance separately.
+
+Run all cases from the repository root.
+
+```sh
+cargo test --locked --offline --profile uat -p component_explorer --features desktop-headless-acceptance --test desktop_headless -- carousel::desktop:: --test-threads=1
+```
+
+Formatting and strict Clippy checks pass for the Explorer test and native library.
+These checks do not supply new images of the native window.

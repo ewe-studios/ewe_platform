@@ -1,13 +1,14 @@
-//! Check the named examples against the approved Kit measurements.
-use super::protocol::{
-    Gallery, Icon,
-    Item::{self, *},
-    Rect,
-    Section::{self, *},
-    SECTIONS,
-};
+//! Compare the observed Carousel outcomes with the Kit examples.
+use super::protocol::{Section::*, *};
 
-pub(super) struct Steps<D>(pub(super) D);
+pub(super) struct Steps<D> {
+    gallery: D,
+    opened: Option<(String, Introduction)>,
+    visit: Option<Visit>,
+    menu: Option<SizeMenu>,
+    size: Option<Selection>,
+    current: &'static str,
+}
 
 #[track_caller]
 fn near(actual: f32, expected: f32) {
@@ -17,47 +18,43 @@ fn near(actual: f32, expected: f32) {
     );
 }
 impl<D: Gallery> Steps<D> {
-    fn rect(&self, item: Item) -> Rect {
-        let r = self
-            .0
-            .bounds(item)
-            .unwrap_or_else(|| panic!("Missing {item:?}"));
-        assert!(r.width > 0. && r.height > 0., "Empty {item:?}");
-        r
-    }
-    fn reveal(&mut self, item: Item, area: Item) -> Rect {
-        self.0.reveal(item, area);
-        let r = self.rect(item);
-        let viewport = self.rect(area);
-        assert!(
-            (viewport.x..viewport.right()).contains(&r.center_x())
-                && (viewport.y..viewport.bottom()).contains(&r.center_y()),
-            "Reveal {item:?} in {area:?}"
-        );
-        r
-    }
-    pub fn given_the_gallery_is_open(&mut self) {
-        self.rect(Catalog);
-        assert!(self.0.bounds(Details).is_none(), "Start in the gallery");
-    }
-    pub fn when_i_open_carousel(&mut self) {
-        self.rect(Carousel);
-        self.reveal(Carousel, Catalog);
-        assert_eq!(self.0.text(CardTitle), "Carousel");
-        self.0.tap(Carousel);
-    }
-    pub fn given_carousel_is_open(&mut self) {
-        self.given_the_gallery_is_open();
-        self.when_i_open_carousel();
-        assert_eq!(self.0.text(Title), "Carousel");
-    }
-    pub fn then_i_see_the_six_examples(&mut self) {
-        assert_eq!(self.0.text(Title), "Carousel");
-        for section in SECTIONS {
-            self.then_i_see_slide(section, if section == Controlled { 2 } else { 1 });
+    pub(super) fn new(gallery: D) -> Self {
+        Self {
+            gallery,
+            opened: None,
+            visit: None,
+            menu: None,
+            size: None,
+            current: "Medium",
         }
     }
-    pub fn then_i_see_the_gallery_copy(&mut self) {
+    pub fn given_the_gallery_is_open(&self) {
+        assert!(self.gallery.in_gallery(), "Start in the component gallery");
+    }
+    pub fn when_i_open_carousel(&mut self) {
+        self.opened = self.gallery.open_carousel();
+    }
+    fn introduction(&self) -> &Introduction {
+        let (card, intro) = self
+            .opened
+            .as_ref()
+            .expect("Missing visible Carousel card or detail");
+        assert_eq!(card, "Carousel");
+        assert_eq!(intro.title, "Carousel");
+        intro
+    }
+    fn given_carousel_is_open(&mut self) {
+        self.given_the_gallery_is_open();
+        self.when_i_open_carousel();
+        assert_eq!(self.introduction().size, "Size: Medium");
+    }
+    pub fn then_i_see_the_six_examples(&mut self) {
+        assert_eq!(self.introduction().examples.len(), 6);
+        for s in SECTIONS {
+            self.then_i_see_slide(s, if s == Controlled { 2 } else { 1 });
+        }
+    }
+    pub fn then_i_see_the_gallery_copy(&self) {
         let expected = [
         ("Carousel", "A carousel for browsing a set of related items with keyboard and pointer navigation."),
         ("Basic", "Browse one full-width item at a time with Left and Right."),
@@ -68,341 +65,317 @@ impl<D: Gallery> Steps<D> {
         ("Controlled", "The selected index is owned by application state and can be changed programmatically."),
     ];
 
-        assert_eq!(
-            (self.0.text(Title), self.0.text(Intro)),
-            (expected[0].0.to_owned(), expected[0].1.to_owned())
-        );
-        assert_eq!(self.0.text(Size), "Size: Medium");
-        let mut bottom = self.rect(Size).bottom();
-        for (section, (title, description)) in SECTIONS.into_iter().zip(&expected[1..]) {
-            assert_eq!(self.0.text(Heading(section)), *title);
-            assert_eq!(self.0.text(Caption(section)), *description);
-            let heading = self.rect(Heading(section));
-            let caption = self.rect(Caption(section));
-            let frame = self.rect(Frame(section));
-            near(frame.x, 271.);
-            near(frame.width, 854.);
-            if section == Basic {
-                near(frame.y, 243.);
-                near(frame.height, 466.);
-                let track = self.rect(Track(section));
-                near(track.x, 506.);
-                near(track.y, 260.);
-            }
-            if section == Custom {
-                near(frame.y, 800.);
-                near(frame.height, 418.);
-            }
+        let page = self.introduction();
+        assert_eq!(page.description, expected[0].1);
+        assert_eq!(page.size, "Size: Medium");
+        assert_eq!(page.examples.len(), 6);
+        for (example, (title, description)) in page.examples.iter().zip(&expected[1..]) {
+            assert_eq!(&example.title, title);
+            assert_eq!(&example.description, description);
             assert!(
-                heading.y >= bottom && caption.y >= heading.bottom() && frame.y >= caption.bottom(),
-                "{section:?}"
+                example.title_gap >= 0.
+                    && example.description_gap >= 0.
+                    && example.example_gap >= 0.
             );
-            near(heading.x, caption.x);
-            bottom = frame.bottom();
+            near(example.indent, 0.);
+            near(example.left, 271.);
+            near(example.width, 854.);
         }
+        let basic = &page.examples[0];
+        near(basic.top, 243.);
+        near(basic.height, 466.);
+        near(basic.slides_start.0, 506.);
+        near(basic.slides_start.1, 260.);
+        near(page.examples[1].top, 800.);
+        near(page.examples[1].height, 418.);
     }
-    fn check_cards(&mut self, section: Section, first: u8, frame: Rect) {
-        near(frame.center_x(), self.rect(Details).center_x());
-        if section != Basic {
-            assert!(self.0.bounds(Page(section, 1)).is_none());
-        }
-        let (width, height, count, gap): (f32, f32, u8, f32) = match section {
-            Vertical => (256., 192., 2, 16.),
-            Multiple => (384., 384., 3, 4.),
-            _ => (384., 384., 1, 0.),
+    fn check_cards(section: Section, first: u8, cards: &[Card]) {
+        let (width, height, steps): (f32, f32, &[(f32, f32)]) = match section {
+            Vertical => (256., 88., &[(0., 0.), (0., 104.)]),
+            Multiple => (125.333, 125.333, &[(0., 0.), (129.333, 0.), (258.667, 0.)]),
+            _ => (384., 384., &[(0., 0.)]),
         };
-        let vertical = section == Vertical;
-        let extent = if vertical { height } else { width };
-        let side = (extent - gap * f32::from(count - 1)) / f32::from(count);
-        near(frame.width, width);
-        near(
-            frame.height,
-            if section == Multiple { side } else { height },
-        );
-        let mut visible = Vec::new();
-        for index in 1..=6 {
-            let Some(card) = self.0.bounds(Slide(section, index)) else {
-                continue;
-            };
-            if card.right() <= frame.x
-                || card.x >= frame.right()
-                || card.bottom() <= frame.y
-                || card.y >= frame.bottom()
-            {
-                continue;
-            }
-            let offset = (side + gap) * f32::from(u8::try_from(visible.len()).unwrap());
-            near(card.x, frame.x + if vertical { 0. } else { offset });
-            near(card.y, frame.y + if vertical { offset } else { 0. });
-            near(card.width, if vertical { width } else { side });
-            near(card.height, side);
-            let label = Numeral(section, index);
-            let text = self.rect(label);
-            near(text.center_x(), card.center_x());
-            near(text.center_y(), card.center_y());
-            assert_eq!(self.0.text(label), index.to_string());
-            visible.push(index);
+        assert_eq!(cards.len(), steps.len(), "{section:?}");
+        for ((card, (across, down)), number) in cards.iter().zip(steps).zip(first..) {
+            assert_eq!(card.number, number);
+            assert_eq!(card.caption, number.to_string());
+            near(card.across, *across);
+            near(card.down, *down);
+            near(card.width, width);
+            near(card.height, height);
+            near(card.caption_offset.0, 0.);
+            near(card.caption_offset.1, 0.);
         }
-        assert_eq!(
-            visible,
-            (first..first + count).collect::<Vec<_>>(),
-            "{section:?}"
-        );
     }
-    fn check_arrows(&mut self, section: Section, first: u8, height: f32, frame: Rect) {
-        let last = match section {
+    fn check_commands(example: &Example, first: u8, height: f32, padding: f32) {
+        let last = match example.section {
             Vertical => 2,
             Looping => 4,
             _ => 3,
         };
-        for next in [false, true] {
-            let item = Arrow(section, next);
-            let button = self.rect(item);
+        for (index, button) in example.directions.iter().enumerate() {
             near(button.height, height);
-            if section == Vertical {
-                near(button.center_x(), frame.center_x());
-                near(
-                    if next {
-                        button.y - frame.bottom()
-                    } else {
-                        frame.y - button.bottom()
-                    },
-                    16.,
-                );
-            } else {
-                near(button.center_y(), frame.center_y());
-                near(
-                    if next {
-                        button.x - frame.right()
-                    } else {
-                        frame.x - button.right()
-                    },
-                    16.,
-                );
-            }
-            if section == Custom {
-                assert_eq!(self.0.text(item), if next { "Forward" } else { "Back" });
-                assert!(self.0.icon(section, next).is_none());
-                let label = if next {
-                    "Next project"
-                } else {
-                    "Previous project"
-                };
+            near(button.offset, 0.);
+            near(button.separation, 16.);
+            let enabled =
+                example.section == Looping || if index == 0 { first > 1 } else { first < last };
+            assert_eq!(button.available, Some(enabled), "{:?}", example.section);
+            if example.section == Custom {
+                let (label, name) =
+                    [("Back", "Previous project"), ("Forward", "Next project")][index];
+                assert_eq!(button.caption.as_deref(), Some(label));
+                assert_eq!(button.icon, None);
                 assert_eq!(
-                    self.0
-                        .accessible_buttons()
+                    example
+                        .accessible_names
                         .iter()
-                        .filter(|s| s.as_str() == label)
+                        .filter(|s| *s == name)
                         .count(),
                     1
                 );
+                near(button.inset.expect("Horizontal padding"), padding);
+                assert!(button.width > 2. * padding);
             } else {
-                near(button.width, height);
-                let glyph = match (section == Vertical, next) {
-                    (false, false) => Icon::Left,
-                    (false, true) => Icon::Right,
-                    (true, false) => Icon::Up,
-                    (true, true) => Icon::Down,
+                let icon = match (example.section, index) {
+                    (Vertical, 0) => Icon::Up,
+                    (Vertical, _) => Icon::Down,
+                    (_, 0) => Icon::Left,
+                    _ => Icon::Right,
                 };
-                assert_eq!(self.0.icon(section, next), Some(glyph));
+                near(button.width, height);
+                assert_eq!(button.icon, Some(icon));
             }
-            let enabled = section == Looping || if next { first < last } else { first > 1 };
-            assert_eq!(self.0.focus(item), enabled, "{item:?}");
         }
     }
-    fn check_pages(&mut self, first: u8, height: f32, frame: Rect) {
-        assert!(self.0.bounds(Page(Basic, 4)).is_none());
-        for i in 1..=3 {
-            let item = Page(Basic, i);
-            let button = self.rect(item);
-            near(button.width, height);
-            near(button.height, height);
-            near(button.y - frame.bottom(), 16.);
-            near(
-                button.center_x(),
-                frame.center_x() + (f32::from(i) - 2.) * (height + 8.),
-            );
-            assert_eq!(self.0.text(item), i.to_string());
-            assert_eq!(self.0.selected(item), Some(i == first));
+    fn check_choices(example: &Example, first: u8, height: f32) {
+        assert_eq!(
+            example.choices.len(),
+            if example.section == Basic { 3 } else { 0 }
+        );
+        for (choice, n) in example.choices.iter().zip(1_u8..) {
+            assert_eq!(choice.label.text, n.to_string());
+            assert_eq!(choice.selected, Some(n == first));
+            near(choice.label.height, height);
+            near(choice.width, height);
+            near(choice.separation, 16.);
+            near(choice.offset, (f32::from(n) - 2.) * (height + 8.));
         }
-    }
-    fn check_report(&mut self, first: u8, frame: Rect) {
-        let report = self.rect(Report);
-        assert!(report.y >= frame.bottom());
-        let mut edge = report.right();
-        for (item, text) in [(First, "Go to first"), (Last, "Go to last")] {
-            assert_eq!(self.0.text(item), text);
-            let button = self.rect(item);
-            near(button.height, 32.);
-            near(button.x - edge, 8.);
-            near(button.center_y(), report.center_y());
-            edge = button.right();
-        }
-        assert_eq!(self.0.text(Report), format!("Selected slide: {first}"));
-    }
-    fn check_size(&mut self, section: Section, first: u8, height: f32) {
-        let frame = self.reveal(Track(section), Details);
-        self.check_cards(section, first, frame);
-        self.check_arrows(section, first, height, frame);
-        if section == Basic {
-            self.check_pages(first, height, frame);
-        }
-        if section == Controlled {
-            self.check_report(first, frame);
+        if example.section == Controlled {
+            let report = example.report.as_ref().expect("Selection report");
+            assert_eq!(report.text, format!("Selected slide: {first}"));
+            assert!(report.gap >= 0.);
+            assert_eq!(report.commands.len(), 2);
+            for ((command, gap, offset), name) in
+                report.commands.iter().zip(["Go to first", "Go to last"])
+            {
+                assert_eq!(command.text, name);
+                near(command.height, 32.);
+                near(*gap, 8.);
+                near(*offset, 0.);
+            }
         }
     }
     pub fn then_i_see_slide(&mut self, section: Section, first: u8) {
-        self.check_size(section, first, 32.);
+        let example = self
+            .visit
+            .take()
+            .map_or_else(|| self.gallery.example(section), |visit| visit.example);
+        assert_eq!(example.section, section);
+        assert!(
+            example.focus_unchanged,
+            "Reading {section:?} moved keyboard focus"
+        );
+        let (height, padding) = match self.current {
+            "XSmall" => (20., 4.),
+            "Small" => (24., 8.),
+            "Medium" => (32., 10.),
+            "Large" => (32., 12.),
+            _ => panic!("Unknown example size"),
+        };
+        near(example.centered_by, 0.);
+        near(example.width, if section == Vertical { 256. } else { 384. });
+        near(
+            example.height,
+            match section {
+                Vertical => 192.,
+                Multiple => 125.333,
+                _ => 384.,
+            },
+        );
+        Self::check_cards(section, first, &example.cards);
+        Self::check_commands(&example, first, height, padding);
+        Self::check_choices(&example, first, height);
     }
     pub fn given_i_see_slide(&mut self, section: Section, first: u8) {
         self.given_carousel_is_open();
         self.then_i_see_slide(section, first);
     }
-    pub fn when_i_press(&mut self, section: Section, key: &str) {
-        self.reveal(Track(section), Details);
-        assert!(self.0.focus(Track(section)));
-        self.0.key(key);
+    fn navigate(&mut self, s: Section, action: Navigation) {
+        self.visit = Some(self.gallery.navigate(s, action));
     }
-    pub fn when_i_click(&mut self, item: Item) {
-        self.reveal(item, Details);
-        self.0.tap(item);
+    fn effect(&self) -> &Effect {
+        &self.visit.as_ref().expect("Carousel result").effect
     }
-    pub fn when_i_try_the_disabled_arrow(&mut self, section: Section, next: bool) {
-        assert!(!self.0.enter(Arrow(section, next)));
+    pub fn when_i_press(&mut self, s: Section, key: Navigation) {
+        self.navigate(s, key);
+    }
+    pub fn when_i_choose(&mut self, s: Section, choice: Navigation) {
+        self.navigate(s, choice);
+    }
+    pub fn then_the_move_is_rejected(&self) {
+        assert!(matches!(
+            self.effect(),
+            Effect::Attempt {
+                keyboard_accepted: false
+            }
+        ));
     }
     pub fn when_i_return_with_left(&mut self) {
-        assert!(self.0.focus(Size));
-        self.when_i_click(Arrow(Basic, true));
-        let frame = self.rect(Track(Basic));
-        self.check_cards(Basic, 2, frame);
-        self.0.key("left");
+        self.navigate(Basic, Navigation::NextThenLeft);
+    }
+    pub fn then_the_pointer_had_selected_two(&self) {
+        let Effect::PointerSelection(cards) = self.effect() else {
+            panic!("Missing intermediate selection")
+        };
+        Self::check_cards(Basic, 2, cards);
     }
     pub fn when_i_activate_next_with_space(&mut self) {
-        let item = Arrow(Basic, true);
-        assert!(self.0.focus(item));
-        self.0.key("space");
-        assert!(self.0.focused(item));
+        self.navigate(Basic, Navigation::NextWithSpace);
+    }
+    pub fn then_next_keeps_focus(&self) {
+        assert!(matches!(self.effect(), Effect::FocusRetained(true)));
     }
     pub fn when_i_hover_over_forward(&mut self) {
-        self.0.hover(Arrow(Custom, true));
+        self.navigate(Custom, Navigation::InspectForward);
     }
-    pub fn then_forward_keeps_its_label_and_tip(&mut self) {
-        assert_eq!(self.0.text(ProjectTip), "Next project");
-        assert_eq!(self.0.text(Arrow(Custom, true)), "Forward");
+    pub fn then_forward_keeps_its_label_and_tip(&self) {
+        let Effect::Hint(hint, label) = self.effect() else {
+            panic!("Missing tooltip")
+        };
+        assert_eq!(hint, "Next project");
+        assert_eq!(label, "Forward");
+    }
+    pub fn when_i_release_a_drag(&mut self, s: Section, drag: Navigation) {
+        self.navigate(s, drag);
+    }
+    pub fn then_the_slide_tracks_my_drag(&self, expected: Navigation) {
+        let Effect::Travel {
+            direction,
+            distance,
+        } = self.effect()
+        else {
+            panic!("Missing drag")
+        };
+        let (heading, percent) = match expected {
+            Navigation::DragLeft(p) => (TravelDirection::Left, p),
+            Navigation::DragRight(p) => (TravelDirection::Right, p),
+            _ => panic!("Expected a drag direction"),
+        };
+        assert_eq!(*direction, heading);
+        near(*distance, 384. * f32::from(percent) / 100.);
     }
     pub fn when_i_drag_diagonally(&mut self) {
-        self.0.drag_diagonally(Basic);
-    }
-    pub fn when_i_drag_and_release(&mut self, section: Section, first: u8, fraction: f32) {
-        let frame = self.reveal(Track(section), Details);
-        self.0.start_drag(section, fraction);
-        near(
-            self.rect(Slide(section, first)).x,
-            frame.x - frame.width * fraction,
-        );
-        self.0.release_drag(section, fraction);
+        self.navigate(Basic, Navigation::DiagonalDrag);
     }
     pub fn when_i_scroll_twice(&mut self) {
-        self.0.wheel_pair(Multiple);
+        self.navigate(Multiple, Navigation::WheelPair);
     }
     pub fn when_i_cancel_the_swipe(&mut self) {
-        let frame = self.rect(Track(Basic));
-        let positions = self.0.swipe(Basic, true);
-        assert_eq!(positions.len(), 2);
-        assert!(
-            positions.iter().all(|&x| x < frame.x),
-            "Cancel an active swipe"
-        );
-        near(self.rect(Track(Basic)).y, frame.y);
+        self.navigate(Basic, Navigation::CancelSwipe);
     }
-    pub fn when_i_scroll_vertically(&mut self, at_end: bool) {
-        let before = self.rect(Track(Vertical)).y;
-        let positions = self.0.swipe(Vertical, false);
-        let after = self.rect(Track(Vertical)).y;
-        if at_end {
-            assert!(after < before);
-        } else {
-            for y in positions {
-                near(y, before);
-            }
-            near(after, before);
+    pub fn then_the_swipe_was_active_without_page_travel(&self) {
+        let Effect::Cancellation {
+            progress,
+            page_movement,
+        } = self.effect()
+        else {
+            panic!("Missing cancellation")
+        };
+        assert_eq!(progress.len(), 2);
+        assert!(progress.iter().all(|d| *d > 192.));
+        near(*page_movement, 0.);
+    }
+    pub fn when_i_scroll_vertically(&mut self) {
+        self.navigate(Vertical, Navigation::SwipeDown);
+    }
+    pub fn then_the_page_moves_down(&self) {
+        let Effect::PageMovement(movement) = self.effect() else {
+            panic!("Missing page movement")
+        };
+        assert!(movement.last().is_some_and(|d| *d > 0.));
+    }
+    pub fn then_the_page_stays_still(&self) {
+        let Effect::PageMovement(movement) = self.effect() else {
+            panic!("Missing page movement")
+        };
+        assert_eq!(movement.len(), 3);
+        for distance in movement {
+            near(*distance, 0.);
         }
     }
-    fn open_size_menu(&mut self, current: &str) {
-        assert_eq!(self.0.text(Size), format!("Size: {current}"));
-        self.when_i_click(Size);
-        let mut previous = None;
-        for name in ["XSmall", "Small", "Medium", "Large"] {
-            let item = Item::Option(name);
-            assert_eq!(self.0.text(item), name);
-            assert_eq!(self.0.selected(item), Some(name == current), "{name}");
-            assert_eq!(
-                self.0.mark(item).as_deref(),
-                (name == current).then_some("✓")
-            );
-            let row = self.rect(item);
-            if let Some(bottom) = previous {
-                assert!(row.y >= bottom, "Order {name}");
-            }
-            previous = Some(row.bottom());
+    fn check_menu(menu: &SizeMenu, current: &str) {
+        assert_eq!(menu.current, format!("Size: {current}"));
+        assert_eq!(menu.options.len(), 4);
+        for (option, size) in menu
+            .options
+            .iter()
+            .zip(["XSmall", "Small", "Medium", "Large"])
+        {
+            assert_eq!(option.name, size);
+            assert_eq!(option.selected, Some(size == current));
+            assert_eq!(option.mark.as_deref(), (size == current).then_some("✓"));
+            assert!(option.gap.is_none_or(|gap| gap >= 0.));
         }
     }
-    pub fn when_i_choose_size(&mut self, name: &'static str) {
-        self.0.tap(Item::Option(name));
+    pub fn when_i_choose_size(&mut self, size: &'static str) {
+        self.size = Some(self.gallery.choose_size(size));
     }
-    pub fn then_size_is(&mut self, name: &'static str) {
-        assert_eq!(self.0.text(Size), format!("Size: {name}"));
-        assert!(
-            self.0.bounds(Item::Option(name)).is_none(),
-            "Close the size menu"
-        );
+    pub fn then_size_is(&mut self, size: &'static str) {
+        let selection = self.size.as_ref().expect("Changed size");
+        assert_eq!(selection.caption, format!("Size: {size}"));
+        assert!(!selection.menu_visible);
+        self.current = size;
     }
-    fn check_padding(&self, font: f32, padding: f32) {
-        // The simulated font advances each character by 0.6 times its size.
-        for (next, letters) in [(false, 4.), (true, 7.)] {
-            near(
-                self.rect(Arrow(Custom, next)).width,
-                letters * font * 0.6 + 2. * (padding + 1.),
-            );
-        }
+    fn switch_size(&mut self, size: &'static str) {
+        Self::check_menu(&self.gallery.size_options(), self.current);
+        self.when_i_choose_size(size);
+        self.then_size_is(size);
     }
-    pub fn when_i_reopen_large(&mut self) {
-        self.check_padding(14., 10.);
-        self.open_size_menu("Medium");
-        self.when_i_choose_size("Large");
-        self.then_size_is("Large");
-        self.open_size_menu("Large");
-        self.0.key("escape");
+    pub fn given_i_choose_large_from_medium(&mut self) {
+        assert_eq!(self.current, "Medium");
+        self.switch_size("Large");
+    }
+    pub fn when_i_reopen_size(&mut self) {
+        self.menu = Some(self.gallery.size_options());
+        self.size = Some(self.gallery.leave_size_options());
     }
     pub fn then_large_padding_is_visible(&mut self) {
-        self.check_padding(16., 12.);
+        Self::check_menu(self.menu.as_ref().expect("Reopened Size"), "Large");
+        self.then_size_is("Large");
+        self.then_i_see_slide(Custom, 2);
     }
     pub fn given_different_positions_and_size(&mut self, current: &'static str) {
+        use Navigation::{Down, Last, Next, Page, Previous};
         self.given_carousel_is_open();
-        for (section, control, first) in [
-            (Basic, Page(Basic, 2), 2),
-            (Custom, Arrow(Custom, true), 2),
-            (Multiple, Arrow(Multiple, true), 2),
+        for (s, choice, first) in [
+            (Basic, Page(2), 2),
+            (Custom, Next, 2),
+            (Multiple, Next, 2),
+            (Vertical, Down, 2),
+            (Looping, Previous, 4),
+            (Controlled, Last, 3),
         ] {
-            self.when_i_click(control);
-            self.then_i_see_slide(section, first);
+            self.navigate(s, choice);
+            self.then_i_see_slide(s, first);
         }
-        self.when_i_press(Vertical, "down");
-        self.then_i_see_slide(Vertical, 2);
-        self.when_i_click(Arrow(Looping, false));
-        self.then_i_see_slide(Looping, 4);
-        self.when_i_click(Last);
-        self.then_i_see_slide(Controlled, 3);
         if current != "Medium" {
-            self.open_size_menu("Medium");
-            self.when_i_choose_size(current);
-            self.then_size_is(current);
+            self.switch_size(current);
         }
-        self.open_size_menu(current);
+        Self::check_menu(&self.gallery.size_options(), current);
     }
-    pub fn then_positions_survive_the_size_change(&mut self, height: f32) {
-        for (section, first) in SECTIONS.into_iter().zip([2, 2, 2, 2, 4, 3]) {
-            self.check_size(section, first, height);
+    pub fn then_positions_survive_the_size_change(&mut self) {
+        for (s, first) in SECTIONS.into_iter().zip([2, 2, 2, 2, 4, 3]) {
+            self.then_i_see_slide(s, first);
         }
     }
 }

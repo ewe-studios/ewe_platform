@@ -9,7 +9,7 @@ macro_rules! register {
             $(
                 #[valtron_test]
                 async fn $case() {
-                    Steps(Desktop::open($server).await).$case();
+                    Steps::new(Desktop::open($server).await).$case();
                 }
             )+
         }

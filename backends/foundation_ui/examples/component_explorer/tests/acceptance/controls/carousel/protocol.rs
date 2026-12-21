@@ -18,52 +18,6 @@ pub(super) const SECTIONS: [Section; 6] = [
     Section::Controlled,
 ];
 
-#[derive(Clone, Copy, Debug)]
-pub(super) enum Item {
-    Catalog,
-    Carousel,
-    CardTitle,
-    Title,
-    Intro,
-    Size,
-    Option(&'static str),
-    Heading(Section),
-    Caption(Section),
-    Frame(Section),
-    Details,
-    Track(Section),
-    Slide(Section, u8),
-    Numeral(Section, u8),
-    Arrow(Section, bool),
-    Page(Section, u8),
-    ProjectTip,
-    First,
-    Last,
-    Report,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Rect {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-}
-impl Rect {
-    pub fn right(self) -> f32 {
-        self.x + self.width
-    }
-    pub fn bottom(self) -> f32 {
-        self.y + self.height
-    }
-    pub fn center_x(self) -> f32 {
-        self.x + self.width / 2.
-    }
-    pub fn center_y(self) -> f32 {
-        self.y + self.height / 2.
-    }
-}
-
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Icon {
     Left,
@@ -73,23 +27,159 @@ pub(super) enum Icon {
     Other,
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Navigation {
+    Next,
+    Previous,
+    Page(u8),
+    First,
+    Last,
+    TryNext,
+    TryPrevious,
+    Left,
+    Right,
+    Up,
+    Down,
+    Home,
+    End,
+    NextThenLeft,
+    NextWithSpace,
+    InspectForward,
+    DragLeft(u8),
+    DragRight(u8),
+    DiagonalDrag,
+    SwipeDown,
+    CancelSwipe,
+    WheelPair,
+}
+
+pub(super) struct Label {
+    pub text: String,
+    pub height: f32,
+}
+
+pub(super) struct Heading {
+    pub title: String,
+    pub description: String,
+    pub title_gap: f32,
+    pub description_gap: f32,
+    pub example_gap: f32,
+    pub indent: f32,
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
+    pub slides_start: (f32, f32),
+}
+
+pub(super) struct Introduction {
+    pub title: String,
+    pub description: String,
+    pub size: String,
+    pub examples: Vec<Heading>,
+}
+
+pub(super) struct Card {
+    pub number: u8,
+    pub caption: String,
+    pub across: f32,
+    pub down: f32,
+    pub width: f32,
+    pub height: f32,
+    pub caption_offset: (f32, f32),
+}
+
+pub(super) struct Direction {
+    pub available: Option<bool>,
+    pub icon: Option<Icon>,
+    pub caption: Option<String>,
+    pub inset: Option<f32>,
+    pub width: f32,
+    pub height: f32,
+    pub separation: f32,
+    pub offset: f32,
+}
+
+pub(super) struct PageChoice {
+    pub label: Label,
+    pub selected: Option<bool>,
+    pub separation: f32,
+    pub offset: f32,
+    pub width: f32,
+}
+
+pub(super) struct Report {
+    pub text: String,
+    pub gap: f32,
+    pub commands: Vec<(Label, f32, f32)>,
+}
+
+pub(super) struct Example {
+    pub focus_unchanged: bool,
+    pub section: Section,
+    pub centered_by: f32,
+    pub width: f32,
+    pub height: f32,
+    pub cards: Vec<Card>,
+    pub directions: [Direction; 2],
+    pub accessible_names: Vec<String>,
+    pub choices: Vec<PageChoice>,
+    pub report: Option<Report>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum TravelDirection {
+    Left,
+    Right,
+}
+
+pub(super) enum Effect {
+    Navigation,
+    Attempt {
+        keyboard_accepted: bool,
+    },
+    PointerSelection(Vec<Card>),
+    FocusRetained(bool),
+    Hint(String, String),
+    Travel {
+        direction: TravelDirection,
+        distance: f32,
+    },
+    PageMovement(Vec<f32>),
+    Cancellation {
+        progress: Vec<f32>,
+        page_movement: f32,
+    },
+}
+
+pub(super) struct Visit {
+    pub example: Example,
+    pub effect: Effect,
+}
+
+pub(super) struct Choice {
+    pub name: String,
+    pub selected: Option<bool>,
+    pub mark: Option<String>,
+    pub gap: Option<f32>,
+}
+
+pub(super) struct SizeMenu {
+    pub current: String,
+    pub options: Vec<Choice>,
+}
+
+pub(super) struct Selection {
+    pub caption: String,
+    pub menu_visible: bool,
+}
+
 pub(super) trait Gallery {
-    fn bounds(&self, item: Item) -> Option<Rect>;
-    fn text(&mut self, item: Item) -> String;
-    fn reveal(&mut self, item: Item, area: Item);
-    fn tap(&mut self, item: Item);
-    fn focus(&mut self, item: Item) -> bool;
-    fn focused(&mut self, item: Item) -> bool;
-    fn key(&mut self, key: &str);
-    fn enter(&mut self, item: Item) -> bool;
-    fn hover(&mut self, item: Item);
-    fn selected(&self, item: Item) -> Option<bool>;
-    fn mark(&self, item: Item) -> Option<String>;
-    fn icon(&self, section: Section, next: bool) -> Option<Icon>;
-    fn accessible_buttons(&mut self) -> Vec<String>;
-    fn start_drag(&mut self, section: Section, fraction: f32);
-    fn release_drag(&mut self, section: Section, fraction: f32);
-    fn drag_diagonally(&mut self, section: Section);
-    fn wheel_pair(&mut self, section: Section);
-    fn swipe(&mut self, section: Section, cancel: bool) -> Vec<f32>;
+    fn in_gallery(&self) -> bool;
+    fn open_carousel(&mut self) -> Option<(String, Introduction)>;
+    fn example(&mut self, section: Section) -> Example;
+    fn navigate(&mut self, section: Section, action: Navigation) -> Visit;
+    fn size_options(&mut self) -> SizeMenu;
+    fn choose_size(&mut self, size: &'static str) -> Selection;
+    fn leave_size_options(&mut self) -> Selection;
 }

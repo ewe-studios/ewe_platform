@@ -1,10 +1,9 @@
 # Progress
 
-## Carousel opening on 21 December 2026
+## Carousel driver review on 21 December 2026
 
-All 112 Carousel registrations pass. Both modes reject the hidden card. The [failure proof](stories/101-carousel/checks/04-acceptance/hidden-card.md) records the original and corrected results.
-
-The [hidden card check](stories/101-carousel/checks/04-acceptance/hidden-card.md) reproduces issue 2793 in both modes. The driver correction continues. Chart and Button have separate comparison assignments.
+All 112 Carousel checks pass in the simulated desktop. The [step map](stories/101-carousel/checks/04-acceptance/steps.tsv) covers all 56 scenarios.
+Both modes reject the hidden card. The [verification record](stories/101-carousel/checks/04-acceptance/hidden-card.md) describes the checks.
 
 ## Carousel desktop on 20 December 2026
 
