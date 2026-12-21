@@ -268,3 +268,12 @@ The owner accepts the four real local key service tests on 28 November 2026 for 
 The [execution record](../../../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#feature-04-result-2026-11-28) confirms the tests and resource cleanup.
 The manual hosted check remains optional. It does not block acceptance of Feature 00.
 No secret changes or workflow dispatch form part of this closure.
+
+## Repair local readiness and Windows guidance
+
+The owner requests corrections for [#2825](https://github.com/ewe-studios/ewe_platform/issues/2825) and [#2826](https://github.com/ewe-studios/ewe_platform/issues/2826).
+Keep the two setup commands. Check the installed release assets for the default driver.
+Report optional network and disk capabilities separately. Check the Firecracker jail policy.
+Preserve explicit driver checks and valid offline workloads.
+Direct Windows users to the remote host guide.
+Test the exit decisions and the operator messages.

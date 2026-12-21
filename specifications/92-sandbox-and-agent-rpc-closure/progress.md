@@ -3794,3 +3794,15 @@ The [deployment run](https://github.com/ewe-studios/ewe-sandbox/actions/runs/507
 The [live page](https://ewe-studios.github.io/ewe-sandbox/) matches the reviewed source.
 Browser checks confirm navigation and the task recovery section at widths of 375 and 1280 pixels.
 All four installer files remain unchanged.
+
+## Local readiness repairs
+
+On 21 December 2026, the preview changes the [default driver check](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator).
+[Issue 2825](https://github.com/ewe-studios/ewe_platform/issues/2825) covers local readiness.
+[Issue 2826](https://github.com/ewe-studios/ewe_platform/issues/2826) covers the Windows instruction.
+Nine macOS tests pass with the installer and images features.
+They cover driver selection, mixed results, missing tools and release files.
+The debug operator returns status 1 with an empty profile on Apple silicon.
+The package script passes the Bash syntax check.
+Dark Tower does not answer. The Mac has less than one gigabyte of available build storage.
+The Linux jail and Windows package checks remain open. No public release changes.
