@@ -443,3 +443,11 @@ This check covers the device portion of [the regional comparison and the last da
 4. Change the final Watch count in an isolated copy. Confirm that the checks detect the wrong amount.
 5. Restore the input. Check both desktop modes, the legend, pointer exit, keyboard navigation and Replay.
 6. Keep the regional and rounded bar comparisons separate.
+
+### Follow the pointer from Visitors to Traffic Sources (#2804)
+
+Use the [opening image](../../../design/explorer-review/reference/light/13-chart.jpg) and [pointer references](../checks/04-acceptance/visuals.md#pointer-between-plots).
+Open Chart once. Keep both plots visible. Read May 16 and move directly into Organic Search.
+Check the previous box disappears. Compare each sector with its earlier radius and opacity.
+Read the new count and percentage. Repeat with local and signed desktop rendering.
+Temporarily retain the old pointer selection to verify that the check detects two boxes.

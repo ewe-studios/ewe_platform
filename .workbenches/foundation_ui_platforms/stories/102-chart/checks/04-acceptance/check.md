@@ -51,8 +51,8 @@ This comparison checks source assertions. It does not record passing tests.
 
 | Working gallery mapping | Examples |
 | --- | ---: |
-| Covered | 86 |
-| Partial | 10 |
+| Covered | 91 |
+| Partial | 5 |
 | Missing | 0 |
 
 Both [base checks](../../features/01-base.md#independent-input-examples) now cover their examples.
@@ -361,3 +361,18 @@ Allow one point for each measured height and one tenth of a point for each radiu
 Check both ends of every gradient before the move and after each selection.
 The other eleven bars keep their colors and 55 percent of each original opacity.
 Allow one unit for rounding an eight-bit opacity.
+
+## Move from May 16 to Organic Search
+
+Run `visitors_to_organic_search` in both desktop modes.
+Use the [opening view and source values](visuals.md#pointer-between-plots).
+Keep one panel open and leave its scroll position unchanged.
+
+1. Read May 16, Desktop 338 and Mobile 169. Check the two dots share one date.
+2. Record each sector radius and opacity. Move directly inside Organic Search.
+3. Check the May 16 box disappears. Read `Visitors 6930 (42.2%)` in Traffic Sources.
+4. Check Organic Search grows by six points and extends beyond all four neighbors.
+5. Verify that each neighbor remains visible at a lower opacity.
+
+To check failure detection, retain pointer selection when the pointer leaves the first plot.
+The May 16 box must cause a failure in each mode. Restore exit handling and repeat both checks.

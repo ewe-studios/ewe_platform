@@ -3,6 +3,49 @@ use super::{ChartPanel, Example, GallerySteps};
 use crate::chart::protocol::RoundCard;
 
 impl<D: ChartPanel> GallerySteps<D> {
+    pub(in crate::chart) fn when_i_point_inside_organic_search(&mut self) {
+        self.channel_move = Some(
+            self.gallery
+                .point_inside_channel("Organic Search")
+                .expect("Point inside Organic Search"),
+        );
+    }
+    pub(in crate::chart) fn then_only_the_organic_search_box_remains(&self) {
+        let change = self.channel_move.as_ref().unwrap();
+        assert_eq!(change.visitors_box, None);
+        assert_eq!(change.traffic_box.as_deref(), Some("Visitors 6930 (42.2%)"));
+    }
+    pub(in crate::chart) fn then_the_sector_extends_and_its_neighbors_fade(&self) {
+        let change = self.channel_move.as_ref().unwrap();
+        assert_eq!(change.before.len(), 5);
+        assert_eq!(change.after.len(), 5);
+        let active = change
+            .after
+            .iter()
+            .find(|s| s.channel == "Organic Search")
+            .unwrap();
+        for ((before, after), expected) in change.before.iter().zip(&change.after).zip([
+            "Direct",
+            "Organic Search",
+            "Social",
+            "Referral",
+            "Email",
+        ]) {
+            assert_eq!(before.channel, expected);
+            assert_eq!(after.channel, expected);
+            if expected == "Organic Search" {
+                assert!((after.radius - before.radius - 6.).abs() < 0.5);
+                assert_eq!(after.opacity, before.opacity);
+            } else {
+                assert!(active.radius > after.radius, "{expected}");
+                assert!(
+                    after.opacity > 0 && after.opacity < before.opacity,
+                    "{expected}"
+                );
+            }
+        }
+    }
+
     fn inspect_round(&mut self, example: Example) {
         self.round = Some(
             self.gallery

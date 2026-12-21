@@ -1545,3 +1545,9 @@ Changing only the final Watch count to 52 gave a total of 789.
 Both modes rejected that reading. The first Desktop segment also revealed the changed scale.
 Its height was 222 divided by 789 instead of 222 divided by 788.
 Restoring the original input gave 51 and total 788.
+
+## Verify a pointer move between charts • 21 December 2026
+
+- Separate sessions discard the first guide and can hide a stale reading.
+- Keep both plots visible. A scroll between readings can clear the first guide before the pointer reaches the next plot.
+- Read the visible channel label and measure the sector arc. Its midpoint stays inside the sector when the chart changes size.

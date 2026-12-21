@@ -276,6 +276,12 @@ impl ChartPanel for SimulatedChart {
     ) -> Result<crate::chart::protocol::RadarCard, String> {
         self.radar_card(example)
     }
+    fn point_inside_channel(
+        &mut self,
+        channel: &str,
+    ) -> Result<crate::chart::protocol::ChannelMove, String> {
+        self.move_to_channel(channel)
+    }
     fn inspect_round_card(
         &mut self,
         example: Example,

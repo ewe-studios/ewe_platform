@@ -216,6 +216,19 @@ pub(crate) struct VisitorGuide {
     pub tooltip: String,
 }
 
+pub(crate) struct ChannelPaint {
+    pub channel: String,
+    pub radius: f32,
+    pub opacity: u8,
+}
+
+pub(crate) struct ChannelMove {
+    pub before: Vec<ChannelPaint>,
+    pub after: Vec<ChannelPaint>,
+    pub visitors_box: Option<String>,
+    pub traffic_box: Option<String>,
+}
+
 pub(crate) struct Wedge {
     pub reading: Option<String>,
     pub legend: Option<String>,
@@ -348,6 +361,7 @@ pub(crate) trait ChartPanel: ChartGallery {
     fn inspect_prices(&mut self, example: Example) -> Result<Prices, String>;
     fn compare_radar_appearances(&mut self) -> Result<[GridPalette; 2], String>;
     fn inspect_radar_card(&mut self, example: Example) -> Result<RadarCard, String>;
+    fn point_inside_channel(&mut self, channel: &str) -> Result<ChannelMove, String>;
     fn inspect_round_card(&mut self, example: Example) -> Result<RoundCard, String>;
 
     fn daily_visits(&mut self) -> Result<DailyVisits, String>;

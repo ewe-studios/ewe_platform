@@ -293,6 +293,16 @@ pub(super) fn visitors_guide_april_first<D: ChartPanel>(mut gallery: GalleryStep
     gallery.then_i_read_both_values_for_april_first();
 }
 
+pub(super) fn visitors_to_organic_search<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_point_to_may_16();
+    gallery.then_i_read_both_values_for_may_16();
+    gallery.when_i_point_inside_organic_search();
+    gallery.then_only_the_organic_search_box_remains();
+    gallery.then_the_sector_extends_and_its_neighbors_fade();
+}
+
 pub(super) fn traffic_sources<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.given_i_open_the_chart_detail();
     gallery.when_i_inspect_traffic_sources();

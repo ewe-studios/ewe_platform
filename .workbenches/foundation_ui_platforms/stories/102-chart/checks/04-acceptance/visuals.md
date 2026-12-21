@@ -198,3 +198,11 @@ Keep the numeric total available to assistive technology without adding a second
 The [Kit example](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L950-L978) uses the same sign color for the bar, amount and pointer reading.
 The [default theme](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/theme/default-theme.json) selects green 600 and red 600 in both modes.
 Use the [monthly values](values.md#monthly-metrics) for the twelve signs. Compare the value axis with the zero line.
+
+### Pointer between plots
+
+[Page one](../../../../design/explorer-review/reference/light/13-chart.jpg) shows Visitors above Traffic Sources.
+Use the [daily counts](values.md#daily-devices) and [five channels](values.md#traffic-sources).
+The [pointer example](../../features/03-story.md#L1056) supplies the change between frames.
+Move from May 16 to Organic Search without scrolling. Check only the new box remains.
+Compare all five sectors before and after the move. Organic Search grows and the other four fade.

@@ -1815,3 +1815,11 @@ Clippy found a field order problem. The driver now follows the declared order.
 The separate run with the device changes on `cc35bea76` passed 11 local and 11 signed server checks on macOS.
 Strict Clippy and formatting passed on this source.
 The combined comparison with the regional and rounded charts remains separate.
+
+## Move between two plots in Chart • 21 December 2026
+
+- [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) includes the [pointer check](stories/102-chart/checks/04-acceptance/check.md#move-from-may-16-to-organic-search).
+- Both desktop modes detected the retained May 16 box when the exit handler was inactive.
+- With normal exit handling, Organic Search grows, the four other sectors fade and only the new amount remains.
+- All 16 simulated desktop checks pass on macOS. These include pointer, scrolling and keyboard checks. Strict Clippy passes.
+- The check uses painted marks and guide text. It does not compare live window screenshots.
