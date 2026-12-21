@@ -1727,3 +1727,54 @@ fn cloudflare_refresh_refuses_legacy_and_missing_refresh_credentials() {
     }
     std::fs::remove_dir_all(fixture).unwrap();
 }
+
+// See ../../docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator
+#[test]
+fn doctor_keeps_optional_drivers_separate_from_default_readiness() {
+    use foundation_sandbox::native::doctor::ready;
+    use foundation_sandbox::shared::{driver::HostReport, ids::DriverId};
+    let report = |driver, usable| HostReport {
+        driver,
+        usable,
+        checks: vec![],
+        capabilities: Default::default(),
+    };
+    let reports = [
+        report(DriverId::Docker, true),
+        report(DriverId::Firecracker, false),
+    ];
+    assert!(!ready(&reports, Some(DriverId::Firecracker)));
+    assert!(!ready(&reports, Some(DriverId::Libkrun)));
+    assert!(ready(&reports, Some(DriverId::Docker)));
+    assert!(ready(&reports, None));
+    assert!(!ready(&reports[1..], None));
+}
+
+#[cfg(all(windows, feature = "installer"))]
+#[test]
+fn windows_install_points_to_remote_setup() {
+    let output = invoke(env!("CARGO_BIN_EXE_ewe_sandbox"), &["install"]);
+    assert_eq!(output.status.code(), Some(1));
+    let message = String::from_utf8_lossy(&output.stderr);
+    assert!(message.contains("ewe_sandbox install"), "{message}");
+    assert!(message.contains("https://ewe-studios.github.io/ewe-sandbox/#host-setup"));
+    assert!(!message.contains("agent_sandbox install"));
+}
+
+#[cfg(all(unix, feature = "images", feature = "installer", feature = "libkrun"))]
+#[test]
+fn doctor_explains_missing_local_assets_and_formatter() {
+    let root = tempfile::tempdir().expect("create empty host");
+    let output = Command::new(UNIFIED)
+        .args(["doctor", "--driver=libkrun"])
+        .env("EWE_SANDBOX_CACHE_DIR", root.path().join("cache"))
+        .env("EWE_SANDBOX_STATE_DIR", root.path().join("state"))
+        .env("EWE_SANDBOX_REGISTRY_DIR", root.path().join("registry"))
+        .env("EWE_MKFS_EXT4", root.path().join("missing"))
+        .output()
+        .expect("run doctor");
+    let report = String::from_utf8_lossy(&output.stdout);
+    assert!(report.contains("release_catalog: failed"), "{report}");
+    assert!(report.contains("ewe_sandbox install"), "{report}");
+    assert!(report.contains("mkfs.ext4: failed"), "{report}");
+}

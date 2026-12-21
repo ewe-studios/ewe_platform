@@ -115,3 +115,13 @@ Use the prefixes `combobox::desktop::desktop_local::` and `combobox::desktop::de
 | RoC | `match_broccoli` |
 | offee | `match_coffee` |
 | a matches heading and child | `child_match_wins` |
+
+## Popup and input checks on 21 December 2026
+
+The upward menu originally overlaps the trigger by six points. Both opening directions now leave six points of space.
+Pressing Enter with no match preserves the selection. A later search can select a matching row.
+The opening case clicks the visible card. The driver observes the actual section and report order.
+The preview checks require a visible field and a reachable disabled row.
+
+The simulated Mac desktop passes 109 cases. Two native popup checks and one signed session also pass.
+Strict Clippy and formatting pass. The shared sidebar comparison belongs to issue 2817.
