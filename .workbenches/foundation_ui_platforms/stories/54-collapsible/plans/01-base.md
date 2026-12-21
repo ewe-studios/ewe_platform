@@ -1,6 +1,6 @@
 # Collapsible — Base plan
 
-The original plan records approval on 15 December 2026. These corrections remain proposed. Product work stays paused.
+The [owner approval on 20 December 2026](../../../progress.md#kit-review-and-desktop-implementation-on-20-december-2026) covers the [audited example](../../../checks/explorer-coverage/kit-audit.md).
 
 ## Test plan
 
@@ -16,3 +16,5 @@ Keep the two folder states independent. Hide descendants while their ancestor is
 Use the gallery scenarios for visible evidence. Verify the base state separately before implementation sign-off.
 
 Use the [feature](../features/01-base.md), [light image](../../../design/explorer-review/reference/light/16-collapsible.jpg) and [visual checks](../checks/04-acceptance/visuals.md).
+
+![Nested and Profile](../../../design/explorer-review/reference/states/kit-collapsible.png)

@@ -516,9 +516,31 @@ impl HeadlessDesktop {
     /// Return the text of a visible named element.
     pub fn named_text(&mut self, name: &str) -> Option<String> {
         self.0.update(|surface, _, _| {
-            surface
-                .display_text(visible(surface, name)?)
-                .map(str::to_owned)
+            let node = visible(surface, name)?;
+            if crate::desktop::keyboard::has_class(node, "label-highlighted") {
+                return Some(super::rich_label::runs(node, false).0);
+            }
+            surface.display_text(node).map(str::to_owned)
+        })
+    }
+
+    /// Read the bold spans from the same styled text runs that the host paints.
+    #[must_use]
+    pub fn bold_spans(&self, name: &str) -> Option<Vec<String>> {
+        self.0.read(|surface, _| {
+            let node = visible(surface, name)?;
+            if !crate::desktop::keyboard::has_class(node, "label-highlighted") {
+                return None;
+            }
+            let (text, runs) = super::rich_label::runs(node, false);
+            Some(
+                runs.into_iter()
+                    .filter_map(|(range, style)| {
+                        (style.font_weight == Some(gpui::FontWeight::BOLD))
+                            .then(|| text[range].to_owned())
+                    })
+                    .collect(),
+            )
         })
     }
 
@@ -622,6 +644,31 @@ impl HeadlessDesktop {
     pub fn painted_monochrome_sprites(&mut self) -> Vec<gpui::MonochromeSprite> {
         self.0
             .update(|_, window, _| window.rendered_scene().monochrome_sprites.clone())
+    }
+
+    /// Read the visible underline colors inside a named element, in red, green, blue and alpha order.
+    #[must_use]
+    pub fn named_underline_colors(&mut self, name: &str) -> Vec<[f32; 4]> {
+        let Some(area) = self.named_bounds(name) else {
+            return Vec::new();
+        };
+        self.0.update(|_, window, _| {
+            let bounds = area.scale(window.scale_factor());
+            window
+                .rendered_scene()
+                .underlines
+                .iter()
+                .filter_map(|line| {
+                    let center = line.bounds.center();
+                    let color = line.color.to_rgb();
+                    (bounds.contains(&center)
+                        && line.content_mask.bounds.contains(&center)
+                        && line.thickness.0 > 0.
+                        && color.a > 0.)
+                        .then_some([color.r, color.g, color.b, color.a])
+                })
+                .collect()
+        })
     }
 
     /// Return the painted shadows of the last frame in scaled pixels.
