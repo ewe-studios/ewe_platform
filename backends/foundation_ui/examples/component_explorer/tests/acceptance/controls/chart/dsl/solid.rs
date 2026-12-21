@@ -1,13 +1,57 @@
 //! Compare the settled cards with the independent Story 102 input tables.
+mod gradients;
+const REFUNDS: &[(&str, u32, &str)] = &[
+    ("Jan", 49, "49"),
+    ("Feb", 73, "73"),
+    ("Mar", 44, "44"),
+    ("Apr", 69, "69"),
+    ("May", 49, "49"),
+    ("Jun", 68, "68"),
+    ("Jul", 56, "56"),
+    ("Aug", 54, "54"),
+    ("Sep", 76, "76"),
+    ("Oct", 55, "55"),
+    ("Nov", 73, "73"),
+    ("Dec", 43, "43"),
+];
+const ORDERS: &[(&str, u32, &str)] = &[
+    ("Jan", 1479, "1.5K"),
+    ("Feb", 1672, "1.7K"),
+    ("Mar", 1585, "1.6K"),
+    ("Apr", 1760, "1.8K"),
+    ("May", 1812, "1.8K"),
+    ("Jun", 1703, "1.7K"),
+    ("Jul", 1461, "1.5K"),
+    ("Aug", 1670, "1.7K"),
+    ("Sep", 1883, "1.9K"),
+    ("Oct", 1703, "1.7K"),
+    ("Nov", 2014, "2.0K"),
+    ("Dec", 1787, "1.8K"),
+];
+const PRODUCTS: &[(&str, u32, &str)] = &[
+    ("Pro plan", 3240, "3.2K"),
+    ("Team plan", 2410, "2.4K"),
+    ("Starter plan", 1980, "2.0K"),
+    ("Add-on storage", 1120, "1.1K"),
+    ("Priority support", 640, "640"),
+    ("Training", 310, "310"),
+];
+const PAGES: &[(&str, u32, &str)] = &[
+    ("/pricing", 18400, "18K"),
+    ("/docs", 15200, "15K"),
+    ("/blog", 9800, "9.8K"),
+    ("/changelog", 6100, "6.1K"),
+    ("/about", 2900, "2.9K"),
+];
 use super::{ChartPanel, Example, GallerySteps};
 use crate::chart::protocol::{Direction, SolidCard};
 
 impl<D: ChartPanel> GallerySteps<D> {
-    pub(in crate::chart) fn when_i_read_solid_bars(&mut self, example: Example) {
+    pub(in crate::chart) fn when_i_read_the_bars(&mut self, example: Example) {
         self.solid = Some(
             self.gallery
                 .inspect_solid_card(example)
-                .expect("Inspect the solid bars"),
+                .expect("Inspect the bars"),
         );
     }
 
@@ -47,7 +91,9 @@ fn compare(
         previous = Some(bar.band);
         let ink = palette[index % palette.len()];
         assert_eq!(bar.color, Some(ink));
-        assert_eq!(bar.axis_label.as_deref(), Some(*name));
+        let show_tick =
+            card.title.as_deref() != Some("Downloads") || matches!(index, 0 | 4 | 7 | 11);
+        assert_eq!(bar.axis_label.as_deref(), show_tick.then_some(*name));
         assert_eq!(bar.value_label.as_deref(), Some(*compact));
         if palette.len() > 1 {
             assert_eq!(bar.legend, Some(((*name).to_owned(), ink)));
@@ -67,6 +113,7 @@ impl<D: ChartPanel> GallerySteps<D> {
             "One shade per region",
         );
         assert_eq!(card.tooltip.as_deref(), Some("N. America\nRevenue 128400"));
+        assert!(card.bars.iter().all(|bar| bar.shade.is_none()));
         compare(
             card,
             &Direction::Up,
@@ -95,26 +142,8 @@ impl<D: ChartPanel> GallerySteps<D> {
             "Bottom aligned: bars grow up from the axis",
         );
         assert_eq!(card.tooltip.as_deref(), Some("Jan\nOrders 1479"));
-        compare(
-            card,
-            &Direction::Up,
-            &[0x3b82_f6ff],
-            4000,
-            &[
-                ("Jan", 1479, "1.5K"),
-                ("Feb", 1672, "1.7K"),
-                ("Mar", 1585, "1.6K"),
-                ("Apr", 1760, "1.8K"),
-                ("May", 1812, "1.8K"),
-                ("Jun", 1703, "1.7K"),
-                ("Jul", 1461, "1.5K"),
-                ("Aug", 1670, "1.7K"),
-                ("Sep", 1883, "1.9K"),
-                ("Oct", 1703, "1.7K"),
-                ("Nov", 2014, "2.0K"),
-                ("Dec", 1787, "1.8K"),
-            ],
-        );
+        assert!(card.bars.iter().all(|bar| bar.shade.is_none()));
+        compare(card, &Direction::Up, &[0x3b82_f6ff], 4000, ORDERS);
     }
     pub(in crate::chart) fn then_i_read_monthly_refunds(&self) {
         let card = self.solid_card(
@@ -124,26 +153,8 @@ impl<D: ChartPanel> GallerySteps<D> {
             "Top aligned: bars hang from the axis",
         );
         assert_eq!(card.tooltip.as_deref(), Some("Jan\nRefunds 49"));
-        compare(
-            card,
-            &Direction::Down,
-            &[0x2563_ebff],
-            80,
-            &[
-                ("Jan", 49, "49"),
-                ("Feb", 73, "73"),
-                ("Mar", 44, "44"),
-                ("Apr", 69, "69"),
-                ("May", 49, "49"),
-                ("Jun", 68, "68"),
-                ("Jul", 56, "56"),
-                ("Aug", 54, "54"),
-                ("Sep", 76, "76"),
-                ("Oct", 55, "55"),
-                ("Nov", 73, "73"),
-                ("Dec", 43, "43"),
-            ],
-        );
+        assert!(card.bars.iter().all(|bar| bar.shade.is_none()));
+        compare(card, &Direction::Down, &[0x2563_ebff], 80, REFUNDS);
     }
     pub(in crate::chart) fn then_i_read_product_units(&self) {
         let card = self.solid_card(
@@ -153,20 +164,8 @@ impl<D: ChartPanel> GallerySteps<D> {
             "Left aligned: labels beside horizontal bars",
         );
         assert_eq!(card.tooltip.as_deref(), Some("Pro plan\nUnits 3240"));
-        compare(
-            card,
-            &Direction::Right,
-            &[0x3b82_f6ff],
-            4000,
-            &[
-                ("Pro plan", 3240, "3.2K"),
-                ("Team plan", 2410, "2.4K"),
-                ("Starter plan", 1980, "2.0K"),
-                ("Add-on storage", 1120, "1.1K"),
-                ("Priority support", 640, "640"),
-                ("Training", 310, "310"),
-            ],
-        );
+        assert!(card.bars.iter().all(|bar| bar.shade.is_none()));
+        compare(card, &Direction::Right, &[0x3b82_f6ff], 4000, PRODUCTS);
     }
     pub(in crate::chart) fn then_i_read_page_views(&self) {
         let card = self.solid_card(
@@ -176,18 +175,7 @@ impl<D: ChartPanel> GallerySteps<D> {
             "Right aligned: bars grow leftward",
         );
         assert_eq!(card.tooltip.as_deref(), Some("/pricing\nViews 18400"));
-        compare(
-            card,
-            &Direction::Left,
-            &[0x1d4e_d8ff],
-            20_000,
-            &[
-                ("/pricing", 18400, "18K"),
-                ("/docs", 15200, "15K"),
-                ("/blog", 9800, "9.8K"),
-                ("/changelog", 6100, "6.1K"),
-                ("/about", 2900, "2.9K"),
-            ],
-        );
+        assert!(card.bars.iter().all(|bar| bar.shade.is_none()));
+        compare(card, &Direction::Left, &[0x1d4e_d8ff], 20_000, PAGES);
     }
 }

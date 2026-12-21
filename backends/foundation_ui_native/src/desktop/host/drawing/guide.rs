@@ -57,7 +57,15 @@ fn collect_drawings<'a>(node: &'a DesktopNode, out: &mut BTreeMap<&'a str, &'a D
     }
 }
 
+#[derive(Clone, Copy)]
+enum Axis {
+    Both,
+    Horizontal,
+    Vertical,
+}
+
 pub(super) struct Guides {
+    axis: Axis,
     name: String,
     candidates: Rc<Vec<Datum>>,
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
@@ -89,12 +97,22 @@ impl Guides {
                 })
             })
             .collect::<Vec<_>>();
+        let has = |class| super::super::super::keyboard::has_class(node, class);
+        let shared_x = has("shared-x-guide");
+        let axis = if shared_x || has("column-guide") {
+            Axis::Horizontal
+        } else if has("row-guide") {
+            Axis::Vertical
+        } else {
+            Axis::Both
+        };
         (!candidates.is_empty()).then(|| Self {
+            axis,
             name,
             candidates: Rc::new(candidates),
             bounds: Rc::default(),
             fit: drawing.fit,
-            shared_x: super::super::super::keyboard::has_class(node, "shared-x-guide"),
+            shared_x,
         })
     }
 
@@ -176,7 +194,7 @@ impl Guides {
                     };
                     let bounds = drawing_bounds(bounds, fit);
                     if let Some(nearest) =
-                        nearest(&mouse_candidates, bounds, event.position, self.shared_x)
+                        nearest(&mouse_candidates, bounds, event.position, self.axis)
                     {
                         if set_selection(surface, &mouse_name, nearest, Source::Pointer) {
                             cx.notify();
@@ -279,13 +297,13 @@ fn set_selection(surface: &mut Surface, plot: &str, datum: &Datum, source: Sourc
     true
 }
 
-fn distance(point: Point<Pixels>, target: Point<Pixels>, shared_x: bool) -> f32 {
+fn distance(point: Point<Pixels>, target: Point<Pixels>, axis: Axis) -> f32 {
     let dx: f32 = (point.x - target.x).into();
     let dy: f32 = (point.y - target.y).into();
-    if shared_x {
-        dx.abs()
-    } else {
-        dx * dx + dy * dy
+    match axis {
+        Axis::Both => dx * dx + dy * dy,
+        Axis::Horizontal => dx.abs(),
+        Axis::Vertical => dy.abs(),
     }
 }
 
@@ -325,7 +343,7 @@ fn nearest(
     candidates: &[Datum],
     bounds: Bounds<Pixels>,
     at: Point<Pixels>,
-    shared_x: bool,
+    axis: Axis,
 ) -> Option<&Datum> {
     if !bounds.contains(&at) {
         return None;
@@ -335,7 +353,7 @@ fn nearest(
             .iter()
             .find(|d| d.sector.is_some_and(|s| s.includes(bounds, at)));
     }
-    let separation = |d: &Datum| distance(project(bounds, d.location), at, shared_x);
+    let separation = |d: &Datum| distance(project(bounds, d.location), at, axis);
     candidates
         .iter()
         .min_by(|a, b| separation(a).total_cmp(&separation(b)))

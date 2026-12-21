@@ -72,6 +72,12 @@ macro_rules! chart_examples {
         register_case!($server, Kit, browser_share, browser_share);
         register_case!($server, Kit, plan_mix, plan_mix);
         register_case!($server, Kit, regional_revenue, regional_revenue);
+        register_case!($server, Kit, shaded_downloads, shaded_downloads);
+        register_case!($server, Kit, shaded_refunds, shaded_refunds);
+        register_case!($server, Kit, shaded_pages, shaded_pages);
+        register_case!($server, Kit, shaded_products, shaded_products);
+        register_case!($server, Kit, shaded_sessions, shaded_sessions);
+        register_case!($server, Kit, shaded_orders, shaded_orders);
         register_case!($server, Kit, solid_regional_bars, solid_regional_bars);
         register_case!($server, Kit, solid_monthly_orders, solid_monthly_orders);
         register_case!($server, Kit, solid_monthly_refunds, solid_monthly_refunds);

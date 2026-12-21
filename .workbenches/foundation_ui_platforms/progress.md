@@ -1624,3 +1624,9 @@ The [four circular charts](stories/102-chart/checks/04-acceptance/round.md) use 
 The comparison leaves 27 data differences under issue 2804. The editable preview keeps its own input.
 The two simulated desktop modes pass all eight circular chart checks across two runs.
 Five regression checks also pass. No live capture comparison took place.
+
+## Shaded charts on 21 December 2026
+
+The [six shaded charts](stories/102-chart/checks/04-acceptance/gradients.md) use 59 source values under issue 2804.
+The desktop checks cover all six pointer examples and both February readings.
+The editable preview keeps its three weekdays.

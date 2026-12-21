@@ -27,16 +27,16 @@ The monthly and device examples use `src/panels/visual_information/chart_replay.
 | 14–15 | Orders and refunds | The [two monthly series](solid-bars.md) have all 12 values each. |
 | 16–17 | Products and pages | The [six products and five pages](solid-bars.md) follow source order. |
 | 18 | Monthly cash flow | All 12 revenue and expense pairs in `monthly` match. The difference totals 88,400. |
-| 19–20 | Downloads and refunds | Open. `bar_cards` has three weekdays instead of 12 months. |
-| 21–22 | Pages and products | Open. `bar_cards` has three weekdays instead of five pages and six products. |
-| 23–24 | Sessions and orders | Open. `bar_cards` has three weekdays instead of 12 months. |
+| 19–20 | Downloads and refunds | The [shaded bars](gradients.md) show all 12 monthly readings for each series. |
+| 21–22 | Pages and products | The [horizontal bars](gradients.md) show five pages and six products in source order. |
+| 23–24 | Sessions and orders | The [shaded bars](gradients.md) show all 12 monthly readings for each series. |
 | 25–28 | Recurring revenue, conversion, subscriptions and deploys | Open. `traffic_card` uses three weekday values instead of monthly metrics. |
 | 29–31 | Active users, sessions and revenue comparison | Open. `traffic_card` uses weekday values instead of the monthly series. |
 | 32 | Intraday prices | Open. `traffic_card` uses three weekdays. The price fixture has 391 rows. |
 | 33–36 | Daily stock prices | Open. `chart_families` supplies three candles. Kit supplies 40 trading days. |
 | 37–38 | Annual reports | `annual_charts` reads both years from a byte-identical copy of the Kit income statement. |
 
-Sixteen cards use the corresponding data. The other 22 cards need source corrections under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
+Twenty-two cards use the corresponding data. The other 16 cards need source corrections under [issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804).
 Keep the three weekday records for the editable preview.
 
 ## Visitors

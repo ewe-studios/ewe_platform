@@ -362,7 +362,7 @@ pub(crate) struct Styles {
     pub bars: [Bars; 4],
     pub negative: Direction,
     pub gradient_corners: usize,
-    pub diagonal: bool,
+    pub diagonal: Option<f32>,
     pub line: LineStyle,
     pub area: AreaStyle,
     pub narrow: std::cmp::Ordering,
@@ -415,7 +415,18 @@ pub(crate) struct Statement {
     pub bottom: f32,
 }
 
+#[derive(Debug)]
+pub(crate) struct Shade {
+    pub angle: f32,
+    pub stops: [u32; 2],
+    pub lightness: [f32; 2],
+    pub hue: [f32; 2],
+    pub radii: [f32; 4],
+    pub breadth: f32,
+    pub length: f32,
+}
 pub(crate) struct SolidBar {
+    pub shade: Option<Shade>,
     pub reading: Option<String>,
     pub axis_label: Option<String>,
     pub value_label: Option<String>,
@@ -428,6 +439,7 @@ pub(crate) struct SolidBar {
     pub outline_size: usize,
 }
 pub(crate) struct SolidCard {
+    pub second_tooltip: Option<String>,
     pub title: Option<String>,
     pub period: Option<String>,
     pub finding: Option<String>,

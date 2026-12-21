@@ -236,33 +236,69 @@ pub(super) fn regional_revenue<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.when_i_inspect_regional_revenue();
     gallery.then_i_read_regional_revenue();
 }
+pub(super) fn shaded_downloads<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::GradientBarFromBottom);
+    gallery.then_i_read_shaded_downloads();
+}
+pub(super) fn shaded_refunds<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::GradientBarFromTop);
+    gallery.then_i_read_shaded_refunds();
+}
+pub(super) fn shaded_pages<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::GradientBarFromLeft);
+    gallery.then_i_read_shaded_pages();
+}
+pub(super) fn shaded_products<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::GradientBarFromRight);
+    gallery.then_i_read_shaded_products();
+}
+pub(super) fn shaded_sessions<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::PerBarGradient);
+    gallery.then_i_read_shaded_sessions();
+}
+pub(super) fn shaded_orders<D: ChartPanel>(mut gallery: GallerySteps<D>) {
+    gallery.given_i_find_chart_in_the_component_gallery();
+    gallery.when_i_open_chart();
+    gallery.when_i_read_the_bars(Example::DiagonalGradient);
+    gallery.then_i_read_shaded_orders();
+}
 pub(super) fn solid_regional_bars<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.given_i_find_chart_in_the_component_gallery();
     gallery.when_i_open_chart();
-    gallery.when_i_read_solid_bars(Example::RegionalBars);
+    gallery.when_i_read_the_bars(Example::RegionalBars);
     gallery.then_i_read_regional_bars();
 }
 pub(super) fn solid_monthly_orders<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.given_i_find_chart_in_the_component_gallery();
     gallery.when_i_open_chart();
-    gallery.when_i_read_solid_bars(Example::BarFromBottom);
+    gallery.when_i_read_the_bars(Example::BarFromBottom);
     gallery.then_i_read_monthly_orders();
 }
 pub(super) fn solid_monthly_refunds<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.given_i_find_chart_in_the_component_gallery();
     gallery.when_i_open_chart();
-    gallery.when_i_read_solid_bars(Example::BarFromTop);
+    gallery.when_i_read_the_bars(Example::BarFromTop);
     gallery.then_i_read_monthly_refunds();
 }
 pub(super) fn solid_product_units<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.given_i_find_chart_in_the_component_gallery();
     gallery.when_i_open_chart();
-    gallery.when_i_read_solid_bars(Example::BarFromLeft);
+    gallery.when_i_read_the_bars(Example::BarFromLeft);
     gallery.then_i_read_product_units();
 }
 pub(super) fn solid_page_views<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.given_i_find_chart_in_the_component_gallery();
     gallery.when_i_open_chart();
-    gallery.when_i_read_solid_bars(Example::BarFromRight);
+    gallery.when_i_read_the_bars(Example::BarFromRight);
     gallery.then_i_read_page_views();
 }

@@ -1,7 +1,77 @@
 //! Observe the visible bars, their category order and their common scale.
 use super::{geometry::direction, plot_name, summary_name, Example, SimulatedChart};
+use crate::chart::protocol::Shade;
 use crate::chart::protocol::{SolidBar, SolidCard};
 use crate::simulated_chart::example_name;
+use num_traits::ToPrimitive;
+
+#[derive(serde::Deserialize)]
+struct Paint {
+    gradient_angle_or_pattern_height: f32,
+    colors: [gpui::LinearColorStop; 2],
+}
+
+impl SimulatedChart {
+    fn shading(&mut self, center: gpui::Point<gpui::Pixels>, vertical: bool) -> Option<Shade> {
+        let scale = self.host.scale_factor();
+        let center = center.scale(scale);
+        let painted = self.host.painted_quads();
+        let quad = painted.iter().find(|q| {
+            q.content_mask.bounds.contains(&center)
+                && q.bounds.contains(&center)
+                && q.background.as_solid().is_none()
+        })?;
+        let gradient: Paint =
+            serde_json::from_value(serde_json::to_value(quad.background).ok()?).ok()?;
+        // GPUI paints a square interior and four masked edge strips for a rounded rectangle.
+        let mut radii = [0_f32; 4];
+        for fragment in painted.iter().filter(|q| {
+            q.bounds == quad.bounds
+                && q.background == quad.background
+                && !q.content_mask.bounds.is_empty()
+        }) {
+            let r = fragment.corner_radii;
+            for (visible, corner) in
+                radii
+                    .iter_mut()
+                    .zip([r.top_left, r.top_right, r.bottom_right, r.bottom_left])
+            {
+                *visible = visible.max(corner.0 / scale);
+            }
+        }
+        Some(Shade {
+            angle: gradient.gradient_angle_or_pattern_height,
+            lightness: gradient.colors.map(|stop| stop.color.l),
+            hue: gradient.colors.map(|stop| stop.color.h * 360.),
+            stops: gradient.colors.map(|stop| {
+                let c = stop.color.to_rgb();
+                u32::from_be_bytes(
+                    [c.r, c.g, c.b, c.a]
+                        .map(|v| (v * 255.).round().to_u8().expect("Read a channel")),
+                )
+            }),
+            radii,
+            length: if vertical {
+                quad.bounds.size.height.0
+            } else {
+                quad.bounds.size.width.0
+            } / scale,
+            breadth: if vertical {
+                quad.bounds.size.width.0
+            } else {
+                quad.bounds.size.height.0
+            } / scale,
+        })
+    }
+    pub(super) fn first_angle(&mut self, example: Example) -> Result<Option<f32>, String> {
+        let card = self.solid_card(example)?;
+        Ok(card
+            .bars
+            .first()
+            .and_then(|b| b.shade.as_ref())
+            .map(|s| s.angle))
+    }
+}
 
 impl SimulatedChart {
     pub(super) fn solid_card(&mut self, example: Example) -> Result<SolidCard, String> {
@@ -12,6 +82,8 @@ impl SimulatedChart {
         let plot = plot_name(example);
         let mut bars = Vec::new();
         let mut pointer = None;
+        let mut tooltip = None;
+        let mut second_tooltip = None;
         let bounds = self.host.named_bounds(&plot).ok_or("Missing plot bounds")?;
         for (id, _) in self.host.displayed_descendants(&key) {
             let Some(points) = self.host.plot_mark_points(&plot, &id) else {
@@ -31,11 +103,28 @@ impl SimulatedChart {
                 top = top.min(p.y);
                 bottom = bottom.max(p.y);
             }
+            let shade = self.shading(
+                gpui::point((left + right) / 2., (top + bottom) / 2.),
+                vertical,
+            );
             if bars.is_empty() {
                 self.host
                     .pointer_hover(gpui::point((left + right) / 2., (top + bottom) / 2.));
                 self.host.redraw();
                 pointer = self.host.plot_guide_label(&plot);
+                tooltip = self.host.painted_plot_tooltip(&plot);
+            } else if bars.len() == 1
+                && matches!(
+                    example,
+                    Example::GradientBarFromBottom | Example::PerBarGradient
+                )
+            {
+                self.host.pointer_hover(gpui::point(
+                    (left + right) / 2.,
+                    bounds.top() + gpui::px(8.),
+                ));
+                self.host.redraw();
+                second_tooltip = self.host.painted_plot_tooltip(&plot);
             }
             let (delta, baseline, length, band) = if vertical {
                 (next.y - start.y, start.y, bottom - top, left)
@@ -47,7 +136,11 @@ impl SimulatedChart {
             } else {
                 bounds.size.width
             };
+            let measured_length = shade
+                .as_ref()
+                .map_or_else(|| f32::from(length), |paint| paint.length);
             bars.push(SolidBar {
+                shade,
                 reading: self.host.named_text(&id),
                 axis_label: self.round_label(&format!("{id}-category")),
                 value_label: self.round_label(&format!("{id}-value")),
@@ -56,7 +149,7 @@ impl SimulatedChart {
                     .zip(self.swatch_ink(&format!("{id}-swatch"))),
                 color: self.host.plot_mark_color(&plot, &id),
                 direction: direction(delta.into(), vertical),
-                fraction: f32::from(length) / f32::from(axis),
+                fraction: measured_length / f32::from(axis),
                 band: band.into(),
                 baseline: baseline.into(),
                 outline_size: points.len(),
@@ -69,7 +162,8 @@ impl SimulatedChart {
             note: self.round_label(&format!("{key}-note")),
             summary: self.host.named_text(&summary_name(example)),
             bars,
-            tooltip: self.host.painted_plot_tooltip(&plot),
+            tooltip,
+            second_tooltip,
             pointer,
         })
     }

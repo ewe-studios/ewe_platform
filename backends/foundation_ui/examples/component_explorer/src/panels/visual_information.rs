@@ -1013,7 +1013,7 @@ fn chart_families(tuesday: u32) -> Html {
             radar_card("radar-lines-only", RadarStyle::LinesOnly, tuesday),
         ],
     );
-    let bars = bar_cards(tuesday);
+    let bars = bar_cards();
     let lines = chart_group(
         "line",
         vec![
@@ -1194,20 +1194,7 @@ fn radar_card(key: &str, style: RadarStyle, tuesday: u32) -> Html {
     chart_card(key, radar.render(&series))
 }
 
-fn bar_cards(tuesday: u32) -> Html {
-    use BarFill::{Diagonal, Gradient, PerBar};
-    use BarOrigin::{Bottom, Left, Right, Top};
-    let bar = |key: &str, title: &str, origin, fill| {
-        let id = format!("chart-{key}");
-        let sample = BarChart::new(id.clone(), format!("{id}-summary"), title.to_owned())
-            .with_style(origin, fill, key == "bar-rounded")
-            .render(&[
-                BarValue::new(format!("{id}-mon"), "Monday", 4),
-                BarValue::new(format!("{id}-tue"), "Tuesday", i64::from(tuesday)),
-                BarValue::new(format!("{id}-wed"), "Wednesday", 5),
-            ]);
-        chart_card(key, sample)
-    };
+fn bar_cards() -> Html {
     chart_group(
         "bar",
         vec![
@@ -1220,22 +1207,12 @@ fn bar_cards(tuesday: u32) -> Html {
             solid_bars::products(),
             solid_bars::pages(),
             chart_replay::monthly("bar-negative"),
-            bar("bar-gradient-bottom", "Bottom gradient", Bottom, Gradient),
-            bar("bar-gradient-top", "Top gradient", Top, Gradient),
-            bar("bar-gradient-left", "Left gradient", Left, Gradient),
-            bar("bar-gradient-right", "Right gradient", Right, Gradient),
-            bar(
-                "bar-gradient-per-bar",
-                "Individual gradients",
-                Bottom,
-                PerBar,
-            ),
-            bar(
-                "bar-gradient-diagonal",
-                "Diagonal gradient",
-                Bottom,
-                Diagonal,
-            ),
+            solid_bars::downloads(),
+            solid_bars::refunds(),
+            solid_bars::shaded_pages(),
+            solid_bars::shaded_products(),
+            solid_bars::sessions(),
+            solid_bars::orders(),
         ],
     )
 }

@@ -18,8 +18,6 @@ enum Mark {
     January,
     June,
     Monday,
-    MondayBand,
-    TuesdayBand,
     Series,
     SeriesMonday,
     SeriesBand,
@@ -45,8 +43,6 @@ fn mark_name(example: Example, mark: Mark) -> String {
         Mark::January => "jan",
         Mark::June => "jun",
         Mark::Monday => "mon",
-        Mark::MondayBand => "mon-band-1",
-        Mark::TuesdayBand => "tue-band-1",
         Mark::Series => "series",
         Mark::SeriesMonday => "series-mon",
         Mark::SeriesBand => "series-band-1",
@@ -366,10 +362,7 @@ impl ChartGeometry for SimulatedChart {
             [a, b, ..] => direction(b.y - a.y, true),
             _ => Direction::Flat,
         };
-        let gradient_corners = inspect(Example::PerBarGradient, Mark::TuesdayBand)?.len();
-        let diagonal = inspect(Example::DiagonalGradient, Mark::MondayBand)?
-            .windows(2)
-            .any(|p| p[0].x.to_bits() != p[1].x.to_bits() && p[0].y.to_bits() != p[1].y.to_bits());
+        let gradient_corners = inspect(Example::PerBarGradient, Mark::FirstSolid)?.len();
         let line = LineStyle {
             curved_detail: inspect(Example::SmoothLine, Mark::Series)?.len(),
             straight_detail: inspect(Example::StraightLine, Mark::Series)?.len(),
@@ -405,6 +398,7 @@ impl ChartGeometry for SimulatedChart {
                 .ok_or_else(|| String::from("Missing wick"))
         };
         let wick_shift = wick(Example::InsetCandles)?.total_cmp(&wick(Example::Candles)?);
+        let diagonal = self.first_angle(Example::DiagonalGradient)?;
         radar.line_filled = self.shape(Example::RadarWithLines, Mark::Fill).is_some();
         Ok(Styles {
             clipped,
@@ -442,8 +436,8 @@ fn bar_styles(
         };
         Ok::<_, String>(Bars {
             plain: heading(inspect(plain, Mark::FirstSolid)?),
-            shaded: heading(inspect(shaded, Mark::Monday)?),
-            band_corners: inspect(shaded, Mark::MondayBand)?.len(),
+            shaded: heading(inspect(shaded, Mark::FirstSolid)?),
+            band_corners: inspect(shaded, Mark::FirstSolid)?.len(),
         })
     });
     let [a, b, c, d] = bars;

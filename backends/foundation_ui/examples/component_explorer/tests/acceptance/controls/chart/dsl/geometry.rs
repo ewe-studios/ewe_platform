@@ -189,7 +189,8 @@ impl<D: ChartGeometry> GallerySteps<D> {
         assert_eq!(styles.radar.line_corners, 3);
         assert!(!styles.radar.line_filled);
         assert!(styles.rounded_detail > 4);
-        assert!(styles.gradient_corners >= 3 && styles.diagonal);
+        assert!(styles.gradient_corners >= 3);
+        assert_eq!(styles.diagonal, Some(45.));
         assert!(styles.line.curved_detail > styles.line.straight_detail);
         assert!(styles.line.stepped && styles.line.dot_detail > 4);
         assert!(styles.area.curved_detail > styles.area.linear_detail);

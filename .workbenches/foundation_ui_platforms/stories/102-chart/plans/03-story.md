@@ -149,3 +149,24 @@ and [exact input tables](../checks/04-acceptance/values.md#regions).
 3. Match the region ring shades. Show the correct periods, findings and notes.
 4. Keep signed visits and their existing checks with the editable preview.
 5. Retain keyboard and pointer inspection. Report any gaps in label paint and layout.
+
+## Shaded bars on 21 December 2026
+
+Compare [Downloads](../../../design/explorer-review/reference/light/13-chart-page7.jpg),
+[Refunds and Page Views](../../../design/explorer-review/reference/light/13-chart-page8.jpg),
+[Top Products and Sessions](../../../design/explorer-review/reference/light/13-chart-page9.jpg)
+and [Orders](../../../design/explorer-review/reference/light/13-chart-page10.jpg).
+Read the [monthly values](../checks/04-acceptance/values.md#monthly-metrics),
+[pages](../checks/04-acceptance/values.md#pages) and [products](../checks/04-acceptance/values.md#products).
+Keep the [pointer examples](../../111-bar-chart/features/03-story.md#compare-the-bar-label-with-the-pointer-value).
+Use the Kit [shading helper](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L493-L501)
+and [six examples](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L982-L1102).
+
+1. Check the current three weekday values against the 59 source amounts.
+2. Share the data and alignment rules with the solid bars. Leave the editable visits preview alone.
+3. Show four month ticks under Downloads. Display each amount in compact form.
+4. Fade across the width of each vertical bar and across the height of each horizontal bar.
+5. Use the Kit range from full opacity to 70 percent. Give Sessions four rounded corners of six points each.
+6. Project the Orders bar corners on the plot diagonal. Use one 45-degree transition across the plot.
+7. Opt these plots into native gradient painting. Keep the normal drawing path for other controls.
+8. Read the painted colors and bounds. Compare category order, labels, directions, scales and tooltips in both desktop modes.

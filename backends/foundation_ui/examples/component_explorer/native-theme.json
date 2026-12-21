@@ -1,4 +1,8 @@
 {
+  "shade-across": {"bar-gradient": ["across","across"]},
+  "shade-down": {"bar-gradient": ["down","down"]},
+  "shade-round": {"bar-gradient": ["across","across"],"bar-radius": ["6","6"]},
+  "shade-diagonal": {"bar-gradient": ["diagonal","diagonal"],"bar-end-color": ["#1E40AF","#1E40AF"]},
   "accordion-wide": {"fill-width": ["true", "true"], "min-width": ["0", "0"]},
   "accordion-end": {"fill-width": ["true", "true"], "justify-content": ["end", "end"], "flex-wrap": ["wrap", "wrap"]},
   "accordion-tool": {"keep-button-palette": ["true", "true"], "border-width": ["1", "1"], "border-color": ["#E5E5E5", "#404040"], "background": ["#FFFFFF", "#171717"], "color": ["#171717", "#FAFAFA"], "padding-horizontal": ["10", "10"], "padding-vertical": ["2", "2"], "font-size": ["13", "13"], "border-radius": ["4", "4"]},

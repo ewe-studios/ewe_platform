@@ -1371,3 +1371,9 @@ A rounded share cannot supply the source count for a tooltip.
 Use the original value to calculate the sector angle and the percentage shown to the user.
 A ring needs a radial hit test. Distance to a rectangle center can select an empty hole or gap.
 Text placed outside a drawing can have zero width. Reserve a label area before placing the text.
+
+## Shaded bar guides on 21 December 2026
+
+A pointer above a short bar can be closer to a neighboring bar.
+Compare the horizontal distance for columns and the vertical distance for rows.
+For a diagonal transition, project both corners on the full plot. A repeated gradient restarts the light color on each bar.
