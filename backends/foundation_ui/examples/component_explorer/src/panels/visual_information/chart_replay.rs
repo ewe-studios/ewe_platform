@@ -56,15 +56,19 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             "chart-flows-plot" | "chart-flows-2024-plot" => " flow-guide",
             "chart-line-plot"
             | "chart-line-linear-plot"
-            | "chart-line-dots-plot"
-            | "chart-line-step-after-plot"
             | "chart-area-plot"
             | "chart-area-linear-plot"
             | "chart-area-gradient-plot" => " shared-x-guide series-guide",
-            "chart-area-stacked-plot" => " shared-x-guide area-fade visitor-grid",
-            name if name == "chart-area-in-progress-plot" || name.starts_with("chart-candles") => {
-                " shared-x-guide"
+            "chart-area-stacked-plot" | "chart-area-in-progress-plot" => {
+                " shared-x-guide area-fade visitor-grid"
             }
+            "chart-line-step-after-plot" => {
+                " shared-x-guide series-guide point-guides month-line-grid"
+            }
+            "chart-line-dots-plot" => {
+                " shared-x-guide series-guide point-guides month-line-grid deploy-dots"
+            }
+            name if name.starts_with("chart-candles") => " shared-x-guide",
             "chart-bar-plot" => " revenue-bars column-guide",
             "chart-bar-rounded-plot" => " signup-bars column-guide",
             "chart-bar-gradient-bottom-plot" => " shade-across column-guide download-focus",
@@ -130,44 +134,45 @@ pub(super) fn monthly(key: &str) -> Html {
     let id = format!("chart-{key}");
     let mut cash = cash::CashFlow::default();
     let mut tooltips = Vec::new();
-    let values = [
+    let months = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ]
-    .into_iter()
-    .enumerate()
-    .map(|(i, month)| {
-        let amount = match key {
-            "bar-rounded" => signups[i],
-            "bar-negative" => revenue[i] - expenses[i],
-            _ => revenue[i],
-        };
-        let caption = if key == "bar-negative" {
-            format!("{month} {}", money(amount))
-        } else {
-            month.to_owned()
-        };
-        let name = format!("{id}-{}", month.to_ascii_lowercase());
-        let reading = match key {
-            "bar" => format!("{month}\nRevenue {amount}"),
-            "bar-rounded" => format!("{month}\nSignups {amount}"),
-            "bar-negative" => {
-                let absolute =
-                    u32::try_from(amount.unsigned_abs()).expect("Monthly net fits a 32-bit amount");
-                let magnitude = super::solid_bars::compact(absolute);
-                let sign = if amount < 0 { "-" } else { "" };
-                let text = format!("{sign}${magnitude}");
-                cash.column(&name, month, amount, &text);
-                format!("{month} 2025\nNet {text}")
-            }
-            _ => unreachable!("Known monthly series"),
-        };
-        let tooltip = foundation_ui_runtime::html! {
-            <Text id={format!("{name}-tooltip")}>{reading}</Text>
-        };
-        tooltips.push(tooltip);
-        BarValue::new(name, caption, amount)
-    })
-    .collect::<Vec<_>>();
+    ];
+    let values = months
+        .into_iter()
+        .enumerate()
+        .map(|(i, month)| {
+            let amount = match key {
+                "bar-rounded" => signups[i],
+                "bar-negative" => revenue[i] - expenses[i],
+                _ => revenue[i],
+            };
+            let caption = if key == "bar-negative" {
+                format!("{month} {}", money(amount))
+            } else {
+                month.to_owned()
+            };
+            let name = format!("{id}-{}", month.to_ascii_lowercase());
+            let reading = match key {
+                "bar" => format!("{month}\nRevenue {amount}"),
+                "bar-rounded" => format!("{month}\nSignups {amount}"),
+                "bar-negative" => {
+                    let absolute = u32::try_from(amount.unsigned_abs())
+                        .expect("Monthly net fits a 32-bit amount");
+                    let magnitude = super::solid_bars::compact(absolute);
+                    let sign = if amount < 0 { "-" } else { "" };
+                    let text = format!("{sign}${magnitude}");
+                    cash.column(&name, month, amount, &text);
+                    format!("{month} 2025\nNet {text}")
+                }
+                _ => unreachable!("Known monthly series"),
+            };
+            let tooltip = foundation_ui_runtime::html! {
+                <Text id={format!("{name}-tooltip")}>{reading}</Text>
+            };
+            tooltips.push(tooltip);
+            BarValue::new(name, caption, amount)
+        })
+        .collect::<Vec<_>>();
     let chart = BarChart::new(id.clone(), format!("{id}-summary"), title).with_style(
         BarOrigin::Bottom,
         BarFill::Solid,
@@ -176,32 +181,36 @@ pub(super) fn monthly(key: &str) -> Html {
     let chart = if key == "bar-negative" {
         cash.apply(chart)
     } else if key == "bar" {
-        chart.with_axis_maximum(100_000)
+        chart
+            .with_bar_palette(vec![0x3b82_f6ff])
+            .with_axis_maximum(100_000)
     } else {
-        chart.with_axis_maximum(800)
+        chart
+            .with_bar_palette(vec![0x3b82_f6ff])
+            .with_axis_maximum(800)
     };
     let mut sample = chart.render(&values);
     sample.children.extend(tooltips);
-    let annual_finding = if key == "bar-negative" {
-        let net = values
-            .iter()
-            .enumerate()
-            .map(|(i, _)| revenue[i] - expenses[i])
-            .sum::<i64>();
-        let caption = format!("${}K", (net + 500) / 1000);
-        let finding = format!("{caption} net for the year");
-        sample
-            .children
-            .push(foundation_ui_runtime::html! {<Text id="chart-yearly-net">{caption}</Text>});
-        Some(finding)
-    } else {
-        None
-    };
-    chart_card(
-        key,
-        sample,
-        annual_finding.as_deref().map(|finding| (finding, cash)),
-    )
+    if key != "bar-negative" {
+        return chart_card::labelled_bars(
+            key,
+            title,
+            sample,
+            months,
+            (key == "bar-rounded").then_some(&signups),
+        );
+    }
+    let net = revenue
+        .into_iter()
+        .zip(expenses)
+        .map(|(income, cost)| income - cost)
+        .sum::<i64>();
+    let caption = format!("${}K", (net + 500) / 1000);
+    let finding = format!("{caption} net for the year");
+    sample
+        .children
+        .push(foundation_ui_runtime::html! {<Text id="chart-yearly-net">{caption}</Text>});
+    chart_card(key, sample, Some((&finding, cash)))
 }
 
 fn money(value: i64) -> String {

@@ -18,6 +18,11 @@ impl<D: ChartPanel> GallerySteps<D> {
     pub(in crate::chart) fn then_the_curves_span_the_ruled_plot(&self) {
         let data = self.daily.as_ref().unwrap();
         for curve in [&data.desktop, &data.mobile] {
+            assert!(
+                (curve.stroke_points - 1.).abs() < f32::EPSILON,
+                "stroke {} pt",
+                curve.stroke_points
+            );
             assert_eq!(curve.marker_colors.len(), 91);
             assert!(
                 curve

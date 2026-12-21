@@ -1939,3 +1939,17 @@ The 17-plot example failed before the change. It passes on the Mac in local and 
 The driver reads the painted rows or columns. The example checks both axis directions and the zero line on Net Cash Flow.
 Both modes also pass Cash Flow at both widths and Replay for candles and bars from the left.
 Strict Clippy passes for the three libraries and the headless desktop test.
+
+### Chart monthly labels, measured markers and pointer positions (#2881, #2882, #2883)
+
+The desktop gallery now uses the shared dashed grid, monthly labels and signed movement icons.
+The two monthly column cards have fixed plots and flexible footer space.
+The two line cards have an explicit frame and separate endpoint labels.
+The Intraday Price area retains 312 displayed minutes and the unfilled remainder of the session.
+It paints one continuous fade and shows the point on hover.
+The visible line and the guide use the same endpoint centers.
+
+Both delivery modes pass the checks for Active Subscriptions and Deploys.
+The first capture exposed the wrapped December label and displaced endpoint markers.
+The driver now measures the point centers and the guide. The steps check the saved result.
+Repeat the native comparison on the integrated tree after the dependent area projection and annual spacing corrections.

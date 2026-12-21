@@ -193,6 +193,7 @@ pub(crate) struct Spoke {
 }
 #[derive(Debug)]
 pub(crate) struct Curve {
+    pub stroke_points: f32,
     pub first_midpoint: f32,
     pub angle: f32,
     pub marker_colors: Vec<u32>,
@@ -278,6 +279,11 @@ pub(crate) struct Session {
     pub color: Option<u32>,
 }
 pub(crate) struct Prices {
+    pub width: Option<f32>,
+    pub grid_bottom: f32,
+    pub grid_pitch_difference: f32,
+    pub trend: Option<String>,
+    pub grid: Vec<(f32, usize)>,
     pub heading: Option<String>,
     pub period: Option<String>,
     pub finding: Option<String>,
@@ -289,6 +295,7 @@ pub(crate) struct Prices {
     pub last: Option<String>,
     pub between: Option<String>,
     pub final_guide_x: Option<f32>,
+    pub resting_alpha: Vec<u8>,
 }
 pub(crate) struct GridPalette {
     pub dark: bool,
@@ -696,6 +703,7 @@ pub(crate) struct SolidCard {
 }
 
 pub(crate) struct MonthlyCard {
+    pub december_x: Option<f32>,
     pub title: Option<String>,
     pub period: Option<String>,
     pub note: Option<String>,
@@ -714,12 +722,18 @@ pub(crate) struct MonthlyCard {
     pub change_ink: Option<u32>,
 }
 pub(crate) struct MonthlyCurve {
+    pub point_centers: Vec<f32>,
+    pub last_tick_height: Option<f32>,
+    pub stroke: Option<f32>,
+    pub grid: Vec<(f32, usize)>,
     pub values: Vec<String>,
     pub heights: Vec<f32>,
     pub outline: Option<u32>,
     pub fill: Option<u32>,
     pub gradient: Vec<u32>,
+    pub path: Vec<(f32, f32)>,
     pub point_sizes: Vec<usize>,
+    pub point_extents: Vec<(f32, f32)>,
     pub baseline: Option<f32>,
     pub vertices: usize,
 }
@@ -843,7 +857,19 @@ pub(crate) trait ChartScroll: ChartGeometry {
 }
 
 #[derive(Debug)]
+pub(crate) struct ColumnLabels {
+    pub note_height: f32,
+    pub months: Vec<String>,
+    pub amounts: Vec<String>,
+    pub axis: Vec<String>,
+    pub ink: Option<u32>,
+    pub trend: Option<String>,
+    pub finding_top: f32,
+    pub note_top: f32,
+}
+#[derive(Debug)]
 pub(crate) struct ColumnReading {
+    pub labels: ColumnLabels,
     pub tooltip: Option<String>,
     pub baseline: f32,
     pub height: f32,

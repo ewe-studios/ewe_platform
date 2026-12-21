@@ -141,8 +141,9 @@ pub(super) fn size_dot(
     else {
         return;
     };
-    let x = f32::midpoint(right[0], left[0]);
-    let y = f32::midpoint(top[1], bottom[1]);
+    // The drawing format clips samples at the unit square. Use the unaffected coordinate of each pair.
+    let x = f32::midpoint(top[0], bottom[0]);
+    let y = f32::midpoint(right[1], left[1]);
     for (index, command) in (0_u8..12).zip(&mut mark.to_mut().commands) {
         let (sin, cos) = (f32::from(index) * std::f32::consts::TAU / 12.).sin_cos();
         let point = [

@@ -87,7 +87,7 @@ Bar values and flow captions follow drawing progress. Reduced motion immediately
 | 500 | 0.9375 | 0.7917 | 67 |
 | 1000 | 1 | 1 | 85 |
 
-The [shared chart](../../../../../../backends/foundation_ui/src/components/charts/mod.rs#L581) sets the final line color to `0x88888855`.
+The [shared chart](../../../../../../backends/foundation_ui/src/components/charts/mod.rs#L635) sets the final line color to `0x88888855`.
 Alpha measures opacity from 0 to 255. Multiply 85 by the outer text opacity and discard the fractional part.
 Keep the red, green and blue channels at 136 each.
 

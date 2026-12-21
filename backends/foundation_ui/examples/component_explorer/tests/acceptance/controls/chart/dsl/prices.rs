@@ -74,11 +74,28 @@ impl<D: ChartPanel> GallerySteps<D> {
             Some("A pinned y axis, and room for the minutes still to come")
         );
         assert_eq!(p.ticks, ["09:30", "11:40", "13:50"]);
+        assert!(p
+            .trend
+            .as_deref()
+            .is_some_and(|s| s.ends_with("trending-up.svg")));
+        assert!((p.grid_bottom - 10.).abs() <= 1.);
+        assert_eq!(p.grid.len(), 5);
+        assert!((p.grid[0].0 - 9.).abs() <= 1.);
+        assert!(p.grid_pitch_difference <= 1.);
+        assert!(p.grid[..4].iter().all(|(_, marks)| *marks > 1));
+        assert_eq!(p.grid[4].1, 1);
+        assert_eq!(p.width, Some(1.));
         assert_eq!(p.line.len(), 312);
+        assert_eq!(p.resting_alpha.len(), 312);
+        assert_eq!(
+            p.resting_alpha.iter().filter(|&&alpha| alpha != 0).count(),
+            0,
+            "Permanent intraday markers"
+        );
         let minutes = table("## Intraday Prices").collect::<Vec<_>>();
         assert_eq!(minutes.len(), 391);
         for (slot, (&(x, y), row)) in (0u16..).zip(p.line.iter().zip(minutes)) {
-            near(x, 0.04 + 0.92 * f32::from(slot) / 390.);
+            near(x, f32::from(slot) / 390.);
             near(
                 y,
                 0.04 + 0.92 * (150. - row[1].parse::<f32>().unwrap()) / (150. - 146.725),
@@ -86,10 +103,7 @@ impl<D: ChartPanel> GallerySteps<D> {
         }
         assert_eq!(p.first.as_deref(), Some("09:30\nPrice 148.39"));
         assert_eq!(p.last.as_deref(), Some("14:41\nPrice 150"));
-        near(
-            p.final_guide_x.expect("Last available minute"),
-            0.04 + 0.92 * 311. / 390.,
-        );
+        near(p.final_guide_x.expect("Last available minute"), 311. / 390.);
     }
     fn check_sessions(&self, variant: &str, width: f32, stride: usize) {
         let p = self.prices();

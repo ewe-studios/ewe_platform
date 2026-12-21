@@ -33,11 +33,27 @@ impl SimulatedChart {
             })
             .collect();
         let mut point_to = |month: &str| {
-            let center = self.month_center(&plot, &format!("{id}-series-{month}"))?;
+            let mut center = self.month_center(&plot, &format!("{id}-series-{month}"))?;
+            // An endpoint lies on the plot edge. Point inside the visible part of its marker.
+            let frame = self.host.named_bounds(&plot)?;
+            center.x = center
+                .x
+                .clamp(frame.left() + gpui::px(0.5), frame.right() - gpui::px(0.5));
             self.host.pointer_hover(center);
             self.host.redraw();
             self.host.painted_plot_tooltip(&plot)
         };
+        let january = point_to("jan");
+        let december = point_to("dec");
+        let december_x = self
+            .host
+            .plot_mark_points(&plot, "$guide")
+            .zip(self.host.named_bounds(&plot))
+            .and_then(|(points, rect)| {
+                points
+                    .first()
+                    .map(|point| f32::from(point.x - rect.left()) / f32::from(rect.size.width))
+            });
         Ok(MonthlyCard {
             trend_icon,
             title,
@@ -48,8 +64,9 @@ impl SimulatedChart {
             amounts,
             years,
             curves,
-            january: point_to("jan"),
-            december: point_to("dec"),
+            january,
+            december,
+            december_x,
             footer_after: self.round_label(&format!("{id}-finding")),
             icon_after: self.host.image_source(&format!("{id}-trend")),
             icon_color: self.host.named_text_color(&format!("{id}-trend")),
@@ -78,6 +95,10 @@ impl SimulatedChart {
     }
     fn month_center(&mut self, plot: &str, name: &str) -> Option<Point<Pixels>> {
         let points = self.host.plot_mark_points(plot, name)?;
+        if let [left, top, _, _] = points.as_slice() {
+            // Hidden diamond edges can clip. Its two axes still meet at the sample.
+            return Some(gpui::point(top.x, left.y));
+        }
         let (a, b) = (points.first()?, points.get(points.len() / 2)?);
         Some(gpui::point((a.x + b.x) / 2., (a.y + b.y) / 2.))
     }
@@ -86,6 +107,8 @@ impl SimulatedChart {
         let mut values = Vec::new();
         let mut heights = Vec::new();
         let mut point_sizes = Vec::new();
+        let mut point_extents = Vec::new();
+        let mut point_centers = Vec::new();
         for (name, _) in self
             .host
             .displayed_descendants(root.trim_end_matches("-series").trim_end_matches("-prior"))
@@ -100,13 +123,20 @@ impl SimulatedChart {
                 continue;
             };
             heights.push(f32::from(bounds.bottom() - center.y) / f32::from(bounds.size.height));
+            point_centers.push(f32::from(center.x - bounds.left()) / f32::from(bounds.size.width));
             values.push(value);
-            point_sizes.push(
-                self.host
-                    .plot_mark_points(plot, &name)
-                    .ok_or("Missing sample")?
-                    .len(),
-            );
+            let mark = self
+                .host
+                .plot_mark_points(plot, &name)
+                .ok_or("Missing sample")?;
+            point_sizes.push(mark.len());
+            let (x, y) = mark.iter().fold((0_f32, 0_f32), |(x, y), p| {
+                (
+                    x.max(f32::from(p.x - center.x).abs()),
+                    y.max(f32::from(p.y - center.y).abs()),
+                )
+            });
+            point_extents.push((2. * x, 2. * y));
         }
         let stroke = format!("{root}-stroke");
         let ink = self.host.plot_mark_color(plot, root);
@@ -121,10 +151,29 @@ impl SimulatedChart {
         let gradient = (0..)
             .map_while(|n| self.host.plot_mark_color(plot, &format!("{root}-band-{n}")))
             .collect();
+        let card = root.trim_end_matches("-series").trim_end_matches("-prior");
+        let last_tick_height = self
+            .host
+            .named_bounds(&format!("{card}-tick-11"))
+            .map(|rect| f32::from(rect.size.height));
         Ok(MonthlyCurve {
+            point_centers,
+            last_tick_height,
+            stroke: self.host.plot_stroke_width(plot, root).map(f32::from),
+            grid: self.horizontal_grid(bounds, bounds.top()),
             values,
             heights,
             point_sizes,
+            point_extents,
+            path: points
+                .iter()
+                .map(|p| {
+                    (
+                        f32::from(p.x - bounds.left()) / f32::from(bounds.size.width),
+                        f32::from(p.y - bounds.top()),
+                    )
+                })
+                .collect(),
             gradient,
             baseline,
             outline: edge.or(ink),

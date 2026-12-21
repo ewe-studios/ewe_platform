@@ -54,28 +54,36 @@ impl Card {
             }
             readings.push(foundation_ui_runtime::html! { <Text id={name}>{text}</Text> });
         }
-        let tick_class = match self.axis {
-            Axis::Minutes => "visitor-tick price-minute",
-            Axis::Sessions => "visitor-tick price-day",
+        let partial = matches!(self.axis, Axis::Minutes);
+        let ticks = price_ticks(&id, &self.axis, self.ticks);
+        let period = if partial {
+            "chart-card-note visitor-period"
+        } else {
+            "chart-card-note"
         };
-        let ticks = self
-            .ticks
-            .into_iter()
-            .enumerate()
-            .map(|(i, label)| {
-                foundation_ui_runtime::html! {
-                    <Text id={format!("{id}-tick-{i}")} class={tick_class}>{label}</Text>
-                }
-            })
-            .collect::<Vec<_>>();
+        let note = if partial {
+            "chart-card-note visitor-note"
+        } else {
+            "chart-card-note"
+        };
+        let trend = if partial {
+            foundation_ui_runtime::html! {
+                <Stack axis="horizontal" spacing="6" align="center">
+                  <Text id={format!("{id}-finding")} class="chart-card-finding">{self.finding}</Text>
+                  <Image id={format!("{id}-trend")} class="decorative-icon icon-tint month-rise" source="/explorer-media/trending-up.svg" width="16" height="16"/>
+                </Stack>
+            }
+        } else {
+            foundation_ui_runtime::html! {<Text id={format!("{id}-finding")} class="chart-card-finding">{self.finding}</Text>}
+        };
         let body = foundation_ui_runtime::html! {
           <Stack>
            <Text id={format!("{id}-heading")} class="chart-card-title">{self.title}</Text>
-           <Text id={format!("{id}-period")} class="chart-card-note">{self.period}</Text>
+           <Text id={format!("{id}-period")} class={period}>{self.period}</Text>
            {drawing}
            <Stack axis="horizontal" class="visitor-axis">{ticks}</Stack>
-           <Text id={format!("{id}-finding")} class="chart-card-finding">{self.finding}</Text>
-           <Text id={format!("{id}-note")} class="chart-card-note">{self.note}</Text>
+           {trend}
+           <Text id={format!("{id}-note")} class={note}>{self.note}</Text>
            <Stack class="chart-readings">
              <Text id={format!("{id}-summary")}>{summary}</Text>
              {readings}
@@ -86,6 +94,33 @@ impl Card {
         let sample = super::sample_actions::with_class(sample, "chart-body");
         foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class="explorer-chart-case">{sample}</Stack>}
     }
+}
+
+fn price_ticks(id: &str, axis: &Axis, values: Vec<String>) -> Vec<Html> {
+    let mut ticks = Vec::new();
+    for (i, label) in values.into_iter().enumerate() {
+        let name = format!("{id}-tick-{i}");
+        let tick = match axis {
+            Axis::Minutes => {
+                let cell = if i == 0 { "month-edge" } else { "solid-column" };
+                let class = if i == 0 {
+                    "solid-category"
+                } else {
+                    "solid-category solid-center"
+                };
+                foundation_ui_runtime::html! {<Stack class={cell}><Text id={name} class={class}>{label}</Text></Stack>}
+            }
+            Axis::Sessions => {
+                foundation_ui_runtime::html! {<Text id={name} class="visitor-tick price-day">{label}</Text>}
+            }
+        };
+        ticks.push(tick);
+    }
+    if matches!(axis, Axis::Minutes) {
+        let blank = foundation_ui_runtime::html! {<Stack class="month-edge"/>};
+        ticks.push(blank);
+    }
+    ticks
 }
 
 fn trend(open: f64, last: f64, period: &str) -> String {
@@ -128,7 +163,8 @@ pub(super) fn intraday() -> Html {
     let area = CartesianChart::new(id, title, dates)
         .with_extent(intervals(minutes.len()) / intervals(all.len()))
         .expect("Fraction of trading day")
-        .with_gradient()
+        .with_full_width_area()
+        .with_hover_points()
         .with_area_palette(vec![0x3b82_f673])
         .area(&[prices], false)
         .expect("Intraday series");

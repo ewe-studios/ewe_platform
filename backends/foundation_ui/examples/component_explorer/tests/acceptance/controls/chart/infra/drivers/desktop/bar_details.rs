@@ -22,6 +22,41 @@ impl SimulatedChart {
         Ok(Bounds::from_corners(point(left, top), point(right, bottom)))
     }
 
+    fn column_labels(
+        &mut self,
+        example: Example,
+        month: &str,
+    ) -> Result<crate::chart::protocol::ColumnLabels, String> {
+        let root = format!("chart-{}", example_name(example));
+        let top = |suffix: &str| {
+            self.host
+                .named_bounds(&format!("{root}-{suffix}"))
+                .map(|b| f32::from(b.top()))
+                .ok_or_else(|| format!("Missing {root}-{suffix}"))
+        };
+        let origin = top("card")?;
+        let finding_top = top("finding")? - origin;
+        let note_top = top("note")? - origin;
+        Ok(crate::chart::protocol::ColumnLabels {
+            note_height: f32::from(
+                self.host
+                    .named_bounds(&format!("{root}-note"))
+                    .ok_or("Missing note")?
+                    .size
+                    .height,
+            ),
+            months: self.axis_labels(&root, "month"),
+            amounts: self.axis_labels(&root, "amount"),
+            axis: self.axis_labels(&root, "money"),
+            ink: self
+                .host
+                .plot_mark_color(&plot_name(example), &format!("{root}-{month}")),
+            trend: self.host.image_source(&format!("{root}-trend")),
+            finding_top,
+            note_top,
+        })
+    }
+
     fn read_column(&mut self, example: Example, month: &str) -> Result<ColumnReading, String> {
         let bounds = self.column_bounds(example, month)?;
         let scale = self.host.scale_factor();
@@ -59,6 +94,7 @@ impl SimulatedChart {
         self.host.redraw();
         self.host.surface_error().map_or(Ok(()), Err)?;
         Ok(ColumnReading {
+            labels: self.column_labels(example, month)?,
             tooltip: self.host.painted_plot_tooltip(&plot_name(example)),
             baseline,
             center: bounds.center().x.into(),

@@ -120,6 +120,11 @@ impl SimulatedChart {
             stroke: color("stroke"),
             fill: Some(fill),
             fade: Some(fade),
+            stroke_points: self
+                .host
+                .plot_stroke_width(&plot, &format!("{root}-stroke"))
+                .map(f32::from)
+                .ok_or("Missing outline")?,
             first_midpoint: (zero - f32::from(painted[4].y)) / range,
             relative_heights,
         })

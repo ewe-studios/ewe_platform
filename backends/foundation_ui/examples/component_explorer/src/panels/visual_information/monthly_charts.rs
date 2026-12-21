@@ -167,6 +167,13 @@ impl Metric {
                         LineShape::Straight,
                     ),
                 };
+                let chart = if matches!(self, Self::Deploys | Self::Subscriptions) {
+                    chart
+                        .with_line_frame(26. / 240., 238. / 240., 2. / 240.)
+                        .expect("The monthly plot has room for its stroke")
+                } else {
+                    chart
+                };
                 chart.with_line_palette(vec![ink]).line(&[current], shape)
             }
         }
@@ -188,7 +195,22 @@ impl Metric {
                 readings.push(foundation_ui_runtime::html! {<Text id={tooltip}>{tip}</Text>});
             }
         }
-        let field = field(&id, drawing, months, self == Self::Recurring);
+        let aligned = matches!(self, Self::Subscriptions | Self::Deploys);
+        let field = if aligned {
+            point_field(&id, drawing, months)
+        } else {
+            field(&id, drawing, months, self == Self::Recurring)
+        };
+        let note_class = if aligned {
+            "chart-card-note visitor-note"
+        } else {
+            "chart-card-note"
+        };
+        let title_class = if aligned {
+            "month-title month-line-title"
+        } else {
+            "month-title"
+        };
         let legend = (self == Self::Comparison).then(|| years(&id));
         let period = if self == Self::Deploys {
             "Per month, 2025"
@@ -210,7 +232,7 @@ impl Metric {
         let note = self.note(months);
         let body = foundation_ui_runtime::html! {<Stack>
         <Stack axis="horizontal" width="100%" height="48">
-        <Stack class="month-title">
+        <Stack class={title_class}>
         <Text id={format!("{id}-heading")} class="chart-card-title">{title.to_owned()}</Text>
         <Text id={format!("{id}-period")} class="chart-card-note">{period.to_owned()}</Text>
         </Stack>{legend}
@@ -220,7 +242,7 @@ impl Metric {
         <Text id={format!("{id}-finding")} class="chart-card-finding">{finding}</Text>
         <Image id={format!("{id}-trend")} class={class.to_owned()} source={icon.to_owned()} width="16" height="16"/>
         </Stack>
-        <Text id={format!("{id}-note")} class="chart-card-note">{note}</Text>
+        <Text id={format!("{id}-note")} class={note_class}>{note}</Text>
         <Stack class="chart-readings">{readings}</Stack>
         </Stack>};
         sample.children = body.children;
@@ -282,6 +304,40 @@ fn field(id: &str, drawing: Html, months: &[Observation; 12], money_axis: bool) 
                 </Stack>
                 <Stack class="visitor-axis" axis="horizontal">{ticks}</Stack>
             </Stack>
+        </Stack>
+    }
+}
+
+fn point_field(id: &str, drawing: Html, months: &[Observation; 12]) -> Html {
+    let ticks = months
+        .iter()
+        .enumerate()
+        .map(|(i, observation)| {
+            let month = observation.month.clone();
+            let tick = format!("{id}-tick-{i}");
+            match i {
+                0 => foundation_ui_runtime::html! {
+                    <Stack class="month-edge" align="start">
+                        <Text id={tick} class="month-edge-label">{month}</Text>
+                    </Stack>
+                },
+                11 => foundation_ui_runtime::html! {
+                    <Stack class="month-edge" align="end">
+                        <Text id={tick} class="month-edge-label solid-end">{month}</Text>
+                    </Stack>
+                },
+                _ => foundation_ui_runtime::html! {
+                    <Stack class="solid-column">
+                        <Text id={tick} class="solid-category solid-center">{month}</Text>
+                    </Stack>
+                },
+            }
+        })
+        .collect::<Vec<_>>();
+    foundation_ui_runtime::html! {
+        <Stack width="100%" class="month-line-field">
+            {drawing}
+            <Stack class="visitor-axis" axis="horizontal">{ticks}</Stack>
         </Stack>
     }
 }
