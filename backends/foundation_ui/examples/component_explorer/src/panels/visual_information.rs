@@ -1073,7 +1073,8 @@ fn visitors_card() -> Html {
     // Both series measure visitors from zero even though the card name includes "stacked".
     let visitors = CartesianChart::new("chart-area-stacked", "Visitors", dates)
         .with_smoothing()
-        .with_gradient()
+        .with_full_width_area()
+        .with_hover_points()
         .with_area_palette(vec![0x3b82_f673, 0x1d4e_d873])
         .area(&[desktop, mobile], false)
         .expect("Draw daily visits for both devices");

@@ -74,6 +74,8 @@ macro_rules! chart_examples {
         register_case!($server, Default, cash_flow_at_both_widths, cash_flow_at_both_widths);
         register_case!($server, Default, chart_card_heights, chart_card_heights);
         register_case!($server, Narrow, visitors_to_traffic, visitors_to_traffic);
+        register_case!($server, Kit, chart_introduction, chart_introduction);
+        register_case!($server, Default, chart_two_columns, chart_two_columns);
         register_case!($server, Default, chart_rows_607, scroll_chart_rows, 607, 38);
         register_case!($server, Default, chart_rows_608, scroll_chart_rows, 608, 20);
         register_case!($server, Default, chart_rows_904, scroll_chart_rows, 904, 17);
@@ -126,6 +128,17 @@ macro_rules! chart_examples {
         register_case!($server, Kit, visitors_series, visitors_series);
         register_case!($server, Kit, visitors_guide, visitors_guide);
         register_case!($server, Kit, visitors_guide_april_first, visitors_guide_april_first);
+        register_case!($server, Kit, replay_visitors, replay_family, Example::StackedArea);
+        register_case!($server, Kit, replay_line, replay_family, Example::SmoothLine);
+        register_case!($server, Kit, replay_area, replay_family, Example::SmoothArea);
+        register_case!($server, Kit, replay_intraday, replay_family, Example::PartialArea);
+        register_case!($server, Kit, replay_candles, replay_family, Example::Candles);
+        register_case!($server, Kit, replay_sweep, replay_family, Example::PieWithLabels);
+        register_case!($server, Kit, replay_radar, replay_family, Example::Radar);
+        register_case!($server, Kit, replay_amounts, replay_family, Example::BarFromLeft);
+        register_case!($server, Kit, replay_captions, replay_family, Example::Annual(AnnualReport::Year2025));
+        register_case!($server, Kit, replay_after_scrolling, replay_after_scrolling);
+        register_case!($server, Kit, replay_without_motion, replay_without_motion);
         register_case!($server, Kit, replay, replay);
         register_case!($server, Tall, replay_at_the_final_pair, replay_at_the_final_pair);
         register_case!($server, Default, replay_at_the_bottom, replay_at_the_bottom);
@@ -149,6 +162,7 @@ macro_rules! chart_examples {
         chart_guides!($server, radar_with_lines, Example::RadarWithLines);
         chart_guides!($server, bar, Example::Bar);
         chart_guides!($server, signed_bar, Example::RegionalBars);
+        register_case!($server, PlatformText, narrow_the_gallery, narrow_the_gallery);
         register_case!($server, Kit, compare_bar_cards, compare_bar_cards);
         register_case!($server, Kit, device_week, device_week);
         register_case!($server, Kit, device_last_stack, device_last_stack);

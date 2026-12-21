@@ -1557,3 +1557,70 @@ Restoring the original input gave 51 and total 788.
 Checking the cards separately did not prove that readers could compare them during one visit.
 Changing the regional note to “One shade for all” made both comparisons fail.
 Restoring “One shade per region” kept the stored finding and its note available after scrolling to Signups.
+
+### Read the rendered Chart page (#2866, #2867)
+
+The catalog and the desktop page shared one description. That description told readers to update a series.
+Keep the editing hint in the catalog so the search terms and preview stay available.
+Read the translated gallery introduction separately.
+
+The review found two incomplete trend sentences. It also found different punctuation in the Signups note.
+Compare each complete headline with its own note. Read both below the plot while the row is visible.
+A missing separator can leave every card in order. Measure the paint between groups to detect it.
+A layout box cannot show whether a long caption ends in an ellipsis. Check the rendered letters separately.
+
+## Follow the first visible drawing frame • 21 December 2026
+
+- The original radial transform moved all six spokes and four rings to the profile center.
+- A label can precede the drawing in the layout. Both need the same start time, plot name and Replay cycle.
+- A clock that starts at registration can finish before an offscreen chart comes into view.
+- Check the position and data while the drawing changes. A settled screenshot alone cannot show a missing fade.
+- A leader line finishes with 85 of 255 opacity levels. The text finishes at 255. Check each separately.
+
+### Chart label widths (#2875)
+
+The named text reports the full source string even when the renderer draws an ellipsis.
+Read the shaped text, line breaks and glyph positions after the platform lays out the label.
+Use the measured line widths and heights to check the available space.
+Natural wrapping restored the words but pushed seven notes outside the cards.
+Keep caption height and use the remaining space for the plot, as the reference does.
+
+### Chart setup and saved results (#2878)
+
+A scenario can use the right step order and still hide a comparison in a helper.
+The original Chart setup opened the detail and checked its title. Replay preparation also checked settled bars and the toolbar.
+Follow each call from a setup step. Store the observation before another action changes it.
+Compare the first guide before pressing Right. Compare the selected flow before advancing to the next one.
+The same rule keeps the preview checks at seven, nine and seven visible in their own steps.
+
+### Annual drawing height and class order (#2875 and #2879)
+
+The diagram uses a 264-point coordinate system. Shrinking the plot to 244 points changed the node centers and gaps.
+Flexible margins alone left a 246-point plot. The 2025 center was still 139.77 points.
+A temporary probe measured zero vertical padding, two 15-point margins and no gaps.
+It found no shrink setting on the drawing. Replay wrote a second class attribute and replaced the layout class.
+Use one class attribute for layout and animation. Let the two margins shrink while the plot stays fixed.
+A title and period use 42 points. Two wrapped footer lines per label use 80 points together.
+The 400-point card then has 12 points available for both margins after the plot and borders.
+
+### Chart source and image comparison
+
+The same monthly counts can produce different step positions. The same prices can produce unwanted point markers.
+Read the original series settings and the renderer defaults together.
+The 2024 fixture includes changes that the Kit renderer hides. Only the 2025 statement shows signed changes.
+Check each ribbon at both ends. Equal opacity alone cannot show whether its color changes.
+
+## Visitors curves and guides (#2880)
+
+The Kit uses four neighboring values for each smooth interval. It repeats the endpoint at the first and last interval.
+Read the data scale from the daily samples. A smooth curve can rise above its highest sample between dates.
+A clipped diamond shifts the center of its bounding box. Use the intersection of its two axes to position the guide.
+The desktop renderer can divide a rounded shape into a center and edge strips. Read all strips for the corner radius.
+
+### Annual diagram paint (#2883 and #2884)
+
+The two annual fixtures match the reference file byte for byte.
+A flat source color hid the transition into the receiving node.
+Read the receiving color where the ribbon meets the node. Preserve the opacity on both ends.
+The annual headline sat 15 points too high. Flexible gaps return it to the reference position without moving the narrow footer outside the card.
+Issue #2885 tracks interior caption collisions separately. Moving nodes would change the reference geometry.

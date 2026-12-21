@@ -22,6 +22,7 @@ pub(super) struct Datum {
     radial_limit: Option<f32>,
     ink: u32,
     series: bool,
+    area: bool,
     color_value: bool,
     dots: Vec<([f32; 2], u32)>,
 }
@@ -92,6 +93,7 @@ impl Guides {
         let radial = super::super::super::keyboard::has_class(node, "spoke-guide");
         let flow = super::super::super::keyboard::has_class(node, "flow-guide");
         let series = super::super::super::keyboard::has_class(node, "series-guide");
+        let fade = super::super::super::keyboard::has_class(node, "area-fade");
         let mut candidates = drawing
             .marks
             .iter()
@@ -112,12 +114,13 @@ impl Guides {
                     label: tip.copied().unwrap_or(source).to_owned(),
                     location: sector
                         .map(Sector::middle)
-                        .or_else(|| mark_center(&mark.commands))?,
+                        .or_else(|| sample_center(&mark.commands, fade))?,
                     band: limit.and_then(|v| super::stack::Band::read(mark, v)),
                     radial_limit: None,
                     series,
+                    area: fade,
                     color_value: super::super::super::keyboard::has_class(node, "mark-color-value"),
-                    ink: mark.color,
+                    ink: if fade { mark.color | 0xff } else { mark.color },
                     dots: Vec::new(),
                 })
             })
@@ -394,6 +397,7 @@ fn measure_ink(line: Div, surface: &Surface, plot: &str, key: &'static str) -> D
                 plots.borrow_mut().insert(
                     (name, key.into()),
                     super::PaintedMark {
+                        gradient: None,
                         points: vec![bounds.center()],
                         color: Some(rounded.into()),
                         tooltip: None,
@@ -444,20 +448,22 @@ pub(super) fn paint(
         .iter()
         .map(|(location, ink)| {
             let center = project(bounds, *location);
-            if datum.series {
+            if datum.series || datum.area {
+                let outer = if datum.area { px(10.) } else { px(6.) };
                 let halo = Bounds::new(
-                    point(center.x - px(6.), center.y - px(6.)),
-                    size(px(12.), px(12.)),
+                    point(center.x - outer, center.y - outer),
+                    size(outer * 2., outer * 2.),
                 );
                 window.paint_quad(
-                    gpui::fill(halo, gpui::rgba((*ink & 0xffff_ff00) | 0x30)).corner_radii(px(6.)),
+                    gpui::fill(halo, gpui::rgba((*ink & 0xffff_ff00) | 0x30)).corner_radii(outer),
                 );
             }
+            let radius = if datum.area { px(4.) } else { px(3.) };
             let dot = Bounds::new(
-                point(center.x - px(3.), center.y - px(3.)),
-                size(px(6.), px(6.)),
+                point(center.x - radius, center.y - radius),
+                size(radius * 2., radius * 2.),
             );
-            window.paint_quad(gpui::fill(dot, gpui::rgba(*ink)).corner_radii(px(3.)));
+            window.paint_quad(gpui::fill(dot, gpui::rgba(*ink)).corner_radii(radius));
             center
         })
         .collect()
@@ -495,6 +501,18 @@ fn collect_text<'a>(node: &'a DesktopNode, labels: &mut BTreeMap<&'a str, &'a st
     for child in node.children() {
         collect_text(child, labels);
     }
+}
+
+// The left or right edge can clip a hidden diamond. Its two axes still cross at the sample.
+fn sample_center(commands: &[DrawingCommand], area: bool) -> Option<[f32; 2]> {
+    if let (
+        true,
+        [DrawingCommand::Move(left), DrawingCommand::Line(top), DrawingCommand::Line(_), DrawingCommand::Line(_), DrawingCommand::Close],
+    ) = (area, commands)
+    {
+        return Some([top[0], left[1]]);
+    }
+    mark_center(commands)
 }
 
 fn mark_center(commands: &[DrawingCommand]) -> Option<[f32; 2]> {

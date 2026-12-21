@@ -61,12 +61,17 @@ impl SimulatedChart {
             let a = points.first().ok_or("No upper point")?;
             let b = points.get(2).ok_or("No opposite point")?;
             nodes.push(AccountBox {
+                ink: self
+                    .host
+                    .plot_mark_color(&plot, &id)
+                    .ok_or("Missing account ink")?,
                 left: a.x.into(),
                 top: a.y.into(),
                 right: b.x.into(),
                 bottom: b.y.into(),
             });
         }
+        let mut gradients = Vec::new();
         let mut bands = Vec::new();
         let mut joins = Vec::new();
         for flow in Flow::ALL {
@@ -101,6 +106,7 @@ impl SimulatedChart {
                 })
                 .map(|(_, item)| item);
             joins.push((flow, from, to));
+            gradients.push(self.host.plot_mark_gradient(&plot, &id));
             bands.push((flow, color.to_be_bytes()[3]));
         }
         let scale = self.host.scale_factor();
@@ -126,6 +132,7 @@ impl SimulatedChart {
             })
             .collect();
         Ok(FlowReading {
+            gradients,
             nodes,
             bands,
             joins,

@@ -191,7 +191,13 @@ pub(crate) struct Spoke {
     pub dots: Vec<(f32, f32)>,
     pub marker: Option<f32>,
 }
+#[derive(Debug)]
 pub(crate) struct Curve {
+    pub first_midpoint: f32,
+    pub angle: f32,
+    pub marker_colors: Vec<u32>,
+    pub radius: f32,
+    pub width: f32,
     pub label: Option<String>,
     pub swatch: Option<u32>,
     pub stroke: Option<u32>,
@@ -199,7 +205,14 @@ pub(crate) struct Curve {
     pub fade: Option<u32>,
     pub relative_heights: Vec<f32>,
 }
+#[derive(Debug)]
 pub(crate) struct DailyVisits {
+    pub dark: bool,
+    pub grid: Vec<(f32, usize)>,
+    pub period_top: f32,
+    pub trend_top: f32,
+    pub note_top: f32,
+    pub tick_errors: Vec<f32>,
     pub desktop: Curve,
     pub mobile: Curve,
     pub ticks: Vec<String>,
@@ -211,6 +224,8 @@ pub(crate) struct DailyVisits {
     pub follows: bool,
 }
 pub(crate) struct VisitorGuide {
+    pub guide_offset: f32,
+    pub visible_dots: usize,
     pub heights: Vec<f32>,
     pub horizontal_spread: f32,
     pub tooltip: String,
@@ -301,6 +316,7 @@ pub(crate) struct PaintedTooltip {
 
 #[derive(Debug, PartialEq)]
 pub(crate) struct AccountBox {
+    pub ink: u32,
     pub left: f32,
     pub top: f32,
     pub right: f32,
@@ -308,6 +324,7 @@ pub(crate) struct AccountBox {
 }
 #[derive(Debug)]
 pub(crate) struct FlowReading {
+    pub gradients: Vec<Option<(f32, u32, u32)>>,
     pub joins: Vec<(Flow, Option<IncomeItem>, Option<IncomeItem>)>,
     pub nodes: Vec<AccountBox>,
     pub bands: Vec<(Flow, u8)>,
@@ -364,11 +381,16 @@ pub(crate) trait ChartPanel: ChartGallery {
     fn point_inside_channel(&mut self, channel: &str) -> Result<ChannelMove, String>;
     fn inspect_round_card(&mut self, example: Example) -> Result<RoundCard, String>;
 
-    fn daily_visits(&mut self) -> Result<DailyVisits, String>;
+    fn daily_visits(&mut self, change_theme: bool) -> Result<DailyVisits, String>;
     fn inspect_visits(&mut self, date: &str) -> Result<VisitorGuide, String>;
     fn view_candles(&mut self) -> Result<Vec<CandleLabel>, String>;
     fn scroll_to_reports(&mut self) -> Result<AnnualPair, String>;
     fn compare_captions(&mut self) -> Result<[ChartCaptions; 2], String>;
+    fn replay_visible_chart(
+        &mut self,
+        example: Example,
+        motion: Motion,
+    ) -> Result<FamilyPlayback, String>;
     fn replay_control(&mut self) -> Option<ReplayControl>;
     fn settle(&mut self, chart: Example, motion: Motion) -> Result<ReplayFrame, String>;
     fn replay(&mut self, chart: Example) -> Result<ReplayFrame, String>;
@@ -565,8 +587,41 @@ pub(crate) trait ChartGeometry: ChartPanel {
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Motion {
+    ReturnToChart,
     Normal,
     Reduced,
+}
+
+pub(crate) struct FamilyPlayback {
+    pub original: ReplayControl,
+    pub settled: FamilyFrame,
+    pub frames: Vec<FamilyFrame>,
+}
+pub(crate) struct FamilyFrame {
+    pub control: ReplayControl,
+    pub position: (f32, f32, f32),
+    pub summary: String,
+    pub drawing: FamilyDrawing,
+    pub opacity: Vec<f32>,
+}
+#[derive(Debug, PartialEq)]
+pub(crate) enum FamilyDrawing {
+    Reveal {
+        fraction: f32,
+        dates: usize,
+        future: Option<f32>,
+    },
+    Sweep {
+        starts: Vec<f32>,
+        leaders: Vec<[u8; 4]>,
+    },
+    Radial {
+        distances: Vec<f32>,
+        grid: Vec<Vec<(f32, f32)>>,
+    },
+    Columns {
+        lengths: Vec<f32>,
+    },
 }
 
 #[derive(Debug, PartialEq)]
@@ -814,4 +869,79 @@ pub(crate) trait BarDetails: ChartPanel {
     fn january_signup(&mut self) -> Result<ColumnReading, String>;
     fn start_downloads(&mut self) -> Result<DownloadMoves, String>;
     fn move_to_february(&mut self) -> Result<DownloadPaint, String>;
+}
+
+#[derive(Debug)]
+pub(crate) enum PageControl {
+    Editor(String),
+    Action(String),
+}
+pub(crate) struct Introduction {
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub gap: f32,
+    pub controls: Vec<PageControl>,
+}
+#[derive(Debug)]
+pub(crate) struct Footer {
+    pub example: Example,
+    pub finding: String,
+    pub note: String,
+    pub gap: f32,
+}
+pub(crate) struct Columns {
+    pub width: f32,
+    pub dark: bool,
+    pub footers: Vec<Footer>,
+    pub breaks: Vec<(Example, Vec<PaintedRule>)>,
+}
+pub(crate) trait ReadGallery: ChartGeometry {
+    fn read_intro(&mut self) -> Result<Introduction, String>;
+    fn read_columns(&mut self, layout: &Layout) -> Result<Columns, String>;
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Detail {
+    Note,
+    Finding,
+    Heading,
+    Period,
+    Tick,
+    Key,
+    Swatch,
+}
+#[derive(Debug)]
+pub(crate) struct Typeset {
+    pub rendered: String,
+    pub font: Option<(String, f32)>,
+    pub font_size: f32,
+    pub available: f32,
+    pub painted: f32,
+    pub lines_height: f32,
+}
+#[derive(Debug)]
+pub(crate) struct ChartLabel {
+    pub fit: Option<Typeset>,
+    pub kind: Detail,
+    pub text: Option<String>,
+    pub width: f32,
+    pub height: f32,
+    pub clearance: f32,
+}
+#[derive(Debug)]
+pub(crate) struct LabelSet {
+    pub footer_tops: [f32; 2],
+    pub plot_height: f32,
+    pub text_gap: f32,
+    pub example: Option<Example>,
+    pub labels: Vec<ChartLabel>,
+}
+pub(crate) enum PageSize {
+    Reference,
+    Wide,
+    Paired,
+    Single,
+}
+pub(crate) trait Reflow: ChartGeometry {
+    fn read_page(&mut self, size: PageSize) -> Result<(Layout, Vec<LabelSet>), String>;
 }

@@ -85,6 +85,13 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Return the opacity passed to the named text element in this frame.
+    #[must_use]
+    pub fn label_opacity(&self, name: &str) -> Option<f32> {
+        self.0
+            .read(|surface, _| surface.label_opacities.borrow().get(name).copied())
+    }
+
     /// Read the drawing width inside its reveal mask before the enclosing viewport clips it.
     #[must_use]
     pub fn plot_paint_width(&self, plot: &str) -> Option<Pixels> {
@@ -117,6 +124,18 @@ impl HeadlessDesktop {
                 .borrow()
                 .get(&(plot.to_owned(), mark.to_owned()))
                 .and_then(|paint| paint.color)
+        })
+    }
+
+    /// Return the gradient angle in degrees and the two red, green, blue and alpha color stops.
+    #[must_use]
+    pub fn plot_mark_gradient(&self, plot: &str, mark: &str) -> Option<(f32, u32, u32)> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), mark.to_owned()))
+                .and_then(|paint| paint.gradient)
         })
     }
 
@@ -167,6 +186,7 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
     ) -> Self {
         Self::open_fixture(
+            TestApp::new(),
             view,
             core,
             viewport,
@@ -185,6 +205,7 @@ impl HeadlessDesktop {
         lookup: impl Fn(&str) -> Option<Arc<std::path::Path>> + 'static,
     ) -> Self {
         Self::open_fixture(
+            TestApp::new(),
             view,
             core,
             viewport,
@@ -203,6 +224,7 @@ impl HeadlessDesktop {
         launch: &LaunchAssets,
     ) -> Self {
         Self::open_fixture(
+            TestApp::new(),
             view,
             core,
             viewport,
@@ -223,6 +245,7 @@ impl HeadlessDesktop {
         let utilities = Rc::new(theme.native_style_values());
         drop(theme);
         Self::open_fixture(
+            TestApp::new(),
             view,
             core,
             viewport,
@@ -242,9 +265,37 @@ impl HeadlessDesktop {
         launch: &LaunchAssets,
         local: bool,
     ) -> Self {
+        Self::open_launch_in(TestApp::new(), view, core, viewport, theme, launch, local)
+    }
+
+    /// Mount a simulated window that measures text with the operating system's fonts.
+    /// Use this for reference layouts that depend on the actual width of each glyph.
+    #[must_use]
+    pub fn open_with_launch_and_platform_text(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        theme: GeneratedTheme,
+        launch: &LaunchAssets,
+        local: bool,
+    ) -> Self {
+        let app = TestApp::with_text_system(gpui_platform::current_text_system());
+        Self::open_launch_in(app, view, core, viewport, theme, launch, local)
+    }
+
+    fn open_launch_in(
+        app: TestApp,
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        theme: GeneratedTheme,
+        launch: &LaunchAssets,
+        local: bool,
+    ) -> Self {
         let utilities = Rc::new(theme.native_style_values());
         drop(theme);
         let mut host = Self::open_fixture(
+            app,
             view,
             core,
             viewport,
@@ -271,10 +322,19 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
         capacity: NonZeroUsize,
     ) -> Self {
-        Self::open_fixture(view, core, viewport, None, capacity, Rc::default())
+        Self::open_fixture(
+            TestApp::new(),
+            view,
+            core,
+            viewport,
+            None,
+            capacity,
+            Rc::default(),
+        )
     }
 
     fn open_fixture(
+        mut app: TestApp,
         view: DesktopView,
         core: Option<Arc<NativeCore>>,
         viewport: Size<Pixels>,
@@ -284,7 +344,6 @@ impl HeadlessDesktop {
     ) -> Self {
         let requests = Rc::new(RefCell::new(Vec::new()));
         let recorded = Rc::clone(&requests);
-        let mut app = TestApp::new();
         app.update(bind_focus_keys);
         let bounds = Bounds::new(point(px(0.0), px(0.0)), viewport);
         let mut window = app.open_window_with_options(
@@ -479,6 +538,22 @@ impl HeadlessDesktop {
     pub fn named_input_placeholder(&self, name: &str) -> Option<String> {
         self.0
             .read(|surface, _| visible(surface, name)?.placeholder().map(str::to_owned))
+    }
+
+    /// Read a static label after the renderer wraps or shortens its text.
+    #[must_use]
+    pub fn named_label_layout(&self, name: &str) -> Option<gpui::TextLayout> {
+        self.named_bounds(name)?;
+        self.0
+            .read(|surface, _| surface.label_layouts.borrow().get(name).cloned())
+    }
+
+    /// Read the font that shapes the first run of a static label.
+    #[must_use]
+    pub fn named_label_font(&self, name: &str) -> Option<gpui::Font> {
+        let lines = self.named_label_layout(name)?.line_layouts();
+        let id = lines.first()?.unwrapped_layout.runs.first()?.font_id;
+        self.0.read(|_, cx| cx.text_system().get_font_for_id(id))
     }
 
     /// Return the text of a visible named element.
@@ -710,6 +785,50 @@ impl HeadlessDesktop {
     pub fn named_bounds(&self, name: &str) -> Option<Bounds<Pixels>> {
         self.0
             .read(|surface, _| surface.measured_bounds.borrow().get(name).copied())
+    }
+
+    /// Read buttons and editors in document order. Include controls without names.
+    /// Each pair contains the editor flag and the control label.
+    #[must_use]
+    pub fn displayed_controls(&self, root: &str) -> Vec<(bool, String)> {
+        fn visit(node: &DesktopNode, hovered: Option<u32>, controls: &mut Vec<(bool, String)>) {
+            use super::NodeKind;
+            for child in node.children() {
+                if child.is_hidden() || !super::interactive::shown(node, child, hovered) {
+                    continue;
+                }
+                let editor = child.is_text_field()
+                    || matches!(child.kind(), NodeKind::SLIDER | NodeKind::RANGE_SLIDER);
+                let button = matches!(
+                    child.kind(),
+                    NodeKind::BUTTON
+                        | NodeKind::TOOLBAR_BUTTON
+                        | NodeKind::CHECKMARK_BUTTON
+                        | NodeKind::DESTRUCTIVE_BUTTON
+                        | NodeKind::SUBMIT_BUTTON
+                        | NodeKind::CANCEL_BUTTON
+                        | NodeKind::TOGGLE_BUTTON
+                );
+                if editor || button || child.tap_action().is_some() {
+                    controls.push((
+                        editor,
+                        child
+                            .label()
+                            .or_else(|| child.text())
+                            .unwrap_or_default()
+                            .to_owned(),
+                    ));
+                }
+                visit(child, hovered, controls);
+            }
+        }
+        self.0.read(|surface, _| {
+            let mut result = Vec::new();
+            if let Some(node) = visible(surface, root) {
+                visit(node, surface.hovered_group, &mut result);
+            }
+            result
+        })
     }
 
     /// List each displayed descendant and its nearest named ancestor in document order.

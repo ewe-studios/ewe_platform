@@ -96,7 +96,7 @@ impl Labels {
         layout
     }
 
-    pub(super) fn paint_masked(
+    pub(super) fn paint_fading(
         &self,
         bounds: Bounds<Pixels>,
         clip: Option<gpui::ContentMask<Pixels>>,
@@ -104,7 +104,8 @@ impl Labels {
         cx: &mut App,
     ) {
         let width = clip.map_or(bounds.size.width, |mask| mask.bounds.size.width);
-        window.with_content_mask(clip, |window| self.paint(bounds, width, window, cx));
+        // Only the ribbons and nodes use the reveal mask. All captions fade together.
+        self.paint(bounds, width, window, cx);
     }
 
     fn paint(
@@ -114,8 +115,7 @@ impl Labels {
         window: &mut Window,
         cx: &mut App,
     ) {
-        #[cfg(not(feature = "desktop-headless-tests"))]
-        let _ = paint_width;
+        let opacity = f32::from(paint_width) / f32::from(bounds.size.width).max(f32::EPSILON);
         for item in &self.items {
             let Some(rect) = item.node.painted.get() else {
                 continue;
@@ -136,7 +136,12 @@ impl Labels {
                     .max(bounds.top()),
             };
             for (kind, text, ink) in &item.lines {
-                let Some((actual, line)) = fitted(text, *ink, available, window) else {
+                let color = if opacity >= 1. {
+                    *ink
+                } else {
+                    u32::from(rgba(*ink).opacity(opacity))
+                };
+                let Some((actual, line)) = fitted(text, color, available, window) else {
                     continue;
                 };
                 #[cfg(not(feature = "desktop-headless-tests"))]
@@ -156,12 +161,13 @@ impl Labels {
                 self.measured.borrow_mut().insert(
                     (self.plot.clone(), format!("{}-{kind}", item.id)),
                     super::PaintedMark {
+                        gradient: None,
                         points: vec![
                             origin,
                             point(x + line.width(), origin.y),
                             point(x + line.width(), origin.y + px(10.)),
                         ],
-                        color: Some(*ink),
+                        color: Some(color),
                         tooltip: Some(actual),
                         paint_width,
                     },

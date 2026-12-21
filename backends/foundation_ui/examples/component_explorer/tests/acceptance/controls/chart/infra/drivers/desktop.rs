@@ -17,6 +17,7 @@ pub(crate) enum Viewport {
     Narrow,
     Tall,
     Kit,
+    PlatformText,
 }
 
 pub(crate) struct SimulatedChart {
@@ -30,7 +31,19 @@ impl SimulatedChart {
     pub(crate) async fn setup(server: bool, viewport: Viewport) -> Self {
         Self {
             host: {
-                let mut host = crate::explorer(server).await;
+                let mut host = if matches!(viewport, Viewport::PlatformText) {
+                    let (view, core) = crate::catalog(server).await;
+                    HeadlessDesktop::open_with_launch_and_platform_text(
+                        view,
+                        Some(core),
+                        size(px(1320.), px(900.)),
+                        crate::native_theme().expect("Read Explorer styles"),
+                        &crate::launch_assets(),
+                        !server,
+                    )
+                } else {
+                    crate::explorer(server).await
+                };
                 host.set_reduce_motion(true);
                 host
             },
@@ -135,6 +148,7 @@ impl SimulatedChart {
 
 mod captions;
 mod devices;
+mod families;
 mod replay;
 mod ribbons;
 use crate::chart::protocol::{Motion, ReplayControl, ReplayFrame};
@@ -142,6 +156,7 @@ mod bar_details;
 mod monthly;
 mod prices;
 mod radar;
+mod reading;
 mod round;
 mod scroll;
 mod solid;
@@ -288,7 +303,11 @@ impl ChartPanel for SimulatedChart {
     ) -> Result<crate::chart::protocol::RoundCard, String> {
         self.round_card(example)
     }
-    fn daily_visits(&mut self) -> Result<crate::chart::protocol::DailyVisits, String> {
+    fn daily_visits(
+        &mut self,
+        change_theme: bool,
+    ) -> Result<crate::chart::protocol::DailyVisits, String> {
+        self.cash_theme(change_theme)?;
         self.observe_days()
     }
     fn inspect_visits(
@@ -310,6 +329,13 @@ impl ChartPanel for SimulatedChart {
         }
         self.host.redraw();
         Ok([initial, self.captions()?])
+    }
+    fn replay_visible_chart(
+        &mut self,
+        example: Example,
+        motion: Motion,
+    ) -> Result<crate::chart::protocol::FamilyPlayback, String> {
+        self.play_visible(example, motion)
     }
     fn replay_control(&mut self) -> Option<ReplayControl> {
         self.toolbar()
@@ -525,3 +551,4 @@ impl crate::chart::protocol::ChartGallery for SimulatedChart {
 
 mod cash_flow;
 mod geometry;
+mod reflow;

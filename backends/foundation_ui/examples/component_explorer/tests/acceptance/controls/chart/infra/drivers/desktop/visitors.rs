@@ -9,8 +9,9 @@ impl SimulatedChart {
             .plot_mark_points(&name, "chart-area-stacked-series")
             .ok_or("Missing desktop area")?;
         let zero = f32::from(area.last().ok_or("Empty area")?.y);
-        let highest = area
+        let highest = area[..area.len() / 2]
             .iter()
+            .step_by(8)
             .map(|p| f32::from(p.y))
             .reduce(f32::min)
             .ok_or("No recorded points")?;
@@ -30,6 +31,8 @@ impl SimulatedChart {
             .map(|p| (zero - f32::from(p.y)) / range)
             .collect();
         let label = self.visible_visitor_text(&format!("visitor-label-{key}"));
+        let mut radius = 0_f32;
+        let scale = self.host.scale_factor();
         let swatch = self
             .host
             .named_bounds(&format!("visitor-swatch-{key}"))
@@ -39,8 +42,10 @@ impl SimulatedChart {
                     .painted_quads()
                     .into_iter()
                     .filter(|q| q.bounds == bounds)
+                    .inspect(|q| radius = radius.max(q.corner_radii.top_left.0 / scale))
                     .filter_map(|q| q.background.as_solid())
-                    .find(|c| c.a > 0.)
+                    .filter(|c| c.a > 0.)
+                    .reduce(|_, color| color)
                     .map(|color| {
                         use num_traits::ToPrimitive;
                         let c = color.to_rgb();
@@ -50,12 +55,36 @@ impl SimulatedChart {
                     })
             });
         let color = |part: &str| self.host.plot_mark_color(&plot, &format!("{root}-{part}"));
+        let marker_colors = self
+            .host
+            .displayed_descendants("chart-area-stacked-card")
+            .into_iter()
+            .filter(|(id, _)| id.starts_with(&format!("{root}-")))
+            .filter_map(|(id, _)| self.host.plot_mark_color(&plot, &id))
+            .collect();
+        let width = f32::from(painted[painted.len() / 2 - 1].x - painted[0].x)
+            / f32::from(
+                self.host
+                    .named_bounds(&plot)
+                    .ok_or("Missing plot")?
+                    .size
+                    .width,
+            );
+        let (angle, fill, fade) = self
+            .host
+            .plot_mark_gradient(&plot, &root)
+            .ok_or("Missing vertical fade")?;
         Ok(Curve {
+            angle,
+            width,
+            marker_colors,
+            radius,
             label,
             swatch,
             stroke: color("stroke"),
-            fill: color("band-0"),
-            fade: color("band-15"),
+            fill: Some(fill),
+            fade: Some(fade),
+            first_midpoint: (zero - f32::from(painted[4].y)) / range,
             relative_heights,
         })
     }
@@ -86,7 +115,53 @@ impl SimulatedChart {
                     && text.top() <= icon.center().y
                     && icon.center().y <= text.bottom()
             });
+        let plot = plot_name(Example::StackedArea);
+        let rect = self.host.named_bounds(&plot).ok_or("Missing plot")?;
+        let card = self
+            .host
+            .named_bounds("chart-area-stacked-card")
+            .ok_or("Missing card")?;
+        let scale = self.host.scale_factor();
+        let mut grid = Vec::<(f32, usize)>::new();
+        for q in self.host.painted_quads() {
+            let b = q.bounds;
+            if b.size.height.0 <= scale && rect.scale(scale).contains(&b.center()) {
+                let y = b.top().0 / scale - f32::from(card.top());
+                if let Some(row) = grid.iter_mut().find(|(at, _)| (*at - y).abs() < 0.5) {
+                    row.1 += 1;
+                } else {
+                    grid.push((y, 1));
+                }
+            }
+        }
+        grid.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let tick_errors = self
+            .host
+            .displayed_descendants("chart-area-stacked-card")
+            .into_iter()
+            .filter_map(|(id, _)| {
+                let day = id.strip_prefix("visitor-tick-")?;
+                let points = self
+                    .host
+                    .plot_mark_points(&plot, &format!("chart-area-stacked-series-{day}"))?;
+                Some(f32::from(
+                    self.host.named_bounds(&id)?.center().x - points.get(1)?.x,
+                ))
+            })
+            .collect();
+        let top = |suffix: &str| {
+            self.host
+                .named_bounds(&format!("chart-area-stacked-{suffix}"))
+                .map(|b| f32::from(b.top() - card.top()))
+                .ok_or("Missing label")
+        };
         Ok(DailyVisits {
+            period_top: top("period")?,
+            trend_top: top("finding")?,
+            note_top: top("note")?,
+            grid,
+            tick_errors,
+            dark: self.host.is_dark(),
             desktop: self.visit_curve("series")?,
             mobile: self.visit_curve("mobile")?,
             ticks,
@@ -123,7 +198,23 @@ impl SimulatedChart {
             .iter()
             .map(|p| (zero - f32::from(p.y)) / range)
             .collect();
+        let scale = self.host.scale_factor();
+        let quads = self.host.painted_quads();
+        let visible_dots = dots
+            .iter()
+            .filter(|point| {
+                let center = point.scale(scale);
+                quads.iter().any(|q| {
+                    (q.bounds.center().x.0 - center.x.0).abs() <= 0.51
+                        && (q.bounds.center().y.0 - center.y.0).abs() <= 0.51
+                        && q.corner_radii.top_left.0 > 0.
+                        && q.background.as_solid().is_some_and(|c| c.a >= 1.)
+                })
+            })
+            .count();
         Ok(VisitorGuide {
+            visible_dots,
+            guide_offset: f32::from(dots.first().ok_or("Missing dot")?.x - center.x),
             horizontal_spread,
             heights,
             tooltip: self

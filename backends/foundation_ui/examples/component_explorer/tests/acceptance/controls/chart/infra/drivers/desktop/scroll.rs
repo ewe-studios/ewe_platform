@@ -14,15 +14,16 @@ impl SimulatedChart {
             .ok_or_else(|| "Missing gallery offset".to_owned())
     }
 
-    fn read_separation(&mut self) -> Result<Vec<PaintedRule>, String> {
-        let bars = self
+    pub(super) fn read_separation(
+        &mut self,
+        earlier: &str,
+        later: &str,
+    ) -> Result<Vec<PaintedRule>, String> {
+        let before = self
             .host
-            .named_bounds("chart-bar-group")
-            .ok_or("Missing bar group")?;
-        let lines = self
-            .host
-            .named_bounds("chart-line-group")
-            .ok_or("Missing line group")?;
+            .named_bounds(earlier)
+            .ok_or("Missing previous group")?;
+        let after = self.host.named_bounds(later).ok_or("Missing next group")?;
         let scale = self.host.scale_factor();
         let mut rules = Vec::new();
         for quad in self.host.painted_quads() {
@@ -31,11 +32,12 @@ impl SimulatedChart {
             };
             let top = quad.bounds.top().as_f32() / scale;
             let bottom = quad.bounds.bottom().as_f32() / scale;
-            if top < f32::from(bars.bottom()) || bottom > f32::from(lines.top()) || color.a <= 0. {
+            if top < f32::from(before.bottom()) || bottom > f32::from(after.top()) || color.a <= 0.
+            {
                 continue;
             }
             let center = quad.bounds.center().x.as_f32() / scale;
-            if center < f32::from(lines.left()) || center > f32::from(lines.right()) {
+            if center < f32::from(after.left()) || center > f32::from(after.right()) {
                 continue;
             }
             let rgb = color.to_rgb();
@@ -46,8 +48,8 @@ impl SimulatedChart {
             rules.push(PaintedRule {
                 width: quad.bounds.size.width.as_f32() / scale,
                 height: bottom - top,
-                above: top - f32::from(bars.bottom()),
-                below: f32::from(lines.top()) - bottom,
+                above: top - f32::from(before.bottom()),
+                below: f32::from(after.top()) - bottom,
                 ink,
             });
         }
@@ -122,7 +124,7 @@ impl ChartScroll for SimulatedChart {
                 .map(|card| self.visible_row_label(card.example.ok_or("Unknown chart")?))
                 .collect::<Result<Vec<_>, String>>()?;
             if first == Example::SmoothLine {
-                walk.rules = self.read_separation()?;
+                walk.rules = self.read_separation("chart-bar-group", "chart-line-group")?;
             }
             walk.rows.push(labels);
         }

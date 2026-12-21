@@ -1,11 +1,84 @@
 //! Animate only drawings with an explicit sequence and reveal style.
 use super::DesktopNode;
 use foundation_ui_wire::drawing::{Drawing, DrawingCommand};
-use gpui::{Bounds, ContentMask, Pixels, SharedString, Window};
-use std::time::Instant;
+use gpui::{Bounds, ContentMask, Pixels, Window};
+use std::{
+    cell::{Cell, RefCell},
+    collections::BTreeMap,
+    rc::Rc,
+    time::Instant,
+};
+
+// Sibling text can precede the drawing. Both use its first visible frame.
+type Start = Rc<Cell<Option<Instant>>>;
+type Starts = BTreeMap<(String, u64), Start>;
+
+#[derive(Default)]
+pub(in crate::desktop::host) struct Clocks {
+    previous: Starts,
+    current: RefCell<Starts>,
+}
+impl Clocks {
+    pub(in crate::desktop::host) fn begin_frame(&mut self) {
+        self.previous = std::mem::take(self.current.get_mut());
+    }
+    fn start(&self, name: &str, cycle: u64) -> Start {
+        let key = (name.to_owned(), cycle);
+        self.current
+            .borrow_mut()
+            .entry(key.clone())
+            .or_insert_with(|| self.previous.get(&key).cloned().unwrap_or_default())
+            .clone()
+    }
+    pub(in crate::desktop::host) fn label_opacity(
+        &self,
+        node: &DesktopNode,
+        cx: &gpui::App,
+    ) -> Option<f32> {
+        let classes = node.classes();
+        let name = classes
+            .split_ascii_whitespace()
+            .find_map(|s| s.strip_prefix("draw-with-"))?;
+        let start = self.start(name, cycle(node)?);
+        let fraction = progress(start.get(), cx);
+        Some(
+            if classes.split_ascii_whitespace().any(|s| s == "draw-late") {
+                late(fraction)
+            } else {
+                fraction
+            },
+        )
+    }
+}
+
+fn cycle(node: &DesktopNode) -> Option<u64> {
+    node.classes()
+        .split_ascii_whitespace()
+        .find_map(|s| s.strip_prefix("draw-cycle-"))?
+        .parse()
+        .ok()
+}
+fn progress(start: Option<Instant>, cx: &gpui::App) -> f32 {
+    if cx.reduce_motion() {
+        return 1.;
+    }
+    let Some(start) = start else {
+        return 0.;
+    };
+    let elapsed = cx
+        .background_executor()
+        .now()
+        .saturating_duration_since(start)
+        .as_secs_f32();
+    1. - (1. - elapsed.min(1.)).powi(4)
+}
+// Kit starts the leader and outer label fade at 70 percent of the sweep.
+fn late(progress: f32) -> f32 {
+    ((progress - 0.7) / 0.3).clamp(0., 1.)
+}
 
 pub(super) struct Entrance {
-    id: SharedString,
+    start: Start,
     style: Style,
 }
 #[derive(Clone, Copy)]
@@ -18,12 +91,8 @@ enum Style {
 }
 
 impl Entrance {
-    pub(super) fn new(node: &DesktopNode, drawing: &Drawing) -> Option<Self> {
-        let mut tokens = node.classes().split_ascii_whitespace();
-        let cycle = tokens
-            .find_map(|t| t.strip_prefix("draw-cycle-"))?
-            .parse::<u64>()
-            .ok()?;
+    pub(super) fn new(node: &DesktopNode, drawing: &Drawing, clocks: &Clocks) -> Option<Self> {
+        let cycle = cycle(node)?;
         let origin = drawing
             .marks
             .iter()
@@ -44,7 +113,7 @@ impl Entrance {
             })
         })?;
         Some(Self {
-            id: format!("draw:{}:{cycle}", node.name()?).into(),
+            start: clocks.start(node.name()?, cycle),
             style,
         })
     }
@@ -54,27 +123,14 @@ impl Entrance {
         window: &mut Window,
         cx: &gpui::App,
     ) -> Frame {
-        let now = cx.background_executor().now();
         let visible = bounds.intersects(&window.content_mask().bounds);
-        let elapsed = window.with_global_id(self.id.clone().into(), |id, w| {
-            w.with_element_state(id, |start: Option<Option<Instant>>, _| {
-                let start = start.flatten().or_else(|| visible.then_some(now));
-                (
-                    start.map(|s| now.saturating_duration_since(s).as_secs_f32()),
-                    start,
-                )
-            })
-        });
-        let progress = if cx.reduce_motion() {
-            1.
-        } else if let Some(t) = elapsed {
-            if t < 1. && visible {
-                window.request_animation_frame();
-            }
-            1. - (1. - t.min(1.)).powi(4)
-        } else {
-            1.
-        };
+        if visible && self.start.get().is_none() {
+            self.start.set(Some(cx.background_executor().now()));
+        }
+        let progress = progress(self.start.get(), cx);
+        if visible && progress < 1. {
+            window.request_animation_frame();
+        }
         Frame {
             style: self.style,
             progress,
@@ -86,6 +142,20 @@ pub(super) struct Frame {
     progress: f32,
 }
 impl Frame {
+    pub(super) fn moves(&self, name: &str) -> bool {
+        match self.style {
+            Style::Radial => !super::grid_mark(name),
+            Style::Sweep => !name.ends_with("-leader"),
+            _ => true,
+        }
+    }
+    pub(super) fn color(&self, name: &str, ink: u32) -> u32 {
+        if matches!(self.style, Style::Sweep) && name.ends_with("-leader") && self.progress < 1. {
+            gpui::rgba(ink).opacity(late(self.progress)).into()
+        } else {
+            ink
+        }
+    }
     pub(super) fn mask(&self, mut bounds: Bounds<Pixels>) -> Option<ContentMask<Pixels>> {
         if !matches!(self.style, Style::Reveal) || self.progress >= 1. {
             return None;

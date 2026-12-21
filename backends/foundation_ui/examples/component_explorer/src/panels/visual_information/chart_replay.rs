@@ -58,11 +58,8 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             | "chart-area-plot"
             | "chart-area-linear-plot"
             | "chart-area-gradient-plot" => " shared-x-guide series-guide",
-            name if matches!(
-                name,
-                "chart-area-stacked-plot" | "chart-area-in-progress-plot"
-            ) || name.starts_with("chart-candles") =>
-            {
+            "chart-area-stacked-plot" => " shared-x-guide area-fade visitor-grid",
+            name if name == "chart-area-in-progress-plot" || name.starts_with("chart-candles") => {
                 " shared-x-guide"
             }
             "chart-bar-plot" => " revenue-bars column-guide",
@@ -77,10 +74,21 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             _ if kind == "radial" => " spoke-guide",
             _ => "",
         };
-        tree.attributes.push((
-            "class".into(),
-            format!("draw-{kind} draw-cycle-{generation}{guide}").into(),
-        ));
+        let animation = format!("draw-{kind} draw-cycle-{generation}{guide}");
+        super::sample_actions::add_classes(tree, &animation);
+    }
+    if let Some((_, classes)) = tree
+        .attributes
+        .iter_mut()
+        .find(|(key, _)| key.name() == Some("class"))
+    {
+        if classes
+            .as_ref()
+            .split_ascii_whitespace()
+            .any(|class| class.starts_with("draw-with-"))
+        {
+            *classes = format!("{} draw-cycle-{generation}", classes.as_ref()).into();
+        }
     }
     for child in &mut tree.children {
         animate(child, generation);

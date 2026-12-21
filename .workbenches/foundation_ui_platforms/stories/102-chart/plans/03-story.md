@@ -464,3 +464,132 @@ Use the [regional bars](../../../design/explorer-review/reference/light/13-chart
 3. Read each stack from April 1 through April 8. Compare all 32 amounts.
 4. Check both ends of each Signups column in the same session.
 5. Change the regional note in an isolated build. Check that both modes detect the difference. Restore the text and verify both modes.
+
+## Read the Chart page and its two-column footers
+
+Compare [the English header](../features/03-story.md#L843) with the [opening image](../../../design/explorer-review/reference/light/13-chart.jpg).
+Use the [Kit title and description](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1639-L1646).
+[Issue 2866](https://github.com/ewe-studios/ewe_platform/issues/2866) covers the old preview instruction in the Chart description.
+Check the translated text in both desktop modes. Keep editing in the separate visits preview.
+
+1. Open Chart in English. Read the title above its description.
+2. Check the displayed actions and editors. Exclude the score editor, Tuesday update, Reset and zoom controls.
+3. Set the panel width to 608 points. Scroll through [all eight groups](../features/03-story.md#L875).
+4. Compare [Visitors](../../../design/explorer-review/reference/light/13-chart.jpg) and [diagonal Orders](../../../design/explorer-review/reference/light/13-chart-page10.jpg) with their full rows.
+5. Use [the numbered notes](../features/03-story.md#L597), [circular charts](../../113-pie-chart/features/03-story.md#L24), [radars](../../114-radar-chart/features/03-story.md#L34) and [statements](../checks/04-acceptance/visuals.md#L160).
+6. Check each note directly under its own headline. The [final pair](../../../design/explorer-review/reference/light/13-chart-page17.jpg) completes the 38 cards.
+7. Read the painted rules between groups. Compare their positions with the [Kit group order](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L1601-L1636).
+8. Prove the old description and a missing rule fail. Restore the rule before checking the final source.
+9. Compare the [monthly trends and Signups punctuation](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L803-L888) with cards 10 and 13.
+10. Read every displayed control under the detail, including controls without names. Preserve the preview actions on the catalog.
+
+### Check Replay across chart families (#2804)
+
+Use the [family references](../checks/04-acceptance/replay.md#compare-the-chart-families) and the [motion rules](../features/03-story.md#follow-replay-across-chart-families).
+Find [RotateCw](../../../design/kit-icons/rotate-cw.svg) before Replay in the fixed toolbar.
+
+1. Open Chart in each desktop mode. Bring the target chart into view. Let it finish drawing.
+2. Record its data, drawing, position, scroll offset and toolbar. Choose Replay with the pointer.
+3. Compare the first frame, both intermediate frames and the settled drawing with the opening frame.
+4. Check the circular sweep, fixed radar grid, expanding profiles and left-to-right drawing masks.
+5. Include line, area, intraday and candle examples. Keep the earlier bar, device and annual checks.
+6. Keep all four parts of each daily stack visible during the entire sequence.
+
+[Issue 2868](https://github.com/ewe-studios/ewe_platform/issues/2868) covers radar. Compare every ring and spoke while the profile grows.
+[Issue 2869](https://github.com/ewe-studios/ewe_platform/issues/2869) covers value, pie and flow label opacity.
+Use each named drawing's first visible frame. Start a new clock for each Replay.
+Match the [label comparison](../checks/04-acceptance/replay.md#label-opacity) in both modes.
+Check immediate completion with reduced motion. Keep static plots and unrelated text unchanged.
+
+Scroll away from Top Products before Replay. Wait one second before returning.
+Check the bars start at zero on first view. Leave after 250 milliseconds and return at 500 milliseconds.
+Check the same drawing cycle continues. Verify the value labels follow the bars throughout.
+
+## Keep the chart labels when the page narrows on 21 December 2026
+
+Issue #2804 covers [narrowing the page](../features/03-story.md#L836).
+Use the [two-column reference](../../../design/explorer-review/reference/light/13-chart.jpg),
+the [regional legend](../../../design/explorer-review/reference/light/13-chart-page3.jpg),
+the [date labels](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+and the [final income statement](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Use the [Kit column limits](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L30-L49).
+
+1. Start at four columns. Read the cards, legend names, swatches, dates and annual periods.
+2. Narrow the same gallery through two columns to one. Check that each group moves complete cards onto later rows.
+3. Compare label text and edges within each card. Keep all legend entries and dates after the change.
+4. Scroll to the final 2024 statement. Check the title, period and visible nodes.
+5. Remove a date in an isolated build. Check that both modes detect it. Restore the date and repeat both checks.
+6. Use the platform font system. Read the actual text after layout at the 280-point card minimum.
+7. Compare each note and finding with its full text and available width. Check every rendered line.
+
+Issue #2875 tracks measured text loss at a 280-point card width.
+First test natural wrapping with the same font, line height and chart dimensions.
+Measure all lines against their available space before adjusting the layout.
+
+Use the available plot height after wrapping. Keep each card 400 points high.
+Compare all 38 plot heights at the reference width.
+Keep the 11-point daily date font. Allow two 12-point lines in the existing 24-point axis.
+
+## Separate Chart setup from outcomes on 21 December 2026
+
+[Issue 2878](https://github.com/ewe-studios/ewe_platform/issues/2878) covers the [gallery scenarios](../features/03-story.md#scenarios).
+Use the [Chart opening](../../../design/explorer-review/reference/light/13-chart.jpg),
+[device stacks](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+and [last statement](../../../design/explorer-review/reference/light/13-chart-page17.jpg) as the same visual references.
+
+1. Identify setup methods that perform later steps or assert outcomes.
+2. Keep the search result. Open Chart with a named action. Compare both saved readings in an outcome step.
+3. Show each guide change, preview update, Replay preparation and candle reading in the scenario.
+4. Keep input and measurements in the desktop driver. Compare only recorded results in each outcome.
+5. Check the step order and helper calls. Repeat the affected cases in both modes.
+
+### Keep annual node spacing when text wraps (#2875)
+
+Compare [both annual statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+Use [the flow values](../checks/04-acceptance/values.md#fy-2025-flows) and [the resize example](../features/03-story.md#scenarios).
+
+1. Keep the 264-point drawing and its 40-point gaps inside a 400-point card.
+2. Let the vertical padding shrink when a finding or note wraps. Keep both lines and all type sizes.
+3. Compare the column centers at 150 and 144 points. Check the complete labels against the card edges.
+4. Test Replay, both statement widths and the reference gallery in each desktop mode.
+5. Replay the narrow reports. Check the same column centers and row gaps before and after Replay.
+6. Retain drawing classes when adding Replay styles. Issue #2879 tracks this change.
+
+## Match the Visitors opening (#2880)
+
+Compare the [light opening](../../../design/explorer-review/reference/light/13-chart.jpg) and [dark opening](../../../design/explorer-review/reference/dark/13-chart.jpg).
+The observed native images from revision `06eaddc68` are in the worktree.
+
+- `.artefacts/2793/chart-live-annual/proof/wide-local/light/components/Chart-00.png`
+- `.artefacts/2793/chart-live-annual/proof/wide-local/dark/components/Chart-00.png`
+- `.artefacts/2793/chart-live-annual/proof/wide-comparison/pairs/light-01.png`
+
+1. Check both series at rest. Remove the permanent diamonds without losing point readings.
+2. Span the plot between the two inner card edges. Align each eight-day tick with its date.
+3. Fade each area vertically toward the common baseline. Draw four dashed rules and a solid baseline.
+4. Use circular eight-point swatches. Compare the period and footer with the reference.
+5. Preserve the 400-point card, the separate data values and Replay.
+6. Prove the original mismatch. Verify both desktop paths and appearances.
+
+The Kit uses the natural curve from `crates/base/src/plot/shape/area.rs` lines 107–128.
+Use each adjacent pair and its two neighbors to set the end slopes.
+Repeat the first and last point at the ends. Check the half-day height between the first two readings.
+Keep the original sample positions for the guide and daily counts.
+
+### Compare annual bands, labels and footer positions on 21 December
+
+Use the [final statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg),
+[annual examples](../../116-sankey-chart/features/03-story.md) and
+[reference band colors](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/sankey_chart.rs#L645-L658).
+The Mac captures use revision `06eaddc68` in `chart-live-annual/proof`.
+Compare `wide-local/light/components/Chart-51.png` and `panel608-local/light/components/Chart-19.png` with their signed counterparts.
+The reference headline starts 343 points below the card top. The Mac headline starts at 328.
+The reference changes color along each band. The Mac keeps the source color.
+The compact 2025 cost caption intersects the operating expense amount.
+
+1. Check both periods at the reference width, at 953 points and with 608 points of content.
+2. For #2883, keep both footer lines in view. Use the extra vertical space only when available.
+3. For #2884, interpolate each band horizontally between its node colors. Retain the hover opacity at both ends.
+4. For #2885, measure all label intersections. Abbreviate crowded names before shortening any number.
+5. Keep every line, the original category and amount, and the node geometry. Retain the complete account name on hover.
+6. Repeat the compact checks after Replay. Compare both desktop modes and the captured images.

@@ -55,6 +55,11 @@ This comparison checks source assertions. It does not record passing tests.
 | Partial | 5 |
 | Missing | 0 |
 
+Five scenarios cover the [six drawings under review](../../features/03-story.md#compare-the-original-kit-drawings).
+The monthly scenario covers both Active Subscriptions and Deploys.
+Keep each row partial until its checks cover the new drawing requirements.
+Record the native comparison separately for each card and mode.
+
 Both [base checks](../../features/01-base.md#independent-input-examples) now cover their examples.
 The [styled check](../../plans/02-styled-component.md#compare-net-cash-flow-through-a-resize) covers the sign and placement of Net Cash Flow.
 
@@ -377,3 +382,101 @@ Keep one panel open and leave its scroll position unchanged.
 
 To check failure detection, retain pointer selection when the pointer leaves the first plot.
 The May 16 box must cause a failure in each mode. Restore exit handling and repeat both checks.
+
+### Compare the English header and card footers
+
+1. Open Chart in English and run `chart_introduction` in both desktop modes.
+2. Compare [the opening](../../../../design/explorer-review/reference/light/13-chart.jpg). Read “Beautiful Charts & Graphs.” directly below “Chart”.
+3. Check Back to components, Replay and Open related story. Reject extra controls, including controls without names.
+4. Run `chart_two_columns` at a measured panel width of 608 points.
+5. Compare the 576-point Visitors and [diagonal Orders](../../../../design/explorer-review/reference/light/13-chart-page10.jpg) rows with the adjacent two-card rows.
+6. Read [all 38 pairs](../../features/03-story.md#L596) in order. Check the full text and the vertical gap.
+7. Check the ordinary gap before Traffic Sources and the six one-point rules before the later groups.
+8. Allow 16 points above and below each rule. Check the last pair against [view 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg).
+
+The desktop driver reads text and layout bounds. Check the actual letters and wrapping in the window.
+
+### Narrow the page (#2804 and #2875)
+
+Use `narrow_the_gallery` in the local desktop and signed desktop.
+Keep the same page open through all four sizes.
+Compare the 38 plot heights at the 1141-point reference width.
+Measure each line with the platform font. Compare the displayed text with the source text.
+Check the edges of the label, the plot and the card.
+At 608 points of content width, the two cards each have 280 points.
+At 607 points, move the second card to the next row.
+Read all eight dates, four device names and the last statement with 13 nodes and 12 flows.
+
+Removing April 8 in a separate build failed both checks.
+The original layout cut 19 notes and 13 findings at 280 points.
+Natural wrapping alone put seven notes below their cards.
+The corrected layout gives each wrapped caption space inside its 400-point card.
+Both modes use the platform font for this case. Other cases keep their existing text setup.
+
+### Check the Chart steps (#2878)
+
+Read each function in `spec.rs` and `geometry.rs`. Follow the methods in `dsl.rs` and its helper modules.
+
+1. Start with the gallery search. Save its result.
+2. Open Chart with a named action. Check the saved result and the detail title in an outcome step.
+3. Read each guide before advancing. Check the original reading before replacing it.
+4. Check both preview inputs and each reset. Check the restored preview after Back.
+5. Let the visible chart settle. Check the saved toolbar, data and positions before Replay.
+6. Read all four candle captions before scrolling. Check each period and title.
+7. Reject input or measurements in outcome steps. Reject comparisons or later steps inside setup.
+
+The desktop driver opens the gallery, dispatches input and records readings.
+The checks compare saved results without input. The same registrations exercise both delivery modes.
+
+The original structure check found 37 violations across call paths. Several paths reached the same helper.
+The revised steps pass the structure check for 89 gallery functions and five shared geometry functions.
+The focused run passes 23 cases in each mode and five shared cases. No selected case was skipped.
+The run includes the four guide actions, annual navigation, preview changes, Replay, candle captions and page resizing.
+It excludes the separate annual narrow caption check.
+
+### Fixed annual diagrams during Replay (#2875 and #2879)
+
+Run `annual_narrow_captions` at 953 points and at 608 points of content width.
+At the second width, each 280-point card contains a 246-point plot.
+Compare the 63 caption lines across both reports. Check the 40-point gaps and the 150-point and 144-point column centers.
+Click Replay. Check the same values and the 246 by 264 point diagrams after the drawings settle.
+Compare the recorded reports before and after Replay.
+Run `narrow_the_gallery` with platform fonts. Check all four page widths.
+Both modes pass ten checks each. These include the annual labels, replayed statements, final pair, card heights and narrow page.
+The other checks cover animated pie labels, bar amounts, candles and reduced motion.
+
+## Visitors opening (#2880)
+
+Compare the [light opening](../../../../design/explorer-review/reference/light/13-chart.jpg) and [dark opening](../../../../design/explorer-review/reference/dark/13-chart.jpg).
+Use a desktop window 1141 points wide and 1399 points high.
+The [Kit card](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L520-L546) draws each series from zero.
+The [natural curve](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/plot/shape/area.rs#L107-L128) repeats the first and last samples.
+
+1. Run `visitors_series` from the visible gallery. Check both themes in each desktop mode.
+2. Compare each daily height with [Daily Devices](values.md#daily-devices). Compare the midpoint between April 1 and April 2.
+3. Check 91 hidden sample marks per series, both vertical fades and both legend colors.
+4. Check four dashed rules, the solid baseline and eleven date positions. Check the period, finding and note positions.
+5. Run `visitors_guide_april_first` and `visitors_guide`. Check the two visible dots and both values at each date.
+6. Run `opening_chart_shows_april_visits` and `replay_visitors`. Check the common baseline and the visible reveal.
+
+The initial desktop runs on `06eaddc68` both failed with permanent markers. Keep the native image comparison separate.
+The focused evidence is in `.artefacts/2793/chart-visitors-2880/proof` in the assigned worktree.
+
+### Compare the two annual statements (#2883, #2884, #2885)
+
+Use [page 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg) and [both annual tables](values.md#fy-2025-flows).
+The reference uses a horizontal gradient between source and destination.
+Compare all 12 connections per year. Check the end colors and opacity when the pointer selects Automotive.
+Keep the 40-point gaps and the 264-point plot during Replay.
+Check the text boxes at 338 and 361 points from the card top. Compare the painted lettering separately.
+
+- Fiscal year [FY] 2025 has 37 caption lines. The two Other values are $0.86B and $0.49B.
+  Only this statement shows 11 signed changes. The headline uses $82056.0M and a decline of 6.3%.
+- FY 2024 has 26 caption lines. The two Other values are $1.27B and $0.10B.
+  The headline uses $87604.0M and a decline of 3.5%.
+- Both notes read “How revenue flows into profit and expenses”.
+
+The reference has crowded 2025 labels at Cost Of Revenues and Operating Income.
+The separate #2885 comparison detects collisions in both years at 246 points.
+At this width the side allowance can also shorten percentages. The layout keeps the reference node positions.
+The checks for bounds and complete footers do not prove that every internal caption avoids every other caption.

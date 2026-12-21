@@ -1829,3 +1829,76 @@ The combined comparison with the regional and rounded charts remains separate.
 Issue #2804 adds the [three-card comparison](stories/102-chart/features/03-story.md#L744) on `f51cb2aa5`.
 Both desktop modes checked the regional legend, note alignment, eight device stacks and 48 Signups corners during one visit.
 The 32 focused checks passed on macOS. Strict Clippy and formatting passed.
+
+### Story 102 • Read the introduction and two-column captions
+
+Both desktop modes exposed the old Chart description, two incomplete trends and the wrong Signups punctuation.
+The negative fixture also removed the rule before Radar. Both modes found the missing rule.
+Restore all six rules for the final check.
+Issue #2866 replaces the detail hint with the translated Chart introduction. The editable preview keeps its own hint.
+Issue #2867 restores “this month” in Monthly Revenue and Signups. It also restores the semicolon in the Signups note.
+
+[Rows 843 and 875](stories/102-chart/checks/04-acceptance/coverage.tsv) now check the English introduction and 38 caption pairs.
+The measured panel is 608 points wide. Visitors and the last Orders card each fill a 576-point row.
+The local and signed desktop checks pass. The separate preview still updates Tuesday and returns to seven visits.
+The checks read mounted text and layout bounds. Narrow text clipping remains a separate check.
+All eight desktop checks and strict Clippy pass on the Mac.
+
+## Check Replay across chart families • 21 December 2026
+
+- [Issue 2868](https://github.com/ewe-studios/ewe_platform/issues/2868) tracks the moving radar grid.
+- [Issue 2869](https://github.com/ewe-studios/ewe_platform/issues/2869) tracks the early label display.
+- Both modes reproduce all four failures in the [Replay checks](stories/102-chart/checks/04-acceptance/replay.md#compare-the-chart-families).
+- The candidate keeps the grid fixed. It shares the start time between each named drawing and its labels.
+- Both modes pass 16 Replay checks each. The corrected leader color and opacity checks pass in both modes.
+- Strict lint, formatting, scenario structure, story coverage and reference checks pass. Compare the live rendering separately.
+
+### Chart resize (#2804 and #2875)
+
+The Explorer keeps each card 400 points high. Text wraps within the card.
+Daily date labels keep the 11-point font and use two 12-point lines when needed.
+The desktop checks read the same page at four sizes in both delivery modes.
+The missing April 8 test failed in both modes before restoration.
+The corrected checks pass in both modes. Strict Clippy and formatting pass.
+
+### Chart step order and saved results (#2878)
+
+- Chart setup now records the gallery search. Named actions and outcomes show each subsequent change.
+- All 89 gallery scenario functions and five shared geometry functions pass the step order and helper checks.
+- The headless executable registers 274 Chart cases per mode. The focused run passes 23 in each mode and five shared cases.
+- Strict Clippy, formatting, story coverage and the 18 visual reference checks pass.
+- The separate narrow annual caption review remains outside this run.
+
+### Annual layout and Replay (#2875 and #2879)
+
+The original narrow annual checks failed in both modes. The first column center moved from 150 to 138.64 points.
+Annual cards now use flexible vertical margins to fit long text around a fixed 264-point drawing.
+Replay keeps the drawing styles and adds the animation to the same class attribute.
+On the Mac, all 20 focused desktop checks pass with the seven Chart test changes from #2878.
+The two delivery modes check each narrow diagram before and after Replay.
+Strict Clippy and formatting pass.
+
+### Chart reference review for six cards
+
+Story 102 now requires the original Kit drawing rules and reference images for cards 1, 27, 28, 32, 37 and 38.
+The coverage table maps all 99 examples. Five gallery scenarios still need checks for the visible differences.
+The story, gallery, reference and golden set checks pass. The implementation review continues under #2880, #2882, #2883, #2884 and #2885.
+
+## Visitors opening on 21 December 2026 (#2880)
+
+Both desktop modes now draw two independent curves across the full plot. The legend has round eight-point swatches.
+The plot shows four dashed rules and a solid baseline. The period and footer use the opening image positions.
+Each hidden daily target remains available to the guide. The pointer reveals both readings at their sample positions.
+All ten focused checks passed. These include opening, the daily series in both themes, two hover dates and Replay.
+Strict Clippy and formatting passed. The structure check covered 94 named scenarios. Both workbench checks passed.
+The native screenshot comparison runs separately.
+
+### Annual diagrams in Chart (#2883 and #2884)
+
+The desktop checks now compare both annual footer positions, all node colors and each ribbon gradient.
+The two desktop modes use the same annual fixture.
+All eight focused examples pass in each mode.
+Each mode checks both statement widths, full footers and labels during Replay.
+The 12 ribbons per year use both endpoint colors. The control tests check hover and exit.
+The separate probe still detects intersecting labels. These measurements do not establish that all internal labels fit.
+Issue #2885 remains open for internal caption collisions and abbreviated percentages at narrow widths.

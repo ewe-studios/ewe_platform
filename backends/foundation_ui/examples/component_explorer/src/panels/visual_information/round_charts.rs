@@ -119,17 +119,19 @@ fn round(
         let tip = foundation_ui_runtime::html! {<Text id={format!("{id}-{index}-tooltip")}>{description}</Text>};
         readings.push(tip);
         let label = if regional {
-            let position = format!("round-slot round-edge-{index}");
-            let style = if index == 0 {
-                "round-name"
+            let position = if index == 0 {
+                "round-slot round-edge-0".to_owned()
             } else {
-                "round-name round-end"
+                format!("round-slot round-edge-{index} round-end")
             };
-            foundation_ui_runtime::html! {
-                <Stack class={position}>
-                    <Text id={format!("{id}-{index}-label")} class={style}>{row.name.clone()}</Text>
-                </Stack>
-            }
+            let gap = foundation_ui_runtime::html! {<Stack class="round-label-space"/>};
+            let name = foundation_ui_runtime::html! {<Text id={format!("{id}-{index}-label")} class={format!("round-name draw-with-{id}-plot draw-late")}>{row.name.clone()}</Text>};
+            let contents = if index == 0 {
+                vec![gap, name]
+            } else {
+                vec![name, gap]
+            };
+            foundation_ui_runtime::html! {<Stack axis="horizontal" class={position}>{contents}</Stack>}
         } else {
             legend_item(&id, index, &row.name)
         };
@@ -151,7 +153,7 @@ fn round(
     <Text id={format!("{id}-period")} class="chart-card-note chart-card-center">{period.to_owned()}</Text>
     <Stack class="round-field">
     {legend}
-    <Stack class="round-plot">{plot}{center}{labels}</Stack>
+    <Stack class="round-label-plane"><Stack class="round-plot">{plot}{center}</Stack>{labels}</Stack>
     </Stack>
     <Text id={format!("{id}-finding")} class="chart-card-finding chart-card-center">{finding.to_owned()}</Text>
     <Text id={format!("{id}-note")} class="chart-card-note chart-card-center">{note.to_owned()}</Text>

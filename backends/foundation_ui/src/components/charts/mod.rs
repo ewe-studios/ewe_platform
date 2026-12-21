@@ -89,6 +89,7 @@ pub struct CartesianChart {
     smooth: bool,
     samples: Samples,
     gradient: bool,
+    full_width_area: bool,
     stack_palette: Vec<u32>,
     area_palette: Vec<u32>,
     line_scale: Option<LinearScale>,
@@ -110,6 +111,7 @@ impl CartesianChart {
             smooth: false,
             samples: Samples::Diamond,
             gradient: false,
+            full_width_area: false,
             stack_palette: Vec::new(),
             area_palette: Vec::new(),
             line_scale: None,
@@ -142,6 +144,21 @@ impl CartesianChart {
     pub fn with_line_palette(mut self, colors: Vec<u32>) -> Self {
         self.line_palette = colors;
         self
+    }
+
+    /// Start areas at the left edge. Use the full configured extent without the usual side margins.
+    #[must_use]
+    pub fn with_full_width_area(mut self) -> Self {
+        self.full_width_area = true;
+        self
+    }
+
+    fn area_x(&self, index: usize, count: usize) -> f32 {
+        if self.full_width_area {
+            drawing_index(index) / drawing_index(count - 1) * self.extent
+        } else {
+            axis_point(index, count, self.extent)
+        }
     }
 
     /// Keep the sample positions available to guides without drawing permanent diamonds.
@@ -267,10 +284,7 @@ impl CartesianChart {
                     .iter()
                     .enumerate()
                     .map(|(category, pair)| {
-                        [
-                            axis_point(category, count, self.extent),
-                            position(scale, pair[1]),
-                        ]
+                        [self.area_x(category, count), position(scale, pair[1])]
                     })
                     .collect();
                 let fill = self.area_palette.get(index).copied();
@@ -280,13 +294,12 @@ impl CartesianChart {
                     .iter()
                     .enumerate()
                     .map(|(category, pair)| {
-                        [
-                            axis_point(category, count, self.extent),
-                            position(scale, pair[0]),
-                        ]
+                        [self.area_x(category, count), position(scale, pair[0])]
                     })
                     .collect::<Vec<_>>();
-                let (tops, baseline) = if self.smooth {
+                let (tops, baseline) = if self.smooth && self.full_width_area {
+                    (variants::natural(&tops), variants::natural(&baseline))
+                } else if self.smooth {
                     (variants::smooth(&tops), variants::smooth(&baseline))
                 } else {
                     (tops, baseline)
@@ -315,7 +328,7 @@ impl CartesianChart {
                     samples.push(DrawingMark {
                         name: format!("{}-stroke", area.name),
                         color: ink,
-                        stroke_width: 0.006,
+                        stroke_width: if self.full_width_area { 0.003 } else { 0.006 },
                         commands: tops
                             .into_iter()
                             .enumerate()

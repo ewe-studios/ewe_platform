@@ -4,19 +4,22 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use foundation_ui_wire::drawing::{Drawing, DrawingCommand, DrawingFit, DrawingMark};
 use gpui::{
-    canvas, point, rgba, Bounds, Context, Div, IntoElement, ParentElement, PathBuilder, Pixels,
-    Point, Stateful, StatefulInteractiveElement, Styled,
+    canvas, point, Bounds, Context, Div, IntoElement, ParentElement, PathBuilder, Pixels, Point,
+    Stateful, StatefulInteractiveElement, Styled,
 };
 
 use super::{DesktopNode, Surface};
 
 mod bar_shading;
+mod plot;
+use plot::{Brush, Grid};
 mod captions;
 mod entrance;
 mod flow;
 mod guide;
 mod sector;
 mod stack;
+pub(super) use entrance::Clocks;
 pub(super) use guide::prune;
 pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
 
@@ -24,6 +27,7 @@ pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
 pub(super) struct PaintedMark {
     pub(super) points: Vec<Point<Pixels>>,
     pub(super) color: Option<u32>,
+    pub(super) gradient: Option<(f32, u32, u32)>,
     pub(super) tooltip: Option<String>,
     pub(super) paint_width: Pixels,
 }
@@ -48,11 +52,14 @@ pub(super) fn render(
         .flatten();
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let tracked_bounds = guides.as_ref().map(guide::Guides::bounds);
+    let rules = Grid::new(node, surface, dark);
+    let radius = plot::dot_radius(node, surface, dark);
+    let fade = super::super::keyboard::has_class(node, "area-fade");
     let tint = drawing_tint(node, surface, dark, "drawing-color");
     let labels = captions::Labels::new(node, surface, dark, guides.as_ref());
     let ribbons = flow::RibbonStyle::new(node, surface, dark, selected.as_ref());
     let grid = drawing_tint(node, surface, dark, "drawing-grid-color");
-    let entrance = entrance::Entrance::new(node, drawing);
+    let entrance = entrance::Entrance::new(node, drawing, &surface.drawing_clocks);
     let inset = bar_shading::plot_inset(node, surface, dark);
     let shading = bar_shading::Shading::new(node, surface, dark, selected.as_ref());
     let drawing = Arc::clone(drawing);
@@ -71,6 +78,9 @@ pub(super) fn render(
             },
             move |_, bounds, window, cx| {
                 let bounds = drawing_bounds(bounds, drawing.fit);
+                if let Some(grid) = &rules {
+                    grid.paint(bounds, window);
+                }
                 let frame = entrance
                     .as_ref()
                     .map(|animation| animation.frame(bounds, window, cx));
@@ -79,8 +89,11 @@ pub(super) fn render(
                 for original in &drawing.marks {
                     let mut mark =
                         sector::highlight(original, selected.as_ref(), bounds.size.width);
+                    plot::size_dot(&mut mark, bounds, radius);
                     stack::constrain(&mut mark, bounds.size.width, limit);
-                    let color = mark_color(&mark, tint, grid, ribbons.as_ref());
+                    let brush =
+                        mark_color(&mark, &drawing.marks, tint, grid, ribbons.as_ref(), fade);
+                    let brush = brush.animate(frame.as_ref(), &mark.name);
                     if let Some(layout) = &layout {
                         layout.place(mark.to_mut());
                     }
@@ -91,24 +104,17 @@ pub(super) fn render(
                         Ok(path) => {
                             window.with_content_mask(clip, |window| {
                                 if let Some(quad) = shading.as_ref().and_then(|style| {
-                                    style.quad(&mark, bounds, frame.as_ref(), color)
+                                    style.quad(&mark, bounds, frame.as_ref(), brush.start)
                                 }) {
                                     window.paint_quad(quad);
                                 } else {
-                                    window.paint_path(path, rgba(color));
+                                    window.paint_path(path, brush.background());
                                 }
                             });
                             #[cfg(feature = "desktop-headless-tests")]
                             if let Some(name) = name.as_ref() {
                                 let width = clip.map_or(bounds.size.width, |m| m.bounds.size.width);
-                                record_path(
-                                    &measured,
-                                    name,
-                                    mark.name.clone(),
-                                    points,
-                                    color,
-                                    width,
-                                );
+                                record_path(&measured, name, &mark, points, brush, width);
                             }
                         }
                         Err(error) => {
@@ -117,7 +123,7 @@ pub(super) fn render(
                     }
                 }
                 if let Some(labels) = &labels {
-                    labels.paint_masked(bounds, clip, window, cx);
+                    labels.paint_fading(bounds, clip, window, cx);
                 }
                 if let Some(datum) = selected.as_ref() {
                     let positions = guide::paint(window, bounds, datum, dark);
@@ -132,29 +138,29 @@ pub(super) fn render(
         )
         .size_full(),
     );
-    if let Some(guides) = guides {
-        guides
-            .attach(view, node, surface, cx, dark)
-            .into_any_element()
-    } else {
-        view.into_any_element()
-    }
+    let Some(guides) = guides else {
+        return view.into_any_element();
+    };
+    guides
+        .attach(view, node, surface, cx, dark)
+        .into_any_element()
 }
 
 #[cfg(feature = "desktop-headless-tests")]
 fn record_path(
     measured: &PaintedPlots,
     plot: &str,
-    mark: String,
+    mark: &DrawingMark,
     points: Vec<Point<Pixels>>,
-    color: u32,
+    brush: Brush,
     paint_width: Pixels,
 ) {
     measured.borrow_mut().insert(
-        (plot.to_owned(), mark),
+        (plot.to_owned(), mark.name.clone()),
         PaintedMark {
             points,
-            color: Some(color),
+            color: Some(brush.start),
+            gradient: brush.gradient,
             tooltip: None,
             paint_width,
         },
@@ -174,27 +180,38 @@ fn record_guide(
         PaintedMark {
             points,
             color: None,
+            gradient: None,
             tooltip: Some(datum.label.clone()),
             paint_width,
         },
     );
 }
 
+fn grid_mark(name: &str) -> bool {
+    name.contains("-ring-") || name.contains("-axis-")
+}
+
 fn mark_color(
     mark: &DrawingMark,
+    marks: &[DrawingMark],
     tint: Option<u32>,
     grid: Option<u32>,
     ribbons: Option<&flow::RibbonStyle>,
-) -> u32 {
-    if let Some(ink) = ribbons.and_then(|style| style.tint(mark)) {
+    fade: bool,
+) -> Brush {
+    if let Some(ink) = ribbons.and_then(|style| style.tint(mark, marks)) {
         return ink;
     }
 
-    if let Some(ink) = grid.filter(|_| mark.name.contains("-ring-") || mark.name.contains("-axis-"))
-    {
-        return ink;
+    if let Some(ink) = grid.filter(|_| grid_mark(&mark.name)) {
+        return Brush::solid(ink);
     }
-    tint.map_or(mark.color, |rgb| (rgb & 0xFFFF_FF00) | (mark.color & 0xFF))
+    let ink = tint.map_or(mark.color, |rgb| (rgb & 0xFFFF_FF00) | (mark.color & 0xFF));
+    if fade && mark.stroke_width <= 0. && ink & 255 != 0 {
+        Brush::gradient(ink, ink & 0xffff_ff00, 180.)
+    } else {
+        Brush::solid(ink)
+    }
 }
 
 fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool, property: &str) -> Option<u32> {
@@ -208,6 +225,7 @@ fn drawing_path(
     bounds: Bounds<Pixels>,
     frame: Option<&entrance::Frame>,
 ) -> (PathBuilder, Vec<Point<Pixels>>) {
+    let frame = frame.filter(|animation| animation.moves(&mark.name));
     let mut path = mark_path(mark, bounds);
     let mut points = Vec::new();
     for command in &mark.commands {

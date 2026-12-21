@@ -38,7 +38,8 @@ struct Card {
 impl Card {
     fn render(self, mut sample: Html) -> Html {
         let id = self.id;
-        let drawing = take_plot(&mut sample, "240");
+        let drawing =
+            super::sample_actions::with_class(take_plot(&mut sample, "240"), "chart-flex-plot");
         let summary = std::iter::once(self.title)
             .chain(self.values.iter().map(|(_, text)| text.as_str()))
             .collect::<Vec<_>>()
@@ -82,6 +83,7 @@ impl Card {
           </Stack>
         };
         sample.children = body.children;
+        let sample = super::sample_actions::with_class(sample, "chart-body");
         foundation_ui_runtime::html! {<Stack id={format!("{id}-card")} class="explorer-chart-case">{sample}</Stack>}
     }
 }

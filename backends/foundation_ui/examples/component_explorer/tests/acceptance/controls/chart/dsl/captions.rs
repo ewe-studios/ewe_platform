@@ -46,6 +46,23 @@ impl<D: ChartPanel> GallerySteps<D> {
             compare(page, i % 2 == 0, true);
         }
     }
+    pub(in crate::chart) fn then_the_same_compact_captions_return(&self) {
+        assert_eq!(self.statements.len(), 4);
+        for (index, page) in self.statements.iter().enumerate() {
+            assert!(
+                (page.width - 246.).abs() <= 1.,
+                "Narrow plot width {}",
+                page.width
+            );
+            assert!(
+                (page.height - 264.).abs() <= 0.5,
+                "Annual plot height {}",
+                page.height
+            );
+            compare(page, index % 2 == 0, true);
+        }
+        assert_eq!(self.statements[..2], self.statements[2..]);
+    }
     pub(in crate::chart) fn then_the_same_captions_return(&self) {
         assert_eq!(self.statements.len(), 4);
         compare(&self.statements[0], true, false);
