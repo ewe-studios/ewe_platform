@@ -1584,3 +1584,11 @@ Read the shaped text, line breaks and glyph positions after the platform lays ou
 Use the measured line widths and heights to check the available space.
 Natural wrapping restored the words but pushed seven notes outside the cards.
 Keep caption height and use the remaining space for the plot, as the reference does.
+
+### Chart setup and saved results (#2878)
+
+A scenario can use the right step order and still hide a comparison in a helper.
+The original Chart setup opened the detail and checked its title. Replay preparation also checked settled bars and the toolbar.
+Follow each call from a setup step. Store the observation before another action changes it.
+Compare the first guide before pressing Right. Compare the selected flow before advancing to the next one.
+The same rule keeps the preview checks at seven, nine and seven visible in their own steps.

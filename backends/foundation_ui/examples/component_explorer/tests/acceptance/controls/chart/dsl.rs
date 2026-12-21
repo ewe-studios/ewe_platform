@@ -63,16 +63,12 @@ impl<D: ChartPanel> GallerySteps<D> {
         self.check_tooltip(expected);
     }
 
-    pub(super) fn given_i_open_the_chart_detail(&mut self) {
-        self.given_i_find_chart_in_the_component_gallery();
-        self.when_i_open_chart();
-        let opened = self.opening.as_ref().expect("Read the opened panel");
-        assert_eq!(opened.title.as_deref(), Some("Chart"));
-    }
-
-    pub(super) fn given_i_focus_the_chart(&mut self, example: Example) {
-        assert!(self.gallery.prepare_guide(example).expect("Focus chart"));
+    pub(super) fn when_i_focus_the_chart(&mut self, example: Example) {
+        self.visible = Some(self.gallery.prepare_guide(example).expect("Focus chart"));
         self.focus = Some(example);
+    }
+    pub(super) fn then_the_chart_is_visible(&self) {
+        assert_eq!(self.visible, Some(true));
     }
     fn navigate(&mut self, key: GuideKey) {
         let example = self.focus.expect("Focus a chart");
@@ -81,30 +77,27 @@ impl<D: ChartPanel> GallerySteps<D> {
     fn reading(&self) -> &Guide {
         self.reading.as_ref().expect("Read a chart guide")
     }
-    pub(super) fn given_i_read_the_first_guide(&mut self, example: Example) {
-        self.given_i_focus_the_chart(example);
-        self.when_i_press_home();
-        self.first = Some(self.reading().label.clone().expect("Read first guide"));
+    pub(super) fn when_i_read_the_first_guide(&mut self) {
+        self.navigate(GuideKey::Home);
+        self.first = self.reading().label.clone();
     }
-
-    pub(super) fn given_i_read_the_next_guide(&mut self, example: Example) {
-        self.given_i_read_the_first_guide(example);
-        self.when_i_press_right();
-        self.then_the_first_guide_changes(example);
+    pub(super) fn then_the_first_guide_has_a_label(&self) {
+        assert!(self.first.is_some());
     }
-
-    pub(super) fn given_i_dismiss_the_guide_after_remembering_its_first_mark(
-        &mut self,
-        example: Example,
-    ) {
+    pub(super) fn when_i_dismiss_the_first_guide(&mut self, example: Example) {
         let evidence = self
             .gallery
             .dismiss_first_mark(example)
             .expect("Dismiss the first guide");
-        assert!(evidence.visible);
         self.focus = Some(example);
-        self.first = Some(evidence.first.expect("Read first guide"));
-        assert_eq!(evidence.after_escape, None, "{example:?}");
+        self.first.clone_from(&evidence.first);
+        self.dismissal = Some(evidence);
+    }
+    pub(super) fn then_the_first_guide_disappears(&self) {
+        let evidence = self.dismissal.as_ref().expect("Dismiss the guide");
+        assert!(evidence.visible);
+        self.then_the_first_guide_has_a_label();
+        assert_eq!(evidence.after_escape, None);
     }
 
     pub(super) fn when_i_press_home(&mut self) {
@@ -221,29 +214,32 @@ impl<D: ChartPanel> GallerySteps<D> {
             assert!(summary.contains(label), "{report:?} {item:?} {label}");
         }
     }
-    pub(super) fn given_i_read_the_previous_revenue_flow(
+    pub(super) fn when_i_read_the_previous_revenue_flow(
         &mut self,
         report: AnnualReport,
         next: Flow,
     ) {
         let previous = next.offset().checked_sub(1).expect("Read a later flow");
-        self.given_i_read_the_annual_flow(report, Flow::ALL[previous]);
+        self.when_i_read_the_annual_flow(report, Flow::ALL[previous]);
     }
 
-    pub(super) fn given_i_read_the_final_revenue_flow(&mut self, report: AnnualReport) {
-        self.given_i_read_the_annual_flow(report, Flow::ExpensesToOther);
+    pub(super) fn when_i_read_the_final_revenue_flow(&mut self, report: AnnualReport) {
+        self.when_i_read_the_annual_flow(report, Flow::ExpensesToOther);
     }
 
-    fn given_i_read_the_annual_flow(&mut self, report: AnnualReport, flow: Flow) {
+    fn when_i_read_the_annual_flow(&mut self, report: AnnualReport, flow: Flow) {
         let (visible, first, guide) = self
             .gallery
             .read_flow(report, flow)
             .expect("Read a revenue flow");
-        assert!(visible);
+        self.visible = Some(visible);
         self.focus = Some(Example::Annual(report));
-        self.first = Some(first.expect("Read first guide"));
+        self.first = first;
         self.reading = Some(guide);
-        self.then_the_guide_matches_the_next_flow(report, flow);
+    }
+    pub(super) fn then_the_previous_flow_is_shown(&self, report: AnnualReport, next: Flow) {
+        let previous = next.offset().checked_sub(1).expect("Read a later flow");
+        self.then_the_guide_matches_the_next_flow(report, Flow::ALL[previous]);
     }
     pub(super) fn then_the_guide_matches_the_next_flow(&self, report: AnnualReport, flow: Flow) {
         let expected = expected_flow(report, flow);
@@ -284,6 +280,10 @@ pub(crate) struct GallerySteps<D> {
     family: Option<(Example, super::protocol::FamilyPlayback)>,
     playback: Option<replay::Playback>,
     opening: Option<super::protocol::Opening>,
+    result: Option<String>,
+    visible: Option<bool>,
+    dismissal: Option<super::protocol::FirstMark>,
+    candle_labels: Vec<super::protocol::CandleLabel>,
     first: Option<String>,
     focus: Option<Example>,
     reading: Option<Guide>,
@@ -330,6 +330,10 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
             family: None,
             playback: None,
             opening: None,
+            result: None,
+            visible: None,
+            dismissal: None,
+            candle_labels: Vec::new(),
             first: None,
             focus: None,
             reading: None,
@@ -364,11 +368,18 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
     }
 
     pub(super) fn given_i_find_chart_in_the_component_gallery(&mut self) {
-        let result = self
+        self.result = self
             .gallery
             .search_components("chart")
             .expect("Search for Chart");
-        assert_eq!(result.as_deref(), Some("Chart"));
+    }
+    pub(super) fn then_i_found_chart(&self) {
+        assert_eq!(self.result.as_deref(), Some("Chart"));
+    }
+    pub(super) fn then_chart_opens(&self) {
+        self.then_i_found_chart();
+        let opened = self.opening.as_ref().expect("Read the opened panel");
+        assert_eq!(opened.title.as_deref(), Some("Chart"));
     }
 
     pub(super) fn when_i_open_chart(&mut self) {
@@ -395,24 +406,9 @@ impl<D: super::protocol::ChartGallery> GallerySteps<D> {
         assert!(!opened.reset_present, "Detail contains Reset");
     }
 
-    pub(super) fn given_the_preview_starts_at_seven(&mut self) {
+    pub(super) fn when_i_read_the_preview(&mut self) {
         self.record_preview();
-        self.then_preview_tuesday_reads(7);
     }
-
-    pub(super) fn given_i_increased_preview_visits(&mut self, input: Input) {
-        self.when_i_update_the_preview(input);
-        self.then_preview_tuesday_reads(9);
-    }
-
-    pub(super) fn given_i_reset_the_preview_after_both_inputs(&mut self) {
-        for input in [Input::Pointer, Input::Keyboard] {
-            self.given_i_increased_preview_visits(input);
-            self.when_i_reset_the_preview();
-            self.then_preview_tuesday_reads(7);
-        }
-    }
-
     pub(super) fn when_i_reset_the_preview(&mut self) {
         self.gallery
             .reset_preview()
@@ -518,11 +514,14 @@ mod solid;
 mod visitors;
 
 impl<D: ChartPanel> GallerySteps<D> {
-    pub(super) fn given_i_view_the_candle_examples(&mut self) {
-        let labels = self
+    pub(super) fn when_i_view_the_candle_examples(&mut self) {
+        self.candle_labels = self
             .gallery
             .view_candles()
             .expect("Scroll to the daily charts");
+    }
+    pub(super) fn then_i_read_all_four_candle_variants(&self) {
+        let labels = &self.candle_labels;
         let variants = ["Daily", "Narrow bodies", "Wide bodies", "Every tenth label"];
         assert_eq!(labels.len(), variants.len());
         for (label, variant) in labels.iter().zip(variants) {

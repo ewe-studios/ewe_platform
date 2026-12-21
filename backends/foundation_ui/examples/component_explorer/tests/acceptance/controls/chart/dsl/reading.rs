@@ -41,7 +41,7 @@ impl<D: ReadGallery> GallerySteps<D> {
             ["Back to components", "Replay", "Open related story"]
         );
     }
-    pub(in crate::chart) fn given_i_set_the_panel_width(&mut self, width: u16) {
+    pub(in crate::chart) fn when_i_set_the_panel_width(&mut self, width: u16) {
         self.cards = Some(
             self.gallery
                 .arrange_cards(GalleryWidth::Panel(width))

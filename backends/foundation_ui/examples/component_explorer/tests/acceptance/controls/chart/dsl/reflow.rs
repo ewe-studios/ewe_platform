@@ -86,8 +86,7 @@ fn all_text_fits(label: &crate::chart::protocol::ChartLabel) -> bool {
         && lines.lines_height <= label.height + 0.5
 }
 impl<D: Reflow> GallerySteps<D> {
-    pub(in crate::chart) fn given_i_read_a_wide_gallery(&mut self) {
-        self.given_i_open_the_chart_detail();
+    pub(in crate::chart) fn when_i_read_a_wide_gallery(&mut self) {
         let (cards, labels) = self
             .gallery
             .read_page(PageSize::Wide)

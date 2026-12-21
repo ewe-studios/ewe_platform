@@ -407,3 +407,24 @@ The original layout cut 19 notes and 13 findings at 280 points.
 Natural wrapping alone put seven notes below their cards.
 The corrected layout gives each wrapped caption space inside its 400-point card.
 Both modes use the platform font for this case. Other cases keep their existing text setup.
+
+### Check the Chart steps (#2878)
+
+Read each function in `spec.rs` and `geometry.rs`. Follow the methods in `dsl.rs` and its helper modules.
+
+1. Start with the gallery search. Save its result.
+2. Open Chart with a named action. Check the saved result and the detail title in an outcome step.
+3. Read each guide before advancing. Check the original reading before replacing it.
+4. Check both preview inputs and each reset. Check the restored preview after Back.
+5. Let the visible chart settle. Check the saved toolbar, data and positions before Replay.
+6. Read all four candle captions before scrolling. Check each period and title.
+7. Reject input or measurements in outcome steps. Reject comparisons or later steps inside setup.
+
+The desktop driver opens the gallery, dispatches input and records readings.
+The checks compare saved results without input. The same registrations exercise both delivery modes.
+
+The original structure check found 37 violations across call paths. Several paths reached the same helper.
+The revised steps pass the structure check for 89 gallery functions and five shared geometry functions.
+The focused run passes 23 cases in each mode and five shared cases. No selected case was skipped.
+The run includes the four guide actions, annual navigation, preview changes, Replay, candle captions and page resizing.
+It excludes the separate annual narrow caption check.

@@ -1860,3 +1860,11 @@ Daily date labels keep the 11-point font and use two 12-point lines when needed.
 The desktop checks read the same page at four sizes in both delivery modes.
 The missing April 8 test failed in both modes before restoration.
 The corrected checks pass in both modes. Strict Clippy and formatting pass.
+
+### Chart step order and saved results (#2878)
+
+- Chart setup now records the gallery search. Named actions and outcomes show each subsequent change.
+- All 89 gallery scenario functions and five shared geometry functions pass the step order and helper checks.
+- The headless executable registers 274 Chart cases per mode. The focused run passes 23 in each mode and five shared cases.
+- Strict Clippy, formatting, story coverage and the 18 visual reference checks pass.
+- The separate narrow annual caption review remains outside this run.

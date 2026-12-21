@@ -65,7 +65,7 @@ impl<D: BarDetails> GallerySteps<D> {
         assert!((jan.height - 208. * 437. / 800.).abs() <= 1., "{jan:?}");
         compare_corners(jan, [8.; 4]);
     }
-    pub(in crate::chart) fn given_i_highlight_january_downloads(&mut self) {
+    pub(in crate::chart) fn when_i_highlight_january_downloads(&mut self) {
         self.downloads = Some(self.gallery.start_downloads().expect("Focus January"));
     }
     pub(in crate::chart) fn when_i_move_to_february_downloads(&mut self) {

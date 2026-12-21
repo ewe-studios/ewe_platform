@@ -529,3 +529,16 @@ Measure all lines against their available space before adjusting the layout.
 Use the available plot height after wrapping. Keep each card 400 points high.
 Compare all 38 plot heights at the reference width.
 Keep the 11-point daily date font. Allow two 12-point lines in the existing 24-point axis.
+
+## Separate Chart setup from outcomes on 21 December 2026
+
+[Issue 2878](https://github.com/ewe-studios/ewe_platform/issues/2878) covers the [gallery scenarios](../features/03-story.md#scenarios).
+Use the [Chart opening](../../../design/explorer-review/reference/light/13-chart.jpg),
+[device stacks](../../../design/explorer-review/reference/light/13-chart-page4.jpg)
+and [last statement](../../../design/explorer-review/reference/light/13-chart-page17.jpg) as the same visual references.
+
+1. Identify setup methods that perform later steps or assert outcomes.
+2. Keep the search result. Open Chart with a named action. Compare both saved readings in an outcome step.
+3. Show each guide change, preview update, Replay preparation and candle reading in the scenario.
+4. Keep input and measurements in the desktop driver. Compare only recorded results in each outcome.
+5. Check the step order and helper calls. Repeat the affected cases in both modes.
