@@ -95,11 +95,11 @@ foundation_cloudflare_logs = { path = "../logs", version = "0.3.0", optional = t
 foundation_cloudflare_magic_wan = { path = "../magic_wan", version = "0.3.0", optional = true }
 foundation_cloudflare_media = { path = "../media", version = "0.3.0", optional = true }
 foundation_cloudflare_migration = { path = "../migration", version = "0.3.0", optional = true }
-foundation_cloudflare_network = { path = "../network", version = "0.2.0", optional = true }
-foundation_cloudflare_profile = { path = "../profile", version = "0.2.0", optional = true }
-foundation_cloudflare_queues = { path = "../queues", version = "0.2.0", optional = true }
-foundation_cloudflare_radar = { path = "../radar", version = "0.2.0", optional = true }
-foundation_cloudflare_reports = { path = "../reports", version = "0.2.0", optional = true }
+foundation_cloudflare_network = { path = "../network", version = "0.3.0", optional = true }
+foundation_cloudflare_profile = { path = "../profile", version = "0.3.0", optional = true }
+foundation_cloudflare_queues = { path = "../queues", version = "0.3.0", optional = true }
+foundation_cloudflare_radar = { path = "../radar", version = "0.3.0", optional = true }
+foundation_cloudflare_reports = { path = "../reports", version = "0.3.0", optional = true }
 foundation_cloudflare_resources = { path = "../resources", version = "0.2.0", optional = true }
 foundation_cloudflare_routes = { path = "../routes", version = "0.2.0", optional = true }
 foundation_cloudflare_rules = { path = "../rules", version = "0.2.0", optional = true }

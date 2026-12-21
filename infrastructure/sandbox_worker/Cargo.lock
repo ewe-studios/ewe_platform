@@ -2226,7 +2226,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_network"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2240,7 +2240,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_profile"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2254,7 +2254,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_queues"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2268,7 +2268,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_radar"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
@@ -2282,7 +2282,7 @@ dependencies = [
 
 [[package]]
 name = "foundation_cloudflare_reports"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base85rs",
  "foundation_cloudflare_types",
