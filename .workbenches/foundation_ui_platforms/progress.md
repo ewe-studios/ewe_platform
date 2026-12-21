@@ -1,5 +1,20 @@
 # Progress
 
+## Explorer media inputs on 21 December 2026, issue #2818
+
+Cargo uses `build_assets.rs` to separate the new build from old cached programs.
+The Explorer build now reads the media names from `src/media_files.txt` in the active source directory.
+Desktop and browser code share one generated list. The desktop build reports the path if a copy fails.
+Four builds on one Mac target used 52, 50, 52 and 50 names. Every listed source path and copied file matched.
+The build failed when we removed a required image. The error named the missing image.
+The build passed again after we restored it.
+To reproduce, enter each export directory and run the following command. Alternate directories twice without changing file times.
+
+```sh
+cargo check --locked --offline --profile uat -p component_explorer --features desktop-headless-acceptance --lib
+```
+
+
 ## Carousel driver review on 21 December 2026
 
 All 112 Carousel checks pass in the simulated desktop. The [step map](stories/101-carousel/checks/04-acceptance/steps.tsv) covers all 56 scenarios.
