@@ -230,7 +230,18 @@ impl Highlight {
                     return;
                 };
                 let pane = window.content_mask().bounds;
-                let origin = panel_origin(current, destination, extent, plot, pane);
+                // A single radar score fits between the upper and lower
+                // rows of axis names and badges. Keep the usual side flip
+                // so the box stays clear of the moving marker.
+                let preferred = if self.radial && extent.height < window.line_height() * 2. {
+                    Bounds::new(
+                        point(plot.left(), plot.center().y - extent.height / 2.),
+                        size(plot.size.width, extent.height),
+                    )
+                } else {
+                    plot
+                };
+                let origin = panel_origin(current, destination, extent, preferred, pane);
                 window.defer_draw(content, origin, 1, None);
             },
             |_, (), _, _| {},

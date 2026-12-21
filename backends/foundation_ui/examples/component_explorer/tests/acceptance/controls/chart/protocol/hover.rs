@@ -4,6 +4,9 @@ use super::{ChartPanel, Example};
 #[derive(Debug)]
 pub(crate) struct RadarTip {
     pub chart: Example,
+    pub panel_width: f32,
+    pub label_gaps: Vec<f32>,
+    pub badge_gaps: Vec<f32>,
     pub dark: bool,
     pub label: Option<String>,
     pub rings: Vec<(f32, f32)>,

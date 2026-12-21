@@ -166,7 +166,7 @@ impl<D: HoverPanel> GallerySteps<D> {
     }
 }
 impl<D: HoverPanel> GallerySteps<D> {
-    pub(in crate::chart) fn when_i_follow_the_first_two_scores(&mut self) {
+    pub(in crate::chart) fn when_i_visit_the_radar_scores(&mut self) {
         self.readings = [
             Example::Radar,
             Example::TwoWeekRadar,
@@ -182,17 +182,44 @@ impl<D: HoverPanel> GallerySteps<D> {
         .collect();
     }
     pub(in crate::chart) fn then_the_reading_clears_every_ring(&self, dark: bool) {
-        assert_eq!(self.readings.len(), 8);
+        assert_eq!(self.readings.len(), 12);
         for (tip, spoke) in self.readings.iter().zip([0, 1].into_iter().cycle()) {
             assert_eq!(tip.dark, dark);
-            assert_eq!(
-                tip.label.as_deref(),
-                Some(radar_labels(tip.chart).expect("Radar label")[spoke])
-            );
+            if tip.chart != Example::RadarWithDots {
+                assert_eq!(
+                    tip.label.as_deref(),
+                    Some(radar_labels(tip.chart).expect("Radar label")[spoke])
+                );
+            }
             assert_eq!(tip.rings.len(), series(tip.chart).len(), "{tip:?}");
             for &(radius, clearance) in &tip.rings {
                 assert!((radius - 10.).abs() < 0.01, "{tip:?}");
                 assert!(clearance >= 0., "{tip:?}");
+            }
+        }
+    }
+    pub(in crate::chart) fn then_each_grade_and_dimension_remains_visible(
+        &self,
+        size: crate::chart::protocol::PageSize,
+    ) {
+        use crate::chart::protocol::PageSize;
+        let expected = match size {
+            PageSize::Reference => 886.,
+            PageSize::Paired => 608.,
+            _ => panic!("Unexpected radar page"),
+        };
+        let grades: Vec<_> = self
+            .readings
+            .iter()
+            .filter(|tip| tip.chart == Example::RadarWithDots)
+            .collect();
+        assert_eq!(grades.len(), 6);
+        for (tip, score) in grades.into_iter().zip([88, 81, 76, 92, 70, 64]) {
+            assert!((tip.panel_width - expected).abs() < 0.5, "{tip:?}");
+            assert_eq!(tip.label.as_ref(), Some(&format!("Alpha {score}")));
+            for gaps in [&tip.label_gaps, &tip.badge_gaps] {
+                assert_eq!(gaps.len(), 6, "{tip:?}");
+                assert!(gaps.iter().all(|gap| *gap >= 0.), "{tip:?}");
             }
         }
     }

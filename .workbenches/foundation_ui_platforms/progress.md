@@ -2173,3 +2173,9 @@ The repeat run on the Mac covers all four radar cards in both themes.
 The signed view selects the correct point 16 times and clears all eight selections on exit.
 Compare `radar-signed-light.png` and `radar-signed-dark.png` in the [desktop captures](stories/102-chart/checks/04-acceptance/native/narrow-review/).
 The Performance tooltip still covers part of Reliability in Review Grades. Issue #2907 tracks this overlap.
+
+### Stories 102 and 114 — Keep Review Grades visible (#2907)
+
+The [clearance check](stories/102-chart/checks/04-acceptance/check.md#check-review-grades-names-and-badges-2907) now covers all six spokes and both themes.
+Both desktop modes failed before the change. The new placement clears every name, badge and score ring.
+The Mac runs pass at 886 and 608 points. Strict lint passes.

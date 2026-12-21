@@ -127,12 +127,12 @@ impl SimulatedChart {
             .plot_mark_points(plot, "$guide")
             .ok_or_else(|| format!("No sample at {plot}"))
     }
-    fn score_targets(
+    fn score_targets<const N: usize>(
         &self,
         key: &str,
         plot: &str,
         center: Location,
-    ) -> Result<[Location; 2], String> {
+    ) -> Result<[Location; N], String> {
         let target = |i| {
             let spoke = self
                 .host
@@ -140,10 +140,11 @@ impl SimulatedChart {
             let delta = *spoke.last()? - center;
             Some(center + point(delta.x * 0.35, delta.y * 0.35))
         };
-        Ok([
-            target(0).ok_or("Missing Performance spoke")?,
-            target(1).ok_or("Missing Reliability spoke")?,
-        ])
+        let mut targets = [center; N];
+        for (i, position) in targets.iter_mut().enumerate() {
+            *position = target(i).ok_or_else(|| format!("Missing {key} spoke {i}"))?;
+        }
+        Ok(targets)
     }
 }
 impl HoverPanel for SimulatedChart {
@@ -162,7 +163,21 @@ impl HoverPanel for SimulatedChart {
         let ink = if dark { 0x001c_2030 } else { 0x00ff_ffff };
         let scale = self.host.scale_factor();
         let mut tips = Vec::new();
-        for target in self.score_targets(&key, &plot, bounds.center())? {
+        let targets = if chart == Example::RadarWithDots {
+            self.score_targets::<6>(&key, &plot, bounds.center())?
+                .to_vec()
+        } else {
+            self.score_targets::<2>(&key, &plot, bounds.center())?
+                .to_vec()
+        };
+        let panel_width = self
+            .host
+            .named_bounds("panel-detail-main")
+            .ok_or("Missing panel")?
+            .size
+            .width
+            .into();
+        for target in targets {
             self.host.pointer_hover(target);
             let mut shapes = Vec::new();
             for q in self.host.painted_quads() {
@@ -196,7 +211,28 @@ impl HoverPanel for SimulatedChart {
                     (r / scale, (dx.hypot(dy) - r) / scale)
                 })
                 .collect();
+            let gaps = |part: &str| {
+                (0..6)
+                    .filter_map(|i| {
+                        let item = self.host.named_bounds(&format!("{key}-{part}-{i}"))?;
+                        if item.is_empty() {
+                            return None;
+                        }
+                        Some(
+                            (panel.left().0 / scale - f32::from(item.right()))
+                                .max(f32::from(item.left()) - panel.right().0 / scale)
+                                .max(panel.top().0 / scale - f32::from(item.bottom()))
+                                .max(f32::from(item.top()) - panel.bottom().0 / scale),
+                        )
+                    })
+                    .collect()
+            };
+            let label_gaps = gaps("label");
+            let badge_gaps = gaps("badge");
             tips.push(RadarTip {
+                panel_width,
+                label_gaps,
+                badge_gaps,
                 chart,
                 dark,
                 label: self.host.painted_plot_tooltip(&plot),

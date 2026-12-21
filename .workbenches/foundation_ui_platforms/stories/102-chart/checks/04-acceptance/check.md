@@ -746,3 +746,21 @@ Before the fix, both modes measured −10 points at Alpha Performance 88.
 The tooltip covered the center of the ring.
 After the fix, both modes passed on the Mac. Neither case was ignored.
 This check covers settled positions only. It does not measure clearance during movement or on other charts.
+
+### Check Review Grades names and badges (#2907)
+
+Use the [spoke and grade examples](../../../114-radar-chart/features/03-story.md#read-each-spoke-and-grade).
+Run `radar_clearance` at detail pane widths of 886 and 608 points.
+Check both themes in each desktop mode. Keep reduced motion on.
+Visit all six spokes in Review Grades. Read Alpha scores 88, 81, 76, 92, 70 and 64 in order.
+Compare each painted tooltip with all six dimension names and all six badges.
+Require a nonnegative gap on at least one axis for every pair.
+Keep the ten-point rings clear on all four radar cards.
+
+Before the fix, both modes failed at Performance in the light theme at 886 points.
+The Reliability name had a gap of −19.5 points. Its badge had a gap of −10.5 points.
+The [earlier desktop captures](../../../114-radar-chart/features/03-story.md#inspect-the-four-desktop-examples) show the original overlap.
+
+After the placement change, the Mac check passed in both modes.
+The local run took 75.77 seconds. The signed run took 75.92 seconds.
+The checks measure settled positions. They do not measure overlap during movement.

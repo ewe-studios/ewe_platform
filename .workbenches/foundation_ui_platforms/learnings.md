@@ -1867,3 +1867,10 @@ Keep the selected point active during capture. The original review driver cleare
 
 The signed radar review confirms that a tooltip can clear every marker and still hide a nearby grade.
 Check the badge and the full dimension name separately from the active ring.
+
+### Measure radar names and badges separately (#2907)
+
+The ring had eight points of clearance while the tooltip covered Reliability and its badge.
+Check each named label and badge against the same painted tooltip.
+A negative gap on both axes means the rectangles overlap.
+A short radar reading fits between the two rows of names and grades.
