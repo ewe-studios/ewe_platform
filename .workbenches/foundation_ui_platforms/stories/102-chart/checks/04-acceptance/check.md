@@ -480,3 +480,20 @@ The reference has crowded 2025 labels at Cost Of Revenues and Operating Income.
 The separate #2885 comparison detects collisions in both years at 246 points.
 At this width the side allowance can also shorten percentages. The layout keeps the reference node positions.
 The checks for bounds and complete footers do not prove that every internal caption avoids every other caption.
+
+### Compare the plot position for both income statements (#2883)
+
+Compare [page 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg) with the wide light images.
+The first integrated image ends in `Chart-05.png` under `chart-labels-2881/proof`.
+The local and signed images match.
+Use the center of each node rectangle. Compare the median difference for each column, from left to right.
+
+| Year | Column 1 | Column 2 | Column 3 | Column 4 | Column 5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2025 | 4.375 | 4.5 | 4.375 | 5 | 4.5 |
+| 2024 | 4.125 | 4.5 | 4.125 | 4.75 | 4.5 |
+
+Values are points above the reference before the spacing correction.
+Both desktop modes report a plot top of 65 points from the card edge.
+Check 70 points after the change. Keep the plot height at 264 points.
+The headline and note start at 338 and 361 points. Preserve both positions.

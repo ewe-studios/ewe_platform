@@ -930,6 +930,7 @@ pub(crate) struct ChartLabel {
 }
 #[derive(Debug)]
 pub(crate) struct LabelSet {
+    pub plot_top: f32,
     pub footer_tops: [f32; 2],
     pub plot_height: f32,
     pub text_gap: f32,

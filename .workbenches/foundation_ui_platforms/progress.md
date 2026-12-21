@@ -1923,3 +1923,11 @@ Each mode checks both statement widths, full footers and labels during Replay.
 The 12 ribbons per year use both endpoint colors. The control tests check hover and exit.
 The separate probe still detects intersecting labels. These measurements do not establish that all internal labels fit.
 Issue #2885 remains open for internal caption collisions and abbreviated percentages at narrow widths.
+
+### Align the annual plots (#2883)
+
+The wide local and signed images show both years at least four points above the reference in each column.
+The two desktop tests reproduce the old 65-point position.
+Move five points of space from below the diagram to above it. Keep 15 points in total.
+The driver reads the plot position and the outcome compares it with the 70-point target.
+Issue #2885 still tracks the internal label collisions at narrow widths.

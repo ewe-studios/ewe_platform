@@ -593,3 +593,8 @@ The compact 2025 cost caption intersects the operating expense amount.
 4. For #2885, measure all label intersections. Abbreviate crowded names before shortening any number.
 5. Keep every line, the original category and amount, and the node geometry. Retain the complete account name on hover.
 6. Repeat the compact checks after Replay. Compare both desktop modes and the captured images.
+7. Measure each column against [page 17](../../../design/explorer-review/reference/light/13-chart-page17.jpg) in both annual statements.
+   Use the wide local and signed images under `chart-labels-2881/proof`.
+   If each column sits at least four points too high, adjust the spaces before and after the plot.
+   Keep their total at 15 points. Preserve the 264-point plot and footer positions.
+   Check the plot top from the card edge in both modes. Keep node positions within the plot unchanged.

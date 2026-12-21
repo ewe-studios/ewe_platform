@@ -128,6 +128,7 @@ impl Reflow for SimulatedChart {
                 .named_bounds(&format!("{root}-card"))
                 .ok_or("Missing chart card")?;
             readings.push(LabelSet {
+                plot_top: (plot.top() - frame.top()).into(),
                 footer_tops: [
                     (finding.top() - frame.top()).into(),
                     (note.top() - frame.top()).into(),

@@ -1646,3 +1646,9 @@ A flat source color hid the transition into the receiving node.
 Read the receiving color where the ribbon meets the node. Preserve the opacity on both ends.
 The annual headline sat 15 points too high. Flexible gaps return it to the reference position without moving the narrow footer outside the card.
 Issue #2885 tracks interior caption collisions separately. Moving nodes would change the reference geometry.
+
+### Measure the annual plot separately from the footer (#2883)
+
+Matching the footer position alone leaves the plot too high.
+Measure the top of the plot from the card border.
+Move the space around the plot. Keep node centers and link endpoints within it unchanged.

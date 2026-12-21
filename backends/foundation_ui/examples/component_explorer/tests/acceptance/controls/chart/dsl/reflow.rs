@@ -107,6 +107,11 @@ impl<D: Reflow> GallerySteps<D> {
     pub(in crate::chart) fn then_the_plots_retain_the_reference_heights(&self) {
         for set in &self.narrow_labels {
             if matches!(set.example, Some(Example::Annual(_))) {
+                assert!(
+                    (set.plot_top - 70.).abs() <= 0.5,
+                    "Annual plot starts at {}, expected 70",
+                    set.plot_top
+                );
                 for (top, target) in set.footer_tops.into_iter().zip([338., 361.]) {
                     assert!(
                         (top - target).abs() <= 0.5,
