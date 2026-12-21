@@ -42,6 +42,7 @@ A worktree is a checkout of the project. Work in the one existing checkout that 
 In letsagent, use only a linked checkout at `[project]/.worktrees/<name>`. The Git branch must be exactly `<name>`.
 Never use the primary checkout or `master`. Follow these rules after cloning too.
 Keep the task, tests, fixes, diagnostics, temporary files and follow-up work in that checkout.
+Keep temporary outputs in `.agentbench-local/<workbench>/artifacts/<name>/`.
 Coordinate edits to shared files with the main agent before changing them.
 Get explicit owner approval before creating another checkout.
 Follow project rules for shared Cargo storage. Wait for the build lock.

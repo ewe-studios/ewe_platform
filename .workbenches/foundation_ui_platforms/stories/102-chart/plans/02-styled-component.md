@@ -2,7 +2,18 @@
 
 [Story](../STORY.md) · [Feature](../features/02-styled-component.md) · [Source index](../research/01-source.md)
 
-The previous plan records approval on 15 December 2026. This revision awaits review. Product work remains paused.
+## Reference review on 21 December 2026
+
+The owner approves component work after each Kit audit. [Issue 2804](https://github.com/ewe-studios/ewe_platform/issues/2804) tracks the Chart differences.
+The review checks 18 reference images, 570 table rows and both annual reports.
+The current desktop has all 38 positions. Its sample data and missing Replay control prevent a match.
+
+[![Visitors and circular charts in Kit](../../../design/explorer-review/reference/light/13-chart.jpg)](../checks/04-acceptance/visuals.md)
+
+Keep the editable preview separate from the read-only gallery.
+Each scenario calls only named Given, When and Then steps.
+The domain-specific language (DSL) owns expected results. The driver owns setup, visible input and observations.
+Show a failing example before correcting the implementation.
 
 ## Acceptance tests first
 

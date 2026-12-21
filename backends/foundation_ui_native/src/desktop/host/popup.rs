@@ -237,13 +237,11 @@ impl Element for PopupTrigger {
                 window.defer_draw(popup.element, origin, 1, None);
                 continue;
             }
-            let mut anchor_bounds = bounds;
-            if popup.dropdown {
-                anchor_bounds.origin.y += px(6.);
-            }
+            let offset = if popup.dropdown { px(6.) } else { px(0.) };
             let mut element = anchored()
                 .anchor(popup_edge)
-                .attach(anchor_bounds, trigger_edge)
+                .attach(bounds, trigger_edge)
+                .offset(point(px(0.), offset))
                 .snap_to_window_with_margin(Edges::all(px(8.)))
                 .child(popup.element)
                 .into_any_element();

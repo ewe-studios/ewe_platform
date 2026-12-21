@@ -72,6 +72,7 @@ mod datatable_integration;
 mod date_picker;
 #[path = "../integration/panels/date_picker_simulated_desktop.rs"]
 mod date_picker_integration;
+mod detail_sidebar;
 #[path = "../acceptance/controls/dialog/mod.rs"]
 mod dialog;
 #[path = "../integration/panels/dialog_simulated_desktop.rs"]
@@ -150,8 +151,6 @@ mod sidebar;
 mod sidebar_integration;
 #[path = "../infra/simulated_alert_dialog.rs"]
 mod simulated_alert_dialog;
-#[path = "../infra/simulated_avatar.rs"]
-mod simulated_avatar;
 #[path = "../infra/simulated_badge.rs"]
 mod simulated_badge;
 #[path = "../infra/simulated_breadcrumb.rs"]

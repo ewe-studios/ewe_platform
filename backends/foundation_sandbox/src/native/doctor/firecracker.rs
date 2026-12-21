@@ -16,10 +16,15 @@ use crate::shared::host::{ProcessExit, ProcessSpec, SandboxHost};
 
 pub(super) async fn diagnose(ctx: Ctx, limits: &SandboxLimits) -> HostReport {
     let mut report = FirecrackerDriver::new().probe(ctx.clone()).await;
-    let Ok(host) = SandboxHost::from_ctx(&ctx) else {
-        return report;
+    details(&ctx, limits, &mut report).await;
+    report
+}
+
+pub(super) async fn details(ctx: &Ctx, limits: &SandboxLimits, report: &mut HostReport) {
+    let Ok(host) = SandboxHost::from_ctx(ctx) else {
+        return;
     };
-    let tun = match files(&ctx) {
+    let tun = match files(ctx) {
         Ok(files) => device_is_openable(&files, "/dev/net/tun").await,
         Err(_) => false,
     };
@@ -34,7 +39,7 @@ pub(super) async fn diagnose(ctx: Ctx, limits: &SandboxLimits) -> HostReport {
     ));
 
     let utility = run_probe(
-        &ctx,
+        ctx,
         &host,
         limits,
         "unshare".into(),
@@ -54,7 +59,7 @@ pub(super) async fn diagnose(ctx: Ctx, limits: &SandboxLimits) -> HostReport {
         },
     ));
 
-    let network = run_network_probe(&ctx, &host, limits).await;
+    let network = run_network_probe(ctx, &host, limits).await;
     let (namespace_ok, tap_ok, network_ok, details) = match network {
         Ok(result) => (
             result.stdout.lines().any(|line| line == PROBE_NAMESPACE_OK),
@@ -95,9 +100,75 @@ pub(super) async fn diagnose(ctx: Ctx, limits: &SandboxLimits) -> HostReport {
             },
         ));
     }
-    report.usable &= tun && namespace_ok && tap_ok && network_ok;
+
     report.capabilities.network_host = tun && namespace_ok && tap_ok && network_ok;
-    report
+    #[cfg(feature = "cli")]
+    check_jail(ctx, &host, report).await;
+}
+
+#[cfg(feature = "cli")]
+async fn check_jail(ctx: &Ctx, host: &SandboxHost, report: &mut HostReport) {
+    #[cfg(not(feature = "installer-runtime"))]
+    let _ = host;
+    match crate::native::firecracker::jailer::policy(
+        ctx,
+        crate::shared::spec::FirecrackerLaunch::HostDefault,
+    ) {
+        Err(error) => {
+            report.usable = false;
+            report.checks.push(check(
+                "jail",
+                false,
+                format!(
+                    "Ask an administrator to configure the Firecracker jail. {}",
+                    error.current_context()
+                ),
+            ));
+        }
+        Ok(Some(policy)) => {
+            match policy.check_host() {
+                Ok(()) => report.checks.push(check(
+                    "jail",
+                    true,
+                    "The account and jail directories meet the host requirements.",
+                )),
+                Err(error) => {
+                    report.usable = false;
+                    report.checks.push(check(
+                        "jail",
+                        false,
+                        format!(
+                            "Ask an administrator to check jail permissions and mounts. {error}"
+                        ),
+                    ));
+                }
+            }
+            #[cfg(feature = "installer-runtime")]
+            {
+                use crate::native::install::artifact;
+                let path = host.config.cache_dir.join("tools/jailer");
+                let release = artifact::firecracker_release(crate::shared::spec::GuestArch::host());
+                let result = match files(ctx) {
+                    Ok(fs) => artifact::matches_executable(&fs, &path, release.jailer_sha256).await,
+                    Err(error) => Err(error),
+                };
+                let (ok, message) = match result {
+                    Ok(true) => (true, "The jailer matches the release.".to_string()),
+                    Ok(false) => (
+                        false,
+                        "Run ewe_sandbox install to restore the jailer.".to_string(),
+                    ),
+                    Err(error) => (
+                        false,
+                        format!("Cannot verify the jailer. {}", error.current_context()),
+                    ),
+                };
+                report.usable &= ok;
+                report.checks.push(check("jailer", ok, message));
+            }
+        }
+        Ok(None) => {}
+    }
 }
 
 async fn run_network_probe(
