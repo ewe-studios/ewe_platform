@@ -44,6 +44,11 @@ Native views use the host time zone. WebAssembly uses Coordinated Universal Time
 
 The 39 examples run in both modes. The 11 integration checks and two signed session checks cover separate outcomes.
 
+## Button icons on 21 December 2026
+
+The fixed-width test font adds a line to the Icons example. Use platform fonts for reference geometry.
+Read the result of each input from the previous step. A focus request changes the view during a check.
+
 ## Button desktop on 20 December 2026
 
 The section count alone misses layout and behavior differences. Check the menus, joined borders and loading symbols separately.
