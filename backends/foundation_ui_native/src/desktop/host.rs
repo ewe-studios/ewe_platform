@@ -1264,19 +1264,14 @@ impl Surface {
             return true;
         }
         self.time_entry.clear_partial();
-        if !matches!(key, "up" | "down" | "left" | "right") {
-            return false;
-        }
-        if let Some(target) = form_input::calendar_key(self.view.root(), focused, key) {
-            self.focus_node(target, window, cx);
-            return true;
-        }
-        let Some(route) = form_input::time_key(self.view.root(), focused, key) else {
+        let Some(route) = form_input::calendar_key(self.view.root(), focused, key)
+            .or_else(|| form_input::time_key(self.view.root(), focused, key))
+        else {
             return false;
         };
         match route {
-            form_input::TimeRoute::Focus(id) => self.focus_node(id, window, cx),
-            form_input::TimeRoute::Step(action, event) => self.activate(action, event, window, cx),
+            form_input::FormRoute::Focus(id) => self.focus_node(id, window, cx),
+            form_input::FormRoute::Step(action, event) => self.activate(action, event, window, cx),
         }
         true
     }
@@ -2094,9 +2089,16 @@ impl Render for Surface {
                         cx.stop_propagation();
                         return;
                     }
-                    if !key.keystroke.modifiers.modified()
-                        && surface.route_form_key(&key.keystroke.key, window, cx)
-                    {
+                    let key_modifiers = key.keystroke.modifiers;
+                    let shift_only =
+                        key_modifiers.shift && key_modifiers.number_of_modifiers() == 1;
+                    let form_key = match key.keystroke.key.as_str() {
+                        key if !key_modifiers.modified() => Some(key),
+                        "pageup" if shift_only => Some("shift-pageup"),
+                        "pagedown" if shift_only => Some("shift-pagedown"),
+                        _ => None,
+                    };
+                    if form_key.is_some_and(|key| surface.route_form_key(key, window, cx)) {
                         cx.stop_propagation();
                         return;
                     }
@@ -3127,6 +3129,15 @@ fn element_content(
             button = button
                 .track_focus(&handle.clone().tab_stop(tab_stop))
                 .focus_visible(|style| style.border_color(gpui::rgb(0x0041_69E1)));
+        }
+        #[cfg(feature = "desktop-headless-tests")]
+        if let Some(name) = node.name().filter(|_| node.tab_selected().is_some()) {
+            let mut accessible = accesskit::Node::new(Role::Button);
+            gpui::Element::write_a11y_info(&button, &mut accessible);
+            surface
+                .checked_control_disabled
+                .borrow_mut()
+                .insert(name.to_owned(), accessible.is_disabled());
         }
         let field = if node.kind() == NodeKind::SUBMIT_BUTTON && node.is_enabled() {
             find_input_in_parent(surface.view.root(), node.parent())

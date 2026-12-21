@@ -28,7 +28,11 @@ fn find<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {
 
 impl FrameCatalog {
     pub(crate) async fn setup(server: bool) -> Self {
-        let (view, core) = crate::catalog(server).await;
+        Self::setup_with_context(server, foundation_core::env::host()).await
+    }
+
+    pub(crate) async fn setup_with_context(server: bool, ctx: foundation_context::Ctx) -> Self {
+        let (view, core) = crate::catalog_with_context(server, ctx).await;
         Self {
             core,
             view,

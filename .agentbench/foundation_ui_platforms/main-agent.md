@@ -846,3 +846,23 @@ All twelve Button frames match Kit in both modes. Continue the Save preview and 
 ## 198 · active
 
 All Button, Carousel and Date Picker checks pass across focused runs. Both clients connect. The Mac lock blocks live comparison for issue 2780.
+
+## 199 · active
+
+The three plans include the Kit references. Workers implement the Calendar gallery, shared controls and tests.
+
+## 200 · active
+
+The Calendar controls pass navigation and accessibility checks. Check the month strip after selection.
+
+## 201 · active
+
+The horizontal scroll fix passes the native checks and both Calendar delivery modes.
+
+## 202 · active
+
+The three sections use the host date. The gallery keeps travel dates separate. Verify the published files and live connections.
+
+## 203 · active
+
+All Calendar checks pass. Both desktop clients connect to the same server. The Mac lock prevents live comparison.
