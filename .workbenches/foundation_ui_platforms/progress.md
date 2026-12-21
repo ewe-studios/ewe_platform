@@ -1877,3 +1877,9 @@ Replay keeps the drawing styles and adds the animation to the same class attribu
 On the Mac, all 20 focused desktop checks pass with the seven Chart test changes from #2878.
 The two delivery modes check each narrow diagram before and after Replay.
 Strict Clippy and formatting pass.
+
+### Chart reference review for six cards
+
+Story 102 now requires the original Kit drawing rules and reference images for cards 1, 27, 28, 32, 37 and 38.
+The coverage table maps all 99 examples. Five gallery scenarios still need checks for the visible differences.
+The story, gallery, reference and golden set checks pass. The implementation review continues under #2880, #2882, #2883, #2884 and #2885.

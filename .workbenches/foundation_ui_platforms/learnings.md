@@ -1602,3 +1602,10 @@ It found no shrink setting on the drawing. Replay wrote a second class attribute
 Use one class attribute for layout and animation. Let the two margins shrink while the plot stays fixed.
 A title and period use 42 points. Two wrapped footer lines per label use 80 points together.
 The 400-point card then has 12 points available for both margins after the plot and borders.
+
+### Chart source and image comparison
+
+The same monthly counts can produce different step positions. The same prices can produce unwanted point markers.
+Read the original series settings and the renderer defaults together.
+The 2024 fixture includes changes that the Kit renderer hides. Only the 2025 statement shows signed changes.
+Check each ribbon at both ends. Equal opacity alone cannot show whether its color changes.

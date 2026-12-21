@@ -51,9 +51,14 @@ This comparison checks source assertions. It does not record passing tests.
 
 | Working gallery mapping | Examples |
 | --- | ---: |
-| Covered | 96 |
-| Partial | 0 |
+| Covered | 91 |
+| Partial | 5 |
 | Missing | 0 |
+
+Five scenarios cover the [six drawings under review](../../features/03-story.md#compare-the-original-kit-drawings).
+The monthly scenario covers both Active Subscriptions and Deploys.
+Keep each row partial until its checks cover the new drawing requirements.
+Record the native comparison separately for each card and mode.
 
 Both [base checks](../../features/01-base.md#independent-input-examples) now cover their examples.
 The [styled check](../../plans/02-styled-component.md#compare-net-cash-flow-through-a-resize) covers the sign and placement of Net Cash Flow.
