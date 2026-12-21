@@ -3172,7 +3172,7 @@ The [requirements](requirements.md) and [owner story](../../.workbenches/sandbox
 | [02 Host registration](features/02-host-registration/feature.md) | A signed Mac client enrolls on Dark Tower and reconnects from a fresh process after invitation expiry. Revocation denies one device and preserves the other. [Native proof](#native-macos-wireguard-connection) · [Enrollment guide](../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md) | The outside-network attempt has no matching Tower ingress. A verified gateway route and authenticated offsite request are still needed. [Offsite record](#offsite-wireguard-acceptance-status) · [Intermittent timeout](https://github.com/ewe-studios/ewe_platform/issues/1794) |
 | [03 Named routing](features/03-named-routing/feature.md) | Two Dark Tower listeners verify unique routing, ambiguous names, qualified replies and duplicate rejection. Native tests verify saved routes and complete owner keys. Both hosted owners use their own saved aliases. [Native review](#acceptance-review-on-15-december-2026) · [Linux rerun](#saved-host-routing-for-issue-2720) · [Hosted proof](#hosted-publication-check-on-20-december-2026) | Physical Windows client coverage remains with Feature 01. |
 | [04 Project deployment](features/04-project-deployment/feature.md) | A separate Mac client sends Python and boots an explicit disk and kernel on Dark Tower. Receiver tests cover paired staging, rejected input, interrupted transfer, and replacement. [Transfer checks](#remote-workload-transfer) · [Paired staging](#paired-native-transfer-verification-on-16-december-2026) · [Local first-route readiness and response preservation](#local-owner-and-readiness-checks) | — |
-| [05 Cloud hosts](features/05-cloud-hosts/feature.md) | Two approved Access owners provision independent planes and use saved aliases. Each deploys the same workload name in four formats. Replies differ, one service survives the other's stop, and exact candidates are absent after cleanup. Format advertisement passes locally. Workerd verifies central client routing with simulated planes. [Central client check](#central-worker-client-contract) · [Recovery](#live-recovery-and-python-verification-on-19-december-2026) · [Four formats](#hosted-publication-check-on-20-december-2026) · [Capability advertisement](#named-workload-capability-advertisement-on-20-december-2026) | The full hosted owner matrix and an authenticated alias-only provider update remain open. [Identity issue](https://github.com/ewe-studios/ewe_platform/issues/2462) |
+| [05 Cloud hosts](features/05-cloud-hosts/feature.md) | Two approved Access owners provision independent planes and use saved aliases. Each deploys the same workload name in four formats. Replies differ, one service survives the other's stop, and exact candidates are absent after cleanup. Format advertisement passes locally. Workerd verifies central client routing with simulated planes. [Central client check](#central-worker-client-contract) · [Recovery](#live-recovery-and-python-verification-on-19-december-2026) · [Four formats](#hosted-publication-check-on-20-december-2026) · [Capability advertisement](#named-workload-capability-advertisement-on-20-december-2026) | The full hosted owner matrix remains open. [Saved-alias update](#hosted-alias-only-project-update-on-21-december-2026) · [Identity issue](https://github.com/ewe-studios/ewe_platform/issues/2462) |
 | [06 Presets](features/06-presets/feature.md) | Dark Tower runs the native named agent preset and the ordinary Cloudflare Worker preset. The version 6 publisher verifies the complete signed input set. A separate hosted agent proof verifies two isolated model histories and teardown. [Cloudflare preset](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12) · [Version 6 publication](../77-foundation-platform-sandbox/progress.md#linux-version-6-installation-on-16-december-2026) · [Paired agents](../83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026) | The release catalog issue is closed. [Catalog issue](https://github.com/ewe-studios/ewe_platform/issues/2076) |
 | [07 Address reporter](features/07-address-reporter/feature.md) | Dark Tower verifies changes, retry, restart, destination replacement and the Linux router address query. The address-only gateway exchange has a real receipt. [Router source](#linux-router-address-discovery) · [Reporter checks](#acceptance-review-on-15-december-2026) | Public address reporting does not establish offsite management reachability. |
 | [08 Cross-platform WireGuard](features/08-cross-platform-wireguard/feature.md) | The feature plan defers implementation. Feature 02 supplies the native enrollment proof. | Physical Android and iOS routing, browser relay, and private Cloudflare transport remain deferred. |
@@ -3195,7 +3195,7 @@ They do not cover the full creation matrix, a second live account, or live repla
 The owner excludes signed cross-owner checks from hosted acceptance. The local authorization tests cover rejection.
 The recorded hosted Task 08 revision supplies the creation command's email from the verified receipt.
 The new local revision path verifies the saved alias and requires a current owner registration before provider writes.
-A successful protected update with only the alias still needs an authenticated provider check.
+The protected update with only the alias passes on both existing projects on 21 December. [Readback](#hosted-alias-only-project-update-on-21-december-2026).
 Ordinary workload commands already use the saved alias.
 [Saved-alias update issue](https://github.com/ewe-studios/ewe_platform/issues/2763) · [Storage checks](#worker-storage-verification) · [Local token checks](#local-token-isolation-on-16-december-2026) · [Hosted Access policy check](#access-email-delivery-check-on-20-december-2026)
 
@@ -3234,3 +3234,24 @@ This run completes the local central Worker runtime check in Feature 05.
 The transport and guest are simulated. The test makes no hosted request.
 Strict lint passes for the native database test profile and the WebAssembly Worker host storage profile.
 [Workerd fixture](../../infrastructure/sandbox_worker/test/central-client-worker.mjs) · [Affected-row fix](https://github.com/ewe-studios/ewe_platform/issues/2770) · [Central client guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#check-the-central-worker-client-contract-locally) · [Runtime issue](https://github.com/ewe-studios/ewe_platform/issues/2766)
+
+
+### Hosted alias-only project update on 21 December 2026
+
+Both approved owner projects accept their existing saved sessions on an Apple silicon Mac.
+Build the operator and Worker from `ebcc2d45f`. Both prepared Worker bundles pass a network-disabled Wrangler dry run.
+Before each update, the provider confirms the full version 2 identity and the currently active deployment.
+The previous version remains available for rollback. Kiri confirms the configured Docker socket.
+Use the original project root and the saved host alias.
+
+```sh
+ewe_sandbox create cloudflare --host edge --with-cf-access --project-root "$PROJECT"
+ewe_sandbox list --host edge
+```
+
+Both protected updates return success. The command supplies neither the plane name nor the owner email.
+Both projects report a new active version and deployment. The previous active version remains readable.
+The Worker tag, namespace bindings, exposure, container, image, Access application, and exact owner policy stay the same.
+The saved registrations still work. Both authenticated lists are empty.
+No new browser sign-in, project, or temporary workload is needed for this update.
+[Protected update guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md) · [Saved-alias issue](https://github.com/ewe-studios/ewe_platform/issues/2763)

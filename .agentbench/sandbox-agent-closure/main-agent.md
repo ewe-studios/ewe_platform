@@ -426,3 +426,7 @@ Specifications 77 and 83 pass all active features. Specification 92 awaits hoste
 ## 103 · active
 
 Windows guest readiness passes. The provider worker repairs nested locks. The deployment worker checks existing sessions. The host worker checks Dark Tower.
+
+## 104 · active
+
+The hosted planning job passes at dacd8047d. Both protected updates pass without another sign-in. Dark Tower remains unavailable. Check the local package group and hosted recovery.

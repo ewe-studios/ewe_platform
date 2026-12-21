@@ -2143,3 +2143,13 @@ A credential insert fails when the adapter counts index entries as changed table
 Workerd reports two writes for one row in an indexed table.
 The SQLite change count excludes index entries. The adapter samples it before and after the synchronous statement.
 [Central Worker runtime issue](https://github.com/ewe-studios/ewe_platform/issues/2766) · [Affected-row issue](https://github.com/ewe-studios/ewe_platform/issues/2770)
+
+
+## Hosted saved-alias update
+
+The saved alias resolves the full verified account, owner, and plane for an existing project.
+Both protected projects accept a new Worker version with their existing sessions.
+The provider readback checks the exact previous active version and all existing resource identities.
+The alias-only command needs neither the owner email nor a new browser sign-in.
+A new plane still requires the owner email.
+[Protected update guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md)

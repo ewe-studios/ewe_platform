@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 502,
+  "revision": 505,
   "workbench": "sandbox-agent-closure",
   "status": "active",
   "agents": {
@@ -1955,8 +1955,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Complete specification 92 against its agreed requirements and verify each feature against the merged source. Record checks and unresolved dependencies.",
-      "status": "blocked",
-      "revision": 5,
+      "status": "active",
+      "revision": 6,
       "resume_required": true,
       "pending": false,
       "history": [],
@@ -1969,8 +1969,7 @@
       "worktree_name": "sandbox-agent-closure",
       "branch": "sandbox-agent-closure",
       "session_id": "01a28e0f-ffac-7392-be15-f41eb9110550",
-      "harness": "codex",
-      "blocker": "specifications/92-sandbox-and-agent-rpc-closure/acceptance.md"
+      "harness": "codex"
     },
     "acceptance_100": {
       "name": "acceptance_100",
@@ -2000,9 +1999,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Verify Dark Tower availability for the approved physical Windows and offsite checks in specification 100. Preserve the network configuration.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/sandbox-agent-closure",
@@ -2029,20 +2028,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 148,
-    "last_event": 93,
-    "reviewed_through": 92,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 93,
-        "name": "acceptance_92",
-        "status": "blocked",
-        "record": ".agentbench/sandbox-agent-closure/workers/acceptance_92.md",
-        "outcome": "specifications/92-sandbox-and-agent-rpc-closure/acceptance.md",
-        "revision": 5
-      }
-    ]
+    "sequence": 149,
+    "last_event": 94,
+    "reviewed_through": 94,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -2051,7 +2041,7 @@
     "role": "main-agent",
     "assignment": "Coordinate sandbox-agent-closure.",
     "status": "active",
-    "revision": 103,
+    "revision": 104,
     "resume_required": true,
     "pending": false,
     "history": [

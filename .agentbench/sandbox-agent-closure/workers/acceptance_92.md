@@ -33,3 +33,7 @@ The owner requests continued verification. Check the current hosted results and 
 The Windows guest passes at 018ff716b. The Cloudflare example lock repair passes all 46 local checks. The full master and hosted dependency checks remain open.
 
 Evidence: specifications/92-sandbox-and-agent-rpc-closure/acceptance.md
+
+## 6 · active
+
+Check the public dependency versions for #2586 and the release archive after the dependency changes. Do not publish.

@@ -98,6 +98,9 @@ ewe_sandbox create cloudflare --host work-dev --with-cf-access
 
 The operator verifies the saved owner registration before it changes provider resources.
 The update keeps the current Access application and policy. It uses the saved session.
+On 21 December 2026, both approved projects pass this command on Apple silicon macOS with preview revision `ebcc2d45f`.
+The new versions keep the verified ownership, Worker tag, bindings, container image, and Access policy.
+Both saved aliases pass List after the updates. The previous Worker versions remain readable.
 A new plane still requires its name and owner email.
 Access mode removes the token reference before it reads secrets.
 For an Access-only plan with no other Worker secrets, use these entries in the existing `[plan]` section.
