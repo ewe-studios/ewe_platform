@@ -91,7 +91,8 @@ pub(super) fn render(
                         sector::highlight(original, selected.as_ref(), bounds.size.width);
                     plot::size_dot(&mut mark, bounds, radius);
                     stack::constrain(&mut mark, bounds.size.width, limit);
-                    let brush = mark_color(&mark, tint, grid, ribbons.as_ref(), fade);
+                    let brush =
+                        mark_color(&mark, &drawing.marks, tint, grid, ribbons.as_ref(), fade);
                     let brush = brush.animate(frame.as_ref(), &mark.name);
                     if let Some(layout) = &layout {
                         layout.place(mark.to_mut());
@@ -192,13 +193,14 @@ fn grid_mark(name: &str) -> bool {
 
 fn mark_color(
     mark: &DrawingMark,
+    marks: &[DrawingMark],
     tint: Option<u32>,
     grid: Option<u32>,
     ribbons: Option<&flow::RibbonStyle>,
     fade: bool,
 ) -> Brush {
-    if let Some(ink) = ribbons.and_then(|style| style.tint(mark)) {
-        return Brush::solid(ink);
+    if let Some(ink) = ribbons.and_then(|style| style.tint(mark, marks)) {
+        return ink;
     }
 
     if let Some(ink) = grid.filter(|_| grid_mark(&mark.name)) {

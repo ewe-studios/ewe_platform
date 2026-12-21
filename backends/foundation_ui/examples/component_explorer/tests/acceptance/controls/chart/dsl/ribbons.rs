@@ -95,6 +95,8 @@ impl<D: ChartPanel> GallerySteps<D> {
     pub(in crate::chart) fn then_the_reading_clears_and_the_bands_recover(&self) {
         assert_eq!(self.tracing().tooltip, None);
         assert_eq!(self.tracing().guide, None);
+        check_gradient(self.original());
+        check_gradient(self.tracing());
         assert_eq!(self.tracing().bands, self.original().bands);
     }
     pub(in crate::chart) fn then_the_prior_reading_replaces_the_current_reading(&self) {
@@ -112,8 +114,55 @@ fn check_opacity(flow: Flow, alpha: u8, expected: f32) {
     );
 }
 
+fn check_gradient(reading: &FlowReading) {
+    use IncomeItem as Item;
+    for (item, node) in IncomeItem::ALL.into_iter().zip(&reading.nodes) {
+        let ink = match item {
+            Item::Automotive | Item::EnergyGenerationAndStorage | Item::TotalRevenue => 0x5a74_ffff,
+            Item::GrossProfit
+            | Item::OtherGrossProfit
+            | Item::OperatingIncome
+            | Item::NetIncome => 0x35c1_5cff,
+            Item::CostOfRevenue
+            | Item::OperatingExpenses
+            | Item::IncomeTax
+            | Item::SalesAndAdministration
+            | Item::ResearchAndDevelopment
+            | Item::OtherOperatingExpenses => 0xffa6_1fff,
+        };
+        assert_eq!(node.ink, ink, "{item:?}");
+    }
+
+    let color = |account: IncomeItem| {
+        IncomeItem::ALL
+            .into_iter()
+            .zip(&reading.nodes)
+            .find(|(item, _)| *item == account)
+            .expect("Find the account")
+            .1
+            .ink
+            & 0xffff_ff00
+    };
+    assert_eq!(reading.gradients.len(), 12);
+    for (((flow, source, target), gradient), (_, alpha)) in reading
+        .joins
+        .iter()
+        .zip(&reading.gradients)
+        .zip(&reading.bands)
+    {
+        let (angle, start, end) =
+            gradient.unwrap_or_else(|| panic!("Missing two-color band for {flow:?}"));
+        assert!((angle - 90.).abs() < 0.01);
+        assert_eq!(
+            start,
+            color(source.expect("Find source")) | u32::from(*alpha)
+        );
+        assert_eq!(end, color(target.expect("Find target")) | u32::from(*alpha));
+    }
+}
 fn check_joins(reading: &FlowReading) {
     use IncomeItem as Account;
+    check_gradient(reading);
     let expected = [
         (
             Flow::AutomotiveRevenue,

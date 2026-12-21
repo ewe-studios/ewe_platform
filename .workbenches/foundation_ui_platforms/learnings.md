@@ -1616,3 +1616,11 @@ The Kit uses four neighboring values for each smooth interval. It repeats the en
 Read the data scale from the daily samples. A smooth curve can rise above its highest sample between dates.
 A clipped diamond shifts the center of its bounding box. Use the intersection of its two axes to position the guide.
 The desktop renderer can divide a rounded shape into a center and edge strips. Read all strips for the corner radius.
+
+### Annual diagram paint (#2883 and #2884)
+
+The two annual fixtures match the reference file byte for byte.
+A flat source color hid the transition into the receiving node.
+Read the receiving color where the ribbon meets the node. Preserve the opacity on both ends.
+The annual headline sat 15 points too high. Flexible gaps return it to the reference position without moving the narrow footer outside the card.
+Issue #2885 tracks interior caption collisions separately. Moving nodes would change the reference geometry.

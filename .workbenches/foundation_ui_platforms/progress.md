@@ -1892,3 +1892,13 @@ Each hidden daily target remains available to the guide. The pointer reveals bot
 All ten focused checks passed. These include opening, the daily series in both themes, two hover dates and Replay.
 Strict Clippy and formatting passed. The structure check covered 94 named scenarios. Both workbench checks passed.
 The native screenshot comparison runs separately.
+
+### Annual diagrams in Chart (#2883 and #2884)
+
+The desktop checks now compare both annual footer positions, all node colors and each ribbon gradient.
+The two desktop modes use the same annual fixture.
+All eight focused examples pass in each mode.
+Each mode checks both statement widths, full footers and labels during Replay.
+The 12 ribbons per year use both endpoint colors. The control tests check hover and exit.
+The separate probe still detects intersecting labels. These measurements do not establish that all internal labels fit.
+Issue #2885 remains open for internal caption collisions and abbreviated percentages at narrow widths.

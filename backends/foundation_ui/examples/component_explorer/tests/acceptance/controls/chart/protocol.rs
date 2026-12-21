@@ -316,6 +316,7 @@ pub(crate) struct PaintedTooltip {
 
 #[derive(Debug, PartialEq)]
 pub(crate) struct AccountBox {
+    pub ink: u32,
     pub left: f32,
     pub top: f32,
     pub right: f32,
@@ -323,6 +324,7 @@ pub(crate) struct AccountBox {
 }
 #[derive(Debug)]
 pub(crate) struct FlowReading {
+    pub gradients: Vec<Option<(f32, u32, u32)>>,
     pub joins: Vec<(Flow, Option<IncomeItem>, Option<IncomeItem>)>,
     pub nodes: Vec<AccountBox>,
     pub bands: Vec<(Flow, u8)>,
@@ -928,6 +930,7 @@ pub(crate) struct ChartLabel {
 }
 #[derive(Debug)]
 pub(crate) struct LabelSet {
+    pub footer_tops: [f32; 2],
     pub plot_height: f32,
     pub text_gap: f32,
     pub example: Option<Example>,

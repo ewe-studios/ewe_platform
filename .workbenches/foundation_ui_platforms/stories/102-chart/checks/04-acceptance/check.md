@@ -461,3 +461,22 @@ The [natural curve](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9
 
 The initial desktop runs on `06eaddc68` both failed with permanent markers. Keep the native image comparison separate.
 The focused evidence is in `.artefacts/2793/chart-visitors-2880/proof` in the assigned worktree.
+
+### Compare the two annual statements (#2883, #2884, #2885)
+
+Use [page 17](../../../../design/explorer-review/reference/light/13-chart-page17.jpg) and [both annual tables](values.md#fy-2025-flows).
+The reference uses a horizontal gradient between source and destination.
+Compare all 12 connections per year. Check the end colors and opacity when the pointer selects Automotive.
+Keep the 40-point gaps and the 264-point plot during Replay.
+Check the text boxes at 338 and 361 points from the card top. Compare the painted lettering separately.
+
+- Fiscal year [FY] 2025 has 37 caption lines. The two Other values are $0.86B and $0.49B.
+  Only this statement shows 11 signed changes. The headline uses $82056.0M and a decline of 6.3%.
+- FY 2024 has 26 caption lines. The two Other values are $1.27B and $0.10B.
+  The headline uses $87604.0M and a decline of 3.5%.
+- Both notes read “How revenue flows into profit and expenses”.
+
+The reference has crowded 2025 labels at Cost Of Revenues and Operating Income.
+The separate #2885 comparison detects collisions in both years at 246 points.
+At this width the side allowance can also shorten percentages. The layout keeps the reference node positions.
+The checks for bounds and complete footers do not prove that every internal caption avoids every other caption.

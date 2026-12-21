@@ -575,3 +575,21 @@ The Kit uses the natural curve from `crates/base/src/plot/shape/area.rs` lines 1
 Use each adjacent pair and its two neighbors to set the end slopes.
 Repeat the first and last point at the ends. Check the half-day height between the first two readings.
 Keep the original sample positions for the guide and daily counts.
+
+### Compare annual bands, labels and footer positions on 21 December
+
+Use the [final statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg),
+[annual examples](../../116-sankey-chart/features/03-story.md) and
+[reference band colors](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/component/src/chart/sankey_chart.rs#L645-L658).
+The Mac captures use revision `06eaddc68` in `chart-live-annual/proof`.
+Compare `wide-local/light/components/Chart-51.png` and `panel608-local/light/components/Chart-19.png` with their signed counterparts.
+The reference headline starts 343 points below the card top. The Mac headline starts at 328.
+The reference changes color along each band. The Mac keeps the source color.
+The compact 2025 cost caption intersects the operating expense amount.
+
+1. Check both periods at the reference width, at 953 points and with 608 points of content.
+2. For #2883, keep both footer lines in view. Use the extra vertical space only when available.
+3. For #2884, interpolate each band horizontally between its node colors. Retain the hover opacity at both ends.
+4. For #2885, measure all label intersections. Abbreviate crowded names before shortening any number.
+5. Keep every line, the original category and amount, and the node geometry. Retain the complete account name on hover.
+6. Repeat the compact checks after Replay. Compare both desktop modes and the captured images.

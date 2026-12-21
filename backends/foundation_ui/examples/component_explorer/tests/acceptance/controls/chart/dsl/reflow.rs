@@ -106,6 +106,14 @@ impl<D: Reflow> GallerySteps<D> {
     }
     pub(in crate::chart) fn then_the_plots_retain_the_reference_heights(&self) {
         for set in &self.narrow_labels {
+            if matches!(set.example, Some(Example::Annual(_))) {
+                for (top, target) in set.footer_tops.into_iter().zip([338., 361.]) {
+                    assert!(
+                        (top - target).abs() <= 0.5,
+                        "Annual footer starts at {top}, expected {target}"
+                    );
+                }
+            }
             let expected = match set.example.expect("Identify the displayed chart") {
                 Example::Pie | Example::Donut | Example::PieWithLabels | Example::PaddedDonut => {
                     200.

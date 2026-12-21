@@ -90,7 +90,7 @@ impl RibbonStyle {
         })
     }
 
-    pub(super) fn tint(&self, mark: &DrawingMark) -> Option<u32> {
+    pub(super) fn tint(&self, mark: &DrawingMark, marks: &[DrawingMark]) -> Option<super::Brush> {
         let [Move([x0, y0]), Cubic(_, _, [x1, y1]), Line([_, y2]), Cubic(_, _, [_, y3]), Close] =
             mark.commands.as_slice()
         else {
@@ -100,7 +100,23 @@ impl RibbonStyle {
             node.touches(*x0, y0.midpoint(*y3)) || node.touches(*x1, y1.midpoint(*y2))
         });
         let alpha = if connected { self.normal } else { self.faded };
-        Some((mark.color & 0xffff_ff00) | u32::from(alpha))
+        let ink = |color: u32| (color & 0xffff_ff00) | u32::from(alpha);
+        let start = ink(mark.color);
+        let center = y1.midpoint(*y2);
+        // Use the same edge and midpoint that attach the band to its destination.
+        let end = marks.iter().find_map(|target| {
+            let [Move([left, top]), Line(_), Line([_, bottom]), Line(_), Close] =
+                target.commands.as_slice()
+            else {
+                return None;
+            };
+            ((left - x1).abs() < f32::EPSILON && (*top..=*bottom).contains(&center))
+                .then(|| ink(target.color))
+        });
+        Some(match end {
+            Some(end) => super::Brush::gradient(start, end, 90.),
+            None => super::Brush::solid(start),
+        })
     }
 }
 

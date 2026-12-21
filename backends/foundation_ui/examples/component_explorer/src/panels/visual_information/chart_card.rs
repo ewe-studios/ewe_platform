@@ -94,6 +94,10 @@ pub(super) fn chart_card(
         None if annual => super::sample_actions::with_class(drawing, "chart-statement-plot"),
         None => super::sample_actions::with_class(drawing, "chart-flex-plot"),
     };
+    let space = |style: &str| annual.then(|| foundation_ui_runtime::html! {<Stack class={style}/>});
+    let before_plot = space("chart-statement-before");
+    let after_plot = space("chart-statement-after");
+    let before_note = space("chart-statement-separation");
     // The shared charts include a complete text table for assistive technology.
     let body = foundation_ui_runtime::html! {
         <Stack>
@@ -102,8 +106,11 @@ pub(super) fn chart_card(
                 {legend}
             </Stack>
             <Text id={format!("chart-{key}-period")} class="chart-card-note">{caption.period.to_owned()}</Text>
+            {before_plot}
             {drawing}
+            {after_plot}
             <Text id={format!("chart-{key}-finding")} class="chart-card-finding">{caption.finding.to_owned()}</Text>
+            {before_note}
             <Text id={format!("chart-{key}-note")} class="chart-card-note">{caption.note.to_owned()}</Text>
             <Stack class="chart-readings">{sample.children}</Stack>
         </Stack>

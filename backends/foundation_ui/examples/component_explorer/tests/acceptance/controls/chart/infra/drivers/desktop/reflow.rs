@@ -123,7 +123,15 @@ impl Reflow for SimulatedChart {
             let clearance = (plot.top() - period.bottom())
                 .min(finding.top() - plot.bottom())
                 .min(note.top() - finding.bottom());
+            let frame = self
+                .host
+                .named_bounds(&format!("{root}-card"))
+                .ok_or("Missing chart card")?;
             readings.push(LabelSet {
+                footer_tops: [
+                    (finding.top() - frame.top()).into(),
+                    (note.top() - frame.top()).into(),
+                ],
                 plot_height: plot.size.height.into(),
                 text_gap: clearance.into(),
                 example: card.example,
