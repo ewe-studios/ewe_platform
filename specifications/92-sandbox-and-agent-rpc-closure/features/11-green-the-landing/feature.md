@@ -1,6 +1,6 @@
 ---
 feature: "Green the combined landing check set"
-status: "original issues closed; current full audit pending"
+status: "original defects closed; full hosted audit canceled"
 priority: "high"
 model: "sonnet"
 phase: "1"

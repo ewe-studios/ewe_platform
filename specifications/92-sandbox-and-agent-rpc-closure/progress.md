@@ -3322,7 +3322,7 @@ The clean checkout still lacks the generated Firecracker sources.
 ## Spec 92 acceptance review on 20 December 2026
 
 The [acceptance ledger](acceptance.md) covers all original requirements and features 00 to 17.
-The approved full master audit uses `packages=all` and remains pending.
+The approved full master audit uses `packages=all`. It is canceled on 21 December before any job starts.
 The recent Sandbox E2E workflow passes the sandbox and Cloudflare jobs. It skips the two-agent Linux job.
 The recent key service workflow skips credential setup and live execution when credentials are absent.
 [Full audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818) · [Sandbox E2E](https://github.com/ewe-studios/ewe_platform/actions/runs/50656167262) · [Nightly KMS](https://github.com/ewe-studios/ewe_platform/actions/runs/50607782218)
@@ -3391,7 +3391,7 @@ The corrected lock adds `sha2 0.11.3` to the package's dependency list. All pack
 On Apple Silicon, all 46 tracked nested Cargo metadata checks pass with `--locked` and offline resolution.
 The existing `foundation-ci sandbox-prepare-firecracker` and `foundation-ci check-lockfiles` tasks pass with the shared Cargo cache.
 The root workspace lock stays unchanged.
-The full master audit remains pending.
+The full master audit is canceled before any job starts.
 [Failed Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/50678769709/job/156394466991) · [Issue #2788](https://github.com/ewe-studios/ewe_platform/issues/2788) · [Full master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818)
 
 ### Hosted Plan after the lock repair
@@ -3436,3 +3436,41 @@ The root lock stays unchanged.
 The public release gate remains open. Publish compatible NetIO and Workers releases before the next Deployment release.
 The local candidate checks do not change published versions.
 [Workers issue #2586](https://github.com/ewe-studios/ewe_platform/issues/2586) · [Deployment issue #2301](https://github.com/ewe-studios/ewe_platform/issues/2301) · [NetIO issue #2792](https://github.com/ewe-studios/ewe_platform/issues/2792)
+
+## Merged acceptance review on 21 December 2026
+
+The review uses merged master `e13b25c6f` and the linked execution records.
+The [acceptance ledger](acceptance.md) records 15 of 18 original feature rows as verified.
+Feature 00 needs the manual hosted real-key-service receipt. Features 11 and 15 keep their original gates open.
+The native Google Cloud gRPC check and hosted two-agent repeat stay open as later verification work.
+
+The manual full master audit is canceled before any job starts.
+The repaired pull request audit passes Plan and the image job.
+The run cancels 170 jobs and skips six. The aggregate fails because its prerequisites cancel.
+This does not provide the required complete result.
+The master push at the merged revision remains pending.
+[Canceled master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50673423818) · [Passing Plan and canceled pull request audit](https://github.com/ewe-studios/ewe_platform/actions/runs/50716375098) · [Master push](https://github.com/ewe-studios/ewe_platform/actions/runs/50721899231)
+
+The latest completed Sandbox E2E run passes Firecracker, Cloudflare, and Vault Transit.
+The two-agent job skips on that run. The earlier hosted two-agent job succeeds, and all four original host combinations have execution proof.
+The later hosted repeat remains [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686).
+[Sandbox E2E](https://github.com/ewe-studios/ewe_platform/actions/runs/50673103867) · [Historical two-agent job](https://github.com/ewe-studios/ewe_platform/actions/runs/48001183766/job/147256418815)
+
+Both key service emulator workflows pass on recent master.
+The latest completed Google Cloud run passes eight tests and ignores one native live test.
+The localgcp envelope test rejects a record encrypted with the wrong key. The emulator itself does not reject the wrong key.
+The latest nightly skips both credentialed tests. There are no manual dispatch records for this workflow.
+The four real service checks on 28 November pass with cleanup. They run locally.
+[Amazon emulator](https://github.com/ewe-studios/ewe_platform/actions/runs/50669767219/job/156350946628) · [Google emulator](https://github.com/ewe-studios/ewe_platform/actions/runs/50719345299/job/156507724518) · [Nightly skip](https://github.com/ewe-studios/ewe_platform/actions/runs/50607782218/job/156156998524) · [Emulator limitation #1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Native live follow-up #2362](https://github.com/ewe-studios/ewe_platform/issues/2362)
+
+GitHub closes all 11 named Feature 02 issues and 16 of the 17 original Feature 15 issues.
+The dependency resolver issue #447 remains open.
+The repository has 58 open high-severity issues across all lanes, including authentication.
+The original Feature 15 count and the repository-wide requirement have different scopes.
+Issues #2747, #2759, #2760 and #2788 close. Issues #2577, #2586, #2301, #2792 and #2764 stay open.
+
+The public registry still selects NetIO 0.0.21, Workers 0.2.0 and Deployment 0.4.0.
+The public Deployment archive selects Workers 0.2.0.
+The merged source keeps the tested private three-package graph.
+The newly merged read-only operator dependency workflow has its first manual dispatch on master.
+[Prepared dependency check](https://github.com/ewe-studios/ewe_platform/actions/runs/50722186837) · [#2577](https://github.com/ewe-studios/ewe_platform/issues/2577)

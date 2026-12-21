@@ -1,6 +1,6 @@
 ---
 feature: "Live AWS and GCP KMS tests"
-status: "emulators pass; latest nightly skips credentialed runs"
+status: "original conditional workflow verified; credentialed hosted proof remains open"
 priority: "medium"
 model: "sonnet"
 phase: "2"
