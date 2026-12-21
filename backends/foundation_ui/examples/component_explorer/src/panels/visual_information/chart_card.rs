@@ -131,9 +131,18 @@ pub(super) fn daily(
     let drawing = take_plot(&mut sample, "240");
     let readings = std::mem::take(&mut sample.children);
     let ticks = dates
-        .map(|date| {
+        .enumerate()
+        .flat_map(|(index, date)| {
             let id = format!("visitor-tick-{}", date.replace(' ', "-"));
-            foundation_ui_runtime::html! {<Text id={id} class="visitor-tick">{date}</Text>}
+            let gap = if index == 0 {
+                "visitor-offset"
+            } else {
+                "visitor-gap"
+            };
+            [
+                foundation_ui_runtime::html! {<Stack class={gap}/>},
+                foundation_ui_runtime::html! {<Text id={id} class="visitor-tick">{date}</Text>},
+            ]
         })
         .collect::<Vec<_>>();
     let body = foundation_ui_runtime::html! {
@@ -151,14 +160,14 @@ pub(super) fn daily(
     </Stack>
     </Stack>
     </Stack>
-    <Text id="chart-area-stacked-period" class="chart-card-note">"April – June 2025"</Text>
+    <Text id="chart-area-stacked-period" class="chart-card-note visitor-period">"April – June 2025"</Text>
     {drawing}
-    <Stack axis="horizontal" class="visitor-axis"><Stack class="visitor-offset"/>{ticks}<Stack class="visitor-tail"/></Stack>
+    <Stack axis="horizontal" class="visitor-axis">{ticks}</Stack>
     <Stack axis="horizontal" spacing="6" align="center">
     <Text id="chart-area-stacked-finding" class="chart-card-finding">{trend}</Text>
     <Image id="visitor-trend-icon" class="decorative-icon icon-tint visitor-danger" source="/explorer-media/trending-down.svg" width="16" height="16"/>
     </Stack>
-    <Text id="chart-area-stacked-note" class="chart-card-note">{note}</Text>
+    <Text id="chart-area-stacked-note" class="chart-card-note visitor-note">{note}</Text>
     <Stack class="chart-readings">{readings}</Stack>
     </Stack>
     };

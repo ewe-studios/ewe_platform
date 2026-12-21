@@ -191,7 +191,13 @@ pub(crate) struct Spoke {
     pub dots: Vec<(f32, f32)>,
     pub marker: Option<f32>,
 }
+#[derive(Debug)]
 pub(crate) struct Curve {
+    pub first_midpoint: f32,
+    pub angle: f32,
+    pub marker_colors: Vec<u32>,
+    pub radius: f32,
+    pub width: f32,
     pub label: Option<String>,
     pub swatch: Option<u32>,
     pub stroke: Option<u32>,
@@ -199,7 +205,14 @@ pub(crate) struct Curve {
     pub fade: Option<u32>,
     pub relative_heights: Vec<f32>,
 }
+#[derive(Debug)]
 pub(crate) struct DailyVisits {
+    pub dark: bool,
+    pub grid: Vec<(f32, usize)>,
+    pub period_top: f32,
+    pub trend_top: f32,
+    pub note_top: f32,
+    pub tick_errors: Vec<f32>,
     pub desktop: Curve,
     pub mobile: Curve,
     pub ticks: Vec<String>,
@@ -211,6 +224,8 @@ pub(crate) struct DailyVisits {
     pub follows: bool,
 }
 pub(crate) struct VisitorGuide {
+    pub guide_offset: f32,
+    pub visible_dots: usize,
     pub heights: Vec<f32>,
     pub horizontal_spread: f32,
     pub tooltip: String,
@@ -364,7 +379,7 @@ pub(crate) trait ChartPanel: ChartGallery {
     fn point_inside_channel(&mut self, channel: &str) -> Result<ChannelMove, String>;
     fn inspect_round_card(&mut self, example: Example) -> Result<RoundCard, String>;
 
-    fn daily_visits(&mut self) -> Result<DailyVisits, String>;
+    fn daily_visits(&mut self, change_theme: bool) -> Result<DailyVisits, String>;
     fn inspect_visits(&mut self, date: &str) -> Result<VisitorGuide, String>;
     fn view_candles(&mut self) -> Result<Vec<CandleLabel>, String>;
     fn scroll_to_reports(&mut self) -> Result<AnnualPair, String>;

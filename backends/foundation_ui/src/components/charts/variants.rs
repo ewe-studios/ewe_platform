@@ -63,6 +63,26 @@ pub(crate) fn sized_dot(
     polygon(name, color, 0., &points)
 }
 
+/// Sample a Catmull-Rom curve at the same eight intervals as the other smooth paths.
+pub(super) fn natural(points: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let mut path = alloc::vec![points[0]];
+    for (i, pair) in points.windows(2).enumerate() {
+        let before = points[i.saturating_sub(1)];
+        let after = points[(i + 2).min(points.len() - 1)];
+        for step in 1_u8..=8 {
+            let t = f32::from(step) / 8.;
+            let u = 1. - t;
+            path.push(core::array::from_fn(|axis| {
+                let a = pair[0][axis];
+                let b = pair[1][axis];
+                a + (b - a) * t * t * (3. - 2. * t)
+                    + 0.5 * t * u * ((b - before[axis]) * u - (after[axis] - a) * t)
+            }));
+        }
+    }
+    path
+}
+
 pub(super) fn smooth(points: &[[f32; 2]]) -> Vec<[f32; 2]> {
     let mut path = alloc::vec![points[0]];
     for pair in points.windows(2) {

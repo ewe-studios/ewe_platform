@@ -77,7 +77,7 @@ impl SimulatedChart {
 }
 
 impl SimulatedChart {
-    fn cash_theme(&mut self, toggle_theme: bool) -> Result<(), String> {
+    pub(super) fn cash_theme(&mut self, toggle_theme: bool) -> Result<(), String> {
         if toggle_theme {
             let button = self
                 .host

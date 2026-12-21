@@ -554,3 +554,24 @@ Use [the flow values](../checks/04-acceptance/values.md#fy-2025-flows) and [the 
 4. Test Replay, both statement widths and the reference gallery in each desktop mode.
 5. Replay the narrow reports. Check the same column centers and row gaps before and after Replay.
 6. Retain drawing classes when adding Replay styles. Issue #2879 tracks this change.
+
+## Match the Visitors opening (#2880)
+
+Compare the [light opening](../../../design/explorer-review/reference/light/13-chart.jpg) and [dark opening](../../../design/explorer-review/reference/dark/13-chart.jpg).
+The observed native images from revision `06eaddc68` are in the worktree.
+
+- `.artefacts/2793/chart-live-annual/proof/wide-local/light/components/Chart-00.png`
+- `.artefacts/2793/chart-live-annual/proof/wide-local/dark/components/Chart-00.png`
+- `.artefacts/2793/chart-live-annual/proof/wide-comparison/pairs/light-01.png`
+
+1. Check both series at rest. Remove the permanent diamonds without losing point readings.
+2. Span the plot between the two inner card edges. Align each eight-day tick with its date.
+3. Fade each area vertically toward the common baseline. Draw four dashed rules and a solid baseline.
+4. Use circular eight-point swatches. Compare the period and footer with the reference.
+5. Preserve the 400-point card, the separate data values and Replay.
+6. Prove the original mismatch. Verify both desktop paths and appearances.
+
+The Kit uses the natural curve from `crates/base/src/plot/shape/area.rs` lines 107–128.
+Use each adjacent pair and its two neighbors to set the end slopes.
+Repeat the first and last point at the ends. Check the half-day height between the first two readings.
+Keep the original sample positions for the guide and daily counts.

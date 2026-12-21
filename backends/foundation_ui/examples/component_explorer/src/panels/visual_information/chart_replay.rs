@@ -58,11 +58,8 @@ pub(super) fn animate(tree: &mut Html, generation: u64) {
             | "chart-area-plot"
             | "chart-area-linear-plot"
             | "chart-area-gradient-plot" => " shared-x-guide series-guide",
-            name if matches!(
-                name,
-                "chart-area-stacked-plot" | "chart-area-in-progress-plot"
-            ) || name.starts_with("chart-candles") =>
-            {
+            "chart-area-stacked-plot" => " shared-x-guide area-fade visitor-grid",
+            name if name == "chart-area-in-progress-plot" || name.starts_with("chart-candles") => {
                 " shared-x-guide"
             }
             "chart-bar-plot" => " revenue-bars column-guide",

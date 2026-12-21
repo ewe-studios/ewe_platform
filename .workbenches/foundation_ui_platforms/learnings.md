@@ -1609,3 +1609,10 @@ The same monthly counts can produce different step positions. The same prices ca
 Read the original series settings and the renderer defaults together.
 The 2024 fixture includes changes that the Kit renderer hides. Only the 2025 statement shows signed changes.
 Check each ribbon at both ends. Equal opacity alone cannot show whether its color changes.
+
+## Visitors curves and guides (#2880)
+
+The Kit uses four neighboring values for each smooth interval. It repeats the endpoint at the first and last interval.
+Read the data scale from the daily samples. A smooth curve can rise above its highest sample between dates.
+A clipped diamond shifts the center of its bounding box. Use the intersection of its two axes to position the guide.
+The desktop renderer can divide a rounded shape into a center and edge strips. Read all strips for the corner radius.

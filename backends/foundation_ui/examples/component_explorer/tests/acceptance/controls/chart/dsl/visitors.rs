@@ -2,7 +2,62 @@
 use super::{ChartPanel, GallerySteps};
 impl<D: ChartPanel> GallerySteps<D> {
     pub(in crate::chart) fn when_i_read_visitors(&mut self) {
-        self.daily = Some(self.gallery.daily_visits().expect("Read Visitors"));
+        self.daily = Some(self.gallery.daily_visits(false).expect("Read Visitors"));
+    }
+    pub(in crate::chart) fn when_i_compare_visitors_in_the_other_theme(&mut self) {
+        self.initial_dark = self.daily.as_ref().map(|day| day.dark);
+        self.daily = Some(
+            self.gallery
+                .daily_visits(true)
+                .expect("Read Visitors after changing the theme"),
+        );
+    }
+    pub(in crate::chart) fn then_the_appearance_changes(&self) {
+        assert_eq!(self.initial_dark, Some(!self.daily.as_ref().unwrap().dark));
+    }
+    pub(in crate::chart) fn then_the_curves_span_the_ruled_plot(&self) {
+        let data = self.daily.as_ref().unwrap();
+        for curve in [&data.desktop, &data.mobile] {
+            assert_eq!(curve.marker_colors.len(), 91);
+            assert!(
+                curve
+                    .marker_colors
+                    .iter()
+                    .all(|color| color.to_be_bytes()[3] == 0),
+                "Visible permanent marker"
+            );
+            assert!(
+                (curve.radius - 4.).abs() < 0.5,
+                "radius {} in {data:?}",
+                curve.radius
+            );
+            assert!((curve.width - 1.).abs() < 0.005, "fraction {}", curve.width);
+        }
+        assert_eq!(data.grid.len(), 5, "{:?}", data.grid);
+        for ((height, count), expected) in data.grid.iter().zip([81., 137., 192., 247., 303.]) {
+            assert!((height - expected).abs() <= 2., "{:?}", data.grid);
+            if expected < 303. {
+                assert!(*count > 1);
+            } else {
+                assert_eq!(*count, 1);
+            }
+        }
+        assert_eq!(data.tick_errors.len(), 11);
+        assert!(
+            data.tick_errors.iter().all(|v| v.abs() < 2.),
+            "{:?}",
+            data.tick_errors
+        );
+        for (measured, wanted) in [
+            (data.period_top, 44.),
+            (data.trend_top, 339.),
+            (data.note_top, 362.),
+        ] {
+            assert!(
+                (measured - wanted).abs() <= 3.,
+                "{measured} versus {wanted}"
+            );
+        }
     }
     pub(in crate::chart) fn then_each_day_has_two_independent_values(&self) {
         let data = self.daily.as_ref().unwrap();
@@ -28,6 +83,18 @@ impl<D: ChartPanel> GallerySteps<D> {
         assert_eq!(records.len(), 91);
         for (name, curve, col) in [("Desktop", &data.desktop, 2), ("Mobile", &data.mobile, 3)] {
             assert_eq!(curve.relative_heights.len(), 91);
+            let [a, b, c] = [0, 1, 2].map(|i| {
+                records[i]
+                    .split('|')
+                    .nth(col)
+                    .unwrap()
+                    .trim()
+                    .parse::<f32>()
+                    .unwrap()
+            });
+            // Repeating the left endpoint gives the first tangent half the forward difference.
+            let midpoint = (8. * a + 9. * b - c) / 16.;
+            assert!((curve.first_midpoint * 499. - midpoint).abs() < 0.1);
             for (row, ratio) in records.iter().zip(&curve.relative_heights) {
                 let fields = row.split('|').map(str::trim).collect::<Vec<_>>();
                 let count = fields[col].parse::<u16>().expect("Read daily count");
@@ -50,6 +117,7 @@ impl<D: ChartPanel> GallerySteps<D> {
             assert_eq!(curve.swatch, Some(rgb));
             assert_eq!(curve.stroke, Some(rgb << 8 | 0xff));
             assert_eq!(curve.fill, Some(rgb << 8 | 0x73));
+            assert!((curve.angle - 180.).abs() < f32::EPSILON);
             assert_eq!(curve.fade, Some(rgb << 8));
         }
     }
@@ -101,6 +169,8 @@ impl<D: ChartPanel> GallerySteps<D> {
     fn check_guide(&self, counts: [f32; 2], tooltip: &str) {
         let guide = self.visitor_guide.as_ref().unwrap();
         assert_eq!(guide.heights.len(), 2);
+        assert_eq!(guide.visible_dots, 2);
+        assert!(guide.guide_offset.abs() < 0.5);
         assert!(guide.horizontal_spread < 0.5);
         for (height, value) in guide.heights.iter().zip(counts) {
             assert!((height - value / 499.).abs() < 0.001);

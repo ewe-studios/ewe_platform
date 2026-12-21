@@ -303,7 +303,11 @@ impl ChartPanel for SimulatedChart {
     ) -> Result<crate::chart::protocol::RoundCard, String> {
         self.round_card(example)
     }
-    fn daily_visits(&mut self) -> Result<crate::chart::protocol::DailyVisits, String> {
+    fn daily_visits(
+        &mut self,
+        change_theme: bool,
+    ) -> Result<crate::chart::protocol::DailyVisits, String> {
+        self.cash_theme(change_theme)?;
         self.observe_days()
     }
     fn inspect_visits(

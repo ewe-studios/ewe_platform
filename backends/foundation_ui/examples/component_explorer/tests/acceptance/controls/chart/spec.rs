@@ -398,6 +398,12 @@ pub(super) fn visitors_series<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.then_each_day_has_two_independent_values();
     gallery.then_the_legend_identifies_both_curves();
     gallery.then_i_see_the_period_and_weekly_change();
+    gallery.then_the_curves_span_the_ruled_plot();
+    gallery.when_i_compare_visitors_in_the_other_theme();
+    gallery.then_the_appearance_changes();
+    gallery.then_the_curves_span_the_ruled_plot();
+    gallery.then_the_legend_identifies_both_curves();
+    gallery.then_each_day_has_two_independent_values();
 }
 pub(super) fn visitors_guide<D: ChartPanel>(mut gallery: GallerySteps<D>) {
     gallery.given_i_find_chart_in_the_component_gallery();

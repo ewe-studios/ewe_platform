@@ -161,6 +161,7 @@ impl Labels {
                 self.measured.borrow_mut().insert(
                     (self.plot.clone(), format!("{}-{kind}", item.id)),
                     super::PaintedMark {
+                        gradient: None,
                         points: vec![
                             origin,
                             point(x + line.width(), origin.y),

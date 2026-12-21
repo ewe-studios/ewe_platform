@@ -444,3 +444,20 @@ Compare the recorded reports before and after Replay.
 Run `narrow_the_gallery` with platform fonts. Check all four page widths.
 Both modes pass ten checks each. These include the annual labels, replayed statements, final pair, card heights and narrow page.
 The other checks cover animated pie labels, bar amounts, candles and reduced motion.
+
+## Visitors opening (#2880)
+
+Compare the [light opening](../../../../design/explorer-review/reference/light/13-chart.jpg) and [dark opening](../../../../design/explorer-review/reference/dark/13-chart.jpg).
+Use a desktop window 1141 points wide and 1399 points high.
+The [Kit card](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L520-L546) draws each series from zero.
+The [natural curve](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/base/src/plot/shape/area.rs#L107-L128) repeats the first and last samples.
+
+1. Run `visitors_series` from the visible gallery. Check both themes in each desktop mode.
+2. Compare each daily height with [Daily Devices](values.md#daily-devices). Compare the midpoint between April 1 and April 2.
+3. Check 91 hidden sample marks per series, both vertical fades and both legend colors.
+4. Check four dashed rules, the solid baseline and eleven date positions. Check the period, finding and note positions.
+5. Run `visitors_guide_april_first` and `visitors_guide`. Check the two visible dots and both values at each date.
+6. Run `opening_chart_shows_april_visits` and `replay_visitors`. Check the common baseline and the visible reveal.
+
+The initial desktop runs on `06eaddc68` both failed with permanent markers. Keep the native image comparison separate.
+The focused evidence is in `.artefacts/2793/chart-visitors-2880/proof` in the assigned worktree.

@@ -127,6 +127,18 @@ impl HeadlessDesktop {
         })
     }
 
+    /// Return the gradient angle in degrees and the two red, green, blue and alpha color stops.
+    #[must_use]
+    pub fn plot_mark_gradient(&self, plot: &str, mark: &str) -> Option<(f32, u32, u32)> {
+        self.0.read(|surface, _| {
+            surface
+                .painted_plots
+                .borrow()
+                .get(&(plot.to_owned(), mark.to_owned()))
+                .and_then(|paint| paint.gradient)
+        })
+    }
+
     /// Read the named value selected on a chart.
     #[must_use]
     pub fn plot_guide_label(&self, plot: &str) -> Option<String> {

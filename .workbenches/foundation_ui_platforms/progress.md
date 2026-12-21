@@ -1883,3 +1883,12 @@ Strict Clippy and formatting pass.
 Story 102 now requires the original Kit drawing rules and reference images for cards 1, 27, 28, 32, 37 and 38.
 The coverage table maps all 99 examples. Five gallery scenarios still need checks for the visible differences.
 The story, gallery, reference and golden set checks pass. The implementation review continues under #2880, #2882, #2883, #2884 and #2885.
+
+## Visitors opening on 21 December 2026 (#2880)
+
+Both desktop modes now draw two independent curves across the full plot. The legend has round eight-point swatches.
+The plot shows four dashed rules and a solid baseline. The period and footer use the opening image positions.
+Each hidden daily target remains available to the guide. The pointer reveals both readings at their sample positions.
+All ten focused checks passed. These include opening, the daily series in both themes, two hover dates and Replay.
+Strict Clippy and formatting passed. The structure check covered 94 named scenarios. Both workbench checks passed.
+The native screenshot comparison runs separately.
