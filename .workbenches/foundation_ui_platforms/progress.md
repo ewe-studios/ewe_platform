@@ -15,7 +15,9 @@ The wheel fix passes all 87 native checks and strict lint. Twelve local captures
 
 The [six comparisons](stories/101-carousel/features/03-story.md#desktop-comparison-on-21-december-2026) show the visible Kit frames within one point. All 129 checks pass before the final color change. The live captures include that change. Issue 2790 tracks the text weight review.
 
-The [acceptance review](checks/acceptance-rework/check.md) assigns 374 working items to three workers. Issues 2795, 2796 and 2797 track their work. All three workers acknowledge the owner instructions.
+The [acceptance review](checks/acceptance-rework/check.md) assigns 373 working items to three workers. Issues 2795, 2796 and 2797 track their work. All three workers acknowledge the owner instructions.
+
+The Explorer review identifies 13 scenario bodies with host calls around named steps. The other packages have 38 affected bodies among 66 annotated scenarios. The review separates lower-level image tests from acceptance.
 
 ## Calendar desktop on 20 December 2026
 

@@ -102,15 +102,32 @@ Each worker also owns every mixed file in that assignment. Separate internal che
 | --- | ---: | ---: |
 | Controls | 87 | 44 |
 | Other Explorer cases and support | 209 | 204 |
-| Other packages and templates | 68 | 68 |
-| Mixed files for separation | 10 | 10 |
-| Total assigned | 374 | 326 |
+| Other packages and templates | 66 | 66 |
+| Mixed files for separation | 11 | 11 |
+| Total assigned | 373 | 325 |
 
 The other Explorer items include 1,292 working registrations and 1,061 published registrations.
-The other packages include 293 Rust registrations, 18 Apple test methods, three browser scripts and one template scenario.
-Ten mixed files contain 111 additional registrations. Their worker must separate internal tests from acceptance cases.
+The other packages include 289 Rust registrations, 18 Apple test methods, three browser scripts and one template scenario.
+Eleven mixed files contain 114 additional registrations. Their worker must separate internal tests from acceptance cases.
 The [lower-level inventory](family-outside.tsv) records the remaining checks outside acceptance.
 Rows marked `outside` in the Explorer inventory have the same meaning.
 
 The counts describe the audit scope. They do not indicate a failure of each product behavior.
 Keep the photo Gallery implementation on hold. Its test findings stay in the queue.
+
+## Direct calls inside scenarios
+
+These findings belong to the queues above. Count each shared scenario body once before host registration.
+Do not add these counts to the registration totals.
+
+The [Explorer review](explorer-boundary.tsv) finds 13 affected scenario bodies in each revision.
+Three call host operations between named steps. Ten call host operations after the steps.
+The file lists helper functions separately. A helper can call a driver when the helper implements the named step.
+Check that each such operation belongs to that step.
+
+For example, the browser language scenario calls `driver.capture_story` between two named checks.
+Move the capture into the named observation step. Keep the file name and focus checks visible in the scenario.
+
+The [other package review](family-boundary.tsv) finds 38 affected bodies among 66 annotated scenarios.
+The photo Gallery accounts for 34. The checkbox and Linux inspection cases account for four.
+The review separates driver calls, host selectors and inline assertions.

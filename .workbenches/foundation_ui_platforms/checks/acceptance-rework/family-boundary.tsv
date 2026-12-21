@@ -1,0 +1,7 @@
+suite	revision	evidence	affected_bodies	scenario_bodies	affected_function_lines
+backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/spec.rs	both	spec.rs:34 onward. direct driver at 71,151,160 | inline assertion at 142,188,233,280,305,325,346,366,379,390,403,414,434,461,482,501,515,526,545,556,574,649,665,676,688,726,759,778,808,818,831 | 51 shared bodies before Local and Remote expansion. Photo Gallery implementation on hold.	34	51	69,139,149,158,167,218,263,288,311,332,352,372,385,398,409,421,447,470,491,510,523,542,553,571,638,654,670,681,709,745,764,783,815,828
+backends/foundation_ui_native/tests/acceptance/greeting/spec.rs	both	spec.rs:72 onward. Named step calls only. Excludes driver and helper internals.	0	4	none
+backends/foundation_ui_native/tests/acceptance/hello/spec.rs	both	spec.rs:27 onward. Named step calls only. Excludes driver and helper internals.	0	3	none
+backends/foundation_ui_native/tests/inspection_spec/checkbox.rs	both	checkbox.rs:136 onward. direct driver at 137 | inline assertion at 144	1	1	136
+backends/foundation_ui_native/tests/inspection_spec/linux.rs	both	linux.rs:188 onward. host selector at 221,254 | inline assertion at 321 | 189,281 pass a fixture driver only into named free steps. 335 is a separate direct test.	3	5	218,251,316
+backends/foundation_ui_native/tests/inspection_spec/window.rs	both	window.rs:46 onward. Named step calls only. Excludes driver and helper internals.	0	2	none

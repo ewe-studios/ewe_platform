@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 1154,
+  "revision": 1157,
   "workbench": "foundation_ui_platforms",
   "status": "active",
   "agents": {
@@ -1110,9 +1110,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Worker /root/accordion_motion owns the explorer acceptance review and rework queue on the Mac. Apply Lets Begin and Spec by Example to each test and component.",
-      "status": "active",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": null,
@@ -1132,9 +1132,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Worker /root/accordion_desktop owns the family acceptance review and rework queue on the Mac. Apply Lets Begin and Spec by Example to each test and component.",
-      "status": "active",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": null,
@@ -1156,7 +1156,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_ui_platforms.",
     "status": "active",
-    "revision": 208,
+    "revision": 209,
     "resume_required": true,
     "pending": false,
     "history": [
@@ -1197,9 +1197,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 529,
-    "last_event": 233,
-    "reviewed_through": 233,
+    "sequence": 531,
+    "last_event": 235,
+    "reviewed_through": 235,
     "remaining_work": "ready",
     "events": []
   }

@@ -13,3 +13,9 @@ Worker /root/accordion_motion owns the explorer acceptance review and rework que
 The worker accepts the owner rule for all components and tests. The worker owns the explorer queue. Check each scenario for direct driver calls between steps.
 
 Evidence: .workbenches/foundation_ui_platforms/checks/acceptance-rework/explorer.tsv
+
+## 2 · completed
+
+The explorer inventory and scenario inspection are complete. The worker owns the open rework items. No product code changes.
+
+Evidence: .workbenches/foundation_ui_platforms/checks/acceptance-rework/explorer-boundary.tsv
