@@ -474,3 +474,7 @@ The owner requests a completion review and archive. review_77_83 verifies 77, 83
 ## 115 · active
 
 The owner directs repairs for #2825 and #2826. Worker fix_doctor owns both repairs and the guide. Worker doctor_scope checks installation requirements. Worker delivery_review checks the planning job and #447. All workers use .worktrees/sandbox-agent-closure. The published site includes the two setup commands and the preview recovery guide.
+
+## 116 · active
+
+The owner requests a letsagent update. All 22 project files match the installed 2.12.0 tools. Both hook configurations retain ten handlers. Pull request #2873 fixes the planning failure in #2831. Check the repair branch with the updated lockfile. Nine macOS tests pass. Dark Tower does not respond. Linux and Windows package checks remain open. GitHub cancels full run 50763966487. Specification 92 still needs a successful full run and issue #447. Preserve the unrelated access-workload.mjs change.
