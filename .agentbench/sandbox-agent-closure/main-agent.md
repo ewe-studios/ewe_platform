@@ -542,3 +542,7 @@ Worker doctor_scope checks six offline Cargo dependency trees at 5088e2ce4. Two 
 ## 132 · active
 
 Worker doctor_scope verifies six locked offline dependency trees on audit revision 9555e3626. Both guest targets exclude Hickory, libsql and rustls-webpki. Four operator targets exclude Hickory and libsql and select rustls-webpki 0.103.16. The separate linked Linux check covers its lock file only. No binary inspection. Pull request 2910 has five passing checks and no failures. Issue 447 remains open. Worker fix_doctor confirms audit 50887156858 remains fourth. Dark Tower does not respond. Keep the three external checks pending.
+
+## 133 · active
+
+Worker fix_doctor confirms audit 50887156858 remains fourth. Issues 2923 and 2924 track earlier macOS compiler setup and browser database lock failures. Dark Tower does not respond. Worker doctor_scope confirms nine checks pass on pull request 2910. Four checks remain pending. GitHub blocks the merge without a conflict. Issue 447 has no new root Cargo result. Keep external checks pending.
