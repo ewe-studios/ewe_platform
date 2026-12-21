@@ -41,6 +41,21 @@ impl<D: ChartPanel> GallerySteps<D> {
     pub(in crate::chart) fn then_the_last_card_keeps_its_position_and_values(&self) {
         let (before, _) = self.comparison();
         assert!(before.summary.contains("2024 Annual (FY 2024)"));
+        assert_eq!(before.reports.len(), 2);
+        self.then_both_statements_are_visible();
+    }
+    fn then_both_statements_are_visible(&self) {
+        let (a, b) = self.comparison();
+        assert_eq!(b.reports.len(), 2);
+        for (before, after) in a.reports.iter().zip(&b.reports) {
+            assert!(
+                after.card_visible && (after.card_height - 400.).abs() < 1.,
+                "{after:?}"
+            );
+            assert_eq!(before.location, after.location);
+            assert_eq!(before.summary, after.summary);
+            assert!((after.bottom - 855.).abs() <= 2., "{after:?}");
+        }
     }
     pub(in crate::chart) fn given_both_statements_are_visible(&mut self) {
         self.settle(
@@ -54,12 +69,22 @@ impl<D: ChartPanel> GallerySteps<D> {
             .before
             .reports;
         assert_eq!(reports.len(), 2);
+        assert!(
+            reports.iter().all(|r| (r.bottom - 1354.).abs() <= 2.),
+            "{reports:?}"
+        );
         assert_ne!(reports[0].summary, reports[1].summary);
         assert!(reports.iter().all(|r| (r.revealed - 1.).abs() < 0.001));
     }
     pub(in crate::chart) fn then_both_statements_are_revealed_to(&self, fraction: f32) {
         let (a, b) = self.comparison();
         assert_eq!(b.reports.len(), 2);
+        for report in &b.reports {
+            assert!(
+                report.card_visible && (report.card_height - 400.).abs() < 1.,
+                "{report:?}"
+            );
+        }
         for (before, after) in a.reports.iter().zip(&b.reports) {
             assert_eq!(before.summary, after.summary);
             assert_eq!(before.location, after.location);
@@ -70,6 +95,11 @@ impl<D: ChartPanel> GallerySteps<D> {
     pub(in crate::chart) fn given_signups_and_devices_have_settled(&mut self) {
         self.settle(Example::RoundedBar, Motion::Normal);
         let frame = &self.playback.as_ref().unwrap().before;
+        assert_eq!(
+            frame.device_row_offset,
+            Some(0.),
+            "Both plots must be visible on the same row"
+        );
         assert_eq!(frame.stack.len(), 32);
         assert!(frame.stack.iter().all(|height| *height > 0.));
         assert!(frame.summary.contains("Jan: 437"));
@@ -115,6 +145,18 @@ impl<D: ChartPanel> GallerySteps<D> {
         assert_eq!(a.summary, b.summary);
         assert_eq!(a.total, b.total);
         assert_eq!(a.stack, b.stack);
+        assert_eq!(a.device_row_offset, b.device_row_offset);
+        for (report, period, amount) in b
+            .reports
+            .iter()
+            .zip(["FY 2025", "FY 2024"])
+            .zip(["$82056.0M", "$87604.0M"])
+            .map(|((r, p), m)| (r, p, m))
+        {
+            assert_eq!(report.heading, "TSLA Income Statement");
+            assert_eq!(report.period, period);
+            assert!(report.finding.starts_with(amount));
+        }
         (a, b)
     }
     pub(in crate::chart) fn then_signups_start_from_zero(&self) {

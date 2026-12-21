@@ -1593,3 +1593,9 @@ The current web client supports Icon. The availability check now expects the con
 The Chart detail uses a fixed Replay button and an independent drawing generation.
 The [Replay checks](stories/102-chart/checks/04-acceptance/replay.md) cover timing, reduced motion, signed bars and the lower scroll limit.
 Issue 2804 remains open for the remaining chart data, layout and interactions.
+
+## Chart card heights on 21 December 2026
+
+The chart gallery uses 400-point cards and 16-point insets.
+The [row and Replay checks](stories/102-chart/checks/04-acceptance/replay.md) measure all 38 cards.
+Both statement plots now fit the 900-point window. Issue 2804 remains open for other chart differences.

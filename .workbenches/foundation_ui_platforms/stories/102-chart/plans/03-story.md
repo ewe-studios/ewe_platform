@@ -88,3 +88,18 @@ Use the [clockwise arrow](../../../design/kit-icons/rotate-cw.svg) before Replay
 4. Use the desktop animation clock and [family motion rules](../features/03-story.md#follow-replay-across-chart-families).
 5. Read painted marks before activation and at 250, 500 and 1000 milliseconds. Check reduced motion separately.
 6. Compare values and positions before and after activation. Keep the editable preview separate.
+
+## Chart card heights and responsive rows on 21 December 2026
+
+[Kit opening row](../../../design/explorer-review/reference/light/13-chart.jpg) · [Final statements](../../../design/explorer-review/reference/light/13-chart-page17.jpg) · [Measured card positions](../checks/04-acceptance/visuals.md)
+
+Kit uses a 400-point card height, a 280-point minimum column width and 16-point gaps.
+See [the row calculation and card constants](https://github.com/longbridge/gpui-kit/blob/18cbaf6b64be0cc9d06115526bec6abb172bd21d/crates/story/src/stories/chart_story/chart_story.rs#L32).
+The original 1141 × 1399 view puts the first card at (271, 192). Both final cards span rows 954–1353.
+The earlier 1320 × 900 check sees only the last card's lower edge.
+
+1. Measure every card and demonstrate the oversized final pair before changing the gallery.
+2. Wrap each group independently. Share the available row between the cards present. Keep the chart preview separate.
+3. Give each plot its own space. Retain complete readings for assistive technology and keep titles and captions visible.
+4. Verify the final plots, toolbar and scroll position across Replay at heights 900 and 1399 in both delivery modes.
+5. Check the 1141-point reference and the column changes at list widths 608, 904 and 1200.

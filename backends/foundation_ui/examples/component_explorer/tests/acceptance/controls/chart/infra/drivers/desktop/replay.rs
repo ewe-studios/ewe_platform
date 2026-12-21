@@ -65,7 +65,34 @@ impl SimulatedChart {
                 .plot_paint_width(&plot)
                 .ok_or("Missing statement paths")?,
         );
+        let card = self
+            .host
+            .named_bounds(&format!("chart-{}-card", example_name(example)))
+            .ok_or("Missing statement card")?;
+        let mut visible_text = |suffix: &str| {
+            let target = format!("chart-{}-{suffix}", example_name(example));
+            let text = self
+                .host
+                .named_bounds(&target)
+                .ok_or_else(|| format!("Missing {target}"))?;
+            if !viewport.contains(&text.center())
+                || !card.contains(&text.center())
+                || text.bottom() > card.bottom()
+                || text.is_empty()
+            {
+                return Err(format!("Unreadable {target}: {text:?} in {card:?}"));
+            }
+            self.host
+                .named_text(&target)
+                .ok_or_else(|| format!("Missing text for {target}"))
+        };
         Ok(Statement {
+            heading: visible_text("heading")?,
+            period: visible_text("period")?,
+            finding: visible_text("finding")?,
+            card_height: card.size.height.into(),
+            card_visible: card.top() >= viewport.top() && card.bottom() <= viewport.bottom(),
+            bottom: card.bottom().into(),
             summary: self.summary(example).ok_or("Missing statement summary")?,
             location: (bounds.left().into(), bounds.top().into()),
             width,
@@ -78,31 +105,16 @@ impl SimulatedChart {
             return Err(error);
         }
         let control = self.toolbar().ok_or("Replay is missing")?;
-        let observe_card = matches!(chart, Example::Annual(_))
-            && matches!(self.viewport, super::Viewport::Default);
         let plot = plot_name(chart);
-        let target = if observe_card {
-            format!("chart-{}-card", example_name(chart))
-        } else {
-            plot.clone()
-        };
-        let bounds = self
-            .host
-            .named_bounds(&target)
-            .ok_or("Missing chart target")?;
+        let bounds = self.host.named_bounds(&plot).ok_or("Missing plot")?;
         let viewport = self
             .host
             .named_bounds("panel-detail-scroll")
             .ok_or("Missing gallery")?;
-        // A statement card exceeds the short viewport. Track its visible lower edge.
-        let anchor = if observe_card {
-            gpui::point(bounds.center().x, bounds.bottom())
-        } else {
-            bounds.center()
-        };
+        let anchor = bounds.center();
         if !viewport.contains(&anchor) {
             return Err(format!(
-                "Target {target} outside gallery: {bounds:?} {viewport:?}"
+                "Plot {plot} outside gallery: {bounds:?} {viewport:?}"
             ));
         }
         let offset = self
@@ -110,9 +122,7 @@ impl SimulatedChart {
             .vertical_scroll_offset("panel-detail-scroll")
             .ok_or("Missing offset")?
             .into();
-        let (columns, reports) = if observe_card {
-            (Vec::new(), Vec::new())
-        } else if matches!(chart, Example::Annual(_)) {
+        let (columns, reports) = if matches!(chart, Example::Annual(_)) {
             (
                 Vec::new(),
                 vec![
@@ -129,10 +139,23 @@ impl SimulatedChart {
             .collect::<Result<_, _>>()?;
             (columns, Vec::new())
         };
-        let stack = if chart == Example::RoundedBar {
-            self.devices()?
+        let (stack, device_row_offset) = if chart == Example::RoundedBar {
+            let other = self
+                .host
+                .named_bounds(&plot_name(Example::StackedBar))
+                .ok_or("Missing device plot")?;
+            let visible = [other, bounds].into_iter().all(|plot| {
+                plot.top() >= viewport.top()
+                    && plot.bottom() <= viewport.bottom()
+                    && plot.left() >= viewport.left()
+                    && plot.right() <= viewport.right()
+            });
+            (
+                self.devices()?,
+                visible.then(|| f32::from(other.top() - bounds.top())),
+            )
         } else {
-            Vec::new()
+            (Vec::new(), None)
         };
         Ok(ReplayFrame {
             control,
@@ -142,6 +165,7 @@ impl SimulatedChart {
             columns,
             reports,
             stack,
+            device_row_offset,
             total: self.host.named_text("chart-yearly-net"),
         })
     }

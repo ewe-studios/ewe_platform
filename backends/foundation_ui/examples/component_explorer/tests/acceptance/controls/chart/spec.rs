@@ -174,3 +174,22 @@ pub(super) fn replay_at_the_bottom<D: ChartPanel>(mut chart: GallerySteps<D>) {
     chart.when_half_a_second_passes();
     chart.then_the_last_card_keeps_its_position_and_values();
 }
+
+pub(super) fn chart_card_heights<D: super::protocol::ChartGeometry>(mut chart: GallerySteps<D>) {
+    chart.given_i_open_the_chart_detail();
+    chart.when_i_resize_the_gallery(super::protocol::GalleryWidth::Kit);
+    chart.then_every_card_fits_its_row(2);
+    chart.then_cards_fit_the_reference();
+    chart.when_i_resize_the_gallery(super::protocol::GalleryWidth::Panel(607));
+    chart.then_every_card_fits_its_row(1);
+    chart.when_i_resize_the_gallery(super::protocol::GalleryWidth::Panel(608));
+    chart.then_every_card_fits_its_row(2);
+    chart.when_i_resize_the_gallery(super::protocol::GalleryWidth::Panel(903));
+    chart.then_every_card_fits_its_row(2);
+    chart.when_i_resize_the_gallery(super::protocol::GalleryWidth::Panel(904));
+    chart.then_every_card_fits_its_row(3);
+    chart.when_i_resize_the_gallery(super::protocol::GalleryWidth::Panel(1199));
+    chart.then_every_card_fits_its_row(3);
+    chart.when_i_resize_the_gallery(super::protocol::GalleryWidth::Panel(1200));
+    chart.then_every_card_fits_its_row(4);
+}

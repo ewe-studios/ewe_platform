@@ -63,6 +63,31 @@ fn mark_name(example: Example, mark: Mark) -> String {
     format!("chart-{}-{suffix}", example_name(example))
 }
 impl SimulatedChart {
+    fn measure_rows(&mut self, cards: &mut [Card]) -> Result<(), String> {
+        let main = self
+            .host
+            .named_bounds("panel-detail-main")
+            .ok_or("Missing panel")?;
+        for row in cards.chunk_by_mut(|a, b| a.top.total_cmp(&b.top).is_eq()) {
+            let first = row.first().ok_or("Missing first card")?;
+            let last = row.last().ok_or("Missing last card")?;
+            let insets = (
+                first.left - f32::from(main.left()),
+                f32::from(main.right()) - last.left - last.width,
+            );
+            let width = first.width;
+            let count = row.len();
+            let mut right = None;
+            for card in row {
+                card.row_size = count;
+                card.insets = insets;
+                card.width_delta = (card.width - width).abs();
+                card.horizontal_gap = right.map(|edge: f32| card.left - edge);
+                right = Some(card.left + card.width);
+            }
+        }
+        Ok(())
+    }
     fn change_width(&mut self, width: f32) {
         self.host.resize(size(px(width), px(760.)));
     }
@@ -181,10 +206,18 @@ fn identify(name: &str, suffix: &str) -> Option<Example> {
 }
 impl ChartGeometry for SimulatedChart {
     fn arrange_cards(&mut self, width: GalleryWidth) -> Result<Layout, String> {
-        self.change_width(match width {
-            GalleryWidth::Reference => 1320.,
-            GalleryWidth::Compact => 640.,
-        });
+        match width {
+            GalleryWidth::Reference => self.change_width(1320.),
+            GalleryWidth::Compact => self.change_width(640.),
+            GalleryWidth::Kit => self.host.resize(size(px(1141.), px(1399.))),
+            GalleryWidth::Panel(width) => {
+                let main = self
+                    .host
+                    .named_bounds("panel-detail-main")
+                    .ok_or("Missing panel")?;
+                self.change_width(f32::from(width) + f32::from(main.left()));
+            }
+        }
         let mut groups = Vec::new();
         let mut rows = Vec::new();
         for (name, parent) in self.host.displayed_descendants("panel-detail-scroll") {
@@ -209,7 +242,24 @@ impl ChartGeometry for SimulatedChart {
                 .host
                 .named_bounds(&format!("{id}-plot"))
                 .is_some_and(|plot| !plot.is_empty());
+            let plot_inside = self
+                .host
+                .named_bounds(&format!("{id}-plot"))
+                .is_some_and(|plot| {
+                    bounds.contains(&plot.origin)
+                        && plot.right() <= bounds.right()
+                        && plot.bottom() <= bounds.bottom()
+                });
             let card = Card {
+                height: bounds.size.height.into(),
+                width: bounds.size.width.into(),
+                left: bounds.left().into(),
+                top: bounds.top().into(),
+                plot_inside,
+                row_size: 0,
+                horizontal_gap: None,
+                insets: (0., 0.),
+                width_delta: 0.,
                 example: identify(&name, "-card"),
                 group: identify(&parent, "-group"),
                 visible_area,
@@ -230,6 +280,7 @@ impl ChartGeometry for SimulatedChart {
             cards.push(card);
             previous = Some((top, left));
         }
+        self.measure_rows(&mut cards)?;
         Ok(Layout { groups, cards })
     }
     fn view_report(&mut self, year: AnnualReport) -> Result<Report, String> {

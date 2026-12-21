@@ -227,6 +227,8 @@ pub(crate) struct FirstMark {
 pub(crate) enum GalleryWidth {
     Reference,
     Compact,
+    Panel(u16),
+    Kit,
 }
 #[derive(Debug)]
 pub(crate) struct Card {
@@ -235,6 +237,15 @@ pub(crate) struct Card {
     pub visible_area: bool,
     pub within_group: bool,
     pub place: usize,
+    pub height: f32,
+    pub width: f32,
+    pub left: f32,
+    pub top: f32,
+    pub plot_inside: bool,
+    pub row_size: usize,
+    pub horizontal_gap: Option<f32>,
+    pub insets: (f32, f32),
+    pub width_delta: f32,
 }
 pub(crate) struct Layout {
     pub groups: Vec<Option<Example>>,
@@ -332,6 +343,7 @@ pub(crate) struct ReplayFrame {
     pub columns: Vec<f32>,
     pub reports: Vec<Statement>,
     pub stack: Vec<f32>,
+    pub device_row_offset: Option<f32>,
     pub total: Option<String>,
 }
 
@@ -341,4 +353,10 @@ pub(crate) struct Statement {
     pub location: (f32, f32),
     pub width: f32,
     pub revealed: f32,
+    pub heading: String,
+    pub period: String,
+    pub finding: String,
+    pub card_height: f32,
+    pub card_visible: bool,
+    pub bottom: f32,
 }
