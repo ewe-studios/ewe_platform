@@ -5,6 +5,11 @@
 Check the painted baseline separately from the data. The first two Visitors readings alone cannot verify the rendering of all 91 dates.
 The Carousel preview and detail use different controls. Exercise the preview before opening the detail.
 
+## Carousel driver review on 21 December 2026
+
+An attempt to focus a control can change the result of a later check. Read its enabled state directly.
+Check focus before and after each observation. Read the active padding instead of estimating the width of text.
+
 ## Carousel desktop on 20 December 2026
 
 The three-image preview has different controls from the six gallery groups. Keep its workflow tests separate.

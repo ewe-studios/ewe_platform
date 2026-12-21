@@ -10,7 +10,7 @@ description = "Generated Cloudflare API client: stream group"
 
 [dependencies]
 foundation_cloudflare_types = { path = "../types", version = "0.1.5" }
-foundation_deployment = { path = "../../foundation_deployment", version = "0.0.9" }
+foundation_deployment = { path = "../../foundation_deployment", version = "0.0.10" }
 foundation_macros = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -18,10 +18,10 @@ base85rs = "0.1"
 sha2 = { workspace = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-foundation_netio = { path = "../../foundation_netio", version = "0.0.21", default-features = false, features = ["ssl", "multi"] }
+foundation_netio = { path = "../../foundation_netio", version = "0.0.22", default-features = false, features = ["ssl", "multi"] }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
-foundation_netio = { path = "../../foundation_netio", version = "0.0.21", default-features = false, features = ["std", "standard", "wasm-fetch"] }
+foundation_netio = { path = "../../foundation_netio", version = "0.0.22", default-features = false, features = ["std", "standard", "wasm-fetch"] }
 
 [lints]
 workspace = true

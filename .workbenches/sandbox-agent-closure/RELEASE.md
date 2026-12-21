@@ -1,5 +1,63 @@
 # Sandbox and agent service release
 
+## Targeted public package release on 21 December 2026
+
+The owner directs the required package releases from the Mac.
+The [consumer check](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#cloudflare-consumer-check-on-21-december-2026) identifies 40 additional required clients.
+The release covers 47 packages. Verify the public version before each upload.
+The [first six public archives](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#first-six-public-archives-on-21-december-2026) match their registry checksums and source revisions.
+
+| Order | Package | Version | Evidence before the next step |
+| --- | --- | --- | --- |
+| 1 | `foundation_netio` | 0.0.22 | [Public checksum and source](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-netio-0022-on-21-december-2026) match. |
+| 2 | `foundation_api_common` | 0.0.4 | Verify the NetIO request type. |
+| 3 | `foundation_deployment` | 0.0.10 | Verify the shared client and request builder. |
+| 4 | `foundation_cloudflare_access` | 0.3.0 | Verify protected Worker reservations. |
+| 5 | `foundation_cloudflare_workers` | 0.3.0 | Verify the corrected creation request. |
+| 6 | `foundation_cloudflare_zones` | 0.3.0 | Verify the zone request types. |
+| 7–46 | The 40 groups below | 0.3.0 | Verify each group with the shared client. |
+| 47 | `foundation_deployment_cloudflare` | 0.5.0 | Check the complete consumer against all updated clients before publication. |
+
+### Generated client batches
+
+[Batch 1 receipts](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#public-client-batch-1) confirm all five public downloads.
+
+Add the prefix `foundation_cloudflare_` to each group name.
+The registry lists version 0.2.0 for all 40 groups at the first check.
+Process at most five per batch. Honor each registry retry time.
+
+| Batch | Groups in order |
+| --- | --- |
+| 1 | `accounts`, `ai`, `analytics`, `apps`, `billing` |
+| 2 | `cache`, `certificates`, `data`, `devices`, `dns` |
+| 3 | `domains`, `email`, `entitlements`, `events`, `ips` |
+| 4 | `load_balancers`, `logs`, `magic_wan`, `media`, `migration` |
+| 5 | `network`, `profile`, `queues`, `radar`, `reports` |
+| 6 | `resources`, `routes`, `rules`, `secrets`, `security` |
+| 7 | `security_center`, `shares`, `storage`, `stream`, `targets` |
+| 8 | `tasks`, `tenants`, `tokens`, `tracer`, `waiting_rooms` |
+
+Check the generated source against the pinned inputs.
+Use stable Cargo to verify each archive with its locked registry dependencies.
+Inspect the normalized manifest and compare each dependency checksum with its verified archive.
+Confirm the public download, checksum and source revision before the next dependent upload.
+Resume at the first missing package after a retry. Do not repeat successful uploads.
+Repeat the consumer check with the final public packages and no local overrides.
+
+Review [#2586](https://github.com/ewe-studios/ewe_platform/issues/2586), [#2792](https://github.com/ewe-studios/ewe_platform/issues/2792) and [#2810](https://github.com/ewe-studios/ewe_platform/issues/2810) against local archive results.
+Track public publication separately under [#2301](https://github.com/ewe-studios/ewe_platform/issues/2301).
+
+## Confirmed repairs on master
+
+| Failure | Repair and verification |
+| --- | --- |
+| [#2668](https://github.com/ewe-studios/ewe_platform/issues/2668) | The guest-services lint rejects an unused receiver. [#2667](https://github.com/ewe-studios/ewe_platform/pull/2667) merges at `644b6e844`. The Linux guest check and all 38 feature selections pass before merge. |
+| Unused `Ctx` import in the native file-system shim | [#2673](https://github.com/ewe-studios/ewe_platform/pull/2673) merges at `0297a5a86`. The import now requires the applicable features. [Original failing job](https://github.com/ewe-studios/ewe_platform/actions/runs/50495426874/job/155812215484) |
+| [#2683](https://github.com/ewe-studios/ewe_platform/issues/2683) | The disconnect test now waits for tag publication after cleanup. [#2673](https://github.com/ewe-studios/ewe_platform/pull/2673) merges the fix. Twenty consecutive Mac checks pass. |
+
+All three repairs form part of current master `7f0275cff`.
+The full master verification remains a separate gate.
+
 GitHub publishes [version 0.0.10](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) on 16 December 2026.
 The release uses revision `4ccd0f2fd`. This revision precedes the native storage migration in pull request #2518.
 

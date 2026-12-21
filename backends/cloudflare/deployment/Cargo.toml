@@ -32,7 +32,7 @@ version = "0.0.6"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies.foundation_deployment]
 path = "../../foundation_deployment"
-version = "0.0.9"
+version = "0.0.10"
 
 # Native only: nothing on wasm32 uses it.
 [target.'cfg(not(target_family = "wasm"))'.dependencies.foundation_macros]
@@ -54,7 +54,7 @@ features = [
     "multi",
 ]
 path = "../../foundation_netio"
-version = "0.0.21"
+version = "0.0.22"
 
 # Native: `types.rs` and `dns_ops.rs`. The wasm32 entries (optional, enabled by the
 # `workers` feature) are in the wasm table below.
@@ -74,32 +74,32 @@ async-fs = "2.3.0"
 futures-lite = { workspace = true }
 multer = "3.1.0"
 sha2 = { workspace = true }
-foundation_cloudflare_access = { path = "../access", version = "0.2.0", optional = true }
-foundation_cloudflare_accounts = { path = "../accounts", version = "0.2.0", optional = true }
-foundation_cloudflare_ai = { path = "../ai", version = "0.2.0", optional = true }
-foundation_cloudflare_analytics = { path = "../analytics", version = "0.2.0", optional = true }
-foundation_cloudflare_apps = { path = "../apps", version = "0.2.0", optional = true }
-foundation_cloudflare_billing = { path = "../billing", version = "0.2.0", optional = true }
-foundation_cloudflare_cache = { path = "../cache", version = "0.2.0", optional = true }
-foundation_cloudflare_certificates = { path = "../certificates", version = "0.2.0", optional = true }
-foundation_cloudflare_data = { path = "../data", version = "0.2.0", optional = true }
-foundation_cloudflare_devices = { path = "../devices", version = "0.2.0", optional = true }
-foundation_cloudflare_dns = { path = "../dns", version = "0.2.0", optional = true }
-foundation_cloudflare_domains = { path = "../domains", version = "0.2.0", optional = true }
-foundation_cloudflare_email = { path = "../email", version = "0.2.0", optional = true }
-foundation_cloudflare_entitlements = { path = "../entitlements", version = "0.2.0", optional = true }
-foundation_cloudflare_events = { path = "../events", version = "0.2.0", optional = true }
-foundation_cloudflare_ips = { path = "../ips", version = "0.2.0", optional = true }
-foundation_cloudflare_load_balancers = { path = "../load_balancers", version = "0.2.0", optional = true }
-foundation_cloudflare_logs = { path = "../logs", version = "0.2.0", optional = true }
-foundation_cloudflare_magic_wan = { path = "../magic_wan", version = "0.2.0", optional = true }
-foundation_cloudflare_media = { path = "../media", version = "0.2.0", optional = true }
-foundation_cloudflare_migration = { path = "../migration", version = "0.2.0", optional = true }
-foundation_cloudflare_network = { path = "../network", version = "0.2.0", optional = true }
-foundation_cloudflare_profile = { path = "../profile", version = "0.2.0", optional = true }
-foundation_cloudflare_queues = { path = "../queues", version = "0.2.0", optional = true }
-foundation_cloudflare_radar = { path = "../radar", version = "0.2.0", optional = true }
-foundation_cloudflare_reports = { path = "../reports", version = "0.2.0", optional = true }
+foundation_cloudflare_access = { path = "../access", version = "0.3.0", optional = true }
+foundation_cloudflare_accounts = { path = "../accounts", version = "0.3.0", optional = true }
+foundation_cloudflare_ai = { path = "../ai", version = "0.3.0", optional = true }
+foundation_cloudflare_analytics = { path = "../analytics", version = "0.3.0", optional = true }
+foundation_cloudflare_apps = { path = "../apps", version = "0.3.0", optional = true }
+foundation_cloudflare_billing = { path = "../billing", version = "0.3.0", optional = true }
+foundation_cloudflare_cache = { path = "../cache", version = "0.3.0", optional = true }
+foundation_cloudflare_certificates = { path = "../certificates", version = "0.3.0", optional = true }
+foundation_cloudflare_data = { path = "../data", version = "0.3.0", optional = true }
+foundation_cloudflare_devices = { path = "../devices", version = "0.3.0", optional = true }
+foundation_cloudflare_dns = { path = "../dns", version = "0.3.0", optional = true }
+foundation_cloudflare_domains = { path = "../domains", version = "0.3.0", optional = true }
+foundation_cloudflare_email = { path = "../email", version = "0.3.0", optional = true }
+foundation_cloudflare_entitlements = { path = "../entitlements", version = "0.3.0", optional = true }
+foundation_cloudflare_events = { path = "../events", version = "0.3.0", optional = true }
+foundation_cloudflare_ips = { path = "../ips", version = "0.3.0", optional = true }
+foundation_cloudflare_load_balancers = { path = "../load_balancers", version = "0.3.0", optional = true }
+foundation_cloudflare_logs = { path = "../logs", version = "0.3.0", optional = true }
+foundation_cloudflare_magic_wan = { path = "../magic_wan", version = "0.3.0", optional = true }
+foundation_cloudflare_media = { path = "../media", version = "0.3.0", optional = true }
+foundation_cloudflare_migration = { path = "../migration", version = "0.3.0", optional = true }
+foundation_cloudflare_network = { path = "../network", version = "0.3.0", optional = true }
+foundation_cloudflare_profile = { path = "../profile", version = "0.3.0", optional = true }
+foundation_cloudflare_queues = { path = "../queues", version = "0.3.0", optional = true }
+foundation_cloudflare_radar = { path = "../radar", version = "0.3.0", optional = true }
+foundation_cloudflare_reports = { path = "../reports", version = "0.3.0", optional = true }
 foundation_cloudflare_resources = { path = "../resources", version = "0.2.0", optional = true }
 foundation_cloudflare_routes = { path = "../routes", version = "0.2.0", optional = true }
 foundation_cloudflare_rules = { path = "../rules", version = "0.2.0", optional = true }
@@ -116,16 +116,16 @@ foundation_cloudflare_tokens = { path = "../tokens", version = "0.2.0", optional
 foundation_cloudflare_tracer = { path = "../tracer", version = "0.2.0", optional = true }
 foundation_cloudflare_waiting_rooms = { path = "../waiting_rooms", version = "0.2.0", optional = true }
 foundation_cloudflare_workers = { path = "../workers", version = "0.3.0", optional = true }
-foundation_cloudflare_zones = { path = "../zones", version = "0.2.0", optional = true }
+foundation_cloudflare_zones = { path = "../zones", version = "0.3.0", optional = true }
 foundation_cloudflare_types = { path = "../types", version = "0.1.5", optional = true }
 
 # Workers runtime support (wasm-only). worker-rs provides DurableObject,
 # WebSocketPair, Env, and other Cloudflare Workers APIs. Gated behind the
 # `workers` feature so crates that only use the REST API don't pull wasm deps.
 [target.'cfg(target_family = "wasm")'.dependencies]
-foundation_cloudflare_access = { path = "../access", version = "0.2.0", optional = true }
+foundation_cloudflare_access = { path = "../access", version = "0.3.0", optional = true }
 foundation_auth = { path = "../../foundation_auth", version = "0.0.20", default-features = false, optional = true }
-foundation_netio = { path = "../../foundation_netio", version = "0.0.21", default-features = false, features = ["wasm-fetch"], optional = true }
+foundation_netio = { path = "../../foundation_netio", version = "0.0.22", default-features = false, features = ["wasm-fetch"], optional = true }
 
 worker = { version = "0.8.3", features = ["d1"], optional = true }
 wasm-bindgen = { workspace = true, optional = true }

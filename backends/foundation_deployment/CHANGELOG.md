@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.10] - 2026-12-21
+
+### Changed
+
+- Use the common API package 0.0.4 and NetIO 0.0.22 for shared transport types.
+- Keep multipart request builders compatible with generated clients.
+
 ## [0.0.8](https://github.com/ewe-studios/ewe_platform/compare/foundation_deployment-v0.0.7...foundation_deployment-v0.0.8) - 2026-12-02
 
 ### Added

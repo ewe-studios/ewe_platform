@@ -398,6 +398,22 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Read the horizontal padding utility for the named element and current appearance.
+    #[must_use]
+    pub fn named_horizontal_padding(&mut self, name: &str) -> Option<Pixels> {
+        use super::super::style;
+        self.0.update(|surface, window, _| {
+            let node = visible(surface, name)?;
+            style::value(
+                node,
+                &surface.utilities,
+                "padding-horizontal",
+                surface.is_dark(window),
+            )
+            .and_then(style::points)
+        })
+    }
+
     /// Read the named text element's theme color for the active window appearance.
     #[must_use]
     pub fn named_text_color(&mut self, name: &str) -> Option<String> {
@@ -414,6 +430,13 @@ impl HeadlessDesktop {
                 .display_text(visible(surface, name)?)
                 .map(str::to_owned)
         })
+    }
+
+    /// Read whether a visible control is enabled without moving keyboard focus.
+    #[must_use]
+    pub fn named_enabled(&self, name: &str) -> Option<bool> {
+        self.0
+            .read(|surface, _| visible(surface, name).map(DesktopNode::is_enabled))
     }
 
     /// Give focus to an enabled named control on the simulated platform.

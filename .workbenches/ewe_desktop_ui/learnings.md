@@ -1060,3 +1060,9 @@ A view update can replace the first button before the browser sends a click.
 The action queue cannot recover a click that never reaches it.
 Test the two parts of the click separately across the held reply.
 Check the new hit target and its enabled state before recovering the choice.
+
+## Gallery test identities on 21 December 2026
+
+The cache supplies each role in `ewe_specs` 0.5.0. Direct alias construction is private.
+Clones of the static generator share one sequence. Each Gallery scenario owns a separate cache.
+The workspace also needs the inspection tests to inherit the same framework version.

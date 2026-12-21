@@ -1,10 +1,18 @@
 # Sandbox and agent service closure
 
-## Current scope on 20 December 2026
+## Current scope on 21 December 2026
 
-[Acceptance checks](closure-checklist.md#current-acceptance-on-20-december-2026) cover specifications 77, 83, 92 and 100.
-The [operation table](progress.md#acceptance-operations-on-20-december-2026) links each check to its assignment and evidence.
-The first 68 assignments have results. Four separate reviews check the full requirements.
+[Acceptance checks](closure-checklist.md#current-acceptance-on-21-december-2026) cover specifications 77, 83, 92 and 100.
+The [operation table](progress.md#acceptance-operations-on-21-december-2026) links each check to its assignment and evidence.
+72 assignments are complete. The specification 92 acceptance assignment remains blocked.
+Specifications 77 and 83 pass their active acceptance conditions.
+Specification 92 meets 16 of 18 conditions. Features 11 and 15 remain open.
+Feature 11 requires a successful full master run under the existing acceptance rules.
+Feature 15 includes all 17 original issues. Sixteen are closed. [#447](https://github.com/ewe-studios/ewe_platform/issues/447) remains open.
+It also includes high-severity defects with demonstrated impact on sandbox or agent serving.
+The owner excludes unrelated desktop and mobile work, including unrelated `foundation_ui` defects.
+The [Spec 100 closure record](../../specifications/100-sandbox-hosts-and-deployment/progress.md#current-scope-closure-on-21-december-2026) closes Features 01 through 07. Feature 08 stays deferred.
+The [pending external verification workbench](../sandbox-external-verification/WORKBENCH.md) holds physical Windows and outside-network verification.
 Earlier delivery notes below describe their original checkpoints.
 
 This workbench continues the closure work from specifications 77, 83, and 92.
